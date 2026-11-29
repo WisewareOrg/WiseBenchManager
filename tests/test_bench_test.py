@@ -82,6 +82,29 @@ def test_a_failing_target_suite_is_a_candidate_failure(monkeypatch, tmp_path):
         bench.run(lg_env, [])
 
 
+@pytest.fixture
+def lg_env(monkeypatch, tmp_path):
+    """A layer checkout in `tmp_path` whose hooks and both suites pass, run with real subprocesses.
+
+    The working directory is the checkout. A test overrides what it needs by writing the
+    `bench.toml` or a suite again.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Restores the working directory and `subprocess.run`.
+        tmp_path (pathlib.Path): The test's own temporary directory.
+
+    Returns:
+        str: The path of the labgrid env file (`LG_ENV`).
+    """
+    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
+    monkeypatch.chdir(tmp_path)
+    repo_with_one_commit(tmp_path)
+    write_bench_toml(tmp_path)
+    write_suite(tmp_path, "host_suite", passing=True)
+    write_suite(tmp_path, "target_suite", passing=True)
+    return write_lg_env(tmp_path)
+
+
 def _stub_subprocess(monkeypatch):
     """Stub `bench_test.subprocess.run`, recording every call's command and environment.
 
@@ -236,15 +259,11 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
         bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log)
 
 
-def test_hook_output_and_every_marker_land_in_bench_log_in_order(monkeypatch, tmp_path, capsys):
+def test_hook_output_and_every_marker_land_in_bench_log_in_order(
+    lg_env, monkeypatch, tmp_path, capsys
+):
     """Hook output and every marker land in bench.log, in order; nothing prints to a terminal."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, precondition="echo precondition-output")
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
     bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
 
     bench.run(lg_env, [])
@@ -283,15 +302,9 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(monkeypatch, tm
     ]
 
 
-def test_run_started_line_carries_the_pr_number_when_one_is_given(monkeypatch, tmp_path):
+def test_run_started_line_carries_the_pr_number_when_one_is_given(lg_env, tmp_path):
     """BenchTest(pr=7, kind=run) writes `run started kind=run ref=<ref> pr=7`."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, precondition="true")
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
     bench = bench_test.BenchTest(
         tmp_path, "HEAD", None, result_dir=tmp_path / "records", kind="run", pr=7
     )
@@ -307,18 +320,14 @@ def test_run_started_line_carries_the_pr_number_when_one_is_given(monkeypatch, t
     assert lines[0] == "run started kind=run ref=HEAD pr=7"
 
 
-def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(monkeypatch, tmp_path):
+def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(
+    lg_env, monkeypatch, tmp_path
+):
     """BenchTest(sha=...) builds `sha`; the record still says `ref=<as typed>`."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
     pinned = head_sha(tmp_path)
     (tmp_path / "tracked.txt").write_text("two\n")
     git(tmp_path, "commit", "-q", "-am", "second")
     write_bench_toml(tmp_path, precondition="printf %s $BENCH_SHA > bench_sha.txt")
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
     bench = bench_test.BenchTest(
         tmp_path, "HEAD", None, result_dir=tmp_path / "records", sha=pinned
     )
@@ -343,15 +352,10 @@ def _recording_post(tmp_path):
     return post, calls
 
 
-def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(monkeypatch, tmp_path):
+def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(
+    lg_env, monkeypatch, tmp_path
+):
     """A passing run calls post(None) inside `stage posted`, before `run passed`."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
     post, calls = _recording_post(tmp_path)
 
     bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(
@@ -372,16 +376,10 @@ def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(monkeypatc
 
 
 def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed(
-    monkeypatch, tmp_path
+    lg_env, monkeypatch, tmp_path
 ):
     """A target-suite failure is posted inside `stage posted`, then `run failed`, then raised."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=True)
     write_suite(tmp_path, "target_suite", passing=False)
-    lg_env = write_lg_env(tmp_path)
     post, calls = _recording_post(tmp_path)
 
     with pytest.raises(bench_test.CandidateFailure, match="target_suite failed") as raised:
@@ -398,15 +396,13 @@ def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed
     assert lines[-1] == "run failed"
 
 
-def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(monkeypatch, tmp_path):
+def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(
+    lg_env, monkeypatch, tmp_path
+):
     """Stage names in bench.log are the fixed host_suite/target_suite, not the configured paths."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, host_suite="suites/host", target_suite="suites/target")
     write_suite(tmp_path, "suites/host", passing=True)
     write_suite(tmp_path, "suites/target", passing=True)
-    lg_env = write_lg_env(tmp_path)
     bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
 
     bench.run(lg_env, [])
@@ -521,16 +517,9 @@ def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(
 
 
 def test_a_post_that_raises_ends_the_log_with_posted_error_then_run_error_and_propagates(
-    monkeypatch, tmp_path
+    lg_env, monkeypatch, tmp_path
 ):
     """A raising `post` logs `stage posted error`, then `run error` last, and propagates."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
 
     def post(outcome, run_dir):
         raise OSError("github unreachable")

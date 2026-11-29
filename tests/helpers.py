@@ -115,8 +115,9 @@ def write_lg_env(repo):
 
 
 def write_suite(repo, name, *, passing=True):
+    """Write a suite at `repo/name` holding one test, passing or failing; rewriting replaces it."""
     suite = repo / name
-    suite.mkdir(parents=True)
+    suite.mkdir(parents=True, exist_ok=True)
     pyproject = repo / "pyproject.toml"
     if not pyproject.exists():
         pyproject.write_text('[project]\nname = "layer"\nversion = "0"\n')
