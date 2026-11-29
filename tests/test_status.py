@@ -584,7 +584,7 @@ def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
         kind="run",
         pr=7,
     )
-    post = None if options.get("post") is False else (lambda failure: None)
+    post = None if options.get("post") is False else (lambda failure, run_dir: None)
     try:
         runner.run(write_lg_env(tmp_path), [], post=post)
         raised = None

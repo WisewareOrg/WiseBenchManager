@@ -2,6 +2,7 @@
 
 import inspect
 import subprocess
+from pathlib import Path
 from unittest.mock import ANY
 
 import pytest
@@ -97,6 +98,7 @@ def made(monkeypatch):
     yield
 
 
+RUN_DIR = Path("records/20261110T030715Z")
 _QUEUE_HEAD = {"kind": "run", "pr": 14, "title": "Add slot check", "sha": "cafef00d"}
 _HAND_ENTRY = {
     "kind": "test",
@@ -124,7 +126,7 @@ def _run_posting(outcome):
     """A `BenchTest.run` side effect that calls `post(outcome)`, as the real one does."""
 
     def run(lg_env, pytest_args, post=None):
-        post(outcome)
+        post(outcome, RUN_DIR)
 
     return run
 
@@ -174,10 +176,9 @@ def test_run_refuses_while_disabled_exists(
 def test_run_tests_the_merge_entrys_sha_then_posts_success(
     made, bench_test_class, systemctl, monkeypatch, bench_clone
 ):
-    """run tests the merge entry's sha, then posts success naming the records directory.
+    """run tests the merge entry's sha, then posts success naming the run's record folder.
 
-    The records sit beside the checkout, as in the clone, so the posted summary is the directory's
-    own name and not a path relative to the checkout.
+    The summary is the records directory's name and the run's stamp, not an absolute path.
     """
     _FakeQueue.result = _QUEUE_HEAD
     run = _make_clone_run(bench_clone)
@@ -189,8 +190,8 @@ def test_run_tests_the_merge_entrys_sha_then_posts_success(
     )
     _run_of(bench_test_class).assert_called_once_with("env.yaml", [], post=ANY)
     assert _FakeCheck.posts == []
-    _post_of(bench_test_class)(None)
-    assert _FakeCheck.posts == [("cafef00d", "success", "PASS", "records")]
+    _post_of(bench_test_class)(None, RUN_DIR)
+    assert _FakeCheck.posts == [("cafef00d", "success", "PASS", "records/20261110T030715Z")]
 
 
 def test_run_posts_failure_on_a_candidate_failure_and_does_not_raise(
@@ -203,10 +204,14 @@ def test_run_posts_failure_on_a_candidate_failure_and_does_not_raise(
     )
     run = _make_clone_run(bench_clone)
     run.run("env.yaml")
-    _post_of(bench_test_class)(bench_test.CandidateFailure("target_suite failed\nextra detail"))
+    _post_of(bench_test_class)(
+        bench_test.CandidateFailure("target_suite failed\nextra detail"), RUN_DIR
+    )
 
     assert systemctl.calls == []
-    assert _FakeCheck.posts == [("cafef00d", "failure", "target_suite failed", "records")]
+    assert _FakeCheck.posts == [
+        ("cafef00d", "failure", "target_suite failed", "records/20261110T030715Z")
+    ]
 
 
 def test_run_on_a_bench_failure_writes_disabled_stops_the_timer_and_reraises(

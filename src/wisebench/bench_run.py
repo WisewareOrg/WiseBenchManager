@@ -76,14 +76,15 @@ class BenchRun:
                 self.config.github_private_key,
                 self.config.github_check,
             )
-            summary = self._result_dir.name
 
-            def post(failure):
+            def post(failure, run_dir):
                 """Post the check: success without a failure, else failure with its first line.
 
                 Args:
                     failure (CandidateFailure | None): What failed the candidate; None if it passed.
+                    run_dir (pathlib.Path): The run's folder, whose path under the clone is posted.
                 """
+                summary = f"{self._result_dir.name}/{run_dir.name}"
                 if failure is None:
                     check.post(sha, "success", "PASS", summary)
                 else:

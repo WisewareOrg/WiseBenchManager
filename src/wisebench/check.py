@@ -108,7 +108,7 @@ class Check:
             sha (str): The commit's full sha the check run is posted against.
             conclusion (str): "success" or "failure".
             title (str): The one-line verdict.
-            summary (str): The report directory path.
+            summary (str): The run's record path under the clone, `records/<stamp>`.
 
         Raises:
             ValueError: `conclusion` is neither "success" nor "failure".

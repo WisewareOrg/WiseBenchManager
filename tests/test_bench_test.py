@@ -340,8 +340,8 @@ def _recording_post(tmp_path):
     """Return `(post, calls)`; each call records its argument and the marker lines so far."""
     calls = []
 
-    def post(outcome):
-        calls.append((outcome, marker_lines(tmp_path)))
+    def post(outcome, run_dir):
+        calls.append((outcome, marker_lines(tmp_path), run_dir))
 
     return post, calls
 
@@ -364,6 +364,8 @@ def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(monkeypatc
     assert len(calls) == 1
     assert calls[0][0] is None
     assert calls[0][1][-1] == "stage posted started"
+    assert calls[0][2].parent == tmp_path / "records", "post is given the run's own folder"
+    assert (calls[0][2] / "bench.log").is_file(), "the folder is the one holding the log"
     assert marker_lines(tmp_path)[-4:] == [
         "stage target_suite passed",
         "stage posted started",
@@ -533,7 +535,7 @@ def test_a_post_that_raises_ends_the_log_with_posted_error_then_run_error_and_pr
     write_suite(tmp_path, "target_suite", passing=True)
     lg_env = write_lg_env(tmp_path)
 
-    def post(outcome):
+    def post(outcome, run_dir):
         raise OSError("github unreachable")
 
     with pytest.raises(OSError, match="github unreachable"):
