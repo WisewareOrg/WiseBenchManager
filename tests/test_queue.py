@@ -8,7 +8,6 @@ import shutil
 import signal
 import sqlite3
 import subprocess
-import time
 from contextlib import closing
 from datetime import datetime, timedelta
 
@@ -22,6 +21,7 @@ from helpers import (
     stub_popen,
     write_bench_toml,
 )
+from tenacity import Retrying, stop_after_delay, wait_fixed
 
 from wisebench import bench_test, queue
 from wisebench.check import Check
@@ -382,11 +382,9 @@ def test_a_timed_out_network_call_kills_git_and_every_process_it_started(
         with pytest.raises(bench_test.BenchFailure, match="timed out"):
             queue.Queue(tmp_path, tmp_path / "records").take()
         grandchild = int(pid_file.read_text())
-        for _ in range(500):
-            if not _alive(grandchild):
-                break
-            time.sleep(0.02)
-        assert not _alive(grandchild)
+        for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):
+            with attempt:
+                assert not _alive(grandchild)
     finally:
         if pid_file.exists():
             with contextlib.suppress(ProcessLookupError):
