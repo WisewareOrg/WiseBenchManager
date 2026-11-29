@@ -374,9 +374,9 @@ class Watch(App):
         elif text == ":enable":
             self.action_command("", ENABLE)
         elif text == ":remove":
-            kind, _, entry = (target or "").partition(" ")
-            if kind == "hand":
-                self.write(self.io.remove, int(entry))
+            entry = rules.hand_entry(target)
+            if entry is not None:
+                self.write(self.io.remove, entry)
             else:
                 self.say("only hand-queued runs can be removed, from the Queue tab")
         elif typed := rules.typed_run(text):

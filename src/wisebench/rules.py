@@ -96,6 +96,19 @@ def queue(seen, entries):
     return rows
 
 
+def hand_entry(key):
+    """The id of the run queued by hand that a queue row's key names.
+
+    Args:
+        key (str | None): A `Waiting.key`, or None.
+
+    Returns:
+        int | None: Its id; None for the running run, a merge-queue entry, or no row.
+    """
+    kind, _, entry = (key or "").partition(" ")
+    return int(entry) if kind == "hand" else None
+
+
 def what(run):
     """What a run tested: `PR #n`, else its ref.
 
