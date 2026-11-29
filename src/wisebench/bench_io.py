@@ -53,7 +53,7 @@ class BenchIO:
         now = datetime.now(UTC) if bench.live else None
         return Seen(runs, bench, stopped, now, self.directory.name)
 
-    def run(self, source, ref):
+    def queue_run(self, source, ref):
         """Queue a run by hand.
 
         Args:

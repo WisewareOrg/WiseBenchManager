@@ -125,7 +125,7 @@ class Watch(App):
         super().__init__()
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name
-        self.bench = BenchIO(checkout, directory)
+        self.io = BenchIO(checkout, directory)
         self.animation_level = "none"
 
     async def on_event(self, event):
@@ -189,7 +189,7 @@ class Watch(App):
     async def read_disk(self):
         """Read the records and the bench every `READ_EVERY` seconds, off the screen's thread."""
         while True:
-            seen = await in_daemon_thread(self.bench.look)
+            seen = await in_daemon_thread(self.io.look)
             if not self.is_running:
                 return
             self.seen = seen
@@ -200,7 +200,7 @@ class Watch(App):
         """Read the queue every `QUEUE_EVERY` seconds while its tab shows."""
         while self.is_running and self.tab == "queue":
             try:
-                entries, error = await in_daemon_thread(self.bench.queue.entries), None
+                entries, error = await in_daemon_thread(self.io.queue.entries), None
             except Exception as exc:
                 entries, error = None, exc
             if not self.is_running:
@@ -218,7 +218,7 @@ class Watch(App):
             return
         source, ref = self.typed
         try:
-            outcome = await in_daemon_thread(self.bench.queue.preview, ref, source)
+            outcome = await in_daemon_thread(self.io.queue.preview, ref, source)
         except Exception as exc:
             outcome = exc
         if self.is_running:
@@ -356,7 +356,7 @@ class Watch(App):
         if not line.asked:
             self.command(text, line.target)
         elif text == "y":
-            self.write(self.bench.enable)
+            self.write(self.io.enable)
 
     def command(self, text, target):
         """Do what a command typed says.
@@ -365,22 +365,22 @@ class Watch(App):
             text (str): The command.
             target (str | None): The queue row that was selected when the line was opened.
         """
-        if text in (":disable", ":enable") and self.bench.unit is None:
+        if text in (":disable", ":enable") and self.io.unit is None:
             self.say("no [run] unit in the bench's settings file")
         elif text == ":q":
             self.exit()
         elif text == ":disable":
-            self.write(self.bench.disable)
+            self.write(self.io.disable)
         elif text == ":enable":
             self.action_command("", ENABLE)
         elif text == ":remove":
             kind, _, entry = (target or "").partition(" ")
             if kind == "hand":
-                self.write(self.bench.remove, int(entry))
+                self.write(self.io.remove, int(entry))
             else:
                 self.say("only hand-queued runs can be removed, from the Queue tab")
         elif typed := rules.typed_run(text):
-            self.write(self.bench.run, *typed)
+            self.write(self.io.queue_run, *typed)
         elif text.startswith("/"):
             self.action_find(text[1:])
 

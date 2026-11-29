@@ -147,7 +147,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
     async def read(self):
         """Read the disk, as the view does on its period."""
-        self.app.seen = self.app.bench.look()
+        self.app.seen = self.app.io.look()
         await self.pilot.pause()
 
     async def press(self, *keys):
