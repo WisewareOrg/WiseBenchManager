@@ -357,9 +357,6 @@ def test_a_real_candidate_failure_is_posted_once_inside_the_posted_stage_before_
     assert final[-3:] == ["stage posted started", "stage posted passed", "run failed"]
 
 
-# -- a hand entry: kind=test, the queued sha and options, nothing posted ---------------------
-
-
 def _bound(signature, call, *leading):
     """The arguments of a recorded mock `call` bound to `signature`, defaults applied."""
     bound = signature.bind(*leading, *call.args, **call.kwargs)

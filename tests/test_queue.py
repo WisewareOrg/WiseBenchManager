@@ -67,8 +67,6 @@ def _git(repo, *args):
     ).stdout.strip()
 
 
-# -- hand entries: records/queue.db ------------------------------------------------------
-
 _BUILT = {"pr": 14, "title": "Add slot check", "sha": "cafef00d"}
 
 
@@ -262,9 +260,6 @@ def test_a_hand_entrys_added_is_an_iso_timestamp_in_utc(hand):
     assert added.utcoffset() == timedelta(0)
 
 
-# -- entries() reads, take() fetches; silent, bounded, detached git ---------------------------
-
-
 def _real_run_spy(monkeypatch):
     """Wrap `subprocess.Popen` so it records `(command, kwargs)` and still runs for real.
 
@@ -425,9 +420,6 @@ def test_every_git_call_is_detached_and_never_prompts(hand, monkeypatch):
         assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE
 
 
-# -- preview -----------------------------------------------------------------------------
-
-
 def test_preview_of_a_clean_checkout_returns_sha_subject_and_clean(hand, tmp_path):
     assert hand.preview("HEAD") == {
         "sha": _git(tmp_path, "rev-parse", "HEAD"),
@@ -483,8 +475,6 @@ def test_preview_checks_status_without_taking_git_locks(hand, monkeypatch):
     assert status[:3] == ["git", "--no-optional-locks", "status"]
     assert "--porcelain" in status
 
-
-# -- the merge queue: GitHub's API through Check ---------------------------------------------
 
 _WAITING = {"pr": 15, "title": "Fix probe", "sha": None}
 _BUILT_TWO = {"pr": 16, "title": "Tidy logs", "sha": "0badf00d"}

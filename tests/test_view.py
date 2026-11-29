@@ -59,9 +59,6 @@ def meaning(text, needle):
     return next((name for name, colour in palette.COLOURS.items() if colour == found), found)
 
 
-# -- outside text ----------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("raw", "shown"),
     [
@@ -98,9 +95,6 @@ def test_no_character_that_a_terminal_acts_on_survives():
 )
 def test_kass_prefix_is_dropped_once_at_the_start_of_a_line(raw, shown):
     assert view.shown_line(raw) == shown, "only the leading prefix goes"
-
-
-# -- states and words typed ------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -166,9 +160,6 @@ def test_the_stage_shown_follows_from_the_run_and_the_bench(run, newest, bench, 
 )
 def test_run_is_typed_with_a_ref_and_perhaps_a_directory(typed, run):
     assert rules.typed_run(typed) == run, "the directory and the ref, or nothing to run"
-
-
-# -- Run -------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -252,9 +243,6 @@ def test_the_count_shows_a_directorys_name_as_it_is_and_cleaned():
     assert shown == "0 records in a[/b]^[/", "brackets are text, a control is shown as text"
 
 
-# -- History ---------------------------------------------------------------------------------------
-
-
 def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live():
     runs = [BUILDING, failed_at("host_suite"), parsed(run_log("build"), record="unfinished")]
     runs.append(parsed(run_log(kind="test", ref="feature-a", pr=None), record="by hand"))
@@ -271,9 +259,6 @@ def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live():
         ("in error", ["in error", "PR #31", SHA[:7], "bench error", "59m", "build"]),
     ], "record, what, sha, result, took, and the failing stage or `by hand`"
     assert idle[0][1][3:5] == ["no result", "—"], "a run the bench left is not running"
-
-
-# -- Queue -----------------------------------------------------------------------------------------
 
 
 def test_the_queue_is_the_running_run_then_by_hand_then_the_merge_queue(local_zone):

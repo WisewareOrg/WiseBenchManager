@@ -243,9 +243,6 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return [call for call in self.systemctl.calls if "is-active" not in call]
 
 
-# -- Run -------------------------------------------------------------------------------------------
-
-
 class TestRun(WatchCase):
     async def test_a_live_run_shows_its_title_stages_output_and_state(self):
         self.record(run_log("build", build=output("hello")))
@@ -328,9 +325,6 @@ class TestRun(WatchCase):
             assert "the board is gone" in newest, "the reason it stopped"
             assert OLDER in self.shown("#title"), "a past run shows"
             assert self.shown("#failure") == "", "a past run is not the bench's fault"
-
-
-# -- a suite's tests -------------------------------------------------------------------------------
 
 
 class TestSuite(WatchCase):
@@ -426,9 +420,6 @@ class TestSuite(WatchCase):
                 assert self.tests[0][2] == [*lines, "t.py:3: boom"], "output, then the failure"
 
 
-# -- search ----------------------------------------------------------------------------------------
-
-
 class TestSearch(WatchCase):
     def on_screen(self, row):
         """Whether a row of the log is on screen."""
@@ -480,9 +471,6 @@ class TestSearch(WatchCase):
             assert found == ["boot one", "boot two", "boot three"], "each in turn"
 
 
-# -- History ---------------------------------------------------------------------------------------
-
-
 class TestHistory(WatchCase):
     @property
     def run_shown(self):
@@ -528,9 +516,6 @@ class TestHistory(WatchCase):
 
             assert past == ("run", OLDER, [OLDER]), "the run under the cursor, named on its tab"
             assert (self.tab, *self.run_shown) == ("run", STAMP, []), "the newest is unnamed"
-
-
-# -- Queue -----------------------------------------------------------------------------------------
 
 
 class TestQueue(WatchCase):
@@ -599,9 +584,6 @@ class TestQueue(WatchCase):
                 at.append(self.row_of("#queue-rows"))
 
             assert at == ["hand 4", "hand 4", "hand 4", "hand 2"], "its entry, else the first row"
-
-
-# -- commands --------------------------------------------------------------------------------------
 
 
 class TestRunCommand(WatchCase):
@@ -839,9 +821,6 @@ class TestBenchCommands(WatchCase):
             assert self.commands() == [start_argv("bench-run")], "the timer is started"
 
 
-# -- reads and writes ------------------------------------------------------------------------------
-
-
 class TestReads(WatchCase):
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
         self.record(run_log())
@@ -918,9 +897,6 @@ class TestReads(WatchCase):
             body = path.read_bytes() if stat.S_ISREG(info.st_mode) else None
             found[str(path)] = (stat.S_IFMT(info.st_mode), info.st_mtime_ns, body)
         return found
-
-
-# -- keys ------------------------------------------------------------------------------------------
 
 
 class TestKeys(WatchCase):
@@ -1065,9 +1041,6 @@ class TestKeys(WatchCase):
             assert not self.app.return_code, "and that is no failure"
 
 
-# -- cost ------------------------------------------------------------------------------------------
-
-
 class TestCost(WatchCase):
     BOUND = 0.5
 
@@ -1169,9 +1142,6 @@ class TestCost(WatchCase):
             assert 0 < drawn.call_count <= 3 * tree.size.height, "only rows drawn are styled"
             assert len(after) == 12_001, "a new line is one row"
             assert after[:-1] == rows, "the rows before it are the same rows"
-
-
-# -- not a terminal --------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

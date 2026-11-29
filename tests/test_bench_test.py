@@ -121,7 +121,7 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     assert commands[0][:2] == ["git", "rev-parse"]
     assert commands[1][:2] == ["git", "status"]
     assert commands[2][:2] == ["git", "checkout"]
-    assert commands[3] == "true"  # precondition
+    assert commands[3] == "true"
     assert commands[4] == "true"  # build
     assert commands[5] == "true"  # bundle
     assert commands[6][:4] == [sys.executable, "-m", "pytest", "host_suite"]
@@ -155,7 +155,7 @@ def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, t
     )
 
     run_dir = next((tmp_path / "records").rglob("bench.log")).parent.resolve()
-    assert calls[3][1].get("BENCH_RECORD_DIR") is None  # precondition
+    assert calls[3][1].get("BENCH_RECORD_DIR") is None
     assert calls[6][1]["BENCH_RECORD_DIR"] == str(run_dir / "host_suite")
     assert calls[7][1]["BENCH_RECORD_DIR"] == str(run_dir / "target_suite")
 
@@ -172,7 +172,7 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
     bench.run("env.yaml", ["-k", "x"])
 
     commands = [command for command, _ in calls]
-    assert commands[3] == "true"  # precondition
+    assert commands[3] == "true"
     assert commands[4][:4] == [sys.executable, "-m", "pytest", "target_suite"]
     assert "--bench-candidate" not in commands[4]
     assert commands[4][commands[4].index("--lg-env") + 1] == "env.yaml"
@@ -199,9 +199,7 @@ def test_a_real_pytest_subprocess_clears_addopts(tmp_path, monkeypatch):
     write_suite(tmp_path, "suite", passing=True)
     bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
     with open(tmp_path / "bench.log", "ab+") as log:
-        bench._run_suite(
-            "suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log
-        )  # no raise means the suite passed
+        bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log)
 
 
 def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monkeypatch):
