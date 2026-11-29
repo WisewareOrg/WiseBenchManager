@@ -5,7 +5,7 @@ Yocto layer through build and test to a verdict, and it knows nothing about the 
 runs — installing a candidate on the board is the layer's own job, through its own fixture. Design
 decisions are in [`docs/decisions/`](docs/decisions/README.md).
 
-## Four commands
+## Commands
 
 ```sh
 bench run                      # on a timer: take one entry -- the oldest run queued by hand, else the
@@ -101,7 +101,7 @@ check       = "bench"
 unit        = "bench-run"  # bench run stops bench-run.timer on the bench's own failure
 ```
 
-`[github]` names the GitHub App `bench run` (issue #6) posts a verdict through: `repo` the layer's
+`[github]` names the GitHub App `bench run` posts a verdict through: `repo` the layer's
 own repository, `app_id` the App's id, `private_key` a filesystem path to the App's PEM-encoded
 private key outside any tree (`~` is expanded), `check` the check run's name, exactly as the layer's
 ruleset lists it as a required check. `Queue` builds a `Check` from the table whenever it reads the
@@ -297,10 +297,10 @@ finishes. `:enable` asks first, and `y` then `Enter` removes `DISABLED` and star
 other answer leaves the bench as it is. `:q` quits. Without a terminal the view prints a
 `BENCH ERROR` line and exits 2.
 
-Each second, off the screen's thread, it reads `records/*/bench.log`, each suite's `report.jsonl`,
+On a timer, off the screen's thread, it reads `records/*/bench.log`, each suite's `report.jsonl`,
 `records/DISABLED`, the holder of the `lock` file from `/proc/locks`, and the run timer's state from
 `systemctl --user`; the settings file's `[run] unit` is read when it starts. While Queue shows, it
-reads the queue every 30 s, and again after a change. It takes no lock and runs no git itself. It
+reads the queue on a slower timer, and again after a change. It takes no lock and runs no git itself. It
 reads and changes the queue only through `Queue`, the same entry point as `bench test` and
 `bench unqueue`; beside that, only `:enable` writes a file (it removes `DISABLED`), and only
 `:disable` and `:enable` change the timer. Control characters in anything read are shown as text,
