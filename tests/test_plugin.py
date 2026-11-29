@@ -3,6 +3,9 @@ fixture."""
 
 import json
 import os
+import re
+import subprocess
+import sys
 
 import pytest
 
@@ -153,3 +156,43 @@ def test_write_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_on
     terminated_lines = terminated.read_text().split("\n")
     assert terminated_lines[0] == "whole line"
     assert terminated_lines[1].startswith("bench: ")
+
+
+def test_the_marker_hooks_mark_a_test_queued_and_started_and_only_candidate_fixtures_set_up(
+    pytester, monkeypatch, tmp_path
+):
+    """With BENCH_RECORD_DIR set, a run marks each test queued and started, and marks the setup
+    of a fixture that takes bench_candidate and of no other."""
+    monkeypatch.setenv("BENCH_RECORD_DIR", str(tmp_path / "record"))
+    pytester.makepyfile(
+        test_one="""
+        import pytest
+
+        @pytest.fixture
+        def board(bench_candidate):
+            return bench_candidate
+
+        @pytest.fixture
+        def plain():
+            return 1
+
+        def test_one(board, plain):
+            assert board is None
+    """
+    )
+
+    log = tmp_path / "bench.log"
+    with log.open("a+b") as out:
+        subprocess.run(
+            [sys.executable, "-m", "pytest", "--capture=tee-sys"],
+            cwd=pytester.path,
+            stdout=out,
+            check=True,
+        )
+
+    marks = re.findall(r"bench: \S+ (.*)", log.read_text())
+    assert marks == [
+        "test queued test_one.py::test_one",
+        "setup board started",
+        "test started test_one.py::test_one",
+    ]
