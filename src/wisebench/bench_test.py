@@ -9,13 +9,13 @@ from pathlib import Path
 
 from wisebench.config import Config, settings_path
 from wisebench.plugin import (
-    _TIMESTAMP,
     BENCH_CANDIDATE_OPTION,
     BENCH_RECORD_DIR,
     BENCH_SET,
     BENCH_SHA,
     BENCH_SKIP_BUILD,
     BENCH_TREE,
+    TIMESTAMP,
     write_mark,
 )
 
@@ -164,7 +164,7 @@ class BenchTest:
         Returns:
             tuple[pathlib.Path, BinaryIO]: The run's folder and its log, opened append-binary.
         """
-        stamp = datetime.now(UTC).strftime(_TIMESTAMP)
+        stamp = datetime.now(UTC).strftime(TIMESTAMP)
         suffix = 1
         while True:
             run_dir = Path(result_dir) / (stamp if suffix == 1 else f"{stamp}-{suffix}")
