@@ -326,6 +326,15 @@ class TestRun(WatchCase):
             assert OLDER in self.shown("#title"), "a past run shows"
             assert self.shown("#failure") == "", "a past run is not the bench's fault"
 
+    async def test_a_disabled_marker_that_cannot_be_read_still_shows_the_bench_stopped(self):
+        self.record(run_log("bundle", "error"))
+        (self.records / "DISABLED").mkdir()
+
+        async with self.watch():
+            await self.eventually(lambda: self.shown("#failure") != "", "the failure box")
+
+            assert "the board is gone" not in self.shown("#failure"), "no reason was read"
+
 
 class TestSuite(WatchCase):
     def suite(self, *body, results=()):
@@ -612,6 +621,13 @@ class TestRunCommand(WatchCase):
                 ("HEAD", here),
                 ("HEAD", there),
             ], "an entry each, at the commit the ref names"
+
+    async def test_a_queue_that_cannot_be_written_is_said(self):
+        (self.records / "queue.db").write_bytes(b"not a database" * 100)
+
+        async with self.watch():
+            await self.command(":run HEAD")
+            await self.eventually(lambda: "not a database" in self.message, "why it failed")
 
     async def test_a_ref_that_does_not_resolve_queues_nothing_and_says_so(self):
         async with self.watch():
