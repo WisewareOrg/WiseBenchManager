@@ -388,6 +388,9 @@ class Watch(App):
     async def write(self, call, *args):
         """Make a change off the screen's thread, say what came of it, and read the queue again.
 
+        It runs on asyncio's executor, which the process joins at exit, so `q` waits for a change
+        in flight.
+
         Args:
             call (Callable[..., str]): Makes the change and returns what to say.
             *args: Its arguments.
