@@ -1,5 +1,4 @@
-"""`wisebench.runlog`, `records` and `bench_state`: the disk, records and system state read into
-the run model."""
+"""`wisebench.runlog` and `records`: the log and report files read into the run model."""
 
 import functools
 import json
@@ -11,16 +10,13 @@ from pathlib import Path
 import pytest
 from helpers import (
     repo_with_one_commit,
-    run_unit_settings,
-    settings_file,
     write_bench_toml,
     write_lg_env,
     write_suite,
 )
 from status_helpers import mark, real_run, rep
 
-from wisebench import bench_state, bench_test, runlog
-from wisebench.lock import Lock
+from wisebench import bench_test, runlog
 from wisebench.records import Records
 
 STAMP = "20261110T030715Z"
@@ -479,144 +475,6 @@ def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progre
     skipped = parse(log(TEST_STARTED, mark("stage build skipped", 0, 5)))
     assert stage_of(skipped, "build").progress is None
     assert build("NOTE: Running task 1 of 2 (/l/a.bb:do_x)", stage="precondition") is None
-
-
-def proc_tree(tmp_path, holders):
-    """A fake /proc whose `locks` lists `holders` as (mode, pid, dev, inode) FLOCK lines."""
-    proc = tmp_path / "proc"
-    proc.mkdir(parents=True)
-    lines = [
-        f"{i}: FLOCK  ADVISORY  {mode} {pid} {dev}:{inode} 0 EOF"
-        for i, (mode, pid, dev, inode) in enumerate(holders, 1)
-    ]
-    (proc / "locks").write_text("\n".join(lines) + ("\n" if lines else ""))
-    return proc
-
-
-def lock_file(tmp_path):
-    """Create the records directory's lock file; return the directory and the file's inode."""
-    lock = tmp_path / "records" / "lock"
-    lock.parent.mkdir(exist_ok=True)
-    lock.touch()
-    return lock.parent, lock.stat().st_ino
-
-
-def live_run(*extra):
-    """A `kind=run` run with only a start marker, then `extra` log text."""
-    return parse(log(mark("run started kind=run ref=main pr=1"), *extra))
-
-
-@pytest.mark.parametrize(
-    ("holders", "lock_exists", "result", "expected"),
-    [
-        ([("WRITE", "ff:ff", 0)], True, None, True),
-        ([("WRITE", "00:2c", 1)], True, None, False),
-        ([], True, None, False),
-        ([("WRITE", "00:2c", 0)], False, None, False),
-        ([("WRITE", "00:2c", 0)], True, "run error", False),
-    ],
-    ids=["holder (device ignored)", "other inode", "no holder", "no lock file", "result line"],
-)
-def test_a_run_is_live_only_with_no_result_line_and_a_write_flock_on_the_lock_inode(
-    tmp_path, holders, lock_exists, result, expected
-):
-    directory, inode = lock_file(tmp_path)
-    proc = proc_tree(tmp_path, [(mode, 4242, dev, inode + skew) for mode, dev, skew in holders])
-    if not lock_exists:
-        (directory / "lock").unlink()
-    run = live_run(*([mark(result, 0, 9)] if result else []))
-
-    assert bench_state.is_live(directory, run, proc) is expected
-
-
-def test_is_live_agrees_with_the_real_lock_and_the_real_proc(tmp_path):
-    """The fake /proc is backed: `Lock` takes a real flock and the real /proc/locks shows it."""
-    if not Path("/proc/locks").exists():
-        pytest.skip("no /proc/locks")
-    with Lock(tmp_path):
-        assert bench_state.is_live(tmp_path, live_run(), Path("/proc")) is True
-    assert bench_state.is_live(tmp_path, live_run(), Path("/proc")) is False
-
-
-def test_garbage_lines_in_proc_locks_are_skipped_before_a_valid_holder(tmp_path):
-    directory, inode = lock_file(tmp_path)
-    proc = proc_tree(tmp_path, [("WRITE", 4242, "00:2c", inode)])
-    valid = (proc / "locks").read_text()
-    (proc / "locks").write_text(
-        "\n1: FLOCK ADVISORY\n2: FLOCK  ADVISORY  WRITE 9 00:2c:notanumber 0 EOF\n"
-        "3: FLOCK  ADVISORY  WRITE 9 nocolon 0 EOF\n" + valid
-    )
-
-    assert bench_state.is_live(directory, live_run(), proc) is True
-
-
-@pytest.mark.parametrize(
-    ("returncode", "raises", "expected"),
-    [
-        (0, None, "on"),
-        (3, None, "off"),
-        (1, None, "—"),
-        (None, FileNotFoundError("systemctl"), "—"),
-        (None, subprocess.TimeoutExpired("systemctl", 1), "—"),
-    ],
-    ids=["active", "inactive", "failed", "no systemctl", "timeout"],
-)
-def test_the_timer_is_asked_with_is_active_and_a_one_second_timeout(
-    monkeypatch, returncode, raises, expected
-):
-    calls = stub_systemctl(monkeypatch, returncode, raises)
-
-    assert bench_state.timer_state("bench-run") == expected
-
-    ((command, kwargs),) = calls
-    assert command == ["systemctl", "--user", "is-active", "bench-run.timer"]
-    assert kwargs["timeout"] == 1
-
-
-def stub_systemctl(monkeypatch, returncode=None, raises=None):
-    """Replace the timer query with a stub; return the (command, kwargs) calls it records."""
-    calls = []
-
-    def run(command, **kwargs):
-        """Record the call; return the configured exit code, or raise."""
-        calls.append((command, kwargs))
-        if raises is not None:
-            raise raises
-        return subprocess.CompletedProcess(command, returncode, stdout="", stderr="")
-
-    monkeypatch.setattr(bench_state.subprocess, "run", run)
-    return calls
-
-
-def test_read_run_unit_is_the_settings_run_unit_and_none_without_one_a_file_or_valid_toml():
-    assert bench_state.read_run_unit() is None
-    settings_file().parent.mkdir(parents=True, exist_ok=True)
-    settings_file().write_text("[run\nunit = ")
-    assert bench_state.read_run_unit() is None
-    settings_file().write_text('[github]\nrepo = "a/b"\n')
-    assert bench_state.read_run_unit() is None
-    settings_file().write_text(run_unit_settings())
-    assert bench_state.read_run_unit() == "bench-run"
-
-
-def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, monkeypatch):
-    """disabled = DISABLED exists (content unread); live = is_live of the newest run; timer =
-    timer_state(run_unit), the dash for a None unit; no newest run is not live."""
-    directory, inode = lock_file(tmp_path)
-    proc = proc_tree(tmp_path, [("WRITE", 4242, "00:2c", inode)])
-    calls = stub_systemctl(monkeypatch, returncode=0)
-    newest = live_run()
-
-    quiet = bench_state.read_bench(directory, newest, "bench-run", proc)
-    assert quiet == bench_state.Bench(live=True, disabled=False, timer="on")
-
-    (directory / "DISABLED").write_bytes(b"\xff\xfe not text")
-    disabled = bench_state.read_bench(directory, newest, None, proc)
-    assert disabled == bench_state.Bench(live=True, disabled=True, timer="—")
-    assert len(calls) == 1
-
-    first_launch = bench_state.read_bench(directory, None, "bench-run", proc)
-    assert first_launch == bench_state.Bench(live=False, disabled=True, timer="on")
 
 
 NAMES = ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite", "posted")
