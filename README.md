@@ -217,12 +217,13 @@ ln -s "$PWD/WiseBenchManager/tools/mitmproxy/.venv/bin/mitmdump" ~/.local/bin/mi
 git clone <the layer repository> WiseBenchManager/checkout
 ```
 
-The clone is the bench: `bench` finds it from where the package is installed. The link puts `bench`
-on `PATH` without activating the venv. `checkout/` is the bench's checkout, the one it builds and
-tests, ignored by git; it is not a working tree to edit in. `bench run` reads
-`~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself before anything
-else, so a run started by hand has the timer's environment, its values over the caller's; the file
-is `KEY=value` lines, blank lines and `#` comments.
+The clone is the bench: `bench` finds it from where the package is installed, so the package must be
+the editable install `uv sync` makes in the clone; a wheel or `uv tool install` puts it outside the
+clone. The link puts `bench` on `PATH` without activating the venv. `checkout/` is the bench's
+checkout, the one it builds and tests, ignored by git; it is not a working tree to edit in. `bench
+run` reads `~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself
+before anything else, so a run started by hand has the timer's environment, its values over the
+caller's; the file is `KEY=value` lines, blank lines and `#` comments.
 
 `uv sync --frozen` installs exactly the versions in `uv.lock`. The package's version is derived from
 the checked-out tag by hatch-vcs when uv builds it; `run.json` carries that version.
