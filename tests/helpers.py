@@ -38,8 +38,13 @@ def source_repo(path, subject="unpushed work"):
     (path / "unpushed.txt").write_text(f"{subject}\n")
     git(path, "add", "unpushed.txt")
     git(path, "commit", "-q", "-m", subject)
+    return head_sha(path)
+
+
+def head_sha(repo):
+    """The commit `repo`'s HEAD names."""
     return subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=path, check=True, capture_output=True, text=True
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
     ).stdout.strip()
 
 

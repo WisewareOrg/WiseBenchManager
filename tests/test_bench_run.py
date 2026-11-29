@@ -9,6 +9,7 @@ from unittest.mock import ANY, create_autospec
 import pytest
 from helpers import (
     git,
+    head_sha,
     marker_lines,
     repo_with_one_commit,
     stop_argv,
@@ -316,9 +317,7 @@ def test_a_real_candidate_failure_is_posted_once_inside_the_posted_stage_before_
     write_suite(tmp_path, "host_suite", passing=True)
     write_suite(tmp_path, "target_suite", passing=False)
     lg_env = write_lg_env(tmp_path)
-    sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    sha = head_sha(tmp_path)
     made.queue.return_value.take.return_value = {
         "kind": "run",
         "pr": 14,
@@ -449,9 +448,7 @@ def test_run_of_an_entry_queued_by_the_real_queue_reaches_bench_test_with_what_w
 ):
     """What `Queue.add` stores is what `BenchRun.run` reads: no hand-copied entry between them."""
     repo_with_one_commit(tmp_path)
-    sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    sha = head_sha(tmp_path)
     stub_fetch(monkeypatch)
     stub_merge_queue(monkeypatch, tmp_path)
     Queue(tmp_path, tmp_path / "records").add("HEAD", "s1", True, ["-k", "x"])

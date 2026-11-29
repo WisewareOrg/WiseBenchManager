@@ -9,6 +9,7 @@ import sys
 import pytest
 from helpers import (
     git,
+    head_sha,
     marker_lines,
     repo_with_one_commit,
     write_bench_toml,
@@ -313,9 +314,7 @@ def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(monkeypat
     monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
-    pinned = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    pinned = head_sha(tmp_path)
     (tmp_path / "tracked.txt").write_text("two\n")
     git(tmp_path, "commit", "-q", "-am", "second")
     write_bench_toml(tmp_path, precondition="printf %s $BENCH_SHA > bench_sha.txt")

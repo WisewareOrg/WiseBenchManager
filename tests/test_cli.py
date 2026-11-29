@@ -3,13 +3,13 @@
 import os
 import re
 import signal
-import subprocess
 from unittest.mock import ANY, create_autospec
 
 import pytest
 from helpers import (
     GITHUB_SETTINGS,
     add_settings,
+    head_sha,
     holding,
     run_unit_settings,
     stop_argv,
@@ -66,13 +66,7 @@ def test_main_test_needs_neither_lg_env_nor_the_lock(monkeypatch, tmp_path, caps
     """`bench test` queues with LG_ENV unset and the lock held, in the real repo, and returns 0."""
     monkeypatch.delenv("LG_ENV", raising=False)
     stub_merge_queue(monkeypatch, bench_clone.checkout)
-    sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=bench_clone.checkout,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+    sha = head_sha(bench_clone.checkout)
 
     with holding(bench_clone.records):
         assert cli.main(["test", "HEAD"]) == 0

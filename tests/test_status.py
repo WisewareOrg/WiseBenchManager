@@ -14,12 +14,11 @@ from helpers import (
     write_lg_env,
     write_suite,
 )
-from status_helpers import mark, real_run, rep
+from status_helpers import NAMES, STAMP, mark, real_run, rep, stage_of
 
 from wisebench import bench_test, runlog
 from wisebench.records import Records
 
-STAMP = "20261110T030715Z"
 TEST_STARTED = mark("run started kind=test ref=main")
 STARTED = datetime(2026, 11, 10, 3, 0, 0, tzinfo=UTC)
 ROOT = os.geteuid() == 0
@@ -33,11 +32,6 @@ def log(*parts):
 def parse(text, reports=None, record=STAMP):
     """Parse a log text and its suite reports into a `Run`."""
     return runlog.parse_run(record, text, reports or {})
-
-
-def stage_of(run, name):
-    """The stage of `run` called `name`."""
-    return next(s for s in run.stages if s.name == name)
 
 
 def suite_log(*body, stage="target_suite"):
@@ -477,7 +471,6 @@ def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progre
     assert build("NOTE: Running task 1 of 2 (/l/a.bb:do_x)", stage="precondition") is None
 
 
-NAMES = ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite", "posted")
 CANDIDATE_SUITE = (
     "import pytest\n\n\n@pytest.fixture\ndef board(bench_candidate):\n    return bench_candidate\n"
     "\n\ndef test_one(board):\n    assert board\n"
