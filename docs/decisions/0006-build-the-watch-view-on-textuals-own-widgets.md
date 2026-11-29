@@ -29,7 +29,7 @@ Each candidate was built, except the Neovim plugin, which was estimated. Lines o
 docstrings and blank lines; CSS counts in both. Branching is ruff's C901, summed over functions,
 with the worst function after it. The table was measured 2026-11-25. The builds not chosen were
 measured as built, without the fixes made to the chosen build, and were not kept; the chosen build's
-figures are the view's ten modules and its CSS.
+figures are the view's own modules and its CSS.
 
 | Build | Lines | Code | Functions | Test lines | Branching, worst |
 |---|---|---|---|---|---|
@@ -98,11 +98,11 @@ The pieces kept as our own, and why no maintained tool covers each:
 - **urwid, built fresh from the canvas.** The smallest of the fresh builds that kept keys of their
   own, at 792 lines of code against 803 for the same design on Textual; it keeps a list walker, a
   row widget and two-key commands of its own. Close in size, so rejected for Textual as the toolkit
-  new projects choose (37,732 GitHub stars against 3,027) and whose maintainer states that they will
-  continue. A urwid build limited to urwid's own widgets and keys was not made. On maintenance the
-  two are alike in shape: each has one principal maintainer, with 364 commits to Textual and 479 to
-  urwid in the year to 2026-11-25. urwid had eight releases from 2026-10-28 to that date, where
-  Textual's last was 8.2.8, of 2026-06-30.
+  new projects choose and whose maintainer states that they will continue. A urwid build limited to
+  urwid's own widgets and keys was not made. On maintenance the two are alike in shape: each has one
+  principal maintainer, with 364 commits to Textual and 479 to urwid in the year to 2026-11-25.
+  urwid had eight releases from 2026-10-28 to that date, where Textual's last was 8.2.8, of
+  2026-06-30.
 - **Textual, porting the `curses` view.** Rejected: 1,118 lines of code and 108 functions, for the
   same reason as the urwid port.
 - **Textual, built fresh with one loop that redraws and one list widget of our own.** 803 lines of
@@ -123,11 +123,11 @@ The pieces kept as our own, and why no maintained tool covers each:
 - **The code left is the bench's own:** its rules, words, layout and colours; the widgets,
   scrolling, colour depth, line editing, tests' driver and keys panel are Textual's.
 - **A very long open test costs more a key.** A key that steps onto a suite with a very long open
-  test costs more than it did in the `curses` view, because `Tree` adds its rows one at a time; this
-  is accepted. The records are read on a thread of their own, so Run is blank until the first read
-  ends, and a read still running never holds up `q`, because it runs on a daemon thread.
+  test costs more, because `Tree` adds its rows one at a time; this is accepted. The records are
+  read on a thread of their own, so Run is blank until the first read ends, and a read still running
+  never holds up `q`, because it runs on a daemon thread.
 - **A dependency, with one maintainer.** `textual`, and `rich`, which the view also imports, join
-  the runner's lock with the five packages they bring (`markdown-it-py`, `mdit-py-plugins`,
+  the runner's lock with the packages they bring (`markdown-it-py`, `mdit-py-plugins`,
   `linkify-it-py`, `mdurl`, `platformdirs`). Textual's maintainer states that they continue to
   maintain it, and that review can wait.
 - **Some keys differ from vim.** `g` is the top where vim takes `gg`, `^d` and `^u` move a page

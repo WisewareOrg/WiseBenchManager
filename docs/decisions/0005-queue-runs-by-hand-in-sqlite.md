@@ -42,10 +42,11 @@ run queued by hand, else the first merge-queue entry GitHub has built.**
    dependency whose defaults evict and pickle for no fewer lines (diskcache). The job runners
    (pueue, task-spooler, nq) are second schedulers.
 4. **`Queue` is the one entry point.** `add`, `entries` and `remove` serve the terminal and the
-   watch view, `preview` the watch view alone; `take` serves `bench run`. The order is defined once, in `entries()`.
-5. **The merge queue is read live, up to its first 50 entries, from GitHub's GraphQL API.** `Queue` reads
-   `repository.mergeQueue(branch: "main").entries` through PyGithub, as the bench's GitHub App of
-   the `[github]` table of `~/.config/wisebench/bench.toml`, and lists them in GitHub's order
+   watch view, `preview` the watch view alone; `take` serves `bench run`. The order is defined
+   once, in `entries()`.
+5. **The merge queue is read live, up to its first 50 entries, from GitHub's GraphQL API.** `Queue`
+   reads `repository.mergeQueue(branch: "main").entries` through PyGithub, as the bench's GitHub App
+   of the `[github]` table of `~/.config/wisebench/bench.toml`, and lists them in GitHub's order
    with its PR number, title and merge-group commit, which GitHub gives an entry only once it builds
    it. `take()` reads the queue, then runs `git fetch origin`, which brings the commit of every
    entry still queued or merged when it runs, and takes the first entry that has one; `entries()`
