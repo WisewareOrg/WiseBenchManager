@@ -297,24 +297,3 @@ def holding(directory):
             yield
         finally:
             fcntl.flock(held, fcntl.LOCK_UN)
-
-
-class FakeBenchRun:
-    """Stand-in for `wisebench.bench_run.BenchRun` that records what `main` built and ran.
-
-    `outcome`, when an exception, is raised by every `run`. A test resets `instances` and
-    `outcome` before use.
-    """
-
-    instances = []
-    outcome = None
-
-    def __init__(self, checkout, config, result_dir):
-        self.checkout, self.config, self.result_dir = checkout, config, result_dir
-        self.lg_envs = []
-        FakeBenchRun.instances.append(self)
-
-    def run(self, lg_env):
-        self.lg_envs.append(lg_env)
-        if isinstance(FakeBenchRun.outcome, Exception):
-            raise FakeBenchRun.outcome

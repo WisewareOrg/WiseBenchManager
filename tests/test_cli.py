@@ -1,14 +1,14 @@
-"""`main`'s exit-code mapping, against an autospec `BenchTest` and a scripted fake `BenchRun`."""
+"""`main`'s exit-code mapping, against autospecs of `BenchTest` and `BenchRun`."""
 
 import os
 import re
 import signal
 import subprocess
+from unittest.mock import ANY, create_autospec
 
 import pytest
 from helpers import (
     GITHUB_SETTINGS,
-    FakeBenchRun,
     add_settings,
     holding,
     run_unit_settings,
@@ -19,6 +19,7 @@ from helpers import (
 )
 
 from wisebench import bench_run, bench_test, cli, queue
+from wisebench.check import Check
 from wisebench.lock import Lock
 
 
@@ -38,32 +39,27 @@ def made(monkeypatch, bench_test_class):
 
 
 def _spy_add(monkeypatch, result=(7, "deadbeef", 3)):
-    """Replace `Queue.add` with a recorder returning `result`; return the recorded calls."""
-    calls = []
-
-    def add(self, ref, set_name, skip_build, pytest_args, source=None):
-        calls.append((ref, set_name, skip_build, pytest_args))
-        return result
-
+    """Replace `Queue.add` with an autospec returning `result`; return it."""
+    add = create_autospec(queue.Queue.add, return_value=result)
     monkeypatch.setattr(queue.Queue, "add", add)
-    return calls
+    return add
 
 
 def test_main_test_queues_the_run_and_prints_id_sha_and_place(made, monkeypatch, tmp_path, capsys):
     """`bench test` hands Queue.add its ref, set, skip-build flag and pytest args, then returns."""
-    calls = _spy_add(monkeypatch)
+    add = _spy_add(monkeypatch)
 
     assert cli.main(["test", "HEAD", "--set", "s1", "--skip-build", "--", "-k", "x"]) == 0
 
-    assert calls == [("HEAD", "s1", True, ["-k", "x"])]
+    add.assert_called_once_with(ANY, "HEAD", "s1", True, ["-k", "x"], None)
     assert capsys.readouterr().out.splitlines() == ["queued 7 deadbeef place 3"]
 
 
 def test_main_test_defaults_to_no_set_no_skip_build_and_no_pytest_args(made, monkeypatch, tmp_path):
     """`bench test <ref>` alone hands Queue.add set None, skip-build False and no pytest args."""
-    calls = _spy_add(monkeypatch)
+    add = _spy_add(monkeypatch)
     assert cli.main(["test", "HEAD"]) == 0
-    assert calls == [("HEAD", None, False, [])]
+    add.assert_called_once_with(ANY, "HEAD", None, False, [], None)
 
 
 def test_main_test_needs_neither_lg_env_nor_the_lock(monkeypatch, tmp_path, capsys, bench_clone):
@@ -146,26 +142,28 @@ def _write_bench_toml(repo):
 
 @pytest.fixture
 def made_run(monkeypatch):
-    """Sets a harmless `LG_ENV` and resets `FakeBenchRun`'s instances and outcome.
+    """Set a harmless `LG_ENV` and replace `BenchRun` in `cli` with an autospec.
+
+    The mock takes the real constructor and `run` signatures, so a test fails when either
+    changes.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): pytest's own monkeypatch fixture.
 
-    Yields:
-        list[FakeBenchRun]: Each `BenchRun` this test constructs, in order.
+    Returns:
+        unittest.mock.MagicMock: The mocked class; `.return_value.run` is the run.
     """
     monkeypatch.setenv("LG_ENV", "unused.yaml")
-    FakeBenchRun.instances = []
-    FakeBenchRun.outcome = None
-    yield FakeBenchRun.instances
+    mock = create_autospec(bench_run.BenchRun)
+    monkeypatch.setattr(cli, "BenchRun", mock)
+    return mock
 
 
 def test_main_run_returns_0_on_a_clean_cycle(made_run, monkeypatch, tmp_path, bench_clone):
     """main returns 0 on a clean bench run cycle."""
     _write_bench_toml(bench_clone.checkout)
-    monkeypatch.setattr(cli, "BenchRun", FakeBenchRun)
     assert cli.main(["run"]) == 0
-    assert made_run[0].lg_envs == ["unused.yaml"]
+    made_run.return_value.run.assert_called_once_with("unused.yaml")
 
 
 def test_main_run_runs_the_clones_checkout_config_and_records_with_the_bench_env_variable(
@@ -175,22 +173,20 @@ def test_main_run_runs_the_clones_checkout_config_and_records_with_the_bench_env
     _write_bench_toml(bench_clone.checkout)
     write_bench_toml(bench_clone.elsewhere)
     bench_clone.bench_env.write_text('# the timer\'s environment\n\nLG_ENV="from-file.yaml"\n')
-    monkeypatch.setattr(cli, "BenchRun", FakeBenchRun)
 
     assert cli.main(["run"]) == 0
 
-    (instance,) = made_run
-    assert instance.checkout == bench_clone.checkout
-    assert instance.result_dir == bench_clone.records
-    assert instance.config.run_unit == "bench-run"
-    assert instance.lg_envs == ["from-file.yaml"]
+    ((checkout, config, result_dir),) = [call.args for call in made_run.call_args_list]
+    assert checkout == bench_clone.checkout
+    assert result_dir == bench_clone.records
+    assert config.run_unit == "bench-run"
+    made_run.return_value.run.assert_called_once_with("from-file.yaml")
 
 
 def test_main_run_returns_2_on_any_exception(made_run, monkeypatch, tmp_path, bench_clone):
     """main returns 2 when a bench run cycle raises."""
     _write_bench_toml(bench_clone.checkout)
-    monkeypatch.setattr(cli, "BenchRun", FakeBenchRun)
-    FakeBenchRun.outcome = bench_test.BenchFailure("precondition exited 9")
+    made_run.return_value.run.side_effect = bench_test.BenchFailure("precondition exited 9")
     assert cli.main(["run"]) == 2
 
 
@@ -226,28 +222,26 @@ def test_main_run_returns_0_when_the_lock_is_already_held(
 ):
     """main returns 0 for bench run when the lock is already held."""
     _write_bench_toml(bench_clone.checkout)
-    monkeypatch.setattr(cli, "BenchRun", FakeBenchRun)
     with holding(bench_clone.records):
         assert cli.main(["run"]) == 0
-    assert made_run[0].lg_envs == []
+    made_run.return_value.run.assert_not_called()
 
 
 def test_main_run_holds_the_lock_for_the_whole_job(made_run, monkeypatch, tmp_path, bench_clone):
     """main holds its own lock for the whole bench run call, not just its acquisition."""
     _write_bench_toml(bench_clone.checkout)
 
-    class _ContendingBenchRun(FakeBenchRun):
-        def run(self, lg_env):
-            super().run(lg_env)
-            with (
-                pytest.raises(bench_test.BenchFailure, match="another run holds the lock"),
-                Lock(bench_clone.records),
-            ):
-                pass
+    def contend(lg_env):
+        with (
+            pytest.raises(bench_test.BenchFailure, match="another run holds the lock"),
+            Lock(bench_clone.records),
+        ):
+            pass
 
-    monkeypatch.setattr(cli, "BenchRun", _ContendingBenchRun)
+    made_run.return_value.run.side_effect = contend
+
     assert cli.main(["run"]) == 0
-    assert made_run[0].lg_envs == ["unused.yaml"]
+    made_run.return_value.run.assert_called_once_with("unused.yaml")
 
 
 def test_main_run_on_sigterm_writes_disabled_and_stops_the_timer(
@@ -257,22 +251,15 @@ def test_main_run_on_sigterm_writes_disabled_and_stops_the_timer(
     _write_bench_toml(bench_clone.checkout)
     monkeypatch.setenv("LG_ENV", "unused.yaml")
 
-    class _StubQueue:
-        def __init__(self, checkout, directory):
-            pass
-
-        def take(self):
-            return {"kind": "run", "pr": 1, "title": "t", "sha": "deadbeef"}
-
-    class _StubCheck:
-        def __init__(self, *a, **kw):
-            pass
-
-        def post(self, *a, **kw):
-            pass
-
-    monkeypatch.setattr(bench_run, "Queue", _StubQueue)
-    monkeypatch.setattr(bench_run, "Check", _StubCheck)
+    queue_class = create_autospec(queue.Queue)
+    queue_class.return_value.take.return_value = {
+        "kind": "run",
+        "pr": 1,
+        "title": "t",
+        "sha": "deadbeef",
+    }
+    monkeypatch.setattr(bench_run, "Queue", queue_class)
+    monkeypatch.setattr(bench_run, "Check", create_autospec(Check))
     bench_test_class.return_value.run.side_effect = lambda *a, **kw: os.kill(
         os.getpid(), signal.SIGTERM
     )
