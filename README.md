@@ -48,8 +48,8 @@ it on the board, and the first target-suite test asserts the booted board's `/et
 commit. A `--skip-build` run's target suite gets `bench_candidate` `None` instead, and runs against the
 board as it already is; its record carries an explicit `skip_build` field, and such a run is never
 evidence for a review or an investigation, both of which need a build. A merge-queue run never skips
-the build. Arguments after `--` reach pytest unchanged; the record lists the tests that ran, whatever a
-layer's own tests recorded against them, and the exact command line.
+the build (ADR 0005 rev 1). Arguments after `--` reach pytest unchanged; the record lists the tests
+that ran, whatever a layer's own tests recorded against them, and the exact command line.
 
 ## The job
 
@@ -269,7 +269,7 @@ GitHub has built, read from the first 50 entries of GitHub's GraphQL merge queue
 GitHub App (`Check.merge_queue`), whose verdict it posts as a GitHub check run (`Check.post`). A
 waiting run queued by hand starts only when that read of the merge queue succeeds: a `git fetch`
 fault or a failed read of GitHub's API writes `DISABLED` as on any tick, before the hand entry
-runs.
+runs (ADR 0005 rev 1).
 
 `bench status --watch` is the view of all of it, run from any directory. It is a Textual app
 (ADR 0006 rev 1) with three tabs: Run shows a run's stages and the selected stage's log, headed by

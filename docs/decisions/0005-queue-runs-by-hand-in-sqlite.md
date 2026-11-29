@@ -62,8 +62,7 @@ run queued by hand, else the first merge-queue entry GitHub has built.**
 7. **A run queued by hand posts nothing and builds no check client.** A failing hook or test in it
    is recorded and is not the bench's fault; any other failure, including a checkout that fails, is
    the bench's and writes `DISABLED`.
-8. **An entry is deleted when taken.** A running entry cannot be removed, and a run that ends in the
-   bench's failure is not queued again.
+8. **An entry is deleted when taken.** A running entry cannot be removed.
 9. **While `DISABLED` is present, entries wait and queueing still works.** The way to run one now is
    `bench run` by hand.
 10. **Queueing needs neither `LG_ENV` nor the board lock,** and is done from any directory: `bench`
