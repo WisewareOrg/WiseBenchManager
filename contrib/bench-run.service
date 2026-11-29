@@ -3,7 +3,6 @@ Description=bench run: build the next queued entry, OTA it to the bench board, p
 
 [Service]
 Type=oneshot
-WorkingDirectory=/path/to/the/layer/checkout
 EnvironmentFile=%h/.config/wisebench/env
 ExecStart=/path/to/the/venv/bin/bench run
 TimeoutStartSec=6h
