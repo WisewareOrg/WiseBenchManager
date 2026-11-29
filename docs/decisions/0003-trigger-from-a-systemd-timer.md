@@ -11,7 +11,8 @@
   `systemctl --user stop`, never `disable` (ADR 0005 rev 1; #60 Queue behaviour; #24 `:enable` and
   `:disable`; #72 Queue tab shows the whole merge queue), and the lock, the records and `DISABLED`
   live in the WiseBenchManager clone that `bench` is installed from, whatever directory it starts in
-  (#74 one-bench defect); the decision is unchanged.
+  (#74 one-bench defect); the choice of a systemd timer under `flock` over a CI runner is
+  unchanged.
 - **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 as trade studies).
 
 ## Context
@@ -55,7 +56,7 @@ host. What the choice is held to:
   leaves a run in progress (the `.service`) alone.
 - **`:disable` only stops the timer; it does not write `DISABLED`.** `DISABLED` means the bench
   faulted, not that it was stopped. Rejected: also writing `DISABLED` with a reason such as
-  "disabled by hand" (owner ruling, 2026-11-13).
+  "disabled by hand".
 
 ## Consequences
 
