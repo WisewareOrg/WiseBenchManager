@@ -402,7 +402,7 @@ def count(seen):
     Returns:
         Text: The count and the directory's name.
     """
-    return palette.styled(f"{len(seen.runs)} records in {seen.directory}/")
+    return palette.styled(f"{len(seen.runs)} records in {seen.directory_name}/")
 
 
 def queue_rows(waiting):

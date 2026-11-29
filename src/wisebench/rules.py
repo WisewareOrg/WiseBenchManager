@@ -22,14 +22,14 @@ class Seen(NamedTuple):
         bench (Bench): The bench's state.
         stopped (str): The `DISABLED` file's text; blank while the bench is not disabled.
         now (datetime | None): When it was read, while a run is live; nothing else shows the time.
-        directory (str): The records directory's name.
+        directory_name (str): The records directory's name.
     """
 
     runs: list
     bench: Bench
     stopped: str
     now: datetime | None
-    directory: str
+    directory_name: str
 
     @property
     def newest(self):
