@@ -149,7 +149,7 @@ class Queue:
         return {"sha": sha, "subject": subject, "clean": not status.strip()}
 
     def add(self, ref, set_name, skip_build, pytest_args, source=None):
-        """Queue a run of `ref` by hand, pinned to the commit `ref` names now.
+        """Queue a run of `ref` by hand, pinned to the commit `ref` names at queue time.
 
         With `source`, `ref` resolves there and its commit is fetched into the checkout, writing
         objects only: no ref and no `FETCH_HEAD`, so it cannot contend with `take()`'s own fetch.
