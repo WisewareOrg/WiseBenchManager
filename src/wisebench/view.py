@@ -1,6 +1,7 @@
-"""The watch view's rules: what the operator sees of the runs, the bench and the queue.
+"""The watch view's words: the text and style of the runs, the bench and the queue.
 
-Nothing here draws; `status` puts these words in Textual's widgets.
+Nothing here draws; `run_view`, `queue_view` and `history_view` put these words in Textual's
+widgets.
 """
 
 import re
