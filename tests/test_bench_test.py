@@ -118,30 +118,29 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
 
     bench.run("env.yaml", ["-k", "x"])
 
-    commands = [command for command, _ in calls]
-    assert commands[0][:2] == ["git", "rev-parse"]
-    assert commands[1][:2] == ["git", "status"]
-    assert commands[2][:2] == ["git", "checkout"]
-    assert commands[3] == "true"
-    assert commands[4] == "true"  # build
-    assert commands[5] == "true"  # bundle
-    assert commands[6][:4] == [sys.executable, "-m", "pytest", "host_suite"]
-    assert "--lg-env" not in commands[6]
-    assert "-k" not in commands[6]
-    assert commands[7][:4] == [sys.executable, "-m", "pytest", "target_suite"]
-    assert commands[7][commands[7].index("--lg-env") + 1] == "env.yaml"
-    assert commands[7][commands[7].index("--bench-candidate") + 1] == "deadbeef"
-    assert commands[7][-2:] == ["-k", "x"]
-    for suite_command in (commands[6], commands[7]):
+    rev_parse, status, checkout, precondition, build, bundle, host, target = calls
+    assert rev_parse[0][:2] == ["git", "rev-parse"]
+    assert status[0][:2] == ["git", "status"]
+    assert checkout[0][:2] == ["git", "checkout"]
+    assert precondition[0] == "true"
+    assert build[0] == "true"
+    assert bundle[0] == "true"
+    host_command, host_env = host
+    target_command, target_env = target
+    assert host_command[:4] == [sys.executable, "-m", "pytest", "host_suite"]
+    assert "--lg-env" not in host_command
+    assert "-k" not in host_command
+    assert target_command[:4] == [sys.executable, "-m", "pytest", "target_suite"]
+    assert target_command[target_command.index("--lg-env") + 1] == "env.yaml"
+    assert target_command[target_command.index("--bench-candidate") + 1] == "deadbeef"
+    assert target_command[-2:] == ["-k", "x"]
+    for suite_command in (host_command, target_command):
         assert "--capture=tee-sys" in suite_command
-    assert commands[7].index("--capture=tee-sys") < commands[7].index("-k")
+    assert target_command.index("--capture=tee-sys") < target_command.index("-k")
 
-    precondition_env = calls[3][1]
-    assert "BENCH_SKIP_BUILD" not in precondition_env
-
-    target_env = calls[7][1]
+    assert "BENCH_SKIP_BUILD" not in precondition[1]
     assert target_env["BENCH_SHA"] == "deadbeef"
-    assert calls[6][1]["PYTHONUNBUFFERED"] == "1"
+    assert host_env["PYTHONUNBUFFERED"] == "1"
     assert target_env["PYTHONUNBUFFERED"] == "1"
 
 
@@ -156,9 +155,10 @@ def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, t
     )
 
     run_dir = next((tmp_path / "records").rglob("bench.log")).parent.resolve()
-    assert calls[3][1].get("BENCH_RECORD_DIR") is None
-    assert calls[6][1]["BENCH_RECORD_DIR"] == str(run_dir / "host_suite")
-    assert calls[7][1]["BENCH_RECORD_DIR"] == str(run_dir / "target_suite")
+    precondition, _build, _bundle, host, target = calls[3:]
+    assert precondition[1].get("BENCH_RECORD_DIR") is None
+    assert host[1]["BENCH_RECORD_DIR"] == str(run_dir / "host_suite")
+    assert target[1]["BENCH_RECORD_DIR"] == str(run_dir / "target_suite")
 
 
 def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path):
@@ -172,12 +172,13 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
 
     bench.run("env.yaml", ["-k", "x"])
 
-    commands = [command for command, _ in calls]
-    assert commands[3] == "true"
-    assert commands[4][:4] == [sys.executable, "-m", "pytest", "target_suite"]
-    assert "--bench-candidate" not in commands[4]
-    assert commands[4][commands[4].index("--lg-env") + 1] == "env.yaml"
-    assert commands[4][-2:] == ["-k", "x"]
+    precondition, target = calls[3:]
+    target_command, target_env = target
+    assert precondition[0] == "true"
+    assert target_command[:4] == [sys.executable, "-m", "pytest", "target_suite"]
+    assert "--bench-candidate" not in target_command
+    assert target_command[target_command.index("--lg-env") + 1] == "env.yaml"
+    assert target_command[-2:] == ["-k", "x"]
 
     lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
     assert any(line.endswith("stage build skipped") for line in lines)
@@ -185,10 +186,7 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
     assert any(line.endswith("stage host_suite skipped") for line in lines)
     assert not any(line.endswith("stage build started") for line in lines)
 
-    precondition_env = calls[3][1]
-    assert precondition_env["BENCH_SKIP_BUILD"] == "true"
-
-    target_env = calls[4][1]
+    assert precondition[1]["BENCH_SKIP_BUILD"] == "true"
     assert target_env["BENCH_SKIP_BUILD"] == "true"
 
 
