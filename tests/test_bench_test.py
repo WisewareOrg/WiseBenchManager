@@ -259,9 +259,7 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
         bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log)
 
 
-def test_hook_output_and_every_marker_land_in_bench_log_in_order(
-    lg_env, monkeypatch, tmp_path, capsys
-):
+def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_path, capsys):
     """Hook output and every marker land in bench.log, in order; nothing prints to a terminal."""
     write_bench_toml(tmp_path, precondition="echo precondition-output")
     bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
@@ -320,9 +318,7 @@ def test_run_started_line_carries_the_pr_number_when_one_is_given(lg_env, tmp_pa
     assert lines[0] == "run started kind=run ref=HEAD pr=7"
 
 
-def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(
-    lg_env, monkeypatch, tmp_path
-):
+def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(lg_env, tmp_path):
     """BenchTest(sha=...) builds `sha`; the record still says `ref=<as typed>`."""
     pinned = head_sha(tmp_path)
     (tmp_path / "tracked.txt").write_text("two\n")
@@ -352,9 +348,7 @@ def _recording_post(tmp_path):
     return post, calls
 
 
-def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(
-    lg_env, monkeypatch, tmp_path
-):
+def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(lg_env, tmp_path):
     """A passing run calls post(None) inside `stage posted`, before `run passed`."""
     post, calls = _recording_post(tmp_path)
 
@@ -375,9 +369,7 @@ def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(
     ]
 
 
-def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed(
-    lg_env, monkeypatch, tmp_path
-):
+def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed(lg_env, tmp_path):
     """A target-suite failure is posted inside `stage posted`, then `run failed`, then raised."""
     write_suite(tmp_path, "target_suite", passing=False)
     post, calls = _recording_post(tmp_path)
@@ -396,9 +388,7 @@ def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed
     assert lines[-1] == "run failed"
 
 
-def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(
-    lg_env, monkeypatch, tmp_path
-):
+def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(lg_env, tmp_path):
     """Stage names in bench.log are the fixed host_suite/target_suite, not the configured paths."""
     write_bench_toml(tmp_path, host_suite="suites/host", target_suite="suites/target")
     write_suite(tmp_path, "suites/host", passing=True)
@@ -517,7 +507,7 @@ def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(
 
 
 def test_a_post_that_raises_ends_the_log_with_posted_error_then_run_error_and_propagates(
-    lg_env, monkeypatch, tmp_path
+    lg_env, tmp_path
 ):
     """A raising `post` logs `stage posted error`, then `run error` last, and propagates."""
 
