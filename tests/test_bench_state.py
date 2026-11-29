@@ -172,15 +172,22 @@ def test_the_timer_is_asked_with_is_active_and_a_one_second_timeout(systemctl, a
     assert kwargs["timeout"] == 1
 
 
-def test_read_run_unit_is_the_settings_run_unit_and_none_without_one_a_file_or_valid_toml():
-    assert bench_state.read_run_unit() is None
-    settings_file().parent.mkdir(parents=True, exist_ok=True)
-    settings_file().write_text("[run\nunit = ")
-    assert bench_state.read_run_unit() is None
-    settings_file().write_text('[github]\nrepo = "a/b"\n')
-    assert bench_state.read_run_unit() is None
-    settings_file().write_text(run_unit_settings())
-    assert bench_state.read_run_unit() == "bench-run"
+@pytest.mark.parametrize(
+    ("settings", "unit"),
+    [
+        (None, None),
+        ("[run\nunit = ", None),
+        ('[github]\nrepo = "a/b"\n', None),
+        (run_unit_settings(), "bench-run"),
+    ],
+    ids=["no file", "invalid toml", "no [run] table", "a [run] unit"],
+)
+def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, unit):
+    if settings is not None:
+        settings_file().parent.mkdir(parents=True, exist_ok=True)
+        settings_file().write_text(settings)
+
+    assert bench_state.read_run_unit() == unit
 
 
 def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, systemctl):

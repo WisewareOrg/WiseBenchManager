@@ -288,13 +288,18 @@ def test_a_last_line_without_its_newline_is_held_until_the_newline_lands(tmp_pat
         with open(run_dir / "bench.log", "ab") as f:
             f.write(data)
 
-    assert build().lines == ()
+    before_newline = build().lines
     append(b"\n")
-    assert build().lines == ("half an output line",)
+    after_newline = build().lines
     append(mark("stage build passed", 2).rstrip("\n").encode())
-    assert build().state == "open"
+    held_state = build().state
     append(b"\n")
-    assert build().state == "passed"
+    landed_state = build().state
+
+    assert before_newline == ()
+    assert after_newline == ("half an output line",)
+    assert held_state == "open"
+    assert landed_state == "passed"
 
 
 def test_runs_are_newest_first_by_stamp_then_numeric_suffix_and_need_a_bench_log(tmp_path):
@@ -365,14 +370,16 @@ def test_a_same_size_rewrite_with_the_old_mtime_is_not_reread_but_a_size_change_
     path = write_record(tmp_path, text=old) / "bench.log"
     before = path.stat()
     records = Records(tmp_path)
-    assert [r.ref for r in records.runs()] == ["aaaa"]
+    first = [r.ref for r in records.runs()]
 
     path.write_text(new)
     os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
-    assert [r.ref for r in records.runs()] == ["aaaa"]
+    same_size = [r.ref for r in records.runs()]
 
     path.write_text(new + mark("stage checkout started", 1))
-    assert [r.ref for r in records.runs()] == ["bbbb"]
+    grown = [r.ref for r in records.runs()]
+
+    assert (first, same_size, grown) == (["aaaa"], ["aaaa"], ["bbbb"])
 
 
 KAS = "2026-11-10 03:10:00 - INFO     - NOTE: "
