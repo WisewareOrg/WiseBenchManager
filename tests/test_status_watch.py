@@ -46,6 +46,7 @@ from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
 from wisebench import palette, status, view
+from wisebench.bench_io import BenchIO
 from wisebench.check import Check
 from wisebench.labgrid_adapter import Place
 from wisebench.records import Records
@@ -654,14 +655,20 @@ class TestQueue(LabgridCase):
             ("hand-zero-1-3333333-4242", -1),
         )
         self.periods(queue=SEVERAL_A_SECOND)
+        reads = []
+        read = BenchIO.entries
+        self.monkeypatch.setattr(BenchIO, "entries", lambda io: reads.append(1) or read(io))
 
         async with self.watch():
             await self.queue_has(3)
             await self.press("j", "j")
             on = self.row_of("#queue-rows")
+            before = len(reads)
             for looks in range(1, 41):
                 await self.pilot.pause(0.05)
                 assert self.row_of("#queue-rows") == on, f"the cursor left {on} after {looks} looks"
+
+            assert len(reads) - before >= 3, f"the queue was read {len(reads) - before} times"
 
     async def test_a_coordinator_that_cannot_be_read_is_said_and_the_rows_stay(self):
         self.fill_line(("hand-zero-1-1111111-4242", -1))
