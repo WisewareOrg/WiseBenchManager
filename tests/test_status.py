@@ -99,6 +99,8 @@ GRAMMAR = {
                 ("build", "skipped"),
                 ("bundle", "error"),
                 ("host_suite", "open"),
+                ("board_checkout", "not-started"),
+                ("board_precondition", "not-started"),
                 ("target_suite", "not-started"),
             ],
             "0123456789abcdef",
@@ -585,7 +587,7 @@ def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
     (run,) = Records(tmp_path / "records").runs()
     assert (run.kind, run.ref, run.pr, run.result) == ("run", "HEAD", 7, result)
     assert {s.name: s.state for s in run.stages} == expected
-    assert len(stage_of(run, "checkout").sha) == 40
+    assert len(next(stage.sha for stage in run.stages if stage.sha)) == 40
     for name in ("host_suite", "target_suite"):
         found = stage_of(run, name).sections
         assert [(s.kind, s.name, s.outcome) for s in found] == sections.get(name, [])
