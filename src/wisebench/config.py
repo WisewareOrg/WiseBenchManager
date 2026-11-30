@@ -1,8 +1,11 @@
 """Config: the layer's `bench.toml` and the bench's own, parsed once into a frozen dataclass."""
 
+import os
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+
+from wisebench.errors import BenchFailure
 
 
 def settings_path():
@@ -81,3 +84,26 @@ class Config:
             github_check=github.get("check"),
             run_unit=bench.get("run", {}).get("unit"),
         )
+
+
+def load_bench_env():
+    """Read `~/.config/wisebench/bench.env` into `os.environ`, its values over the caller's.
+
+    Blank lines and `#` lines are skipped; every other line splits at its first `=`, and one pair
+    of double quotes around the value is removed.
+
+    Raises:
+        BenchFailure: The file cannot be read.
+    """
+    path = Path.home() / ".config" / "wisebench" / "bench.env"
+    try:
+        lines = path.read_text().splitlines()
+    except OSError as exc:
+        raise BenchFailure(f"cannot read {path}: {exc}") from exc
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, _, value = line.strip().partition("=")
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            value = value[1:-1]
+        os.environ[key.strip()] = value

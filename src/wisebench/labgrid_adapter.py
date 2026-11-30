@@ -14,7 +14,7 @@ from labgrid.remote.client import Error as LabgridError
 from labgrid.remote.common import Reservation, ReservationState
 from labgrid.remote.generated import labgrid_coordinator_pb2 as pb2
 
-from wisebench.bench_test import BenchFailure
+from wisebench.errors import BenchFailure
 
 _POLL_SECONDS = 0.2
 
@@ -203,7 +203,8 @@ class Place:
 
         Raises:
             Cancelled: The reservation was cancelled from outside while it waited.
-            BenchFailure: labgrid failed to reserve, acquire or release the place.
+            BenchFailure: labgrid failed to reserve, acquire or release the place; a failed release
+                replaces an exception the body raised.
         """
         token = _run(lambda session: self._wait_for_turn(session, priority))
         try:

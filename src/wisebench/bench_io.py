@@ -3,16 +3,14 @@
 Writes start runs, cancel reservations and change `bench_state`; nothing here takes a lock.
 """
 
-import re
 from datetime import UTC, datetime
 
-from wisebench import bench_run, bench_state, bench_test, git_adapter
+from wisebench import bench_run, bench_state, git_adapter
 from wisebench.clone import locate
+from wisebench.errors import BenchFailure
 from wisebench.labgrid_adapter import Place
 from wisebench.records import Records
 from wisebench.rules import Seen
-
-_RUN_NAME = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})")
 
 
 def _entry(name, holds):
@@ -26,9 +24,8 @@ def _entry(name, holds):
         dict: A hand entry for a `hand-` run or a name that is not a run's, a merge entry for a
         `ci-` run.
     """
-    found = _RUN_NAME.fullmatch(name)
-    kind, sha = found.groups() if found else ("hand", "")
-    if kind == "ci":
+    kind, sha = bench_run.parse_run_name(name) or ("test", "")
+    if kind == "run":
         return {
             "kind": "run",
             "pr": None,
@@ -75,7 +72,7 @@ class BenchIO:
             list[dict]: Entries as `rules.queue` reads them.
 
         Raises:
-            wisebench.bench_test.BenchFailure: labgrid could not be asked.
+            wisebench.errors.BenchFailure: labgrid could not be asked.
         """
         place = Place(self.board)
         holder = place.holder()
@@ -121,7 +118,7 @@ class BenchIO:
         """
         try:
             name, sha = bench_run.start_hand_run(self.board, ref, source)
-        except (bench_test.BenchFailure, OSError) as exc:
+        except (BenchFailure, OSError) as exc:
             return str(exc)
         return f"started {name} {sha[:7]}"
 

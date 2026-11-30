@@ -10,6 +10,7 @@ from pathlib import Path
 
 from wisebench import git_adapter
 from wisebench.config import Config, settings_path
+from wisebench.errors import BenchFailure, CandidateFailure
 from wisebench.plugin import (
     BENCH_CANDIDATE_OPTION,
     BENCH_HOLDS_BUILD,
@@ -24,17 +25,6 @@ from wisebench.plugin import (
     TIMESTAMP,
     write_mark,
 )
-
-
-class BenchFailure(Exception):
-    """A failure that is this runner's own.
-
-    A precondition hook, pytest faulting, or a fixture erroring during setup or teardown.
-    """
-
-
-class CandidateFailure(Exception):
-    """A failure that is the candidate's: a `build`/`bundle` hook, or a test's own call failing."""
 
 
 class BenchTest:

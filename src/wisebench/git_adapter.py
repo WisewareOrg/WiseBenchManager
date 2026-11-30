@@ -8,7 +8,8 @@ import subprocess
 from pathlib import Path
 from subprocess import PIPE
 
-from wisebench import bench_test, clone
+from wisebench import clone
+from wisebench.errors import BenchFailure
 
 _NETWORK_TIMEOUT = 30
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
@@ -22,14 +23,14 @@ def _git(args, cwd, network=False, log=None):
         cwd (pathlib.Path): Where to run it.
         network (bool): Whether the command reaches another repository. A network call is bounded
             by `_NETWORK_TIMEOUT`; a timeout kills git and every process it started. Its failure
-            or timeout is raised as `bench_test.BenchFailure("git <command>: <first stderr line>")`.
+            or timeout is raised as `BenchFailure("git <command>: <first stderr line>")`.
         log (BinaryIO | None): Where standard output and error go; None captures standard output.
 
     Returns:
         str: The command's standard output; empty when `log` is given.
 
     Raises:
-        bench_test.BenchFailure: A network call failed or timed out.
+        BenchFailure: A network call failed or timed out.
         subprocess.CalledProcessError: Any other call failed.
     """
     sink = {"stdout": log, "stderr": subprocess.STDOUT} if log else {"stdout": PIPE, "stderr": PIPE}
@@ -47,13 +48,11 @@ def _git(args, cwd, network=False, log=None):
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)
             process.communicate()
-            raise bench_test.BenchFailure(
-                f"git {args[0]}: timed out after {_NETWORK_TIMEOUT}s"
-            ) from exc
+            raise BenchFailure(f"git {args[0]}: timed out after {_NETWORK_TIMEOUT}s") from exc
     if process.returncode:
         if network:
             lines = (err or "").strip().splitlines()
-            raise bench_test.BenchFailure(
+            raise BenchFailure(
                 f"git {args[0]}: {lines[0] if lines else f'exit status {process.returncode}'}"
             )
         raise subprocess.CalledProcessError(process.returncode, ["git", *args], out, err)
@@ -79,7 +78,7 @@ def resolve(ref, source=None):
 
     Raises:
         subprocess.CalledProcessError: `ref` does not resolve to a commit in `source`.
-        bench_test.BenchFailure: The remote could not be read, or has no such name.
+        BenchFailure: The remote could not be read, or has no such name.
     """
     if source:
         return _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], _directory(source)).strip()
@@ -91,7 +90,7 @@ def resolve(ref, source=None):
     for name in names:
         if name in found:
             return found[name]
-    raise bench_test.BenchFailure(f"{ref} does not resolve to a commit")
+    raise BenchFailure(f"{ref} does not resolve to a commit")
 
 
 def fetch(tree, sha, source=None, log=None):
@@ -104,7 +103,7 @@ def fetch(tree, sha, source=None, log=None):
         log (BinaryIO | None): Where git's output goes.
 
     Raises:
-        bench_test.BenchFailure: The fetch failed or timed out.
+        BenchFailure: The fetch failed or timed out.
     """
     where = str(_directory(source)) if source else "origin"
     _git(["fetch", "--no-write-fetch-head", "--no-auto-maintenance", where, sha], tree, True, log)

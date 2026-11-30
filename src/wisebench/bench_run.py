@@ -4,25 +4,45 @@
 """
 
 import os
+import re
 import subprocess
 import sys
 from datetime import UTC, datetime
 
 from wisebench import clone, git_adapter
 from wisebench.bench_state import DISABLED
-from wisebench.bench_test import BenchFailure, BenchTest, CandidateFailure
+from wisebench.bench_test import BenchTest
 from wisebench.check import Check
-from wisebench.config import Config, settings_path
+from wisebench.config import Config, load_bench_env, settings_path
+from wisebench.errors import BenchFailure, CandidateFailure
 from wisebench.labgrid_adapter import Cancelled, Place
 
 # The labgrid priority of a run, by kind; labgrid's default 0 is an interactive caller's.
 PRIORITY = {"test": -1, "run": -2}
 NAME = {"test": "hand", "run": "ci"}
+KIND = {name: kind for kind, name in NAME.items()}
+_RUN_NAME = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})")
 
 
 def run_name(kind, board, sha):
     """The run's labgrid name: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
     return f"{NAME[kind]}-{board}-{sha[:7]}"
+
+
+def parse_run_name(name):
+    """Read a run's labgrid name back.
+
+    Args:
+        name (str): A labgrid holder or waiter name.
+
+    Returns:
+        tuple[str, str] | None: The run's kind (`"test"` or `"run"`) and its sha7; None for a name
+        that is not a run's.
+    """
+    found = _RUN_NAME.fullmatch(name)
+    if found is None:
+        return None
+    return KIND[found[1]], found[2]
 
 
 def start_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
@@ -144,6 +164,7 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
     os.environ["LG_USERNAME"] = run_name(kind, board, sha)
     priority = PRIORITY[kind]
     try:
+        load_bench_env()
         tags = Place(board).tags()
         if "machine" not in tags:
             raise BenchFailure(f"place {board} has no machine tag")
@@ -171,12 +192,12 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
 
             def check():
                 """The check run's `Check`, made when its verdict is posted."""
-                config = Config.load(clone.builder_dir() / "bench.toml", settings_path())
+                config = Config.load(checkout / "bench.toml", settings_path())
                 return Check.for_machine(config, machine)
 
             def post(failure, run_dir):
                 """Complete the check with the verdict: PASS, or the failure's first line."""
-                summary = f"{records.name}/{run_dir.name}"
+                summary = str(run_dir.relative_to(clone.root()))
                 if failure is None:
                     check().complete(check_id, "success", "PASS", summary)
                 else:

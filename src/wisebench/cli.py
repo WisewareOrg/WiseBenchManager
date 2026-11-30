@@ -6,16 +6,14 @@ commit, which both start.
 """
 
 import argparse
-import os
 import signal
 import sys
-from pathlib import Path
 
 from wisebench import bench_run, clone, status
 from wisebench.bench_state import DISABLED
-from wisebench.bench_test import BenchFailure
 from wisebench.check import Check
-from wisebench.config import Config, settings_path
+from wisebench.config import Config, load_bench_env, settings_path
+from wisebench.errors import BenchFailure
 from wisebench.labgrid_adapter import Place
 
 
@@ -30,29 +28,6 @@ def _raise_on_sigterm(signum, frame):
         BenchFailure: Always.
     """
     raise BenchFailure("terminated")
-
-
-def _load_bench_env():
-    """Read `~/.config/wisebench/bench.env` into `os.environ`, its values over the caller's.
-
-    Blank lines and `#` lines are skipped; every other line splits at its first `=`, and one pair
-    of double quotes around the value is removed.
-
-    Raises:
-        BenchFailure: The file cannot be read.
-    """
-    path = Path.home() / ".config" / "wisebench" / "bench.env"
-    try:
-        lines = path.read_text().splitlines()
-    except OSError as exc:
-        raise BenchFailure(f"cannot read {path}: {exc}") from exc
-    for line in lines:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        key, _, value = line.strip().partition("=")
-        if len(value) >= 2 and value[0] == value[-1] == '"':
-            value = value[1:-1]
-        os.environ[key.strip()] = value
 
 
 def _test(args, pytest_args):
@@ -87,7 +62,7 @@ def _tick():
         int: 0, or 2 with the reason on standard error; a failed tick writes nothing else.
     """
     try:
-        _load_bench_env()
+        load_bench_env()
         config = Config.load(clone.builder_dir() / "bench.toml", settings_path())
         if config.github_check is None:
             raise BenchFailure("the settings file has no [github] table")
@@ -135,7 +110,6 @@ def _execute(args, pytest_args):
     """
     previous_handler = signal.signal(signal.SIGTERM, _raise_on_sigterm)
     try:
-        _load_bench_env()
         bench_run.execute_run(
             args.board,
             args.sha,
