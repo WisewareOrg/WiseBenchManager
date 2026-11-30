@@ -276,9 +276,11 @@ def test_settings_without_a_github_table_end_the_tick_with_a_non_zero_exit_namin
     assert tick.github.seen("run") == []
 
 
-def flag(command, name):
-    """The value after `name` in a run's command line."""
-    return command[command.index(name) + 1]
+def parsed(command):
+    """What the CLI's own parser reads from a started run's command line."""
+    own = list(command[command.index("wisebench.cli") + 1 :])
+    own = own[: own.index("--")] if "--" in own else own
+    return cli.parser().parse_args(own)
 
 
 def test_each_run_carries_the_check_id_start_returned_and_its_entrys_pr(tick):
@@ -291,8 +293,8 @@ def test_each_run_carries_the_check_id_start_returned_and_its_entrys_pr(tick):
     commands = [command for _, command, _ in tick.github.seen("run")]
     assert len(commands) == 4
     for command in commands:
-        name = f"{CHECK} ({machines[flag(command, '--board')]})"
-        sha = flag(command, "--sha")
-        assert int(flag(command, "--check-id")) == tick.github.issued[(name, sha)], command
-        assert int(flag(command, "--pr")) == prs[sha], command
-        assert flag(command, "--kind") == "run", command
+        run = parsed(command)
+        name = f"{CHECK} ({machines[run.board]})"
+        assert run.check_id == tick.github.issued[(name, run.sha)], command
+        assert run.pr == prs[run.sha], command
+        assert run.kind == "run", command
