@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 import pytest
-from helpers import BOARD, MACHINE, add_settings
+from helpers import BOARD, MACHINE, add_settings, run_unit_settings
 from labgrid_helpers import eventually
 from toy import name_of
 
@@ -99,6 +99,7 @@ def tick(bench, monkeypatch, systemctl):
         types.SimpleNamespace: `bench`, `github`, `run` (one tick, its exit code).
     """
     add_settings(SETTINGS)
+    add_settings(run_unit_settings())
     bench.add_board("pi3a", PI3, ci=True)
     bench.add_board("prod", MACHINE)
     bench.coordinator.acquire("build", "interactive")

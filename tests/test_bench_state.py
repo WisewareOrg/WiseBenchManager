@@ -4,7 +4,7 @@ with their failure texts."""
 import subprocess
 
 import pytest
-from helpers import start_argv, stop_argv
+from helpers import run_unit_settings, settings_file, start_argv, stop_argv
 
 from wisebench import bench_state
 
@@ -98,3 +98,21 @@ def test_the_timer_is_asked_with_is_active_and_a_one_second_timeout(systemctl, a
     ((command, kwargs),) = systemctl.invocations
     assert command == ["systemctl", "--user", "is-active", "bench-run.timer"]
     assert kwargs["timeout"] == 1
+
+
+@pytest.mark.parametrize(
+    ("settings", "unit"),
+    [
+        (None, None),
+        ("[run\nunit = ", None),
+        ('[github]\nrepo = "a/b"\n', None),
+        (run_unit_settings(), "bench-run"),
+    ],
+    ids=["no file", "invalid toml", "no [run] table", "a [run] unit"],
+)
+def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, unit):
+    if settings is not None:
+        settings_file().parent.mkdir(parents=True, exist_ok=True)
+        settings_file().write_text(settings)
+
+    assert bench_state.read_run_unit() == unit

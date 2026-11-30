@@ -1,6 +1,7 @@
 """`bench`'s commands: which exist, and the argument errors that end them before any work."""
 
 import pytest
+from helpers import GITHUB_SETTINGS, add_settings
 
 from wisebench import cli
 
@@ -51,3 +52,10 @@ def test_main_status_without_watch_exits_2_asking_for_it(watched, capsys):
     assert "--watch" in err
     assert "invalid choice" not in err
     assert watched == []
+
+
+def test_main_run_returns_2_when_the_settings_have_no_run_table(bench_clone):
+    """The CI tick has no unit to name without a `[run]` table in the bench's settings."""
+    add_settings(GITHUB_SETTINGS)
+
+    assert cli.main(["run"]) == 2
