@@ -1,5 +1,5 @@
 [Unit]
-Description=Run bench run for board %i on a schedule
+Description=Run bench run on a schedule
 
 [Timer]
 OnBootSec=2min

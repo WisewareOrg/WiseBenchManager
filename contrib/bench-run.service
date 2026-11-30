@@ -1,0 +1,7 @@
+[Unit]
+Description=bench run: build the next queued entry, OTA it to the bench board, post a merge-queue entry's verdict
+
+[Service]
+Type=oneshot
+ExecStart=/path/to/the/venv/bin/bench run
+TimeoutStartSec=6h
