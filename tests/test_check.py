@@ -1,4 +1,4 @@
-"""`Check.post`: one completed check run through PyGithub's app authentication."""
+"""`Check`: the merge queue, and a check run posted in progress then completed, as a GitHub App."""
 
 import json
 from pathlib import Path
@@ -84,56 +84,24 @@ def test_init_raises_valueerror_when_repo_is_not_owner_slash_name(private_key_pa
         check.Check(repo, 1, private_key_path, "bench")
 
 
-def test_post_creates_one_completed_check_run(integration, private_key_path):
-    one = check.Check("acme/layer", 1, private_key_path, "a-different-check-name")
-    one.post("deadbeef", "success", "PASS", "records/run")
+def _serve(monkeypatch, response=None, answer=None):
+    """Make the check's installation a real `Github` whose HTTP calls are answered in memory.
 
-    integration.cls.assert_called_once()
-    assert integration.cls.call_args.kwargs["auth"].app_id == "1"
-    integration.cls.return_value.get_repo_installation.assert_called_once_with("acme", "layer")
-    integration.github.get_repo.assert_called_once_with("acme/layer")
-    integration.repository.create_check_run.assert_called_once_with(
-        name="a-different-check-name",
-        head_sha="deadbeef",
-        status="completed",
-        conclusion="success",
-        output={"title": "PASS", "summary": "records/run"},
-    )
+    Only `Requester.requestJsonAndCheck` is replaced, so PyGithub's own calls run.
 
-
-@pytest.mark.parametrize("conclusion", ["pending", "neutral", "skipped"])
-def test_post_raises_valueerror_on_an_invalid_conclusion(integration, private_key_path, conclusion):
-    one = check.Check("acme/layer", 1, private_key_path, "bench")
-    with pytest.raises(ValueError, match="success' or 'failure'"):
-        one.post("deadbeef", conclusion, "title", "summary")
-
-
-@pytest.mark.parametrize("conclusion", ["pending", "neutral", "skipped"])
-def test_post_never_calls_github_integration_on_an_invalid_conclusion(
-    monkeypatch, private_key_path, conclusion
-):
-    def boom(*args, **kwargs):
-        raise AssertionError("GithubIntegration must not be constructed")
-
-    monkeypatch.setattr(check, "GithubIntegration", boom)
-    one = check.Check("acme/layer", 1, private_key_path, "bench")
-    with pytest.raises(ValueError):
-        one.post("deadbeef", conclusion, "title", "summary")
-
-
-def _serve(monkeypatch, response):
-    """Make the check's installation a real `Github` whose HTTP call returns `response` as the body.
-
-    Only `Requester.requestJsonAndCheck` is replaced, so PyGithub's own `graphql_query` runs.
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Restores both at teardown.
+        response (dict | None): The body of every answer.
+        answer (callable | None): `answer(verb, url, input)` returns the body of one answer.
 
     Returns:
-        list[dict]: The input (query and variables) of each request, in order.
+        list[dict]: Each request as `{verb, url, input}`, in order.
     """
     sent = []
 
     def request(self, verb, url, parameters=None, headers=None, input=None, **kwargs):
-        sent.append(input)
-        return {}, response
+        sent.append({"verb": verb, "url": url, "input": input})
+        return {}, answer(verb, url, input) if answer else response
 
     class Installation:
         def get_github_for_installation(self):
@@ -163,22 +131,25 @@ def test_merge_queue_parses_a_recorded_response_into_entries_in_githubs_order(
             "pr": 327,
             "title": "chore(deps): lock file maintenance",
             "sha": "8d534d9120f0859443d92cfa05a88b02d1dc786e",
+            "checks": [],
         },
         {
             "pr": 323,
             "title": "chore(deps): update example-layer digest to f071746",
             "sha": None,
+            "checks": [],
         },
         {
             "pr": 325,
             "title": "chore(deps): update dependency astral-sh/uv to v0.13.8",
             "sha": None,
+            "checks": [],
         },
     ]
     (request,) = sent
-    assert request["variables"] == {"owner": "acme", "name": "layer"}
-    assert 'mergeQueue(branch: "main")' in request["query"]
-    assert "entries(first: 50)" in request["query"]
+    assert request["input"]["variables"] == {"owner": "acme", "name": "layer"}
+    assert 'mergeQueue(branch: "main")' in request["input"]["query"]
+    assert "entries(first: 50)" in request["input"]["query"]
 
 
 def _entry(number, sha, checks):
@@ -189,21 +160,27 @@ def _entry(number, sha, checks):
     }
 
 
-def test_merge_queue_skips_an_entry_that_already_carries_its_check_whatever_its_state(
+def test_merge_queue_lists_every_entry_with_the_names_of_the_check_runs_on_its_commit(
     monkeypatch, private_key_path
 ):
     other = {"__typename": "CheckRun", "name": "bench (raspberrypi3)"}
     mine = {"__typename": "CheckRun", "name": "bench (raspberrypi0-wifi)"}
     nodes = [
         _entry(1, "a1", [other]),
-        _entry(2, "b2", [mine]),
+        _entry(2, "b2", [mine, other]),
         _entry(3, "c3", [{"__typename": "StatusContext"}, other]),
         _entry(4, "d4", None),
     ]
     _serve(monkeypatch, {"data": {"repository": {"mergeQueue": {"entries": {"nodes": nodes}}}}})
 
-    queue = check.Check("acme/layer", 1, private_key_path, "bench (raspberrypi0-wifi)")
-    assert [entry["pr"] for entry in queue.merge_queue()] == [1, 3, 4]
+    entries = check.Check("acme/layer", 1, private_key_path, "bench").merge_queue()
+
+    assert [(e["pr"], e["checks"]) for e in entries] == [
+        (1, ["bench (raspberrypi3)"]),
+        (2, ["bench (raspberrypi0-wifi)", "bench (raspberrypi3)"]),
+        (3, ["bench (raspberrypi3)"]),
+        (4, []),
+    ]
 
 
 def test_merge_queue_of_an_empty_queue_is_empty(monkeypatch, private_key_path):
@@ -218,3 +195,70 @@ def test_merge_queue_of_a_repository_without_a_merge_queue_raises_naming_the_rep
     _serve(monkeypatch, {"data": {"repository": {"mergeQueue": None}}})
     with pytest.raises(ValueError, match="acme/layer has no merge queue on main"):
         check.Check("acme/layer", 1, private_key_path, "bench").merge_queue()
+
+
+def _check_runs(monkeypatch, created=4242):
+    """Serve GitHub's check-run endpoints: a created run has id `created`; returns the requests."""
+
+    def answer(verb, url, input):
+        if verb == "POST" and url.endswith("/check-runs"):
+            return {"id": created, "name": input["name"], "head_sha": input["head_sha"]}
+        if url.endswith(f"/check-runs/{created}"):
+            return {"id": created, "name": "bench", "head_sha": "deadbeef"}
+        return {"full_name": "acme/layer", "name": "layer", "owner": {"login": "acme"}}
+
+    return _serve(monkeypatch, answer=answer)
+
+
+def _writes(sent):
+    return [r for r in sent if r["verb"] in ("POST", "PATCH")]
+
+
+def test_start_creates_the_check_run_in_progress_and_returns_its_id(monkeypatch, private_key_path):
+    sent = _check_runs(monkeypatch)
+
+    one = check.Check("acme/layer", 1, private_key_path, "bench (raspberrypi3)").start("deadbeef")
+
+    assert one == 4242
+    (write,) = _writes(sent)
+    assert (write["verb"], write["url"]) == ("POST", "/repos/acme/layer/check-runs")
+    assert write["input"]["name"] == "bench (raspberrypi3)"
+    assert write["input"]["head_sha"] == "deadbeef"
+    assert write["input"]["status"] == "in_progress"
+    assert "conclusion" not in write["input"]
+
+
+@pytest.mark.parametrize("conclusion", ["success", "failure", "cancelled"])
+def test_complete_finishes_the_check_run_with_the_verdict(
+    monkeypatch, private_key_path, conclusion
+):
+    sent = _check_runs(monkeypatch)
+
+    check.Check("acme/layer", 1, private_key_path, "bench").complete(
+        4242, conclusion, "the title", "records/run"
+    )
+
+    (write,) = _writes(sent)
+    assert (write["verb"], write["url"]) == ("PATCH", "/repos/acme/layer/check-runs/4242")
+    assert write["input"]["status"] == "completed"
+    assert write["input"]["conclusion"] == conclusion
+    assert write["input"]["output"]["title"] == "the title"
+    assert write["input"]["output"]["summary"] == "records/run"
+
+
+@pytest.mark.parametrize("conclusion", ["pending", "neutral"])
+def test_complete_raises_valueerror_on_a_conclusion_it_does_not_post_and_posts_nothing(
+    monkeypatch, private_key_path, conclusion
+):
+    sent = _check_runs(monkeypatch)
+
+    with pytest.raises(ValueError):
+        check.Check("acme/layer", 1, private_key_path, "bench").complete(
+            4242, conclusion, "title", "summary"
+        )
+
+    assert _writes(sent) == []
+
+
+def test_post_is_gone(private_key_path):
+    assert not hasattr(check.Check, "post")
