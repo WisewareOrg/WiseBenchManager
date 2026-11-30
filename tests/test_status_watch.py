@@ -940,7 +940,8 @@ class TestReads(LabgridCase):
             assert typed == [":run main", ":remove", ":disable", ":enable"], "each was typed"
             assert QUESTION in asked, "the question was asked"
             assert self.snapshot() == before, "no byte and no mtime changes"
-            assert processes == [], "no process started"
+            started = [argv for argv in processes if argv[0] != "git"]
+            assert started == [], "no job process started; the preview only reads with git"
             assert self.commands() == [], "systemctl is only asked whether the timer is active"
             assert self.bench.coordinator.holder(BOARD) == "hand-zero-1-1111111", (
                 "labgrid is only read"
