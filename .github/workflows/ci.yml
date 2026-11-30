@@ -23,6 +23,7 @@ jobs:
           fetch-depth: 0 # hatch-vcs derives the version from the tags
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv sync --frozen
+      - run: uv sync --project tools/mitmproxy --frozen
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pytest

@@ -1,44 +1,50 @@
-"""BenchRun: one `bench run` cycle -- the queue head, through `BenchTest`, to one check run."""
+"""BenchRun: one `bench run` cycle -- the next queue entry, through `BenchTest`."""
 
-import os
-import subprocess
 import sys
 from datetime import UTC, datetime
 
+from wisebench.bench_state import DISABLED, stop_timer
 from wisebench.bench_test import BenchTest, CandidateFailure
 from wisebench.check import Check
+from wisebench.config import settings_path
 from wisebench.queue import Queue
 
 
 class BenchRun:
-    """One `bench run` cycle: the queue head, through `BenchTest` in-process, to one check run.
+    """One `bench run` cycle: the next queue entry, through `BenchTest` in-process.
 
-    Holds the checkout, the loaded `Config` and the result directory `DISABLED` sits in. Knows
-    nothing about the lock shared with `bench test` -- the CLI holds that for this call's whole
-    duration.
+    Holds the checkout, the loaded `Config` and the result directory, where `DISABLED` sits and
+    every run's folder goes. Knows nothing about the lock `bench run` holds -- the CLI holds that
+    for this call's whole duration. A merge-queue entry's verdict is posted by `BenchTest`'s
+    `posted` stage, through a callable this class passes to `BenchTest.run`; a run queued by hand
+    posts nothing.
     """
 
     def __init__(self, checkout, config, result_dir):
         """Bind one BenchRun to a checkout, its loaded configuration and its result directory.
 
         Args:
-            checkout (pathlib.Path): The layer's clone this run reads the queue head against,
-                fetches the job's ref into, and tests.
-            config (wisebench.config.Config): `bench.toml`, already loaded; `config.run_unit`
-                names the systemd unit this run disables on the bench's own failure.
-            result_dir (pathlib.Path): The directory `DISABLED` sits in; the CLI's own value.
+            checkout (pathlib.Path): The layer's clone this run reads the queue against,
+                and tests.
+            config (wisebench.config.Config): the configuration, already loaded; `config.run_unit`
+                names the systemd unit this run stops on the bench's own failure.
+            result_dir (pathlib.Path): The records directory: `DISABLED` sits in it and every run's
+                folder goes in it; the CLI's own value.
 
         Raises:
-            ValueError: `config.run_unit` is None (`bench.toml` has no `[run] unit`).
+            ValueError: `config.run_unit` is None (the settings file has no `[run] unit`).
         """
         if config.run_unit is None:
-            raise ValueError("bench.toml is missing [run] unit, required for bench run")
+            raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
         self.checkout = checkout
         self.config = config
         self._result_dir = result_dir
 
     def run(self, lg_env):
-        """Execute one cycle: the queue head, the job, the verdict.
+        """Execute one cycle: take the next queue entry and run it.
+
+        An entry of kind `test` (queued by hand) is recorded as `kind=test` and posts nothing; a
+        candidate failure in it is not a bench fault. A merge-queue entry's verdict is posted.
 
         Args:
             lg_env (str): Path to the labgrid env file (`LG_ENV`), passed through to
@@ -46,22 +52,23 @@ class BenchRun:
 
         Raises:
             Exception: A failure that is this runner's own, not the candidate's -- the
-                `DISABLED` marker is written and `config.run_unit`'s timer disabled first, then
+                `DISABLED` marker is written and `config.run_unit`'s timer stopped first, then
                 this is re-raised as-is so the CLI exits 2.
         """
-        disabled_path = self._result_dir / "DISABLED"
+        disabled_path = self._result_dir / DISABLED
         if disabled_path.exists():
             print("bench run: disabled, see DISABLED")
             return
 
         try:
-            head = Queue(self.checkout).head()
-            if head is None:
+            entry = Queue(self.checkout, self._result_dir).take()
+            if entry is None:
                 print("bench run: no job")
                 return
-            ref, sha = head
-
-            subprocess.run(["git", "fetch", "origin", ref], cwd=self.checkout, check=True)
+            if entry["kind"] == "test":
+                self._run_hand(entry, lg_env)
+                return
+            sha, pr = entry["sha"], entry["pr"]
 
             check = Check(
                 self.config.github_repo,
@@ -69,24 +76,55 @@ class BenchRun:
                 self.config.github_private_key,
                 self.config.github_check,
             )
-            summary = os.path.relpath(self._result_dir, self.checkout)
+
+            def post(failure, run_dir):
+                """Post the check: success without a failure, else failure with its first line.
+
+                Args:
+                    failure (CandidateFailure | None): What failed the candidate; None if it passed.
+                    run_dir (pathlib.Path): The run's folder, whose path under the clone is posted.
+                """
+                summary = f"{self._result_dir.name}/{run_dir.name}"
+                if failure is None:
+                    check.post(sha, "success", "PASS", summary)
+                else:
+                    check.post(sha, "failure", str(failure).splitlines()[0], summary)
 
             try:
-                BenchTest(self.checkout, sha, None).run(lg_env, [])
-            except CandidateFailure as exc:
-                check.post(sha, "failure", str(exc).splitlines()[0], summary)
+                BenchTest(
+                    self.checkout,
+                    sha,
+                    None,
+                    result_dir=self._result_dir,
+                    kind=entry["kind"],
+                    pr=pr,
+                ).run(lg_env, [], post=post)
+            except CandidateFailure:
                 return
-
-            check.post(sha, "success", "PASS", summary)
         except Exception as exc:
             disabled_path.parent.mkdir(parents=True, exist_ok=True)
             reason = str(exc).splitlines()[0] if str(exc) else ""
             disabled_path.write_text(f"{datetime.now(UTC).isoformat()}\n{reason}\n")
-            result = subprocess.run(
-                ["systemctl", "--user", "disable", "--now", f"{self.config.run_unit}.timer"],
-                capture_output=True,
-                text=True,
-            )
-            if result.returncode != 0:
-                print(f"bench run: systemctl failed: {result.stderr.strip()}", file=sys.stderr)
+            failure = stop_timer(self.config.run_unit)
+            if failure:
+                print(f"bench run: {failure}", file=sys.stderr)
             raise
+
+    def _run_hand(self, entry, lg_env):
+        """Run a hand entry as `kind=test`: its queued sha and options, nothing posted.
+
+        A candidate failure is recorded by `BenchTest` and ends the run normally.
+        """
+        hand = BenchTest(
+            self.checkout,
+            entry["ref"],
+            entry["set"],
+            result_dir=self._result_dir,
+            skip_build=entry["skip_build"],
+            kind=entry["kind"],
+            sha=entry["sha"],
+        )
+        try:
+            hand.run(lg_env, entry["args"])
+        except CandidateFailure:
+            return

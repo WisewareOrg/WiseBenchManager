@@ -1,60 +1,42 @@
 """`Check.post`: one completed check run through PyGithub's app authentication."""
 
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import create_autospec
+
 import pytest
 from github import Auth, Github, GithubIntegration, Repository
 from github.Installation import Installation
+from github.Requester import Requester
 
 from wisebench import check
 
-
-class FakeRepository:
-    """Records every `create_check_run` call."""
-
-    def __init__(self):
-        self.calls = []
-
-    def create_check_run(self, **kwargs):
-        self.calls.append(kwargs)
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
-class FakeGithub:
-    """Records every `get_repo` call; `get_repo` returns the one `FakeRepository`."""
+@pytest.fixture
+def integration(monkeypatch):
+    """Replace `GithubIntegration` in `check` with an autospec chain down to the repository.
 
-    def __init__(self, repository):
-        self._repository = repository
-        self.get_repo_calls = []
+    Every link takes the real signatures, so a test fails when PyGithub's change.
 
-    def get_repo(self, full_name_or_id):
-        self.get_repo_calls.append(full_name_or_id)
-        return self._repository
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Restores the real class at teardown.
 
-
-class FakeInstallation:
-    """`get_github_for_installation` returns a `FakeGithub` over the one `FakeRepository`."""
-
-    def __init__(self, repository):
-        self._repository = repository
-        self.github = FakeGithub(repository)
-
-    def get_github_for_installation(self):
-        return self.github
-
-
-class FakeGithubIntegration:
-    """Records its calls; `get_repo_installation` returns a fixed `FakeInstallation`."""
-
-    instances = []
-
-    def __init__(self, *, auth):
-        self.auth = auth
-        self.repository = FakeRepository()
-        self.installation = FakeInstallation(self.repository)
-        self.get_repo_installation_calls = []
-        FakeGithubIntegration.instances.append(self)
-
-    def get_repo_installation(self, owner, name):
-        self.get_repo_installation_calls.append((owner, name))
-        return self.installation
+    Returns:
+        types.SimpleNamespace: `cls`, the mocked `GithubIntegration`, and the mocked `github`
+        and `repository` it leads to.
+    """
+    repository = create_autospec(Repository.Repository, instance=True)
+    github = create_autospec(Github, instance=True)
+    github.get_repo.return_value = repository
+    installation = create_autospec(Installation, instance=True)
+    installation.get_github_for_installation.return_value = github
+    cls = create_autospec(GithubIntegration)
+    cls.return_value.get_repo_installation.return_value = installation
+    monkeypatch.setattr(check, "GithubIntegration", cls)
+    return SimpleNamespace(cls=cls, github=github, repository=repository)
 
 
 @pytest.fixture
@@ -62,14 +44,6 @@ def private_key_path(tmp_path):
     path = tmp_path / "app.pem"
     path.write_text("not-a-real-key")
     return path
-
-
-def test_pygithub_app_auth_chain_exists_on_the_installed_version():
-    assert hasattr(Auth, "AppAuth")
-    assert hasattr(GithubIntegration, "get_repo_installation")
-    assert hasattr(Installation, "get_github_for_installation")
-    assert hasattr(Github, "get_repo")
-    assert hasattr(Repository.Repository, "create_check_run")
 
 
 def test_init_raises_oserror_when_the_private_key_path_is_missing(tmp_path):
@@ -110,30 +84,25 @@ def test_init_raises_valueerror_when_repo_is_not_owner_slash_name(private_key_pa
         check.Check(repo, 1, private_key_path, "bench")
 
 
-def test_post_creates_one_completed_check_run(monkeypatch, private_key_path):
-    FakeGithubIntegration.instances = []
-    monkeypatch.setattr(check, "GithubIntegration", FakeGithubIntegration)
+def test_post_creates_one_completed_check_run(integration, private_key_path):
     one = check.Check("acme/layer", 1, private_key_path, "a-different-check-name")
     one.post("deadbeef", "success", "PASS", "records/run")
 
-    integration = FakeGithubIntegration.instances[0]
-    assert integration.auth.app_id == "1"
-    assert integration.get_repo_installation_calls == [("acme", "layer")]
-    assert integration.installation.github.get_repo_calls == ["acme/layer"]
-    assert integration.repository.calls == [
-        {
-            "name": "a-different-check-name",
-            "head_sha": "deadbeef",
-            "status": "completed",
-            "conclusion": "success",
-            "output": {"title": "PASS", "summary": "records/run"},
-        }
-    ]
+    integration.cls.assert_called_once()
+    assert integration.cls.call_args.kwargs["auth"].app_id == "1"
+    integration.cls.return_value.get_repo_installation.assert_called_once_with("acme", "layer")
+    integration.github.get_repo.assert_called_once_with("acme/layer")
+    integration.repository.create_check_run.assert_called_once_with(
+        name="a-different-check-name",
+        head_sha="deadbeef",
+        status="completed",
+        conclusion="success",
+        output={"title": "PASS", "summary": "records/run"},
+    )
 
 
 @pytest.mark.parametrize("conclusion", ["pending", "neutral", "skipped"])
-def test_post_raises_valueerror_on_an_invalid_conclusion(monkeypatch, private_key_path, conclusion):
-    monkeypatch.setattr(check, "GithubIntegration", FakeGithubIntegration)
+def test_post_raises_valueerror_on_an_invalid_conclusion(integration, private_key_path, conclusion):
     one = check.Check("acme/layer", 1, private_key_path, "bench")
     with pytest.raises(ValueError, match="success' or 'failure'"):
         one.post("deadbeef", conclusion, "title", "summary")
@@ -150,3 +119,77 @@ def test_post_never_calls_github_integration_on_an_invalid_conclusion(
     one = check.Check("acme/layer", 1, private_key_path, "bench")
     with pytest.raises(ValueError):
         one.post("deadbeef", conclusion, "title", "summary")
+
+
+def _serve(monkeypatch, response):
+    """Make the check's installation a real `Github` whose HTTP call returns `response` as the body.
+
+    Only `Requester.requestJsonAndCheck` is replaced, so PyGithub's own `graphql_query` runs.
+
+    Returns:
+        list[dict]: The input (query and variables) of each request, in order.
+    """
+    sent = []
+
+    def request(self, verb, url, parameters=None, headers=None, input=None, **kwargs):
+        sent.append(input)
+        return {}, response
+
+    class Installation:
+        def get_github_for_installation(self):
+            return Github(auth=Auth.Token("unused"))
+
+    class Integration:
+        def __init__(self, *, auth):
+            pass
+
+        def get_repo_installation(self, owner, name):
+            return Installation()
+
+    monkeypatch.setattr(Requester, "requestJsonAndCheck", request)
+    monkeypatch.setattr(check, "GithubIntegration", Integration)
+    return sent
+
+
+def test_merge_queue_parses_a_recorded_response_into_entries_in_githubs_order(
+    monkeypatch, private_key_path
+):
+    sent = _serve(monkeypatch, json.loads((FIXTURES / "merge_queue_response.json").read_text()))
+
+    entries = check.Check("acme/layer", 1, private_key_path, "bench").merge_queue()
+
+    assert entries == [
+        {
+            "pr": 327,
+            "title": "chore(deps): lock file maintenance",
+            "sha": "8d534d9120f0859443d92cfa05a88b02d1dc786e",
+        },
+        {
+            "pr": 323,
+            "title": "chore(deps): update example-layer digest to f071746",
+            "sha": None,
+        },
+        {
+            "pr": 325,
+            "title": "chore(deps): update dependency astral-sh/uv to v0.13.8",
+            "sha": None,
+        },
+    ]
+    (request,) = sent
+    assert request["variables"] == {"owner": "acme", "name": "layer"}
+    assert 'mergeQueue(branch: "main")' in request["query"]
+    assert "entries(first: 50)" in request["query"]
+
+
+def test_merge_queue_of_an_empty_queue_is_empty(monkeypatch, private_key_path):
+    nodes = {"entries": {"nodes": []}}
+    _serve(monkeypatch, {"data": {"repository": {"mergeQueue": nodes}}})
+    assert check.Check("acme/layer", 1, private_key_path, "bench").merge_queue() == []
+
+
+def test_merge_queue_of_a_repository_without_a_merge_queue_raises_naming_the_repository(
+    monkeypatch, private_key_path
+):
+    _serve(monkeypatch, {"data": {"repository": {"mergeQueue": None}}})
+    with pytest.raises(ValueError, match="acme/layer has no merge queue on main"):
+        check.Check("acme/layer", 1, private_key_path, "bench").merge_queue()
