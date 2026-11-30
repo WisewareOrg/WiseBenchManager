@@ -1,130 +1,152 @@
-"""BenchRun: one `bench run` cycle -- the next queue entry, through `BenchTest`."""
+"""A job: one commit tested on one board, waiting in labgrid's lines for the builder then the board.
 
+`start_job` starts a job as a detached process of its own; `run_job` is what that process does.
+"""
+
+import os
+import subprocess
 import sys
 from datetime import UTC, datetime
 
-from wisebench.bench_state import DISABLED, stop_timer
-from wisebench.bench_test import BenchTest, CandidateFailure
+from wisebench import clone
+from wisebench.bench_state import DISABLED
+from wisebench.bench_test import BenchFailure, BenchTest, CandidateFailure
 from wisebench.check import Check
-from wisebench.config import settings_path
-from wisebench.queue import Queue
+from wisebench.config import Config, settings_path
+from wisebench.labgrid_adapter import Cancelled, Place
+
+# The labgrid priority of a job, by kind; labgrid's default 0 is an interactive caller's.
+PRIORITY = {"test": -1, "run": -2}
+NAME = {"test": "hand", "run": "ci"}
 
 
-class BenchRun:
-    """One `bench run` cycle: the next queue entry, through `BenchTest` in-process.
+def job_name(kind, board, sha):
+    """The job's labgrid name: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
+    return f"{NAME[kind]}-{board}-{sha[:7]}"
 
-    Holds the checkout, the loaded `Config` and the result directory, where `DISABLED` sits and
-    every run's folder goes. Knows nothing about the lock `bench run` holds -- the CLI holds that
-    for this call's whole duration. A merge-queue entry's verdict is posted by `BenchTest`'s
-    `posted` stage, through a callable this class passes to `BenchTest.run`; a run queued by hand
-    posts nothing.
+
+def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
+    """Start `bench job` as a detached process in a session of its own, and return.
+
+    Args:
+        board (str): The board's name.
+        sha (str): The commit to test.
+        ref (str): The name the record shows.
+        kind (str): `"test"` for a hand job, `"run"` for a CI job.
+        set_name (str | None): The replay set name.
+        skip_build (bool): Whether the job skips the build.
+        source (str | None): A directory to fetch `sha` from.
+        pytest_args (list[str]): Arguments for the target suite.
+        pr (int | None): The merge-queue entry's PR.
+        check_id (int | None): The check run the job completes with its verdict.
+
+    Returns:
+        str: The job's labgrid name.
+
+    Raises:
+        OSError: The process could not be started.
     """
+    command = [sys.executable, "-m", "wisebench.cli", "job", "--board", board, "--sha", sha]
+    command += ["--ref", ref, "--kind", kind]
+    for flag, value in (
+        ("--set", set_name),
+        ("--source", source),
+        ("--pr", pr),
+        ("--check-id", check_id),
+    ):
+        if value is not None:
+            command += [flag, str(value)]
+    if skip_build:
+        command.append("--skip-build")
+    if pytest_args:
+        command += ["--", *pytest_args]
+    subprocess.Popen(
+        command,
+        start_new_session=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return job_name(kind, board, sha)
 
-    def __init__(self, checkout, config, result_dir):
-        """Bind one BenchRun to a checkout, its loaded configuration and its result directory.
 
-        Args:
-            checkout (pathlib.Path): The layer's clone this run reads the queue against,
-                and tests.
-            config (wisebench.config.Config): the configuration, already loaded; `config.run_unit`
-                names the systemd unit this run stops on the bench's own failure.
-            result_dir (pathlib.Path): The records directory: `DISABLED` sits in it and every run's
-                folder goes in it; the CLI's own value.
+def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
+    """Wait for the builder and build, then wait for the board and test; write the record.
 
-        Raises:
-            ValueError: `config.run_unit` is None (the settings file has no `[run] unit`).
-        """
-        if config.run_unit is None:
-            raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
-        self.checkout = checkout
-        self.config = config
-        self._result_dir = result_dir
+    Runs under the job's labgrid name as `LG_USERNAME`. A job whose image exists, or that skips
+    the build, never waits for the builder. A job whose reservation is cancelled from outside ends
+    with its run folder removed and nothing else written. A bench fault in any step writes the
+    board's `DISABLED`, then is raised.
 
-    def run(self, lg_env):
-        """Execute one cycle: take the next queue entry and run it.
+    Args:
+        board (str): The board's name.
+        sha (str): The commit to test.
+        ref (str): The name the record shows.
+        kind (str): `"test"` or `"run"`; a `"run"` job completes check `check_id`.
+        set_name (str | None): The replay set name.
+        skip_build (bool): Whether to skip the build.
+        source (str | None): A directory to fetch `sha` from.
+        pytest_args (list[str]): Arguments for the target suite.
+        pr (int | None): The merge-queue entry's PR, for the record.
+        check_id (int | None): The check run to complete.
 
-        An entry of kind `test` (queued by hand) is recorded as `kind=test` and posts nothing; a
-        candidate failure in it is not a bench fault. A merge-queue entry's verdict is posted.
-
-        Args:
-            lg_env (str): Path to the labgrid env file (`LG_ENV`), passed through to
-                `BenchTest.run`.
-
-        Raises:
-            Exception: A failure that is this runner's own, not the candidate's -- the
-                `DISABLED` marker is written and `config.run_unit`'s timer stopped first, then
-                this is re-raised as-is so the CLI exits 2.
-        """
-        disabled_path = self._result_dir / DISABLED
-        if disabled_path.exists():
-            print("bench run: disabled, see DISABLED")
-            return
-
-        try:
-            entry = Queue(self.checkout, self._result_dir).take()
-            if entry is None:
-                print("bench run: no job")
-                return
-            if entry["kind"] == "test":
-                self._run_hand(entry, lg_env)
-                return
-            sha, pr = entry["sha"], entry["pr"]
-
-            check = Check(
-                self.config.github_repo,
-                self.config.github_app_id,
-                self.config.github_private_key,
-                self.config.github_check,
-            )
+    Raises:
+        Exception: A failure that is the bench's own, after `DISABLED` is written.
+    """
+    checkout, records = clone.locate(board)
+    os.environ["LG_USERNAME"] = job_name(kind, board, sha)
+    priority = PRIORITY[kind]
+    run = None
+    try:
+        tags = Place(board).tags()
+        if "machine" not in tags:
+            raise BenchFailure(f"place {board} has no machine tag")
+        machine = tags["machine"]
+        image_dir = clone.images_dir() / sha / machine
+        run = BenchTest(
+            checkout,
+            ref,
+            set_name,
+            result_dir=records,
+            sha=sha,
+            builder=clone.builder_dir(),
+            skip_build=skip_build,
+            kind=kind,
+            pr=pr,
+            machine=machine,
+            priority=priority,
+            source=source,
+        )
+        run.begin()
+        os.dup2(run.log.fileno(), 1)
+        os.dup2(run.log.fileno(), 2)
+        check = post = None
+        if check_id is not None:
+            config = Config.load(clone.builder_dir() / "bench.toml", settings_path())
+            check = Check.for_machine(config, machine)
 
             def post(failure, run_dir):
-                """Post the check: success without a failure, else failure with its first line.
-
-                Args:
-                    failure (CandidateFailure | None): What failed the candidate; None if it passed.
-                    run_dir (pathlib.Path): The run's folder, whose path under the clone is posted.
-                """
-                summary = f"{self._result_dir.name}/{run_dir.name}"
+                """Complete the check with the verdict: PASS, or the failure's first line."""
+                summary = f"{records.name}/{run_dir.name}"
                 if failure is None:
-                    check.post(sha, "success", "PASS", summary)
+                    check.complete(check_id, "success", "PASS", summary)
                 else:
-                    check.post(sha, "failure", str(failure).splitlines()[0], summary)
+                    check.complete(check_id, "failure", str(failure).splitlines()[0], summary)
 
-            try:
-                BenchTest(
-                    self.checkout,
-                    sha,
-                    None,
-                    result_dir=self._result_dir,
-                    kind=entry["kind"],
-                    pr=pr,
-                ).run(lg_env, [], post=post)
-            except CandidateFailure:
-                return
-        except Exception as exc:
-            disabled_path.parent.mkdir(parents=True, exist_ok=True)
-            reason = str(exc).splitlines()[0] if str(exc) else ""
-            disabled_path.write_text(f"{datetime.now(UTC).isoformat()}\n{reason}\n")
-            failure = stop_timer(self.config.run_unit)
-            if failure:
-                print(f"bench run: {failure}", file=sys.stderr)
-            raise
-
-    def _run_hand(self, entry, lg_env):
-        """Run a hand entry as `kind=test`: its queued sha and options, nothing posted.
-
-        A candidate failure is recorded by `BenchTest` and ends the run normally.
-        """
-        hand = BenchTest(
-            self.checkout,
-            entry["ref"],
-            entry["set"],
-            result_dir=self._result_dir,
-            skip_build=entry["skip_build"],
-            kind=entry["kind"],
-            sha=entry["sha"],
-        )
         try:
-            hand.run(lg_env, entry["args"])
+            if not skip_build and not image_dir.is_dir():
+                with Place("build").hold(priority):
+                    run.build_stages(image_dir, post)
+            with Place(board).hold(priority):
+                run.board_stages(str(clone.env_path(board)), image_dir, pytest_args, post)
+        except Cancelled:
+            run.discard()
+            if check is not None:
+                check.complete(check_id, "cancelled", "cancelled", os.environ["LG_USERNAME"])
         except CandidateFailure:
-            return
+            pass
+    except Exception as exc:
+        reason = str(exc).splitlines()[0] if str(exc) else ""
+        (records / DISABLED).parent.mkdir(parents=True, exist_ok=True)
+        (records / DISABLED).write_text(f"{datetime.now(UTC).isoformat()}\n{reason}\n")
+        raise
