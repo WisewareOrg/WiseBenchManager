@@ -139,7 +139,7 @@ TIMES_OUT = object()
 
 
 class FakePopen:
-    """A `subprocess.Popen` stand-in for `Queue._git`: scripted output, a pid no process has.
+    """A `subprocess.Popen` stand-in for `bench_test._git`: scripted output, a pid no process has.
 
     `communicate(timeout=...)` returns the scripted `(stdout, stderr)`, or, for `TIMES_OUT`,
     raises `TimeoutExpired` once and then returns empty output, as a reaped child does.
@@ -303,3 +303,39 @@ def holding(directory):
             yield
         finally:
             fcntl.flock(held, fcntl.LOCK_UN)
+
+
+def hold(phase):
+    """A `holding` that holds nothing: the place is the test's, as a job's would be."""
+    return contextlib.nullcontext()
+
+
+def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
+    """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
+
+    Args:
+        checkout (pathlib.Path): The board's checkout, and the builder's tree.
+        ref (str): The ref the record shows.
+        set_name (str | None): The replay set.
+        sha (str | None): The commit; None takes `checkout`'s HEAD.
+        **options: `skip_build`, `kind` or `pr`, as the job passes them.
+
+    Returns:
+        wisebench.bench_test.BenchTest: The run; its records go in `checkout/records`.
+    """
+    from wisebench import bench_test
+
+    sha = sha or head_sha(checkout)
+    return bench_test.BenchTest(
+        checkout,
+        ref,
+        set_name,
+        result_dir=checkout / "records",
+        builder=checkout,
+        image_dir=checkout / "images" / sha / "raspberrypi0-wifi",
+        machine="raspberrypi0-wifi",
+        priority=-1,
+        name=f"hand-zero-{sha[:7]}",
+        sha=sha,
+        **options,
+    )

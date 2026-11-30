@@ -29,6 +29,9 @@ STOPPED = "2026-11-10T03:15:00+00:00\nthe board is gone\n"
 PASSED = parsed(run_log())
 BUILDING = parsed(run_log("build"))
 BY_HAND = parsed(run_log(kind="test", ref="feature-a", pr=None))
+HAND_3 = job("test", "T3", "hand-zero-3333333")
+HAND_4 = job("test", "T4", "hand-zero-4444444")
+CI = job("run", "T9", "ci-zero-9999999")
 
 
 def seen(runs, bench=IDLE, now=None):
@@ -261,7 +264,10 @@ def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live():
 
 
 def test_the_queue_is_the_running_run_then_the_boards_waiting_jobs_in_labgrids_order(local_zone):
-    jobs = [job("test", "T3", "1111111"), job("run", "T4", "2222222")]
+    jobs = [
+        job("test", "T3", "hand-zero-1111111", "1111111"),
+        job("run", "T4", "ci-zero-2222222", "2222222"),
+    ]
 
     rows = words(view.queue_rows(rules.queue(seen([BUILDING], LIVE), jobs)))
     idle = words(view.queue_rows(rules.queue(seen([PASSED], IDLE), jobs)))
@@ -284,10 +290,10 @@ def test_a_running_run_by_hand_says_so():
     ("bench", "jobs", "place"),
     [
         (IDLE, [], "joins as 1"),
-        (IDLE, [job("run", "T9")], "joins as 1"),
-        (LIVE, [job("run", "T9")], "joins as 2, after PR #31"),
-        (LIVE, [job("test", "T3"), job("test", "T4"), job("run", "T9")], "joins as 4"),
-        (LIVE, [job("test", "T3"), job("run", "T9")], "joins as 3"),
+        (IDLE, [CI], "joins as 1"),
+        (LIVE, [CI], "joins as 2, after PR #31"),
+        (LIVE, [HAND_3, HAND_4, CI], "joins as 4"),
+        (LIVE, [HAND_3, CI], "joins as 3"),
     ],
     ids=["empty", "a ci job", "a running run", "runs by hand", "a run by hand and a ci job"],
 )

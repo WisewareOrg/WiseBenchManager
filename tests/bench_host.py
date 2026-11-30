@@ -143,14 +143,17 @@ class Coordinator:
 
     def reservations(self):
         """Every reservation the coordinator holds, as `Reservation`s."""
-        found, fields = [], None
+        found, fields, section = [], None, None
         for line in self.client("reservations").splitlines():
             if line.startswith("Reservation '"):
-                fields = {"filters": {}}
+                fields, section = {"filters": {}}, None
                 found.append(fields)
                 continue
-            key, _, value = line.strip().partition(": ")
-            if key == "main":
+            key, _, value = line.strip().partition(":")
+            value = value.strip()
+            if line.startswith("  ") and not line.startswith("    "):
+                section = key
+            if key == "main" and section == "filters":
                 fields["filters"] = dict(pair.split("=", 1) for pair in value.split())
             elif key in ("owner", "token", "state", "prio"):
                 fields[key] = value
@@ -187,7 +190,8 @@ class ToyLayer:
     variables it saw, `args` the pytest arguments of a suite. `control` maps a step to `fail`
     (a hook exits 1, a suite's test fails), `fault` (a suite's pytest exits 3) or `overrun` (a
     suite's test sends the job, its pytest's parent, the `SIGALRM` a hold past its limit gets,
-    then sleeps); every other step passes. The bundle hook writes `candidate.raucb` into
+    then sleeps) or `killed` (a suite's test kills the job with `SIGKILL`, then passes); every
+    other step passes. The bundle hook writes `candidate.raucb` into
     `BENCH_IMAGE_DIR`.
 
     Args:
@@ -292,6 +296,8 @@ def record(step, args=()):
     if outcome == "overrun":
         os.kill(os.getppid(), signal.SIGALRM)
         time.sleep(60)
+    if outcome == "killed":
+        os.kill(os.getppid(), signal.SIGKILL)
     return outcome
 
 

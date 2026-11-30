@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 from helpers import (
+    a_job,
+    hold,
     repo_with_one_commit,
     write_bench_toml,
     write_lg_env,
@@ -575,18 +577,10 @@ def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, precondition=options.get("precondition", "true"))
     setup(tmp_path)
-    runner = bench_test.BenchTest(
-        tmp_path,
-        "HEAD",
-        None,
-        result_dir=tmp_path / "records",
-        skip_build=options.get("skip_build", False),
-        kind="run",
-        pr=7,
-    )
+    runner = a_job(tmp_path, skip_build=options.get("skip_build", False), kind="run", pr=7)
     post = None if options.get("post") is False else (lambda failure, run_dir: None)
     try:
-        runner.run(write_lg_env(tmp_path), [], post=post)
+        runner.run(write_lg_env(tmp_path), [], holding=hold, post=post)
         raised = None
     except Exception as exc:
         raised = exc

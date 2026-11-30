@@ -107,16 +107,23 @@ def stage_of(run, name):
     return next(stage for stage in run.stages if stage.name == name)
 
 
-def job(kind="test", token="T3", sha="1111111", added="2026-11-10T03:15:00+00:00"):
+def job(
+    kind="test",
+    token="T3",
+    name="hand-zero-1111111",
+    sha="1111111",
+    added="2026-11-10T03:15:00+00:00",
+):
     """A job waiting for the board, as `BenchIO.jobs` lists it from labgrid's reservations.
 
     Args:
         kind (str): "test" for a hand job, "run" for a CI job; the prefix of its labgrid name.
-        token (str): Its reservation's token.
+        token (str): Its reservation's token, the row's key and what `:remove` cancels.
+        name (str): Its labgrid name, which `:remove`'s message names.
         sha (str): The sha7 its labgrid name ends in.
         added (str): Its reservation's `created`, ISO-8601.
     """
-    return {"kind": kind, "token": token, "sha": sha, "added": added}
+    return {"kind": kind, "token": token, "name": name, "sha": sha, "added": added}
 
 
 REAL_RUN = Path(__file__).parent / "fixtures" / "real_run"

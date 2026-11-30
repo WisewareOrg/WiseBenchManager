@@ -346,3 +346,47 @@ class TestAJob:
         assert stops == 1, f"bench-run.timer is stopped once, by the first job: {stops}"
         assert self.coordinator.holder("prod") is None, "prod is released"
         assert self.coordinator.reservations() == [], "no reservation is left"
+
+    @pytest.mark.parametrize(
+        ("options", "candidate", "skip_build"),
+        [((), "the commit", None), (("--skip-build",), None, "true")],
+        ids=["its image is kept", "--skip-build"],
+    )
+    def test_only_skip_build_runs_the_target_suite_without_a_candidate(
+        self, options, candidate, skip_build
+    ):
+        if not options:
+            self.keep_image()
+
+        self.start(*options)
+        self.bench.jobs_after_waiting()
+
+        (suite,) = self.steps("target_suite")
+        args = suite.args
+        given = args[args.index("--bench-candidate") + 1] if "--bench-candidate" in args else None
+        expected = self.sha if candidate else None
+        assert given == expected, f"the target suite's --bench-candidate is {given}: {args}"
+        assert suite.env.get("BENCH_SKIP_BUILD") == skip_build, (
+            f"BENCH_SKIP_BUILD is {skip_build}: {suite.env}"
+        )
+
+    @pytest.mark.parametrize(
+        "outcome",
+        [
+            {"build": "fail"},
+            {"host_suite": "fail"},
+            {"host_suite": "fault"},
+            {"host_suite": "killed"},
+        ],
+        ids=["build failed", "host suite failed", "fault in the host suite", "killed building"],
+    )
+    def test_a_build_that_does_not_pass_keeps_no_image(self, outcome):
+        self.layer.make(**outcome)
+        (last_step,) = outcome
+
+        self.start()
+        self.bench.jobs_after_waiting()
+        assert self.steps(last_step), f"the job reached {last_step}"
+
+        image = self.bench.image(self.sha)
+        assert not image.exists(), f"no image is kept for a build that did not pass: {image}"
