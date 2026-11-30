@@ -9,6 +9,7 @@ import sys
 import pytest
 from helpers import (
     git,
+    head_sha,
     marker_lines,
     repo_with_one_commit,
     write_bench_toml,
@@ -81,6 +82,29 @@ def test_a_failing_target_suite_is_a_candidate_failure(monkeypatch, tmp_path):
         bench.run(lg_env, [])
 
 
+@pytest.fixture
+def lg_env(monkeypatch, tmp_path):
+    """A layer checkout in `tmp_path` whose hooks and both suites pass, run with real subprocesses.
+
+    The working directory is the checkout. A test overrides what it needs by writing the
+    `bench.toml` or a suite again.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Restores the working directory and `subprocess.run`.
+        tmp_path (pathlib.Path): The test's own temporary directory.
+
+    Returns:
+        str: The path of the labgrid env file (`LG_ENV`).
+    """
+    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
+    monkeypatch.chdir(tmp_path)
+    repo_with_one_commit(tmp_path)
+    write_bench_toml(tmp_path)
+    write_suite(tmp_path, "host_suite", passing=True)
+    write_suite(tmp_path, "target_suite", passing=True)
+    return write_lg_env(tmp_path)
+
+
 def _stub_subprocess(monkeypatch):
     """Stub `bench_test.subprocess.run`, recording every call's command and environment.
 
@@ -117,30 +141,29 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
 
     bench.run("env.yaml", ["-k", "x"])
 
-    commands = [command for command, _ in calls]
-    assert commands[0][:2] == ["git", "rev-parse"]
-    assert commands[1][:2] == ["git", "status"]
-    assert commands[2][:2] == ["git", "checkout"]
-    assert commands[3] == "true"  # precondition
-    assert commands[4] == "true"  # build
-    assert commands[5] == "true"  # bundle
-    assert commands[6][:4] == [sys.executable, "-m", "pytest", "host_suite"]
-    assert "--lg-env" not in commands[6]
-    assert "-k" not in commands[6]
-    assert commands[7][:4] == [sys.executable, "-m", "pytest", "target_suite"]
-    assert commands[7][commands[7].index("--lg-env") + 1] == "env.yaml"
-    assert commands[7][commands[7].index("--bench-candidate") + 1] == "deadbeef"
-    assert commands[7][-2:] == ["-k", "x"]
-    for suite_command in (commands[6], commands[7]):
+    rev_parse, status, checkout, precondition, build, bundle, host, target = calls
+    assert rev_parse[0][:2] == ["git", "rev-parse"]
+    assert status[0][:2] == ["git", "status"]
+    assert checkout[0][:2] == ["git", "checkout"]
+    assert precondition[0] == "true"
+    assert build[0] == "true"
+    assert bundle[0] == "true"
+    host_command, host_env = host
+    target_command, target_env = target
+    assert host_command[:4] == [sys.executable, "-m", "pytest", "host_suite"]
+    assert "--lg-env" not in host_command
+    assert "-k" not in host_command
+    assert target_command[:4] == [sys.executable, "-m", "pytest", "target_suite"]
+    assert target_command[target_command.index("--lg-env") + 1] == "env.yaml"
+    assert target_command[target_command.index("--bench-candidate") + 1] == "deadbeef"
+    assert target_command[-2:] == ["-k", "x"]
+    for suite_command in (host_command, target_command):
         assert "--capture=tee-sys" in suite_command
-    assert commands[7].index("--capture=tee-sys") < commands[7].index("-k")
+    assert target_command.index("--capture=tee-sys") < target_command.index("-k")
 
-    precondition_env = calls[3][1]
-    assert "BENCH_SKIP_BUILD" not in precondition_env
-
-    target_env = calls[7][1]
+    assert "BENCH_SKIP_BUILD" not in precondition[1]
     assert target_env["BENCH_SHA"] == "deadbeef"
-    assert calls[6][1]["PYTHONUNBUFFERED"] == "1"
+    assert host_env["PYTHONUNBUFFERED"] == "1"
     assert target_env["PYTHONUNBUFFERED"] == "1"
 
 
@@ -155,9 +178,10 @@ def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, t
     )
 
     run_dir = next((tmp_path / "records").rglob("bench.log")).parent.resolve()
-    assert calls[3][1].get("BENCH_RECORD_DIR") is None  # precondition
-    assert calls[6][1]["BENCH_RECORD_DIR"] == str(run_dir / "host_suite")
-    assert calls[7][1]["BENCH_RECORD_DIR"] == str(run_dir / "target_suite")
+    precondition, _build, _bundle, host, target = calls[3:]
+    assert precondition[1].get("BENCH_RECORD_DIR") is None
+    assert host[1]["BENCH_RECORD_DIR"] == str(run_dir / "host_suite")
+    assert target[1]["BENCH_RECORD_DIR"] == str(run_dir / "target_suite")
 
 
 def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path):
@@ -171,12 +195,13 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
 
     bench.run("env.yaml", ["-k", "x"])
 
-    commands = [command for command, _ in calls]
-    assert commands[3] == "true"  # precondition
-    assert commands[4][:4] == [sys.executable, "-m", "pytest", "target_suite"]
-    assert "--bench-candidate" not in commands[4]
-    assert commands[4][commands[4].index("--lg-env") + 1] == "env.yaml"
-    assert commands[4][-2:] == ["-k", "x"]
+    precondition, target = calls[3:]
+    target_command, target_env = target
+    assert precondition[0] == "true"
+    assert target_command[:4] == [sys.executable, "-m", "pytest", "target_suite"]
+    assert "--bench-candidate" not in target_command
+    assert target_command[target_command.index("--lg-env") + 1] == "env.yaml"
+    assert target_command[-2:] == ["-k", "x"]
 
     lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
     assert any(line.endswith("stage build skipped") for line in lines)
@@ -184,10 +209,7 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
     assert any(line.endswith("stage host_suite skipped") for line in lines)
     assert not any(line.endswith("stage build started") for line in lines)
 
-    precondition_env = calls[3][1]
-    assert precondition_env["BENCH_SKIP_BUILD"] == "true"
-
-    target_env = calls[4][1]
+    assert precondition[1]["BENCH_SKIP_BUILD"] == "true"
     assert target_env["BENCH_SKIP_BUILD"] == "true"
 
 
@@ -199,9 +221,7 @@ def test_a_real_pytest_subprocess_clears_addopts(tmp_path, monkeypatch):
     write_suite(tmp_path, "suite", passing=True)
     bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
     with open(tmp_path / "bench.log", "ab+") as log:
-        bench._run_suite(
-            "suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log
-        )  # no raise means the suite passed
+        bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log)
 
 
 def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monkeypatch):
@@ -239,15 +259,9 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
         bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log)
 
 
-def test_hook_output_and_every_marker_land_in_bench_log_in_order(monkeypatch, tmp_path, capsys):
+def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_path, capsys):
     """Hook output and every marker land in bench.log, in order; nothing prints to a terminal."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, precondition="echo precondition-output")
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
     bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
 
     bench.run(lg_env, [])
@@ -286,15 +300,9 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(monkeypatch, tm
     ]
 
 
-def test_run_started_line_carries_the_pr_number_when_one_is_given(monkeypatch, tmp_path):
+def test_run_started_line_carries_the_pr_number_when_one_is_given(lg_env, tmp_path):
     """BenchTest(pr=7, kind=run) writes `run started kind=run ref=<ref> pr=7`."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, precondition="true")
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
     bench = bench_test.BenchTest(
         tmp_path, "HEAD", None, result_dir=tmp_path / "records", kind="run", pr=7
     )
@@ -310,20 +318,12 @@ def test_run_started_line_carries_the_pr_number_when_one_is_given(monkeypatch, t
     assert lines[0] == "run started kind=run ref=HEAD pr=7"
 
 
-def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(monkeypatch, tmp_path):
+def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(lg_env, tmp_path):
     """BenchTest(sha=...) builds `sha`; the record still says `ref=<as typed>`."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    pinned = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    pinned = head_sha(tmp_path)
     (tmp_path / "tracked.txt").write_text("two\n")
     git(tmp_path, "commit", "-q", "-am", "second")
     write_bench_toml(tmp_path, precondition="printf %s $BENCH_SHA > bench_sha.txt")
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
     bench = bench_test.BenchTest(
         tmp_path, "HEAD", None, result_dir=tmp_path / "records", sha=pinned
     )
@@ -342,21 +342,14 @@ def _recording_post(tmp_path):
     """Return `(post, calls)`; each call records its argument and the marker lines so far."""
     calls = []
 
-    def post(outcome):
-        calls.append((outcome, marker_lines(tmp_path)))
+    def post(outcome, run_dir):
+        calls.append((outcome, marker_lines(tmp_path), run_dir))
 
     return post, calls
 
 
-def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(monkeypatch, tmp_path):
+def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(lg_env, tmp_path):
     """A passing run calls post(None) inside `stage posted`, before `run passed`."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
     post, calls = _recording_post(tmp_path)
 
     bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(
@@ -366,6 +359,8 @@ def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(monkeypatc
     assert len(calls) == 1
     assert calls[0][0] is None
     assert calls[0][1][-1] == "stage posted started"
+    assert calls[0][2].parent == tmp_path / "records", "post is given the run's own folder"
+    assert (calls[0][2] / "bench.log").is_file(), "the folder is the one holding the log"
     assert marker_lines(tmp_path)[-4:] == [
         "stage target_suite passed",
         "stage posted started",
@@ -374,17 +369,9 @@ def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(monkeypatc
     ]
 
 
-def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed(
-    monkeypatch, tmp_path
-):
+def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed(lg_env, tmp_path):
     """A target-suite failure is posted inside `stage posted`, then `run failed`, then raised."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=True)
     write_suite(tmp_path, "target_suite", passing=False)
-    lg_env = write_lg_env(tmp_path)
     post, calls = _recording_post(tmp_path)
 
     with pytest.raises(bench_test.CandidateFailure, match="target_suite failed") as raised:
@@ -401,15 +388,11 @@ def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed
     assert lines[-1] == "run failed"
 
 
-def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(monkeypatch, tmp_path):
+def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(lg_env, tmp_path):
     """Stage names in bench.log are the fixed host_suite/target_suite, not the configured paths."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, host_suite="suites/host", target_suite="suites/target")
     write_suite(tmp_path, "suites/host", passing=True)
     write_suite(tmp_path, "suites/target", passing=True)
-    lg_env = write_lg_env(tmp_path)
     bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
 
     bench.run(lg_env, [])
@@ -524,18 +507,11 @@ def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(
 
 
 def test_a_post_that_raises_ends_the_log_with_posted_error_then_run_error_and_propagates(
-    monkeypatch, tmp_path
+    lg_env, tmp_path
 ):
     """A raising `post` logs `stage posted error`, then `run error` last, and propagates."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=True)
-    lg_env = write_lg_env(tmp_path)
 
-    def post(outcome):
+    def post(outcome, run_dir):
         raise OSError("github unreachable")
 
     with pytest.raises(OSError, match="github unreachable"):

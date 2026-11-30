@@ -147,7 +147,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
     async def read(self):
         """Read the disk, as the view does on its period."""
-        self.app.seen = self.app.bench.look()
+        self.app.seen = self.app.io.look()
         await self.pilot.pause()
 
     async def press(self, *keys):
@@ -243,9 +243,6 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return [call for call in self.systemctl.calls if "is-active" not in call]
 
 
-# -- Run -------------------------------------------------------------------------------------------
-
-
 class TestRun(WatchCase):
     async def test_a_live_run_shows_its_title_stages_output_and_state(self):
         self.record(run_log("build", build=output("hello")))
@@ -329,8 +326,14 @@ class TestRun(WatchCase):
             assert OLDER in self.shown("#title"), "a past run shows"
             assert self.shown("#failure") == "", "a past run is not the bench's fault"
 
+    async def test_a_disabled_marker_that_cannot_be_read_still_shows_the_bench_stopped(self):
+        self.record(run_log("bundle", "error"))
+        (self.records / "DISABLED").mkdir()
 
-# -- a suite's tests -------------------------------------------------------------------------------
+        async with self.watch():
+            await self.eventually(lambda: self.shown("#failure") != "", "the failure box")
+
+            assert "the board is gone" not in self.shown("#failure"), "no reason was read"
 
 
 class TestSuite(WatchCase):
@@ -426,9 +429,6 @@ class TestSuite(WatchCase):
                 assert self.tests[0][2] == [*lines, "t.py:3: boom"], "output, then the failure"
 
 
-# -- search ----------------------------------------------------------------------------------------
-
-
 class TestSearch(WatchCase):
     def on_screen(self, row):
         """Whether a row of the log is on screen."""
@@ -480,9 +480,6 @@ class TestSearch(WatchCase):
             assert found == ["boot one", "boot two", "boot three"], "each in turn"
 
 
-# -- History ---------------------------------------------------------------------------------------
-
-
 class TestHistory(WatchCase):
     @property
     def run_shown(self):
@@ -528,9 +525,6 @@ class TestHistory(WatchCase):
 
             assert past == ("run", OLDER, [OLDER]), "the run under the cursor, named on its tab"
             assert (self.tab, *self.run_shown) == ("run", STAMP, []), "the newest is unnamed"
-
-
-# -- Queue -----------------------------------------------------------------------------------------
 
 
 class TestQueue(WatchCase):
@@ -601,9 +595,6 @@ class TestQueue(WatchCase):
             assert at == ["hand 4", "hand 4", "hand 4", "hand 2"], "its entry, else the first row"
 
 
-# -- commands --------------------------------------------------------------------------------------
-
-
 class TestRunCommand(WatchCase):
     @property
     def queue(self):
@@ -630,6 +621,13 @@ class TestRunCommand(WatchCase):
                 ("HEAD", here),
                 ("HEAD", there),
             ], "an entry each, at the commit the ref names"
+
+    async def test_a_queue_that_cannot_be_written_is_said(self):
+        (self.records / "queue.db").write_bytes(b"not a database" * 100)
+
+        async with self.watch():
+            await self.command(":run HEAD")
+            await self.eventually(lambda: "not a database" in self.message, "why it failed")
 
     async def test_a_ref_that_does_not_resolve_queues_nothing_and_says_so(self):
         async with self.watch():
@@ -759,6 +757,18 @@ class TestBenchCommands(WatchCase):
 
             assert self.commands() == [stop_argv("bench-run")], "the timer is stopped once"
 
+    async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
+        async with self.watch():
+            for text in (":disabel", ":remove 5"):
+                with self.subTest(text):
+                    await self.command(text)
+
+                    await self.eventually(
+                        partial(self.says, f"unknown command {text}"), "the command is refused"
+                    )
+                    assert self.commands() == [], "the timer is left alone"
+                    assert self.disabled.exists(), "DISABLED is left in place"
+
     async def test_a_failure_to_stop_or_start_the_timer_is_shown(self):
         async with self.watch():
             for verb, commands in (("stop", [":disable"]), ("start", [":enable", "y"])):
@@ -839,9 +849,6 @@ class TestBenchCommands(WatchCase):
             assert self.commands() == [start_argv("bench-run")], "the timer is started"
 
 
-# -- reads and writes ------------------------------------------------------------------------------
-
-
 class TestReads(WatchCase):
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
         self.record(run_log())
@@ -918,9 +925,6 @@ class TestReads(WatchCase):
             body = path.read_bytes() if stat.S_ISREG(info.st_mode) else None
             found[str(path)] = (stat.S_IFMT(info.st_mode), info.st_mtime_ns, body)
         return found
-
-
-# -- keys ------------------------------------------------------------------------------------------
 
 
 class TestKeys(WatchCase):
@@ -1065,9 +1069,6 @@ class TestKeys(WatchCase):
             assert not self.app.return_code, "and that is no failure"
 
 
-# -- cost ------------------------------------------------------------------------------------------
-
-
 class TestCost(WatchCase):
     BOUND = 0.5
 
@@ -1169,9 +1170,6 @@ class TestCost(WatchCase):
             assert 0 < drawn.call_count <= 3 * tree.size.height, "only rows drawn are styled"
             assert len(after) == 12_001, "a new line is one row"
             assert after[:-1] == rows, "the rows before it are the same rows"
-
-
-# -- not a terminal --------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

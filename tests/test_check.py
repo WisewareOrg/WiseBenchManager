@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 import pytest
 from github import Auth, Github, GithubIntegration, Repository
@@ -13,54 +15,28 @@ from wisebench import check
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-class FakeRepository:
-    """Records every `create_check_run` call."""
+@pytest.fixture
+def integration(monkeypatch):
+    """Replace `GithubIntegration` in `check` with an autospec chain down to the repository.
 
-    def __init__(self):
-        self.calls = []
+    Every link takes the real signatures, so a test fails when PyGithub's change.
 
-    def create_check_run(self, **kwargs):
-        self.calls.append(kwargs)
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Restores the real class at teardown.
 
-
-class FakeGithub:
-    """Records every `get_repo` call; `get_repo` returns the one `FakeRepository`."""
-
-    def __init__(self, repository):
-        self._repository = repository
-        self.get_repo_calls = []
-
-    def get_repo(self, full_name_or_id):
-        self.get_repo_calls.append(full_name_or_id)
-        return self._repository
-
-
-class FakeInstallation:
-    """`get_github_for_installation` returns a `FakeGithub` over the one `FakeRepository`."""
-
-    def __init__(self, repository):
-        self._repository = repository
-        self.github = FakeGithub(repository)
-
-    def get_github_for_installation(self):
-        return self.github
-
-
-class FakeGithubIntegration:
-    """Records its calls; `get_repo_installation` returns a fixed `FakeInstallation`."""
-
-    instances = []
-
-    def __init__(self, *, auth):
-        self.auth = auth
-        self.repository = FakeRepository()
-        self.installation = FakeInstallation(self.repository)
-        self.get_repo_installation_calls = []
-        FakeGithubIntegration.instances.append(self)
-
-    def get_repo_installation(self, owner, name):
-        self.get_repo_installation_calls.append((owner, name))
-        return self.installation
+    Returns:
+        types.SimpleNamespace: `cls`, the mocked `GithubIntegration`, and the mocked `github`
+        and `repository` it leads to.
+    """
+    repository = create_autospec(Repository.Repository, instance=True)
+    github = create_autospec(Github, instance=True)
+    github.get_repo.return_value = repository
+    installation = create_autospec(Installation, instance=True)
+    installation.get_github_for_installation.return_value = github
+    cls = create_autospec(GithubIntegration)
+    cls.return_value.get_repo_installation.return_value = installation
+    monkeypatch.setattr(check, "GithubIntegration", cls)
+    return SimpleNamespace(cls=cls, github=github, repository=repository)
 
 
 @pytest.fixture
@@ -68,16 +44,6 @@ def private_key_path(tmp_path):
     path = tmp_path / "app.pem"
     path.write_text("not-a-real-key")
     return path
-
-
-def test_pygithub_app_auth_chain_exists_on_the_installed_version():
-    assert hasattr(Auth, "AppAuth")
-    assert hasattr(GithubIntegration, "get_repo_installation")
-    assert hasattr(Installation, "get_github_for_installation")
-    assert hasattr(Github, "get_repo")
-    assert hasattr(Repository.Repository, "create_check_run")
-    assert hasattr(Github, "requester")
-    assert hasattr(Requester, "graphql_query")
 
 
 def test_init_raises_oserror_when_the_private_key_path_is_missing(tmp_path):
@@ -118,30 +84,25 @@ def test_init_raises_valueerror_when_repo_is_not_owner_slash_name(private_key_pa
         check.Check(repo, 1, private_key_path, "bench")
 
 
-def test_post_creates_one_completed_check_run(monkeypatch, private_key_path):
-    FakeGithubIntegration.instances = []
-    monkeypatch.setattr(check, "GithubIntegration", FakeGithubIntegration)
+def test_post_creates_one_completed_check_run(integration, private_key_path):
     one = check.Check("acme/layer", 1, private_key_path, "a-different-check-name")
     one.post("deadbeef", "success", "PASS", "records/run")
 
-    integration = FakeGithubIntegration.instances[0]
-    assert integration.auth.app_id == "1"
-    assert integration.get_repo_installation_calls == [("acme", "layer")]
-    assert integration.installation.github.get_repo_calls == ["acme/layer"]
-    assert integration.repository.calls == [
-        {
-            "name": "a-different-check-name",
-            "head_sha": "deadbeef",
-            "status": "completed",
-            "conclusion": "success",
-            "output": {"title": "PASS", "summary": "records/run"},
-        }
-    ]
+    integration.cls.assert_called_once()
+    assert integration.cls.call_args.kwargs["auth"].app_id == "1"
+    integration.cls.return_value.get_repo_installation.assert_called_once_with("acme", "layer")
+    integration.github.get_repo.assert_called_once_with("acme/layer")
+    integration.repository.create_check_run.assert_called_once_with(
+        name="a-different-check-name",
+        head_sha="deadbeef",
+        status="completed",
+        conclusion="success",
+        output={"title": "PASS", "summary": "records/run"},
+    )
 
 
 @pytest.mark.parametrize("conclusion", ["pending", "neutral", "skipped"])
-def test_post_raises_valueerror_on_an_invalid_conclusion(monkeypatch, private_key_path, conclusion):
-    monkeypatch.setattr(check, "GithubIntegration", FakeGithubIntegration)
+def test_post_raises_valueerror_on_an_invalid_conclusion(integration, private_key_path, conclusion):
     one = check.Check("acme/layer", 1, private_key_path, "bench")
     with pytest.raises(ValueError, match="success' or 'failure'"):
         one.post("deadbeef", conclusion, "title", "summary")

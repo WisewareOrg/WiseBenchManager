@@ -38,8 +38,13 @@ def source_repo(path, subject="unpushed work"):
     (path / "unpushed.txt").write_text(f"{subject}\n")
     git(path, "add", "unpushed.txt")
     git(path, "commit", "-q", "-m", subject)
+    return head_sha(path)
+
+
+def head_sha(repo):
+    """The commit `repo`'s HEAD names."""
     return subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=path, check=True, capture_output=True, text=True
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
     ).stdout.strip()
 
 
@@ -110,8 +115,9 @@ def write_lg_env(repo):
 
 
 def write_suite(repo, name, *, passing=True):
+    """Write a suite at `repo/name` holding one test, passing or failing; rewriting replaces it."""
     suite = repo / name
-    suite.mkdir(parents=True)
+    suite.mkdir(parents=True, exist_ok=True)
     pyproject = repo / "pyproject.toml"
     if not pyproject.exists():
         pyproject.write_text('[project]\nname = "layer"\nversion = "0"\n')
@@ -297,24 +303,3 @@ def holding(directory):
             yield
         finally:
             fcntl.flock(held, fcntl.LOCK_UN)
-
-
-class FakeBenchRun:
-    """Stand-in for `wisebench.bench_run.BenchRun` that records what `main` built and ran.
-
-    `outcome`, when an exception, is raised by every `run`. A test resets `instances` and
-    `outcome` before use.
-    """
-
-    instances = []
-    outcome = None
-
-    def __init__(self, checkout, config, result_dir, added=False):
-        self.checkout, self.config, self.result_dir = checkout, config, result_dir
-        self.lg_envs = []
-        FakeBenchRun.instances.append(self)
-
-    def run(self, lg_env):
-        self.lg_envs.append(lg_env)
-        if isinstance(FakeBenchRun.outcome, Exception):
-            raise FakeBenchRun.outcome

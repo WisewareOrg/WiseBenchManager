@@ -5,10 +5,10 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 import pytest
 from helpers import (
-    FakeBenchRun,
     add_settings,
     holding,
     repo_with_one_commit,
@@ -345,7 +345,9 @@ def test_a_merge_entry_runs_and_posts_the_same_with_an_added_board_on_and_off(
     posted = []
     check = SimpleNamespace(post=lambda *args: posted.append(args[:2]))
     monkeypatch.setattr(bench_run, "Check", lambda *args: check)
-    boards.bench_test.return_value.run.side_effect = lambda *args, post: post(None)
+    boards.bench_test.return_value.run.side_effect = lambda *args, post: post(
+        None, Path("records/20261110T030715Z")
+    )
 
     assert run() == 0
 
@@ -357,12 +359,10 @@ def test_a_merge_entry_runs_and_posts_the_same_with_an_added_board_on_and_off(
 
 
 def test_one_boards_lock_does_not_stop_anothers_tick(boards, monkeypatch):
-    monkeypatch.setattr(cli, "BenchRun", FakeBenchRun)
-    FakeBenchRun.instances, FakeBenchRun.outcome = [], None
+    bench_run_class = create_autospec(bench_run.BenchRun)
+    monkeypatch.setattr(cli, "BenchRun", bench_run_class)
     cli.main(["on", "a"])
     with holding(boards.clone.records):
         assert run("a") == 0
         assert run() == 0
-    assert [instance.lg_envs for instance in FakeBenchRun.instances if instance.lg_envs] == [
-        [boards.lg_env["a"]]
-    ]
+    bench_run_class.return_value.run.assert_called_once_with(boards.lg_env["a"])

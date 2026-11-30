@@ -8,7 +8,6 @@ import shutil
 import signal
 import sqlite3
 import subprocess
-import time
 from contextlib import closing
 from datetime import datetime, timedelta
 
@@ -22,6 +21,7 @@ from helpers import (
     stub_popen,
     write_bench_toml,
 )
+from tenacity import Retrying, stop_after_delay, wait_fixed
 
 from wisebench import bench_test, queue
 from wisebench.check import Check
@@ -66,8 +66,6 @@ def _git(repo, *args):
         ["git", *args], cwd=repo, stdout=subprocess.PIPE, text=True, check=True
     ).stdout.strip()
 
-
-# -- hand entries: records/queue.db ------------------------------------------------------
 
 _BUILT = {"pr": 14, "title": "Add slot check", "sha": "cafef00d"}
 
@@ -262,9 +260,6 @@ def test_a_hand_entrys_added_is_an_iso_timestamp_in_utc(hand):
     assert added.utcoffset() == timedelta(0)
 
 
-# -- entries() reads, take() fetches; silent, bounded, detached git ---------------------------
-
-
 def _real_run_spy(monkeypatch):
     """Wrap `subprocess.Popen` so it records `(command, kwargs)` and still runs for real.
 
@@ -387,11 +382,9 @@ def test_a_timed_out_network_call_kills_git_and_every_process_it_started(
         with pytest.raises(bench_test.BenchFailure, match="timed out"):
             queue.Queue(tmp_path, tmp_path / "records").take()
         grandchild = int(pid_file.read_text())
-        for _ in range(500):
-            if not _alive(grandchild):
-                break
-            time.sleep(0.02)
-        assert not _alive(grandchild)
+        for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):
+            with attempt:
+                assert not _alive(grandchild)
     finally:
         if pid_file.exists():
             with contextlib.suppress(ProcessLookupError):
@@ -423,9 +416,6 @@ def test_every_git_call_is_detached_and_never_prompts(hand, monkeypatch):
         assert kwargs["start_new_session"] is True
         assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
         assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE
-
-
-# -- preview -----------------------------------------------------------------------------
 
 
 def test_preview_of_a_clean_checkout_returns_sha_subject_and_clean(hand, tmp_path):
@@ -483,8 +473,6 @@ def test_preview_checks_status_without_taking_git_locks(hand, monkeypatch):
     assert status[:3] == ["git", "--no-optional-locks", "status"]
     assert "--porcelain" in status
 
-
-# -- the merge queue: GitHub's API through Check ---------------------------------------------
 
 _WAITING = {"pr": 15, "title": "Fix probe", "sha": None}
 _BUILT_TWO = {"pr": 16, "title": "Tidy logs", "sha": "0badf00d"}

@@ -5,7 +5,7 @@ Yocto layer through build and test to a verdict, and it knows nothing about the 
 runs — installing a candidate on the board is the layer's own job, through its own fixture. Design
 decisions are in [`docs/decisions/`](docs/decisions/README.md).
 
-## The commands
+## Commands
 
 ```sh
 bench run                      # on a timer: take one entry -- the oldest run queued by hand, else the
@@ -53,8 +53,8 @@ it on the board, and the first target-suite test asserts the booted board's `/et
 commit. A `--skip-build` run's target suite gets `bench_candidate` `None` instead, and runs against the
 board as it already is; its record carries an explicit `skip_build` field, and such a run is never
 evidence for a review or an investigation, both of which need a build. A merge-queue run never skips
-the build. Arguments after `--` reach pytest unchanged; the record lists the tests that ran, whatever a
-layer's own tests recorded against them, and the exact command line.
+the build (ADR 0005 rev 1). Arguments after `--` reach pytest unchanged; the record lists the tests
+that ran, whatever a layer's own tests recorded against them, and the exact command line.
 
 ## The job
 
@@ -106,7 +106,7 @@ check       = "bench"
 unit        = "bench-run"  # bench run stops bench-run.timer on the bench's own failure
 ```
 
-`[github]` names the GitHub App `bench run` (issue #6) posts a verdict through: `repo` the layer's
+`[github]` names the GitHub App `bench run` posts a verdict through: `repo` the layer's
 own repository, `app_id` the App's id, `private_key` a filesystem path to the App's PEM-encoded
 private key outside any tree (`~` is expanded), `check` the check run's name, exactly as the layer's
 ruleset lists it as a required check. `Queue` builds a `Check` from the table whenever it reads the
@@ -222,12 +222,13 @@ ln -s "$PWD/WiseBenchManager/tools/mitmproxy/.venv/bin/mitmdump" ~/.local/bin/mi
 git clone <the layer repository> WiseBenchManager/checkout
 ```
 
-The clone is the bench: `bench` finds it from where the package is installed. The link puts `bench`
-on `PATH` without activating the venv. `checkout/` is the bench's checkout, the one it builds and
-tests, ignored by git; it is not a working tree to edit in. `bench run` reads
-`~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself before anything
-else, so a run started by hand has the timer's environment, its values over the caller's; the file
-is `KEY=value` lines, blank lines and `#` comments.
+The clone is the bench: `bench` finds it from where the package is installed, so the package must be
+the editable install `uv sync` makes in the clone; a wheel or `uv tool install` puts it outside the
+clone. The link puts `bench` on `PATH` without activating the venv. `checkout/` is the bench's
+checkout, the one it builds and tests, ignored by git; it is not a working tree to edit in. `bench
+run` reads `~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself
+before anything else, so a run started by hand has the timer's environment, its values over the
+caller's; the file is `KEY=value` lines, blank lines and `#` comments.
 
 `uv sync --frozen` installs exactly the versions in `uv.lock`. The package's version is derived from
 the checked-out tag by hatch-vcs when uv builds it; `run.json` carries that version.
@@ -273,7 +274,7 @@ GitHub has built, read from the first 50 entries of GitHub's GraphQL merge queue
 GitHub App (`Check.merge_queue`), whose verdict it posts as a GitHub check run (`Check.post`). A
 waiting run queued by hand starts only when that read of the merge queue succeeds: a `git fetch`
 fault or a failed read of GitHub's API writes `DISABLED` as on any tick, before the hand entry
-runs.
+runs (ADR 0005 rev 1).
 
 `bench status --watch` is the view of all of it, run from any directory. It is a Textual app
 (ADR 0006 rev 1) with four tabs: Run shows a run's stages and the selected stage's log, headed by
@@ -302,10 +303,10 @@ finishes. `:enable` asks first, and `y` then `Enter` removes `DISABLED` and star
 other answer leaves the bench as it is. `:q` quits. Without a terminal the view prints a
 `BENCH ERROR` line and exits 2.
 
-Each second, off the screen's thread, it reads `records/*/bench.log`, each suite's `report.jsonl`,
+On a timer, off the screen's thread, it reads `records/*/bench.log`, each suite's `report.jsonl`,
 `records/DISABLED`, the holder of the `lock` file from `/proc/locks`, and the run timer's state from
 `systemctl --user`; the settings file's `[run] unit` is read when it starts. While Queue shows, it
-reads the queue every 30 s, and again after a change. It takes no lock and runs no git itself. It
+reads the queue on a slower timer, and again after a change. It takes no lock and runs no git itself. It
 reads and changes the queue only through `Queue`, the same entry point as `bench test` and
 `bench unqueue`; beside that, only `:enable` writes a file (it removes `DISABLED`), and only
 `:disable` and `:enable` change the timer. Control characters in anything read are shown as text,
@@ -326,10 +327,9 @@ bounds one); rename both
 `contrib/bench-run.service` and `contrib/bench-run.timer` to `<unit>.service`/`<unit>.timer` if the
 settings file's `[run] unit` is not `bench-run`. Create `~/.config/wisebench/bench.toml` with
 `[github]` and `[run]` (see "What a layer provides"). Write `LG_ENV` and `LG_BENCH_ADDRESS` into
-`~/.config/wisebench/bench.env`. Set the unit's `EnvironmentFile=` to
-`%h/.config/wisebench/bench.env`, because the template's `env` path stops the unit starting when
-that file is absent. Link and start both units straight from this checkout: `systemctl --user enable
---now <this clone>/contrib/<unit>.service <this clone>/contrib/<unit>.timer`.
+`~/.config/wisebench/bench.env`, which `bench run` reads itself. Link and start both units straight
+from this checkout: `systemctl --user enable --now <this clone>/contrib/<unit>.service <this
+clone>/contrib/<unit>.timer`.
 
 A run that hits its own failure, or that `TimeoutStartSec` kills with `SIGTERM`, writes
 `DISABLED` beside the records and stops that timer. Clearing it is not something `bench run` does

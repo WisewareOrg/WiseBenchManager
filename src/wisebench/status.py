@@ -129,9 +129,9 @@ class Watch(App):
         super().__init__()
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name
-        self.benches = {None: BenchIO(checkout, directory)}
+        self.io_by_board = {None: BenchIO(checkout, directory)}
         self.added = clone.boards()
-        self.bench = self.benches[None]
+        self.io = self.io_by_board[None]
         self.animation_level = "none"
 
     async def on_event(self, event):
@@ -202,9 +202,9 @@ class Watch(App):
 
     async def look(self):
         """Read the board shown; a read that ends after another board is chosen is dropped."""
-        bench = self.bench
+        bench = self.io
         seen = await in_daemon_thread(bench.look)
-        if self.is_running and bench is self.bench:
+        if self.is_running and bench is self.io:
             self.seen = seen
 
     @work(exclusive=True, group="boards")
@@ -228,9 +228,9 @@ class Watch(App):
         read = []
         for name in names:
             try:
-                if name not in self.benches:
-                    self.benches[name] = BenchIO(*clone.locate(name), board=name)
-                read.append((name, self.benches[name].look()))
+                if name not in self.io_by_board:
+                    self.io_by_board[name] = BenchIO(*clone.locate(name), board=name)
+                read.append((name, self.io_by_board[name].look()))
             except Exception as exc:
                 read.append((name, exc))
         return read
@@ -240,7 +240,7 @@ class Watch(App):
         """Read the queue every `QUEUE_EVERY` seconds while its tab shows."""
         while self.is_running and self.tab == "queue":
             try:
-                entries, error = await in_daemon_thread(self.bench.queue.entries), None
+                entries, error = await in_daemon_thread(self.io.queue.entries), None
             except Exception as exc:
                 entries, error = None, exc
             if not self.is_running:
@@ -258,7 +258,7 @@ class Watch(App):
             return
         source, ref = self.typed
         try:
-            outcome = await in_daemon_thread(self.bench.queue.preview, ref, source)
+            outcome = await in_daemon_thread(self.io.queue.preview, ref, source)
         except Exception as exc:
             outcome = exc
         if self.is_running:
@@ -360,7 +360,7 @@ class Watch(App):
         key = event.row_key.value
         name = None if key == view.FIRST else key
         self.action_close()
-        self.bench = self.benches[name]
+        self.io = self.io_by_board[name]
         self.seen, self.entries = rules.NOTHING, []
         self.query_one("#brand").update(self.brand(name))
         where = "" if name is None else f" on {name}"
@@ -407,11 +407,11 @@ class Watch(App):
             str: The first board's question, or which added board it turns on and the fault in
             its `DISABLED` that it clears, read now: the view's last read may be another board's.
         """
-        board = self.bench.board
+        board = self.io.board
         if board is None:
             return ENABLE
         try:
-            stopped = (self.bench.directory / DISABLED).read_text(errors="replace").strip()
+            stopped = (self.io.directory / DISABLED).read_text(errors="replace").strip()
         except OSError:
             stopped = ""
         reason = stopped.rpartition("\n")[2]
@@ -456,29 +456,34 @@ class Watch(App):
             text (str): The command.
             target (str | None): The queue row that was selected when the line was opened.
         """
-        bench = self.bench
+        bench = self.io
         if text in (":disable", ":enable") and bench.board is None and bench.unit is None:
             self.say("no [run] unit in the bench's settings file")
         elif text == ":q":
             self.exit()
         elif text == ":disable":
-            self.write(self.bench.disable)
+            self.write(self.io.disable)
         elif text == ":enable":
             self.action_command("", self.enable_question(), bench.enable)
         elif text == ":remove":
-            kind, _, entry = (target or "").partition(" ")
-            if kind == "hand":
-                self.write(self.bench.remove, int(entry))
+            entry = rules.hand_entry(target)
+            if entry is not None:
+                self.write(self.io.remove, entry)
             else:
                 self.say("only hand-queued runs can be removed, from the Queue tab")
         elif typed := rules.typed_run(text):
-            self.write(self.bench.run, *typed)
+            self.write(self.io.queue_run, *typed)
         elif text.startswith("/"):
             self.action_find(text[1:])
+        else:
+            self.say(f"unknown command {text}")
 
     @work
     async def write(self, call, *args):
         """Make a change off the screen's thread, say what came of it, and read the queue again.
+
+        It runs on asyncio's executor, which the process joins at exit, so `q` waits for a change
+        in flight.
 
         Args:
             call (Callable[..., str]): Makes the change and returns what to say.

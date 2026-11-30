@@ -21,8 +21,10 @@ import pytest
 from wisebench.clone import locate
 from wisebench.proxy import proxy as proxy
 
-_TIMESTAMP = "%Y%m%dT%H%M%SZ"
 _STDOUT_FD = 1
+
+# The strftime format of a run folder's name.
+TIMESTAMP = "%Y%m%dT%H%M%SZ"
 
 # Environment variable names.
 BENCH_RECORD_DIR = "BENCH_RECORD_DIR"
@@ -110,7 +112,7 @@ def pytest_configure(config):
     Args:
         config (pytest.Config): The session's pytest configuration.
     """
-    config._wisebench_timestamp = datetime.now(UTC).strftime(_TIMESTAMP)
+    config._wisebench_timestamp = datetime.now(UTC).strftime(TIMESTAMP)
     config._wisebench_start = datetime.now(UTC)
     config.option.report_log = str(_run_dir(config) / "report.jsonl")
 

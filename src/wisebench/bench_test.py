@@ -9,13 +9,13 @@ from pathlib import Path
 
 from wisebench.config import Config, settings_path
 from wisebench.plugin import (
-    _TIMESTAMP,
     BENCH_CANDIDATE_OPTION,
     BENCH_RECORD_DIR,
     BENCH_SET,
     BENCH_SHA,
     BENCH_SKIP_BUILD,
     BENCH_TREE,
+    TIMESTAMP,
     write_mark,
 )
 
@@ -85,9 +85,10 @@ class BenchTest:
         Args:
             lg_env (str): Path to the labgrid env file (`LG_ENV`).
             pytest_args (list[str]): Arguments after `--`, passed to the target suite only.
-            post (Callable[[CandidateFailure | None], None] | None): Called in a `posted` stage
-                when the run passes (with `None`) or a `CandidateFailure` ends it (with that
-                failure), before the `run passed|failed` line; the failure is then re-raised.
+            post (Callable[[CandidateFailure | None, pathlib.Path], None] | None): Called in a
+                `posted` stage when the run passes (with `None`) or a `CandidateFailure` ends it
+                (with that failure), and with the run's own folder, before the `run passed|failed`
+                line; the failure is then re-raised.
                 None runs no `posted` stage. A `post` that raises ends the run as `run error`.
 
         Raises:
@@ -142,20 +143,20 @@ class BenchTest:
                     self._run_suite(stage, run_dir, config.target_suite, env, target_args, log)
             except CandidateFailure as failure:
                 if post is not None:
-                    self._post(log, post, failure)
+                    self._post(log, post, failure, run_dir)
                 outcome = "failed"
                 raise
             if post is not None:
-                self._post(log, post, None)
+                self._post(log, post, None, run_dir)
             outcome = "passed"
         finally:
             self._mark(log, f"run {outcome}")
             log.close()
 
-    def _post(self, log, post, failure):
-        """Call `post(failure)` inside the `posted` stage."""
+    def _post(self, log, post, failure, run_dir):
+        """Call `post(failure, run_dir)` inside the `posted` stage."""
         with self._stage(log, "posted"):
-            post(failure)
+            post(failure, run_dir)
 
     def _open_log(self, result_dir):
         """Create `result_dir/<stamp>/bench.log`, retrying with `-2`, `-3` on a collision.
@@ -163,7 +164,7 @@ class BenchTest:
         Returns:
             tuple[pathlib.Path, BinaryIO]: The run's folder and its log, opened append-binary.
         """
-        stamp = datetime.now(UTC).strftime(_TIMESTAMP)
+        stamp = datetime.now(UTC).strftime(TIMESTAMP)
         suffix = 1
         while True:
             run_dir = Path(result_dir) / (stamp if suffix == 1 else f"{stamp}-{suffix}")

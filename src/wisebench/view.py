@@ -1,6 +1,7 @@
-"""The watch view's rules: what the operator sees of the runs, the bench and the queue.
+"""The watch view's words: the text and style of the runs, the bench and the queue.
 
-Nothing here draws; `status` puts these words in Textual's widgets.
+Nothing here draws; `run_view`, `queue_view` and `history_view` put these words in Textual's
+widgets.
 """
 
 import re
@@ -438,7 +439,7 @@ def count(seen):
     Returns:
         Text: The count and the directory's name.
     """
-    return palette.styled(f"{len(seen.runs)} records in {seen.directory}/")
+    return palette.styled(f"{len(seen.runs)} records in {seen.directory_name}/")
 
 
 def queue_rows(waiting):
@@ -485,7 +486,7 @@ def preview(ref, outcome, waiting):
     if isinstance(outcome, Exception):
         return palette.line((f"{ref} does not resolve", "failed"))
     state = "clean tree" if outcome["clean"] else "uncommitted changes in the checkout"
-    ahead = [each.label for each in waiting if not each.key.startswith("merge")]
+    ahead = [each.label for each in waiting if each.key == "running" or each.by_hand]
     place = f"joins as {len(ahead) + 1}" + (f", after {ahead[-1]}" if ahead else "")
     resolved = f'resolves to {outcome["sha"][:7]} "{outcome["subject"]}", {state}'
     return Text("\n").join(

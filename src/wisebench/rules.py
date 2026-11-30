@@ -22,7 +22,7 @@ class Seen(NamedTuple):
         bench (Bench): The bench's state.
         stopped (str): The `DISABLED` file's text; blank while the bench is not disabled.
         now (datetime | None): When it was read, while a run is live; nothing else shows the time.
-        directory (str): The records directory's name.
+        directory_name (str): The records directory's name.
         board (str | None): The added board read; None for the first board.
     """
 
@@ -30,7 +30,7 @@ class Seen(NamedTuple):
     bench: Bench
     stopped: str
     now: datetime | None
-    directory: str
+    directory_name: str
     board: str | None = None
 
     @property
@@ -96,6 +96,19 @@ def queue(seen, entries):
             title = f"PR #{entry['pr']} {entry['title']}"
             rows.append(Waiting(f"merge {entry['pr']}", False, title, commit))
     return rows
+
+
+def hand_entry(key):
+    """The id of the run queued by hand that a queue row's key names.
+
+    Args:
+        key (str | None): A `Waiting.key`, or None.
+
+    Returns:
+        int | None: Its id; None for the running run, a merge-queue entry, or no row.
+    """
+    kind, _, entry = (key or "").partition(" ")
+    return int(entry) if kind == "hand" else None
 
 
 def what(run):

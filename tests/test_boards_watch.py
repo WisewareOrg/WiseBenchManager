@@ -134,8 +134,8 @@ class TestBoardCommands(BoardsCase):
 
         async with self.watch():
             await self.press("4")
-            await self.eventually(lambda: "prod" in self.app.benches, "prod is known")
-            prod = self.app.benches["prod"]
+            await self.eventually(lambda: "prod" in self.app.io_by_board, "prod is known")
+            prod = self.app.io_by_board["prod"]
             held = Held(prod.look())
             self.monkeypatch.setattr(prod, "look", held)
             self.app.show_board(chosen("prod"))
@@ -178,7 +178,7 @@ class TestCommandsStayOnTheirBoard(BoardsCase):
     async def known(self):
         """Read Boards once, so the view knows `prod`, and go back to Run."""
         await self.press("4")
-        await self.eventually(lambda: "prod" in self.app.benches, "prod is known")
+        await self.eventually(lambda: "prod" in self.app.io_by_board, "prod is known")
         await self.press("1")
 
     def enqueue(self, name=None):
@@ -191,7 +191,7 @@ class TestCommandsStayOnTheirBoard(BoardsCase):
 
         async with self.watch():
             await self.known()
-            first, prod = self.app.benches[None], self.app.benches["prod"]
+            first, prod = self.app.io_by_board[None], self.app.io_by_board["prod"]
             late, waiting = Held(first.look()), Held(prod.look())
             self.monkeypatch.setattr(first, "look", late)
             self.monkeypatch.setattr(prod, "look", waiting)
@@ -227,7 +227,7 @@ class TestCommandsStayOnTheirBoard(BoardsCase):
     async def test_a_preview_that_ends_after_a_switch_is_dropped(self):
         async with self.watch():
             await self.known()
-            first = self.app.benches[None]
+            first = self.app.io_by_board[None]
             held = Held({"sha": "5" * 40, "subject": "Fix it", "clean": True})
             self.monkeypatch.setattr(first.queue, "preview", held)
             await self.press(*":run HEAD")
@@ -247,7 +247,7 @@ class TestCommandsStayOnTheirBoard(BoardsCase):
             await self.press("2")
             await self.eventually(lambda: f"hand {first_id}" in self.keys_of("#queue-rows"), "1")
             held = Held([])
-            self.monkeypatch.setattr(self.app.benches["prod"].queue, "entries", held)
+            self.monkeypatch.setattr(self.app.io_by_board["prod"].queue, "entries", held)
             self.app.show_board(chosen("prod"))
             await self.press("2")
             await self.command(":remove")
