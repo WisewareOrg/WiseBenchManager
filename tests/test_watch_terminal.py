@@ -12,7 +12,6 @@ import pexpect
 import pytest
 from status_helpers import (
     STAMP,
-    merge,
     output,
     queued,
     reports,
@@ -48,9 +47,6 @@ class TestTerminal:
             "import sys, time\nfrom pathlib import Path\nimport wisebench\n"
             f"wisebench.__file__ = {str(self.clone.root / 'src' / 'wisebench' / '__init__.py')!r}\n"
             "from wisebench import bench_io, status\n"
-            "class Place:\n    def __init__(self, name): pass\n"
-            "    def tags(self): return {'machine': 'm', 'ci': 'yes'}\n"
-            "bench_io.Place = Place\n"
             f"{prelude}\n"
             "sys.exit(status.watch())"
         )
@@ -108,12 +104,9 @@ class TestTerminal:
             ),
             reports("a", "failed"),
         )
-        entries = [merge(title=hostile("title"))]
-
-        child = self.watch(f"bench_io.Queue.entries = lambda self: {entries!r}")
+        child = self.watch()
         for keys, labels in (
             ("", ("reason", "log")),
-            ("2", ("title",)),
             ("3", ("ref",)),
             ("\x1b[B\r", ("record", "test")),
         ):
@@ -124,18 +117,17 @@ class TestTerminal:
         self.exit_status(child)
 
         written = self.output.getvalue()
-        for label in ("reason", "log", "title", "ref", "record", "test"):
+        for label in ("reason", "log", "ref", "record", "test"):
             assert f"\x1b]0;{label}".encode() not in written, f"the {label} is shown as text"
         assert "\x9b".encode() not in written, "no C1 control reaches the terminal"
 
     def test_quitting_does_not_wait_for_a_read(self):
         child = self.watch(
-            "def entries(self):\n"
+            "def runs(self):\n"
             f"    Path({str(self.began)!r}).touch()\n"
             "    time.sleep(8)\n"
-            "bench_io.Queue.entries = entries"
+            "bench_io.Records.runs = runs"
         )
-        child.send("2")
         self.wait_for(self.began)
         start = time.monotonic()
         child.send("q")
