@@ -206,9 +206,8 @@ def test_a_waiter_whose_reservation_is_cancelled_sees_it_and_ends_having_held_no
 
 
 def test_a_cancelled_hold_raises_cancelled_which_is_not_a_bench_failure():
-    from wisebench.labgrid_adapter import Cancelled
-
     from wisebench.bench_test import BenchFailure
+    from wisebench.labgrid_adapter import Cancelled
 
     assert issubclass(Cancelled, Exception)
     assert not issubclass(Cancelled, BenchFailure)

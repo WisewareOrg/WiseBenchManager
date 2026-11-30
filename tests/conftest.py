@@ -91,16 +91,18 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         _isolated_home (None): Orders this fixture after HOME is set.
 
     Returns:
-        types.SimpleNamespace: `root`, `records`, `checkout`, `elsewhere` (the working
-        directory) and `bench_env` (the path of the fake `bench.env`).
+        types.SimpleNamespace: `root`, `board`, `board_dir`, `records`, `checkout`, `elsewhere` (the
+        working directory) and `bench_env` (the path of the fake `bench.env`).
     """
     root = clone_root(tmp_path)
     package = root / "src" / "wisebench"
     shutil.copytree(REAL_PACKAGE, package, ignore=shutil.ignore_patterns("__pycache__"))
     (root / "pyproject.toml").write_text('[project]\nname = "wisebench"\nversion = "0"\n')
     subprocess.run(["git", "init", "-q"], cwd=root, check=True, capture_output=True)
-    (root / "records").mkdir()
-    checkout = root / "checkout"
+    board = root / "boards" / BOARD
+    (board / "records").mkdir(parents=True)
+    (board / "env.yaml").write_text("targets: {}\n")
+    checkout = board / "checkout"
     checkout.mkdir()
     repo_with_one_commit(checkout)
     elsewhere = tmp_path / "elsewhere"
@@ -112,7 +114,9 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     monkeypatch.chdir(elsewhere)
     return SimpleNamespace(
         root=root,
-        records=root / "records",
+        records=board / "records",
+        board=BOARD,
+        board_dir=board,
         checkout=checkout,
         elsewhere=elsewhere,
         bench_env=bench_env,
