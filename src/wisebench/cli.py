@@ -1,8 +1,8 @@
 """`bench` command line.
 
 Argument parsing for `bench test`/`bench run`/`bench status` and their exit mapping. `test` starts a
-hand run of a commit on a board, `run` without `--board` is the CI tick, and `run --board` is the
-run of one commit that both start.
+hand job for a board, `run` without `--board` is the CI tick, and `run --board` is the job of one
+commit, which both start.
 """
 
 import argparse

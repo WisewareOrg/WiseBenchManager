@@ -1,7 +1,7 @@
 """Status: `bench status --watch`, Textual's own widgets over a board's records, state and queue.
 
-It shows one board at a time and `b` / `B` switch boards. Writes go through `Queue` and
-`bench_state` only; nothing here takes a lock or runs git.
+It shows one board at a time and `b` / `B` switch boards. Writes start jobs, cancel
+reservations and change `bench_state`; nothing here takes a lock.
 """
 
 import asyncio

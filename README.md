@@ -17,6 +17,9 @@ bench test --board <name> <ref> [-C <dir>] [--set <name>] [--skip-build] [-- <py
                                # return; --set names a replay set for tests that use one;
                                # --skip-build tests the board as it already is, with no build and
                                # no install
+bench run --board <name> --sha <commit> ...
+                               # internal: the job of one commit that `bench test` and the tick
+                               # start; not run by hand
 bench status --watch           # one board at a time: the run in progress, the jobs in its line,
                                # and every run on disk; b and B switch board
 ```
@@ -151,8 +154,9 @@ A one-time, by-hand step, before `[github]` can be filled in:
 7. Write `[github]` `repo`, `app_id`, `private_key` and `check` into
    `~/.config/wisebench/bench.toml`.
 
-A hook is a command run with the checkout as its working directory and `BENCH_SHA`, `BENCH_TREE` and
-`BENCH_SET` in its environment, output appended to that run's `bench.log`; its exit status is pass
+A hook is a command run with the checkout as its working directory and `BENCH_SHA`, `BENCH_TREE`,
+`BENCH_SET`, `BENCH_MACHINE` (the board's `machine` tag), `BENCH_PRIORITY` (the job's labgrid
+priority) and `BENCH_IMAGE_DIR` in its environment, output appended to that run's `bench.log`; its exit status is pass
 or fail. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
 layer's test helpers may import only labgrid, pytest, pytest-reportlog, tenacity, the standard
 library and whatever the layer's own `pythonpath` adds. The checkout's own `pyproject.toml`
@@ -181,8 +185,8 @@ There is no pytest mark and no credit rule of the runner's own.
 A run writes one folder, `records/<stamp>/`. It holds `bench.log` and one folder per suite,
 `host_suite/` and `target_suite/`; each suite folder holds that suite's `report.jsonl` and
 `run.json`. The runner sets `BENCH_RECORD_DIR` to the suite's folder, and the plugin writes there
-directly. Run on its own, outside the runner, the plugin writes the clone's `records/<UTC start
-time>/` instead and prints no `bench:` line.
+directly. Run on its own, outside the runner, the plugin records nothing and prints no `bench:`
+line.
 
 `bench.log` holds every hook's and suite's output, and every test's output, passing or failing:
 the suites run with `--capture=tee-sys` and `PYTHONUNBUFFERED=1`, so a line is in the log as it is
@@ -293,10 +297,6 @@ the CI tick tests, `ci` = `yes`. A board's `env.yaml` is the access the bench ha
 refuses a board whose file is absent, and the tick skips it. The bench never writes the file.
 `bench` holds a board's place only for the target suite, so an interactive user of the board waits in
 the same line.
-
-A bench that ran before this layout moves its old `checkout/` to `builder/` and
-`boards/<name>/checkout/`, and its old `records/` to `boards/<name>/records/`, once, by hand. The old
-`records/queue.db` and `lock` are not read and may be removed.
 
 ### The CI tick
 

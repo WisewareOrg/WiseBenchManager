@@ -1,9 +1,8 @@
 """pytest plugin: the `bench_candidate` and `proxy` fixtures, the record and run.json.
 
 Each run writes `report.jsonl` and `run.json` directly into `BENCH_RECORD_DIR` when it is set,
-otherwise under `<the clone's records>/<UTC timestamp>/`. With `BENCH_RECORD_DIR` set it also
-writes `bench:` marker lines (`test queued`, `setup`, `test started`) to stdout through
-`write_mark`.
+and records nothing otherwise. With `BENCH_RECORD_DIR` set it also writes `bench:` marker lines
+(`test queued`, `setup`, `test started`) to stdout through `write_mark`.
 run.json holds `version`, `command_line`, `start`, `end`, `exit_status`, and each `BENCH_FIELDS`
 field whose environment variable is set.
 """

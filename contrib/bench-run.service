@@ -1,5 +1,5 @@
 [Unit]
-Description=bench run: build the next queued entry, OTA it to the bench board, post a merge-queue entry's verdict
+Description=bench run: read the merge queue and start a job for each CI board's unanswered entry
 
 [Service]
 Type=oneshot

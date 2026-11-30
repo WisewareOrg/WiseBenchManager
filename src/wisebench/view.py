@@ -444,7 +444,7 @@ def preview(ref, outcome, waiting):
 
     Returns:
         Text: The commit and its subject, whether the checkout is clean, and its place: after the
-        running run and the hand-queued runs; or that the ref does not resolve.
+        running run and the hand jobs; or that the ref does not resolve.
     """
     if isinstance(outcome, Exception):
         return palette.line((f"{ref} does not resolve", "failed"))
