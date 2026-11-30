@@ -124,7 +124,7 @@ For a merge-queue entry and a board type, the tick calls:
 
 ```python
 check = Check(repo, app_id, private_key, check, machine)
-check.posted(sha)     # the type's check run is on the commit, in progress or completed
+check.posted(sha)  # the type's check run is on the commit, in progress or completed
 check_id = check.start(sha)
 check.complete(check_id, conclusion, title, summary)
 ```
