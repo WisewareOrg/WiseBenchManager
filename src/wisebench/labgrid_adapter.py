@@ -178,7 +178,7 @@ async def _cancel(session, token):
 
 
 async def _places(session):
-    """Every place's name, tags and holder, after the coordinator has processed what came before."""
+    """Every place's name, tags and holder, as this session last heard them from the coordinator."""
     return {name: Place(dict(place.tags), place.acquired) for name, place in session.places.items()}
 
 
