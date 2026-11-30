@@ -173,8 +173,8 @@ class Bench:
         self.boards = {}
         self.add_board(clone.board, MACHINE, ci=True)
 
-    def add_board(self, name, machine=MACHINE, ci=False, access=True):
-        """A board: its place, its folder and checkout; `access` writes its env.yaml."""
+    def add_board(self, name, machine=MACHINE, ci=False):
+        """A board: its place, its folder and checkout; its env.yaml is in."""
         tags = {"machine": machine, **({"ci": "yes"} if ci else {})}
         self.coordinator.create_place(name, **tags)
         folder = self.root / "boards" / name
@@ -184,12 +184,9 @@ class Bench:
         (folder / "records").mkdir(parents=True, exist_ok=True)
         subprocess.run(["git", "clone", "-q", self.layer, checkout], check=True)
         env = folder / "env.yaml"
-        if access:
-            env.write_text(
-                f"targets:\n  main:\n    resources:\n      RemotePlace:\n        name: {name}\n"
-            )
-        elif env.exists():
-            env.unlink()
+        env.write_text(
+            f"targets:\n  main:\n    resources:\n      RemotePlace:\n        name: {name}\n"
+        )
         self.boards[name] = folder
         return folder
 

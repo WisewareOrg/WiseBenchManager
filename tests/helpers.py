@@ -1,7 +1,6 @@
 """Helpers shared by the runner tests: a throwaway git repo, a bench.toml, suites
 and the run's bench.log markers."""
 
-import contextlib
 import os
 import re
 import subprocess
@@ -48,16 +47,6 @@ def head_sha(repo):
     return subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
     ).stdout.strip()
-
-
-def has_commit(repo, sha):
-    """Whether `repo` holds the commit `sha`."""
-    return (
-        subprocess.run(
-            ["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo, capture_output=True
-        ).returncode
-        == 0
-    )
 
 
 def write_bench_toml(
@@ -227,108 +216,3 @@ def stop_argv(unit):
 def start_argv(unit):
     """The argv that starts `unit`'s timer."""
     return ["systemctl", "--user", "start", f"{unit}.timer"]
-
-
-def stub_fetch(monkeypatch):
-    """Make `git fetch` succeed without a remote, for a repo with no `origin`.
-
-    Every other command runs as before, through whatever `subprocess.run` and `subprocess.Popen`
-    are in place.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores both at teardown.
-    """
-    real_run, real_popen = subprocess.run, subprocess.Popen
-
-    def run(command, **kwargs):
-        if command[:2] == ["git", "fetch"]:
-            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
-        return real_run(command, **kwargs)
-
-    def popen(command, **kwargs):
-        if command[:2] == ["git", "fetch"]:
-            return FakePopen(command, ("", "", 0))
-        return real_popen(command, **kwargs)
-
-    monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(subprocess, "Popen", popen)
-
-
-class FakeMergeQueueCheck:
-    """Stand-in for `wisebench.check.Check` as `Queue` builds it.
-
-    Serves `result` as the merge queue.
-
-    `result` is a list of `{pr, title, sha}` or an exception to raise; `constructed` holds the
-    arguments of every instance built.
-    """
-
-    constructed = []
-    result = []
-
-    def __init__(self, repo, app_id, private_key, check):
-        FakeMergeQueueCheck.constructed.append((repo, app_id, private_key, check))
-
-    @classmethod
-    def for_machine(cls, config, machine):
-        return cls(
-            config.github_repo,
-            config.github_app_id,
-            config.github_private_key,
-            f"{config.github_check} ({machine})",
-        )
-
-    def merge_queue(self):
-        if isinstance(FakeMergeQueueCheck.result, Exception):
-            raise FakeMergeQueueCheck.result
-        return [dict(entry) for entry in FakeMergeQueueCheck.result]
-
-
-def stub_merge_queue(monkeypatch, checkout, entries=()):
-    """Write `checkout`'s `bench.toml` and the settings `[github]`; put `FakeMergeQueueCheck` in.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores `wisebench.queue.Check` at teardown.
-        checkout (pathlib.Path): The directory the `bench.toml` is written in.
-        entries (list[dict]): The merge queue to serve, `{pr, title, sha}` each.
-
-    Returns:
-        type: `FakeMergeQueueCheck`, reset; set its `result` to change what is served.
-    """
-    from wisebench import queue
-
-    write_bench_toml(checkout)
-    add_settings(GITHUB_SETTINGS)
-    monkeypatch.setattr(queue, "Check", FakeMergeQueueCheck)
-    FakeMergeQueueCheck.constructed = []
-    FakeMergeQueueCheck.result = list(entries)
-    return FakeMergeQueueCheck
-
-
-class FakePlace:
-    """A stand-in for `places.Place`: scripted tags and a hold that records.
-
-    Args:
-        name (str): The place's name.
-        calls (list[str]): `release_stale`, `tags`, `hold:<priority>` and `released`, in order.
-    """
-
-    def __init__(self, name=BOARD, tags=None):
-        self.name = name
-        self._tags = {"machine": MACHINE} if tags is None else tags
-        self.calls = []
-
-    def release_stale(self):
-        self.calls.append("release_stale")
-
-    def tags(self):
-        self.calls.append("tags")
-        return self._tags
-
-    @contextlib.contextmanager
-    def hold(self, priority):
-        self.calls.append(f"hold:{priority}")
-        try:
-            yield
-        finally:
-            self.calls.append("released")

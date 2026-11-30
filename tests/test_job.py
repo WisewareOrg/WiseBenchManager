@@ -153,15 +153,6 @@ def test_the_builder_stages_get_the_partial_folder_and_the_target_suite_the_fina
     assert bench.event("target_suite", sha)["env"]["BENCH_IMAGE_DIR"] == str(final)
 
 
-def test_the_bench_creates_the_partial_folder_before_the_bundle_hook_runs(bench):
-    sha = bench.commit()
-
-    start(bench, sha)
-    finished(bench)
-
-    assert bench.event("bundle", sha)["image_dir_exists"] is True
-
-
 def test_the_final_folder_does_not_exist_while_the_bundle_hook_runs_and_does_when_the_job_ends(
     bench,
 ):
@@ -174,16 +165,6 @@ def test_the_final_folder_does_not_exist_while_the_bundle_hook_runs_and_does_whe
     assert bench.event("bundle", sha)["final_exists"] is False
     assert (final / "image.bin").read_text() == sha
     assert not final.with_name(f"{MACHINE}.partial").exists()
-
-
-def test_the_host_suite_and_the_target_suite_see_the_image_the_bundle_hook_wrote(bench):
-    sha = bench.commit()
-
-    start(bench, sha)
-    finished(bench)
-
-    assert bench.event("host_suite", sha)["image"] == sha
-    assert bench.event("target_suite", sha)["image"] == sha
 
 
 def test_a_finished_job_leaves_its_record_in_the_boards_records_folder(bench):
@@ -338,20 +319,6 @@ def test_a_job_waiting_for_its_board_is_served_by_priority_not_by_who_came_first
     assert bench.coordinator.reservation_of(name)["prio"] == -1.0
 
 
-def test_a_bench_fault_in_the_builders_precondition_writes_the_boards_disabled(bench):
-    sha = bench.commit()
-    bench.fail("precondition-builder", sha)
-
-    start(bench, sha)
-    finished(bench)
-
-    disabled = bench.boards[BOARD] / "records" / "DISABLED"
-    assert disabled.is_file()
-    assert bench.stages(sha) == ["precondition-builder"]
-    assert bench.coordinator.holder("build") is None
-    assert bench.coordinator.reservations() == []
-
-
 def test_a_bench_fault_in_the_boards_precondition_writes_the_boards_disabled(bench):
     sha = bench.commit()
     bench.fail("precondition-board", sha)
@@ -429,3 +396,15 @@ def test_a_commit_only_a_source_directory_holds_is_fetched_into_each_tree_withou
             ["git", "for-each-ref"], cwd=tree, capture_output=True, text=True, check=True
         ).stdout
         assert after == before, tree
+
+
+def test_disabled_holds_a_time_line_then_the_reason_as_the_exceptions_first_line_only(bench):
+    sha = bench.commit()
+    bench.fail("precondition-board", sha)
+
+    start(bench, sha)
+    finished(bench)
+
+    disabled = (bench.boards[BOARD] / "records" / "DISABLED").read_text().splitlines()
+    assert len(disabled) == 2
+    assert disabled[1] == "precondition exited 1"

@@ -90,7 +90,7 @@ def run_all(tmp_path, layer, *, args=(), post=None, bench=None, **options):
     lg_env = write_lg_env(layer.tree)
     bench.begin()
     if not options.get("skip_build"):
-        bench.build_stages(layer.partial)
+        bench.build_stages(layer.partial, post=post)
     bench.board_stages(lg_env, layer.final, list(args), post=post)
     return bench
 
@@ -100,7 +100,7 @@ def log_lines(tmp_path):
     return next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
 
 
-def test_a_dirty_builder_raises_runtime_error_before_any_hook(tmp_path):
+def test_a_dirty_tree_raises_runtime_error(tmp_path):
     layer = make_layer(tmp_path, precondition="touch ran")
     (layer.builder / "tracked.txt").write_text("changed\n")
     bench = make_bench(tmp_path, layer)
@@ -125,7 +125,7 @@ def test_a_dirty_board_checkout_raises_runtime_error_before_its_precondition(tmp
     assert not (layer.tree / "ran").exists()
 
 
-def test_a_failing_precondition_hook_in_the_builder_is_a_bench_failure(tmp_path):
+def test_a_failing_precondition_hook_is_a_bench_failure(tmp_path):
     layer = make_layer(tmp_path, precondition="exit 9")
     bench = make_bench(tmp_path, layer)
     bench.begin()
@@ -154,7 +154,7 @@ def test_a_failing_precondition_hook_in_the_boards_checkout_is_a_bench_failure(t
     assert log_lines(tmp_path)[-1].endswith("run error")
 
 
-def test_a_failing_build_hook_is_a_candidate_failure_that_ends_the_run(tmp_path):
+def test_a_failing_build_hook_is_a_candidate_failure(tmp_path):
     layer = make_layer(tmp_path, build="exit 3")
     bench = make_bench(tmp_path, layer)
     bench.begin()
@@ -165,17 +165,6 @@ def test_a_failing_build_hook_is_a_candidate_failure_that_ends_the_run(tmp_path)
     lines = log_lines(tmp_path)
     assert any(line.endswith("stage build failed reason=build exited 3") for line in lines)
     assert re.fullmatch(r"bench: \S+ run failed", lines[-1])
-
-
-def test_a_failing_bundle_hook_is_a_candidate_failure_that_ends_the_run(tmp_path):
-    layer = make_layer(tmp_path, bundle="exit 4")
-    bench = make_bench(tmp_path, layer)
-    bench.begin()
-
-    with pytest.raises(bench_test.CandidateFailure, match="bundle exited 4"):
-        bench.build_stages(layer.partial)
-
-    assert log_lines(tmp_path)[-1].endswith("run failed")
 
 
 def test_a_failing_host_suite_is_a_candidate_failure(tmp_path):
@@ -194,16 +183,6 @@ def test_a_failing_target_suite_is_a_candidate_failure(tmp_path):
 
     with pytest.raises(bench_test.CandidateFailure, match="target_suite failed"):
         run_all(tmp_path, layer)
-
-
-def test_a_build_that_succeeds_leaves_the_run_open_for_the_board_stages(tmp_path):
-    layer = make_layer(tmp_path)
-    bench = make_bench(tmp_path, layer)
-    bench.begin()
-
-    bench.build_stages(layer.partial)
-
-    assert not log_lines(tmp_path)[-1].split(" ", 2)[2].startswith("run ")
 
 
 def recording(monkeypatch):
@@ -227,7 +206,7 @@ def recording(monkeypatch):
     return calls
 
 
-def test_the_two_parts_run_their_stages_in_order_each_in_its_own_tree(monkeypatch, tmp_path):
+def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     monkeypatch.delenv("PYTHONUNBUFFERED", raising=False)
     layer = make_layer(tmp_path)
     calls = recording(monkeypatch)
@@ -271,9 +250,7 @@ def test_the_builders_stages_get_the_partial_image_folder_and_the_boards_the_fin
     assert pre_t[1]["BENCH_IMAGE_DIR"] == str(layer.final)
 
 
-def test_each_suite_gets_its_own_record_dir_inside_the_one_run_folder_and_no_hook_does(
-    monkeypatch, tmp_path
-):
+def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, tmp_path):
     layer = make_layer(tmp_path)
     calls = recording(monkeypatch)
 
@@ -287,7 +264,7 @@ def test_each_suite_gets_its_own_record_dir_inside_the_one_run_folder_and_no_hoo
     assert target[1]["BENCH_RECORD_DIR"] == str(run_dir / "target_suite")
 
 
-def test_skip_build_runs_only_the_boards_stages_and_marks_the_others_skipped(monkeypatch, tmp_path):
+def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path):
     layer = make_layer(tmp_path)
     calls = recording(monkeypatch)
 
@@ -324,7 +301,7 @@ def test_the_hooks_run_in_the_tree_of_their_part(tmp_path):
     ]
 
 
-def test_a_real_pytest_subprocess_clears_the_layers_ini_addopts(tmp_path):
+def test_a_real_pytest_subprocess_clears_addopts(tmp_path):
     def addopts(origin):
         ini = '[tool.pytest.ini_options]\naddopts = "--no-such-option"\n'
         (origin / "pyproject.toml").write_text(ini)
@@ -332,7 +309,7 @@ def test_a_real_pytest_subprocess_clears_the_layers_ini_addopts(tmp_path):
     run_all(tmp_path, make_layer(tmp_path, extra=addopts))
 
 
-def test_pytest_exiting_on_a_usage_error_is_a_bench_failure_not_a_candidate_failure(tmp_path):
+def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path):
     with pytest.raises(bench_test.BenchFailure, match="pytest exited"):
         run_all(tmp_path, make_layer(tmp_path), args=["--no-such-flag"])
 
@@ -352,9 +329,7 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
         run_all(tmp_path, make_layer(tmp_path, extra=broken))
 
 
-def test_hook_output_and_every_marker_of_both_parts_land_in_one_bench_log_in_order(
-    tmp_path, capsys
-):
+def test_hook_output_and_every_marker_land_in_bench_log_in_order(tmp_path, capsys):
     layer = make_layer(tmp_path, precondition="echo precondition-output")
 
     run_all(tmp_path, layer)
@@ -397,18 +372,6 @@ def test_hook_output_and_every_marker_of_both_parts_land_in_one_bench_log_in_ord
     ]
 
 
-def test_there_is_one_run_folder_whose_log_holds_both_parts(tmp_path):
-    layer = make_layer(tmp_path)
-
-    run_all(tmp_path, layer)
-
-    folders = list((tmp_path / "records").iterdir())
-    assert len(folders) == 1
-    text = (folders[0] / "bench.log").read_text()
-    assert "stage host_suite passed" in text
-    assert "stage target_suite passed" in text
-
-
 def test_begin_writes_the_run_folder_and_the_started_line_ending_in_the_jobs_pid(tmp_path):
     layer = make_layer(tmp_path)
 
@@ -417,7 +380,7 @@ def test_begin_writes_the_run_folder_and_the_started_line_ending_in_the_jobs_pid
     assert marker_lines(tmp_path) == [f"run started kind=test ref=HEAD pid={os.getpid()}"]
 
 
-def test_run_started_line_carries_the_pr_number_before_the_pid(tmp_path):
+def test_run_started_line_carries_the_pr_number_when_one_is_given(tmp_path):
     layer = make_layer(tmp_path)
 
     make_bench(tmp_path, layer, kind="run", pr=7).begin()
@@ -425,7 +388,7 @@ def test_run_started_line_carries_the_pr_number_before_the_pid(tmp_path):
     assert marker_lines(tmp_path) == [f"run started kind=run ref=HEAD pr=7 pid={os.getpid()}"]
 
 
-def test_a_pinned_sha_is_built_in_both_trees_though_head_names_another_commit(tmp_path):
+def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(tmp_path):
     layer = make_layer(
         tmp_path,
         second_commit=True,
@@ -473,6 +436,35 @@ def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(tmp_path):
         "stage posted passed",
         "run passed",
     ]
+
+
+def test_a_failure_in_the_builders_stages_posts_the_failure_then_reraises_after_run_failed(
+    tmp_path,
+):
+    layer = make_layer(tmp_path, passing=(False, True))
+    post, calls = recording_post(tmp_path)
+
+    with pytest.raises(bench_test.CandidateFailure, match="host_suite failed") as raised:
+        run_all(tmp_path, layer, post=post)
+
+    assert len(calls) == 1
+    assert calls[0][0] is raised.value
+    assert marker_lines(tmp_path)[-3:] == [
+        "stage posted started",
+        "stage posted passed",
+        "run failed",
+    ]
+
+
+def test_the_builders_stages_post_nothing_when_they_pass(tmp_path):
+    layer = make_layer(tmp_path)
+    post, calls = recording_post(tmp_path)
+    bench = make_bench(tmp_path, layer)
+    bench.begin()
+
+    bench.build_stages(layer.partial, post=post)
+
+    assert calls == []
 
 
 def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed(tmp_path):

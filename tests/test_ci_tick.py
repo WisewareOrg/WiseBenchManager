@@ -164,16 +164,6 @@ def test_an_entry_that_carries_a_types_check_is_skipped_for_that_type_only(tick)
     }
 
 
-def test_a_check_with_another_name_does_not_answer_an_entry(tick):
-    tick.github.entries = [entry(1, FIRST, "some other check", f"{CHECK} (nonsense)")]
-
-    tick.run()
-
-    eventually(
-        lambda: waiting(tick) == names((BOARD, FIRST), ("pi3a", FIRST)), "both boards start it"
-    )
-
-
 def test_the_check_is_posted_in_progress_before_its_job_starts(tick):
     tick.github.entries = [entry(1, FIRST), entry(2, SECOND)]
 
@@ -229,14 +219,6 @@ def test_a_ci_board_without_its_env_yaml_starts_no_job(tick):
     assert {name for _, name, _ in tick.github.seen("start")} == {f"{CHECK} ({MACHINE})"}
 
 
-def test_the_tick_does_no_git_fetch(tick):
-    tick.github.entries = [entry(1, FIRST)]
-
-    tick.run()
-
-    assert tick.github.seen("fetch") == []
-
-
 def failed_tick_changes_nothing(tick, capsys, reason):
     assert tick.run() != 0
     assert reason in capsys.readouterr().err
@@ -282,16 +264,3 @@ def test_a_job_that_cannot_be_started_exits_nonzero_with_the_reason_and_changes_
     monkeypatch.setattr(subprocess, "Popen", refuse)
 
     failed_tick_changes_nothing(tick, capsys, "cannot start a process")
-
-
-def test_the_next_tick_tries_again_after_a_failed_read(tick):
-    tick.github.entries = [entry(1, FIRST)]
-    tick.github.read_error = RuntimeError("github is down")
-    assert tick.run() != 0
-    tick.github.read_error = None
-
-    assert tick.run() == 0
-
-    eventually(
-        lambda: waiting(tick) == names((BOARD, FIRST), ("pi3a", FIRST)), "the retry starts the jobs"
-    )

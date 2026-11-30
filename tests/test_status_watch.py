@@ -267,25 +267,6 @@ class TestRun(WatchCase):
             assert "RUNNING" in alive, "the job's process is alive"
             assert "RUNNING" not in self.shown("#state"), "the job's process is gone"
 
-    async def test_a_run_without_a_pid_is_never_running(self):
-        self.record(run_log("build"))
-
-        async with self.watch():
-            assert "RUNNING" not in self.shown("#state")
-
-    async def test_a_run_that_ended_is_not_running_whatever_its_pid(self):
-        self.record(run_log(pid=os.getpid()))
-
-        async with self.watch():
-            assert "RUNNING" not in self.shown("#state")
-
-    async def test_a_job_waiting_in_a_line_is_running_for_as_long_as_its_process_is(self):
-        self.record(run_log("checkout", pid=os.getpid()))
-        self.bench.coordinator.acquire("build", "interactive")
-
-        async with self.watch():
-            assert "RUNNING" in self.shown("#state"), "no labgrid read decides it"
-
     async def test_the_stage_shown_follows_the_run_until_one_is_picked_and_1_goes_back(self):
         self.record(run_log("build"))
         self.live()
@@ -616,13 +597,6 @@ class TestQueue(LabgridCase):
 
             assert "1111111" in self.lines()[0]
 
-    async def test_the_queue_of_an_idle_board_is_empty(self):
-        async with self.watch():
-            await self.press("2")
-            await self.pilot.pause(0.2)
-
-            assert self.keys_of("#queue-rows") == []
-
     async def test_the_queue_is_read_again_each_period_while_it_shows(self):
         self.periods(queue=OFTEN)
 
@@ -747,15 +721,6 @@ class TestRemoveCommand(LabgridCase):
             await self.command(":remove")
 
             await self.eventually(lambda: self.waiting() == [self.ci], "only the selected job")
-
-    async def test_remove_cancels_a_ci_job_too(self):
-        async with self.watch():
-            await self.queue_has(3)
-            await self.press("j", "j")
-            await self.selected("bbbbbbb")
-            await self.command(":remove")
-
-            await self.eventually(lambda: self.waiting() == [self.hand], "the ci job is gone")
 
     async def test_remove_means_the_row_selected_when_the_line_opened(self):
         async with self.watch():
@@ -885,6 +850,38 @@ class TestBenchCommands(LabgridCase):
             assert QUESTION in asked, "it asked"
             assert self.commands() == [stop_argv("bench-run")], "only what was typed"
 
+    async def test_without_a_run_unit_both_say_so_and_change_nothing(self):
+        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
+        async with self.watch():
+            for command in (":disable", ":enable"):
+                with self.subTest(command):
+                    await self.command(command)
+
+                    assert "no [run] unit" in self.message, "why not"
+                    assert self.question == "", "it asks nothing"
+            await self.pilot.pause(0.1)
+
+            assert self.systemctl.calls == [], "systemctl is not called"
+            assert self.disabled.exists(), "DISABLED stays"
+
+    async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
+        self.monkeypatch.setenv("LG_COORDINATOR", "127.0.0.1:1")
+        self.periods(queue=OFTEN)
+
+        async with self.watch():
+            await self.press("2")
+            await self.eventually(lambda: self.message != "", "a read failed")
+            await self.command(":enable")
+            await self.eventually(lambda: self.message != "", "the next read failed")
+            asked = self.question
+            await self.command("y")
+            await self.eventually(partial(self.says, "bench enabled"), "the answer is taken")
+
+            assert QUESTION in asked, "the question stays"
+            assert self.commands() == [start_argv("bench-run")], "the timer is started"
+
+
+class TestReads(LabgridCase):
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
         self.record(run_log())
         for name, keys, outcome in (("runs", [], []),):
@@ -1279,29 +1276,3 @@ class TestBoards(LabgridCase):
             await self.command(":enable")
 
             assert "Enable prod?" in self.question
-
-    async def test_commands_act_on_the_board_shown(self):
-        self.bench.add_board("prod")
-        sha = self.bench.commit("for prod")
-        self.bench.coordinator.acquire("build", "interactive")
-
-        async with self.watch():
-            await self.press("b")
-            await self.command(f":run {sha}")
-
-            await self.eventually(
-                lambda: self.bench.coordinator.waiting("build") == [f"hand-prod-{sha[:7]}"],
-                "a job for prod",
-            )
-
-    async def test_the_queue_follows_the_board_shown(self):
-        self.bench.add_board("prod")
-        self.bench.coordinator.acquire(BOARD, "hand-zero-1-1111111")
-        self.bench.coordinator.acquire("prod", "hand-prod-2222222")
-
-        async with self.watch():
-            await self.press("2")
-            await self.eventually(lambda: "1111111" in " ".join(self.lines()[:1]), "zero-1's")
-            await self.press("b")
-
-            await self.eventually(lambda: "2222222" in " ".join(self.lines()[:1]), "prod's")

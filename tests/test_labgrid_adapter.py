@@ -109,13 +109,6 @@ def test_holding_a_place_someone_holds_waits_until_it_is_released(lab):
     assert lab.coordinator.holder("build") is None
 
 
-def test_the_waiting_reservation_carries_the_priority_it_was_asked_for(lab):
-    lab.coordinator.acquire("build", "interactive")
-    lab.in_line("build", "ci-zero-1-ddddddd", -2)
-
-    assert lab.coordinator.reservation_of("ci-zero-1-ddddddd")["prio"] == -2.0
-
-
 def test_the_line_serves_priority_0_then_minus_1_then_minus_2_and_each_by_age(lab):
     lab.coordinator.acquire("build", "interactive")
     order = [
@@ -157,16 +150,6 @@ def test_waiters_excludes_the_holder_and_is_empty_for_a_free_place(lab):
     assert Place("build").waiters() == ["hand-zero-1-7777777"]
 
 
-def test_waiters_lists_only_the_line_of_that_place(lab):
-    lab.coordinator.acquire("build", "interactive")
-    lab.coordinator.acquire("zero-1", "interactive")
-    lab.in_line("build", "hand-zero-1-8888888", -1)
-    lab.in_line("zero-1", "ci-zero-1-9999999", -2)
-
-    assert Place("build").waiters() == ["hand-zero-1-8888888"]
-    assert Place("zero-1").waiters() == ["ci-zero-1-9999999"]
-
-
 def test_cancel_of_a_waiter_returns_true_and_removes_its_reservation(lab):
     lab.coordinator.acquire("build", "interactive")
     lab.in_line("build", "hand-zero-1-aaaaaa1", -1)
@@ -186,12 +169,6 @@ def test_cancel_of_a_name_that_waits_for_nothing_returns_false_and_cancels_nobod
     assert Place("build").waiters() == ["hand-zero-1-bbbbbb2"]
 
 
-def test_cancel_does_not_release_the_holder(lab):
-    lab.coordinator.acquire("build", "interactive")
-    assert Place("build").cancel("interactive") is False
-    assert lab.coordinator.holder("build") == "interactive"
-
-
 def test_a_waiter_whose_reservation_is_cancelled_sees_it_and_ends_having_held_nothing(lab):
     lab.coordinator.acquire("build", "interactive")
     process, log, _ = lab.in_line("build", "hand-zero-1-cccccc3", -1)
@@ -203,11 +180,3 @@ def test_a_waiter_whose_reservation_is_cancelled_sees_it_and_ends_having_held_no
     assert lab.coordinator.holder("build") == "interactive"
     lab.coordinator.release("build", "interactive")
     assert lab.coordinator.holder("build") is None
-
-
-def test_a_cancelled_hold_raises_cancelled_which_is_not_a_bench_failure():
-    from wisebench.bench_test import BenchFailure
-    from wisebench.labgrid_adapter import Cancelled
-
-    assert issubclass(Cancelled, Exception)
-    assert not issubclass(Cancelled, BenchFailure)

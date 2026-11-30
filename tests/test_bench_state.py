@@ -1,12 +1,14 @@
-"""`bench_state`: liveness from the board's unit, the timer's state, and the systemctl calls
-with their failure texts."""
+"""`bench_state`: liveness from the job's pid, the timer's state, the run unit, and the systemctl
+calls with their failure texts."""
 
+import os
 import subprocess
 
 import pytest
 from helpers import run_unit_settings, settings_file, start_argv, stop_argv
+from status_helpers import STAMP, mark
 
-from wisebench import bench_state
+from wisebench import bench_state, runlog
 
 FAILURES = [
     pytest.param(
@@ -116,3 +118,51 @@ def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, u
         settings_file().write_text(settings)
 
     assert bench_state.read_run_unit() == unit
+
+
+def gone_pid():
+    """The pid of a process that has ended and been reaped."""
+    done = subprocess.Popen(["true"])
+    done.wait()
+    return done.pid
+
+
+def live_run(pid, *extra):
+    """A `kind=run` run with only a start marker naming `pid` (none when None), then `extra`."""
+    token = f" pid={pid}" if pid is not None else ""
+    text = mark(f"run started kind=run ref=main pr=1{token}") + "".join(extra)
+    return runlog.parse_run(STAMP, text, {})
+
+
+@pytest.mark.parametrize(
+    ("pid", "result", "expected"),
+    [
+        (os.getpid(), None, True),
+        (gone_pid(), None, False),
+        (None, None, False),
+        (os.getpid(), "run error", False),
+    ],
+    ids=["alive pid", "gone pid", "no pid", "a result"],
+)
+def test_a_run_is_live_only_with_no_result_line_and_a_job_pid_that_is_alive(pid, result, expected):
+    run = live_run(pid, *([mark(result, 0, 9)] if result else []))
+
+    assert bench_state.is_live(run) is expected
+
+
+def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, systemctl):
+    """disabled = DISABLED exists (content unread); live = is_live of the newest run; timer =
+    timer_state(run_unit), the dash for a None unit; no newest run is not live."""
+    systemctl.answer("is-active", returncode=0)
+    newest = live_run(os.getpid())
+
+    quiet = bench_state.read_bench(tmp_path, newest, "bench-run")
+    assert quiet == bench_state.Bench(live=True, disabled=False, timer="on")
+
+    (tmp_path / "DISABLED").write_bytes(b"\xff\xfe not text")
+    disabled = bench_state.read_bench(tmp_path, newest, None)
+    assert disabled == bench_state.Bench(live=True, disabled=True, timer="—")
+    assert len(systemctl.calls) == 1
+
+    first_launch = bench_state.read_bench(tmp_path, None, "bench-run")
+    assert first_launch == bench_state.Bench(live=False, disabled=True, timer="on")

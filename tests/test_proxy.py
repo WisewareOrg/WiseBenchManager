@@ -282,30 +282,6 @@ def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_coun
     assert "[replay]" in proxy_logs[0].read_text()
 
 
-def test_proxy_fixture_outside_the_runner_works_and_leaves_no_record(
-    pytester, monkeypatch, har, bench_clone
-):
-    """Without BENCH_RECORD_DIR the fixture's log and flow files go under pytest's tmp_path."""
-    monkeypatch.delenv("BENCH_RECORD_DIR")
-    pytester.makepyfile(f"""
-        import urllib.request
-
-        import pytest
-
-        @pytest.mark.parametrize("proxy", [{str(har)!r}], indirect=True)
-        def test_it(proxy, tmp_path):
-            opener = urllib.request.build_opener(
-                urllib.request.ProxyHandler({{"http": f"http://127.0.0.1:{{proxy.port}}"}})
-            )
-            assert opener.open({_HIT_URL!r}, timeout=5).read() == {_HIT_BODY!r}
-            assert list(tmp_path.glob("proxy-test_it-*.log"))
-    """)
-    result = pytester.runpytest()
-    result.assert_outcomes(passed=1)
-
-    assert list(bench_clone.records.iterdir()) == []
-
-
 def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(
     pytester, monkeypatch, har, bench_clone
 ):

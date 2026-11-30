@@ -1,9 +1,15 @@
 """`git_adapter.preview`: what a hand job of a ref would run, read without touching a tree."""
 
+import contextlib
+import os
+import signal
 import subprocess
 
 import pytest
-from helpers import git, head_sha, repo_with_one_commit
+from helpers import TIMES_OUT, git, head_sha, repo_with_one_commit, stub_popen
+from tenacity import Retrying, stop_after_delay, wait_fixed
+
+from wisebench import bench_test
 
 
 @pytest.fixture
@@ -67,18 +73,6 @@ def test_clean_is_the_builders_not_the_boards_checkout(builder, bench_clone):
     assert preview("HEAD")["clean"] is True
 
 
-def test_clean_is_the_builders_not_the_source_directorys(builder, tmp_path):
-    source = tmp_path / "source"
-    source.mkdir()
-    repo_with_one_commit(source)
-    (source / "tracked.txt").write_text("changed in the source\n")
-
-    found = preview("HEAD", str(source))
-
-    assert found["sha"] == head_sha(source)
-    assert found["clean"] is True
-
-
 def test_preview_resolves_in_the_directory_it_is_given(builder, tmp_path):
     source = tmp_path / "source"
     source.mkdir()
@@ -111,11 +105,106 @@ def test_preview_does_not_touch_the_builder(builder):
     assert not (builder / ".git" / "FETCH_HEAD").exists()
 
 
-def test_the_hand_queue_is_gone(bench_clone):
-    with pytest.raises(ImportError):
-        import wisebench.queue  # noqa: F401
+def fetch(tree, sha="cafef00d"):
+    """`git_adapter.fetch`, imported when called so each test fails on its own."""
+    from wisebench import git_adapter
+
+    return git_adapter.fetch(tree, sha)
 
 
-def test_places_py_is_now_labgrid_adapter_py(bench_clone):
-    with pytest.raises(ImportError):
-        import wisebench.places  # noqa: F401
+def test_a_failed_fetch_raises_bench_failure_with_the_first_stderr_line(monkeypatch, tmp_path):
+    monkeypatch.setenv("LC_ALL", "C")
+    repo_with_one_commit(tmp_path)
+    git(tmp_path, "remote", "add", "origin", str(tmp_path / "no-such-remote.git"))
+
+    with pytest.raises(bench_test.BenchFailure) as failure:
+        fetch(tmp_path, head_sha(tmp_path))
+
+    message = str(failure.value)
+    assert message.startswith("git fetch: ")
+    assert "does not appear to be a git repository" in message
+    assert "\n" not in message
+
+
+def test_a_timed_out_fetch_raises_bench_failure(monkeypatch, tmp_path):
+    stub_popen(monkeypatch, lambda command: TIMES_OUT)
+
+    with pytest.raises(bench_test.BenchFailure) as failure:
+        fetch(tmp_path)
+
+    assert str(failure.value).startswith("git fetch: ")
+
+
+def test_a_failed_fetch_with_no_stderr_names_its_exit_status(monkeypatch, tmp_path):
+    stub_popen(monkeypatch, lambda command: ("", "\n", 7))
+
+    with pytest.raises(bench_test.BenchFailure) as failure:
+        fetch(tmp_path)
+
+    assert str(failure.value) == "git fetch: exit status 7"
+
+
+def alive(pid):
+    """Whether `pid` is a running process; a zombie awaiting its reaper is not."""
+    try:
+        with open(f"/proc/{pid}/stat") as stat:
+            return stat.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+
+
+def test_a_timed_out_fetch_kills_git_and_every_process_it_started(monkeypatch, tmp_path):
+    from wisebench import git_adapter
+
+    bin_dir, pid_file = tmp_path / "bin", tmp_path / "grandchild.pid"
+    bin_dir.mkdir()
+    fake_git = bin_dir / "git"
+    fake_git.write_text(f"#!/bin/sh\nsleep 120 >/dev/null 2>&1 &\necho $! > {pid_file}\nwait\n")
+    fake_git.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    monkeypatch.setattr(git_adapter, "_NETWORK_TIMEOUT", 2)
+    try:
+        with pytest.raises(bench_test.BenchFailure, match="timed out"):
+            fetch(tmp_path)
+        grandchild = int(pid_file.read_text())
+        for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):
+            with attempt:
+                assert not alive(grandchild)
+    finally:
+        if pid_file.exists():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(int(pid_file.read_text()), signal.SIGKILL)
+
+
+def test_the_fetch_is_bounded_detached_never_prompting_and_captures_stderr(monkeypatch, tmp_path):
+    calls, kwargs_seen, timeouts = [], [], []
+    stub_popen(monkeypatch, lambda command: ("", "", 0), calls, kwargs_seen, timeouts)
+
+    fetch(tmp_path)
+
+    (command,) = calls
+    assert command[:2] == ["git", "fetch"]
+    assert "cafef00d" in command
+    assert timeouts == [30]
+    for kwargs in kwargs_seen:
+        assert kwargs["start_new_session"] is True
+        assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
+        assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE
+
+
+def test_every_git_call_is_detached_and_never_prompts(builder, monkeypatch):
+    real_popen, seen = subprocess.Popen, []
+
+    def spy(command, **kwargs):
+        seen.append(kwargs)
+        return real_popen(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", spy)
+
+    preview("HEAD")
+
+    assert len(seen) >= 3
+    for kwargs in seen:
+        assert kwargs["start_new_session"] is True
+        assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
+        assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE

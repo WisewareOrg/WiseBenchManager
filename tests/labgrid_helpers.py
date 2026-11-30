@@ -88,10 +88,6 @@ class Coordinator:
         """Every place the coordinator holds, as labgrid's own messages."""
         return self._stub.GetPlaces(pb.GetPlacesRequest()).places
 
-    def places(self):
-        """The names of the places."""
-        return [place.name for place in self._places()]
-
     def holder(self, place):
         """The name that holds `place` (`LG_USERNAME`), or None."""
         for each in self._places():

@@ -1,25 +1,11 @@
 """`bench`'s commands: which exist, and the argument errors that end them before any work."""
 
+import subprocess
+
 import pytest
-from helpers import GITHUB_SETTINGS, add_settings
+from helpers import BOARD, GITHUB_SETTINGS, add_settings, repo_with_one_commit, run_unit_settings
 
 from wisebench import cli
-
-
-def test_bench_test_requires_the_board(capsys):
-    with pytest.raises(SystemExit) as raised:
-        cli.main(["test", "HEAD"])
-
-    assert raised.value.code == 2
-    assert "--board" in capsys.readouterr().err
-
-
-def test_bench_unqueue_is_gone(capsys):
-    with pytest.raises(SystemExit) as raised:
-        cli.main(["unqueue", "--board", "zero-1", "1"])
-
-    assert raised.value.code == 2
-    assert "invalid choice" in capsys.readouterr().err
 
 
 @pytest.fixture
@@ -59,3 +45,30 @@ def test_main_run_returns_2_when_the_settings_have_no_run_table(bench_clone):
     add_settings(GITHUB_SETTINGS)
 
     assert cli.main(["run"]) == 2
+
+
+def test_main_test_refuses_a_ref_that_is_not_a_commit(tmp_path, capsys, bench_clone):
+    """An unresolvable ref exits 2 with the named error and starts nothing."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    repo_with_one_commit(origin)
+    subprocess.run(
+        ["git", "clone", "-q", str(origin), str(bench_clone.root / "builder")], check=True
+    )
+
+    assert cli.main(["test", "--board", BOARD, "no-such-ref"]) == 2
+
+    captured = capsys.readouterr()
+    assert captured.err.strip() == "BENCH ERROR: no-such-ref does not resolve to a commit"
+    assert captured.out == ""
+
+
+def test_main_run_returns_2_when_the_layers_bench_toml_is_missing(bench_clone, capsys):
+    """The CI tick exits 2 when the layer has no bench.toml, the settings being whole."""
+    add_settings(GITHUB_SETTINGS)
+    add_settings(run_unit_settings())
+
+    assert cli.main(["run"]) == 2
+
+    err = capsys.readouterr().err
+    assert err.startswith("BENCH ERROR") and "bench.toml" in err

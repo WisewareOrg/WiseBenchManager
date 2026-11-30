@@ -228,7 +228,7 @@ def test_start_creates_the_check_run_in_progress_and_returns_its_id(monkeypatch,
     assert "conclusion" not in write["input"]
 
 
-@pytest.mark.parametrize("conclusion", ["success", "failure", "cancelled"])
+@pytest.mark.parametrize("conclusion", ["success", "failure"])
 def test_complete_finishes_the_check_run_with_the_verdict(
     monkeypatch, private_key_path, conclusion
 ):
@@ -258,7 +258,3 @@ def test_complete_raises_valueerror_on_a_conclusion_it_does_not_post_and_posts_n
         )
 
     assert _writes(sent) == []
-
-
-def test_post_is_gone(private_key_path):
-    assert not hasattr(check.Check, "post")

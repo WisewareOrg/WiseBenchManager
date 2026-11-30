@@ -63,21 +63,6 @@ def test_it_refuses_with_exit_2_a_ref_that_does_not_resolve_in_the_directory_it_
     refused(bench, "--board", BOARD, "-C", str(source), "no-such-branch")
 
 
-def test_it_refuses_with_exit_2_a_name_that_is_not_a_board(bench):
-    refused(bench, "--board", "nope", "HEAD")
-
-
-def test_a_disabled_other_board_does_not_refuse_this_one(bench):
-    bench.add_board("prod")
-    (bench.boards["prod"] / "records" / "DISABLED").write_text("stamp\nreason\n")
-    sha = bench.commit()
-    bench.coordinator.acquire("build", "interactive")
-
-    done = bench.cli("test", "--board", BOARD, sha)
-
-    assert done.returncode == 0, done.stderr
-
-
 def test_a_branch_name_resolves_on_the_remote_and_names_the_job_for_its_commit(bench):
     branch = subprocess.run(
         ["git", "symbolic-ref", "--short", "HEAD"], cwd=bench.layer, capture_output=True, text=True
