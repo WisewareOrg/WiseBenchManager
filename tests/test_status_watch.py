@@ -77,10 +77,10 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     """A bench with a records directory and a queue, and the watch view opened over them."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench, systemctl, monkeypatch):
-        self.bench, self.clone = bench, bench.clone
+    def _bench(self, bench_clone, systemctl, monkeypatch):
+        self.clone = bench_clone
         self.systemctl, self.monkeypatch = systemctl, monkeypatch
-        self.records = bench.clone.records
+        self.records = bench_clone.records
         self.alive = False
         add_settings(run_unit_settings())
         self.periods(read=NEVER, queue=NEVER)
@@ -543,6 +543,10 @@ class TestHistory(WatchCase):
 
 class LabgridCase(WatchCase):
     """A watch case with jobs in labgrid's lines, read through a real coordinator."""
+
+    @pytest.fixture(autouse=True)
+    def _labgrid(self, bench):
+        self.bench = bench
 
     def lines(self, board=BOARD):
         """The shown Queue's rows: each one's cells joined by spaces."""
