@@ -29,8 +29,16 @@ def _entry(name, holds):
     found = _JOB.fullmatch(name)
     kind, sha = found.groups() if found else ("hand", "")
     if kind == "ci":
-        return {"kind": "run", "pr": name, "title": "", "label": name, "sha": sha, "holds": holds}
-    return {"kind": "test", "id": name, "ref": name, "sha": sha, "holds": holds}
+        return {
+            "kind": "run",
+            "pr": None,
+            "title": "",
+            "label": name,
+            "job": name,
+            "sha": sha,
+            "holds": holds,
+        }
+    return {"kind": "test", "id": name, "ref": name, "job": name, "sha": sha, "holds": holds}
 
 
 class BenchIO:

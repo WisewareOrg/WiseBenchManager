@@ -82,7 +82,10 @@ def queue(seen, entries):
     if run:
         opened = next((s.name for s in run.stages if s.state == "open"), "")
         running_sha = sha(run)
-        merge = next((e for e in entries if e["kind"] == "run" and e["pr"] == run.pr), None)
+        merge = next(
+            (e for e in entries if e["kind"] == "run" and run.pr is not None and e["pr"] == run.pr),
+            None,
+        )
         label = what(run) + (f" {merge['title']}" if run.pr and merge else "")
         rows.append(Waiting("running", run.kind == "test", label, running_sha, None, opened))
     for entry in entries:
@@ -91,10 +94,12 @@ def queue(seen, entries):
             continue
         if entry["kind"] == "test":
             added = datetime.fromisoformat(entry["added"]) if entry.get("added") else None
-            rows.append(Waiting(f"hand {entry['id']}", True, entry["ref"], commit, added))
+            rows.append(
+                Waiting(f"hand {entry.get('job', entry['id'])}", True, entry["ref"], commit, added)
+            )
         elif not commit or commit != running_sha:
             title = entry.get("label") or f"PR #{entry['pr']} {entry['title']}"
-            rows.append(Waiting(f"merge {entry['pr']}", False, title, commit))
+            rows.append(Waiting(f"merge {entry.get('job', entry['pr'])}", False, title, commit))
     return rows
 
 
