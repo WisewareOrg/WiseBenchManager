@@ -136,7 +136,7 @@ def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args,
         try:
             if not skip_build and not image_dir.is_dir():
                 with Place("build").hold(priority):
-                    run.build_stages(image_dir, post)
+                    run.build_stages(image_dir.with_name(f"{machine}.partial"), post)
             with Place(board).hold(priority):
                 run.board_stages(str(clone.env_path(board)), image_dir, pytest_args, post)
         except Cancelled:
