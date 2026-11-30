@@ -31,8 +31,9 @@ def hostile(label):
 
 class TestTerminal:
     @pytest.fixture(autouse=True)
-    def _terminal(self, bench_clone, tmp_path):
+    def _terminal(self, bench_clone, tmp_path, coordinator):
         self.clone, self.began = bench_clone, tmp_path / "began"
+        coordinator.create_place("zero")
         board = bench_clone.root / "boards" / "zero"
         self.records = board / "records"
         self.records.mkdir(parents=True)
@@ -53,7 +54,7 @@ class TestTerminal:
             f"{prelude}\n"
             f"sys.exit(status.watch(Path({str(self.clone.root)!r})))"
         )
-        env = {**os.environ, "TERM": "xterm-256color", "LG_COORDINATOR": "127.0.0.1:1"}
+        env = {**os.environ, "TERM": "xterm-256color"}
         child = pexpect.spawn(
             sys.executable, ["-c", code], env=env, dimensions=(34, 120), timeout=30
         )

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from helpers import (
     a_job,
+    head_sha,
     hold,
     repo_with_one_commit,
     write_bench_toml,
@@ -588,6 +589,7 @@ def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
     assert type(raised) is (raises or type(None))
     (run,) = Records(tmp_path / "records").runs()
     assert (run.kind, run.ref, run.pr, run.result) == ("run", "HEAD", 7, result)
+    assert run.name == f"hand-zero-{head_sha(tmp_path)[:7]}", f"the job's name, not {run.name!r}"
     assert {s.name: s.state for s in run.stages} == expected
     assert len(stage_of(run, "checkout").sha) == 40
     for name in ("host_suite", "target_suite"):

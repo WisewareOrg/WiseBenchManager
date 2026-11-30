@@ -6,7 +6,6 @@ where a test needs a call blocked, failing or counted.
 
 import asyncio
 import contextlib
-import fcntl
 import inspect
 import json
 import stat
@@ -20,7 +19,7 @@ from functools import partial
 from unittest import mock
 
 import pytest
-from bench_host import MACHINE
+from bench_host import MACHINE, BenchHost
 from helpers import (
     add_settings,
     repo_with_one_commit,
@@ -322,6 +321,18 @@ class TestRun(WatchCase):
             assert list(self.log.lines) == ["hello"], "the open stage's output"
             assert "RUNNING" in self.shown("#state"), "the bench's state"
 
+    async def test_a_failed_labgrid_read_keeps_what_was_read_and_says_why(self):
+        self.periods(read=OFTEN)
+        self.record(run_log("build"))
+        self.live()
+
+        async with self.watch():
+            await self.eventually(lambda: "RUNNING" in self.shown("#state"), "the run is live")
+            self.coordinator.stop()
+            await self.eventually(lambda: self.message != "", "the failed read is said")
+
+            assert "RUNNING" in self.shown("#state"), "an unread holder is not taken as none"
+
     async def test_the_stage_shown_follows_the_run_until_one_is_picked_and_1_goes_back(self):
         self.record(run_log("build"))
         self.live()
@@ -598,9 +609,9 @@ class TestHistory(WatchCase):
 class TestQueue(WatchCase):
     async def test_the_queue_lists_the_jobs_waiting_in_the_boards_line(self):
         self.coordinator.hold(BOARD)
-        self.wait_in_line("alice", prio=0)
-        self.wait_in_line("hand-zero-1111111", prio=-1)
         self.wait_in_line("ci-zero-2222222", prio=-2)
+        self.wait_in_line("hand-zero-1111111", prio=-1)
+        self.wait_in_line("alice", prio=0)
 
         async with self.watch():
             await self.press("2")
@@ -611,7 +622,31 @@ class TestQueue(WatchCase):
                 ["by hand", "", ""],
                 ["by hand", "", "1111111"],
                 ["merge queue", "", "2222222"],
-            ], f"source, a blank what and the sha7 of each job, in labgrid's order: {rows}"
+            ], f"source, a blank what and the sha7 of each job, by priority, not age: {rows}"
+
+    async def test_a_job_waiting_for_the_builder_is_listed_and_removed(self):
+        scratch = self.clone.root.parent / "host"
+        scratch.mkdir()
+        host = BenchHost(self.clone.root, scratch, self.monkeypatch)
+        self.addCleanup(host.kill_jobs)
+        self.coordinator.create_place("build")
+        self.coordinator.hold("build")
+        bench_run.launch(self.clone.root, BOARD, MACHINE, "1" * 40, "1" * 40, "test")
+        self.coordinator.client("reserve", "--prio", "-1", "name=build", user="hand-alpha-2222222")
+        self.periods(queue=OFTEN)
+
+        async with self.watch():
+            await self.press("2")
+            await self.eventually(lambda: self.shas_shown() == ["1111111"], "zero's job only")
+            await self.command(":remove")
+            await self.eventually(
+                partial(self.says, "removed waiting job hand-zero-1111111"), "it is cancelled"
+            )
+            alive = host.jobs_after_waiting(seconds=30)
+
+            assert alive == [], f"the cancelled job ends: {alive}"
+            users = [each.user for each in self.coordinator.reservations()]
+            assert users == ["hand-alpha-2222222"], f"only another board's job waits: {users}"
 
     async def test_the_queue_is_read_on_entering_and_each_period_while_it_shows(self):
         io = self.stub_io()
@@ -1051,10 +1086,7 @@ class TestReads(WatchCase):
         )
         self.record(run_log(), OLDER)
         (self.records / "DISABLED").write_text(STOPPED)
-        (self.records / "lock").touch()
-        locks, processes = [], []
-        for name in ("flock", "lockf"):
-            self.monkeypatch.setattr(fcntl, name, lambda *args: locks.append(args))
+        processes = []
         self.monkeypatch.setattr(subprocess, "Popen", lambda argv, **kw: processes.append(argv))
         before = self.snapshot()
 
@@ -1076,7 +1108,7 @@ class TestReads(WatchCase):
         assert typed == [":run main", ":remove", ":disable", ":enable"], "each was typed"
         assert QUESTION in asked, "the question was asked"
         assert self.snapshot() == before, "no byte and no mtime changes"
-        assert (locks, processes) == ([], []), "no lock is taken and no process started"
+        assert processes == [], "no process is started"
         assert self.commands() == [], "systemctl is only asked whether the timer is active"
         called = {name for name in ("jobs", "preview", "start") if getattr(io, name).called}
         assert called == {"jobs", "preview"}, "the jobs are only read; none is started"

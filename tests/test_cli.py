@@ -1,5 +1,7 @@
 """`main`'s exit-code mapping for the CI tick and `bench status`."""
 
+import contextlib
+
 import pytest
 from bench_host import MACHINE, BenchHost, GitHub, ToyLayer
 from helpers import add_settings, run_unit_settings
@@ -7,53 +9,63 @@ from helpers import add_settings, run_unit_settings
 from wisebench import bench_test, check, cli
 
 
-@pytest.fixture
-def ticking(bench_clone, coordinator, tmp_path, monkeypatch):
-    """A bench with one CI board, `zero`, held by someone else, and GitHub's merge queue faked.
+class TestTheTick:
+    """The tick's exit code, over one CI board, `zero`, held by someone else; GitHub faked."""
 
-    Returns:
-        bench_host.GitHub: The fake; set its `entries` to change the merge queue.
-    """
-    coordinator.create_place("build")
-    coordinator.create_place("zero", machine=MACHINE, ci="yes")
-    coordinator.hold("zero")
-    layer = ToyLayer(tmp_path / "layer")
-    bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
-    bench.add_builder(layer)
-    bench.add_board("zero", layer)
-    bench.image(layer.sha).mkdir(parents=True)
-    key = tmp_path / "app.pem"
-    key.write_text("not-a-real-key")
-    add_settings(
-        f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
-    )
-    github = GitHub(monkeypatch)
-    github.sha = layer.sha
-    yield github
-    bench.kill_jobs()
+    @pytest.fixture(autouse=True)
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, capsys):
+        self.monkeypatch, self.capsys = monkeypatch, capsys
+        coordinator.create_place("build")
+        coordinator.create_place("zero", machine=MACHINE, ci="yes")
+        coordinator.hold("zero")
+        layer = ToyLayer(tmp_path / "layer")
+        self.sha = layer.sha
+        bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        bench.add_builder(layer)
+        bench.add_board("zero", layer)
+        bench.image(layer.sha).mkdir(parents=True)
+        key = tmp_path / "app.pem"
+        key.write_text("not-a-real-key")
+        add_settings(
+            f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
+        )
+        self.github = GitHub(monkeypatch)
+        with contextlib.ExitStack() as cleanup:
+            cleanup.callback(bench.kill_jobs)
+            yield
 
+    def test_main_run_returns_0_on_a_clean_cycle(self):
+        """main returns 0 on a clean bench run cycle."""
+        add_settings(run_unit_settings())
 
-def test_main_run_returns_0_on_a_clean_cycle(ticking):
-    """main returns 0 on a clean bench run cycle."""
-    add_settings(run_unit_settings())
-    assert cli.main(["run"]) == 0
+        ticked = cli.main(["run"])
 
+        assert ticked == 0, f"a clean tick exits 0, not {ticked}"
 
-def test_main_run_returns_2_on_any_exception(ticking, monkeypatch):
-    """main returns 2 when a bench run cycle raises."""
-    add_settings(run_unit_settings())
+    def test_main_run_returns_2_on_any_exception(self):
+        """main returns 2 when a bench run cycle raises, naming why."""
+        add_settings(run_unit_settings())
 
-    def merge_queue(self):
-        raise bench_test.BenchFailure("precondition exited 9")
+        def merge_queue(self):
+            raise bench_test.BenchFailure("precondition exited 9")
 
-    monkeypatch.setattr(check.Check, "merge_queue", merge_queue)
-    assert cli.main(["run"]) == 2
+        self.monkeypatch.setattr(check.Check, "merge_queue", merge_queue)
 
+        ticked = cli.main(["run"])
 
-def test_main_run_returns_2_when_the_settings_have_no_run_table(ticking):
-    """main returns 2 for bench run when the bench's settings have no [run] table."""
-    ticking.entries = [{"pr": 1, "title": "t", "sha": ticking.sha}]
-    assert cli.main(["run"]) == 2
+        assert ticked == 2, f"a tick that raises exits 2, not {ticked}"
+        err = self.capsys.readouterr().err
+        assert err.startswith("BENCH ERROR: precondition exited 9"), f"it says why: {err!r}"
+
+    def test_main_run_returns_2_when_the_settings_have_no_run_table(self):
+        """main returns 2 for bench run when the bench's settings have no [run] table."""
+        self.github.entries = [{"pr": 1, "title": "t", "sha": self.sha}]
+
+        ticked = cli.main(["run"])
+
+        assert ticked == 2, f"a tick with no [run] unit exits 2, not {ticked}"
+        err = self.capsys.readouterr().err
+        assert "[run] unit" in err, f"it names the missing [run] unit: {err!r}"
 
 
 @pytest.fixture

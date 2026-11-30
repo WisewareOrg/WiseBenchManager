@@ -8,6 +8,7 @@ it starts finds the same clone.
 """
 
 import contextlib
+import functools
 import inspect
 import json
 import os
@@ -46,6 +47,17 @@ def eventually(seconds=30):
     )
 
 
+def until(read, holds, seconds):
+    """Call `read` every 0.1 s until its result `holds`, for at most `seconds`; the last result."""
+    waiting = Retrying(
+        stop=stop_after_delay(seconds),
+        wait=wait_fixed(0.1),
+        retry=retry_if_result(lambda result: not holds(result)),
+        retry_error_callback=lambda state: state.outcome.result(),
+    )
+    return waiting(read)
+
+
 @dataclass(frozen=True)
 class Reservation:
     """One reservation as `labgrid-client reservations` lists it.
@@ -56,6 +68,7 @@ class Reservation:
         state (str): `waiting`, `allocated`, `acquired`, ...
         prio (float): Its priority; labgrid lists it only when it is not 0.
         filters (dict[str, str]): Its `main` filter, key to value.
+        created (str): When it was made, as labgrid prints it; sorts in time order.
     """
 
     token: str
@@ -63,6 +76,7 @@ class Reservation:
     state: str
     prio: float
     filters: dict
+    created: str
 
 
 class Coordinator:
@@ -91,6 +105,7 @@ class Coordinator:
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
+            running.process = process
             try:
                 for attempt in eventually(20):
                     with attempt:
@@ -103,6 +118,11 @@ class Coordinator:
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+
+    def stop(self):
+        """Stop the coordinator, as a crash would."""
+        self.process.kill()
+        self.process.wait()
 
     def client(self, *args, user="owner"):
         """Run `labgrid-client <args>` as `user`; its stdout. Fails the test on a nonzero exit."""
@@ -155,7 +175,7 @@ class Coordinator:
                 section = key
             if key == "main" and section == "filters":
                 fields["filters"] = dict(pair.split("=", 1) for pair in value.split())
-            elif key in ("owner", "token", "state", "prio"):
+            elif key in ("owner", "token", "state", "prio", "created"):
                 fields[key] = value
         return [
             Reservation(
@@ -164,19 +184,14 @@ class Coordinator:
                 state=each["state"],
                 prio=float(each.get("prio", "0")),
                 filters=each["filters"],
+                created=each["created"],
             )
             for each in found
         ]
 
     def reservations_once(self, holds, seconds=30):
         """Wait up to `seconds` for the reservations to satisfy `holds`; the last ones read."""
-        waiting = Retrying(
-            stop=stop_after_delay(seconds),
-            wait=wait_fixed(0.1),
-            retry=retry_if_result(lambda found: not holds(found)),
-            retry_error_callback=lambda state: state.outcome.result(),
-        )
-        return waiting(self.reservations)
+        return until(self.reservations, holds, seconds)
 
     def cancel(self, token):
         """Cancel a reservation by its token, as the owner cancels a job."""
@@ -190,13 +205,18 @@ class ToyLayer:
     variables it saw, `args` the pytest arguments of a suite. `control` maps a step to `fail`
     (a hook exits 1, a suite's test fails), `fault` (a suite's pytest exits 3) or `overrun` (a
     suite's test sends the job, its pytest's parent, the `SIGALRM` a hold past its limit gets,
-    then sleeps) or `killed` (a suite's test kills the job with `SIGKILL`, then passes); every
-    other step passes. The bundle hook writes `candidate.raucb` into
-    `BENCH_IMAGE_DIR`.
+    then sleeps), `killed` (a suite's test kills the job with `SIGKILL`, then passes), `hang`
+    (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
+    starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
+    `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle
+    hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`.
 
     Args:
+        directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
+
+    Attributes:
         origin (pathlib.Path): The repository.
-        sha (str): Its one commit.
+        sha (str): Its first commit with the toy's hooks and suites.
     """
 
     def __init__(self, directory):
@@ -245,6 +265,14 @@ class ToyLayer:
         """Make the named steps `fail` or `fault` in every run from here on."""
         self.control.write_text(json.dumps(outcomes))
 
+    def child_events(self):
+        """The `(event, time)` lines the `overrun with a child` step's child logged."""
+        log = self.log.with_name("child.log")
+        if not log.exists():
+            return []
+        lines = [line.split() for line in log.read_text().splitlines()]
+        return [(event, float(when)) for event, when in lines]
+
     def steps(self):
         """Every step logged so far, in order, as `Step`s."""
         if not self.log.exists():
@@ -262,6 +290,7 @@ class Step:
         head (str): The commit checked out there.
         env (dict[str, str]): The `BENCH_*` variables it saw.
         args (list[str]): A suite's pytest arguments; empty for a hook.
+        time (float): When it ran, in seconds since the epoch.
     """
 
     step: str
@@ -269,6 +298,7 @@ class Step:
     head: str
     env: dict
     args: list
+    time: float
 
 
 _STEP = '''"""Log one step of the toy layer, and do what the control file says."""
@@ -290,7 +320,10 @@ def record(step, args=()):
     ).stdout.strip()
     env = {{key: value for key, value in os.environ.items() if key.startswith("BENCH_")}}
     with LOG.open("a") as log:
-        line = {{"step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args)}}
+        line = {{
+            "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
+            "time": time.time(),
+        }}
         log.write(json.dumps(line) + "\\n")
     outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
     if outcome == "overrun":
@@ -298,7 +331,34 @@ def record(step, args=()):
         time.sleep(60)
     if outcome == "killed":
         os.kill(os.getppid(), signal.SIGKILL)
+    if outcome == "hang":
+        time.sleep(60)
+    if outcome == "overrun with a child":
+        outcome = "pass"
+        once = LOG.with_name("overran")
+        if not once.exists():
+            once.touch()
+            subprocess.Popen(["sh", "-c", CHILD.format(log=LOG.with_name("child.log"))])
+            time.sleep(0.5)
+            os.kill(job(), signal.SIGALRM)
+            time.sleep(60)
     return outcome
+
+
+CHILD = (
+    "trap 'echo term $(date +%s.%N) >> {{log}}; sleep 1; echo exit $(date +%s.%N) >> {{log}}; "
+    "exit 0' TERM; while :; do sleep 0.1; done"
+)
+
+
+def job():
+    """The pid of the job above this step: the nearest ancestor running wisebench.bench_run."""
+    pid = os.getppid()
+    while pid > 1:
+        if b"wisebench.bench_run" in Path(f"/proc/{{pid}}/cmdline").read_bytes():
+            return pid
+        pid = int(Path(f"/proc/{{pid}}/stat").read_text().rsplit(")", 1)[1].split()[1])
+    raise RuntimeError("no job above this step")
 
 
 if __name__ == "__main__":
@@ -351,10 +411,12 @@ class BenchHost:
         )
         stubs = scratch / "stub-bin"
         stubs.mkdir()
+        self.systemctl = stubs / "systemctl"
         self.systemctl_log = scratch / "systemctl.log"
-        (stubs / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\n')
-        (stubs / "systemctl").chmod(0o755)
-        monkeypatch.setenv("PYTHONPATH", str(root / "src"))
+        self.systemctl.write_text(f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\n')
+        self.systemctl.chmod(0o755)
+        job_process = Path(__file__).parent / "job_process"
+        monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(root / "src"), str(job_process)]))
         monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
 
@@ -386,6 +448,12 @@ class BenchHost:
     def disabled(self, board):
         """Board `board`'s `DISABLED` file."""
         return self.board(board) / "records" / "DISABLED"
+
+    def make_systemctl_fail(self):
+        """Make every `systemctl` call a job makes log its arguments and exit 1."""
+        self.systemctl.write_text(
+            f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\necho "no $1" >&2\nexit 1\n'
+        )
 
     def systemctl_calls(self):
         """The arguments of every `systemctl` call a job made, one string each."""
@@ -419,13 +487,31 @@ class BenchHost:
 
     def jobs_after_waiting(self, seconds=60):
         """Wait up to `seconds` for every process the bench started to end; those still alive."""
-        waiting = Retrying(
-            stop=stop_after_delay(seconds),
-            wait=wait_fixed(0.1),
-            retry=retry_if_result(bool),
-            retry_error_callback=lambda state: state.outcome.result(),
-        )
-        return waiting(self.jobs)
+        return until(self.jobs, lambda alive: not alive, seconds)
+
+    def job_pids(self):
+        """The pids of the live jobs themselves, `python -m wisebench.bench_run`."""
+        found = []
+        for pid in self.jobs():
+            try:
+                argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            except OSError:
+                continue
+            if b"wisebench.bench_run" in argv:
+                found.append(pid)
+        return found
+
+    def job_arguments(self):
+        """The arguments of each live job, decoded from the JSON its command line carries."""
+        found = []
+        for pid in self.jobs():
+            try:
+                argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:-1]
+            except OSError:
+                continue
+            if b"wisebench.bench_run" in argv:
+                found.append(json.loads(argv[-1]))
+        return found
 
     def kill_jobs(self):
         """Kill every process the bench started and is still alive."""
@@ -434,24 +520,29 @@ class BenchHost:
                 os.kill(pid, signal.SIGKILL)
 
 
-REAL_INIT = check.Check.__init__
+REAL_CHECK = type("RealCheck", (), dict(vars(check.Check)))
 
 
 class GitHub:
     """The merge queue and the check runs on its commits, as the tick's `Check` sees them.
 
+    In this process; `serve_jobs` fakes `complete` in the jobs the bench starts too.
+
     Args:
         entries (list[dict]): The merge queue, `{pr, title, sha}` each.
         runs (list[tuple[str, str]]): `(sha, check name)` of every check run on a commit.
-        started (list[tuple[str, str]]): `(sha, check name)` of every check run `start` made.
+        started (list[tuple[str, str]]): `(sha, check name)` of every check run `start` made; its
+            id is its place in `runs`, counted from 1.
+        completed (list[tuple]): `(check name, check_id, conclusion, title, summary)` of every
+            `complete`.
     """
 
     def __init__(self, monkeypatch):
-        self.entries, self.runs, self.started = [], [], []
+        self.entries, self.runs, self.started, self.completed = [], [], [], []
+        self.monkeypatch, self.rules = monkeypatch, None
         github = self
 
         def __init__(self, repo, app_id, private_key, check, machine):
-            inspect.signature(REAL_INIT).bind(self, repo, app_id, private_key, check, machine)
             self.name = f"{check} ({machine})"
 
         def merge_queue(self):
@@ -466,7 +557,38 @@ class GitHub:
             return len(github.runs)
 
         def complete(self, check_id, conclusion, title, summary):
-            pass
+            github.completed.append((self.name, check_id, conclusion, title, summary))
 
         for fake in (__init__, merge_queue, posted, start, complete):
-            monkeypatch.setattr(check.Check, fake.__name__, fake, raising=False)
+            monkeypatch.setattr(check.Check, fake.__name__, _bound_to_the_real(fake), raising=False)
+
+    def serve_jobs(self, directory, pause=0, fails=None):
+        """Fake GitHub inside the jobs the bench starts from here on, as `job_process` describes.
+
+        Args:
+            directory (pathlib.Path): Where the rules file and the record of completions go.
+            pause (float): Seconds each `complete` waits before it answers.
+            fails (str | None): What a `complete` raises after its pause; None answers.
+        """
+        self.rules = directory / "github.json"
+        self.rules.write_text(json.dumps({"pause": pause, "fails": fails}))
+        self.monkeypatch.setenv("WISEBENCH_FAKE_GITHUB", str(self.rules))
+
+    def completed_in_jobs(self):
+        """`(check name, check_id, conclusion, title, summary)` of every `complete` a job made."""
+        log = Path(f"{self.rules}.completed")
+        if not log.exists():
+            return []
+        return [tuple(json.loads(line)) for line in log.read_text().splitlines()]
+
+
+def _bound_to_the_real(fake):
+    """`fake`, refusing any call the real `Check` method of its name would refuse."""
+    real = inspect.signature(getattr(REAL_CHECK, fake.__name__))
+
+    @functools.wraps(fake)
+    def bound(*args, **kwargs):
+        real.bind(*args, **kwargs)
+        return fake(*args, **kwargs)
+
+    return bound

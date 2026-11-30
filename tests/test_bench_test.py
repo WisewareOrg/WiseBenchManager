@@ -115,7 +115,8 @@ def lg_env(monkeypatch, tmp_path):
 
 
 def _stub_subprocess(monkeypatch):
-    """Stub `bench_test.subprocess.run`, recording every call's command and environment.
+    """Stub `bench_test.subprocess.run` and `bench_test._run_step`, recording every call's command
+    and environment in the order made.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): pytest's own monkeypatch fixture.
@@ -136,7 +137,12 @@ def _stub_subprocess(monkeypatch):
             return subprocess.CompletedProcess(command, 0, stdout="")
         return subprocess.CompletedProcess(command, 0)
 
+    def fake_step(command, **kwargs):
+        calls.append((command if isinstance(command, str) else list(command), kwargs.get("env")))
+        return 0
+
     monkeypatch.setattr(bench_test.subprocess, "run", fake_run)
+    monkeypatch.setattr(bench_test, "_run_step", fake_step)
     return calls
 
 
@@ -445,14 +451,14 @@ def test_a_keyboardinterrupt_during_a_hook_is_an_error_and_reraises(monkeypatch,
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path)
-    real_run = subprocess.run
+    real_step = bench_test._run_step
 
-    def fake_run(command, **kwargs):
+    def fake_step(command, **kwargs):
         if command == "true":
             raise KeyboardInterrupt
-        return real_run(command, **kwargs, timeout=30)
+        return real_step(command, **kwargs)
 
-    monkeypatch.setattr(bench_test.subprocess, "run", fake_run)
+    monkeypatch.setattr(bench_test, "_run_step", fake_step)
     bench = a_job(tmp_path)
 
     with pytest.raises(KeyboardInterrupt):
@@ -609,30 +615,39 @@ class TestGit:
     def test_resolve_takes_an_annotated_tag_to_the_commit_it_points_at(self):
         commit = self.git_out("rev-parse", "HEAD")
         self.git_out("tag", "-a", "-m", "release", "v1")
-        assert self.git_out("rev-parse", "v1") != commit
-        assert bench_test.resolve(self.repo, "v1") == commit
+        assert self.git_out("rev-parse", "v1") != commit, "the tag is an object of its own"
+
+        resolved = bench_test.resolve(self.repo, "v1")
+
+        assert resolved == commit, f"v1 resolves to the commit {commit}, not {resolved}"
 
     def test_a_failed_fetch_raises_bench_failure_with_the_first_stderr_line(self, monkeypatch):
         monkeypatch.setenv("LC_ALL", "C")
         sha = self.git_out("rev-parse", "HEAD")
+
         with pytest.raises(bench_test.BenchFailure) as failure:
             bench_test.fetch_from(self.repo, str(self.tmp_path / "no-such-remote.git"), sha)
+
         message = str(failure.value)
-        assert message.startswith("git fetch: ")
-        assert "does not appear to be a git repository" in message
-        assert "\n" not in message
+        assert message.startswith("git fetch: "), f"it names the command: {message!r}"
+        assert "does not appear to be a git repository" in message, f"git's reason: {message!r}"
+        assert "\n" not in message, f"only the first line: {message!r}"
 
     def test_a_timed_out_fetch_raises_bench_failure(self, monkeypatch):
         self.stub_fetch(monkeypatch, hung=["git", "fetch"])
+
         with pytest.raises(bench_test.BenchFailure) as failure:
             bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
-        assert str(failure.value).startswith("git fetch: ")
+
+        assert str(failure.value).startswith("git fetch: "), f"it names the command: {failure}"
 
     def test_a_failed_network_call_with_no_stderr_names_its_exit_status(self, monkeypatch):
         stub_popen(monkeypatch, lambda command: ("", "\n", 7))
+
         with pytest.raises(bench_test.BenchFailure) as failure:
             bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
-        assert str(failure.value) == "git fetch: exit status 7"
+
+        assert str(failure.value) == "git fetch: exit status 7", f"the exit status: {failure}"
 
     def test_a_timed_out_network_call_kills_git_and_every_process_it_started(self, monkeypatch):
         bin_dir, pid_file = self.tmp_path / "bin", self.tmp_path / "grandchild.pid"
@@ -646,9 +661,10 @@ class TestGit:
             with pytest.raises(bench_test.BenchFailure, match="timed out"):
                 bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
             grandchild = int(pid_file.read_text())
+
             for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):
                 with attempt:
-                    assert not _alive(grandchild)
+                    assert not _alive(grandchild), f"git's child {grandchild} is killed too"
         finally:
             if pid_file.exists():
                 with contextlib.suppress(ProcessLookupError):
@@ -658,60 +674,71 @@ class TestGit:
         calls, kwargs_seen, timeouts = [], [], []
         self.stub_fetch(monkeypatch, calls=calls, kwargs_seen=kwargs_seen, timeouts=timeouts)
         source, sha = self.tmp_path / "src", "0" * 40
+
         bench_test.fetch_from(self.repo, str(source), sha)
+
         assert calls == [
             ["git", "fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(source), sha]
-        ]
-        assert timeouts == [30]
+        ], f"objects only, from the directory: {calls}"
+        assert timeouts == [30], f"bounded at 30 s: {timeouts}"
         for kwargs in kwargs_seen:
-            assert kwargs["start_new_session"] is True
-            assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
-            assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE
+            assert kwargs["start_new_session"] is True, "detached from the terminal"
+            assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0", "never prompting"
+            assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE, "output captured"
 
     def test_every_git_call_is_detached_and_never_prompts(self, monkeypatch):
         seen = _real_run_spy(monkeypatch)
+        network = []
+
         bench_test.resolve(self.repo, "HEAD")
         bench_test.preview(self.repo, "HEAD")
-        network = []
         self.stub_fetch(monkeypatch, kwargs_seen=network)
         bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
-        assert len(seen) >= 3
+
+        assert len(seen) >= 3, f"resolve and preview ran git: {seen}"
         for _, kwargs in [*seen, *((None, kwargs) for kwargs in network)]:
-            assert kwargs["start_new_session"] is True
-            assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
-            assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE
+            assert kwargs["start_new_session"] is True, "detached from the terminal"
+            assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0", "never prompting"
+            assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE, "output captured"
 
     def test_preview_of_a_clean_checkout_returns_sha_subject_and_clean(self):
-        assert bench_test.preview(self.repo, "HEAD") == {
-            "sha": self.git_out("rev-parse", "HEAD"),
-            "subject": "first",
-            "clean": True,
-        }
+        preview = bench_test.preview(self.repo, "HEAD")
+
+        expected = {"sha": self.git_out("rev-parse", "HEAD"), "subject": "first", "clean": True}
+        assert preview == expected, f"the commit, its subject, a clean tree: {preview}"
 
     def test_preview_reports_the_subject_of_the_commit_the_ref_names_not_of_head(self):
         first = self.git_out("rev-parse", "HEAD")
         (self.repo / "tracked.txt").write_text("two\n")
         self.git_out("commit", "-q", "-am", "second")
+
         preview = bench_test.preview(self.repo, first)
-        assert (preview["sha"], preview["subject"]) == (first, "first")
+
+        assert (preview["sha"], preview["subject"]) == (first, "first"), f"{preview}"
 
     def test_preview_resolves_an_annotated_tag_to_the_commit(self):
         commit = self.git_out("rev-parse", "HEAD")
         self.git_out("tag", "-a", "-m", "release", "v1")
-        assert bench_test.preview(self.repo, "v1")["sha"] == commit
 
-    def test_preview_is_not_clean_when_a_tracked_file_is_modified(self):
-        (self.repo / "tracked.txt").write_text("changed\n")
-        assert bench_test.preview(self.repo, "HEAD")["clean"] is False
+        preview = bench_test.preview(self.repo, "v1")
 
-    def test_preview_is_not_clean_when_a_change_is_staged(self):
-        (self.repo / "tracked.txt").write_text("changed\n")
-        self.git_out("add", "tracked.txt")
-        assert bench_test.preview(self.repo, "HEAD")["clean"] is False
+        assert preview["sha"] == commit, f"v1 previews its commit {commit}: {preview}"
 
-    def test_preview_ignores_an_untracked_file(self):
-        (self.repo / "untracked.txt").write_text("x\n")
-        assert bench_test.preview(self.repo, "HEAD")["clean"] is True
+    @pytest.mark.parametrize(
+        ("change", "clean"),
+        [("modified", False), ("staged", False), ("untracked", True)],
+    )
+    def test_preview_is_clean_unless_a_tracked_file_changed(self, change, clean):
+        if change == "untracked":
+            (self.repo / "untracked.txt").write_text("x\n")
+        else:
+            (self.repo / "tracked.txt").write_text("changed\n")
+        if change == "staged":
+            self.git_out("add", "tracked.txt")
+
+        preview = bench_test.preview(self.repo, "HEAD")
+
+        assert preview["clean"] is clean, f"a {change} file leaves clean {preview['clean']}"
 
     def test_preview_of_an_unresolvable_ref_raises_called_process_error(self):
         with pytest.raises(subprocess.CalledProcessError):
@@ -719,10 +746,12 @@ class TestGit:
 
     def test_preview_checks_status_without_taking_git_locks(self, monkeypatch):
         seen = _real_run_spy(monkeypatch)
+
         bench_test.preview(self.repo, "HEAD")
+
         status = next(command for command, _ in seen if "status" in command)
-        assert status[:3] == ["git", "--no-optional-locks", "status"]
-        assert "--porcelain" in status
+        assert status[:3] == ["git", "--no-optional-locks", "status"], f"no locks: {status}"
+        assert "--porcelain" in status, f"machine-readable: {status}"
 
 
 def _alive(pid):

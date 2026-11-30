@@ -6,20 +6,23 @@ its board's line, where labgrid lists it.
 """
 
 import contextlib
+from pathlib import Path
 
 import pytest
-from bench_host import BenchHost, GitHub, ToyLayer
+from bench_host import BenchHost, GitHub, ToyLayer, until
 from helpers import add_settings, run_unit_settings
 
-from wisebench import cli
+from wisebench import bench_run, cli
+from wisebench.bench_test import CandidateFailure
 
 ZERO, THREE = "raspberrypi0-wifi", "raspberrypi3"
 
 
 class TestTheCiTick:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch):
-        self.coordinator = coordinator
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, capsys):
+        self.coordinator, self.root = coordinator, bench_clone.root
+        self.tmp, self.capsys = tmp_path, capsys
         coordinator.create_place("build")
         coordinator.create_place("zero", machine=ZERO, ci="yes")
         coordinator.create_place("three", machine=THREE, ci="yes")
@@ -59,19 +62,28 @@ class TestTheCiTick:
         """`(place, user, prio)` of the CI job of `sha` on `board`, waiting for its board."""
         return (board, f"ci-{board}-{sha[:7]}", -2)
 
-    def test_a_tick_starts_one_job_per_ci_board_per_built_entry(self):
+    def tick_twice(self):
+        """Tick, wait for its two jobs to reserve, as the timer's minute would, then tick again."""
+        cli.main(["run"])
+        self.waiting(2)
+        cli.main(["run"])
+
+    def test_a_tick_starts_one_job_per_ci_board_for_its_first_entry_without_the_check(self):
         ticked = cli.main(["run"])
-        waiting = self.waiting(4)
+        waiting = self.waiting(2)
 
         assert ticked == 0, f"the tick exits 0, not {ticked}"
-        assert waiting == {
-            self.job("zero", self.first),
-            self.job("three", self.first),
-            self.job("zero", self.second),
-            self.job("three", self.second),
-        }, f"one job per CI board per built entry, at priority -2, under its name: {waiting}"
+        assert waiting == {self.job("zero", self.first), self.job("three", self.first)}, (
+            f"each CI board's job is the head entry's, at priority -2, under its name: {waiting}"
+        )
+        assert len(self.github.started) == 2, (
+            f"the second entry is the next tick's: {self.github.started}"
+        )
 
-    def test_a_tick_posts_each_types_check_in_progress_once_per_entry(self):
+    def test_ticks_post_each_types_check_in_progress_once_per_entry(self):
+        self.tick_twice()
+        self.waiting(4)
+
         cli.main(["run"])
 
         assert sorted(self.github.started) == sorted(
@@ -87,7 +99,7 @@ class TestTheCiTick:
         self.github.runs.append((self.first, f"bench ({ZERO})"))
 
         cli.main(["run"])
-        waiting = self.waiting(3)
+        waiting = self.waiting(2)
 
         assert (self.first, f"bench ({ZERO})") not in self.github.started, (
             f"an answered entry is not started again for its type: {self.github.started}"
@@ -99,14 +111,14 @@ class TestTheCiTick:
             f"the other type's job is started: {waiting}"
         )
 
-    def test_a_second_tick_starts_nothing_more(self):
-        cli.main(["run"])
+    def test_a_third_tick_starts_nothing_more(self):
+        self.tick_twice()
         self.waiting(4)
 
         cli.main(["run"])
 
         assert len(self.github.started) == 4, (
-            f"the second tick starts no check run: {self.github.started}"
+            f"a tick after every entry is answered starts no check run: {self.github.started}"
         )
 
     @pytest.mark.parametrize("closed", ["env.yaml is out", "the board is DISABLED"])
@@ -118,12 +130,101 @@ class TestTheCiTick:
             self.bench.disabled("zero").write_text("a fault\n")
 
         ticked = cli.main(["run"])
-        waiting = self.waiting(2)
+        waiting = self.waiting(1)
 
         assert ticked == 0, f"a closed board is no error; the tick exits 0, not {ticked}"
         assert [name for _, name in self.github.started].count(f"bench ({ZERO})") == 0, (
             f"nothing is posted for the closed board's type ({closed}): {self.github.started}"
         )
-        assert waiting == {self.job("three", self.first), self.job("three", self.second)}, (
-            f"only the open CI board's jobs wait ({closed}): {waiting}"
+        assert waiting == {self.job("three", self.first)}, (
+            f"only the open CI board's job waits ({closed}): {waiting}"
         )
+
+    def test_each_job_carries_the_id_of_the_check_its_tick_started(self):
+        cli.main(["run"])
+        self.waiting(2)
+
+        jobs = self.bench.job_arguments()
+        carried = {(job["sha"], job["board"], job["check_id"]) for job in jobs}
+        started = {
+            (self.first, board, self.github.started.index((self.first, f"bench ({machine})")) + 1)
+            for board, machine in (("zero", ZERO), ("three", THREE))
+        }
+        assert carried == started, f"each job carries its type's check id: {carried}"
+
+    def test_a_board_takes_the_merge_queues_entries_in_githubs_order(self):
+        self.tick_twice()
+        reservations = self.coordinator.reservations_once(lambda found: len(found) >= 4)
+
+        created = {each.user: each.created for each in reservations}
+        for board in ("zero", "three"):
+            first, second = (created[f"ci-{board}-{sha[:7]}"] for sha in (self.first, self.second))
+            assert first < second, f"{board} waits for the first entry before the second"
+
+    @pytest.mark.parametrize(
+        ("failure", "conclusion", "title"),
+        [
+            (None, "success", "PASS"),
+            (
+                CandidateFailure("target_suite failed\nE   assert False"),
+                "failure",
+                "target_suite failed",
+            ),
+        ],
+        ids=["passed", "failed"],
+    )
+    def test_a_ci_jobs_verdict_completes_its_check(self, failure, conclusion, title):
+        job = bench_run.Job(
+            str(self.root), "zero", ZERO, self.first, self.first, "run", 1, None, False, 42, []
+        )
+
+        job._post(failure, Path("/anywhere/20261130T000000Z"))
+
+        assert self.github.completed == [
+            (f"bench ({ZERO})", 42, conclusion, title, "boards/zero/records/20261130T000000Z")
+        ], f"the type's check 42 is completed with the verdict: {self.github.completed}"
+
+    def test_a_ci_job_completes_the_check_its_tick_started(self):
+        self.github.serve_jobs(self.tmp)
+        self.github.entries = [{"pr": 1, "title": "first", "sha": self.first}]
+        self.coordinator.release("zero")
+
+        cli.main(["run"])
+        completed = until(self.github.completed_in_jobs, bool, 60)
+
+        check_id = self.github.started.index((self.first, f"bench ({ZERO})")) + 1
+        (record,) = self.bench.records("zero")
+        summary = f"boards/zero/records/{record.parent.name}"
+        assert completed == [(f"bench ({ZERO})", check_id, "success", "PASS", summary)], (
+            f"zero's job completes its type's check {check_id} with its verdict: {completed}"
+        )
+
+    def test_a_ci_job_that_cannot_post_its_verdict_ends_as_a_bench_fault(self):
+        self.github.serve_jobs(self.tmp, fails="GitHub is down")
+        self.github.entries = [{"pr": 1, "title": "first", "sha": self.first}]
+        self.coordinator.release("zero")
+
+        cli.main(["run"])
+        ended = until(self.zero_markers, lambda markers: markers[-1:] == ["run error"], 60)
+
+        assert ended[-1:] == ["run error"], f"zero's record ends run error: {ended}"
+        reason = self.bench.disabled("zero").read_text().splitlines()[1]
+        assert reason == "GitHub is down", f"zero's DISABLED gives the post's failure: {reason!r}"
+
+    def test_a_ci_place_with_no_machine_tag_stops_the_tick_before_it_starts_anything(self):
+        self.coordinator.create_place("bare", ci="yes")
+        self.coordinator.hold("bare")
+        self.bench.add_board("bare", self.layer)
+
+        ticked = cli.main(["run"])
+
+        assert ticked == 2, f"the tick refuses with exit 2, not {ticked}"
+        err = self.capsys.readouterr().err
+        assert "labgrid has no place bare with a machine tag" in err, f"it says why: {err!r}"
+        assert self.github.started == [], f"no check is started: {self.github.started}"
+        assert self.coordinator.reservations() == [], "no job waits in labgrid"
+
+    def zero_markers(self):
+        """The `bench:` markers of every record on zero, oldest first, the time left out."""
+        text = "".join(each.read_text() for each in self.bench.records("zero"))
+        return [line.split(" ", 2)[2] for line in text.splitlines() if line.startswith("bench: ")]

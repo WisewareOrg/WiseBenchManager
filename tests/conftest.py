@@ -1,18 +1,15 @@
-"""Isolates every test's HOME, and supplies the autospec `BenchTest` the runner tests share."""
+"""Isolates every test's HOME and fakes the bench's clone; a real labgrid coordinator on request."""
 
 import subprocess
 import time
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import create_autospec
 
 import pytest
 from bench_host import Coordinator
 from helpers import clone_root, repo_with_one_commit
 
 import wisebench
-from wisebench import bench_run
-from wisebench.bench_test import BenchTest
 
 
 @pytest.fixture(autouse=True)
@@ -68,25 +65,6 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         elsewhere=elsewhere,
         bench_env=bench_env,
     )
-
-
-@pytest.fixture
-def bench_test_class(monkeypatch):
-    """Replace `BenchTest` in `bench_run` with an autospec.
-
-    The mock takes the real constructor and `run` signatures, so a test fails when either
-    changes. It has no behaviour; a test sets `bench_test_class.return_value.run.side_effect`
-    and asserts on the recorded calls.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores the real class at teardown.
-
-    Returns:
-        unittest.mock.MagicMock: The mocked class, callable; its `return_value` is the instance.
-    """
-    mock = create_autospec(BenchTest)
-    monkeypatch.setattr(bench_run, "BenchTest", mock)
-    return mock
 
 
 ALLOWED_VERBS = ("is-active", "stop", "start")

@@ -1,6 +1,7 @@
 """`bench test --board <name> -C <dir> <ref>`: the ref resolves in `<dir>`; its commit is fetched
 into `builder/` and the board's checkout."""
 
+import contextlib
 import subprocess
 
 import pytest
@@ -25,8 +26,9 @@ def bench(bench_clone, coordinator, tmp_path, monkeypatch):
     host.add_builder(layer)
     host.add_board("prod", layer)
     add_settings(run_unit_settings())
-    yield host
-    host.kill_jobs()
+    with contextlib.ExitStack() as cleanup:
+        cleanup.callback(host.kill_jobs)
+        yield host
 
 
 @pytest.fixture
@@ -45,7 +47,7 @@ def trees(bench):
     return bench.root / "builder", bench.board("prod") / "checkout"
 
 
-def test_an_unpushed_commit_in_the_directory_is_queued_and_present_in_the_checkout(
+def test_an_unpushed_commit_in_the_directory_is_started_and_present_in_both_trees(
     source, bench, capsys
 ):
     path, sha = source
@@ -111,7 +113,7 @@ class TestPreview:
         assert preview["sha"] == sha
 
 
-class TestAddFromADirectory:
+class TestFetchFromADirectory:
     def test_the_fetch_leaves_no_ref_and_no_fetch_head(self, source, bench):
         path, sha = source
         before = [refs_and_fetch_head(tree) for tree in trees(bench)]

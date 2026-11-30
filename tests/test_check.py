@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import create_autospec
 
 import pytest
-from github import Auth, Github, GithubIntegration, Repository
+from github import Auth, CheckRun, Commit, Github, GithubIntegration, Repository
 from github.Installation import Installation
 from github.Requester import Requester
 
@@ -29,6 +29,9 @@ def integration(monkeypatch):
         and `repository` it leads to.
     """
     repository = create_autospec(Repository.Repository, instance=True)
+    repository.create_check_run.return_value = create_autospec(CheckRun.CheckRun, instance=True)
+    repository.get_check_run.return_value = create_autospec(CheckRun.CheckRun, instance=True)
+    repository.get_commit.return_value = create_autospec(Commit.Commit, instance=True)
     github = create_autospec(Github, instance=True)
     github.get_repo.return_value = repository
     installation = create_autospec(Installation, instance=True)
