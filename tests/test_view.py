@@ -299,6 +299,14 @@ def test_the_running_run_takes_its_prs_title_and_leaves_out_its_commits_entry(
     assert [key for key, _ in rest] == waiting, "only the entry of the running commit is left out"
 
 
+def test_the_holder_of_the_board_is_one_row_whatever_the_length_of_its_sha():
+    holder = hand(7, "feature-a", "1111111") | {"holds": True}
+
+    rows = rules.queue(seen([BUILDING], LIVE), [holder])
+
+    assert [row.key for row in rows] == ["running"], "the holder is the running row, not a second"
+
+
 def test_a_running_run_by_hand_says_so():
     (_, running), *_ = words(view.queue_rows(rules.queue(seen([BY_HAND], LIVE), [])))
 

@@ -64,7 +64,7 @@ def setup_log(name, minute, *lines):
     return mark(f"setup {name} started", minute) + output(*lines)
 
 
-def run_log(until=None, state="open", kind="run", ref="main", pr=31, pid=None, **bodies):
+def run_log(until=None, state="open", kind="run", ref="main", pr=31, pid=None, name=None, **bodies):
     """A run's log: every stage passed up to `until`, which is left in `state`.
 
     Stages start five minutes apart and last two seconds. A run whose last stage is not open ends
@@ -77,6 +77,7 @@ def run_log(until=None, state="open", kind="run", ref="main", pr=31, pid=None, *
         ref (str): The ref.
         pr (int | None): The PR, for a "run".
         pid (int | None): The run's pid, recorded on the `run started` line; None records none.
+        name (str | None): The run's labgrid name, recorded after the pid; None records none.
         **bodies (str): Per stage, the text between its markers.
 
     Returns:
@@ -86,6 +87,7 @@ def run_log(until=None, state="open", kind="run", ref="main", pr=31, pid=None, *
         f"run started kind={kind} ref={ref}"
         + (f" pr={pr}" if pr else "")
         + (f" pid={pid}" if pid else "")
+        + (f" name={name}" if name else "")
     )
     for index, name in enumerate(NAMES if kind == "run" else NAMES[:-1]):
         ends = state if name == until else "passed"
@@ -114,19 +116,17 @@ def hand(entry_id=3, ref="feature-a", sha="1" * 40):
     """A queue row of a run started by hand: the dict `rules.queue` reads for a hand run."""
     return {
         "kind": "test",
-        "id": entry_id,
+        "name": str(entry_id),
         "added": "2026-11-10T03:15:00+00:00",
         "ref": ref,
         "sha": sha,
-        "set": None,
-        "skip_build": False,
-        "args": [],
+        "holds": False,
     }
 
 
 def merge(pr=14, title="Add slot check", sha="9f8e7d6" + "0" * 33):
     """A queue row of a merge-queue entry: the dict `rules.queue` reads for a CI run."""
-    return {"kind": "run", "pr": pr, "title": title, "sha": sha}
+    return {"kind": "run", "name": str(pr), "pr": pr, "title": title, "sha": sha, "holds": False}
 
 
 REAL_RUN = Path(__file__).parent / "fixtures" / "real_run"

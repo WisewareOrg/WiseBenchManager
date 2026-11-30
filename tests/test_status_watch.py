@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import unittest
+from datetime import datetime
 from functools import partial
 from unittest import mock
 
@@ -43,6 +44,8 @@ from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
 from wisebench import palette, status, view
+from wisebench.check import Check
+from wisebench.labgrid_adapter import Place
 from wisebench.records import Records
 
 SIZE = (120, 34)
@@ -707,6 +710,133 @@ class TestRunCommand(LabgridCase):
                 ),
                 "the preview says the tree is not clean",
             )
+
+
+class TestWhichRun(LabgridCase):
+    """With several runs live, the Run tab follows the one whose name holds the board."""
+
+    CI, HAND = "ci-zero-1-aaaaaaa", "hand-zero-1-bbbbbbb"
+
+    def two_live_runs(self):
+        """The CI run (older record) and a newer hand run, both with a live process."""
+        pid = os.getpid()
+        self.record(run_log("build", kind="run", pr=31, pid=pid, name=self.CI), OLDER)
+        newer = run_log("checkout", kind="test", ref="feature/x", pr=None, pid=pid, name=self.HAND)
+        self.record(newer)
+
+    async def test_the_run_that_holds_the_board_is_shown_though_a_newer_one_is_live(self):
+        self.two_live_runs()
+        self.fill_line((self.CI, -2), (self.HAND, -1))
+
+        async with self.watch():
+            await self.eventually(lambda: OLDER in self.shown("#title"), "the holder's record")
+
+            await self.press("2")
+            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 2, "the queue")
+            running, waiting = self.lines()
+            assert "running" in running and "PR #31" in running, running
+            assert "running" not in waiting and "feature/x" in waiting, waiting
+
+    async def test_with_no_run_holding_the_board_the_newest_live_run_is_shown(self):
+        self.two_live_runs()
+        self.bench.coordinator.acquire("build", "interactive")
+        self.bench.coordinator.reserve("build", self.CI, -2)
+        self.bench.coordinator.reserve("build", self.HAND, -1)
+
+        async with self.watch():
+            await self.eventually(lambda: STAMP in self.shown("#title"), "the newest record")
+
+            assert OLDER not in self.shown("#title")
+
+    async def test_one_live_run_asks_labgrid_nothing(self):
+        asked = []
+        for method in ("holder", "line"):
+            self.monkeypatch.setattr(
+                Place, method, lambda self, *args, method=method: asked.append(method)
+            )
+        self.record(run_log("build", kind="run", pr=31, pid=os.getpid(), name=self.CI))
+
+        async with self.watch():
+            await self.pilot.pause(0.2)
+
+            assert "RUNNING" in self.shown("#state")
+        assert asked == []
+
+    async def test_a_coordinator_that_cannot_be_asked_leaves_the_newest_live_run_shown(self):
+        self.two_live_runs()
+        self.monkeypatch.setenv("LG_COORDINATOR", "127.0.0.1:1")
+
+        async with self.watch():
+            await self.eventually(lambda: STAMP in self.shown("#title"), "the newest record")
+
+            assert "RUNNING" in self.shown("#state")
+
+
+class TestQueueRows(LabgridCase):
+    """A queue row is what the owner's artboard shows, fed by labgrid, the record and GitHub."""
+
+    HOLDER, HAND, CI = "hand-zero-1-ffffff0", "hand-zero-1-ccccccc", "ci-zero-1-bbbbbbb"
+
+    def github(self):
+        """Serve one merge-queue entry, PR 31 `Add slot check`, through `Check`."""
+        add_settings('[github]\nrepo = "a/b"\napp_id = 1\nprivate_key = "/k"\ncheck = "bench"\n')
+        entries = [{"pr": 31, "title": "Add slot check", "sha": "9" * 40, "checks": []}]
+        self.monkeypatch.setattr(Check, "__init__", lambda self, *args: None)
+        self.monkeypatch.setattr(Check, "merge_queue", lambda self: entries)
+
+    async def rows(self, count):
+        """Open the Queue and return its rows once it has `count`."""
+        await self.queue_has(count)
+        return self.lines()
+
+    async def test_a_hand_row_shows_its_ref_its_sha_and_when_its_reservation_was_made(self):
+        self.record(
+            run_log(
+                "checkout",
+                kind="test",
+                ref="feature/rauc-retry",
+                pr=None,
+                name=self.HAND,
+                pid=os.getpid(),
+            )
+        )
+        self.fill_line((self.HOLDER, -1), (self.HAND, -1))
+
+        async with self.watch():
+            hand = (await self.rows(2))[1]
+
+        created = self.bench.coordinator.reservation_of(self.HAND)["created"]
+        added = datetime.fromtimestamp(created).astimezone().strftime("%H:%M")
+        for shown in ("by hand", "feature/rauc-retry", "ccccccc", added):
+            assert shown in hand, (shown, hand)
+
+    async def test_a_ci_row_shows_its_pr_and_the_merge_queues_title_and_no_added_time(self):
+        self.github()
+        self.record(run_log("checkout", kind="run", pr=31, name=self.CI, pid=os.getpid()), OLDER)
+        self.fill_line((self.HOLDER, -1), (self.CI, -2))
+
+        async with self.watch():
+            ci = (await self.rows(2))[1]
+
+        assert "merge queue" in ci and "PR #31 Add slot check" in ci, ci
+        created = self.bench.coordinator.reservation_of(self.CI)["created"]
+        assert datetime.fromtimestamp(created).astimezone().strftime("%H:%M") not in ci, ci
+
+    async def test_a_name_that_is_no_runs_is_a_hand_row_with_no_sha(self):
+        self.fill_line((self.HOLDER, -1), ("interactive", 0))
+
+        async with self.watch():
+            row = (await self.rows(2))[1]
+
+        assert "by hand" in row and "interactive" in row, row
+
+    async def test_a_reservation_with_no_record_shows_its_name(self):
+        self.fill_line((self.HOLDER, -1), ("hand-zero-1-9999999", -1))
+
+        async with self.watch():
+            row = (await self.rows(2))[1]
+
+        assert "hand-zero-1-9999999" in row, row
 
 
 class TestRemoveCommand(LabgridCase):

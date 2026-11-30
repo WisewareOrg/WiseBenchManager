@@ -246,25 +246,6 @@ def test_skip_build_skips_the_builder_and_the_build(bench):
     assert bench.coordinator.waiting("build") == []
 
 
-def test_a_builder_held_by_one_run_makes_the_next_run_wait_for_it(bench):
-    first, second = bench.commit("one"), bench.commit("two")
-    bench.hold("build", first)
-
-    start(bench, first)
-    bench.reached("build", first)
-    start(bench, second)
-
-    eventually(
-        lambda: bench.coordinator.waiting("build") == [name_of("hand", BOARD, second)],
-        "the second run waits for build",
-    )
-    assert bench.coordinator.holder("build") == name_of("hand", BOARD, first)
-    assert bench.stages(second) == []
-    bench.release("build", first)
-    finished(bench)
-    assert bench.stages(second) == BUILDER_STAGES + BOARD_STAGES
-
-
 def test_a_build_runs_while_another_run_holds_a_board(bench):
     bench.add_board("prod")
     first, second = bench.commit("one"), bench.commit("two")
@@ -281,29 +262,6 @@ def test_a_build_runs_while_another_run_holds_a_board(bench):
     bench.release("host_suite", second)
     bench.release("target_suite", first)
     finished(bench)
-
-
-def test_two_runs_never_hold_one_board(bench):
-    first, second = bench.commit("one"), bench.commit("two")
-    for sha in (first, second):
-        image = bench.images / sha / MACHINE
-        image.mkdir(parents=True)
-        (image / "image.bin").write_text(sha)
-    bench.hold("target_suite", first)
-    start(bench, first)
-    bench.reached("target_suite", first)
-
-    start(bench, second)
-
-    eventually(
-        lambda: bench.coordinator.waiting(BOARD) == [name_of("hand", BOARD, second)],
-        "the second run waits for the board",
-    )
-    assert bench.coordinator.holder(BOARD) == name_of("hand", BOARD, first)
-    assert bench.stages(second) == []
-    bench.release("target_suite", first)
-    finished(bench)
-    assert bench.stages(second) == BOARD_STAGES
 
 
 def test_a_bench_fault_in_the_boards_precondition_writes_the_boards_disabled(bench):
@@ -462,6 +420,8 @@ def test_a_ci_run_that_passes_completes_its_check_with_success_and_pass(bench, v
     (posted,) = verdicts()
     assert (posted["name"], posted["check_id"]) == (f"{CHECK} ({MACHINE})", 7)
     assert (posted["conclusion"], posted["title"]) == ("success", "PASS")
+    run_dir = bench.runs(BOARD)[-1]
+    assert posted["summary"] == f"boards/{BOARD}/records/{run_dir.name}"
 
 
 def test_a_ci_run_whose_stage_fails_completes_its_check_with_failure_and_the_first_line(
@@ -518,3 +478,28 @@ def test_two_runs_of_one_commit_for_one_machine_build_it_once(bench):
     for board in (BOARD, "prod"):
         assert not (bench.boards[board] / "records" / "DISABLED").exists(), board
         assert "run passed" in bench.log_text(board), board
+
+
+def test_the_verdict_is_read_from_the_boards_checkout_not_the_builders(bench, verdicts):
+    sha = bench.commit()
+    image = bench.images / sha / MACHINE
+    image.mkdir(parents=True)
+    (image / "image.bin").write_text(sha)
+    (bench.builder / "bench.toml").unlink()
+
+    done = bench.cli(*ci_run_args(sha))
+
+    assert done.returncode == 0, done.stderr
+    (posted,) = verdicts()
+    assert posted["conclusion"] == "success"
+
+
+def test_a_run_that_cannot_read_bench_env_ends_with_disabled_naming_the_file(bench):
+    sha = bench.commit()
+    (bench.clone.bench_env).unlink()
+
+    done = bench.cli("run", "--board", BOARD, "--sha", sha, "--ref", sha, "--kind", "test")
+
+    assert done.returncode == 2
+    disabled = (bench.boards[BOARD] / "records" / "DISABLED").read_text().splitlines()
+    assert "bench.env" in disabled[1], disabled

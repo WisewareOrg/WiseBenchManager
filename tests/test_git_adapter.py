@@ -9,7 +9,7 @@ import pytest
 from helpers import TIMES_OUT, git, head_sha, repo_with_one_commit, stub_popen
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
-from wisebench import bench_test
+from wisebench import errors
 
 
 @pytest.fixture
@@ -117,7 +117,7 @@ def test_a_failed_fetch_raises_bench_failure_with_the_first_stderr_line(monkeypa
     repo_with_one_commit(tmp_path)
     git(tmp_path, "remote", "add", "origin", str(tmp_path / "no-such-remote.git"))
 
-    with pytest.raises(bench_test.BenchFailure) as failure:
+    with pytest.raises(errors.BenchFailure) as failure:
         fetch(tmp_path, head_sha(tmp_path))
 
     message = str(failure.value)
@@ -129,7 +129,7 @@ def test_a_failed_fetch_raises_bench_failure_with_the_first_stderr_line(monkeypa
 def test_a_timed_out_fetch_raises_bench_failure(monkeypatch, tmp_path):
     stub_popen(monkeypatch, lambda command: TIMES_OUT)
 
-    with pytest.raises(bench_test.BenchFailure) as failure:
+    with pytest.raises(errors.BenchFailure) as failure:
         fetch(tmp_path)
 
     assert str(failure.value).startswith("git fetch: ")
@@ -138,7 +138,7 @@ def test_a_timed_out_fetch_raises_bench_failure(monkeypatch, tmp_path):
 def test_a_failed_fetch_with_no_stderr_names_its_exit_status(monkeypatch, tmp_path):
     stub_popen(monkeypatch, lambda command: ("", "\n", 7))
 
-    with pytest.raises(bench_test.BenchFailure) as failure:
+    with pytest.raises(errors.BenchFailure) as failure:
         fetch(tmp_path)
 
     assert str(failure.value) == "git fetch: exit status 7"
@@ -164,7 +164,7 @@ def test_a_timed_out_fetch_kills_git_and_every_process_it_started(monkeypatch, t
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
     monkeypatch.setattr(git_adapter, "_NETWORK_TIMEOUT", 2)
     try:
-        with pytest.raises(bench_test.BenchFailure, match="timed out"):
+        with pytest.raises(errors.BenchFailure, match="timed out"):
             fetch(tmp_path)
         grandchild = int(pid_file.read_text())
         for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):

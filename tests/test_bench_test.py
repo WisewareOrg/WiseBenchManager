@@ -23,7 +23,7 @@ from helpers import (
     write_suite,
 )
 
-from wisebench import bench_test
+from wisebench import bench_test, errors
 
 
 @pytest.fixture(autouse=True)
@@ -76,6 +76,7 @@ def make_bench(tmp_path, layer, **options):
     options.setdefault("priority", -1)
     options.setdefault("machine", "m")
     options.setdefault("kind", "test")
+    options.setdefault("name", f"hand-zero-1-{layer.sha[:7]}")
     return bench_test.BenchTest(
         layer.tree,
         "HEAD",
@@ -133,7 +134,7 @@ def test_a_failing_precondition_hook_is_a_bench_failure(tmp_path):
     bench = make_bench(tmp_path, layer)
     bench.begin()
 
-    with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
+    with pytest.raises(errors.BenchFailure, match="precondition exited 9"):
         bench.build_stages(layer.partial)
 
     assert log_lines(tmp_path)[-1].endswith("run error")
@@ -151,7 +152,7 @@ def test_a_failing_precondition_hook_in_the_boards_checkout_is_a_bench_failure(t
     bench.begin()
     bench.build_stages(layer.partial)
 
-    with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
+    with pytest.raises(errors.BenchFailure, match="precondition exited 9"):
         bench.board_stages(write_lg_env(layer.tree), layer.final, [])
 
     assert log_lines(tmp_path)[-1].endswith("run error")
@@ -162,7 +163,7 @@ def test_a_failing_build_hook_is_a_candidate_failure(tmp_path):
     bench = make_bench(tmp_path, layer)
     bench.begin()
 
-    with pytest.raises(bench_test.CandidateFailure, match="build exited 3"):
+    with pytest.raises(errors.CandidateFailure, match="build exited 3"):
         bench.build_stages(layer.partial)
 
     lines = log_lines(tmp_path)
@@ -175,7 +176,7 @@ def test_a_failing_host_suite_is_a_candidate_failure(tmp_path):
     bench = make_bench(tmp_path, layer)
     bench.begin()
 
-    with pytest.raises(bench_test.CandidateFailure, match="host_suite failed"):
+    with pytest.raises(errors.CandidateFailure, match="host_suite failed"):
         bench.build_stages(layer.partial)
 
     assert log_lines(tmp_path)[-1].endswith("run failed")
@@ -184,7 +185,7 @@ def test_a_failing_host_suite_is_a_candidate_failure(tmp_path):
 def test_a_failing_target_suite_is_a_candidate_failure(tmp_path):
     layer = make_layer(tmp_path, passing=(True, False))
 
-    with pytest.raises(bench_test.CandidateFailure, match="target_suite failed"):
+    with pytest.raises(errors.CandidateFailure, match="target_suite failed"):
         run_all(tmp_path, layer)
 
 
@@ -313,7 +314,7 @@ def test_a_real_pytest_subprocess_clears_addopts(tmp_path):
 
 
 def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path):
-    with pytest.raises(bench_test.BenchFailure, match="pytest exited"):
+    with pytest.raises(errors.BenchFailure, match="pytest exited"):
         run_all(tmp_path, make_layer(tmp_path), args=["--no-such-flag"])
 
 
@@ -328,7 +329,7 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
             "    pass\n"
         )
 
-    with pytest.raises(bench_test.BenchFailure, match="pytest exited"):
+    with pytest.raises(errors.BenchFailure, match="pytest exited"):
         run_all(tmp_path, make_layer(tmp_path, extra=broken))
 
 
@@ -349,7 +350,10 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(tmp_path, capsy
     ]
     checkouts = [line for line in lines if line.startswith("stage checkout passed")]
     assert [re.fullmatch(rf"stage checkout passed sha={layer.sha}", c) for c in checkouts]
-    assert re.fullmatch(rf"run started kind=test ref=HEAD pid={os.getpid()}", lines[0])
+    assert re.fullmatch(
+        rf"run started kind=test ref=HEAD pid={os.getpid()} name=hand-zero-1-{layer.sha[:7]}",
+        lines[0],
+    )
     assert lines[1:] == [
         "stage checkout started",
         checkouts[0],
@@ -375,20 +379,25 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(tmp_path, capsy
     ]
 
 
-def test_begin_writes_the_run_folder_and_the_started_line_ending_in_the_runs_pid(tmp_path):
+def test_begin_writes_the_run_folder_and_the_started_line_ending_in_the_pid_and_name(tmp_path):
     layer = make_layer(tmp_path)
 
     make_bench(tmp_path, layer).begin()
 
-    assert marker_lines(tmp_path) == [f"run started kind=test ref=HEAD pid={os.getpid()}"]
+    name = f"hand-zero-1-{layer.sha[:7]}"
+    assert marker_lines(tmp_path) == [
+        f"run started kind=test ref=HEAD pid={os.getpid()} name={name}"
+    ]
 
 
 def test_run_started_line_carries_the_pr_number_when_one_is_given(tmp_path):
     layer = make_layer(tmp_path)
 
-    make_bench(tmp_path, layer, kind="run", pr=7).begin()
+    name = f"ci-zero-1-{layer.sha[:7]}"
+    make_bench(tmp_path, layer, kind="run", pr=7, name=name).begin()
 
-    assert marker_lines(tmp_path) == [f"run started kind=run ref=HEAD pr=7 pid={os.getpid()}"]
+    expected = f"run started kind=run ref=HEAD pr=7 pid={os.getpid()} name={name}"
+    assert marker_lines(tmp_path) == [expected]
 
 
 def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(tmp_path):
@@ -447,7 +456,7 @@ def test_a_failure_in_the_builders_stages_posts_the_failure_then_reraises_after_
     layer = make_layer(tmp_path, passing=(False, True))
     post, calls = recording_post(tmp_path)
 
-    with pytest.raises(bench_test.CandidateFailure, match="host_suite failed") as raised:
+    with pytest.raises(errors.CandidateFailure, match="host_suite failed") as raised:
         run_all(tmp_path, layer, post=post)
 
     assert len(calls) == 1
@@ -474,7 +483,7 @@ def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed
     layer = make_layer(tmp_path, passing=(True, False))
     post, calls = recording_post(tmp_path)
 
-    with pytest.raises(bench_test.CandidateFailure, match="target_suite failed") as raised:
+    with pytest.raises(errors.CandidateFailure, match="target_suite failed") as raised:
         run_all(tmp_path, layer, post=post)
 
     assert len(calls) == 1
@@ -598,7 +607,7 @@ def test_a_bench_failure_is_never_posted_and_ends_the_log_with_run_error(tmp_pat
     bench = make_bench(tmp_path, layer)
     bench.begin()
 
-    with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
+    with pytest.raises(errors.BenchFailure, match="precondition exited 9"):
         bench.build_stages(layer.partial)
 
     assert calls == []

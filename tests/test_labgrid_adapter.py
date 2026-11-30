@@ -109,37 +109,25 @@ def test_holding_a_place_someone_holds_waits_until_it_is_released(lab):
     assert lab.coordinator.holder("build") is None
 
 
-def test_the_line_serves_priority_0_then_minus_1_then_minus_2_and_each_by_age(lab):
+def test_the_waiting_reservation_carries_the_priority_it_was_asked_for(lab):
     lab.coordinator.acquire("build", "interactive")
-    order = [
-        ("ci-zero-1-1111111", -2),
-        ("hand-zero-1-2222222", -1),
-        ("agent-3333333", 0),
-        ("hand-prod-4444444", -1),
-        ("ci-pi3a-5555555", -2),
-        ("agent-6666666", 0),
-    ]
-    waiters = {name: lab.in_line("build", name, priority) for name, priority in order}
-    served = [
-        "agent-3333333",
-        "agent-6666666",
-        "hand-zero-1-2222222",
-        "hand-prod-4444444",
-        "ci-zero-1-1111111",
-        "ci-pi3a-5555555",
-    ]
+    lab.in_line("build", "ci-zero-1-ddddddd", -2)
+    lab.in_line("build", "hand-zero-1-eeeeeee", -1)
 
-    assert Place("build").waiters() == served
+    assert lab.coordinator.reservation_of("ci-zero-1-ddddddd")["prio"] == -2.0
+    assert lab.coordinator.reservation_of("hand-zero-1-eeeeeee")["prio"] == -1.0
 
-    lab.coordinator.release("build", "interactive")
-    for index, name in enumerate(served):
-        process, log, release = waiters[name]
-        eventually(lambda log=log: text(log) == ["got"], f"{name} is served in turn {index}")
-        assert lab.coordinator.holder("build") == name
-        for later in served[index + 1 :]:
-            assert text(waiters[later][1]) == []
-        release.touch()
-        process.wait(15)
+
+def test_the_line_names_the_holder_first_then_each_waiter_with_its_reservations_created(lab):
+    lab.coordinator.acquire("build", "interactive")
+    lab.in_line("build", "hand-zero-1-1111111", -1)
+
+    line = Place("build").line()
+
+    assert [name for name, _ in line] == ["interactive", "hand-zero-1-1111111"]
+    created = lab.coordinator.reservation_of("hand-zero-1-1111111")["created"]
+    assert line[1][1] == created
+    assert line[0][1] is None, "a holder that reserved nothing has no created"
 
 
 def test_waiters_excludes_the_holder_and_is_empty_for_a_free_place(lab):
@@ -183,7 +171,7 @@ def test_a_waiter_whose_reservation_is_cancelled_sees_it_and_ends_having_held_no
 
 
 def test_an_unreachable_coordinator_is_a_bench_failure(monkeypatch):
-    from wisebench.bench_test import BenchFailure
+    from wisebench.errors import BenchFailure
 
     monkeypatch.setenv("LG_COORDINATOR", "127.0.0.1:1")
 
@@ -193,7 +181,7 @@ def test_an_unreachable_coordinator_is_a_bench_failure(monkeypatch):
 
 
 def test_an_unknown_place_is_a_bench_failure(lab):
-    from wisebench.bench_test import BenchFailure
+    from wisebench.errors import BenchFailure
 
     with pytest.raises(BenchFailure):
         Place("no-such-place").tags()

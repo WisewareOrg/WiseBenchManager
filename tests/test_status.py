@@ -12,7 +12,7 @@ from helpers import (
 from status_helpers import NAMES, STAMP, mark, real_run, rep, stage_of
 from test_bench_test import make_layer, run_all
 
-from wisebench import bench_test, runlog
+from wisebench import errors, runlog
 from wisebench.records import Records
 
 TEST_STARTED = mark("run started kind=test ref=main")
@@ -532,7 +532,7 @@ REAL_RUNS = {
         states(P, P, P, P, "failed", N, P),
         {"host_suite": one("host_suite", "failed")},
         "failed",
-        bench_test.CandidateFailure,
+        errors.CandidateFailure,
     ),
     "fixture taking bench_candidate": (
         candidate_fixture,
@@ -551,7 +551,7 @@ REAL_RUNS = {
         states(P, "error", N, N, N, N, N),
         {},
         "error",
-        bench_test.BenchFailure,
+        errors.BenchFailure,
     ),
 }
 
@@ -616,3 +616,11 @@ def test_a_committed_real_host_record_parses_into_the_model():
     assert target[-1].name.endswith(
         "test_instance_reaches_out[/srv/bench/tests/replay/sets/cards4-live/flows.har]"
     )
+
+
+def test_the_started_line_names_the_run_after_its_pid_and_an_older_one_has_no_name():
+    named = parse(mark("run started kind=test ref=main pid=5 name=hand-zero-1-abc1234"))
+    unnamed = parse(mark("run started kind=test ref=main pid=5"))
+
+    assert (named.pid, named.name) == (5, "hand-zero-1-abc1234")
+    assert (unnamed.pid, unnamed.name) == (5, None)
