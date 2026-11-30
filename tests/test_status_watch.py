@@ -799,7 +799,7 @@ class TestBenchCommands(LabgridCase):
             await self.command(":disable")
             await self.eventually(lambda: self.message == "bench disabled", "what came of it")
 
-            assert self.commands() == [stop_argv(f"bench-run@{BOARD}")], "the timer is stopped once"
+            assert self.commands() == [stop_argv("bench-run")], "the timer is stopped once"
 
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
         async with self.watch():
@@ -834,7 +834,7 @@ class TestBenchCommands(LabgridCase):
 
             assert QUESTION in asked, "it asks first"
             assert before == (True, []), "nothing changes before the answer"
-            assert self.commands() == [start_argv(f"bench-run@{BOARD}")], "the timer is started"
+            assert self.commands() == [start_argv("bench-run")], "the timer is started"
             assert not self.disabled.exists(), "DISABLED is removed"
 
     async def test_any_other_answer_changes_nothing(self):
@@ -859,7 +859,7 @@ class TestBenchCommands(LabgridCase):
             await self.eventually(partial(self.says, "bench disabled"), "the command runs")
 
             assert QUESTION in asked, "it asked"
-            assert self.commands() == [stop_argv(f"bench-run@{BOARD}")], "only what was typed"
+            assert self.commands() == [stop_argv("bench-run")], "only what was typed"
 
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
         self.record(run_log())
