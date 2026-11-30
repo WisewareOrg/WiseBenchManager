@@ -45,10 +45,14 @@ class TestTerminal:
     def start(self, prelude):
         """Start the view in a child process, after `prelude`."""
         code = (
-            "import sys, time\nfrom pathlib import Path\nfrom wisebench import bench_io, status\n"
+            "import sys, time\nfrom pathlib import Path\nimport wisebench\n"
+            f"wisebench.__file__ = {str(self.clone.root / 'src' / 'wisebench' / '__init__.py')!r}\n"
+            "from wisebench import bench_io, status\n"
+            "class Place:\n    def __init__(self, name): pass\n"
+            "    def tags(self): return {'machine': 'm', 'ci': 'yes'}\n"
+            "bench_io.Place = Place\n"
             f"{prelude}\n"
-            f"sys.exit(status.watch(Path({str(self.clone.checkout)!r}), "
-            f"Path({str(self.clone.records)!r})))"
+            "sys.exit(status.watch())"
         )
         env = {**os.environ, "TERM": "xterm-256color"}
         child = pexpect.spawn(

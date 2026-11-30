@@ -270,7 +270,7 @@ def watched(monkeypatch):
 
 
 def test_main_status_watch_reaches_the_watch_loop_and_names_no_board(watched):
-    """`bench status --watch` takes no board, the view switches between them, and returns its code."""
+    """`bench status --watch` takes no board: the view switches between them."""
     assert cli.main(["status", "--watch"]) == 7
     assert watched == [((), {})]
 

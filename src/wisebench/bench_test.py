@@ -21,7 +21,6 @@ from wisebench.plugin import (
     write_mark,
 )
 
-
 # The labgrid priority a run reserves its board at, below an interactive caller's 0.
 RUN_PRIORITY = -1
 

@@ -1,11 +1,10 @@
-"""`status.Watch` under Textual's Pilot, over real records, a real lock, SQLite and git.
+"""`status.Watch` under Textual's Pilot, over real records, SQLite and git.
 
 `Queue` is replaced, by an autospec, only where a test needs a call blocked, failing or counted.
 """
 
 import asyncio
 import contextlib
-import fcntl
 import json
 import stat
 import subprocess
@@ -18,10 +17,8 @@ from unittest import mock
 
 import pytest
 from helpers import (
-    add_settings,
-    holding,
-    run_unit_settings,
-    settings_file,
+    BOARD,
+    FakePlace,
     source_repo,
     start_argv,
     stop_argv,
@@ -52,7 +49,7 @@ from wisebench.records import Records
 SIZE = (120, 34)
 NEVER = 3600
 OFTEN = 0.02
-QUESTION = "Enable the bench?"
+QUESTION = "Enable zero-1?"
 STOPPED = "2026-11-10T03:15:00+00:00\nthe board is gone\n"
 UNRESOLVED = subprocess.CalledProcessError(128, ["git", "rev-parse"])
 
@@ -85,7 +82,9 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         self.clone, self.systemctl, self.monkeypatch = bench_clone, systemctl, monkeypatch
         self.records = bench_clone.records
         self.github = stub_merge_queue(monkeypatch, bench_clone.checkout)
-        add_settings(run_unit_settings())
+        monkeypatch.setattr(
+            bench_io, "Place", lambda name: FakePlace(name, {"machine": "m", "ci": "yes"})
+        )
         self.periods(read=NEVER, queue=NEVER)
 
     async def asyncSetUp(self):
@@ -105,8 +104,8 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         (suite.parent / "bench.log").write_text(text)
 
     def live(self):
-        """Hold the bench's lock, so the newest unfinished run is executing."""
-        self.enterContext(holding(self.records))
+        """Make the board's run service active, so the newest unfinished run is executing."""
+        self.systemctl.answer("is-active", returncode=0)
 
     def stub_queue(self, entries=()):
         """Replace `Queue` by an autospec with nothing in it, and return that."""
@@ -120,7 +119,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     @contextlib.asynccontextmanager
     async def watch(self):
         """Open the view and wait for its first read of the records."""
-        self.app = status.Watch(self.clone.checkout, self.records)
+        self.app = status.Watch(BOARD)
         async with self.app.run_test(size=SIZE) as self.pilot:
             count = len(list(self.records.glob("*/bench.log")))
             await self.eventually(lambda: self.records_read == count, "the records are read")
@@ -498,11 +497,12 @@ class TestHistory(WatchCase):
         self.record(run_log("build"))
 
         async with self.watch():
-            with holding(self.records):
-                await self.read()
-                await self.press("3")
-                live = self.result_shown
-                await self.press("1")
+            self.live()
+            await self.read()
+            await self.press("3")
+            live = self.result_shown
+            await self.press("1")
+            self.systemctl.answer("is-active", returncode=3)
             self.record(run_log())
             await self.read()
             await self.press("3")
@@ -755,7 +755,7 @@ class TestBenchCommands(WatchCase):
             await self.command(":disable")
             await self.eventually(lambda: self.message == "bench disabled", "what came of it")
 
-            assert self.commands() == [stop_argv("bench-run")], "the timer is stopped once"
+            assert self.commands() == [stop_argv(f"bench-run@{BOARD}")], "the timer is stopped once"
 
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
         async with self.watch():
@@ -790,7 +790,7 @@ class TestBenchCommands(WatchCase):
 
             assert QUESTION in asked, "it asks first"
             assert before == (True, []), "nothing changes before the answer"
-            assert self.commands() == [start_argv("bench-run")], "the timer is started"
+            assert self.commands() == [start_argv(f"bench-run@{BOARD}")], "the timer is started"
             assert not self.disabled.exists(), "DISABLED is removed"
 
     async def test_any_other_answer_changes_nothing(self):
@@ -815,41 +815,8 @@ class TestBenchCommands(WatchCase):
             await self.eventually(partial(self.says, "bench disabled"), "the command runs")
 
             assert QUESTION in asked, "it asked"
-            assert self.commands() == [stop_argv("bench-run")], "only what was typed"
+            assert self.commands() == [stop_argv(f"bench-run@{BOARD}")], "only what was typed"
 
-    async def test_without_a_run_unit_both_say_so_and_change_nothing(self):
-        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
-        async with self.watch():
-            for command in (":disable", ":enable"):
-                with self.subTest(command):
-                    await self.command(command)
-
-                    assert "no [run] unit" in self.message, "why not"
-                    assert self.question == "", "it asks nothing"
-            await self.pilot.pause(0.1)
-
-            assert self.systemctl.calls == [], "systemctl is not called"
-            assert self.disabled.exists(), "DISABLED stays"
-
-    async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
-        queue = self.stub_queue()
-        held = queue.entries.side_effect = Held(RuntimeError("remote is down"))
-
-        async with self.watch():
-            await self.press("2")
-            await self.eventually(held.started.is_set, "a read began")
-            await self.command(":enable")
-            held.released.set()
-            await self.eventually(partial(self.says, "remote is down"), "the read failed")
-            asked, queue.entries.side_effect = self.question, None
-            await self.command("y")
-            await self.eventually(partial(self.says, "bench enabled"), "the answer is taken")
-
-            assert QUESTION in asked, "the question stays"
-            assert self.commands() == [start_argv("bench-run")], "the timer is started"
-
-
-class TestReads(WatchCase):
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
         self.record(run_log())
         for name, keys, outcome in (
@@ -887,10 +854,7 @@ class TestReads(WatchCase):
         )
         self.record(run_log(), OLDER)
         (self.records / "DISABLED").write_text(STOPPED)
-        (self.records / "lock").touch()
-        locks, processes = [], []
-        for name in ("flock", "lockf"):
-            self.monkeypatch.setattr(fcntl, name, lambda *args: locks.append(args))
+        processes = []
         self.monkeypatch.setattr(subprocess, "Popen", lambda argv, **kw: processes.append(argv))
         before = self.snapshot()
 
@@ -912,7 +876,7 @@ class TestReads(WatchCase):
         assert typed == [":run main", ":remove", ":disable", ":enable"], "each was typed"
         assert QUESTION in asked, "the question was asked"
         assert self.snapshot() == before, "no byte and no mtime changes"
-        assert (locks, processes) == ([], []), "no lock is taken and no process started"
+        assert processes == [], "no process started"
         assert self.commands() == [], "systemctl is only asked whether the timer is active"
         called = {name for name, _, _ in queue.method_calls}
         assert called == {"entries", "preview"}, "the queue is only read"
@@ -1184,9 +1148,87 @@ def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
     monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: stdin))
     monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: stdout))
 
-    code = status.watch(bench_clone.checkout, bench_clone.records)
+    code = status.watch()
 
     said = "" if started else "BENCH ERROR: bench status --watch needs a terminal\n"
     assert code == (0 if started else 2), "the exit code"
     assert capsys.readouterr().err == said, "the error line"
     assert app.return_value.run.call_count == started, "the app starts only on a terminal"
+
+
+class TestBoards(WatchCase):
+    def board(self, name, access=True):
+        """Make a board's folder; its `env.yaml` is in when `access`. Returns its records."""
+        folder = self.clone.root / "boards" / name
+        (folder / "records").mkdir(parents=True)
+        if access:
+            (folder / "env.yaml").write_text("targets: {}\n")
+        return folder / "records"
+
+    def record_in(self, records, text, name=STAMP):
+        """Write a run's `bench.log` in another board's records."""
+        (records / name).mkdir()
+        (records / name / "bench.log").write_text(text)
+
+    @property
+    def shown_board(self):
+        """The name in the box at the left of the status bar."""
+        return self.shown("#board")
+
+    async def test_the_status_bar_opens_with_the_shown_boards_name(self):
+        async with self.watch():
+            assert self.shown_board == BOARD
+
+    async def test_b_and_capital_b_show_the_next_and_previous_board_by_name_and_wrap(self):
+        self.board("prod")
+        self.board("pi3a")
+
+        async with self.watch():
+            names = []
+            for key in ("b", "b", "b", "B", "B", "B"):
+                await self.press(key)
+                names.append(self.shown_board)
+
+        assert names == ["pi3a", "prod", BOARD, "prod", "pi3a", BOARD]
+
+    async def test_a_board_without_an_env_yaml_is_never_shown(self):
+        self.board("prod", access=False)
+
+        async with self.watch():
+            await self.press("b")
+
+            assert self.shown_board == BOARD, "the one board with access stays"
+
+    async def test_switching_shows_the_other_boards_runs_and_none_of_the_first(self):
+        other = self.board("prod")
+        self.record(run_log(), STAMP)
+        self.record_in(other, run_log(ref="prod-ref", pr=None, kind="test"), OLDER)
+
+        async with self.watch():
+            await self.press("3")
+            assert self.keys_of("#history-rows") == [STAMP]
+            await self.press("b")
+            await self.eventually(
+                lambda: self.keys_of("#history-rows") == [OLDER], "the other board's runs"
+            )
+            await self.press("B")
+            await self.eventually(lambda: self.keys_of("#history-rows") == [STAMP], "back")
+
+    async def test_the_enable_question_names_the_board_shown(self):
+        self.board("prod")
+
+        async with self.watch():
+            await self.press("b")
+            await self.command(":enable")
+
+            assert "Enable prod?" in self.question
+
+    async def test_commands_act_on_the_board_shown(self):
+        other = self.board("prod")
+
+        async with self.watch():
+            await self.press("b")
+            await self.command(":run main")
+            await self.eventually(lambda: (other / "queue.db").is_file(), "queued on prod")
+
+        assert not (self.records / "queue.db").exists()

@@ -1,41 +1,66 @@
-"""Everything the watch view reads and changes: the records, the bench's state and its queue.
+"""Everything the watch view reads and changes of one board: its records, state and queue.
 
 Writes go through `Queue` and `bench_state` only; nothing here takes a lock or runs git.
 """
 
 import subprocess
 from datetime import UTC, datetime
-from pathlib import Path
 
 from wisebench import bench_state
+from wisebench.clone import locate
+from wisebench.places import Place
 from wisebench.queue import Queue
 from wisebench.records import Records
 from wisebench.rules import Seen
 
 
 class BenchIO:
-    """The records, the bench's state and its queue.
+    """The records, the state and the queue of one board.
 
     Args:
-        checkout (pathlib.Path): The bench's layer checkout.
-        directory (pathlib.Path): The records directory.
+        board (str): The board's name.
 
     Attributes:
-        directory (pathlib.Path): The records directory.
+        board (str): The board's name.
+        checkout (pathlib.Path): The board's layer checkout.
+        directory (pathlib.Path): The board's records directory.
         records (Records): Its records.
-        queue (Queue): The bench's queue.
-        unit (str | None): The `[run] unit` of the settings file.
+        queue (Queue): The board's queue; it reads the merge queue only once `entries` has found
+            the board tagged `ci`.
+        unit (str): The board's run unit, `bench-run@<board>`.
     """
 
-    def __init__(self, checkout, directory):
-        """Open the records and the queue.
+    def __init__(self, board):
+        """Open the board's records and queue.
 
         Args:
-            checkout (pathlib.Path): The bench's layer checkout.
-            directory (pathlib.Path): The records directory.
+            board (str): The board's name.
+
+        Raises:
+            ValueError: `board` is not a board.
         """
-        self.directory, self.records = directory, Records(directory)
-        self.queue, self.unit = Queue(checkout, directory), bench_state.read_run_unit()
+        self.board = board
+        self.checkout, self.directory = locate(board)
+        self.records = Records(self.directory)
+        self.queue, self.unit = Queue(self.checkout, self.directory), bench_state.unit(board)
+        self._asked = False
+
+    def entries(self):
+        """List what waits on the board: its hand entries, and the merge queue if it is a CI board.
+
+        The board's place is asked for its tags once, on the first call.
+
+        Returns:
+            list[dict]: As `Queue.entries`.
+
+        Raises:
+            wisebench.bench_test.BenchFailure: labgrid could not be asked.
+        """
+        if not self._asked:
+            tags = Place(self.board).tags()
+            self.queue.ci_machine = tags.get("machine") if tags.get("ci") == "yes" else None
+            self._asked = True
+        return self.queue.entries()
 
     def look(self):
         """Read the records, the bench and `DISABLED`.
@@ -45,7 +70,7 @@ class BenchIO:
         """
         runs = self.records.runs()
         newest = runs[0] if runs else None
-        bench = bench_state.read_bench(self.directory, newest, self.unit, Path("/proc"))
+        bench = bench_state.read_bench(self.directory, newest, self.unit)
         try:
             stopped = (self.directory / bench_state.DISABLED).read_text(errors="replace")
         except OSError:

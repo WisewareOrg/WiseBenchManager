@@ -210,10 +210,11 @@ def proxy(request, record_property):
     `record_property` under the key `recording_sha256`. mitmdump's combined stdout and stderr,
     and the flow file `served` and `killed` read, are written to one pair of files per fixture
     use, named for the test and an incrementing per-session count, beside this run's
-    `report.jsonl`. A setup failure -- the recording unreadable, mitmdump missing or never
-    listening -- ends the session with `pytest.exit(..., returncode=2)`, naming the test and the
-    log's last lines. At teardown, after `stop`, `served_count` (the total of `served()`) and
-    `killed_count` (the length of `killed()`) are recorded through `record_property`. A kill
+    `report.jsonl`, or under pytest's `tmp_path` outside the runner. A setup failure -- the
+    recording unreadable, mitmdump missing or never listening -- ends the session with
+    `pytest.exit(..., returncode=2)`, naming the test and the log's last lines.
+    At teardown, after `stop`, `served_count` (the total of `served()`) and `killed_count`
+    (the length of `killed()`) are recorded through `record_property`. A kill
     neither fails the test nor ends the session; a test asserts on `served()` or `killed()`
     itself.
 
@@ -226,7 +227,8 @@ def proxy(request, record_property):
         Proxy: The running proxy, whose `port`, `served()` and `killed()` a test reads.
     """
     har = request.param
-    run_dir = Path(request.config.option.report_log).parent
+    report_log = request.config.option.report_log
+    run_dir = Path(report_log).parent if report_log else request.getfixturevalue("tmp_path")
     count = getattr(request.session, "_wisebench_proxy_count", 0)
     request.session._wisebench_proxy_count = count + 1
     log_path = run_dir / f"proxy-{request.node.originalname}-{count}.log"
