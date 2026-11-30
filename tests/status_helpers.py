@@ -64,7 +64,7 @@ def setup_log(name, minute, *lines):
     return mark(f"setup {name} started", minute) + output(*lines)
 
 
-def run_log(until=None, state="open", kind="run", ref="main", pr=31, **bodies):
+def run_log(until=None, state="open", kind="run", ref="main", pr=31, pid=None, **bodies):
     """A run's log: every stage passed up to `until`, which is left in `state`.
 
     Stages start five minutes apart and last two seconds. A run whose last stage is not open ends
@@ -76,12 +76,17 @@ def run_log(until=None, state="open", kind="run", ref="main", pr=31, **bodies):
         kind (str): "run" or "test".
         ref (str): The ref.
         pr (int | None): The PR, for a "run".
+        pid (int | None): The job's pid, recorded on the `run started` line; None records none.
         **bodies (str): Per stage, the text between its markers.
 
     Returns:
         str: The text of `bench.log`.
     """
-    text = mark(f"run started kind={kind} ref={ref}" + (f" pr={pr}" if pr else ""))
+    text = mark(
+        f"run started kind={kind} ref={ref}"
+        + (f" pr={pr}" if pr else "")
+        + (f" pid={pid}" if pid else "")
+    )
     for index, name in enumerate(NAMES if kind == "run" else NAMES[:-1]):
         ends = state if name == until else "passed"
         text += mark(f"stage {name} started", 5 * index) + bodies.get(name, "")
