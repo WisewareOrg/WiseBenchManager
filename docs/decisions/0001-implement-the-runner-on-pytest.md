@@ -2,10 +2,11 @@
 
 **Status:** accepted
 **Decided:** 2026-10-11 (the runner survey that founded this repository; built in WisewareOrg/WiseBenchManager#2 core)
-**Rev:** 1
+**Rev:** 2
 
 ## Revisions
 
+- **rev 2** — 2026-11-30 — the env file handed to the target suite is the board's own `boards/<name>/env.yaml` (#92 run more than one bench board from one host).
 - **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 as trade studies).
 
 ## Context
@@ -42,7 +43,7 @@ maintained pieces carry the board, the record and a check's facts, and the runne
 only the fixtures none of them provides (`proxy`, `bench_candidate`):
 
 - **labgrid's own pytest plugin and env file are the board.** The layer's env file names it and the
-  runner hands it to the target suite with `--lg-env`, from `LG_ENV`; the runner adds no board
+  runner hands it to the target suite with `--lg-env`, from the board's `boards/<name>/env.yaml`; the runner adds no board
   fixture of its own.
 - **pytest-reportlog's JSON-lines report is the record**, with one run-level file of the runner's
   own beside it naming the runner's version, the command line, the times and the exit status.
