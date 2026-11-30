@@ -91,7 +91,7 @@ class Coordinator:
     def holder(self, place):
         """The name that holds `place` (`LG_USERNAME`), or None."""
         for each in self._places():
-            if each.name == place and each.HasField("acquired"):
+            if each.name == place and each.acquired:
                 return each.acquired.split("/", 1)[1]
         return None
 
@@ -133,7 +133,7 @@ class Coordinator:
         for reservation in self.reservations():
             self.client("cancel-reservation", reservation["token"])
         for each in self._places():
-            if each.HasField("acquired"):
+            if each.acquired:
                 self.client("-p", each.name, "release", "-k", check=False)
             self.client("-p", each.name, "delete")
 
