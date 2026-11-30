@@ -19,7 +19,7 @@ from functools import partial
 from unittest import mock
 
 import pytest
-from bench_host import MACHINE, BenchHost
+from bench_host import MACHINE, BenchHost, until
 from helpers import (
     add_settings,
     repo_with_one_commit,
@@ -632,6 +632,8 @@ class TestQueue(WatchCase):
         self.coordinator.create_place("build")
         self.coordinator.hold("build")
         bench_run.launch(self.clone.root, BOARD, MACHINE, "1" * 40, "1" * 40, "test")
+        records = until(lambda: list(self.records.glob("*/bench.log")), bool, 30)
+        assert records, "the job opened its record, so the view opens on a settled disk"
         self.coordinator.client("reserve", "--prio", "-1", "name=build", user="hand-alpha-2222222")
         self.periods(queue=OFTEN)
 
