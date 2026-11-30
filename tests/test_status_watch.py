@@ -836,6 +836,16 @@ class TestQueueRows(LabgridCase):
         created = self.bench.coordinator.reservation_of(self.CI)["created"]
         assert datetime.fromtimestamp(created).astimezone().strftime("%H:%M") not in ci, ci
 
+    async def test_an_interactive_holder_keeps_its_row_while_a_live_run_waits_for_the_board(self):
+        run = "hand-zero-1-aaaaaaa-4242"
+        self.record(run_log("checkout", kind="test", ref="x", pr=None, name=run, pid=os.getpid()))
+        self.fill_line(("interactive", 0), (run, -1))
+
+        async with self.watch():
+            rows = await self.rows(2)
+
+        assert any("interactive" in row for row in rows), rows
+
     async def test_a_name_that_is_no_runs_is_a_hand_row_with_no_sha(self):
         self.fill_line((self.HOLDER, -1), ("interactive", 0))
 
