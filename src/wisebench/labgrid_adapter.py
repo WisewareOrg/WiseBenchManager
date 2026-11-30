@@ -125,6 +125,27 @@ class Place:
         ]
         return sorted(line, key=lambda r: (-r.prio, r.created))
 
+    def line(self):
+        """The holder, then the waiters, each with when its reservation was made.
+
+        Returns:
+            list[tuple[str, float | None]]: The `LG_USERNAME` and the reservation's creation time;
+            None for a holder that reserved nothing. The holder is first, and the waiters follow in
+            the order they are served.
+
+        Raises:
+            BenchFailure: labgrid is unreachable.
+        """
+
+        async def call(session):
+            held = _user(session.get_place(self.name).acquired or "")
+            line = [(_user(r.owner), r.created) for r in await self._line(session)]
+            created = dict(line)
+            names = ([held] if held else []) + [name for name, _ in line if name != held]
+            return [(name, created.get(name)) for name in names]
+
+        return _run(call)
+
     def waiters(self):
         """The names waiting for the place, in the order they are served; the holder is not one.
 

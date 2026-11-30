@@ -45,6 +45,7 @@ class BenchTest:
         builder=None,
         skip_build=False,
         kind,
+        name,
         pr=None,
         machine,
         priority,
@@ -62,6 +63,7 @@ class BenchTest:
             skip_build (bool): Skip `build`, `bundle` and the host suite; the target suite runs
                 with `bench_candidate` `None`, against the board as it is.
             kind (str): `"test"` or `"run"`, for the run-started line only.
+            name (str): The run's labgrid name, written on the run-started line.
             pr (int | None): The PR a queue entry names, appended to the run-started line as
                 `pr=<n>` when given.
             machine (str): The board's `machine` tag, passed to every hook and suite as
@@ -77,6 +79,7 @@ class BenchTest:
         self.set_name = set_name or ""
         self.skip_build = skip_build
         self.kind = kind
+        self.name = name
         self.pr = pr
         self.sha = sha
         self.machine = machine
@@ -88,7 +91,8 @@ class BenchTest:
         """Open the run folder and `bench.log`, and write the `run started` line with this pid."""
         self.run_dir, self.log = self._open_log(self.result_dir)
         pr = f" pr={self.pr}" if self.pr is not None else ""
-        self._mark(self.log, f"run started kind={self.kind} ref={self.ref}{pr} pid={os.getpid()}")
+        started = f"run started kind={self.kind} ref={self.ref}{pr} pid={os.getpid()}"
+        self._mark(self.log, f"{started} name={self.name}")
 
     def discard(self):
         """Close the log and remove the run folder, for a run cancelled while it waited.

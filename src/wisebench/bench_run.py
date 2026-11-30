@@ -179,6 +179,7 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
             builder=clone.builder_dir(),
             skip_build=skip_build,
             kind=kind,
+            name=run_name(kind, board, sha),
             pr=pr,
             machine=machine,
             priority=priority,

@@ -10,7 +10,8 @@ POSTED = "posted"
 _SEVERITY = {"passed": 0, "skipped": 1, "failed": 2}
 _MARKER = re.compile(r"^bench: (?P<ts>\S+) (?P<event>.*)$")
 _RUN_STARTED = re.compile(
-    r"^run started kind=(?P<kind>\S+) ref=(?P<ref>.*?)(?: pr=(?P<pr>\d+))?(?: pid=(?P<pid>\d+))?$"
+    r"^run started kind=(?P<kind>\S+) ref=(?P<ref>.*?)"
+    r"(?: pr=(?P<pr>\d+))?(?: pid=(?P<pid>\d+))?(?: name=(?P<name>\S+))?$"
 )
 _RUN_RESULT = re.compile(r"^run (?P<result>passed|failed|error)$")
 _STAGE_STARTED = re.compile(r"^stage (?P<name>\S+) started$")
@@ -129,6 +130,7 @@ class Run:
         ended (datetime | None): The result marker's time.
         stages (tuple[Stage, ...]): The full stage sequence for the kind.
         pid (int | None): The run's process, from the `run started` marker's `pid=` token.
+        name (str | None): The run's labgrid name, from the marker's `name=` token.
     """
 
     record: str
@@ -140,6 +142,7 @@ class Run:
     ended: datetime | None
     stages: tuple[Stage, ...]
     pid: int | None = None
+    name: str | None = None
 
 
 def _progress(lines):
@@ -335,7 +338,7 @@ def parse_run(record, text, reports):
     Returns:
         Run: The model; a stage started and not ended is state "open".
     """
-    kind = ref = pr = pid = started = result = ended = current = None
+    kind = ref = pr = pid = name = started = result = ended = current = None
     builders = {}
 
     def builder(name):
@@ -356,6 +359,7 @@ def parse_run(record, text, reports):
             kind, ref, started = found["kind"], found["ref"], at
             pr = int(found["pr"]) if found["pr"] else None
             pid = int(found["pid"]) if found["pid"] else None
+            name = found["name"]
         elif found := _RUN_RESULT.match(event):
             result, ended = found["result"], at
         elif (found := _STAGE_STARTED.match(event)) and found["name"] in (*STAGES, POSTED):
@@ -375,4 +379,4 @@ def parse_run(record, text, reports):
             current.add_line(line)
     names = (*STAGES, POSTED) if kind == "run" else STAGES
     stages = tuple(builder(name).build(reports.get(name, [])) for name in names)
-    return Run(record, kind, ref, pr, started, result, ended, stages, pid)
+    return Run(record, kind, ref, pr, started, result, ended, stages, pid, name)

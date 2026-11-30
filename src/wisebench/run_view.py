@@ -187,7 +187,7 @@ class StagePane(Vertical):
         """
         running, suite = run is seen.running, bool(stage and stage.sections)
         failure, head = self.query_one("#failure"), self.query_one("#head")
-        failure.display = seen.bench.disabled and run is seen.newest
+        failure.display = seen.bench.disabled and run is seen.followed
         if failure.display:
             failure.update(view.failure(seen.stopped, run))
         head.set_class(suite, "suite")
@@ -258,15 +258,15 @@ class RunView(Vertical):
 
     @property
     def run(self):
-        """Run | None: The run chosen, else the newest."""
-        return next((r for r in self.seen.runs if r.record == self.record), self.seen.newest)
+        """Run | None: The run chosen, else the one followed."""
+        return next((r for r in self.seen.runs if r.record == self.record), self.seen.followed)
 
     @property
     def stage(self):
         """Stage | None: The stage picked, else the one the bench's state calls for."""
         picked = next((s for s in self.run.stages if s.name == self.picked), None)
-        newest = self.run is self.seen.newest
-        return picked or rules.auto_stage(self.run, newest, self.seen.bench)
+        followed = self.run is self.seen.followed
+        return picked or rules.auto_stage(self.run, followed, self.seen.bench)
 
     def watch_record(self):
         """Show another run, with no stage picked."""
@@ -280,7 +280,7 @@ class RunView(Vertical):
         if run is None:
             title.update(view.count(seen))
             return
-        title.update(view.run_title(run, run is seen.newest, seen.bench))
+        title.update(view.run_title(run, run is seen.followed, seen.bench))
         stage, running = self.stage, run is seen.running
         stages = self.query_one("#stages")
         rows = [(s.name, view.stage_cells(s, running, seen.now)) for s in run.stages]

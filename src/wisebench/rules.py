@@ -23,6 +23,7 @@ class Seen(NamedTuple):
         stopped (str): The `DISABLED` file's text; blank while the bench is not disabled.
         now (datetime | None): When it was read, while a run is live; nothing else shows the time.
         directory_name (str): The records directory's name.
+        live_run (Run | None): The live run that holds the board, when several are live.
     """
 
     runs: list
@@ -30,6 +31,7 @@ class Seen(NamedTuple):
     stopped: str
     now: datetime | None
     directory_name: str
+    live_run: object = None
 
     @property
     def newest(self):
@@ -38,8 +40,13 @@ class Seen(NamedTuple):
 
     @property
     def running(self):
-        """Run | None: The run the bench is executing."""
-        return self.newest if self.bench.live else None
+        """Run | None: The run the bench is executing: `live_run`, else the newest."""
+        return (self.live_run or self.newest) if self.bench.live else None
+
+    @property
+    def followed(self):
+        """Run | None: The run the Run tab follows: the one executing, else the newest."""
+        return self.running or self.newest
 
 
 NOTHING = Seen([], Bench(False, False, DASH), "", None, "")
@@ -90,16 +97,16 @@ def queue(seen, entries):
         rows.append(Waiting("running", run.kind == "test", label, running_sha, None, opened))
     for entry in entries:
         commit = entry["sha"] or ""
-        if entry.get("holds") and commit == running_sha:
+        if entry["holds"] and run:
             continue
         if entry["kind"] == "test":
-            added = datetime.fromisoformat(entry["added"]) if entry.get("added") else None
-            rows.append(
-                Waiting(f"hand {entry.get('name', entry['id'])}", True, entry["ref"], commit, added)
-            )
+            added = datetime.fromisoformat(entry["added"]) if entry["added"] else None
+            rows.append(Waiting(f"hand {entry['name']}", True, entry["ref"], commit, added))
         elif not commit or commit != running_sha:
-            title = entry.get("label") or f"PR #{entry['pr']} {entry['title']}"
-            rows.append(Waiting(f"merge {entry.get('name', entry['pr'])}", False, title, commit))
+            pr, title = entry["pr"], entry["name"]
+            if pr is not None:
+                title = f"PR #{pr} {entry['title']}"
+            rows.append(Waiting(f"merge {entry['name']}", False, title, commit))
     return rows
 
 
