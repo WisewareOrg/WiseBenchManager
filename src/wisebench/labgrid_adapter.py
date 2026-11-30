@@ -1,0 +1,227 @@
+"""labgrid_adapter: the bench's one interface to labgrid; the only module calling its internals.
+
+The coordinator is read from `LG_COORDINATOR`, default `127.0.0.1:20408`, as labgrid's own client
+and exporter do. Every call opens its own short session. A place held, or a reservation waiting,
+belongs to its owner's name (`<host>/<user>`, `LG_USERNAME` for the user), not to a connection, so
+the name a process sets before its first call is the owner of everything it reserves and holds.
+"""
+
+import asyncio
+import os
+import threading
+from contextlib import contextmanager
+from dataclasses import dataclass
+
+import grpc
+from labgrid.remote.client import start_session
+from labgrid.remote.common import Reservation, ReservationState
+from labgrid.remote.generated import labgrid_coordinator_pb2 as pb
+
+POLL_EVERY = 1.0
+_ONE_SESSION = threading.Lock()
+_LIVE = (ReservationState.waiting, ReservationState.allocated, ReservationState.acquired)
+
+
+class Cancelled(Exception):
+    """The reservation being waited on no longer exists: it was cancelled."""
+
+
+@dataclass(frozen=True)
+class Waiter:
+    """A reservation waiting for a place.
+
+    Args:
+        token (str): The reservation's token.
+        user (str): The user part of its owner.
+        created (float): When it was made, as a Unix time.
+    """
+
+    token: str
+    user: str
+    created: float
+
+
+def _address():
+    """The coordinator's address."""
+    return os.environ.get("LG_COORDINATOR", "127.0.0.1:20408")
+
+
+def _call(operation, *args):
+    """Run `operation(session, *args)` in a started session; its result.
+
+    One session at a time per process: two share one connection, which the coordinator refuses.
+
+    Raises:
+        labgrid.remote.client.ServerError: The coordinator could not be reached.
+        grpc.aio.AioRpcError: The coordinator refused the call.
+    """
+    with _ONE_SESSION:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        session = start_session(_address(), loop=loop)
+        try:
+            return loop.run_until_complete(operation(session, *args))
+        finally:
+            loop.run_until_complete(session.stop())
+            loop.run_until_complete(session.close())
+            loop.close()
+
+
+def _user(owner):
+    """The user part of an owner, `<host>/<user>`."""
+    return owner.split("/", 1)[1]
+
+
+async def _reservations(session):
+    """Every reservation the coordinator holds."""
+    response = await session.stub.GetReservations(pb.GetReservationsRequest())
+    return [Reservation.from_pb2(each) for each in response.reservations]
+
+
+async def _reserve(session, place, prio):
+    """Reserve `place` at `prio`; the reservation's token."""
+    filters = {"main": pb.Reservation.Filter(filter={"name": place})}
+    response = await session.stub.CreateReservation(
+        pb.CreateReservationRequest(filters=filters, prio=prio)
+    )
+    return response.reservation.token
+
+
+async def _wait(session, token):
+    """Poll the reservation until it is no longer waiting.
+
+    Raises:
+        Cancelled: The reservation does not exist.
+        RuntimeError: The reservation ended as anything but allocated.
+    """
+    while True:
+        try:
+            response = await session.stub.PollReservation(pb.PollReservationRequest(token=token))
+        except grpc.aio.AioRpcError as exc:
+            if exc.code() == grpc.StatusCode.FAILED_PRECONDITION:
+                raise Cancelled(f"reservation {token} was cancelled") from exc
+            raise
+        state = Reservation.from_pb2(response.reservation).state
+        if state is ReservationState.allocated:
+            return
+        if state is not ReservationState.waiting:
+            raise RuntimeError(f"reservation {token} is {state.name}")
+        await asyncio.sleep(POLL_EVERY)
+
+
+async def _acquire(session, place):
+    """Acquire `place` as this session's owner."""
+    await session.stub.AcquirePlace(pb.AcquirePlaceRequest(placename=place))
+
+
+async def _release(session, place):
+    """Release `place`."""
+    await session.stub.ReleasePlace(pb.ReleasePlaceRequest(placename=place))
+
+
+async def _cancel(session, token):
+    """Cancel a reservation; whether it was there."""
+    try:
+        await session.stub.CancelReservation(pb.CancelReservationRequest(token=token))
+    except grpc.aio.AioRpcError as exc:
+        if exc.code() == grpc.StatusCode.FAILED_PRECONDITION:
+            return False
+        raise
+    return True
+
+
+async def _places(session):
+    """Every place's name, tags and holder, after the coordinator has synced."""
+    return {name: (dict(place.tags), place.acquired) for name, place in session.places.items()}
+
+
+@contextmanager
+def line(place, prio):
+    """Wait in `place`'s line at `prio`, hold the place, and release it and cancel on the way out.
+
+    Args:
+        place (str): The place's name.
+        prio (float): The reservation's priority; labgrid serves the highest first.
+
+    Yields:
+        None: While the place is held.
+
+    Raises:
+        Cancelled: The reservation was cancelled while waiting.
+    """
+    token = _call(_reserve, place, prio)
+    try:
+        _call(_wait, token)
+        _call(_acquire, place)
+        try:
+            yield
+        finally:
+            _call(_release, place)
+    finally:
+        _call(_cancel, token)
+
+
+def tags():
+    """The tags of every place.
+
+    Returns:
+        dict[str, dict[str, str]]: Place name to its tags.
+    """
+    return {name: held[0] for name, held in _call(_places).items()}
+
+
+def users(places):
+    """The users holding or waiting for any of `places`.
+
+    Args:
+        places (Iterable[str]): Place names.
+
+    Returns:
+        set[str]: The user parts of the owners that hold a place or own a live reservation for one.
+    """
+    wanted = set(places)
+
+    async def read(session):
+        places = await _places(session)
+        return [
+            owner for name, (_, owner) in places.items() if name in wanted
+        ], await _reservations(session)
+
+    holders, reservations = _call(read)
+    named = {
+        _user(each.owner)
+        for each in reservations
+        if each.state in _LIVE and each.filters["main"].get("name") in wanted
+    }
+    return {_user(owner) for owner in holders if owner} | named
+
+
+def waiting(place):
+    """The reservations waiting for `place`, in the order labgrid serves them.
+
+    Args:
+        place (str): The place's name.
+
+    Returns:
+        list[Waiter]: Highest priority first, then oldest.
+    """
+    waits = [
+        each
+        for each in _call(_reservations)
+        if each.state in (ReservationState.waiting, ReservationState.allocated)
+        and each.filters["main"].get("name") == place
+    ]
+    waits.sort(key=lambda each: (-each.prio, each.created))
+    return [Waiter(each.token, _user(each.owner), each.created) for each in waits]
+
+
+def cancel(token):
+    """Cancel a reservation by its token.
+
+    Args:
+        token (str): The reservation's token.
+
+    Returns:
+        bool: Whether it was there.
+    """
+    return _call(_cancel, token)
