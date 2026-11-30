@@ -89,6 +89,8 @@ def _tick():
     try:
         _load_bench_env()
         config = Config.load(clone.builder_dir() / "bench.toml", settings_path())
+        if config.github_check is None:
+            raise BenchFailure("the settings file has no [github] table")
         boards = []
         for board in clone.accessible_boards():
             if (clone.locate(board)[1] / DISABLED).exists():
