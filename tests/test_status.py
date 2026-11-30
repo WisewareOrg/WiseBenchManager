@@ -1,20 +1,16 @@
 """`wisebench.runlog` and `records`: the log and report files read into the run model."""
 
-import functools
 import json
 import os
-import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from helpers import (
-    repo_with_one_commit,
-    write_bench_toml,
-    write_lg_env,
     write_suite,
 )
 from status_helpers import NAMES, STAMP, mark, real_run, rep, stage_of
+from test_bench_test import make_layer, run_all
 
 from wisebench import bench_test, runlog
 from wisebench.records import Records
@@ -498,7 +494,7 @@ def failing_host(path):
 def candidate_fixture(path):
     """Write a passing host suite and a target suite whose fixture takes `bench_candidate`."""
     write_suite(path, "host_suite")
-    (path / "target_suite").mkdir()
+    (path / "target_suite").mkdir(exist_ok=True)
     (path / "target_suite" / "test_one.py").write_text(CANDIDATE_SUITE)
 
 
@@ -566,27 +562,21 @@ REAL_RUNS = {
     ids=REAL_RUNS,
 )
 def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
-    monkeypatch, tmp_path, setup, options, expected, sections, result, raises
+    tmp_path, setup, options, expected, sections, result, raises
 ):
-    """The parser reads what `BenchTest.run` wrote: stage states, result, sha, pr, sections and
-    the real report.jsonl outcome and failure lines, for each way a run can end."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=60))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path, precondition=options.get("precondition", "true"))
-    setup(tmp_path)
-    runner = bench_test.BenchTest(
-        tmp_path,
-        "HEAD",
-        None,
-        result_dir=tmp_path / "records",
-        skip_build=options.get("skip_build", False),
-        kind="run",
-        pr=7,
-    )
+    """The parser reads what a job's `BenchTest` wrote: stage states, result, sha, pr, sections
+    and the real report.jsonl outcome and failure lines, for each way a run can end."""
+    layer = make_layer(tmp_path, precondition=options.get("precondition", "true"), extra=setup)
     post = None if options.get("post") is False else (lambda failure, run_dir: None)
     try:
-        runner.run(write_lg_env(tmp_path), [], post=post)
+        run_all(
+            tmp_path,
+            layer,
+            post=post,
+            skip_build=options.get("skip_build", False),
+            kind="run",
+            pr=7,
+        )
         raised = None
     except Exception as exc:
         raised = exc
