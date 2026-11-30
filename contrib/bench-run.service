@@ -4,4 +4,4 @@ Description=bench run: read the merge queue and start a job for each CI board's 
 [Service]
 Type=oneshot
 ExecStart=/path/to/the/venv/bin/bench run
-TimeoutStartSec=6h
+TimeoutStartSec=5min

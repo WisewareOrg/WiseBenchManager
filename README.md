@@ -27,12 +27,11 @@ bench status --watch           # one board at a time: the run in progress, the j
 `bench` acts on the clone of this repository it is installed from, from whatever directory it is
 started in. labgrid is the only queue: a job is a plain background process, started by `bench test`
 or the CI tick, that waits in labgrid's lines, first for `build` and then for its board, and runs
-there (ADR 0005 rev 2). It is named `hand-<board>-<sha7>` or `ci-<board>-<sha7>`, and holds that
-name as `LG_USERNAME` for itself and its children. `bench test` resolves the ref, checks the board,
+there. Its name, which it holds as `LG_USERNAME` for itself and its children, and its priority
+are in ADR 0005 rev 2. `bench test` resolves the ref, checks the board,
 starts the job and prints `started <job> <sha>`. It exits 2, starting nothing, for a board that is
 not a folder under `boards/`, whose `env.yaml` is absent, or that is `DISABLED`, and for a ref that
-does not resolve to a commit. The priorities are -1 for a hand job and -2 for a CI job; labgrid's
-default 0 is an interactive caller's, which is served first.
+does not resolve to a commit.
 
 `bench test` does not touch `builder/` or a board's clone to resolve: a remote name is looked up
 with `git ls-remote`, a full commit is taken as given, and with `-C <dir>` (`~` is expanded, a
@@ -354,9 +353,9 @@ log.
 
 ### Installing `bench run`
 
-In this clone, edit `contrib/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`)
-and `TimeoutStartSec`; rename both `contrib/bench-run.service` and `contrib/bench-run.timer` to
-`<unit>.service`/`<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
+In this clone, edit `contrib/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`); rename both `contrib/bench-run.service` and
+`contrib/bench-run.timer` to `<unit>.service`/`<unit>.timer` if the settings file's `[run] unit` is
+not `bench-run`. `TimeoutStartSec` bounds one tick, which only starts jobs, not a run. Create
 `~/.config/wisebench/bench.toml` with `[github]` and `[run]` (see "What a layer provides"). Write
 `LG_BENCH_ADDRESS` and any other variable a board's env file or a job needs into
 `~/.config/wisebench/bench.env`, which `bench run` and every job read themselves. Link and start both

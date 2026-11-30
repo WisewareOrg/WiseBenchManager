@@ -57,7 +57,7 @@ class BenchTest:
         kind="test",
         pr=None,
         machine=None,
-        priority=-1,
+        priority,
         source=None,
     ):
         """Bind one run to the board's checkout, the builder's, a commit and its options.

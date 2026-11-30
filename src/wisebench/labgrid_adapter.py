@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager, contextmanager, suppress
 
 import grpc
 from labgrid.remote.client import ClientSession
+from labgrid.remote.client import Error as LabgridError
 from labgrid.remote.common import Reservation, ReservationState
 from labgrid.remote.generated import labgrid_coordinator_pb2 as pb2
 
@@ -57,7 +58,7 @@ def _run(call):
 
     try:
         return asyncio.run(main())
-    except (grpc.aio.AioRpcError, OSError, RuntimeError) as exc:
+    except (grpc.aio.AioRpcError, LabgridError, OSError, RuntimeError) as exc:
         detail = exc.details() if isinstance(exc, grpc.aio.AioRpcError) else str(exc)
         raise BenchFailure(f"labgrid: {detail}") from exc
 
