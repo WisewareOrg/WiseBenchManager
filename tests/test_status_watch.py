@@ -1,4 +1,4 @@
-"""`status.Watch` under Textual's Pilot, over real records, SQLite and git.
+"""`status.Watch` under Textual's Pilot, over real records, git and a real coordinator.
 
 The coordinator is a real `labgrid-coordinator`; nothing labgrid-shaped is faked.
 """
@@ -74,7 +74,7 @@ class Held:
 
 
 class WatchCase(unittest.IsolatedAsyncioTestCase):
-    """A bench with a records directory and a queue, and the watch view opened over them."""
+    """A bench clone with a records directory, and the watch view opened over it."""
 
     @pytest.fixture(autouse=True)
     def _bench(self, bench_clone, systemctl, monkeypatch, request):
@@ -891,9 +891,7 @@ class TestBenchCommands(LabgridCase):
 class TestReads(LabgridCase):
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
         self.record(run_log())
-        for name, keys, outcome in (("runs", [], []),):
-            with self.subTest(name):
-                await self.key_while_blocked(name, keys, Held(outcome))
+        await self.key_while_blocked("runs", [], Held([]))
 
     async def key_while_blocked(self, name, keys, held):
         """Press a key while a call is held, and assert it took effect before the call returned."""

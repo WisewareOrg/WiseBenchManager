@@ -180,3 +180,20 @@ def test_a_waiter_whose_reservation_is_cancelled_sees_it_and_ends_having_held_no
     assert lab.coordinator.holder("build") == "interactive"
     lab.coordinator.release("build", "interactive")
     assert lab.coordinator.holder("build") is None
+
+
+def test_an_unreachable_coordinator_is_a_bench_failure(monkeypatch):
+    from wisebench.bench_test import BenchFailure
+
+    monkeypatch.setenv("LG_COORDINATOR", "127.0.0.1:1")
+
+    for read in (Place("x").tags, Place("x").holder, Place("x").waiters):
+        with pytest.raises(BenchFailure):
+            read()
+
+
+def test_an_unknown_place_is_a_bench_failure(lab):
+    from wisebench.bench_test import BenchFailure
+
+    with pytest.raises(BenchFailure):
+        Place("no-such-place").tags()

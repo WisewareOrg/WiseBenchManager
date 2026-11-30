@@ -41,14 +41,11 @@ class GitHub:
         self.read_error = self.start_error = None
         monkeypatch.setattr(Check, "__init__", self._init)
         monkeypatch.setattr(Check, "merge_queue", lambda check: self._merge_queue(check))
-        monkeypatch.setattr(
-            Check, "start", lambda check, sha: self._start(check, sha), raising=False
-        )
+        monkeypatch.setattr(Check, "start", lambda check, sha: self._start(check, sha))
         monkeypatch.setattr(
             Check,
             "complete",
             lambda check, *args: self._complete(check, *args),
-            raising=False,
         )
         real_popen = subprocess.Popen
 

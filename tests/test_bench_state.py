@@ -120,13 +120,6 @@ def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, u
     assert bench_state.read_run_unit() == unit
 
 
-def gone_pid():
-    """The pid of a process that has ended and been reaped."""
-    done = subprocess.Popen(["true"])
-    done.wait()
-    return done.pid
-
-
 def live_run(pid, *extra):
     """A `kind=run` run with only a start marker naming `pid` (none when None), then `extra`."""
     token = f" pid={pid}" if pid is not None else ""
@@ -137,14 +130,20 @@ def live_run(pid, *extra):
 @pytest.mark.parametrize(
     ("pid", "result", "expected"),
     [
-        (os.getpid(), None, True),
-        (gone_pid(), None, False),
+        ("alive", None, True),
+        ("gone", None, False),
         (None, None, False),
-        (os.getpid(), "run error", False),
+        ("alive", "run error", False),
     ],
     ids=["alive pid", "gone pid", "no pid", "a result"],
 )
 def test_a_run_is_live_only_with_no_result_line_and_a_job_pid_that_is_alive(pid, result, expected):
+    if pid == "gone":
+        done = subprocess.Popen(["true"])
+        done.wait()
+        pid = done.pid
+    elif pid == "alive":
+        pid = os.getpid()
     run = live_run(pid, *([mark(result, 0, 9)] if result else []))
 
     assert bench_state.is_live(run) is expected

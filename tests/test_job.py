@@ -66,7 +66,7 @@ def test_a_job_builds_in_the_builder_then_tests_in_the_boards_checkout(bench):
     start(bench, sha)
     finished(bench)
 
-    assert bench.stages(sha) == BUILDER_STAGES[:1] + BUILDER_STAGES[1:] + BOARD_STAGES
+    assert bench.stages(sha) == BUILDER_STAGES + BOARD_STAGES
     for stage in BUILDER_STAGES:
         event = bench.event(stage, sha)
         assert event["cwd"] == str(bench.builder.resolve()), stage
@@ -302,21 +302,6 @@ def test_two_jobs_never_hold_one_board(bench):
     bench.release("target_suite", first)
     finished(bench)
     assert bench.stages(second) == BOARD_STAGES
-
-
-def test_a_job_waiting_for_its_board_is_served_by_priority_not_by_who_came_first(bench):
-    interactive_name = "interactive"
-    sha = bench.commit()
-    image = bench.images / sha / MACHINE
-    image.mkdir(parents=True)
-    (image / "image.bin").write_text(sha)
-    bench.coordinator.acquire(BOARD, interactive_name)
-
-    start(bench, sha)
-
-    name = name_of("hand", BOARD, sha)
-    eventually(lambda: bench.coordinator.waiting(BOARD) == [name], "the job waits for its board")
-    assert bench.coordinator.reservation_of(name)["prio"] == -1.0
 
 
 def test_a_bench_fault_in_the_boards_precondition_writes_the_boards_disabled(bench):

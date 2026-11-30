@@ -1,19 +1,19 @@
 """A real `labgrid-coordinator` on a free port, and what a test reads of it.
 
-Nothing labgrid-shaped is faked. The reads go through `labgrid-client`'s own output, so they are
-independent of the bench's own labgrid adapter.
+Nothing labgrid-shaped is faked. The reads go through labgrid's own generated gRPC client and the
+writes through `labgrid-client`, so both are independent of the bench's own labgrid adapter.
 """
 
 import os
 import socket
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import grpc
 from labgrid.remote.generated import labgrid_coordinator_pb2 as pb
 from labgrid.remote.generated import labgrid_coordinator_pb2_grpc as pb_grpc
+from tenacity import RetryError, Retrying, retry_if_result, stop_after_delay, wait_fixed
 
 BIN = Path(sys.executable).parent
 HOST = socket.gethostname()
@@ -26,14 +26,15 @@ def eventually(holds, meaning, timeout=15.0):
     Returns:
         object: The first truthy value `holds()` returned.
     """
-    deadline = time.monotonic() + timeout
-    while True:
-        value = holds()
-        if value:
-            return value
-        if time.monotonic() > deadline:
-            raise AssertionError(f"timed out waiting for: {meaning}")
-        time.sleep(0.05)
+    waiting = Retrying(
+        stop=stop_after_delay(timeout),
+        wait=wait_fixed(0.05),
+        retry=retry_if_result(lambda value: not value),
+    )
+    try:
+        return waiting(holds)
+    except RetryError:
+        raise AssertionError(f"timed out waiting for: {meaning}") from None
 
 
 class Coordinator:

@@ -5,7 +5,6 @@ import subprocess
 import time
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import create_autospec
 
 import pytest
 from helpers import BOARD, clone_root, repo_with_one_commit
@@ -13,8 +12,6 @@ from labgrid_helpers import start_coordinator
 from toy import Bench
 
 import wisebench
-from wisebench import bench_run
-from wisebench.bench_test import BenchTest
 
 REAL_PACKAGE = Path(__file__).resolve().parents[1] / "src" / "wisebench"
 
@@ -29,7 +26,7 @@ def _session_coordinator(tmp_path_factory):
 
 @pytest.fixture
 def coordinator(_session_coordinator, monkeypatch):
-    """The session's coordinator, empty: no place, no reservation, before and after the test.
+    """The session's coordinator, emptied after each test: no place, no reservation.
 
     `LG_COORDINATOR`, labgrid's own variable, names it for the test and for every process it
     starts.
@@ -37,7 +34,6 @@ def coordinator(_session_coordinator, monkeypatch):
     Yields:
         labgrid_helpers.Coordinator: The running coordinator.
     """
-    _session_coordinator.clear()
     monkeypatch.setenv("LG_COORDINATOR", _session_coordinator.address)
     yield _session_coordinator
     _session_coordinator.clear()
@@ -121,25 +117,6 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         elsewhere=elsewhere,
         bench_env=bench_env,
     )
-
-
-@pytest.fixture
-def bench_test_class(monkeypatch):
-    """Replace `BenchTest` in `bench_run` with an autospec.
-
-    The mock takes the real constructor and `run` signatures, so a test fails when either
-    changes. It has no behaviour; a test sets `bench_test_class.return_value.run.side_effect`
-    and asserts on the recorded calls.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores the real class at teardown.
-
-    Returns:
-        unittest.mock.MagicMock: The mocked class, callable; its `return_value` is the instance.
-    """
-    mock = create_autospec(BenchTest)
-    monkeypatch.setattr(bench_run, "BenchTest", mock)
-    return mock
 
 
 ALLOWED_VERBS = ("is-active", "stop", "start")

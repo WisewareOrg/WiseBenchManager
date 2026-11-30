@@ -14,7 +14,6 @@ A stage is `precondition-builder`, `precondition-board`, `build`, `bundle`, `hos
 import contextlib
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -290,6 +289,3 @@ class Bench:
 def name_of(kind, board, sha):
     """The labgrid name of a job: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
     return f"{kind}-{board}-{sha[:7]}"
-
-
-SHA7 = re.compile(r"[0-9a-f]{7}")
