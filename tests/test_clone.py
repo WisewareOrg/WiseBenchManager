@@ -1,4 +1,7 @@
-"""`clone`: the WiseBenchManager clone the installed package lives in is the bench."""
+"""`clone`: the WiseBenchManager clone the installed package lives in holds a folder per board."""
+
+import pytest
+from helpers import BOARD
 
 from wisebench import clone
 
