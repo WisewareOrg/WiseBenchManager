@@ -10,9 +10,10 @@ from wisebench import bench_run
 def test_a_name_parses_back_to_the_kind_and_the_short_commit_it_was_built_from(kind, board):
     sha = "5585caf" + "0" * 33
 
-    name = bench_run.run_name(kind, board, sha)
+    name = bench_run.run_name(kind, board, sha, 4242)
 
     assert bench_run.parse_run_name(name) == (kind, "5585caf")
+    assert name.endswith("-5585caf-4242")
 
 
 @pytest.mark.parametrize("name", ["interactive", "hand-prod", "agent-3333333", ""])

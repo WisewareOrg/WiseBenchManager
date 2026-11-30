@@ -513,7 +513,7 @@ REAL_RUNS = {
     "passing": (
         passing,
         {},
-        states(P, P, P, P, P, P, P),
+        states(P, P, P, P, P, P, P, P, P),
         {"host_suite": one("host_suite"), "target_suite": one("target_suite")},
         "passed",
         None,
@@ -521,7 +521,7 @@ REAL_RUNS = {
     "skip-build": (
         lambda path: write_suite(path, "target_suite"),
         {"skip_build": True},
-        states(P, P, S, S, S, P, P),
+        states(S, S, S, S, S, P, P, P, P),
         {"target_suite": one("target_suite")},
         "passed",
         None,
@@ -529,7 +529,7 @@ REAL_RUNS = {
     "failing suite": (
         failing_host,
         {},
-        states(P, P, P, P, "failed", N, P),
+        states(P, P, P, P, "failed", N, N, N, P),
         {"host_suite": one("host_suite", "failed")},
         "failed",
         errors.CandidateFailure,
@@ -537,7 +537,7 @@ REAL_RUNS = {
     "fixture taking bench_candidate": (
         candidate_fixture,
         {},
-        states(P, P, P, P, P, P, P),
+        states(P, P, P, P, P, P, P, P, P),
         {
             "host_suite": one("host_suite"),
             "target_suite": [("setup", "board", P), *one("target_suite")],
@@ -548,7 +548,7 @@ REAL_RUNS = {
     "error": (
         lambda path: None,
         {"precondition": "false", "post": False},
-        states(P, "error", N, N, N, N, N),
+        states(P, "error", N, N, N, N, N, N, N),
         {},
         "error",
         errors.BenchFailure,
@@ -600,8 +600,9 @@ def test_a_committed_real_host_record_parses_into_the_model():
     assert (run.kind, run.ref[:7], run.pr, run.result) == ("test", "39e00d7", None, "passed")
     assert run.ended - run.started == timedelta(minutes=10, seconds=13)
     assert [(s.name, s.state) for s in run.stages] == [
-        (name, "passed")
-        for name in ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite")
+        (name, "passed") for name in ("checkout", "precondition", "build", "bundle", "host_suite")
+    ] + [("board_checkout", "not-started"), ("board_precondition", "not-started")] + [
+        ("target_suite", "passed")
     ]
     assert len(stage_of(run, "checkout").sha) == 40
     build = stage_of(run, "build")
@@ -624,3 +625,45 @@ def test_the_started_line_names_the_run_after_its_pid_and_an_older_one_has_no_na
 
     assert (named.pid, named.name) == (5, "hand-zero-1-abc1234")
     assert (unnamed.pid, unnamed.name) == (5, None)
+
+
+def test_a_log_of_two_trees_parses_into_separate_checkout_and_precondition_stages():
+    text = log(
+        mark("run started kind=test ref=main"),
+        mark("stage checkout started", 0),
+        mark("stage checkout passed sha=" + "a" * 40, 0, 2),
+        mark("stage precondition started", 1),
+        mark("stage precondition passed", 1, 2),
+        mark("stage board_checkout started", 20),
+        mark("stage board_checkout passed sha=" + "b" * 40, 20, 2),
+        mark("stage board_precondition started", 21),
+        mark("stage board_precondition passed", 21, 2),
+    )
+
+    run = parse(text)
+
+    assert [
+        (s.name, s.state) for s in run.stages if "checkout" in s.name or "precondition" in s.name
+    ] == [
+        ("checkout", "passed"),
+        ("precondition", "passed"),
+        ("board_checkout", "passed"),
+        ("board_precondition", "passed"),
+    ]
+    assert stage_of(run, "checkout").sha == "a" * 40
+    assert stage_of(run, "board_checkout").sha == "b" * 40
+
+
+def test_a_skipped_stage_with_a_reason_is_skipped():
+    text = log(
+        mark("run started kind=test ref=main"),
+        *(
+            mark(f"stage {name} skipped reason=image exists")
+            for name in ("checkout", "precondition", "build", "bundle", "host_suite")
+        ),
+    )
+
+    run = parse(text)
+
+    for name in ("checkout", "precondition", "build", "bundle", "host_suite"):
+        assert stage_of(run, name).state == "skipped", name

@@ -13,11 +13,21 @@ from wisebench import errors
 
 
 @pytest.fixture
-def builder(bench_clone):
-    """The builder's clone, `builder/` in the fake bench, with one commit."""
-    path = bench_clone.root / "builder"
+def origin(tmp_path):
+    """The layer's remote, with one commit."""
+    path = tmp_path / "origin"
     path.mkdir()
     repo_with_one_commit(path)
+    return path
+
+
+@pytest.fixture
+def builder(bench_clone, origin):
+    """The builder's clone of `origin`, `builder/` in the fake bench."""
+    path = bench_clone.root / "builder"
+    subprocess.run(["git", "clone", "-q", str(origin), str(path)], check=True)
+    git(path, "config", "user.email", "bench@example.invalid")
+    git(path, "config", "user.name", "bench")
     return path
 
 
@@ -42,10 +52,33 @@ def test_preview_reports_the_subject_of_the_commit_the_ref_names_not_of_head(bui
     assert (found["sha"], found["subject"]) == (first, "first")
 
 
-def test_preview_resolves_an_annotated_tag_to_the_commit(builder):
-    git(builder, "tag", "-a", "-m", "release", "v1")
+def test_preview_resolves_an_annotated_tag_to_the_commit(builder, origin):
+    git(origin, "tag", "-a", "-m", "release", "v1")
 
-    assert preview("v1")["sha"] == head_sha(builder)
+    assert preview("v1")["sha"] == head_sha(origin)
+
+
+def test_a_branch_pushed_after_the_builder_was_cloned_previews_the_sha_the_run_would_test(
+    builder, origin
+):
+    git(origin, "checkout", "-q", "-b", "topic")
+    (origin / "topic.txt").write_text("topic\n")
+    git(origin, "add", "topic.txt")
+    git(origin, "commit", "-q", "-m", "topic")
+
+    assert preview("topic")["sha"] == head_sha(origin)
+
+
+def test_a_commit_the_builder_lacks_previews_with_no_subject_and_is_no_error(builder, origin):
+    git(origin, "checkout", "-q", "-b", "topic")
+    (origin / "topic.txt").write_text("topic\n")
+    git(origin, "add", "topic.txt")
+    git(origin, "commit", "-q", "-m", "topic")
+
+    found = preview("topic")
+
+    assert found["subject"] is None
+    assert found["clean"] is True
 
 
 def test_preview_is_not_clean_when_a_tracked_file_of_the_builder_is_modified(builder):
@@ -86,9 +119,20 @@ def test_preview_resolves_in_the_directory_it_is_given(builder, tmp_path):
     assert (found["sha"], found["subject"]) == (head_sha(source), "only in the source")
 
 
-def test_preview_of_an_unresolvable_ref_raises_called_process_error(builder):
-    with pytest.raises(subprocess.CalledProcessError):
+def test_preview_of_a_remote_name_that_does_not_resolve_raises_bench_failure(builder):
+    with pytest.raises(errors.BenchFailure):
         preview("no-such-ref")
+
+
+def test_preview_of_a_ref_that_does_not_resolve_in_the_directory_raises_called_process_error(
+    builder, tmp_path
+):
+    source = tmp_path / "source"
+    source.mkdir()
+    repo_with_one_commit(source)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        preview("no-such-ref", str(source))
 
 
 def test_preview_does_not_touch_the_builder(builder):

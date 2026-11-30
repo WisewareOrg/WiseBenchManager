@@ -11,6 +11,7 @@ from status_helpers import (
     SHA,
     STAMP,
     hand,
+    mark,
     merge,
     output,
     parsed,
@@ -21,8 +22,9 @@ from status_helpers import (
     started_log,
 )
 
-from wisebench import bench_state, palette, rules, view
+from wisebench import bench_state, errors, palette, rules, view
 
+BUILDER = ("checkout", "precondition", "build", "bundle", "host_suite")
 LIVE = bench_state.Bench(live=True, disabled=False, timer="on")
 IDLE = bench_state.Bench(live=False, disabled=False, timer="on")
 DISABLED = bench_state.Bench(live=False, disabled=True, timer="off")
@@ -307,6 +309,15 @@ def test_the_holder_of_the_board_is_one_row_whatever_the_length_of_its_sha():
     assert [row.key for row in rows] == ["running"], "the holder is the running row, not a second"
 
 
+def test_a_run_that_reused_an_image_shows_the_commit_of_its_board_checkout():
+    skipped = [mark(f"stage {n} skipped reason=image exists", i) for i, n in enumerate(BUILDER)]
+    text = mark("run started kind=test ref=feature-a pid=1") + "".join(skipped)
+    text += mark("stage board_checkout started", 20)
+    text += mark(f"stage board_checkout passed sha={SHA}", 20, 2)
+
+    assert rules.sha(parsed(text)) == SHA, "the first stage that carries a sha names the commit"
+
+
 def test_a_running_run_by_hand_says_so():
     (_, running), *_ = words(view.queue_rows(rules.queue(seen([BY_HAND], LIVE), [])))
 
@@ -334,14 +345,23 @@ def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs
     assert box == ["will queue", 'resolves to 1234567 "Fix it", clean tree', place], "the box"
 
 
+def test_a_commit_the_builder_lacks_previews_without_a_subject():
+    commit = {"sha": "1234567" + "0" * 33, "subject": None, "clean": True}
+
+    box = view.preview("main", commit, rules.queue(seen([BUILDING], IDLE), [])).plain.splitlines()
+
+    assert box[1] == "resolves to 1234567, clean tree"
+
+
 @pytest.mark.parametrize(
     ("outcome", "shown"),
     [
-        ({"sha": SHA, "subject": "Fix", "clean": False}, "uncommitted changes in the checkout"),
+        ({"sha": SHA, "subject": "Fix", "clean": False}, "uncommitted changes in builder/"),
         (subprocess.CalledProcessError(128, ["git"]), "nope does not resolve"),
         (OSError("no git"), "nope does not resolve"),
+        (errors.BenchFailure("git ls-remote: down"), "nope does not resolve"),
     ],
-    ids=["a dirty checkout", "an unknown ref", "any other failure"],
+    ids=["a dirty builder", "an unknown ref", "any other failure", "a remote that failed"],
 )
 def test_the_preview_warns_of_what_would_go_wrong(outcome, shown):
     assert shown in view.preview("nope", outcome, []).plain, "the warning"

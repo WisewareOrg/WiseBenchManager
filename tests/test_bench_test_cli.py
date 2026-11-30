@@ -5,7 +5,7 @@ import subprocess
 import pytest
 from helpers import BOARD, git, head_sha
 from labgrid_helpers import eventually
-from toy import name_of
+from toy import name_of, started_prefix
 
 
 def git_out(tree, *args):
@@ -73,7 +73,7 @@ def test_a_branch_name_resolves_on_the_remote_and_names_the_run_for_its_commit(b
     done = bench.cli("test", "--board", BOARD, branch)
 
     assert done.returncode == 0, done.stderr
-    assert done.stdout.split()[:2] == ["started", name_of("hand", BOARD, sha)]
+    assert started_prefix(done) == name_of("hand", BOARD, sha)
 
 
 def test_a_ref_in_a_directory_resolves_there(bench, tmp_path):
@@ -89,7 +89,7 @@ def test_a_ref_in_a_directory_resolves_there(bench, tmp_path):
     done = bench.cli("test", "--board", BOARD, "-C", str(source), "topic")
 
     assert done.returncode == 0, done.stderr
-    assert done.stdout.split()[:2] == ["started", name_of("hand", BOARD, sha)]
+    assert started_prefix(done) == name_of("hand", BOARD, sha)
 
 
 @pytest.mark.parametrize("by", ["full commit", "branch"])
@@ -105,7 +105,7 @@ def test_resolving_touches_neither_the_builder_nor_the_boards_clone(bench, by):
     done = bench.cli("test", "--board", BOARD, sha if by == "full commit" else branch)
     assert done.returncode == 0, done.stderr
     eventually(
-        lambda: bench.coordinator.waiting("build") == [name_of("hand", BOARD, sha)],
+        lambda: bench.waiting("build") == [name_of("hand", BOARD, sha)],
         "the run waits for build, so no tree has been used yet",
     )
 
@@ -132,7 +132,7 @@ def test_a_relative_directory_is_taken_against_the_working_directory(bench, tmp_
     )
 
     assert done.returncode == 0, done.stderr
-    assert done.stdout.split()[:2] == ["started", name_of("hand", BOARD, sha)]
+    assert started_prefix(done) == name_of("hand", BOARD, sha)
 
 
 def test_a_tilde_directory_is_expanded(bench, tmp_path):
@@ -142,10 +142,57 @@ def test_a_tilde_directory_is_expanded(bench, tmp_path):
     done = bench.cli("test", "--board", BOARD, "-C", "~/source", "topic")
 
     assert done.returncode == 0, done.stderr
-    assert done.stdout.split()[:2] == ["started", name_of("hand", BOARD, sha)]
+    assert started_prefix(done) == name_of("hand", BOARD, sha)
 
 
 def test_a_directory_that_is_not_a_repository_is_refused_and_starts_no_run(bench, tmp_path):
     (tmp_path / "plain").mkdir()
 
     refused(bench, "--board", BOARD, "-C", str(tmp_path / "plain"), "HEAD")
+
+
+def test_a_short_sha_without_a_directory_is_refused_naming_the_directory_option(bench):
+    sha = bench.commit()
+
+    done = refused(bench, "--board", BOARD, sha[:7])
+
+    assert "-C" in done.stderr, done.stderr
+
+
+@pytest.mark.parametrize("ref", ["HEAD~1", "main^", "origin/main", "@{u}"])
+def test_revision_syntax_without_a_directory_is_refused_naming_the_directory_option(bench, ref):
+    bench.commit()
+
+    done = refused(bench, "--board", BOARD, ref)
+
+    assert "-C" in done.stderr, done.stderr
+
+
+def test_head_without_a_directory_resolves_on_the_remote(bench):
+    sha = bench.commit()
+    bench.coordinator.acquire("build", "interactive")
+
+    done = bench.cli("test", "--board", BOARD, "HEAD")
+
+    assert done.returncode == 0, done.stderr
+    assert started_prefix(done) == name_of("hand", BOARD, sha)
+
+
+def test_a_short_sha_with_a_directory_resolves_there(bench, tmp_path):
+    source, sha = source_with_topic(bench, tmp_path)
+    bench.coordinator.acquire("build", "interactive")
+
+    done = bench.cli("test", "--board", BOARD, "-C", str(source), sha[:7])
+
+    assert done.returncode == 0, done.stderr
+    assert started_prefix(done) == name_of("hand", BOARD, sha)
+
+
+def test_revision_syntax_with_a_directory_resolves_there(bench, tmp_path):
+    source, sha = source_with_topic(bench, tmp_path)
+    bench.coordinator.acquire("build", "interactive")
+
+    done = bench.cli("test", "--board", BOARD, "-C", str(source), "topic~0")
+
+    assert done.returncode == 0, done.stderr
+    assert started_prefix(done) == name_of("hand", BOARD, sha)

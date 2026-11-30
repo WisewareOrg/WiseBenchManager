@@ -3,6 +3,7 @@ calls with their failure texts."""
 
 import os
 import subprocess
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from helpers import run_unit_settings, settings_file, start_argv, stop_argv
@@ -120,10 +121,14 @@ def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, u
     assert bench_state.read_run_unit() == unit
 
 
-def live_run(pid, *extra):
-    """A `kind=run` run with only a start marker naming `pid` (none when None), then `extra`."""
+def live_run(pid, *extra, started=None):
+    """A `kind=run` run with only a start marker naming `pid` (none when None), then `extra`.
+
+    The marker is stamped `started`, by default the moment this is called.
+    """
     token = f" pid={pid}" if pid is not None else ""
-    text = mark(f"run started kind=run ref=main pr=1{token}") + "".join(extra)
+    moment = (started or datetime.now(UTC)).isoformat(timespec="seconds")
+    text = f"bench: {moment} run started kind=run ref=main pr=1{token}\n" + "".join(extra)
     return runlog.parse_run(STAMP, text, {})
 
 
@@ -147,6 +152,26 @@ def test_a_run_is_live_only_with_no_result_line_and_a_run_pid_that_is_alive(pid,
     run = live_run(pid, *([mark(result, 0, 9)] if result else []))
 
     assert bench_state.is_live(run) is expected
+
+
+def test_a_pid_that_started_after_the_run_did_is_another_process_and_not_the_run():
+    long_ago = datetime.now(UTC) - timedelta(days=365)
+
+    run = live_run(os.getpid(), started=long_ago)
+
+    assert bench_state.is_live(run) is False, "this process began long after that record"
+
+
+def test_boot_time_is_read_in_whole_seconds_so_one_second_of_slack_is_allowed(request):
+    child = subprocess.Popen(["sleep", "60"])
+    request.addfinalizer(child.kill)
+    now = datetime.now(UTC)
+
+    near = live_run(child.pid, started=now - timedelta(seconds=1))
+    far = live_run(child.pid, started=now - timedelta(seconds=30))
+
+    assert bench_state.is_live(near) is True, "the process began a second after the record"
+    assert bench_state.is_live(far) is False, "the process began half a minute after the record"
 
 
 def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, systemctl):

@@ -14,6 +14,7 @@ A stage is `precondition-builder`, `precondition-board`, `build`, `bundle`, `hos
 import contextlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -217,6 +218,24 @@ class Bench:
             start_new_session=True,
         )
 
+    def waiting(self, place):
+        """The runs waiting for `place`, by name without pid, in the line's order."""
+        return [without_pid(name) for name in self.coordinator.waiting(place)]
+
+    def holder(self, place):
+        """The name holding `place`, without a trailing pid; None when nobody holds it."""
+        return without_pid(self.coordinator.holder(place))
+
+    def reservation(self, prefix):
+        """The reservation of the one run whose name without pid is `prefix`, or None."""
+        found = [r for r in self.coordinator.reservations() if without_pid(r["name"]) == prefix]
+        assert len(found) <= 1, found
+        return found[0] if found else None
+
+    def cancel(self, prefix):
+        """Cancel the reservation of the run named `prefix`, from outside."""
+        self.coordinator.cancel(self.reservation(prefix)["name"])
+
     def events(self):
         """What the toy layer recorded so far, in order."""
         path = self.log / "events.jsonl"
@@ -298,5 +317,22 @@ class Bench:
 
 
 def name_of(kind, board, sha):
-    """The labgrid name of a run: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
+    """A run's labgrid name without its pid: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
     return f"{kind}-{board}-{sha[:7]}"
+
+
+def without_pid(name):
+    """`name` without its trailing `-<pid>`; None stays None."""
+    return re.sub(r"-\d+$", "", name) if name else name
+
+
+def started_prefix(done):
+    """The name `bench test` printed, without its pid, once its line is `started <name> <sha>`.
+
+    Raises:
+        AssertionError: The line is not that, or the name does not end in `-<pid>`.
+    """
+    word, name, _sha = done.stdout.split()
+    assert word == "started", done.stdout
+    assert re.search(r"-\d+$", name), f"{name} does not end in a pid"
+    return without_pid(name)

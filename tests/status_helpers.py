@@ -10,7 +10,17 @@ STAMP = "20261110T030715Z"
 OLDER = "20261109T030715Z"
 OLDEST = "20261108T030715Z"
 SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-NAMES = ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite", "posted")
+NAMES = (
+    "checkout",
+    "precondition",
+    "build",
+    "bundle",
+    "host_suite",
+    "board_checkout",
+    "board_precondition",
+    "target_suite",
+    "posted",
+)
 
 
 def t(hour, minute=0, second=0):

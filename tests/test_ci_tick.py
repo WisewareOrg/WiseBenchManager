@@ -39,7 +39,7 @@ class GitHub:
     def __init__(self, monkeypatch):
         self.entries, self.events = [], []
         self.read_error = self.start_error = None
-        self.issued = {}
+        self.issued, self.pids = {}, []
         monkeypatch.setattr(Check, "__init__", self._init)
         monkeypatch.setattr(Check, "merge_queue", lambda check: self._merge_queue(check))
         monkeypatch.setattr(Check, "start", lambda check, sha: self._start(check, sha))
@@ -55,7 +55,10 @@ class GitHub:
                 self.events.append(("run", tuple(command), None))
             elif "fetch" in command:
                 self.events.append(("fetch", None, None))
-            return real_popen(command, *args, **kwargs)
+            process = real_popen(command, *args, **kwargs)
+            if command[0] == sys.executable:
+                self.pids.append(process.pid)
+            return process
 
         monkeypatch.setattr(subprocess, "Popen", popen)
 
@@ -115,7 +118,7 @@ def tick(bench, monkeypatch, systemctl):
 
 
 def waiting(tick):
-    return set(tick.bench.coordinator.waiting("build"))
+    return set(tick.bench.waiting("build"))
 
 
 def names(*pairs):
@@ -145,8 +148,8 @@ def test_a_ci_run_waits_at_priority_minus_2(tick):
     tick.run()
 
     name = name_of("ci", BOARD, FIRST)
-    eventually(lambda: tick.bench.coordinator.reservation_of(name), "the run has a reservation")
-    assert tick.bench.coordinator.reservation_of(name)["prio"] == -2.0
+    eventually(lambda: tick.bench.reservation(name), "the run has a reservation")
+    assert tick.bench.reservation(name)["prio"] == -2.0
 
 
 def test_an_entry_that_carries_a_types_check_is_skipped_for_that_type_only(tick):
@@ -298,3 +301,13 @@ def test_each_run_carries_the_check_id_start_returned_and_its_entrys_pr(tick):
         assert run.check_id == tick.github.issued[(name, run.sha)], command
         assert run.pr == prs[run.sha], command
         assert run.kind == "run", command
+
+
+def test_a_runs_name_ends_in_the_pid_of_the_process_the_tick_started(tick):
+    tick.github.entries = [entry(1, FIRST)]
+
+    tick.run()
+
+    eventually(lambda: len(tick.bench.coordinator.waiting("build")) == 2, "both runs wait")
+    pids = {int(name.rsplit("-", 1)[1]) for name in tick.bench.coordinator.waiting("build")}
+    assert pids == set(tick.github.pids)

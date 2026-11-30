@@ -93,7 +93,9 @@ def run_all(tmp_path, layer, *, args=(), post=None, bench=None, **options):
     bench = bench or make_bench(tmp_path, layer, **options)
     lg_env = write_lg_env(layer.tree)
     bench.begin()
-    if not options.get("skip_build"):
+    if options.get("skip_build"):
+        bench.skip_build_stages("--skip-build")
+    else:
         bench.build_stages(layer.partial, post=post)
     bench.board_stages(lg_env, layer.final, list(args), post=post)
     return bench
@@ -282,8 +284,9 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
     assert "--bench-candidate" not in target_command
     assert target_command[-2:] == ["-k", "x"]
     lines = log_lines(tmp_path)
-    for name in ("build", "bundle", "host_suite"):
-        assert any(line.endswith(f"stage {name} skipped") for line in lines), name
+    for name in ("checkout", "precondition", "build", "bundle", "host_suite"):
+        skipped = f"stage {name} skipped reason=--skip-build"
+        assert any(line.endswith(skipped) for line in lines), name
     assert not any(line.endswith("stage build started") for line in lines)
     assert precondition[1]["BENCH_SKIP_BUILD"] == "true"
     assert target_env["BENCH_SKIP_BUILD"] == "true"
@@ -348,15 +351,15 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(tmp_path, capsy
         for line in log_text.splitlines()
         if line.startswith("bench: ")
     ]
-    checkouts = [line for line in lines if line.startswith("stage checkout passed")]
-    assert [re.fullmatch(rf"stage checkout passed sha={layer.sha}", c) for c in checkouts]
+    builder_checkout = f"stage checkout passed sha={layer.sha}"
+    board_checkout = f"stage board_checkout passed sha={layer.sha}"
     assert re.fullmatch(
         rf"run started kind=test ref=HEAD pid={os.getpid()} name=hand-zero-1-{layer.sha[:7]}",
         lines[0],
     )
     assert lines[1:] == [
         "stage checkout started",
-        checkouts[0],
+        builder_checkout,
         "stage precondition started",
         "stage precondition passed",
         "stage build started",
@@ -367,10 +370,10 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(tmp_path, capsy
         "test queued host_suite/test_one.py::test_one",
         "test started host_suite/test_one.py::test_one",
         "stage host_suite passed",
-        "stage checkout started",
-        checkouts[1],
-        "stage precondition started",
-        "stage precondition passed",
+        "stage board_checkout started",
+        board_checkout,
+        "stage board_precondition started",
+        "stage board_precondition passed",
         "stage target_suite started",
         "test queued target_suite/test_one.py::test_one",
         "test started target_suite/test_one.py::test_one",
@@ -418,7 +421,8 @@ def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(tmp_path)
     assert (layer.tree / "tracked.txt").read_text() == "one\n"
     lines = marker_lines(tmp_path)
     assert lines[0].startswith("run started kind=test ref=HEAD pid=")
-    assert lines.count(f"stage checkout passed sha={layer.sha}") == 2
+    assert f"stage checkout passed sha={layer.sha}" in lines
+    assert f"stage board_checkout passed sha={layer.sha}" in lines
     assert lines[-1] == "run passed"
 
 

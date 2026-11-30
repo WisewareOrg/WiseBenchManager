@@ -10,8 +10,11 @@ import subprocess
 
 import pytest
 from helpers import BOARD, MACHINE, add_settings, head_sha, run_unit_settings
-from labgrid_helpers import eventually
-from toy import name_of
+from labgrid_helpers import eventually, start_coordinator
+from toy import name_of, without_pid
+
+from wisebench import rules
+from wisebench.records import Records
 
 BUILDER_STAGES = ["precondition-builder", "build", "bundle", "host_suite"]
 BOARD_STAGES = ["precondition-board", "target_suite"]
@@ -37,8 +40,8 @@ def test_a_run_that_has_no_image_waits_in_the_builders_line_not_the_boards(bench
 
     name = name_of("hand", BOARD, sha)
     assert done.stdout.split()[:2] == ["started", name]
-    eventually(lambda: bench.coordinator.waiting("build") == [name], "the run waits for build")
-    assert bench.coordinator.waiting(BOARD) == []
+    eventually(lambda: bench.waiting("build") == [name], "the run waits for build")
+    assert bench.waiting(BOARD) == []
     assert bench.stages() == []
 
 
@@ -48,9 +51,9 @@ def test_a_hand_run_waits_at_priority_minus_1(bench):
     start(bench, sha)
     name = name_of("hand", BOARD, sha)
 
-    eventually(lambda: bench.coordinator.reservation_of(name), "the run has a reservation")
+    eventually(lambda: bench.reservation(name), "the run has a reservation")
 
-    assert bench.coordinator.reservation_of(name)["prio"] == -1.0
+    assert bench.reservation(name)["prio"] == -1.0
 
 
 def test_bench_test_returns_while_its_run_goes_on(bench):
@@ -90,12 +93,12 @@ def test_the_run_holds_the_builder_for_the_builder_stages_and_its_board_for_the_
 
     for stage in BUILDER_STAGES:
         holders = bench.event(stage, sha)["holders"]
-        assert holders.get("build") == name, stage
-        assert holders.get(BOARD) != name, stage
+        assert without_pid(holders.get("build")) == name, stage
+        assert without_pid(holders.get(BOARD)) != name, stage
     for stage in BOARD_STAGES:
         holders = bench.event(stage, sha)["holders"]
-        assert holders.get(BOARD) == name, stage
-        assert holders.get("build") != name, stage
+        assert without_pid(holders.get(BOARD)) == name, stage
+        assert without_pid(holders.get("build")) != name, stage
 
 
 def test_the_run_holds_nothing_and_has_no_reservation_when_it_ends(bench):
@@ -104,8 +107,8 @@ def test_the_run_holds_nothing_and_has_no_reservation_when_it_ends(bench):
     start(bench, sha)
     finished(bench)
 
-    assert bench.coordinator.holder("build") is None
-    assert bench.coordinator.holder(BOARD) is None
+    assert bench.holder("build") is None
+    assert bench.holder(BOARD) is None
     assert bench.coordinator.reservations() == []
 
 
@@ -124,11 +127,12 @@ def test_bench_holds_build_is_set_for_every_hook_and_suite_run_while_the_builder
 def test_every_stage_runs_under_the_runs_labgrid_name_as_lg_username(bench):
     sha = bench.commit()
 
-    start(bench, sha)
+    done = start(bench, sha)
     finished(bench)
 
-    names = {e["env"]["LG_USERNAME"] for e in bench.events()}
-    assert names == {name_of("hand", BOARD, sha)}
+    full = done.stdout.split()[1]
+    assert {e["env"]["LG_USERNAME"] for e in bench.events()} == {full}
+    assert without_pid(full) == name_of("hand", BOARD, sha)
 
 
 def test_every_stage_sees_the_boards_machine_and_a_hand_runs_priority(bench):
@@ -189,7 +193,7 @@ def test_a_failing_target_suite_is_the_candidates_failure_and_leaves_no_disabled
 
     assert "run failed" in bench.log_text(BOARD)
     assert not (bench.boards[BOARD] / "records" / "DISABLED").exists()
-    assert bench.coordinator.holder(BOARD) is None
+    assert bench.holder(BOARD) is None
     assert bench.coordinator.reservations() == []
 
 
@@ -204,7 +208,7 @@ def test_a_failing_bundle_hook_leaves_no_final_image_folder_and_never_reaches_th
     assert bench.stages(sha) == ["precondition-builder", "build", "bundle"]
     assert "run failed" in bench.log_text(BOARD)
     assert not (bench.boards[BOARD] / "records" / "DISABLED").exists()
-    assert bench.coordinator.holder("build") is None
+    assert bench.holder("build") is None
 
 
 def test_a_run_whose_image_exists_skips_the_builder(bench):
@@ -220,7 +224,7 @@ def test_a_run_whose_image_exists_skips_the_builder(bench):
     assert bench.stages(sha) == BOARD_STAGES
     assert bench.event("target_suite", sha)["image"] == "kept"
     assert bench.event("target_suite", sha)["env"]["BENCH_IMAGE_DIR"] == str(image)
-    assert bench.coordinator.holder("build") == "interactive"
+    assert bench.holder("build") == "interactive"
 
 
 def test_a_run_of_another_machines_image_is_not_the_image_of_this_board(bench):
@@ -243,7 +247,7 @@ def test_skip_build_skips_the_builder_and_the_build(bench):
     finished(bench)
 
     assert bench.stages(sha) == BOARD_STAGES
-    assert bench.coordinator.waiting("build") == []
+    assert bench.waiting("build") == []
 
 
 def test_a_build_runs_while_another_run_holds_a_board(bench):
@@ -257,8 +261,8 @@ def test_a_build_runs_while_another_run_holds_a_board(bench):
     start(bench, second, "prod")
 
     bench.reached("host_suite", second)
-    assert bench.coordinator.holder(BOARD) == name_of("hand", BOARD, first)
-    assert bench.coordinator.holder("build") == name_of("hand", "prod", second)
+    assert bench.holder(BOARD) == name_of("hand", BOARD, first)
+    assert bench.holder("build") == name_of("hand", "prod", second)
     bench.release("host_suite", second)
     bench.release("target_suite", first)
     finished(bench)
@@ -273,7 +277,7 @@ def test_a_bench_fault_in_the_boards_precondition_writes_the_boards_disabled(ben
 
     assert (bench.boards[BOARD] / "records" / "DISABLED").is_file()
     assert bench.stages(sha) == BUILDER_STAGES + ["precondition-board"]
-    assert bench.coordinator.holder(BOARD) is None
+    assert bench.holder(BOARD) is None
     assert bench.coordinator.reservations() == []
 
 
@@ -300,16 +304,16 @@ def test_a_run_whose_reservation_is_cancelled_while_it_waits_ends_with_nothing_w
     bench.coordinator.acquire(held, "interactive")
     start(bench, sha)
     name = name_of("hand", BOARD, sha)
-    eventually(lambda: bench.coordinator.waiting(held) == [name], "the run waits")
+    eventually(lambda: bench.waiting(held) == [name], "the run waits")
 
-    bench.coordinator.cancel(name)
+    bench.cancel(name)
     finished(bench)
 
     assert bench.runs(BOARD) == []
     assert not (bench.boards[BOARD] / "records" / "DISABLED").exists()
     assert bench.stages() == []
-    assert bench.coordinator.holder(held) == "interactive"
-    assert bench.coordinator.reservation_of(name) is None
+    assert bench.holder(held) == "interactive"
+    assert bench.reservation(name) is None
 
 
 def test_a_commit_only_a_source_directory_holds_is_fetched_into_each_tree_without_writing_a_ref(
@@ -358,6 +362,7 @@ def test_disabled_holds_a_time_line_then_the_reason_as_the_exceptions_first_line
 SHIM = """import inspect
 import json
 import os
+import time
 
 log = os.environ.get("TOY_CHECK_LOG")
 if log:
@@ -374,6 +379,8 @@ if log:
         record.update(title=title, summary=summary)
         with open(log, "a") as out:
             out.write(json.dumps(record) + "\\n")
+        while os.path.exists(os.environ.get("TOY_VERDICT_HOLD", "")):
+            time.sleep(0.05)
 
     Check.__init__ = init
     Check.complete = complete
@@ -443,9 +450,9 @@ def test_a_ci_run_whose_reservation_is_cancelled_completes_its_check_as_cancelle
     bench.coordinator.acquire("build", "interactive")
     name = name_of("ci", BOARD, sha)
     process = bench.spawn(*ci_run_args(sha))
-    eventually(lambda: bench.coordinator.waiting("build") == [name], "the run waits for build")
+    eventually(lambda: bench.waiting("build") == [name], "the run waits for build")
 
-    bench.coordinator.cancel(name)
+    bench.cancel(name)
 
     assert process.wait(30) == 0
     (posted,) = verdicts()
@@ -468,7 +475,7 @@ def test_two_runs_of_one_commit_for_one_machine_build_it_once(bench):
     bench.coordinator.acquire("build", "interactive")
     start(bench, sha, BOARD)
     start(bench, sha, "prod")
-    eventually(lambda: len(bench.coordinator.waiting("build")) == 2, "both wait for the builder")
+    eventually(lambda: len(bench.waiting("build")) == 2, "both wait for the builder")
 
     bench.coordinator.release("build", "interactive")
     finished(bench)
@@ -503,3 +510,71 @@ def test_a_run_that_cannot_read_bench_env_ends_with_disabled_naming_the_file(ben
     assert done.returncode == 2
     disabled = (bench.boards[BOARD] / "records" / "DISABLED").read_text().splitlines()
     assert "bench.env" in disabled[1], disabled
+
+
+def test_two_hand_runs_of_one_commit_on_one_board_wait_under_distinct_names_and_cancel_alone(bench):
+    bench.coordinator.acquire("build", "interactive")
+    sha = bench.commit()
+    first = started_full(start(bench, sha))
+    second = started_full(start(bench, sha, BOARD, "--set", "other"))
+    eventually(lambda: len(bench.coordinator.waiting("build")) == 2, "both runs wait")
+
+    bench.coordinator.cancel(first)
+
+    eventually(lambda: bench.coordinator.waiting("build") == [second], "only the other waits")
+    assert first != second
+    assert without_pid(first) == without_pid(second) == name_of("hand", BOARD, sha)
+
+
+def started_full(done):
+    """The full name `bench test` printed."""
+    return done.stdout.split()[1]
+
+
+def test_a_run_whose_image_exists_marks_the_five_builder_stages_skipped_with_the_reason(bench):
+    sha = bench.commit()
+    image = bench.images / sha / MACHINE
+    image.mkdir(parents=True)
+    (image / "image.bin").write_text(sha)
+
+    start(bench, sha)
+    finished(bench)
+
+    lines = bench.log_text(BOARD).splitlines()
+    for name in ("checkout", "precondition", "build", "bundle", "host_suite"):
+        assert any(line.endswith(f"stage {name} skipped reason=image exists") for line in lines), (
+            name
+        )
+    shown = Records(bench.boards[BOARD] / "records").runs()[0]
+    assert rules.sha(shown) == sha, "the commit shows though the builder's checkout never ran"
+
+
+class TestReleaseFault:
+    """A release that fails once the verdict is posted is a bench fault of its own."""
+
+    @pytest.fixture
+    def coordinator(self, tmp_path, monkeypatch):
+        """A coordinator of this test's own, which the test stops mid-run."""
+        running = start_coordinator(tmp_path / "own-coordinator")
+        monkeypatch.setenv("LG_COORDINATOR", running.address)
+        yield running
+        running.stop()
+
+    def test_the_posted_verdict_stays_and_the_board_is_disabled_naming_labgrid(
+        self, bench, verdicts, tmp_path, monkeypatch
+    ):
+        hold = tmp_path / "hold-verdict"
+        hold.touch()
+        monkeypatch.setenv("TOY_VERDICT_HOLD", str(hold))
+        sha = bench.commit()
+        bench.fail("target_suite", sha)
+        process = bench.spawn(*ci_run_args(sha))
+        eventually(lambda: len(verdicts()) == 1, "the verdict is posted")
+
+        bench.coordinator.stop()
+        hold.unlink()
+
+        assert process.wait(60) != 0
+        assert [posted["conclusion"] for posted in verdicts()] == ["failure"]
+        disabled = (bench.boards[BOARD] / "records" / "DISABLED").read_text().splitlines()
+        assert disabled[1].startswith("labgrid:"), disabled
