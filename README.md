@@ -155,9 +155,10 @@ A one-time, by-hand step, before `[github]` can be filled in:
 
 A hook is a command run with the checkout as its working directory and `BENCH_SHA`, `BENCH_TREE`,
 `BENCH_SET`, `BENCH_MACHINE` (the board's `machine` tag), `BENCH_PRIORITY` (the run's labgrid
-priority) and `BENCH_IMAGE_DIR` in its environment, output appended to that run's `bench.log`;
-its exit status is pass or fail. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
-layer's test helpers may import only labgrid, pytest, pytest-reportlog, tenacity, the standard
+priority), `BENCH_IMAGE_DIR` and, while the run holds `build`, `BENCH_HOLDS_BUILD` in its
+environment, output appended to that run's `bench.log`; its exit status is pass or fail. The
+suites are ordinary pytest directories, run under the runner's own interpreter, so a layer's test
+helpers may import only labgrid, pytest, pytest-reportlog, tenacity, the standard
 library and whatever the layer's own `pythonpath` adds. The checkout's own `pyproject.toml`
 `addopts` never reach that run. mitmproxy is not among them, yet the `proxy` fixture and `mitmdump`
 serve the layer the same way: the fixture runs `mitmdump` from mitmproxy's own environment, and
@@ -181,7 +182,7 @@ There is no pytest mark and no credit rule of the runner's own.
 
 ## The record
 
-A run writes one folder, `records/<stamp>/`. It holds `bench.log` and one folder per suite,
+A run writes one folder, `boards/<name>/records/<stamp>/`. It holds `bench.log` and one folder per suite,
 `host_suite/` and `target_suite/`; each suite folder holds that suite's `report.jsonl` and
 `run.json`. The runner sets `BENCH_RECORD_DIR` to the suite's folder, and the plugin writes there
 directly. Run on its own, outside the runner, the plugin records nothing and prints no `bench:`

@@ -54,9 +54,9 @@ class BenchTest:
         sha,
         builder=None,
         skip_build=False,
-        kind="test",
+        kind,
         pr=None,
-        machine=None,
+        machine,
         priority,
         source=None,
     ):
@@ -74,7 +74,7 @@ class BenchTest:
             kind (str): `"test"` or `"run"`, for the run-started line only.
             pr (int | None): The PR a queue entry names, appended to the run-started line as
                 `pr=<n>` when given.
-            machine (str | None): The board's `machine` tag, passed to every hook and suite as
+            machine (str): The board's `machine` tag, passed to every hook and suite as
                 `BENCH_MACHINE`.
             priority (int): The labgrid priority the run waits at, passed as `BENCH_PRIORITY`.
             source (str | None): A directory to fetch `sha` from, as typed; None fetches from each
@@ -101,7 +101,10 @@ class BenchTest:
         self._mark(self.log, f"run started kind={self.kind} ref={self.ref}{pr} pid={os.getpid()}")
 
     def discard(self):
-        """Close the log and remove the run folder, for a run cancelled before it did anything."""
+        """Close the log and remove the run folder, for a run cancelled while it waited.
+
+        The run folder goes whatever stages had run; a built image stays in `images/`.
+        """
         self.log.close()
         shutil.rmtree(self.run_dir)
 
@@ -213,11 +216,10 @@ class BenchTest:
             BENCH_SHA: self.sha,
             BENCH_TREE: str(tree),
             BENCH_SET: self.set_name,
+            BENCH_MACHINE: self.machine,
             BENCH_PRIORITY: str(self.priority),
             BENCH_IMAGE_DIR: str(image_dir),
         }
-        if self.machine is not None:
-            env[BENCH_MACHINE] = self.machine
         if self.skip_build:
             env[BENCH_SKIP_BUILD] = "true"
         return env, config
