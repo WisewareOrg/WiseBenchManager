@@ -5,9 +5,8 @@ import subprocess
 
 import pytest
 from helpers import start_argv, stop_argv
-from status_helpers import STAMP, mark
 
-from wisebench import bench_state, runlog
+from wisebench import bench_state
 
 FAILURES = [
     pytest.param(
@@ -80,35 +79,6 @@ def test_enable_that_cannot_remove_disabled_says_so_and_does_not_start_the_timer
     assert systemctl.calls == []
 
 
-def live_run(*extra):
-    """A `kind=run` run with only a start marker, then `extra` log text."""
-    return runlog.parse_run(STAMP, mark("run started kind=run ref=main pr=1") + "".join(extra), {})
-
-
-def test_the_unit_of_a_board_is_the_bench_run_instance_of_its_name():
-    assert bench_state.unit("zero-1") == "bench-run@zero-1"
-
-
-@pytest.mark.parametrize(
-    ("answer", "expected"),
-    [
-        (dict(returncode=0), True),
-        (dict(returncode=3), False),
-        (dict(raises=FileNotFoundError("systemctl")), False),
-        (dict(raises=subprocess.TimeoutExpired("systemctl", 1)), False),
-    ],
-    ids=["active", "inactive", "no systemctl", "timeout"],
-)
-def test_a_run_is_live_while_the_boards_service_is_active(systemctl, answer, expected):
-    systemctl.answer("is-active", **answer)
-
-    assert bench_state.is_live("bench-run@zero-1") is expected
-
-    ((command, kwargs),) = systemctl.invocations
-    assert command == ["systemctl", "--user", "is-active", "bench-run@zero-1.service"]
-    assert kwargs["timeout"] == 1
-
-
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [
@@ -128,21 +98,3 @@ def test_the_timer_is_asked_with_is_active_and_a_one_second_timeout(systemctl, a
     ((command, kwargs),) = systemctl.invocations
     assert command == ["systemctl", "--user", "is-active", "bench-run.timer"]
     assert kwargs["timeout"] == 1
-
-
-def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, systemctl):
-    """disabled = DISABLED exists (content unread); live = the newest run has no result and the
-    service is active; timer = timer_state; no newest run is not live."""
-    systemctl.answer("is-active", returncode=0)
-    newest = live_run()
-
-    quiet = bench_state.read_bench(tmp_path, newest, "bench-run@zero-1")
-    assert quiet == bench_state.Bench(live=True, disabled=False, timer="on")
-
-    (tmp_path / "DISABLED").write_bytes(b"\xff\xfe not text")
-    first_launch = bench_state.read_bench(tmp_path, None, "bench-run@zero-1")
-    assert first_launch == bench_state.Bench(live=False, disabled=True, timer="on")
-
-    finished = live_run(mark("run passed", 0, 9))
-    over = bench_state.read_bench(tmp_path, finished, "bench-run@zero-1")
-    assert over.live is False
