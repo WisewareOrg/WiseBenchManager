@@ -2,14 +2,13 @@
 and the run's bench.log markers."""
 
 import contextlib
-import fcntl
 import os
 import re
 import subprocess
 from pathlib import Path
 
-
 BOARD = "zero-1"
+MACHINE = "raspberrypi0-wifi"
 
 
 def clone_root(tmp_path):
@@ -270,6 +269,15 @@ class FakeMergeQueueCheck:
     def __init__(self, repo, app_id, private_key, check):
         FakeMergeQueueCheck.constructed.append((repo, app_id, private_key, check))
 
+    @classmethod
+    def for_machine(cls, config, machine):
+        return cls(
+            config.github_repo,
+            config.github_app_id,
+            config.github_private_key,
+            f"{config.github_check} ({machine})",
+        )
+
     def merge_queue(self):
         if isinstance(FakeMergeQueueCheck.result, Exception):
             raise FakeMergeQueueCheck.result
@@ -297,12 +305,30 @@ def stub_merge_queue(monkeypatch, checkout, entries=()):
     return FakeMergeQueueCheck
 
 
-@contextlib.contextmanager
-def holding(directory):
-    """Hold the lock `main` tries to take at `directory/lock`, on a second fd."""
-    with open(directory / "lock", "w") as held:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+class FakePlace:
+    """A stand-in for `places.Place`: scripted tags and a hold that records.
+
+    Args:
+        name (str): The place's name.
+        calls (list[str]): `release_stale`, `tags`, `hold:<priority>` and `released`, in order.
+    """
+
+    def __init__(self, name=BOARD, tags=None):
+        self.name = name
+        self._tags = {"machine": MACHINE} if tags is None else tags
+        self.calls = []
+
+    def release_stale(self):
+        self.calls.append("release_stale")
+
+    def tags(self):
+        self.calls.append("tags")
+        return self._tags
+
+    @contextlib.contextmanager
+    def hold(self, priority):
+        self.calls.append(f"hold:{priority}")
         try:
             yield
         finally:
-            fcntl.flock(held, fcntl.LOCK_UN)
+            self.calls.append("released")

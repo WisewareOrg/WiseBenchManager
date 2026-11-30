@@ -32,7 +32,7 @@ def test_an_unpushed_commit_in_the_directory_is_queued_and_present_in_the_checko
     path, sha = source
     assert not has_commit(bench_clone.checkout, sha)
 
-    assert cli.main(["test", "HEAD", "-C", str(path)]) == 0
+    assert cli.main(["test", "--board", "zero-1", "HEAD", "-C", str(path)]) == 0
 
     assert capsys.readouterr().out == f"queued 1 {sha} place 1\n"
     assert [(e["ref"], e["sha"]) for e in entries(bench_clone)] == [("HEAD", sha)]
@@ -46,7 +46,7 @@ def test_a_ref_that_resolves_only_in_the_checkout_is_refused_for_a_directory(
     path, _ = source
     git(bench_clone.checkout, "tag", "only-here")
 
-    assert cli.main(["test", "only-here", "-C", str(path)]) == 2
+    assert cli.main(["test", "--board", "zero-1", "only-here", "-C", str(path)]) == 2
 
     captured = capsys.readouterr()
     assert captured.err.strip() == "BENCH ERROR: only-here does not resolve to a commit"
@@ -62,7 +62,7 @@ def test_a_relative_directory_resolves_against_the_callers_directory(
     work.mkdir()
     monkeypatch.chdir(work)
 
-    assert cli.main(["test", "HEAD", "-C", "../src"]) == 0
+    assert cli.main(["test", "--board", "zero-1", "HEAD", "-C", "../src"]) == 0
 
     assert [e["sha"] for e in entries(bench_clone)] == [sha]
     assert has_commit(bench_clone.checkout, sha)

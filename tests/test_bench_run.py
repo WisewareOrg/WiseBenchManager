@@ -8,6 +8,7 @@ from unittest.mock import ANY, create_autospec
 
 import pytest
 from helpers import (
+    FakePlace,
     git,
     head_sha,
     marker_lines,
@@ -26,7 +27,7 @@ from wisebench.config import Config
 from wisebench.queue import Queue
 
 
-def _config(run_unit="bench-run"):
+def _config():
     return Config(
         hooks={"precondition": "true", "build": "true", "bundle": "true"},
         host_suite="host_suite",
@@ -35,17 +36,19 @@ def _config(run_unit="bench-run"):
         github_app_id=1,
         github_private_key="/outside/the/tree/app.pem",
         github_check="bench",
-        run_unit=run_unit,
     )
 
 
-def _make_run(tmp_path, *, run_unit="bench-run"):
-    return bench_run.BenchRun(tmp_path, _config(run_unit=run_unit), tmp_path / "records")
+def _make_run(tmp_path, *, board="zero-1", tags=None):
+    place = FakePlace(board, tags)
+    run = bench_run.BenchRun(tmp_path, _config(), tmp_path / "records", place)
+    run.place = place
+    return run
 
 
 def _make_clone_run(bench_clone):
     """A `BenchRun` in the clone's geometry: the records directory is beside the checkout."""
-    return bench_run.BenchRun(bench_clone.checkout, _config(), bench_clone.records)
+    return bench_run.BenchRun(bench_clone.checkout, _config(), bench_clone.records, FakePlace())
 
 
 @pytest.fixture
@@ -54,7 +57,7 @@ def made(monkeypatch):
 
     The mocks take the real constructor and method signatures, so a test fails when either
     changes. A test sets `made.queue.return_value.take.return_value` (or `side_effect`) and
-    `made.check.return_value.post.side_effect`, and reads the recorded calls.
+    `made.check.for_machine.return_value.post.side_effect`, and reads the recorded calls.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): Restores the real classes at teardown.
@@ -65,6 +68,7 @@ def made(monkeypatch):
     queue_class = create_autospec(Queue)
     queue_class.return_value.take.return_value = None
     check_class = create_autospec(Check)
+    check_class.for_machine.return_value = check_class.return_value
     monkeypatch.setattr(bench_run, "Queue", queue_class)
     monkeypatch.setattr(bench_run, "Check", check_class)
     return SimpleNamespace(queue=queue_class, check=check_class)
@@ -72,7 +76,7 @@ def made(monkeypatch):
 
 def _posts(made):
     """The arguments of each `Check.post` call."""
-    return [call.args for call in made.check.return_value.post.call_args_list]
+    return [call.args for call in made.check.for_machine.return_value.post.call_args_list]
 
 
 RUN_DIR = Path("records/20261110T030715Z")
@@ -118,12 +122,6 @@ def _assert_bench_failure_path(tmp_path, systemctl, run_unit, reason_substring):
     assert systemctl.calls == [stop_argv(run_unit)]
 
 
-def test_init_raises_valueerror_when_run_unit_is_missing(tmp_path):
-    """BenchRun.__init__ raises ValueError when bench.toml has no [run] unit."""
-    with pytest.raises(ValueError, match=r"\[run\] unit"):
-        bench_run.BenchRun(tmp_path, _config(run_unit=None), tmp_path / "records")
-
-
 def test_run_exits_quietly_when_no_job_is_queued(
     made, bench_test_class, systemctl, monkeypatch, tmp_path, capsys
 ):
@@ -162,7 +160,14 @@ def test_run_tests_the_merge_entrys_sha_then_posts_success(
 
     assert systemctl.calls == []
     bench_test_class.assert_called_once_with(
-        bench_clone.checkout, "cafef00d", None, kind="run", pr=14, result_dir=bench_clone.records
+        bench_clone.checkout,
+        "cafef00d",
+        None,
+        kind="run",
+        pr=14,
+        result_dir=bench_clone.records,
+        place=ANY,
+        machine="raspberrypi0-wifi",
     )
     _run_of(bench_test_class).assert_called_once_with("env.yaml", [], post=ANY)
     assert _posts(made) == []
@@ -196,13 +201,13 @@ def test_run_on_a_bench_failure_writes_disabled_stops_the_timer_and_reraises(
     """run on a BenchFailure writes DISABLED, stops the timer, and reraises."""
     made.queue.return_value.take.return_value = _QUEUE_HEAD
     _run_of(bench_test_class).side_effect = bench_test.BenchFailure("precondition exited 9")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    run = _make_run(tmp_path, board="scratch")
 
     with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
         run.run("env.yaml")
 
     assert _posts(made) == [], "nothing is posted"
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "precondition exited 9")
+    _assert_bench_failure_path(tmp_path, systemctl, "bench-run@scratch", "precondition exited 9")
 
 
 def test_run_on_a_failed_merge_queue_read_writes_disabled_and_stops_the_timer(
@@ -210,13 +215,13 @@ def test_run_on_a_failed_merge_queue_read_writes_disabled_and_stops_the_timer(
 ):
     """run on a failed merge-queue read writes DISABLED and stops the timer."""
     made.queue.return_value.take.side_effect = RuntimeError("graphql down")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    run = _make_run(tmp_path, board="scratch")
 
     with pytest.raises(RuntimeError, match="graphql down"):
         run.run("env.yaml")
 
     assert _posts(made) == [], "nothing is posted"
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "graphql down")
+    _assert_bench_failure_path(tmp_path, systemctl, "bench-run@scratch", "graphql down")
     bench_test_class.assert_not_called()
 
 
@@ -225,14 +230,14 @@ def test_run_on_check_construction_failing_writes_disabled_and_stops_the_timer(
 ):
     """run on Check construction failing writes DISABLED and stops the timer."""
     made.queue.return_value.take.return_value = _QUEUE_HEAD
-    made.check.side_effect = OSError("private key path does not exist")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    made.check.for_machine.side_effect = OSError("private key path does not exist")
+    run = _make_run(tmp_path, board="scratch")
 
     with pytest.raises(OSError, match="private key"):
         run.run("env.yaml")
 
     assert _posts(made) == [], "nothing is posted"
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "private key")
+    _assert_bench_failure_path(tmp_path, systemctl, "bench-run@scratch", "private key")
     bench_test_class.assert_not_called()
 
 
@@ -244,13 +249,13 @@ def test_run_on_post_failing_after_a_candidate_failure_writes_disabled_and_stops
     _run_of(bench_test_class).side_effect = _run_posting(
         bench_test.CandidateFailure("target_suite failed")
     )
-    made.check.return_value.post.side_effect = RuntimeError("github is down")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    made.check.for_machine.return_value.post.side_effect = RuntimeError("github is down")
+    run = _make_run(tmp_path, board="scratch")
 
     with pytest.raises(RuntimeError, match="github is down"):
         run.run("env.yaml")
 
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "github is down")
+    _assert_bench_failure_path(tmp_path, systemctl, "bench-run@scratch", "github is down")
 
 
 def test_run_on_post_failing_after_a_pass_writes_disabled_and_stops_the_timer(
@@ -259,13 +264,13 @@ def test_run_on_post_failing_after_a_pass_writes_disabled_and_stops_the_timer(
     """run on Check.post failing after a pass writes DISABLED and stops the timer."""
     made.queue.return_value.take.return_value = _QUEUE_HEAD
     _run_of(bench_test_class).side_effect = _run_posting(None)
-    made.check.return_value.post.side_effect = RuntimeError("github is down")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    made.check.for_machine.return_value.post.side_effect = RuntimeError("github is down")
+    run = _make_run(tmp_path, board="scratch")
 
     with pytest.raises(RuntimeError, match="github is down"):
         run.run("env.yaml")
 
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "github is down")
+    _assert_bench_failure_path(tmp_path, systemctl, "bench-run@scratch", "github is down")
 
 
 def test_run_disabled_reason_is_only_the_exceptions_first_line(
@@ -276,7 +281,7 @@ def test_run_disabled_reason_is_only_the_exceptions_first_line(
     _run_of(bench_test_class).side_effect = bench_test.BenchFailure(
         "first line\nsecond line\nthird line"
     )
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    run = _make_run(tmp_path, board="scratch")
 
     with pytest.raises(bench_test.BenchFailure):
         run.run("env.yaml")
@@ -284,7 +289,7 @@ def test_run_disabled_reason_is_only_the_exceptions_first_line(
     disabled = (tmp_path / "records" / "DISABLED").read_text().splitlines()
     assert len(disabled) == 2
     assert disabled[1] == "first line"
-    assert systemctl.calls == [stop_argv("scratch-unit")]
+    assert systemctl.calls == [stop_argv("bench-run@scratch")]
 
 
 def test_run_prints_a_failing_systemctl_stop_but_still_reraises(
@@ -295,7 +300,7 @@ def test_run_prints_a_failing_systemctl_stop_but_still_reraises(
     systemctl.answer("stop", returncode=1, stderr="Unit scratch-unit.timer not found.\n")
     made.queue.return_value.take.return_value = _QUEUE_HEAD
     _run_of(bench_test_class).side_effect = bench_test.BenchFailure("precondition exited 9")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    run = _make_run(tmp_path, board="scratch")
 
     with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
         run.run("env.yaml")
@@ -325,8 +330,8 @@ def test_a_real_candidate_failure_is_posted_once_inside_the_posted_stage_before_
         "sha": sha,
     }
     seen = []
-    made.check.return_value.post.side_effect = lambda sha, conclusion, title, summary: seen.append(
-        (conclusion, title, marker_lines(tmp_path))
+    made.check.for_machine.return_value.post.side_effect = lambda sha, conclusion, title, summary: (
+        seen.append((conclusion, title, marker_lines(tmp_path)))
     )
 
     _make_run(tmp_path).run(lg_env)
@@ -365,7 +370,7 @@ def test_run_takes_from_the_queue_in_the_records_directory(
     """BenchRun reads the queue at `Queue(checkout, result_dir)`, where `bench test` writes."""
     made.queue.return_value.take.return_value = None
     _make_run(tmp_path).run("env.yaml")
-    made.queue.assert_called_once_with(tmp_path, tmp_path / "records")
+    made.queue.assert_called_once_with(tmp_path, tmp_path / "records", None)
 
 
 def test_run_of_a_hand_entry_reaches_bench_test_as_kind_test_with_the_queued_options(
@@ -398,7 +403,7 @@ def test_run_of_a_hand_entry_builds_no_check_and_posts_nothing(
     made.queue.return_value.take.return_value = dict(_HAND_ENTRY)
     _make_run(tmp_path).run("env.yaml")
 
-    made.check.assert_not_called()
+    made.check.for_machine.assert_not_called()
     assert _posts(made) == []
     assert _run_args(bench_test_class)["post"] is None
 
@@ -414,7 +419,7 @@ def test_run_of_a_hand_entry_with_a_candidate_failure_returns_without_disabling(
 
     assert not (tmp_path / "records" / "DISABLED").exists()
     assert systemctl.calls == []
-    made.check.assert_not_called()
+    made.check.for_machine.assert_not_called()
     assert _posts(made) == []
 
 
@@ -435,11 +440,11 @@ def test_run_of_a_hand_entry_with_any_other_failure_is_a_bench_fault(
     _run_of(bench_test_class).side_effect = fault
 
     with pytest.raises(type(fault)):
-        _make_run(tmp_path, run_unit="scratch-unit").run("env.yaml")
+        _make_run(tmp_path, board="scratch").run("env.yaml")
 
     disabled = (tmp_path / "records" / "DISABLED").read_text().splitlines()
     assert len(disabled) == 2
-    assert systemctl.calls == [stop_argv("scratch-unit")]
+    assert systemctl.calls == [stop_argv("bench-run@scratch")]
     assert _posts(made) == []
 
 
@@ -472,6 +477,63 @@ def test_run_routes_on_kind_so_a_merge_entry_carrying_an_id_still_takes_the_merg
     made.queue.return_value.take.return_value = {**_QUEUE_HEAD, "id": 99}
     _make_run(tmp_path).run("env.yaml")
 
-    made.check.assert_called_once()
+    made.check.for_machine.assert_called_once()
     assert _ctor_args(bench_test_class)["kind"] == "run" == _QUEUE_HEAD["kind"]
     assert _run_args(bench_test_class)["post"] is not None
+
+
+def test_run_releases_a_stale_hold_before_it_reads_the_place_and_takes(
+    made, bench_test_class, systemctl, tmp_path
+):
+    run = _make_run(tmp_path)
+    run.run("env.yaml")
+
+    assert run.place.calls == ["release_stale", "tags"]
+
+
+def test_a_ci_boards_queue_reads_the_merge_queue_for_its_machine(
+    made, bench_test_class, systemctl, tmp_path
+):
+    run = _make_run(tmp_path, tags={"machine": "raspberrypi3", "ci": "yes"})
+    run.run("env.yaml")
+
+    made.queue.assert_called_once_with(tmp_path, tmp_path / "records", "raspberrypi3")
+
+
+def test_a_board_not_tagged_ci_gives_its_queue_no_machine_to_read_the_merge_queue_for(
+    made, bench_test_class, systemctl, tmp_path
+):
+    run = _make_run(tmp_path, tags={"machine": "raspberrypi3", "ci": "no"})
+    run.run("env.yaml")
+
+    made.queue.assert_called_once_with(tmp_path, tmp_path / "records", None)
+
+
+def test_the_merge_entrys_check_is_built_for_the_boards_machine(
+    made, bench_test_class, systemctl, tmp_path
+):
+    made.queue.return_value.take.return_value = _QUEUE_HEAD
+    _make_run(tmp_path, tags={"machine": "raspberrypi3", "ci": "yes"}).run("env.yaml")
+
+    made.check.for_machine.assert_called_once_with(_config(), "raspberrypi3")
+
+
+def test_a_place_without_a_machine_tag_is_a_bench_fault(
+    made, bench_test_class, systemctl, tmp_path
+):
+    run = _make_run(tmp_path, tags={"ci": "yes"})
+
+    with pytest.raises(bench_test.BenchFailure, match="no machine tag"):
+        run.run("env.yaml")
+
+    assert (tmp_path / "records" / "DISABLED").exists()
+    assert systemctl.calls == [stop_argv("bench-run@zero-1")]
+
+
+def test_a_disabled_board_does_not_reach_labgrid(made, bench_test_class, tmp_path):
+    (tmp_path / "records").mkdir()
+    (tmp_path / "records" / "DISABLED").write_text("x\ny\n")
+    run = _make_run(tmp_path)
+    run.run("env.yaml")
+
+    assert run.place.calls == []

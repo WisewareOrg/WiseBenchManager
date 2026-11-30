@@ -12,7 +12,12 @@ query($owner: String!, $name: String!) {
       entries(first: 50) {
         nodes {
           pullRequest { number title }
-          headCommit { oid }
+          headCommit {
+            oid
+            statusCheckRollup {
+              contexts(first: 100) { nodes { __typename ... on CheckRun { name } } }
+            }
+          }
         }
       }
     }
@@ -61,6 +66,20 @@ class Check:
         with Path(private_key).expanduser().open() as f:
             self._auth = Auth.AppAuth(app_id, f.read())
 
+    @classmethod
+    def for_machine(cls, config, machine):
+        """A `Check` named for one machine type: `<[github] check> (<machine>)`.
+
+        Args:
+            config (wisebench.config.Config): The loaded configuration.
+            machine (str): The board's `machine` tag.
+
+        Raises:
+            ValueError: As `__init__`, when the `[github]` table is absent.
+        """
+        name = f"{config.github_check} ({machine})" if config.github_check else None
+        return cls(config.github_repo, config.github_app_id, config.github_private_key, name)
+
     def _github(self):
         """The `Github` authenticated as the App's installation on the repository."""
         integration = GithubIntegration(auth=self._auth)
@@ -71,7 +90,8 @@ class Check:
         """Read the repository's merge queue for `main` from GitHub's GraphQL API.
 
         Authenticates as the App's installation on the repository, then reads the first 50
-        entries.
+        entries, and leaves out an entry whose merge-group commit already carries a check run of
+        this `Check`'s name, whatever its conclusion or whether it is still in progress.
 
         Returns:
             list[dict]: `{pr, title, sha}` per entry, in GitHub's order; `sha` is the merge
@@ -96,7 +116,14 @@ class Check:
                 "sha": node["headCommit"]["oid"] if node["headCommit"] else None,
             }
             for node in nodes
+            if not self._answered(node["headCommit"])
         ]
+
+    def _answered(self, commit):
+        """Whether a merge-group commit carries a check run of this `Check`'s name."""
+        rollup = (commit or {}).get("statusCheckRollup") or {}
+        contexts = rollup.get("contexts", {}).get("nodes", [])
+        return any(context.get("name") == self._check for context in contexts)
 
     def post(self, sha, conclusion, title, summary):
         """Create one completed check run on a commit.

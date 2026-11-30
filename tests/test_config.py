@@ -40,11 +40,10 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer_and_github_from_t
     assert loaded.github_app_id == 1
     assert loaded.github_private_key == "/outside/the/tree/app.pem"
     assert loaded.github_check == "bench"
-    assert loaded.run_unit is None
 
 
-def test_config_load_reads_the_run_unit_from_the_settings_and_ignores_the_layers_tables(tmp_path):
-    """A `[github]` or `[run]` in the layer's `bench.toml` is ignored; the settings' are used."""
+def test_config_load_reads_github_from_the_settings_and_ignores_the_layers_tables(tmp_path):
+    """A `[github]` in the layer's `bench.toml` is ignored; the settings' are used."""
     (tmp_path / "bench.toml").write_text(
         """
         [hooks]
@@ -61,9 +60,6 @@ def test_config_load_reads_the_run_unit_from_the_settings_and_ignores_the_layers
         app_id = 99
         private_key = "/layer/ignored.pem"
         check = "ignored"
-
-        [run]
-        unit = "layer-unit"
         """
     )
     settings_file().parent.mkdir(parents=True, exist_ok=True)
@@ -74,13 +70,9 @@ def test_config_load_reads_the_run_unit_from_the_settings_and_ignores_the_layers
         app_id = 1
         private_key = "/outside/the/tree/app.pem"
         check = "bench"
-
-        [run]
-        unit = "bench-run"
         """
     )
     loaded = config.Config.load(tmp_path / "bench.toml", settings_file())
-    assert loaded.run_unit == "bench-run"
     assert loaded.github_repo == "acme/layer"
 
 

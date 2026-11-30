@@ -12,8 +12,8 @@ from contextlib import closing
 from datetime import datetime, timedelta
 
 import pytest
-from helpers import TIMES_OUT as stub_timeout
 from helpers import (
+    MACHINE,
     FakeMergeQueueCheck,
     repo_with_one_commit,
     stub_fetch,
@@ -21,6 +21,7 @@ from helpers import (
     stub_popen,
     write_bench_toml,
 )
+from helpers import TIMES_OUT as stub_timeout
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
 from wisebench import bench_test, queue
@@ -84,7 +85,7 @@ def hand(monkeypatch, tmp_path, github):
     """
     repo_with_one_commit(tmp_path)
     stub_fetch(monkeypatch)
-    return queue.Queue(tmp_path, tmp_path / "records")
+    return queue.Queue(tmp_path, tmp_path / "records", MACHINE)
 
 
 def _with_built_entry(github):
@@ -175,7 +176,7 @@ def test_entries_lists_hand_entries_oldest_first_then_the_merge_entries(hand, gi
 
 def test_entries_are_seen_by_another_queue_over_the_same_directory(hand, tmp_path):
     entry_id, _, _ = hand.add("HEAD", None, False, [])
-    other = queue.Queue(tmp_path, tmp_path / "records")
+    other = queue.Queue(tmp_path, tmp_path / "records", MACHINE)
     assert [entry["id"] for entry in other.entries()] == [entry_id]
 
 
@@ -216,7 +217,7 @@ def test_a_taken_entry_is_deleted_and_never_returned_again(hand, github, tmp_pat
 
     assert hand.take()["id"] == first
     assert [entry.get("id") for entry in hand.entries()] == [second, None]
-    assert queue.Queue(tmp_path, tmp_path / "records").take()["id"] == second
+    assert queue.Queue(tmp_path, tmp_path / "records", MACHINE).take()["id"] == second
     assert hand.take() == {**_BUILT, "kind": "run"}
     assert [entry["id"] for entry in hand.entries() if "id" in entry] == []
 
@@ -281,7 +282,7 @@ def test_entries_runs_no_fetch_and_no_git(monkeypatch, tmp_path, github):
     calls = []
     _stub_git(monkeypatch, calls=calls)
     github.result = [dict(_BUILT)]
-    entries = queue.Queue(tmp_path, tmp_path / "records").entries()
+    entries = queue.Queue(tmp_path, tmp_path / "records", MACHINE).entries()
     assert [entry["kind"] for entry in entries] == ["run"]
     assert calls == []
 
@@ -313,7 +314,7 @@ def test_take_brings_the_commit_of_an_entry_built_while_the_queue_is_read_into_t
 
     monkeypatch.setattr(github, "merge_queue", build_while_reading)
 
-    taken = queue.Queue(local, local / "records").take()
+    taken = queue.Queue(local, local / "records", MACHINE).take()
 
     assert taken["sha"] == built
     _git(local, "cat-file", "-e", f"{built}^{{commit}}")
@@ -330,7 +331,7 @@ def test_take_fetches_even_when_a_hand_entry_is_the_one_it_returns(hand, monkeyp
 def _repo_with_unreachable_origin(path):
     repo_with_one_commit(path)
     _git(path, "remote", "add", "origin", str(path / "no-such-remote.git"))
-    return queue.Queue(path, path / "records")
+    return queue.Queue(path, path / "records", MACHINE)
 
 
 def test_a_failed_fetch_in_take_raises_bench_failure_with_the_first_stderr_line(
@@ -348,14 +349,14 @@ def test_a_failed_fetch_in_take_raises_bench_failure_with_the_first_stderr_line(
 def test_a_timed_out_fetch_raises_bench_failure(monkeypatch, tmp_path, github):
     _stub_git(monkeypatch, hung=["git", "fetch"])
     with pytest.raises(bench_test.BenchFailure) as failure:
-        queue.Queue(tmp_path, tmp_path / "records").take()
+        queue.Queue(tmp_path, tmp_path / "records", MACHINE).take()
     assert str(failure.value).startswith("git fetch: ")
 
 
 def test_a_failed_network_call_with_no_stderr_names_its_exit_status(monkeypatch, tmp_path, github):
     stub_popen(monkeypatch, lambda command: ("", "\n", 7))
     with pytest.raises(bench_test.BenchFailure) as failure:
-        queue.Queue(tmp_path, tmp_path / "records").take()
+        queue.Queue(tmp_path, tmp_path / "records", MACHINE).take()
     assert str(failure.value) == "git fetch: exit status 7"
 
 
@@ -380,7 +381,7 @@ def test_a_timed_out_network_call_kills_git_and_every_process_it_started(
     monkeypatch.setattr(queue, "_NETWORK_TIMEOUT", 2)
     try:
         with pytest.raises(bench_test.BenchFailure, match="timed out"):
-            queue.Queue(tmp_path, tmp_path / "records").take()
+            queue.Queue(tmp_path, tmp_path / "records", MACHINE).take()
         grandchild = int(pid_file.read_text())
         for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):
             with attempt:
@@ -396,7 +397,7 @@ def test_the_fetch_is_bounded_detached_never_prompting_and_captures_stderr(
 ):
     calls, kwargs_seen, timeouts = [], [], []
     _stub_git(monkeypatch, calls=calls, kwargs_seen=kwargs_seen, timeouts=timeouts)
-    queue.Queue(tmp_path, tmp_path / "records").take()
+    queue.Queue(tmp_path, tmp_path / "records", MACHINE).take()
     assert calls == [["git", "fetch", "origin"]]
     assert timeouts == [30]
     for kwargs in kwargs_seen:
@@ -506,9 +507,11 @@ def test_take_returns_none_when_no_merge_queue_entry_has_a_sha(hand, github):
     assert hand.take() is None
 
 
-def test_the_merge_queue_is_read_through_a_check_built_from_the_settings_github_table(hand, github):
+def test_the_merge_queue_is_read_through_a_check_named_for_the_boards_machine(hand, github):
     hand.entries()
-    assert github.constructed == [("acme/layer", 7, "/outside/app.pem", "bench")]
+    assert github.constructed == [
+        ("acme/layer", 7, "/outside/app.pem", "bench (raspberrypi0-wifi)")
+    ]
 
 
 def test_take_with_a_failed_merge_queue_read_raises_and_leaves_the_hand_entry_queued(hand, github):
@@ -552,7 +555,7 @@ def test_a_checkout_without_a_bench_toml_raises_from_the_merge_queue_read(
 ):
     (tmp_path / "bench.toml").unlink()
     with pytest.raises(OSError):
-        queue.Queue(tmp_path, tmp_path / "records").entries()
+        queue.Queue(tmp_path, tmp_path / "records", MACHINE).entries()
 
 
 def test_a_bench_toml_without_a_github_table_raises_from_the_merge_queue_read(
@@ -560,4 +563,17 @@ def test_a_bench_toml_without_a_github_table_raises_from_the_merge_queue_read(
 ):
     write_bench_toml(tmp_path)
     with pytest.raises(ValueError, match=r"\[github\] repo is required"):
-        queue.Queue(tmp_path, tmp_path / "records").entries()
+        queue.Queue(tmp_path, tmp_path / "records", MACHINE).entries()
+
+
+def test_a_board_that_is_not_ci_never_reads_the_merge_queue(monkeypatch, tmp_path, github):
+    repo_with_one_commit(tmp_path)
+    stub_fetch(monkeypatch)
+    github.result = [dict(_BUILT)]
+    board = queue.Queue(tmp_path, tmp_path / "records")
+    board.add("HEAD", None, False, [])
+
+    assert [entry["kind"] for entry in board.entries()] == ["test"]
+    assert board.take()["kind"] == "test"
+    assert board.take() is None
+    assert github.constructed == []

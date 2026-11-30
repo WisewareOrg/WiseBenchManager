@@ -9,7 +9,7 @@ def settings_path():
     """The bench's own settings file, `~/.config/wisebench/bench.toml`.
 
     Returns:
-        pathlib.Path: Where `[github]` and `[run]` are read from; the file may not exist.
+        pathlib.Path: Where `[github]` is read from; the file may not exist.
     """
     return Path.home() / ".config" / "wisebench" / "bench.toml"
 
@@ -30,9 +30,6 @@ class Config:
             the checkout; None under the same condition.
         github_check (str | None): The check run's name, as the layer's ruleset lists it; None
             under the same condition.
-        run_unit (str | None): The systemd unit base name (`[run] unit`) `bench run` stops
-            on the bench's own failure; None without a `[run]` table in the settings file, which
-            `bench run` requires.
     """
 
     hooks: dict
@@ -42,13 +39,12 @@ class Config:
     github_app_id: int | None = None
     github_private_key: str | None = None
     github_check: str | None = None
-    run_unit: str | None = None
 
     @classmethod
     def load(cls, path, settings):
         """Read and parse the layer's `bench.toml` and the bench's own settings file.
 
-        `[hooks]` and `[tests]` come from the layer's file; `[github]` and `[run]` come only from
+        `[hooks]` and `[tests]` come from the layer's file; `[github]` comes only from
         the settings file, and a missing settings file leaves them None.
 
         Args:
@@ -79,5 +75,4 @@ class Config:
             github_app_id=github.get("app_id"),
             github_private_key=github.get("private_key"),
             github_check=github.get("check"),
-            run_unit=bench.get("run", {}).get("unit"),
         )

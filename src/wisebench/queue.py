@@ -17,14 +17,15 @@ _NETWORK_TIMEOUT = 30
 
 
 class Queue:
-    """Runs queued by hand, then the GitHub merge queue's entries, for one checkout.
+    """Runs queued by hand, then, for a CI board, the GitHub merge queue's entries.
 
     Hand entries live in the `queue` table of `<directory>/queue.db`; the merge queue is read
     from GitHub's GraphQL API through `Check`, built from the `[github]` table of the bench's own
-    settings file. `entries()` defines the run order and `take()` claims its first entry.
+    settings file, only by a queue given a `ci_machine`. `entries()` defines the run order and
+    `take()` claims its first entry.
     """
 
-    def __init__(self, checkout, directory):
+    def __init__(self, checkout, directory, ci_machine=None):
         """Bind one Queue to a checkout and the directory holding `queue.db`.
 
         Args:
@@ -32,9 +33,13 @@ class Queue:
                 and whose `bench.toml` holds the hooks and suites.
             directory (pathlib.Path): The records directory `queue.db` sits in; created on first
                 use.
+            ci_machine (str | None): The `machine` tag of a board tagged `ci`, which names the
+                check that answers a merge-queue entry; None for a board that does not read the
+                merge queue.
         """
         self.checkout = checkout
         self.directory = directory
+        self.ci_machine = ci_machine
 
     def _db(self):
         """Open a connection to `queue.db`, creating the directory, file and table if absent.
@@ -218,13 +223,10 @@ class Queue:
             {"kind": "test", "id": id_, "added": added, **json.loads(entry)}
             for id_, added, entry in rows
         ]
+        if self.ci_machine is None:
+            return entries
         config = Config.load(self.checkout / "bench.toml", settings_path())
-        check = Check(
-            config.github_repo,
-            config.github_app_id,
-            config.github_private_key,
-            config.github_check,
-        )
+        check = Check.for_machine(config, self.ci_machine)
         entries.extend({"kind": "run", **entry} for entry in check.merge_queue())
         return entries
 

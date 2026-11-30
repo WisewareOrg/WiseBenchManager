@@ -10,6 +10,8 @@ from pathlib import Path
 from wisebench.config import Config, settings_path
 from wisebench.plugin import (
     BENCH_CANDIDATE_OPTION,
+    BENCH_MACHINE,
+    BENCH_PRIORITY,
     BENCH_RECORD_DIR,
     BENCH_SET,
     BENCH_SHA,
@@ -18,6 +20,10 @@ from wisebench.plugin import (
     TIMESTAMP,
     write_mark,
 )
+
+
+# The labgrid priority a run reserves its board at, below an interactive caller's 0.
+RUN_PRIORITY = -1
 
 
 class BenchFailure(Exception):
@@ -45,6 +51,8 @@ class BenchTest:
         kind="test",
         pr=None,
         sha=None,
+        place=None,
+        machine=None,
     ):
         """Bind one run to a checkout, a git ref, a replay set name and whether to skip the build.
 
@@ -61,6 +69,10 @@ class BenchTest:
                 `pr=<n>` when given; set by `BenchRun`.
             sha (str | None): The commit to build, when queued by hand; `ref` is then only the
                 name the record shows. None resolves `ref` at run time.
+            place (wisebench.places.Place | None): The board's labgrid place, held for the target
+                suite; None holds nothing.
+            machine (str | None): The board's `machine` tag, passed to every hook and suite as
+                `BENCH_MACHINE`.
         """
         self.checkout = checkout
         self.result_dir = Path(result_dir)
@@ -70,12 +82,15 @@ class BenchTest:
         self.kind = kind
         self.pr = pr
         self.sha = sha
+        self.place = place
+        self.machine = machine
 
     def run(self, lg_env, pytest_args, post=None):
         """Check out the ref, run the hooks, then run both suites, logging every stage.
 
-        Every hook and suite inherits `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`
-        and `BENCH_SKIP_BUILD` when skipping the build; each suite also gets
+        Every hook and suite inherits `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_PRIORITY`,
+        `BENCH_MACHINE` when a machine is given, and `BENCH_SKIP_BUILD` when skipping the build;
+        each suite also gets
         `BENCH_RECORD_DIR` and `PYTHONUNBUFFERED` (see `_run_suite`). Runs
         `precondition`; unless skipping the build, runs `build`, `bundle` and the host suite,
         and passes the commit to the target suite as `--bench-candidate`. Every hook's and
@@ -114,7 +129,10 @@ class BenchTest:
                     BENCH_SHA: commit,
                     BENCH_TREE: str(self.checkout),
                     BENCH_SET: self.set_name,
+                    BENCH_PRIORITY: str(RUN_PRIORITY),
                 }
+                if self.machine is not None:
+                    env[BENCH_MACHINE] = self.machine
                 if self.skip_build:
                     env[BENCH_SKIP_BUILD] = "true"
 
@@ -139,7 +157,7 @@ class BenchTest:
 
                 target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
                 stage = "target_suite"
-                with self._stage(log, stage):
+                with self._holding(), self._stage(log, stage):
                     self._run_suite(stage, run_dir, config.target_suite, env, target_args, log)
             except CandidateFailure as failure:
                 if post is not None:
@@ -152,6 +170,15 @@ class BenchTest:
         finally:
             self._mark(log, f"run {outcome}")
             log.close()
+
+    @contextmanager
+    def _holding(self):
+        """Hold the board's place at `RUN_PRIORITY` for the body, when the run has a place."""
+        if self.place is None:
+            yield
+        else:
+            with self.place.hold(RUN_PRIORITY):
+                yield
 
     def _post(self, log, post, failure, run_dir):
         """Call `post(failure, run_dir)` inside the `posted` stage."""

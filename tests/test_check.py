@@ -181,6 +181,31 @@ def test_merge_queue_parses_a_recorded_response_into_entries_in_githubs_order(
     assert "entries(first: 50)" in request["query"]
 
 
+def _entry(number, sha, checks):
+    rollup = {"contexts": {"nodes": checks}} if checks is not None else None
+    return {
+        "pullRequest": {"number": number, "title": f"PR {number}"},
+        "headCommit": {"oid": sha, "statusCheckRollup": rollup},
+    }
+
+
+def test_merge_queue_skips_an_entry_that_already_carries_its_check_whatever_its_state(
+    monkeypatch, private_key_path
+):
+    other = {"__typename": "CheckRun", "name": "bench (raspberrypi3)"}
+    mine = {"__typename": "CheckRun", "name": "bench (raspberrypi0-wifi)"}
+    nodes = [
+        _entry(1, "a1", [other]),
+        _entry(2, "b2", [mine]),
+        _entry(3, "c3", [{"__typename": "StatusContext"}, other]),
+        _entry(4, "d4", None),
+    ]
+    _serve(monkeypatch, {"data": {"repository": {"mergeQueue": {"entries": {"nodes": nodes}}}}})
+
+    queue = check.Check("acme/layer", 1, private_key_path, "bench (raspberrypi0-wifi)")
+    assert [entry["pr"] for entry in queue.merge_queue()] == [1, 3, 4]
+
+
 def test_merge_queue_of_an_empty_queue_is_empty(monkeypatch, private_key_path):
     nodes = {"entries": {"nodes": []}}
     _serve(monkeypatch, {"data": {"repository": {"mergeQueue": nodes}}})

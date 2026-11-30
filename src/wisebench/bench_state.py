@@ -1,15 +1,11 @@
-"""Bench state: whether a run is executing, whether the bench is disabled, the timer's state.
+"""Bench state of one board: whether its run is executing, whether it is disabled, its timer.
 
 It also changes the timer and `DISABLED`: `stop_timer` and `enable`.
 """
 
-import os
 import subprocess
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-
-from wisebench.config import settings_path
 
 DASH = "—"
 DISABLED = "DISABLED"
@@ -30,39 +26,32 @@ class Bench:
     timer: str
 
 
-def is_live(directory, run, proc_root):
-    """Whether `run` is executing.
-
-    It is when the run has no result line and a process holds a write `flock` on the records
-    directory's `lock` file.
-
-    The lock is matched by inode only; `/proc/locks` prints the superblock's device, which need
-    not equal the file's `st_dev`. No lock is taken.
+def unit(board):
+    """The systemd instance name of a board's run: `bench-run@<board>`.
 
     Args:
-        directory (pathlib.Path): The records directory.
-        run (Run): The newest run.
-        proc_root (pathlib.Path): The `/proc` directory.
+        board (str): The board's name.
 
     Returns:
-        bool: True if the run is live.
+        str: The unit base name; its `.service` is the run and its `.timer` the schedule.
     """
-    if run.result is not None:
-        return False
+    return f"bench-run@{board}"
+
+
+def is_live(run_unit):
+    """Whether a board's run is executing: its `.service` is active.
+
+    Args:
+        run_unit (str): The unit base name, see `unit`.
+
+    Returns:
+        bool: True if `systemctl --user is-active` exits 0; False for any other exit or a failed
+        call.
+    """
     try:
-        inode = os.stat(Path(directory) / "lock").st_ino
-        locks = (Path(proc_root) / "locks").read_text().splitlines()
-    except OSError:
+        return _systemctl_run("is-active", f"{run_unit}.service").returncode == 0
+    except (OSError, subprocess.SubprocessError):
         return False
-    for entry in locks:
-        fields = entry.split()
-        try:
-            held = fields[1] == "FLOCK" and fields[3] == "WRITE"
-            if held and int(fields[5].rsplit(":", 1)[1]) == inode:
-                return True
-        except (IndexError, ValueError):
-            continue
-    return False
 
 
 def timer_state(run_unit):
@@ -75,20 +64,20 @@ def timer_state(run_unit):
         str: "on" (exit 0), "off" (exit 3), or "—" for any other exit or a failed call.
     """
     try:
-        done = _systemctl_run("is-active", run_unit)
+        done = _systemctl_run("is-active", f"{run_unit}.timer")
     except (OSError, subprocess.SubprocessError):
         return DASH
     return {0: "on", 3: "off"}.get(done.returncode, DASH)
 
 
-def _systemctl_run(verb, run_unit):
-    """The `CompletedProcess` of `systemctl --user <verb> <run_unit>.timer`, text captured.
+def _systemctl_run(verb, name):
+    """The `CompletedProcess` of `systemctl --user <verb> <name>`, text captured.
 
     Raises:
         OSError: `systemctl` could not be started.
         subprocess.SubprocessError: The call timed out after 1 s.
     """
-    argv = ["systemctl", "--user", verb, f"{run_unit}.timer"]
+    argv = ["systemctl", "--user", verb, name]
     return subprocess.run(argv, capture_output=True, text=True, timeout=1)
 
 
@@ -104,7 +93,7 @@ def _change_timer(verb, run_unit):
             code, else the exception's text. Never raises.
     """
     try:
-        done = _systemctl_run(verb, run_unit)
+        done = _systemctl_run(verb, f"{run_unit}.timer")
     except (OSError, subprocess.SubprocessError) as exc:
         return f"systemctl failed: {exc}"
     if done.returncode == 0:
@@ -142,33 +131,19 @@ def enable(directory, run_unit):
     return _change_timer("start", run_unit)
 
 
-def read_run_unit():
-    """The `[run] unit` of the bench's settings file, or None when it is absent or does not load.
-
-    Returns:
-        str | None: The unit base name.
-    """
-    try:
-        with open(settings_path(), "rb") as f:
-            return tomllib.load(f).get("run", {}).get("unit")
-    except (OSError, tomllib.TOMLDecodeError):
-        return None
-
-
-def read_bench(directory, newest, run_unit, proc_root):
+def read_bench(directory, newest, run_unit):
     """Read whether the newest run is live, whether DISABLED exists, and the timer's state.
 
     Args:
         directory (pathlib.Path): The records directory; DISABLED is checked for presence only.
         newest (Run | None): The newest run.
-        run_unit (str | None): The systemd unit base name; None gives the timer "—".
-        proc_root (pathlib.Path): The `/proc` directory.
+        run_unit (str): The unit base name, see `unit`.
 
     Returns:
         Bench: The bench's state.
     """
     return Bench(
-        live=newest is not None and is_live(directory, newest, proc_root),
+        live=newest is not None and newest.result is None and is_live(run_unit),
         disabled=(Path(directory) / DISABLED).exists(),
-        timer=DASH if run_unit is None else timer_state(run_unit),
+        timer=timer_state(run_unit),
     )
