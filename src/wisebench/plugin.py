@@ -18,7 +18,6 @@ from pathlib import Path
 
 import pytest
 
-from wisebench.clone import locate
 from wisebench.proxy import proxy as proxy
 
 _STDOUT_FD = 1
@@ -63,22 +62,15 @@ def write_mark(fd, event):
     os.write(fd, f"bench: {timestamp} {event}\n".encode())
 
 
-def _run_dir(config):
-    """The directory this run's records go in.
-
-    BENCH_RECORD_DIR when set, otherwise the clone's records directory, then this run's
-    timestamp.
-
-    Args:
-        config (pytest.Config): The session's pytest configuration.
+def _run_dir():
+    """The directory this run's records go in: BENCH_RECORD_DIR, when set.
 
     Returns:
-        pathlib.Path: The run's own record directory.
+        pathlib.Path | None: The run's own record directory; None outside the runner, where
+        nothing is recorded.
     """
     record_dir = environ.get(BENCH_RECORD_DIR)
-    if record_dir:
-        return Path(record_dir)
-    return locate()[1] / config._wisebench_timestamp
+    return Path(record_dir) if record_dir else None
 
 
 def pytest_addoption(parser):
@@ -107,14 +99,15 @@ def bench_candidate(request):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
-    """Sets this run's timestamp and points pytest-reportlog at this run's report path.
+    """Sets this run's start and points pytest-reportlog at this run's report path.
 
     Args:
         config (pytest.Config): The session's pytest configuration.
     """
-    config._wisebench_timestamp = datetime.now(UTC).strftime(TIMESTAMP)
     config._wisebench_start = datetime.now(UTC)
-    config.option.report_log = str(_run_dir(config) / "report.jsonl")
+    run_dir = _run_dir()
+    if run_dir is not None:
+        config.option.report_log = str(run_dir / "report.jsonl")
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -128,7 +121,9 @@ def pytest_sessionfinish(session, exitstatus):
     terminalreporter = config.pluginmanager.get_plugin("terminalreporter")
     if terminalreporter is not None and terminalreporter.stats.get("error"):
         session.exitstatus = SETUP_ERROR_EXIT_STATUS
-    run_dir = _run_dir(config)
+    run_dir = _run_dir()
+    if run_dir is None:
+        return
     run_dir.mkdir(parents=True, exist_ok=True)
     data = {
         "version": version("wisebench"),

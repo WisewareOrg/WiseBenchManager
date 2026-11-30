@@ -9,6 +9,9 @@ import subprocess
 from pathlib import Path
 
 
+BOARD = "zero-1"
+
+
 def clone_root(tmp_path):
     """The fake WiseBenchManager clone the `bench_clone` fixture makes under `tmp_path`."""
     return tmp_path / "bench"
