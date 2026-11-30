@@ -120,18 +120,21 @@ def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args,
         run.begin()
         os.dup2(run.log.fileno(), 1)
         os.dup2(run.log.fileno(), 2)
-        check = post = None
+        post = None
         if check_id is not None:
-            config = Config.load(clone.builder_dir() / "bench.toml", settings_path())
-            check = Check.for_machine(config, machine)
+
+            def check():
+                """The check run's `Check`, made when its verdict is posted."""
+                config = Config.load(clone.builder_dir() / "bench.toml", settings_path())
+                return Check.for_machine(config, machine)
 
             def post(failure, run_dir):
                 """Complete the check with the verdict: PASS, or the failure's first line."""
                 summary = f"{records.name}/{run_dir.name}"
                 if failure is None:
-                    check.complete(check_id, "success", "PASS", summary)
+                    check().complete(check_id, "success", "PASS", summary)
                 else:
-                    check.complete(check_id, "failure", str(failure).splitlines()[0], summary)
+                    check().complete(check_id, "failure", str(failure).splitlines()[0], summary)
 
         try:
             if not skip_build and not image_dir.is_dir():
@@ -141,8 +144,8 @@ def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args,
                 run.board_stages(str(clone.env_path(board)), image_dir, pytest_args, post)
         except Cancelled:
             run.discard()
-            if check is not None:
-                check.complete(check_id, "cancelled", "cancelled", os.environ["LG_USERNAME"])
+            if check_id is not None:
+                check().complete(check_id, "cancelled", "cancelled", os.environ["LG_USERNAME"])
         except CandidateFailure:
             pass
     except Exception as exc:
