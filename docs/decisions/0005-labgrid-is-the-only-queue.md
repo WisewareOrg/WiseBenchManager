@@ -81,6 +81,8 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 
 ## Consequences
 
+- **Tests run a real `labgrid-coordinator`;** nothing labgrid-shaped is faked. The device end is a
+  stand-in whose answers a test scripts, and labgrid's own scheduling is labgrid's to test.
 - **A coordinator restart drops every hold and reservation.** A waiting hand job is lost; a running
   job's place is released under it. CI picks its entries up again from GitHub's merge queue.
 - **A reboot drops waiting hand jobs,** which is accepted.
