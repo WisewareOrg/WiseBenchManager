@@ -8,66 +8,77 @@ decisions are in [`docs/decisions/`](docs/decisions/README.md).
 ## Commands
 
 ```sh
-bench run                      # on a timer: take one entry -- the oldest run queued by hand, else the
-                               # first built merge-queue entry -- build it, run the suites (the
-                               # layer's own fixture installs it on the board); a merge-queue
-                               # entry's pass or fail is reported to GitHub, a run queued by hand
-                               # posts nothing; if the bench itself broke, post nothing and stop
-                               # the timer
-bench test <ref> [-C <dir>] [--set <name>] [--skip-build] [-- <pytest args>]
-                               # by hand, for investigations: queue a run of <ref> and return; the
-                               # next `bench run` takes it; --set names a replay set for tests that
-                               # use one; --skip-build tests the board as it already is, with no
-                               # build and no install
-bench unqueue <id>             # remove a run queued by hand that `bench run` has not taken yet
-bench status --watch           # the run in progress, what waits to run, and every run on disk
+bench run                      # on a timer: the CI tick. Read the merge queue once and, for each CI
+                               # board, start a job for every built entry that does not yet carry
+                               # that board type's check, after posting the check in progress
+bench test --board <name> [-C <dir>] [--set <name>] [--skip-build] <ref> [-- <pytest args>]
+                               # by hand, for investigations: start a job of <ref> on that board
+                               # and return; --set names a replay set for tests that use one;
+                               # --skip-build tests the board as it already is, with no build and
+                               # no install
+bench status --watch           # one board's run, what waits for it, and every run on disk
 ```
 
 `bench` acts on the clone of this repository it is installed from, from whatever directory it is
-started in: one queue, one history, one lock. `bench test` runs nothing. It resolves the ref to a
-commit in the bench's checkout (`checkout/` in the clone), queues the run in the clone's
-`records/queue.db`, and prints `queued <id> <sha> place <n>`: the id for `bench unqueue`, the commit
-the run will build, and its place among the runs queued by hand. A ref that does not resolve to a
-commit exits 2 and queues nothing. `bench run` takes the oldest run queued by hand before the first
-merge-queue entry GitHub has built, one entry per start; to run one now, start `bench run` by hand.
-A run queued by hand posts nothing, and its record reads `kind=test ref=<as typed>`. Once taken, an
-entry cannot be removed (ADR 0005 rev 1).
+started in: one state folder, a record history per board. `bench test` resolves the ref to a
+commit in the board's checkout (`boards/<name>/checkout/`), starts the job as a plain detached
+background process, and prints `started <name> <sha>`: the job's labgrid name, which is what
+labgrid lists and what a cancel names, and the commit it will build. It exits 2 and starts nothing
+for a ref that does not resolve to a commit, for a board whose `env.yaml` is out or that is
+`DISABLED`, for a settings file with no `[run] unit`, or when labgrid cannot be reached. A job
+started by hand posts nothing, and its record reads `kind=test`.
 
-`bench test` does not fetch `origin`: it resolves the ref in the bench's checkout, which refreshes
-`origin/*` on every idle tick. For a branch pushed since, run `git fetch origin <branch>` in
-`checkout/` first. With `-C <dir>` the ref resolves in `<dir>` (`~` is expanded, a relative path is
-taken against the caller's directory) and the commit is fetched from it into `checkout/` as objects
-only, no ref and no `FETCH_HEAD`; an unpushed commit is queueable. Nothing checks that `<dir>` is
-the same project. In the watch, `:run -C <dir> <ref>` previews the commit in `<dir>` and fetches on
+A job waits in labgrid's lines, which are the queue: first the builder, the place `build`, then its
+board. A job started by hand waits at priority -1 and a CI job at -2, behind a person or an agent at
+a prompt, whose priority is labgrid's default 0. What waits is labgrid's reservation list
+(`labgrid-client reservations`), and cancelling a job is cancelling its reservation; the waiting
+process sees that and ends without running more. A reboot or a coordinator restart drops the jobs
+that were waiting; CI starts its entries again on the next tick. Jobs already waiting for a
+`DISABLED` board end without running.
+
+`bench test` does not fetch `origin`: it resolves the ref in the board's checkout. Each tree, the
+builder's and the board's, runs `git fetch origin` itself, only if it lacks the commit. With `-C
+<dir>` the ref resolves in `<dir>` (`~` is expanded, a relative path is taken against the caller's
+directory) and the commit is fetched from it into `builder/` and the board's checkout as objects
+only, no ref and no `FETCH_HEAD`; an unpushed commit can be run. Nothing checks that `<dir>` is the
+same project. In the watch, `:run -C <dir> <ref>` previews the commit in `<dir>` and fetches on
 `Enter`.
 
-A queued run builds the commit resolved when it was queued -- unless `--skip-build`, which skips the
-build, `bundle` and the host suite entirely -- and refuses a dirty tree when it starts. A built run's
-target suite gets that commit as the `bench_candidate` fixture's value; a layer's own fixture installs
-it on the board, and the first target-suite test asserts the booted board's `/etc/buildinfo` names that
-commit. A `--skip-build` run's target suite gets `bench_candidate` `None` instead, and runs against the
-board as it already is; its record carries an explicit `skip_build` field, and such a run is never
-evidence for a review or an investigation, both of which need a build. A merge-queue run never skips
-the build (ADR 0005 rev 1). Arguments after `--` reach pytest unchanged; the record lists the tests
-that ran, whatever a layer's own tests recorded against them, and the exact command line.
+A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
+job whose image is kept, at `images/<commit>/<machine>/`, does not build it again. A built job's
+target suite gets that commit as the `bench_candidate` fixture's value; a layer's own fixture
+installs it on the board, and the first target-suite test asserts the booted board's `/etc/buildinfo`
+names that commit. A `--skip-build` job skips the build, `bundle` and the host suite, and its
+target suite gets `bench_candidate` `None` instead and runs against the board as it already is; its
+record carries an explicit `skip_build` field, and such a run is never evidence for a review or an
+investigation, both of which need a build. A CI job never skips the build. Arguments after `--`
+reach pytest unchanged; the record lists the tests that ran, whatever a layer's own tests recorded
+against them, and the exact command line.
 
 ## The job
 
-1. `precondition` hook — the bench is in a known state; the layer's own command, run first.
-2. `build` and `bundle` hooks — the layer's own commands, run in the checkout of the ref under test.
-3. `host_suite` — pytest on the pipeline host against the built artefacts, before anything is installed.
-4. `target_suite` — pytest against the board, with labgrid's own env file and the built commit as the
-   `bench_candidate` fixture's value. A layer's own session fixture reads it and installs that commit on
-   the board, through the layer's own update procedure, before any test in the suite runs.
-5. Verdict — for a merge-queue entry, one GitHub check run via `Check.post`, naming the verdict and
-   the report path; for a run queued by hand, the record alone.
+A job is one process that holds the builder, then its board. Both phases write one record, in the
+board's `records/`.
 
-`--skip-build` skips steps 2 and 3 entirely; step 4 then gets `bench_candidate` `None`.
+1. Unless its image is kept or it is `--skip-build`, it waits for the builder. Holding it, in
+   `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks, which write the
+   image to `BENCH_IMAGE_DIR`, and the `host_suite`: pytest on the pipeline host against the built
+   artefacts, before anything is installed. It then releases the builder.
+2. It waits for its board. Holding it, in `boards/<name>/checkout/` it runs the `precondition` hook
+   again, then the `target_suite`: pytest against the board, with the board's own `env.yaml`, the
+   built commit as the `bench_candidate` fixture's value and the image in `BENCH_IMAGE_DIR`. A layer's
+   own session fixture reads the fixture and installs that commit on the board, through the layer's
+   own update procedure, before any test in the suite runs. It then releases the board.
+3. Verdict. For a CI job, it completes the check run the tick started, with the verdict and the
+   record's path, `boards/<name>/records/<stamp>`; for a job started by hand, the record alone.
 
-A failing hook or test is the candidate's failure and, for a merge-queue entry, is posted. An error
-in a fixture or the precondition is the bench's failure: a `DISABLED` marker is written, the timer
-is stopped, nothing is posted. pytest's own setup/call distinction is what tells the two apart: a
-fixture erroring during setup or teardown is never read as the candidate's test failing.
+A job holds a place for at most six hours at a time; the time it waits in a line is not counted.
+One that overruns is ended as a bench fault.
+
+A failing hook or test is the candidate's failure and, for a CI job, is posted. An error in a
+fixture or the precondition is the bench's failure: the board's `DISABLED` marker is written, the
+timer is stopped, nothing is posted. pytest's own setup/call distinction is what tells the two
+apart: a fixture erroring during setup or teardown is never read as the candidate's test failing.
 
 ## What a layer provides
 
@@ -98,25 +109,30 @@ private_key = "/path/outside/the/tree/app.pem"
 check       = "bench"
 
 [run]
-unit        = "bench-run"  # bench run stops bench-run.timer on the bench's own failure
+unit        = "bench-run"  # a job stops bench-run.timer on the bench's own failure
 ```
 
 `[github]` names the GitHub App `bench run` posts a verdict through: `repo` the layer's
 own repository, `app_id` the App's id, `private_key` a filesystem path to the App's PEM-encoded
-private key outside any tree (`~` is expanded), `check` the check run's name, exactly as the layer's
-ruleset lists it as a required check. `Queue` builds a `Check` from the table whenever it reads the
-merge queue -- `bench run` on every tick and `bench status --watch` -- so a settings file without
-the table fails those reads, a run queued by hand included; `bench test` and `bench unqueue` never
-read it. `Check` raises if any of the four is missing.
+private key outside any tree (`~` is expanded), `check` the check run's base name. Each board type
+posts its own check run, `<check> (<machine>)`, with `machine` the `machine=` tag of the board's
+labgrid place; the layer's ruleset lists every one as a required check, so a merge needs each type to
+pass. `bench run` builds a `Check` from the table on every tick, so a settings file without it fails
+the tick; `bench test` never reads it. `Check` raises if any of the four is missing.
 
-For a merge-queue entry, `bench run` calls:
+For a merge-queue entry and a board type, the tick calls:
 
 ```python
-Check(repo, app_id, private_key, check).post(sha, conclusion, title, summary)
+check = Check(repo, app_id, private_key, check, machine)
+check.posted(sha)     # the type's check run is on the commit, in progress or completed
+check_id = check.start(sha)
+check.complete(check_id, conclusion, title, summary)
 ```
 
-creating one completed check run on `sha` with `conclusion` `"success"` or `"failure"`, `title`
-the one-line verdict and `summary` the report directory path.
+`posted` is what stops the next tick starting the entry again for that type. `start` creates the
+check run in progress and its id goes to the job, which calls `complete` with `conclusion`
+`"success"` or `"failure"`, `title` the one-line verdict and `summary` the record's path,
+`boards/<name>/records/<stamp>`.
 
 ### Setting the GitHub App up
 
@@ -130,14 +146,18 @@ A one-time, by-hand step, before `[github]` can be filled in:
    outside any tree, e.g. `~/.config/wisebench/app.pem`, mode 600.
 5. Install the App on the organization: Only select repositories, the layer's repository.
 6. In the layer's repository: Settings → Rules → Rulesets → the main ruleset → Require status
-   checks to pass → add the check's name. After the first check run has been posted, edit that
+   checks to pass → add each board type's check name, `<check> (<machine>)`. After the first check run has been posted, edit that
    entry and set its source to the App, so only the App can satisfy it.
 7. Write `[github]` `repo`, `app_id`, `private_key` and `check` into
    `~/.config/wisebench/bench.toml`.
 
-A hook is a command run with the checkout as its working directory and `BENCH_SHA`, `BENCH_TREE` and
-`BENCH_SET` in its environment, output appended to that run's `bench.log`; its exit status is pass
-or fail. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
+A hook is a command run with the tree it runs in, `builder/` or the board's checkout, as its working
+directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_IMAGE_DIR` (`images/<commit>/<machine>/`),
+`BENCH_MACHINE` (the board's `machine=` tag) and `BENCH_PRIORITY` (the job's labgrid priority, -1 or
+-2) in its environment, output appended to that job's `bench.log`; its exit status is pass or fail.
+The builder phase's steps also get `BENCH_HOLDS_BUILD=1`: the job already holds `build`, so a layer's
+build script that reserves it itself takes nothing. The target suite's own builds do not get it, and
+wait in the builder's line at the job's priority like any other build. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
 layer's test helpers may import only labgrid, pytest, pytest-reportlog, tenacity, the standard
 library and whatever the layer's own `pythonpath` adds. The checkout's own `pyproject.toml`
 `addopts` never reach that run. mitmproxy is not among them, yet the `proxy` fixture and `mitmdump`
@@ -162,7 +182,7 @@ There is no pytest mark and no credit rule of the runner's own.
 
 ## The record
 
-A run writes one folder, `records/<stamp>/`. It holds `bench.log` and one folder per suite,
+A job writes one folder, `boards/<name>/records/<stamp>/`. It holds `bench.log` and one folder per suite,
 `host_suite/` and `target_suite/`; each suite folder holds that suite's `report.jsonl` and
 `run.json`. The runner sets `BENCH_RECORD_DIR` to the suite's folder, and the plugin writes there
 directly. Run on its own, outside the runner, the plugin writes the clone's `records/<UTC start
@@ -173,10 +193,12 @@ the suites run with `--capture=tee-sys` and `PYTHONUNBUFFERED=1`, so a line is i
 printed. The runner's own lines start `bench: <ISO time> ` and sit on their own line:
 
 - `run started kind=<test|run> ref=<ref>`, with ` pr=<n>` (the PR its queue entry names) for a
-  merge-queue run;
+  CI job, then ` name=<name>`, the job's labgrid name, `hand-<board>-<sha7>` or `ci-<board>-<sha7>`;
 - `stage <name> started`, then `passed`, `failed` or `error`, for `checkout`, `precondition`,
   `build`, `bundle`, `host_suite`, `target_suite` and, when the result is posted, `posted`;
-  `stage <name> skipped` for `build`, `bundle` and `host_suite` of a `--skip-build` run;
+  `stage <name> skipped` for `build`, `bundle` and `host_suite` of a `--skip-build` job or one whose
+  image was kept; the board's phase writes `checkout` and `precondition` again, under the same
+  names;
 - inside a suite, `test queued <nodeid>` once per test it will run, once collection ends;
   `setup <fixture> started` when a fixture that takes `bench_candidate` is set up, named as the
   layer named it; and `test started <nodeid>` when a test's body begins. `<nodeid>` is pytest's
@@ -197,7 +219,7 @@ line, the start and end times, and the exit status. The plugin reads whichever o
 field name: `test_commit` from `BENCH_SHA`, `set` from `BENCH_SET`, `skip_build` from
 `BENCH_SKIP_BUILD` -- present only for a `--skip-build` run, so its presence is itself the mark of
 one. `BENCH_TREE` (the checkout path) is set for every hook and suite but stays a hook-only variable;
-it never reaches `run.json`. `bench test` itself never opens one. `bench run` adds
+it never reaches `run.json`. `bench test` itself never opens one. A CI job adds
 the verdict for a merge-queue entry.
 A per-item credit map is not built. The `proxy` fixture attaches the recording's sha256 through
 `record_property` under the key `recording_sha256`, and writes mitmdump's combined stdout and
@@ -214,16 +236,61 @@ uv sync --project WiseBenchManager --frozen
 ln -s "$PWD/WiseBenchManager/.venv/bin/bench" ~/.local/bin/bench
 uv sync --project WiseBenchManager/tools/mitmproxy --frozen
 ln -s "$PWD/WiseBenchManager/tools/mitmproxy/.venv/bin/mitmdump" ~/.local/bin/mitmdump
-git clone <the layer repository> WiseBenchManager/checkout
+git clone <the layer repository> WiseBenchManager/builder
 ```
 
 The clone is the bench: `bench` finds it from where the package is installed, so the package must be
 the editable install `uv sync` makes in the clone; a wheel or `uv tool install` puts it outside the
-clone. The link puts `bench` on `PATH` without activating the venv. `checkout/` is the bench's
-checkout, the one it builds and tests, ignored by git; it is not a working tree to edit in. `bench
-run` reads `~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself
-before anything else, so a run started by hand has the timer's environment, its values over the
-caller's; the file is `KEY=value` lines, blank lines and `#` comments.
+clone. The link puts `bench` on `PATH` without activating the venv. `builder/` is the builder's
+clone of the layer, where every build runs, and `images/<commit>/<machine>/` holds the finished
+images, kept; both, and `boards/`, are ignored by git, and none is a working tree to edit in. A job
+reads `~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself before
+anything else, so a job started by hand has the timer's environment, its values over the caller's;
+the file is `KEY=value` lines, blank lines and `#` comments.
+
+### More than one board
+
+labgrid is the queue (ADR 0005 rev 2). `labgrid-coordinator` and `labgrid-exporter` run as systemd
+user units with `Restart=always`, from `contrib/labgrid-coordinator.service` and
+`contrib/labgrid-exporter.service`; edit their `ExecStart` as `bench-run.service`'s, and put each
+board's address in the exporter's config. The bench finds the coordinator at `LG_COORDINATOR`,
+default `127.0.0.1:20408`, as labgrid's own client does. A restart of the coordinator drops every
+hold and reservation.
+
+Everything about a board is in labgrid and in its folder:
+
+| Fact | Where, and how it is edited |
+|---|---|
+| Name | the labgrid place, and its folder `boards/<name>/`; `labgrid-client -p <name> create` |
+| Machine | the place's `machine=` tag; `labgrid-client -p <name> set-tags machine=<machine>` |
+| CI board of its type | the place's `ci=yes` tag; one board per machine |
+| Address | the exporter's config |
+| Access | `boards/<name>/env.yaml`, there or not; `cp` to grant it and `rm` to revoke it |
+| The builder | the place `build`, with no hardware; `labgrid-client -p build create` |
+
+A board's folder holds `env.yaml` (labgrid's env file, naming the place), `checkout/` (the board's
+clone of the layer, for its tests) and `records/` (its runs and `DISABLED`).
+
+```sh
+labgrid-client -p build create
+labgrid-client -p prod create
+labgrid-client -p prod set-tags machine=raspberrypi0-wifi ci=yes
+git clone <the layer repository> WiseBenchManager/boards/prod/checkout
+cp prod-env.yaml WiseBenchManager/boards/prod/env.yaml
+```
+
+**Access.** `boards/<name>/env.yaml` existing is what opens a board: with no file there is nothing to
+point at, `bench test --board <name>` exits 2, the tick skips the board and the watch view does not
+show it. No command of `bench` writes or removes the file. The gate is cooperative: plain `ssh` from
+another machine stays outside it. A `DISABLED` file never decides access; it marks a bench fault,
+and `:enable` in the watch removes it.
+
+**The one-time move** from a bench with one board: stop `bench-run.timer`, wait for a run in
+progress, then in the clone `mkdir -p boards/<name>` and `mv checkout builder`, `cp -r builder
+boards/<name>/checkout`, `mv records boards/<name>/records`, remove `queue.db` and `lock` from
+it, and take `LG_ENV` and `LG_BENCH_ADDRESS` out of `bench.env`: the board's env file is now its
+`env.yaml`, and its address is in the exporter's config. Then create the labgrid places above and
+start the units.
 
 `uv sync --frozen` installs exactly the versions in `uv.lock`. The package's version is derived from
 the checked-out tag by hatch-vcs when uv builds it; `run.json` carries that version.
@@ -238,20 +305,19 @@ output carries no `is_replay`, holds HTTP flows only and is written at shutdown,
 ours inside mitmproxy is what ADR 0002 rev 1 rejects; so `flows.py` runs mitmproxy's own
 `FlowReader` and prints one JSON line per flow.
 
-Three facts from labgrid 26.0 are the contract between this runner and the layer's env file:
+Three facts from labgrid 26.0 are the contract between this runner and a board's env file:
 
-- The file's path comes from `--lg-env <path>` or the `LG_ENV` variable
-  (`labgrid/pytestplugin/hooks.py`); no `-p` flag of ours is needed alongside it.
-- `!template` substitutes only `LG_`-prefixed environment variables (`labgrid/config.py`), so the
-  board's address is named `LG_BENCH_ADDRESS`:
+- The file's path comes from `--lg-env <path>`, which the job passes with the board's own
+  `boards/<name>/env.yaml` (`labgrid/pytestplugin/hooks.py`).
+- The file names the board's place, which the job holds, and the job's labgrid name is its user, so the
+  target suite uses the board as the run that holds it:
 
   ```yaml
   targets:
     main:
       resources:
-        NetworkService:
-          address: !template $LG_BENCH_ADDRESS
-          username: root
+        RemotePlace:
+          name: prod
       drivers:
         SSHDriver: {}
   ```
@@ -259,27 +325,31 @@ Three facts from labgrid 26.0 are the contract between this runner and the layer
 - The `target` fixture requires a target named `main` in that file
   (`labgrid/pytestplugin/fixtures.py`); a config without one raises `UserError`.
 
-That env file, and everything else naming this board, lives in the layer, not here.
+The board's address is in the exporter's config, not here. Nothing else naming this board lives in
+this repository.
 
 The runner is cloned on the pipeline host and run from its clone at a tag; the record names the
-tag. `bench run` is started by a systemd user timer and holds a `fcntl.flock` on a `lock` file
-beside the records for the whole of a run; it backs off with exit 0 if the lock is already held. It
-asks `Queue.take()` for one entry: the oldest run queued by hand, else the first merge-queue entry
-GitHub has built, read from the first 50 entries of GitHub's GraphQL merge queue as the bench's
-GitHub App (`Check.merge_queue`), whose verdict it posts as a GitHub check run (`Check.post`). A
-waiting run queued by hand starts only when that read of the merge queue succeeds: a `git fetch`
-fault or a failed read of GitHub's API writes `DISABLED` as on any tick, before the hand entry
-runs (ADR 0005 rev 1).
+tag. `bench run` is started by one systemd user timer and returns once it has started its jobs
+(ADR 0003 rev 3). It reads the first 50 entries of GitHub's GraphQL merge queue as the bench's
+GitHub App (`Check.merge_queue`) once, and for each CI board, in name order, and each entry GitHub
+has built, in GitHub's order, it skips the entry if that type's check is on the commit
+(`Check.posted`), else posts the check in progress (`Check.start`) and starts a job. A CI board
+with no `env.yaml`, or with `DISABLED`, is skipped, which is no error. A tick that itself fails exits
+2, writes no `DISABLED` and stops no timer; the next tick tries again.
 
 `bench status --watch` is the view of all of it, run from any directory. It is a Textual app
-(ADR 0006 rev 1) with three tabs: Run shows a run's stages and the selected stage's log, headed by
-bitbake's task progress while a build runs; Queue lists what waits (the running run, the runs queued
-by hand, then every merge-queue entry); History lists every run on disk. It follows the newest run,
-and shows a run from History or with `[` and `]` in the same layout.
+(ADR 0006 rev 1) over one board at a time, shown in an outlined box at the left of the bottom bar,
+with three tabs: Run shows a run's stages and the selected stage's log, headed by bitbake's task
+progress while a build runs; Queue lists what waits for the board, from labgrid's reservation list
+(the running run, then the waiting jobs); History lists every run of the board on disk. It follows
+the board's run, which is the one whose name holds the board's place, else the newest, and shows a
+run from History or with `[` and `]` in the same layout. It opens on the first board in name order
+and shows only the boards whose `env.yaml` is in.
 
 | Key | Does |
 |---|---|
-| `1` `2` `3` | Run on the newest run, Queue, History |
+| `1` `2` `3` | Run on the board's run, Queue, History |
+| `b` `B` | show the next or previous board |
 | `j` `k` `h` `l` `g` `G` `^d` `^u` | press Down, Up, Left, Right, Home, End, PgDn, PgUp; `G` in a log also follows it as it grows |
 | `Tab` `Shift-Tab` | move focus between the tab line, the list and the log; on the tab line Left and Right change tab |
 | `Enter` | on a stage, go into its log; on a test or a suite's own output, open or close it; in History, show that run |
@@ -292,45 +362,53 @@ and shows a run from History or with `[` and `]` in the same layout.
 | `q` `^c` | quit |
 
 Anything that changes the bench is a typed command. `:run [-C <dir>] <ref>` shows Queue, previews
-the ref as you type, and `Enter` queues it. `:remove` in Queue removes the run queued by hand that
-was selected when the command line opened. `:disable` stops the run timer; a run in progress
-finishes. `:enable` asks first, and `y` then `Enter` removes `DISABLED` and starts the timer; any
-other answer leaves the bench as it is. `:q` quits. Without a terminal the view prints a
+the ref as you type, and `Enter` starts a job on the shown board, as `bench test` does. `:remove` in
+Queue cancels the reservation of the job that was selected when the command line opened.
+`:disable` stops the CI timer, `bench-run.timer`, which the bottom bar's `timer on` or `timer off`
+reports; a job in progress finishes. `:enable` asks `Enable <name>?` first, and `y` then `Enter`
+removes the shown board's `DISABLED` and starts the timer; any other answer leaves the bench as it
+is. `:q` quits. Without a terminal the view prints a
 `BENCH ERROR` line and exits 2.
 
-On a timer, off the screen's thread, it reads `records/*/bench.log`, each suite's `report.jsonl`,
-`records/DISABLED`, the holder of the `lock` file from `/proc/locks`, and the run timer's state from
-`systemctl --user`; the settings file's `[run] unit` is read when it starts. While Queue shows, it
-reads the queue on a slower timer, and again after a change. It takes no lock and runs no git itself. It
-reads and changes the queue only through `Queue`, the same entry point as `bench test` and
-`bench unqueue`; beside that, only `:enable` writes a file (it removes `DISABLED`), and only
-`:disable` and `:enable` change the timer. Control characters in anything read are shown as text,
+On a timer, off the screen's thread, it reads the shown board's `records/*/bench.log`, each suite's
+`report.jsonl`, `records/DISABLED`, the holder of the board's place from labgrid, and the CI
+timer's state from `systemctl --user`; the settings file's `[run] unit` is read when it starts.
+While Queue shows, it reads the board's reservations on a slower timer, and again after a change.
+It takes no lock and runs no git itself. It reaches labgrid only through `labgrid_adapter.py`,
+the same entry point as `bench test`; beside that, only `:enable` writes a file (it removes
+`DISABLED`), and only `:disable` and `:enable` change the timer. Control characters in anything read are shown as text,
 and mouse reporting stays off.
 
 No maintained viewer reads the runner's markers or joins them to pytest-reportlog's outcomes, so the
 view's rules and words are the runner's own, on Textual's widgets and keys. Bitbake shows its task
 progress only on the terminal that ran the build, so the view reads bitbake's `NOTE:` lines from the
-log; and it asks the kernel's `/proc/locks` who holds the lock rather than `lslocks`, which resolves
-holders by path through `/proc/<pid>/fd`.
+log; and it asks labgrid who holds a board's place, which is the board's lock, so one run is live
+per board whatever the records say.
 
 ### Installing `bench run`
 
-In this clone, edit `contrib/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`)
-and `TimeoutStartSec` (comfortably longer than one build-and-test cycle -- `RuntimeMaxSec` has no
-effect on a `Type=oneshot` service; `TimeoutStartSec` is what bounds one); rename both
-`contrib/bench-run.service` and `contrib/bench-run.timer` to `<unit>.service`/`<unit>.timer` if the
-settings file's `[run] unit` is not `bench-run`. Create `~/.config/wisebench/bench.toml` with
-`[github]` and `[run]` (see "What a layer provides"). Write `LG_ENV` and `LG_BENCH_ADDRESS` into
-`~/.config/wisebench/bench.env`, which `bench run` reads itself. Link and start both units straight
-from this checkout: `systemctl --user enable --now <this clone>/contrib/<unit>.service <this
-clone>/contrib/<unit>.timer`.
+In this clone, edit `contrib/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`);
+rename both `contrib/bench-run.service` and `contrib/bench-run.timer` to `<unit>.service` and
+`<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
+`~/.config/wisebench/bench.toml` with `[github]` and `[run]` (see "What a layer provides"). Write
+`~/.config/wisebench/bench.env` with whatever the layer's own steps read, which every job reads
+itself. Link and start the units straight from this checkout: `systemctl --user enable
+--now <this clone>/contrib/<unit>.service <this clone>/contrib/<unit>.timer`.
 
-A run that hits its own failure, or that `TimeoutStartSec` kills with `SIGTERM`, writes
-`DISABLED` beside the records and stops that timer. Clearing it is not something `bench run` does
+The unit is a tick. It starts each job as a plain detached process and exits, and `KillMode=process`
+is deliberate, so a job outlives the tick: the journal's "remains running after unit stopped" line is
+expected. `TimeoutStartSec` bounds one tick, not a job. `systemctl --user stop <unit>.service` stops
+only a tick; jobs already started are not touched. To stop jobs, cancel the job's reservation
+(`:remove` in the watch) or `systemctl --user kill -s TERM --kill-whom=all <unit>.service`, which
+makes each release its places. The user manager must outlive the login session, so
+`loginctl enable-linger` is a prerequisite. A job that holds the builder or its board for more than
+six hours is ended as a bench fault: `DISABLED`, timer stopped, nothing posted.
+
+A job that hits its own failure writes its board's `DISABLED` beside that board's records and
+stops the timer, which stops CI for every board. Clearing it is not something `bench run` does
 itself: read `DISABLED`, then `:enable` in `bench status --watch`, or by hand remove it and run
-`systemctl --user start <unit>.timer`. The run that faulted is not queued again; queue it again
-after clearing `DISABLED`. If the reason is a database error, remove `records/queue.db` as well;
-the runs queued by hand in it are lost.
+`systemctl --user start <unit>.timer`. The job that faulted is not started again; start it again
+after clearing `DISABLED`. Jobs already waiting for a `DISABLED` board end without running.
 
 Replay recordings are made by hand, the only time a proxy reaches a real upstream:
 
