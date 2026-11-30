@@ -339,7 +339,8 @@ with no `env.yaml`, or with `DISABLED`, is skipped, which is no error. A tick th
 `bench status --watch` is the view of all of it, run from any directory. It is a Textual app
 (ADR 0006 rev 1) over one board at a time, shown in an outlined box at the left of the bottom bar,
 with three tabs: Run shows a run's stages and the selected stage's log, headed by bitbake's task
-progress while a build runs; Queue lists what waits for the board, from labgrid's reservation list
+progress while a build runs; Queue lists the board's jobs that wait, for the builder or for the
+board, from labgrid's reservation list
 (the running run, then the waiting jobs); History lists every run of the board on disk. It follows
 the board's run, which is the one whose name holds the board's place, else the newest, and shows a
 run from History or with `[` and `]` in the same layout. It opens on the first board in name order

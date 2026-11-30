@@ -66,14 +66,21 @@ class BenchIO:
         return Seen(runs, bench, stopped, now, self.directory.name)
 
     def jobs(self):
-        """The jobs waiting for the board, from labgrid's reservation list.
+        """The jobs of the board that wait, in the builder's line or in its own.
 
         Returns:
-            list[dict]: Per job, in the order labgrid serves them: `kind` ("test" or "run"),
-            `token`, `name`, `sha` (its sha7) and `added` (when it was reserved, ISO 8601).
+            list[dict]: Per job, the board's line first and then the builder's, each in the order
+            labgrid serves them: `kind` ("test" or "run"), `token`, `name`, `sha` (its sha7) and
+            `added` (when it was reserved, ISO 8601).
         """
+        own = labgrid_adapter.waiting(self.board)
+        builder = []
+        for each in labgrid_adapter.waiting("build"):
+            kind, sha = bench_run.parse_name(each.user)
+            if bench_run.job_name(kind, self.board, sha) == each.user:
+                builder.append(each)
         rows = []
-        for each in labgrid_adapter.waiting(self.board):
+        for each in [*own, *builder]:
             kind, sha = bench_run.parse_name(each.user)
             added = datetime.fromtimestamp(each.created, UTC).isoformat()
             rows.append(

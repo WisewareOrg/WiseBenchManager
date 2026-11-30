@@ -92,8 +92,8 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
   restart, frees them.
 - **A cancelled job leaves its record with no result line,** and a CI job cancelled this way leaves
   its check in progress until GitHub ends it.
-- **The Queue tab lists labgrid's reservations,** which carry a job's name and creation time and no
-  ref or pull request title.
+- **The Queue tab lists labgrid's reservations of the builder and of the board whose name is the
+  board's,** which carry a job's name and creation time and no ref or pull request title.
 - **A job's labgrid name is not unique:** two hand jobs of one commit on one board share it.
 - **A tick that fails starts nothing and writes no `DISABLED`:** it belongs to no board, and the next
   tick tries again.
