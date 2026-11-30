@@ -30,9 +30,10 @@ mitmproxy for replay, pytest for the suites and the record, systemd for the trig
 and PyGithub for GitHub). A bespoke piece is written only with a sentence saying why no maintained
 tool fits, and that sentence has to hold up under review.
 
-**Every check is a test that has been watched failing.** A fixture or runner step is proven on a
-fake board (scripted answers) with a test that fails when the check is removed, and once on the
-real board. A check that cannot fail has measured nothing.
+**Every check is a test that has been watched failing.** A fixture or runner step is proven off the
+hardware, against a stand-in whose answers the test scripts, with a test that fails when the check
+is removed, and once on the real board. The stand-in is never labgrid: tests run a real
+`labgrid-coordinator`. A check that cannot fail has measured nothing.
 
 **Provenance is structural where the runner controls it, checked where it does not.** The runner
 names the commit it builds to the layer through `bench_candidate`, the only channel it uses, so a
@@ -101,9 +102,9 @@ everything below.
    well-supported tool, does it carry the sentence saying why no maintained tool fits, and does that
    sentence hold up under review? (§ ["How a change is built and
    tested"](#how-a-change-is-built-and-tested))
-5. **Every check watched failing.** Has a new fixture or runner step been proven on a fake board,
-   with a test that fails when the check is removed, and once on the real board? (§ ["How a change
-   is built and tested"](#how-a-change-is-built-and-tested))
+5. **Every check watched failing.** Has a new fixture or runner step been proven against a scripted
+   stand-in, never a faked labgrid, with a test that fails when the check is removed, and once on
+   the real board? (§ ["How a change is built and tested"](#how-a-change-is-built-and-tested))
 6. **No new provenance bypass.** Does the change add another way to skip the build, beyond the one
    named exception? (§ ["How a change is built and tested"](#how-a-change-is-built-and-tested))
 7. **Two outcomes only.** Does the change keep outcomes to exactly two — the candidate's failure
