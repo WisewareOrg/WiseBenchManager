@@ -130,8 +130,8 @@ class Place:
 
         Returns:
             list[tuple[str, float | None]]: The `LG_USERNAME` and the reservation's creation time;
-            None for a holder that reserved nothing. The holder is first, and the waiters follow in
-            the order they are served.
+            None for the holder, whose reservation, if any, is acquired and no longer in the line.
+            The holder is first, and the waiters follow in the order they are served.
 
         Raises:
             BenchFailure: labgrid is unreachable.

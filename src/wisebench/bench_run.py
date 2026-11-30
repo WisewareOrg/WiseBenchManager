@@ -21,7 +21,7 @@ from wisebench.labgrid_adapter import Cancelled, Place
 PRIORITY = {"test": -1, "run": -2}
 NAME = {"test": "hand", "run": "ci"}
 KIND = {name: kind for kind, name in NAME.items()}
-_RUN_NAME = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})-\d+")
+_RUN_NAME = re.compile(rf"({'|'.join(NAME.values())})-.+-([0-9a-f]{{7}})-\d+")
 
 
 def run_name(kind, board, sha, pid):

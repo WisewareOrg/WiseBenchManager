@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import NamedTuple
 
 from wisebench.bench_state import DASH, Bench
-from wisebench.runlog import Section
+from wisebench.runlog import Run, Section
 
 _RUN_PROMPT = re.compile(r":run\s+(.*)")
 
@@ -23,7 +23,7 @@ class Seen(NamedTuple):
         stopped (str): The `DISABLED` file's text; blank while the bench is not disabled.
         now (datetime | None): When it was read, while a run is live; nothing else shows the time.
         directory_name (str): The records directory's name.
-        live_run (Run | None): The live run that holds the board, when several are live.
+        live_run (Run | None): The live run to follow, when one was chosen.
     """
 
     runs: list
@@ -31,7 +31,7 @@ class Seen(NamedTuple):
     stopped: str
     now: datetime | None
     directory_name: str
-    live_run: object = None
+    live_run: Run | None = None
 
     @property
     def newest(self):
@@ -97,12 +97,12 @@ def queue(seen, entries):
         rows.append(Waiting("running", run.kind == "test", label, running_sha, None, opened))
     for entry in entries:
         commit = entry["sha"] or ""
-        if entry["holds"] and run:
+        if entry["holds"] and run and entry["name"] == run.name:
             continue
         if entry["kind"] == "test":
             added = datetime.fromisoformat(entry["added"]) if entry["added"] else None
             rows.append(Waiting(f"hand {entry['name']}", True, entry["ref"], commit, added))
-        elif not commit or commit != running_sha:
+        else:
             pr, title = entry["pr"], entry["name"]
             if pr is not None:
                 title = f"PR #{pr} {entry['title']}"

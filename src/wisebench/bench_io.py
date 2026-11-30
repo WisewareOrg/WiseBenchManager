@@ -98,6 +98,7 @@ class BenchIO:
 
         Raises:
             wisebench.errors.BenchFailure: labgrid could not be asked.
+            ValueError: The settings file has no `[github]` table.
         """
         config = Config.load(self.checkout / "bench.toml", settings_path())
         machine = Place(self.board).tags()["machine"]
