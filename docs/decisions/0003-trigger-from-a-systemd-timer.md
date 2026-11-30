@@ -1,11 +1,15 @@
-# 0003 — Start `bench run` from a systemd user timer under `flock`, not a CI runner
+# 0003 — Start `bench run` from one systemd user timer, not a CI runner
 
 **Status:** accepted
 **Decided:** 2026-10-11 (the runner survey that founded this repository; built in WisewareOrg/WiseBenchManager#6 `bench run`)
-**Rev:** 2
+**Rev:** 3
 
 ## Revisions
 
+- **rev 3** — 2026-11-30 — the timer starts one tick for the whole bench, which only reads the merge
+  queue and starts jobs, and there is no `flock`: exclusion is labgrid's (ADR 0005 rev 2; #92 more
+  than one board); the choice of a systemd timer over a CI runner is unchanged, and the unit keeps
+  its name, the settings' `[run] unit`.
 - **rev 2** — 2026-11-16 — a tick takes a run queued by hand before the merge queue's entries, read
   from GitHub's GraphQL API, and the lock is the tick's alone; the timer is turned off with
   `systemctl --user stop`, never `disable` (ADR 0005 rev 1; #60 Queue behaviour; #24 `:enable` and
@@ -18,9 +22,9 @@
 ## Context
 
 The merge queue's head is gated by a run on the one physical board, from the build host beside it.
-Something has to notice that the queue has an entry, start a run for it, keep a second run off the
-board while one is going, and get the verdict back to GitHub. A run queued by hand for an
-investigation (ADR 0005 rev 1) goes through the same trigger and the same exclusion.
+Something has to notice that the queue has an entry, start a job for it, and get the verdict back to
+GitHub. A job started by hand for an investigation (ADR 0005 rev 2) goes through the same
+exclusion, labgrid's.
 
 GitHub has a mechanism built for exactly this, and it is the obvious answer: a self-hosted Actions
 runner listening for `merge_group`. It would select the entry, serialise jobs and report status
@@ -29,26 +33,28 @@ host. What the choice is held to:
 
 - Organisation policy forbids a long-lived registered CI runner on the build host.
 - A maintained tool before code of our own, for the trigger and the mutual exclusion both.
-- A hand run and a queued run never share the board.
+- A hand job and a CI job never share a board.
 
 ## Decision
 
-**A systemd user timer starts `bench run`; an `fcntl.flock` keeps the board to one run.**
+**A systemd user timer starts `bench run`, the CI tick, under the unit the settings' `[run] unit`
+names.**
 
-- Each tick takes the first entry of the queue of ADR 0005 rev 1: the oldest run queued by hand, else
-  the first merge-queue entry GitHub has built, read from GitHub's GraphQL API. With none, it exits.
-- `bench run` holds one lock file in the clone's `records/` for the whole of a run, whatever directory
-  it starts in, so a run started by hand and the timer's run exclude each other. A tick that finds it
-  held backs off.
-- Reading the merge queue is one call inside the one `Queue` class, so a different merge queue is a
-  different read there.
+- Each tick reads the merge queue once and, for each CI board and each entry that lacks that board
+  type's check, posts the check in progress and starts a job (ADR 0005 rev 2). With none, it exits.
+- The tick holds no lock and builds nothing: a job waits in labgrid's lines, which are the exclusion,
+  so two ticks, or a tick and a hand job, never share a board.
+- The tick never writes `DISABLED` and never stops the timer; a job's own bench fault disables its
+  board alone.
+- Reading the merge queue is one call inside `Check`, so a different merge queue is a different read
+  there.
 
 ## Alternatives considered
 
 - **A self-hosted GitHub Actions runner on `merge_group`.** GitHub's own mechanism: entry selection,
   job serialisation and status reporting all for free, and no queue-reading code of ours. Rejected:
   it is a long-lived registered runner on the build host, which organisation policy forbids, and the
-  timer and the lock already give the trigger and the exclusion with tools the host runs anyway.
+  timer and labgrid's reservations already give the trigger and the exclusion with tools the host runs anyway.
 
 - **`stop`, not `disable`.** The timer is installed as a link to the checkout's unit file, so
   `disable` deletes that link and `start` by name then fails with "Unit does not exist". Rejected:
@@ -60,16 +66,15 @@ host. What the choice is held to:
 
 ## Consequences
 
-- **A queue entry, merge-queue or queued by hand, waits for the next tick** before a run picks it
-  up, and for the current job too if the lock is held.
+- **A merge-queue entry waits for the next tick** before a job is started for it, and then for its
+  place in labgrid's lines.
 - **Queue-entry selection is our code**, a GraphQL read kept behind one class, where an
   Actions runner would have done it for free.
-- **The bench stops itself.** The timer is the unit the bench's own failure stops, so a broken
-  bench does not keep failing on every tick; restarting it is `:enable` in `bench status --watch`.
-- **One history for the board.** Every run, whatever directory started it, is a folder in the clone's
-  `records/`.
-- **A hand stop does not persist.** A user-manager restart or a reboot re-arms the timer. After a
-  fault the re-armed timer starts nothing, because every tick refuses on `DISABLED`.
+- **A broken board does not stop the others.** A job's bench fault writes `DISABLED` beside that
+  board's records, and the tick skips a board that has one; restarting is `:enable` in
+  `bench status --watch`. The timer keeps running for the rest.
+- **One history per board.** Every job's run is a folder in `boards/<name>/records/`.
+- **A hand stop does not persist.** A user-manager restart or a reboot re-arms the timer.
 
 **Premise that would reopen this:** the organisation's CI policy changing what may run on the build
 host, which makes the Actions runner the pre-analysed alternative.

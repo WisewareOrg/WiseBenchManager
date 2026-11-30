@@ -26,7 +26,7 @@ holds them, in the template there; an ADR with no rejected alternative is not an
 shell line is glue only. Python is read here; shell is not.
 
 **Well-supported tools before code of ours.** Every piece names what covers it (labgrid for ssh,
-mitmproxy for replay, pytest for the suites and the record, systemd and `flock` for scheduling, `gh`
+mitmproxy for replay, pytest for the suites and the record, systemd and labgrid's reservations for scheduling, `gh`
 and PyGithub for GitHub). A bespoke piece is written only with a sentence saying why no maintained
 tool fits, and that sentence has to hold up under review.
 

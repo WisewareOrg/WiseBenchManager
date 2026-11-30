@@ -41,9 +41,9 @@ on whose it was.
 |---|---|---|---|
 | [0001](0001-implement-the-runner-on-pytest.md) | 1 | 2026-10-11 | Implement the runner on pytest, with labgrid's pytest plugin for the board and pytest-reportlog for the record |
 | [0002](0002-replay-with-mitmproxy.md) | 1 | 2026-10-15 | Replay recorded traffic with mitmproxy's own server replay, a miss failing the test |
-| [0003](0003-trigger-from-a-systemd-timer.md) | 2 | 2026-10-11 | Start `bench run` from a systemd user timer under `flock`, not a CI runner |
+| [0003](0003-trigger-from-a-systemd-timer.md) | 3 | 2026-10-11 | Start `bench run` from one systemd user timer, not a CI runner |
 | [0004](0004-the-layer-installs-the-candidate.md) | 1 | 2026-10-13 | Install the candidate from the layer's own fixture; the runner owns no device procedure |
-| [0005](0005-queue-runs-by-hand-in-sqlite.md) | 1 | 2026-11-16 | Queue runs by hand in an SQLite table beside the records; each tick takes one before the merge queue's head |
+| [0005](0005-queue-in-labgrids-reservations.md) | 2 | 2026-11-30 | Queue in labgrid's reservations: a job is a plain process waiting in labgrid's lines |
 | [0006](0006-build-the-watch-view-on-textuals-own-widgets.md) | 1 | 2026-11-25 | Build the watch view on Textual's own widgets, keys and reactive model; the code here holds the bench's rules, words, layout and colours |
 
 ## Revisions
