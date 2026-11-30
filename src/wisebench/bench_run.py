@@ -17,7 +17,7 @@ from wisebench.config import Config, load_bench_env, settings_path
 from wisebench.errors import BenchFailure, CandidateFailure
 from wisebench.labgrid_adapter import Cancelled, Place
 
-# The labgrid priority of a run, by kind; labgrid's default 0 is an interactive caller's.
+# ADR 0005 decides these values.
 PRIORITY = {"test": -1, "run": -2}
 NAME = {"test": "hand", "run": "ci"}
 KIND = {name: kind for kind, name in NAME.items()}

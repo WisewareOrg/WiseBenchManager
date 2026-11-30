@@ -312,9 +312,10 @@ A board's `env.yaml` is the access the bench has to it: `bench test` refuses a b
 absent, and the tick skips it. The bench never writes the file. `bench` holds a board's place only
 for the target suite, so an interactive user of the board waits in the same line.
 
-To move a bench from the single-board layout to this one, move `checkout/` to `builder/` and copy it
-to `boards/<name>/checkout/`, and move `records/` to `boards/<name>/records/`. The old
-`records/queue.db` and `lock` are not read and may be removed.
+A bench built before #92 more than one board has one `checkout/` and one `records/` in the clone.
+Move `checkout/` to `builder/` and copy it to `boards/<name>/checkout/`, and move `records/` to
+`boards/<name>/records/`. That layout's `records/queue.db` and `lock` are not read and may be
+removed.
 
 ### The CI tick
 
