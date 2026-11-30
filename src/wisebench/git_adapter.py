@@ -107,7 +107,7 @@ def fetch(tree, sha, source=None, log=None):
 
 
 def preview(ref, source=None):
-    """Describe what a hand job of `ref` would run, touching no tree and fetching nothing.
+    """Describe what a hand run of `ref` would run, touching no tree and fetching nothing.
 
     Args:
         ref (str): The git ref, as typed.

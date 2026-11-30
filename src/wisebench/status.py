@@ -1,6 +1,6 @@
 """Status: `bench status --watch`, Textual's own widgets over a board's records, state and queue.
 
-It shows one board at a time and `b` / `B` switch boards. Writes start jobs, cancel
+It shows one board at a time and `b` / `B` switch boards. Writes start runs, cancel
 reservations and change `bench_state`; nothing here takes a lock.
 """
 
@@ -417,7 +417,7 @@ class Watch(App):
             if name is not None:
                 self.write(self.io.remove, name)
             else:
-                self.say("only a job waiting for the board can be removed, from the Queue tab")
+                self.say("only a run waiting for the board can be removed, from the Queue tab")
         elif typed := rules.typed_run(text):
             self.write(self.io.start, *typed)
         elif text.startswith("/"):

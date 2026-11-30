@@ -1,5 +1,5 @@
 [Unit]
-Description=bench run: read the merge queue and start a job for each CI board's unanswered entry
+Description=bench run: read the merge queue and start a run for each CI board's unanswered entry
 
 [Service]
 Type=oneshot

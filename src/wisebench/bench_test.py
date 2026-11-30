@@ -76,7 +76,7 @@ class BenchTest:
                 `pr=<n>` when given.
             machine (str | None): The board's `machine` tag, passed to every hook and suite as
                 `BENCH_MACHINE`.
-            priority (int): The labgrid priority the job waits at, passed as `BENCH_PRIORITY`.
+            priority (int): The labgrid priority the run waits at, passed as `BENCH_PRIORITY`.
             source (str | None): A directory to fetch `sha` from, as typed; None fetches from each
                 tree's own `origin`.
         """

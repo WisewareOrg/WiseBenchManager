@@ -49,11 +49,11 @@ class Waiting(NamedTuple):
     """One row of the queue.
 
     Args:
-        key (str): `running`, `hand <job>` or `merge <job>`, the job's labgrid name.
-        by_hand (bool): It is a hand job.
+        key (str): `running`, `hand <name>` or `merge <name>`, the run's labgrid name.
+        by_hand (bool): It is a hand run.
         label (str): What it runs.
         sha (str): Its commit; blank until it has one.
-        added (datetime | None): When it was queued; None for a job in labgrid's line.
+        added (datetime | None): When it was queued; None for a run in labgrid's line.
         stage (str): The running run's open stage.
     """
 
@@ -66,7 +66,7 @@ class Waiting(NamedTuple):
 
 
 def queue(seen, entries):
-    """The queue: the running run, then the jobs in the board's line.
+    """The queue: the running run, then the runs in the board's line.
 
     The running run takes its title from the merge entry with its PR, and the merge entry for the
     commit it checked out is left out.
@@ -104,7 +104,7 @@ def queue(seen, entries):
 
 
 def job_of(key):
-    """The labgrid name of the job a queue row's key names.
+    """The labgrid name of the run a queue row's key names.
 
     Args:
         key (str | None): A `Waiting.key`, or None.

@@ -1,6 +1,6 @@
-"""A job: one commit tested on one board, waiting in labgrid's lines for the builder then the board.
+"""A run: one commit tested on one board, waiting in labgrid's lines for the builder then the board.
 
-`start_job` starts a job as a detached process of its own; `run_job` is what that process does.
+`start_job` starts a run as a detached process of its own; `run_job` is what that process does.
 """
 
 import os
@@ -15,13 +15,13 @@ from wisebench.check import Check
 from wisebench.config import Config, settings_path
 from wisebench.labgrid_adapter import Cancelled, Place
 
-# The labgrid priority of a job, by kind; labgrid's default 0 is an interactive caller's.
+# The labgrid priority of a run, by kind; labgrid's default 0 is an interactive caller's.
 PRIORITY = {"test": -1, "run": -2}
 NAME = {"test": "hand", "run": "ci"}
 
 
 def job_name(kind, board, sha):
-    """The job's labgrid name: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
+    """The run's labgrid name: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
     return f"{NAME[kind]}-{board}-{sha[:7]}"
 
 
@@ -32,16 +32,16 @@ def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_arg
         board (str): The board's name.
         sha (str): The commit to test.
         ref (str): The name the record shows.
-        kind (str): `"test"` for a hand job, `"run"` for a CI job.
+        kind (str): `"test"` for a hand run, `"run"` for a CI run.
         set_name (str | None): The replay set name.
-        skip_build (bool): Whether the job skips the build.
+        skip_build (bool): Whether the run skips the build.
         source (str | None): A directory to fetch `sha` from.
         pytest_args (list[str]): Arguments for the target suite.
         pr (int | None): The merge-queue entry's PR.
-        check_id (int | None): The check run the job completes with its verdict.
+        check_id (int | None): The check run the run completes with its verdict.
 
     Returns:
-        str: The job's labgrid name.
+        str: The run's labgrid name.
 
     Raises:
         OSError: The process could not be started.
@@ -71,23 +71,23 @@ def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_arg
 
 
 def start_hand_job(board, ref, source, *, set_name=None, skip_build=False, pytest_args=()):
-    """Resolve `ref`, refuse a board that cannot run, and start a hand job for it.
+    """Resolve `ref`, refuse a board that cannot run, and start a hand run for it.
 
     Args:
         board (str): The board's name.
         ref (str): The ref to test.
         source (str | None): A directory to resolve and fetch `ref` in.
         set_name (str | None): The replay set name.
-        skip_build (bool): Whether the job skips the build.
+        skip_build (bool): Whether the run skips the build.
         pytest_args (Sequence[str]): Arguments for the target suite.
 
     Returns:
-        tuple[str, str]: The job's labgrid name and the commit.
+        tuple[str, str]: The run's labgrid name and the commit.
 
     Raises:
         BenchFailure: The board does not exist, has no `env.yaml`, is disabled, or `ref` does not
             resolve to a commit.
-        OSError: The job's process could not be started.
+        OSError: The run's process could not be started.
     """
     try:
         _, records = clone.locate(board)
@@ -120,8 +120,8 @@ def start_hand_job(board, ref, source, *, set_name=None, skip_build=False, pytes
 def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
     """Wait for the builder and build, then wait for the board and test; write the record.
 
-    Runs under the job's labgrid name as `LG_USERNAME`. A job whose image exists, or that skips
-    the build, never waits for the builder. A job whose reservation is cancelled from outside ends
+    Runs under the run's labgrid name as `LG_USERNAME`. A run whose image exists, or that skips
+    the build, never waits for the builder. A run whose reservation is cancelled from outside ends
     with its run folder removed and nothing else written. A bench fault in any step writes the
     board's `DISABLED`, then is raised.
 
@@ -129,7 +129,7 @@ def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args,
         board (str): The board's name.
         sha (str): The commit to test.
         ref (str): The name the record shows.
-        kind (str): `"test"` or `"run"`; a `"run"` job completes check `check_id`.
+        kind (str): `"test"` or `"run"`; a `"run"` run completes check `check_id`.
         set_name (str | None): The replay set name.
         skip_build (bool): Whether to skip the build.
         source (str | None): A directory to fetch `sha` from.

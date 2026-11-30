@@ -128,7 +128,7 @@ class Run:
         result (str | None): "passed", "failed" or "error"; None without a `run <result>` line.
         ended (datetime | None): The result marker's time.
         stages (tuple[Stage, ...]): The full stage sequence for the kind.
-        pid (int | None): The job's process, from the `run started` marker's `pid=` token.
+        pid (int | None): The run's process, from the `run started` marker's `pid=` token.
     """
 
     record: str

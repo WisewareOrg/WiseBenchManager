@@ -31,7 +31,7 @@ class Bench:
 
 
 def is_live(run):
-    """Whether `run` is executing: it has no result and the job process it names is alive.
+    """Whether `run` is executing: it has no result and the run process it names is alive.
 
     Args:
         run (Run): The run.

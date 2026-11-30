@@ -7,7 +7,7 @@
 ## Revisions
 
 - **rev 3** — 2026-11-30 — the timer starts one tick for the whole bench, which only reads the merge
-  queue and starts jobs, and there is no `flock`: exclusion is labgrid's (ADR 0005 rev 2; #92 more
+  queue and starts runs, and there is no `flock`: exclusion is labgrid's (ADR 0005 rev 2; #92 more
   than one board); the choice of a systemd timer over a CI runner is unchanged, and the unit keeps
   its name, the settings' `[run] unit`.
 - **rev 2** — 2026-11-16 — a tick takes a run queued by hand before the merge queue's entries, read
@@ -22,8 +22,8 @@
 ## Context
 
 The merge queue's head is gated by a run on the one physical board, from the build host beside it.
-Something has to notice that the queue has an entry, start a job for it, and get the verdict back to
-GitHub. A job started by hand for an investigation (ADR 0005 rev 2) goes through the same
+Something has to notice that the queue has an entry, start a run for it, and get the verdict back to
+GitHub. A run started by hand for an investigation (ADR 0005 rev 2) goes through the same
 exclusion, labgrid's.
 
 GitHub has a mechanism built for exactly this, and it is the obvious answer: a self-hosted Actions
@@ -33,7 +33,7 @@ host. What the choice is held to:
 
 - Organisation policy forbids a long-lived registered CI runner on the build host.
 - A maintained tool before code of our own, for the trigger and the mutual exclusion both.
-- A hand job and a CI job never share a board.
+- A hand run and a CI run never share a board.
 
 ## Decision
 
@@ -41,10 +41,10 @@ host. What the choice is held to:
 names.**
 
 - Each tick reads the merge queue once and, for each CI board and each entry that lacks that board
-  type's check, posts the check in progress and starts a job (ADR 0005 rev 2). With none, it exits.
-- The tick holds no lock and builds nothing: a job waits in labgrid's lines, which are the exclusion,
-  so two ticks, or a tick and a hand job, never share a board.
-- The tick never writes `DISABLED` and never stops the timer; a job's own bench fault disables its
+  type's check, posts the check in progress and starts a run (ADR 0005 rev 2). With none, it exits.
+- The tick holds no lock and builds nothing: a run waits in labgrid's lines, which are the exclusion,
+  so two ticks, or a tick and a hand run, never share a board.
+- The tick never writes `DISABLED` and never stops the timer; a run's own bench fault disables its
   board alone.
 - Reading the merge queue is one call inside `Check`, so a different merge queue is a different read
   there.
@@ -66,14 +66,14 @@ names.**
 
 ## Consequences
 
-- **A merge-queue entry waits for the next tick** before a job is started for it, and then for its
+- **A merge-queue entry waits for the next tick** before a run is started for it, and then for its
   place in labgrid's lines.
 - **Queue-entry selection is our code**, a GraphQL read kept behind one class, where an
   Actions runner would have done it for free.
-- **A broken board does not stop the others.** A job's bench fault writes `DISABLED` beside that
+- **A broken board does not stop the others.** A run's bench fault writes `DISABLED` beside that
   board's records, and the tick skips a board that has one; restarting is `:enable` in
   `bench status --watch`. The timer keeps running for the rest.
-- **One history per board.** Every job's run is a folder in `boards/<name>/records/`.
+- **One history per board.** Every run is a folder in `boards/<name>/records/`.
 - **A hand stop does not persist.** A user-manager restart or a reboot re-arms the timer.
 
 **Premise that would reopen this:** the organisation's CI policy changing what may run on the build

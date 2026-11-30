@@ -1,7 +1,7 @@
 """`bench` command line.
 
 Argument parsing for `bench test`/`bench run`/`bench status` and their exit mapping. `test` starts a
-hand job for a board, `run` without `--board` is the CI tick, and `run --board` is the job of one
+hand run for a board, `run` without `--board` is the CI tick, and `run --board` is the run of one
 commit, which both start.
 """
 
@@ -20,7 +20,7 @@ from wisebench.labgrid_adapter import Place
 
 
 def _raise_on_sigterm(signum, frame):
-    """Turn `SIGTERM` into a bench failure, so the job releases what it holds.
+    """Turn `SIGTERM` into a bench failure, so the run releases what it holds.
 
     Args:
         signum (int): Unused.
@@ -56,10 +56,10 @@ def _load_bench_env():
 
 
 def _test(args, pytest_args):
-    """Start a hand job; refuse, with a BENCH ERROR line and exit 2, one that cannot run.
+    """Start a hand run; refuse, with a BENCH ERROR line and exit 2, one that cannot run.
 
     Returns:
-        int: 0 once the job is started.
+        int: 0 once the run is started.
     """
     try:
         name, sha = bench_run.start_hand_job(
@@ -78,10 +78,10 @@ def _test(args, pytest_args):
 
 
 def _tick():
-    """Run the CI tick: read the merge queue once, then post checks and start jobs.
+    """Run the CI tick: read the merge queue once, then post checks and start runs.
 
     For each CI board and each entry that does not carry the board's type's check, the check is
-    posted in progress and a job is started.
+    posted in progress and a run is started.
 
     Returns:
         int: 0, or 2 with the reason on standard error; a failed tick writes nothing else.
@@ -128,10 +128,10 @@ def _tick():
 
 
 def _job(args, pytest_args):
-    """Run one job, as the process `bench_run.start_job` started.
+    """Run one run, as the process `bench_run.start_job` started.
 
     Returns:
-        int: 0 when the job ended, passed, failed or cancelled; 2 on the bench's own failure.
+        int: 0 when the run ended, passed, failed or cancelled; 2 on the bench's own failure.
     """
     previous_handler = signal.signal(signal.SIGTERM, _raise_on_sigterm)
     try:

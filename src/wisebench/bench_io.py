@@ -1,6 +1,6 @@
 """Everything the watch view reads and changes of one board: its records, state and line.
 
-Writes start jobs, cancel reservations and change `bench_state`; nothing here takes a lock.
+Writes start runs, cancel reservations and change `bench_state`; nothing here takes a lock.
 """
 
 import re
@@ -16,15 +16,15 @@ _JOB = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})")
 
 
 def _entry(name, holds):
-    """One job in a board's line, as `rules.queue` reads an entry.
+    """One run in a board's line, as `rules.queue` reads an entry.
 
     Args:
-        name (str): The job's labgrid name.
+        name (str): The run's labgrid name.
         holds (bool): It holds the board.
 
     Returns:
-        dict: A hand entry for a `hand-` job or a name that is not a job's, a merge entry for a
-        `ci-` job.
+        dict: A hand entry for a `hand-` run or a name that is not a run's, a merge entry for a
+        `ci-` run.
     """
     found = _JOB.fullmatch(name)
     kind, sha = found.groups() if found else ("hand", "")
@@ -69,7 +69,7 @@ class BenchIO:
         self.unit = bench_state.read_run_unit()
 
     def entries(self):
-        """List the jobs in the board's line: the one that holds it, then those that wait.
+        """List the runs in the board's line: the one that holds it, then those that wait.
 
         Returns:
             list[dict]: Entries as `rules.queue` reads them.
@@ -110,14 +110,14 @@ class BenchIO:
         return git_adapter.preview(ref, source)
 
     def start(self, source, ref):
-        """Start a hand job, as `bench test` does.
+        """Start a hand run, as `bench test` does.
 
         Args:
             source (str | None): The directory to resolve `ref` in.
             ref (str): The ref.
 
         Returns:
-            str: The job started, or why it was not.
+            str: The run started, or why it was not.
         """
         try:
             name, sha = bench_run.start_hand_job(self.board, ref, source)
@@ -126,10 +126,10 @@ class BenchIO:
         return f"started {name} {sha[:7]}"
 
     def remove(self, name):
-        """Cancel the reservation of a job that waits for the board.
+        """Cancel the reservation of a run that waits for the board.
 
         Args:
-            name (str): The job's labgrid name.
+            name (str): The run's labgrid name.
 
         Returns:
             str: Whether it was waiting.
