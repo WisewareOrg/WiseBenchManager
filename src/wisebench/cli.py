@@ -1,7 +1,7 @@
 """`bench` command line.
 
-Argument parsing for `bench test`/`bench unqueue`/`bench run`/`bench status` and their exit mapping;
-all but `status` act on the board `--board` names.
+Argument parsing for `bench test`/`bench run`/`bench status` and the internal `bench job`, and their
+exit mapping. `test` starts a hand job for a board, `run` is the CI tick, `job` is what both start.
 """
 
 import argparse
@@ -11,17 +11,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-from wisebench import status
-from wisebench.bench_run import BenchRun
+from wisebench import bench_run, clone, git_adapter, status
+from wisebench.bench_state import DISABLED
 from wisebench.bench_test import BenchFailure
-from wisebench.clone import env_path, locate
+from wisebench.check import Check
 from wisebench.config import Config, settings_path
-from wisebench.places import Place
-from wisebench.queue import Queue
+from wisebench.labgrid_adapter import Place
 
 
 def _raise_on_sigterm(signum, frame):
-    """Turn `SIGTERM` (systemd's `TimeoutStartSec` kill) into a bench failure.
+    """Turn `SIGTERM` into a bench failure, so the job releases what it holds.
 
     Args:
         signum (int): Unused.
@@ -30,7 +29,7 @@ def _raise_on_sigterm(signum, frame):
     Raises:
         BenchFailure: Always.
     """
-    raise BenchFailure("terminated: the job exceeded TimeoutStartSec")
+    raise BenchFailure("terminated")
 
 
 def _load_bench_env():
@@ -56,20 +55,134 @@ def _load_bench_env():
         os.environ[key.strip()] = value
 
 
-def main(argv=None):
-    """Parse arguments and run one `bench test`, `bench unqueue`, `bench run` or `bench status`.
+def _test(args, pytest_args):
+    """Start a hand job; refuse, with a BENCH ERROR line and exit 2, one that cannot run.
 
-    `test` and `unqueue` change the board's queue only; `run` takes the board's labgrid env from
-    its `env.yaml` alone, and holds the board's place only for the target suite.
+    Returns:
+        int: 0 once the job is started.
+    """
+    try:
+        clone.board_dir(args.board)
+    except ValueError as exc:
+        print(f"BENCH ERROR: {exc}", file=sys.stderr)
+        return 2
+    _, records = clone.locate(args.board)
+    if not clone.env_path(args.board).is_file():
+        print(f"BENCH ERROR: no access to {args.board}: its env.yaml is absent", file=sys.stderr)
+        return 2
+    if (records / DISABLED).exists():
+        print(f"BENCH ERROR: {args.board} is disabled, see {records / DISABLED}", file=sys.stderr)
+        return 2
+    try:
+        sha = git_adapter.resolve(args.ref, args.source)
+        name = bench_run.start_job(
+            args.board,
+            sha,
+            args.ref,
+            "test",
+            set_name=args.set_name,
+            skip_build=args.skip_build,
+            source=args.source,
+            pytest_args=pytest_args,
+            pr=None,
+            check_id=None,
+        )
+    except subprocess.CalledProcessError:
+        print(f"BENCH ERROR: {args.ref} does not resolve to a commit", file=sys.stderr)
+        return 2
+    except (BenchFailure, OSError) as exc:
+        print(f"BENCH ERROR: {exc}", file=sys.stderr)
+        return 2
+    print(f"started {name} {sha}")
+    return 0
+
+
+def _tick():
+    """Run the CI tick: read the merge queue once, then post checks and start jobs.
+
+    For each CI board and each entry that does not carry the board's type's check, the check is
+    posted in progress and a job is started.
+
+    Returns:
+        int: 0, or 2 with the reason on standard error; a failed tick writes nothing else.
+    """
+    try:
+        _load_bench_env()
+        config = Config.load(clone.builder_dir() / "bench.toml", settings_path())
+        boards = []
+        for board in clone.accessible_boards():
+            if (clone.locate(board)[1] / DISABLED).exists():
+                continue
+            tags = Place(board).tags()
+            if tags.get("ci") == "yes":
+                boards.append((board, tags["machine"]))
+        if not boards:
+            return 0
+        entries = Check.for_machine(config, boards[0][1]).merge_queue()
+        for entry in entries:
+            if entry["sha"] is None:
+                continue
+            for board, machine in boards:
+                check = Check.for_machine(config, machine)
+                if Check.name_for(config, machine) in entry["checks"]:
+                    continue
+                check_id = check.start(entry["sha"])
+                bench_run.start_job(
+                    board,
+                    entry["sha"],
+                    entry["sha"],
+                    "run",
+                    set_name=None,
+                    skip_build=False,
+                    source=None,
+                    pytest_args=[],
+                    pr=entry["pr"],
+                    check_id=check_id,
+                )
+    except Exception as exc:
+        print(f"BENCH ERROR: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _job(args, pytest_args):
+    """Run one job, as the process `bench_run.start_job` started.
+
+    Returns:
+        int: 0 when the job ended, passed, failed or cancelled; 2 on the bench's own failure.
+    """
+    previous_handler = signal.signal(signal.SIGTERM, _raise_on_sigterm)
+    try:
+        _load_bench_env()
+        bench_run.run_job(
+            args.board,
+            args.sha,
+            args.ref,
+            args.kind,
+            set_name=args.set_name,
+            skip_build=args.skip_build,
+            source=args.source,
+            pytest_args=pytest_args,
+            pr=args.pr,
+            check_id=args.check_id,
+        )
+    except Exception as exc:
+        print(f"BENCH ERROR: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        signal.signal(signal.SIGTERM, previous_handler)
+    return 0
+
+
+def main(argv=None):
+    """Parse arguments and run one `bench test`, `bench run`, `bench status` or `bench job`.
 
     Args:
         argv (list[str] | None): Arguments to parse, defaulting to `sys.argv[1:]`.
 
     Returns:
-        int: 0 queued/removed (or, for `run`, finished/no job/disabled/no access), 2 a ref that
-        is not a commit, an id not queued, an unreadable queue, a name that is not a board, or the
-        bench's own failure; for
-        `status`, the watch loop's exit code.
+        int: 0 started (or, for `run`, ticked), 2 a refusal, a ref that is not a commit, a name
+        that is not a board, or the bench's own failure; for `status`, the watch loop's exit code.
 
     Raises:
         SystemExit: argparse rejected the arguments, or printed `--help`.
@@ -89,75 +202,28 @@ def main(argv=None):
     test_parser.add_argument("--set", dest="set_name", default=None)
     test_parser.add_argument("--skip-build", action="store_true")
     test_parser.add_argument("-C", dest="source", default=None)
-    unqueue_parser = subparsers.add_parser("unqueue")
-    unqueue_parser.add_argument("--board", required=True)
-    unqueue_parser.add_argument("entry_id", type=int)
-    run_parser = subparsers.add_parser("run")
-    run_parser.add_argument("--board", required=True)
+    subparsers.add_parser("run")
     status_parser = subparsers.add_parser("status")
     status_parser.add_argument("--watch", action="store_true", required=True)
+    job_parser = subparsers.add_parser("job")
+    job_parser.add_argument("--board", required=True)
+    job_parser.add_argument("--sha", required=True)
+    job_parser.add_argument("--ref", required=True)
+    job_parser.add_argument("--kind", required=True, choices=["test", "run"])
+    job_parser.add_argument("--set", dest="set_name", default=None)
+    job_parser.add_argument("--skip-build", action="store_true")
+    job_parser.add_argument("--source", default=None)
+    job_parser.add_argument("--pr", type=int, default=None)
+    job_parser.add_argument("--check-id", type=int, default=None)
     args = parser.parse_args(own_args)
 
     if args.command == "status":
         return status.watch()
-
-    try:
-        checkout, directory = locate(args.board)
-    except ValueError as exc:
-        print(f"BENCH ERROR: {exc}", file=sys.stderr)
-        return 2
-
     if args.command == "test":
-        try:
-            entry_id, sha, place = Queue(checkout, directory).add(
-                args.ref, args.set_name, args.skip_build, pytest_args, args.source
-            )
-        except subprocess.CalledProcessError:
-            print(f"BENCH ERROR: {args.ref} does not resolve to a commit", file=sys.stderr)
-            return 2
-        except Exception as exc:
-            print(f"BENCH ERROR: {exc}", file=sys.stderr)
-            return 2
-        print(f"queued {entry_id} {sha} place {place}")
-        return 0
-
-    if args.command == "unqueue":
-        try:
-            removed = Queue(checkout, directory).remove(args.entry_id)
-        except Exception as exc:
-            print(f"BENCH ERROR: {exc}", file=sys.stderr)
-            return 2
-        if not removed:
-            print(f"BENCH ERROR: no queued run {args.entry_id}", file=sys.stderr)
-            return 2
-        print(f"removed {args.entry_id}")
-        return 0
-
-    try:
-        _load_bench_env()
-    except BenchFailure as exc:
-        print(f"BENCH ERROR: {exc}", file=sys.stderr)
-        return 2
-    lg_env = env_path(args.board)
-    if not lg_env.is_file():
-        print(f"bench run: no access, {lg_env} is absent")
-        return 0
-
-    try:
-        config = Config.load(checkout / "bench.toml", settings_path())
-        bench_run = BenchRun(checkout, config, directory, Place(args.board))
-    except Exception as exc:
-        print(f"BENCH ERROR: {exc}", file=sys.stderr)
-        return 2
-    previous_handler = signal.signal(signal.SIGTERM, _raise_on_sigterm)
-    try:
-        bench_run.run(str(lg_env))
-    except Exception as exc:
-        print(f"BENCH ERROR: {exc}", file=sys.stderr)
-        return 2
-    finally:
-        signal.signal(signal.SIGTERM, previous_handler)
-    return 0
+        return _test(args, pytest_args)
+    if args.command == "run":
+        return _tick()
+    return _job(args, pytest_args)
 
 
 if __name__ == "__main__":

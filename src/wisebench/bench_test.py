@@ -1,15 +1,19 @@
-"""BenchTest: one run of a ref, queued by `bench test` or by the merge queue, in one `run()`."""
+"""BenchTest: one run of a commit, in the builder's tree and then the board's, in one log."""
 
 import os
+import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+from wisebench import git_adapter
 from wisebench.config import Config, settings_path
 from wisebench.plugin import (
     BENCH_CANDIDATE_OPTION,
+    BENCH_HOLDS_BUILD,
+    BENCH_IMAGE_DIR,
     BENCH_MACHINE,
     BENCH_PRIORITY,
     BENCH_RECORD_DIR,
@@ -20,9 +24,6 @@ from wisebench.plugin import (
     TIMESTAMP,
     write_mark,
 )
-
-# The labgrid priority a run reserves its board at, below an interactive caller's 0.
-RUN_PRIORITY = -1
 
 
 class BenchFailure(Exception):
@@ -37,7 +38,11 @@ class CandidateFailure(Exception):
 
 
 class BenchTest:
-    """One run of a ref: the checkout, ref, replay set name and skip-build flag."""
+    """One run of a commit: the builder's stages, then the board's, in one run folder and log.
+
+    `begin` opens the log; `build_stages` and `board_stages` each run in their own tree, and the
+    last one called writes the final `run <outcome>` line.
+    """
 
     def __init__(
         self,
@@ -46,34 +51,37 @@ class BenchTest:
         set_name,
         *,
         result_dir,
+        sha,
+        builder=None,
         skip_build=False,
         kind="test",
         pr=None,
-        sha=None,
-        place=None,
         machine=None,
+        priority=-1,
+        source=None,
     ):
-        """Bind one run to a checkout, a git ref, a replay set name and whether to skip the build.
+        """Bind one run to the board's checkout, the builder's, a commit and its options.
 
         Args:
-            checkout (pathlib.Path): The layer's clone to resolve, check out and test.
-            ref (str): The git ref to resolve, check out and test; with `sha` given, only the name
-                the record shows.
+            checkout (pathlib.Path): The board's clone of the layer, where the target suite runs.
+            ref (str): The name the record shows.
             set_name (str | None): The replay set name from `--set`, or None.
             result_dir (pathlib.Path): The records directory the run's folder goes in.
+            sha (str): The commit to test; each tree fetches it and checks it out.
+            builder (pathlib.Path | None): The builder's clone, where `build_stages` runs.
             skip_build (bool): Skip `build`, `bundle` and the host suite; the target suite runs
                 with `bench_candidate` `None`, against the board as it is.
-            kind (str): `"test"` or `"run"`, for the run-started line only; set by `BenchRun`.
+            kind (str): `"test"` or `"run"`, for the run-started line only.
             pr (int | None): The PR a queue entry names, appended to the run-started line as
-                `pr=<n>` when given; set by `BenchRun`.
-            sha (str | None): The commit to build, when queued by hand; `ref` is then only the
-                name the record shows. None resolves `ref` at run time.
-            place (wisebench.places.Place | None): The board's labgrid place, held for the target
-                suite; None holds nothing.
+                `pr=<n>` when given.
             machine (str | None): The board's `machine` tag, passed to every hook and suite as
                 `BENCH_MACHINE`.
+            priority (int): The labgrid priority the job waits at, passed as `BENCH_PRIORITY`.
+            source (str | None): A directory to fetch `sha` from, as typed; None fetches from each
+                tree's own `origin`.
         """
         self.checkout = checkout
+        self.builder = builder
         self.result_dir = Path(result_dir)
         self.ref = ref
         self.set_name = set_name or ""
@@ -81,108 +89,160 @@ class BenchTest:
         self.kind = kind
         self.pr = pr
         self.sha = sha
-        self.place = place
         self.machine = machine
+        self.priority = priority
+        self.source = source
+        self.run_dir = self.log = None
 
-    def run(self, lg_env, pytest_args, post=None):
-        """Check out the ref, run the hooks, then run both suites, logging every stage.
+    def begin(self):
+        """Open the run folder and `bench.log`, and write the `run started` line with this pid."""
+        self.run_dir, self.log = self._open_log(self.result_dir)
+        pr = f" pr={self.pr}" if self.pr is not None else ""
+        self._mark(self.log, f"run started kind={self.kind} ref={self.ref}{pr} pid={os.getpid()}")
 
-        Every hook and suite inherits `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_PRIORITY`,
-        `BENCH_MACHINE` when a machine is given, and `BENCH_SKIP_BUILD` when skipping the build;
-        each suite also gets
-        `BENCH_RECORD_DIR` and `PYTHONUNBUFFERED` (see `_run_suite`). Runs
-        `precondition`; unless skipping the build, runs `build`, `bundle` and the host suite,
-        and passes the commit to the target suite as `--bench-candidate`. Every hook's and
-        suite's output, and a `bench:` marker line per stage, land in
-        `<result_dir>/<stamp>/bench.log`; nothing prints to the terminal.
+    def discard(self):
+        """Close the log and remove the run folder, for a run cancelled before it did anything."""
+        self.log.close()
+        shutil.rmtree(self.run_dir)
+
+    def build_stages(self, image_dir, post=None):
+        """In the builder's tree: checkout, precondition, build, bundle and the host suite.
+
+        The hooks and the host suite get `BENCH_IMAGE_DIR` set to `image_dir` with `.partial`
+        appended, which this creates; it is renamed to `image_dir` once the host suite passes.
+        They also get `BENCH_HOLDS_BUILD=1`. Writes the final `run` line only when it raises.
 
         Args:
-            lg_env (str): Path to the labgrid env file (`LG_ENV`).
-            pytest_args (list[str]): Arguments after `--`, passed to the target suite only.
+            image_dir (pathlib.Path): `images/<commit>/<machine>`, the image's final folder.
             post (Callable[[CandidateFailure | None, pathlib.Path], None] | None): Called in a
-                `posted` stage when the run passes (with `None`) or a `CandidateFailure` ends it
-                (with that failure), and with the run's own folder, before the `run passed|failed`
-                line; the failure is then re-raised.
-                None runs no `posted` stage. A `post` that raises ends the run as `run error`.
+                `posted` stage with the failure when a `CandidateFailure` ends the run, and the
+                run's folder.
 
         Raises:
-            BenchFailure: A precondition hook faulted, or pytest itself faulted, including a
-                fixture erroring during setup or teardown.
-            CandidateFailure: A `build`/`bundle` hook, or a test's own call (pytest exit 1),
-                failed.
-            Exception: Any other step raised (a dirty tree, git itself), or `post` raised (the
-                run ends as `run error`), propagated unwrapped.
+            BenchFailure: A precondition hook faulted, or pytest itself faulted.
+            CandidateFailure: A `build`/`bundle` hook, or a test's own call, failed.
+            Exception: Any other step raised, propagated unwrapped.
         """
-        run_dir, log = self._open_log(self.result_dir)
+        partial = image_dir.with_name(f"{image_dir.name}.partial")
+        partial.mkdir(parents=True, exist_ok=True)
         outcome = "error"
         try:
             try:
-                pr = f" pr={self.pr}" if self.pr is not None else ""
-                self._mark(log, f"run started kind={self.kind} ref={self.ref}{pr}")
-                with self._stage(log, "checkout") as info:
-                    commit = self._checkout_commit(log)
-                    config = Config.load(self.checkout / "bench.toml", settings_path())
-                    info["sha"] = commit
-                env = {
-                    **os.environ,
-                    BENCH_SHA: commit,
-                    BENCH_TREE: str(self.checkout),
-                    BENCH_SET: self.set_name,
-                    BENCH_PRIORITY: str(RUN_PRIORITY),
-                }
-                if self.machine is not None:
-                    env[BENCH_MACHINE] = self.machine
-                if self.skip_build:
-                    env[BENCH_SKIP_BUILD] = "true"
-
-                with self._stage(log, "precondition"):
+                env, config = self._stages_env(self.builder, partial)
+                env[BENCH_HOLDS_BUILD] = "1"
+                self._precondition(config, env)
+                with self._stage("build"):
                     self._run_hook(
-                        config.hooks["precondition"], env, BenchFailure, "precondition", log
+                        self.builder, config.hooks["build"], env, CandidateFailure, "build"
                     )
-
-                candidate_args = []
-                if not self.skip_build:
-                    with self._stage(log, "build"):
-                        self._run_hook(config.hooks["build"], env, CandidateFailure, "build", log)
-                    with self._stage(log, "bundle"):
-                        self._run_hook(config.hooks["bundle"], env, CandidateFailure, "bundle", log)
-                    stage = "host_suite"
-                    with self._stage(log, stage):
-                        self._run_suite(stage, run_dir, config.host_suite, env, [], log)
-                    candidate_args = [BENCH_CANDIDATE_OPTION, commit]
-                else:
-                    for name in ("build", "bundle", "host_suite"):
-                        self._mark(log, f"stage {name} skipped")
-
-                target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
-                stage = "target_suite"
-                with self._holding(), self._stage(log, stage):
-                    self._run_suite(stage, run_dir, config.target_suite, env, target_args, log)
+                with self._stage("bundle"):
+                    self._run_hook(
+                        self.builder, config.hooks["bundle"], env, CandidateFailure, "bundle"
+                    )
+                with self._stage("host_suite"):
+                    self._run_suite(self.builder, "host_suite", config.host_suite, env, [])
             except CandidateFailure as failure:
                 if post is not None:
-                    self._post(log, post, failure, run_dir)
+                    self._post(post, failure)
+                outcome = "failed"
+                raise
+            partial.rename(image_dir)
+            outcome = None
+        finally:
+            if outcome:
+                self._finish(outcome)
+
+    def board_stages(self, lg_env, image_dir, pytest_args, post=None):
+        """In the board's checkout: checkout, precondition and the target suite.
+
+        Writes the final `run` line.
+
+        Args:
+            lg_env (str): Path to the board's labgrid env file (`LG_ENV`).
+            image_dir (pathlib.Path): `images/<commit>/<machine>`, passed as `BENCH_IMAGE_DIR`.
+            pytest_args (list[str]): Arguments after `--`, passed to the target suite only.
+            post (Callable[[CandidateFailure | None, pathlib.Path], None] | None): Called in a
+                `posted` stage when the run passes (with `None`) or a `CandidateFailure` ends it
+                (with that failure), and with the run's folder, before the `run passed|failed`
+                line; the failure is then re-raised. A `post` that raises ends the run as
+                `run error`.
+
+        Raises:
+            BenchFailure: A precondition hook faulted, or pytest itself faulted.
+            CandidateFailure: A test's own call failed.
+            Exception: Any other step raised, or `post` raised, propagated unwrapped.
+        """
+        outcome = "error"
+        try:
+            try:
+                env, config = self._stages_env(self.checkout, image_dir)
+                self._precondition(config, env)
+                candidate_args = []
+                if self.skip_build:
+                    for name in ("build", "bundle", "host_suite"):
+                        self._mark(self.log, f"stage {name} skipped")
+                else:
+                    candidate_args = [BENCH_CANDIDATE_OPTION, self.sha]
+                target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
+                with self._stage("target_suite"):
+                    self._run_suite(
+                        self.checkout, "target_suite", config.target_suite, env, target_args
+                    )
+            except CandidateFailure as failure:
+                if post is not None:
+                    self._post(post, failure)
                 outcome = "failed"
                 raise
             if post is not None:
-                self._post(log, post, None, run_dir)
+                self._post(post, None)
             outcome = "passed"
         finally:
-            self._mark(log, f"run {outcome}")
-            log.close()
+            self._finish(outcome)
 
-    @contextmanager
-    def _holding(self):
-        """Hold the board's place at `RUN_PRIORITY` for the body, when the run has a place."""
-        if self.place is None:
-            yield
-        else:
-            with self.place.hold(RUN_PRIORITY):
-                yield
+    def _stages_env(self, tree, image_dir):
+        """Check out the commit in `tree`, load its config and make the stages' environment.
 
-    def _post(self, log, post, failure, run_dir):
+        Returns:
+            tuple[dict[str, str], wisebench.config.Config]: The environment and the configuration.
+        """
+        with self._stage("checkout") as info:
+            self._checkout_commit(tree)
+            config = Config.load(tree / "bench.toml", settings_path())
+            info["sha"] = self.sha
+        env = {
+            **os.environ,
+            BENCH_SHA: self.sha,
+            BENCH_TREE: str(tree),
+            BENCH_SET: self.set_name,
+            BENCH_PRIORITY: str(self.priority),
+            BENCH_IMAGE_DIR: str(image_dir),
+        }
+        if self.machine is not None:
+            env[BENCH_MACHINE] = self.machine
+        if self.skip_build:
+            env[BENCH_SKIP_BUILD] = "true"
+        return env, config
+
+    def _precondition(self, config, env):
+        """Run the precondition hook in the tree `env` names."""
+        with self._stage("precondition"):
+            self._run_hook(
+                Path(env[BENCH_TREE]),
+                config.hooks["precondition"],
+                env,
+                BenchFailure,
+                "precondition",
+            )
+
+    def _finish(self, outcome):
+        """Write the final `run <outcome>` line and close the log."""
+        self._mark(self.log, f"run {outcome}")
+        self.log.close()
+
+    def _post(self, post, failure):
         """Call `post(failure, run_dir)` inside the `posted` stage."""
-        with self._stage(log, "posted"):
-            post(failure, run_dir)
+        with self._stage("posted"):
+            post(failure, self.run_dir)
 
     def _open_log(self, result_dir):
         """Create `result_dir/<stamp>/bench.log`, retrying with `-2`, `-3` on a collision.
@@ -209,7 +269,7 @@ class BenchTest:
         write_mark(log.fileno(), text)
 
     @contextmanager
-    def _stage(self, log, name):
+    def _stage(self, name):
         """Bracket one stage with `started`/`passed`/`failed`/`error` lines.
 
         Yields a dict the body may set `sha` on, appended to the `passed` line.
@@ -219,45 +279,34 @@ class BenchTest:
                 failed/error line.
         """
         info = {}
-        self._mark(log, f"stage {name} started")
+        self._mark(self.log, f"stage {name} started")
         try:
             yield info
         except BaseException as exc:
             outcome = "failed" if isinstance(exc, CandidateFailure) else "error"
             reason = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
-            self._mark(log, f"stage {name} {outcome} reason={reason}")
+            self._mark(self.log, f"stage {name} {outcome} reason={reason}")
             raise
         else:
             sha = f" sha={info['sha']}" if "sha" in info else ""
-            self._mark(log, f"stage {name} passed{sha}")
+            self._mark(self.log, f"stage {name} passed{sha}")
 
-    def _checkout_commit(self, log):
-        """Resolve `self.ref` (or take the pinned `self.sha`), refuse a dirty tree, check it out.
+    def _checkout_commit(self, tree):
+        """Fetch the commit into `tree`, refuse a dirty tree, check the commit out.
 
-        Git's own output lands in `log`.
-
-        Returns:
-            str: The resolved commit hex.
+        Git's own output lands in the log.
 
         Raises:
             RuntimeError: The tree has modified or staged tracked files.
-            subprocess.CalledProcessError: The ref did not resolve, or the checkout failed.
+            BenchFailure: The fetch failed.
+            subprocess.CalledProcessError: The checkout failed.
         """
-        commit = self.sha
-        if commit is None:
-            commit = subprocess.run(
-                ["git", "rev-parse", "--verify", f"{self.ref}^{{commit}}"],
-                cwd=self.checkout,
-                stdout=subprocess.PIPE,
-                stderr=log,
-                text=True,
-                check=True,
-            ).stdout.strip()
+        git_adapter.fetch(tree, self.sha, self.source, self.log)
         status = subprocess.run(
             ["git", "status", "--porcelain"],
-            cwd=self.checkout,
+            cwd=tree,
             stdout=subprocess.PIPE,
-            stderr=log,
+            stderr=self.log,
             text=True,
             check=True,
         ).stdout
@@ -265,24 +314,23 @@ class BenchTest:
         if dirty:
             raise RuntimeError(f"tree is dirty: {dirty}")
         subprocess.run(
-            ["git", "checkout", commit],
-            cwd=self.checkout,
-            stdout=log,
+            ["git", "checkout", self.sha],
+            cwd=tree,
+            stdout=self.log,
             stderr=subprocess.STDOUT,
             check=True,
         )
-        return commit
 
-    def _run_hook(self, command, env, failure_cls, name, log):
-        """Run one configured hook, its output appended to `log`.
+    def _run_hook(self, tree, command, env, failure_cls, name):
+        """Run one configured hook in `tree`, its output appended to the log.
 
         Args:
+            tree (pathlib.Path): Where the hook runs.
             command (str): The hook's shell command line.
             env (dict[str, str]): The subprocess environment.
             failure_cls (type[Exception]): `BenchFailure` for `precondition`, `CandidateFailure`
                 for `build`/`bundle`.
             name (str): The hook's name, for the raised failure's message.
-            log (BinaryIO): The run's bench.log.
 
         Raises:
             failure_cls: The hook exited nonzero.
@@ -291,28 +339,27 @@ class BenchTest:
             subprocess.run(
                 command,
                 shell=True,
-                cwd=self.checkout,
+                cwd=tree,
                 env=env,
-                stdout=log,
+                stdout=self.log,
                 stderr=subprocess.STDOUT,
                 check=True,
             )
         except subprocess.CalledProcessError as exc:
             raise failure_cls(f"{name} exited {exc.returncode}") from exc
 
-    def _run_suite(self, stage, run_dir, suite, env, extra_args, log):
-        """Run pytest on one suite directory, its output appended to `log`.
+    def _run_suite(self, tree, stage, suite, env, extra_args):
+        """Run pytest on one suite directory of `tree`, its output appended to the log.
 
         The suite's records go in `<run folder>/<stage>/` (`BENCH_RECORD_DIR`).
-        The suite runs unbuffered and with `--capture=tee-sys`, so its output reaches `log` live.
+        The suite runs unbuffered and with `--capture=tee-sys`, so its output reaches the log live.
 
         Args:
+            tree (pathlib.Path): The clone the suite is in, and runs in.
             stage (str): The stage's name, which names the suite's record folder.
-            run_dir (pathlib.Path): The run's folder; the suite's records go in `run_dir/<stage>/`.
-            suite (str): The suite's path, relative to the checkout.
+            suite (str): The suite's path, relative to `tree`.
             env (dict[str, str]): The subprocess environment.
             extra_args (list[str]): Extra pytest arguments, after the fixed ones.
-            log (BinaryIO): The run's bench.log.
 
         Raises:
             CandidateFailure: pytest exited 1 -- a test's own call failed.
@@ -327,7 +374,7 @@ class BenchTest:
             "pytest",
             suite,
             "--rootdir",
-            str(self.checkout),
+            str(tree),
             "-o",
             "addopts=",
             "--capture=tee-sys",
@@ -336,10 +383,10 @@ class BenchTest:
         suite_env = {
             **env,
             "PYTHONUNBUFFERED": "1",
-            BENCH_RECORD_DIR: str((run_dir / stage).resolve()),
+            BENCH_RECORD_DIR: str((self.run_dir / stage).resolve()),
         }
         result = subprocess.run(
-            command, cwd=self.checkout, env=suite_env, stdout=log, stderr=subprocess.STDOUT
+            command, cwd=tree, env=suite_env, stdout=self.log, stderr=subprocess.STDOUT
         )
         if result.returncode == 1:
             raise CandidateFailure(f"{suite} failed")
