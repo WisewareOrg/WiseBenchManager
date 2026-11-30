@@ -147,10 +147,18 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     def stub_io(self, jobs=()):
         """Replace `BenchIO.jobs`, `BenchIO.preview` and `bench_run.start_by_hand` by autospecs.
 
+        A second call in one test resets the same mocks and serves `jobs`.
+
         Returns:
             types.SimpleNamespace: The mocks, as `jobs`, `preview` and `start`.
         """
-        stubs = types.SimpleNamespace(
+        if getattr(self, "stubs", None) is not None:
+            for each in vars(self.stubs).values():
+                each.reset_mock()
+                each.side_effect = None
+            self.stubs.jobs.return_value = list(jobs)
+            return self.stubs
+        stubs = self.stubs = types.SimpleNamespace(
             jobs=self.enterContext(
                 mock.patch.object(bench_io.BenchIO, "jobs", autospec=True, return_value=list(jobs))
             ),
@@ -759,8 +767,8 @@ class TestRemoveCommand(WatchCase):
     FIRST, SECOND = "hand-zero-1111111", "hand-zero-2222222"
 
     def setUp(self):
-        """Two jobs wait for the board, held by someone else."""
-        self.coordinator.hold(BOARD)
+        """Two jobs wait for the board, held under the runs' name."""
+        self.coordinator.hold(BOARD, user=NAME)
         self.first = self.wait_in_line(self.FIRST)
         self.second = self.wait_in_line(self.SECOND)
         self.periods(queue=OFTEN)
@@ -800,8 +808,6 @@ class TestRemoveCommand(WatchCase):
 
     async def test_remove_on_the_running_run_removes_nothing(self):
         self.record(run_log("build"))
-        self.coordinator.release(BOARD)
-        self.live()
 
         async with self.watch():
             await self.press("2")

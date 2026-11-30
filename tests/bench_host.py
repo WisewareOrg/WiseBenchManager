@@ -54,7 +54,7 @@ class Reservation:
         token (str): The reservation's token.
         user (str): The user part of its owner, `<host>/<user>`.
         state (str): `waiting`, `allocated`, `acquired`, ...
-        prio (float): Its priority.
+        prio (float): Its priority; labgrid lists it only when it is not 0.
         filters (dict[str, str]): Its `main` filter, key to value.
     """
 
@@ -162,7 +162,7 @@ class Coordinator:
                 token=each["token"],
                 user=each["owner"].split("/", 1)[1],
                 state=each["state"],
-                prio=float(each["prio"]),
+                prio=float(each.get("prio", "0")),
                 filters=each["filters"],
             )
             for each in found
