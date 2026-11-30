@@ -19,6 +19,9 @@ from unittest import mock
 import pytest
 from helpers import (
     BOARD,
+    add_settings,
+    run_unit_settings,
+    settings_file,
     source_repo,
     start_argv,
     stop_argv,
@@ -79,6 +82,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         self.systemctl, self.monkeypatch = systemctl, monkeypatch
         self.records = bench.clone.records
         self.alive = False
+        add_settings(run_unit_settings())
         self.periods(read=NEVER, queue=NEVER)
 
     async def asyncSetUp(self):
@@ -800,6 +804,26 @@ class TestBenchCommands(LabgridCase):
             await self.eventually(lambda: self.message == "bench disabled", "what came of it")
 
             assert self.commands() == [stop_argv("bench-run")], "the timer is stopped once"
+
+    async def test_disable_and_enable_act_on_the_timer_the_settings_run_unit_names(self):
+        path = settings_file()
+        path.write_text(path.read_text().replace('unit = "bench-run"', 'unit = "scratch-unit"'))
+        self.disabled.write_text(STOPPED)
+
+        async with self.watch():
+            await self.command(":disable")
+            await self.eventually(lambda: self.message == "bench disabled", "stopped")
+            await self.command(":enable")
+            await self.press("y", "enter")
+            await self.eventually(lambda: self.message == "bench enabled", "started")
+
+            assert self.commands() == [stop_argv("scratch-unit"), start_argv("scratch-unit")]
+            assert [
+                "systemctl",
+                "--user",
+                "is-active",
+                "scratch-unit.timer",
+            ] in self.systemctl.calls
 
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
         async with self.watch():
