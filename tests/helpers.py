@@ -130,7 +130,7 @@ TIMES_OUT = object()
 
 
 class FakePopen:
-    """A `subprocess.Popen` stand-in for `Queue._git`: scripted output, a pid no process has.
+    """A `subprocess.Popen` stand-in for `git_adapter._git`: scripted output, a pid no process has.
 
     `communicate(timeout=...)` returns the scripted `(stdout, stderr)`, or, for `TIMES_OUT`,
     raises `TimeoutExpired` once and then returns empty output, as a reaped child does.

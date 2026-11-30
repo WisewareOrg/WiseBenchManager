@@ -111,7 +111,7 @@ def stage_of(run, name):
 
 
 def hand(entry_id=3, ref="feature-a", sha="1" * 40):
-    """A run queued by hand, as `Queue.entries` lists it."""
+    """A queue row of a run started by hand: the dict `rules.queue` reads for a hand run."""
     return {
         "kind": "test",
         "id": entry_id,
@@ -125,7 +125,7 @@ def hand(entry_id=3, ref="feature-a", sha="1" * 40):
 
 
 def merge(pr=14, title="Add slot check", sha="9f8e7d6" + "0" * 33):
-    """A merge-queue entry, as `Queue.entries` lists it."""
+    """A queue row of a merge-queue entry: the dict `rules.queue` reads for a CI run."""
     return {"kind": "run", "pr": pr, "title": title, "sha": sha}
 
 
