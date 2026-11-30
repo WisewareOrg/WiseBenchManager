@@ -1,6 +1,7 @@
-"""Status: `bench status --watch`, Textual's own widgets over the records, the bench and the queue.
+"""Status: `bench status --watch`, Textual's own widgets over a board's records, state and queue.
 
-Writes go through `Queue` and `bench_state` only; nothing here takes a lock or runs git.
+It shows one board at a time and `b` / `B` switch boards. Writes go through `Queue` and
+`bench_state` only; nothing here takes a lock or runs git.
 """
 
 import asyncio
@@ -26,13 +27,14 @@ from textual.widgets import (
 
 from wisebench import palette, rules, view
 from wisebench.bench_io import BenchIO
+from wisebench.clone import accessible_boards
 from wisebench.command_line import CommandLine
 from wisebench.history_view import HistoryView
 from wisebench.queue_view import QueueView
 from wisebench.run_view import RunView, StagePane
 
 ENABLE = (
-    "Enable the bench? [y/N] Clears DISABLED and starts the timer;"
+    "Enable {board}? [y/N] Clears DISABLED and starts the timer;"
     " the next run checks the board first."
 )
 
@@ -78,11 +80,10 @@ async def in_daemon_thread(call, *args):
 
 
 class Watch(App):
-    """The watch view: Run, Queue and History.
+    """The watch view of one board at a time: Run, Queue and History.
 
     Args:
-        checkout (pathlib.Path): The bench's layer checkout.
-        directory (pathlib.Path): The records directory.
+        board (str): The board shown first.
 
     Attributes:
         READ_EVERY (int): Seconds between reads of the records.
@@ -94,6 +95,8 @@ class Watch(App):
     CSS_PATH = "status.tcss"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS = [
+        Binding("b", "board(1)", "next board"),
+        Binding("B", "board(-1)", "previous board"),
         Binding("1", "live", "Run, the newest run"),
         Binding("2", "tab('queue')", "Queue"),
         Binding("3", "tab('history')", "History"),
@@ -115,17 +118,16 @@ class Watch(App):
     typed = var(None, init=False)
     previewed = var(None, init=False)
 
-    def __init__(self, checkout, directory):
-        """A view of the records in `directory` and the queue of `checkout`.
+    def __init__(self, board):
+        """A view of one board's records and queue.
 
         Args:
-            checkout (pathlib.Path): The bench's layer checkout.
-            directory (pathlib.Path): The records directory.
+            board (str): The board shown first.
         """
         super().__init__()
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name
-        self.io = BenchIO(checkout, directory)
+        self.io = BenchIO(board)
         self.animation_level = "none"
 
     async def on_event(self, event):
@@ -169,6 +171,7 @@ class Watch(App):
             yield QueueView(id="queue").data_bind(Watch.seen, Watch.entries, Watch.previewed)
             yield HistoryView(id="history").data_bind(Watch.seen, Watch.tab)
         with Horizontal(id="bottom"):
+            yield Static(self.io.board, id="board")
             yield Static(id="state")
             yield Static(palette.KEYS, id="keys")
         yield Static(id="message")
@@ -185,25 +188,33 @@ class Watch(App):
         """Show the time."""
         self.query_one("#clock").update(view.clock(datetime.now(UTC)))
 
-    @work
+    @work(exclusive=True, group="disk")
     async def read_disk(self):
-        """Read the records and the bench every `READ_EVERY` seconds, off the screen's thread."""
+        """Read the records and the board every `READ_EVERY` seconds, off the screen's thread.
+
+        Starting it again, as a switch of board does, replaces the reads of the board before.
+        """
         while True:
-            seen = await in_daemon_thread(self.io.look)
+            io = self.io
+            seen = await in_daemon_thread(io.look)
             if not self.is_running:
                 return
-            self.seen = seen
+            if io is self.io:
+                self.seen = seen
             await asyncio.sleep(self.READ_EVERY)
 
     @work(exclusive=True, group="queue")
     async def read_queue(self):
         """Read the queue every `QUEUE_EVERY` seconds while its tab shows."""
         while self.is_running and self.tab == "queue":
+            io = self.io
             try:
-                entries, error = await in_daemon_thread(self.io.queue.entries), None
+                entries, error = await in_daemon_thread(io.entries), None
             except Exception as exc:
                 entries, error = None, exc
             if not self.is_running:
+                return
+            if io is not self.io:
                 return
             if error is None:
                 self.entries = entries
@@ -218,7 +229,7 @@ class Watch(App):
             return
         source, ref = self.typed
         try:
-            outcome = await in_daemon_thread(self.io.queue.preview, ref, source)
+            outcome = await in_daemon_thread(self.io.preview, ref, source)
         except Exception as exc:
             outcome = exc
         if self.is_running:
@@ -272,6 +283,30 @@ class Watch(App):
         """
         self.tab = name
         self.screen.set_focus(self.query_one(f"#{name} Rows"))
+
+    def action_board(self, by):
+        """Show the next or previous board whose `env.yaml` is in, in name order, wrapping.
+
+        Args:
+            by (int): 1 next, -1 previous.
+        """
+        boards = accessible_boards()
+        if not boards:
+            self.say("no board has an env.yaml")
+            return
+        shown = self.io.board
+        if shown in boards:
+            board = boards[(boards.index(shown) + by) % len(boards)]
+        else:
+            board = boards[0] if by > 0 else boards[-1]
+        self.io = BenchIO(board)
+        self.seen, self.entries, self.record, self.typed = rules.NOTHING, [], None, None
+        self.query_one(RunView).picked = None
+        self.query_one("#board").update(board)
+        self.say("")
+        self.action_tab(self.tab)
+        self.read_disk()
+        self.read_queue()
 
     def action_live(self):
         """Show the newest run, at the stage the bench's state calls for."""
@@ -372,15 +407,15 @@ class Watch(App):
         elif text == ":disable":
             self.write(self.io.disable)
         elif text == ":enable":
-            self.action_command("", ENABLE)
+            self.action_command("", ENABLE.format(board=self.io.board))
         elif text == ":remove":
-            entry = rules.hand_entry(target)
-            if entry is not None:
-                self.write(self.io.remove, entry)
+            name = rules.job_of(target)
+            if name is not None:
+                self.write(self.io.remove, name)
             else:
-                self.say("only hand-queued runs can be removed, from the Queue tab")
+                self.say("only a job waiting for the board can be removed, from the Queue tab")
         elif typed := rules.typed_run(text):
-            self.write(self.io.queue_run, *typed)
+            self.write(self.io.start, *typed)
         elif text.startswith("/"):
             self.action_find(text[1:])
         else:
@@ -415,19 +450,20 @@ class Watch(App):
             self.say(f"no match for {missing}")
 
 
-def watch(checkout, directory):
-    """Run the watch view until the user quits.
-
-    Args:
-        checkout (pathlib.Path): The bench's layer checkout.
-        directory (pathlib.Path): The records directory.
+def watch():
+    """Run the watch view of the boards whose `env.yaml` is in, until the user quits.
 
     Returns:
-        int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when not on a terminal.
+        int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when not on a terminal
+        or when no board has an `env.yaml`.
     """
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print("BENCH ERROR: bench status --watch needs a terminal", file=sys.stderr)
         return 2
-    app = Watch(checkout, directory)
+    boards = accessible_boards()
+    if not boards:
+        print("BENCH ERROR: no board has an env.yaml", file=sys.stderr)
+        return 2
+    app = Watch(boards[0])
     app.run(mouse=False)
     return app.return_code or 0

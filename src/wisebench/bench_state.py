@@ -30,39 +30,24 @@ class Bench:
     timer: str
 
 
-def is_live(directory, run, proc_root):
-    """Whether `run` is executing.
-
-    It is when the run has no result line and a process holds a write `flock` on the records
-    directory's `lock` file.
-
-    The lock is matched by inode only; `/proc/locks` prints the superblock's device, which need
-    not equal the file's `st_dev`. No lock is taken.
+def is_live(run):
+    """Whether `run` is executing: it has no result and the job process it names is alive.
 
     Args:
-        directory (pathlib.Path): The records directory.
-        run (Run): The newest run.
-        proc_root (pathlib.Path): The `/proc` directory.
+        run (Run): The run.
 
     Returns:
-        bool: True if the run is live.
+        bool: False for a run with a result, or one that names no process or a process that is gone.
     """
-    if run.result is not None:
+    if run.result is not None or run.pid is None:
         return False
     try:
-        inode = os.stat(Path(directory) / "lock").st_ino
-        locks = (Path(proc_root) / "locks").read_text().splitlines()
-    except OSError:
+        os.kill(run.pid, 0)
+    except ProcessLookupError:
         return False
-    for entry in locks:
-        fields = entry.split()
-        try:
-            held = fields[1] == "FLOCK" and fields[3] == "WRITE"
-            if held and int(fields[5].rsplit(":", 1)[1]) == inode:
-                return True
-        except (IndexError, ValueError):
-            continue
-    return False
+    except PermissionError:
+        return True
+    return True
 
 
 def timer_state(run_unit):
@@ -155,20 +140,19 @@ def read_run_unit():
         return None
 
 
-def read_bench(directory, newest, run_unit, proc_root):
+def read_bench(directory, newest, run_unit):
     """Read whether the newest run is live, whether DISABLED exists, and the timer's state.
 
     Args:
         directory (pathlib.Path): The records directory; DISABLED is checked for presence only.
         newest (Run | None): The newest run.
         run_unit (str | None): The systemd unit base name; None gives the timer "—".
-        proc_root (pathlib.Path): The `/proc` directory.
 
     Returns:
         Bench: The bench's state.
     """
     return Bench(
-        live=newest is not None and is_live(directory, newest, proc_root),
+        live=newest is not None and is_live(newest),
         disabled=(Path(directory) / DISABLED).exists(),
         timer=DASH if run_unit is None else timer_state(run_unit),
     )

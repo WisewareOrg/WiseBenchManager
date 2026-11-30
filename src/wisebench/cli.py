@@ -7,11 +7,10 @@ exit mapping. `test` starts a hand job for a board, `run` is the CI tick, `job` 
 import argparse
 import os
 import signal
-import subprocess
 import sys
 from pathlib import Path
 
-from wisebench import bench_run, clone, git_adapter, status
+from wisebench import bench_run, clone, status
 from wisebench.bench_state import DISABLED
 from wisebench.bench_test import BenchFailure
 from wisebench.check import Check
@@ -62,34 +61,14 @@ def _test(args, pytest_args):
         int: 0 once the job is started.
     """
     try:
-        clone.board_dir(args.board)
-    except ValueError as exc:
-        print(f"BENCH ERROR: {exc}", file=sys.stderr)
-        return 2
-    _, records = clone.locate(args.board)
-    if not clone.env_path(args.board).is_file():
-        print(f"BENCH ERROR: no access to {args.board}: its env.yaml is absent", file=sys.stderr)
-        return 2
-    if (records / DISABLED).exists():
-        print(f"BENCH ERROR: {args.board} is disabled, see {records / DISABLED}", file=sys.stderr)
-        return 2
-    try:
-        sha = git_adapter.resolve(args.ref, args.source)
-        name = bench_run.start_job(
+        name, sha = bench_run.start_hand_job(
             args.board,
-            sha,
             args.ref,
-            "test",
+            args.source,
             set_name=args.set_name,
             skip_build=args.skip_build,
-            source=args.source,
             pytest_args=pytest_args,
-            pr=None,
-            check_id=None,
         )
-    except subprocess.CalledProcessError:
-        print(f"BENCH ERROR: {args.ref} does not resolve to a commit", file=sys.stderr)
-        return 2
     except (BenchFailure, OSError) as exc:
         print(f"BENCH ERROR: {exc}", file=sys.stderr)
         return 2

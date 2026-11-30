@@ -439,7 +439,7 @@ def preview(ref, outcome, waiting):
 
     Args:
         ref (str): The ref typed.
-        outcome (dict | Exception): `Queue.preview`'s result, or what it raised.
+        outcome (dict | Exception): `git_adapter.preview`'s result, or what it raised.
         waiting (list[Waiting]): The queue.
 
     Returns:

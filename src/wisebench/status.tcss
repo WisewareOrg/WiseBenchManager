@@ -33,9 +33,10 @@ Rows:focus, #pane:focus-within { border-left: heavy $hand; }
 #queue-rows, #history-rows { height: 1fr; }
 #preview { height: auto; padding: 0 1; border: solid $hand; display: none; }
 
-#bottom { height: 2; border-top: solid $rule; }
-#state { width: 1fr; }
-#keys { width: 8; }
+#bottom { height: 4; border-top: solid $rule; }
+#board { width: auto; height: 3; border: solid $ink; padding: 0 1; margin-right: 2; text-style: bold; }
+#state { width: 1fr; height: 3; content-align: left middle; }
+#keys { width: 8; height: 3; content-align: left middle; }
 #message, #command-row { height: 1; display: none; }
 #command { width: 1fr; color: $bright; }
 #runhint { width: 26; }

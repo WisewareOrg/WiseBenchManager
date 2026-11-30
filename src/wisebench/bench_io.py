@@ -1,41 +1,77 @@
-"""Everything the watch view reads and changes: the records, the bench's state and its queue.
+"""Everything the watch view reads and changes of one board: its records, state and line.
 
-Writes go through `Queue` and `bench_state` only; nothing here takes a lock or runs git.
+Writes start jobs, cancel reservations and change `bench_state`; nothing here takes a lock.
 """
 
-import subprocess
+import re
 from datetime import UTC, datetime
-from pathlib import Path
 
-from wisebench import bench_state
-from wisebench.queue import Queue
+from wisebench import bench_run, bench_state, bench_test, git_adapter
+from wisebench.clone import locate
+from wisebench.labgrid_adapter import Place
 from wisebench.records import Records
 from wisebench.rules import Seen
 
+_JOB = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})")
 
-class BenchIO:
-    """The records, the bench's state and its queue.
+
+def _entry(name, holds):
+    """One job in a board's line, as `rules.queue` reads an entry.
 
     Args:
-        checkout (pathlib.Path): The bench's layer checkout.
-        directory (pathlib.Path): The records directory.
+        name (str): The job's labgrid name.
+        holds (bool): It holds the board.
+
+    Returns:
+        dict: A hand entry for a `hand-` job or a name that is not a job's, a merge entry for a
+        `ci-` job.
+    """
+    found = _JOB.fullmatch(name)
+    kind, sha = found.groups() if found else ("hand", "")
+    if kind == "ci":
+        return {"kind": "run", "pr": name, "title": "", "label": name, "sha": sha, "holds": holds}
+    return {"kind": "test", "id": name, "ref": name, "sha": sha, "holds": holds}
+
+
+class BenchIO:
+    """The records, the state and the line of one board.
+
+    Args:
+        board (str): The board's name.
 
     Attributes:
-        directory (pathlib.Path): The records directory.
+        board (str): The board's name.
+        directory (pathlib.Path): The board's records directory.
         records (Records): Its records.
-        queue (Queue): The bench's queue.
         unit (str | None): The `[run] unit` of the settings file.
     """
 
-    def __init__(self, checkout, directory):
-        """Open the records and the queue.
+    def __init__(self, board):
+        """Open the board's records.
 
         Args:
-            checkout (pathlib.Path): The bench's layer checkout.
-            directory (pathlib.Path): The records directory.
+            board (str): The board's name.
+
+        Raises:
+            ValueError: `board` is not a board.
         """
-        self.directory, self.records = directory, Records(directory)
-        self.queue, self.unit = Queue(checkout, directory), bench_state.read_run_unit()
+        self.board = board
+        _, self.directory = locate(board)
+        self.records = Records(self.directory)
+        self.unit = bench_state.read_run_unit()
+
+    def entries(self):
+        """List the jobs in the board's line: the one that holds it, then those that wait.
+
+        Returns:
+            list[dict]: Entries as `rules.queue` reads them.
+
+        Raises:
+            wisebench.bench_test.BenchFailure: labgrid could not be asked.
+        """
+        place = Place(self.board)
+        holder = place.holder()
+        return [_entry(name, name == holder) for name in [holder, *place.waiters()] if name]
 
     def look(self):
         """Read the records, the bench and `DISABLED`.
@@ -45,7 +81,7 @@ class BenchIO:
         """
         runs = self.records.runs()
         newest = runs[0] if runs else None
-        bench = bench_state.read_bench(self.directory, newest, self.unit, Path("/proc"))
+        bench = bench_state.read_bench(self.directory, newest, self.unit)
         try:
             stopped = (self.directory / bench_state.DISABLED).read_text(errors="replace")
         except OSError:
@@ -53,33 +89,48 @@ class BenchIO:
         now = datetime.now(UTC) if bench.live else None
         return Seen(runs, bench, stopped, now, self.directory.name)
 
-    def queue_run(self, source, ref):
-        """Queue a run by hand.
+    def preview(self, ref, source):
+        """Describe what `:run` of `ref` would start.
 
         Args:
             source (str | None): The directory to resolve `ref` in.
             ref (str): The ref.
 
         Returns:
-            str: What was queued, or that `ref` does not resolve.
+            dict: As `git_adapter.preview`.
         """
-        try:
-            entry, sha, _ = self.queue.add(ref, None, False, [], source)
-        except subprocess.CalledProcessError:
-            return f"{ref} does not resolve to a commit"
-        return f"queued {entry} {sha[:7]}"
+        return git_adapter.preview(ref, source)
 
-    def remove(self, entry):
-        """Remove a hand-queued run.
+    def start(self, source, ref):
+        """Start a hand job, as `bench test` does.
 
         Args:
-            entry (int): Its id.
+            source (str | None): The directory to resolve `ref` in.
+            ref (str): The ref.
 
         Returns:
-            str: Whether it was there.
+            str: The job started, or why it was not.
         """
-        gone = self.queue.remove(entry)
-        return f"removed queued run {entry}" if gone else f"no queued run {entry}"
+        try:
+            name, sha = bench_run.start_hand_job(self.board, ref, source)
+        except (bench_test.BenchFailure, OSError) as exc:
+            return str(exc)
+        return f"started {name} {sha[:7]}"
+
+    def remove(self, name):
+        """Cancel the reservation of a job that waits for the board.
+
+        Args:
+            name (str): The job's labgrid name.
+
+        Returns:
+            str: Whether it was waiting.
+        """
+        place = Place(self.board)
+        if place.holder() == name:
+            return f"{name} holds {self.board}"
+        gone = place.cancel(name)
+        return f"cancelled {name}" if gone else f"{name} is not waiting for {self.board}"
 
     def disable(self):
         """Stop the run timer.

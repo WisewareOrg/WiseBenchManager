@@ -13,7 +13,7 @@ class QueueView(Vertical):
 
     Attributes:
         seen (Seen): The read; bound to `Watch.seen`.
-        entries (list[dict]): `Queue.entries()`; bound to `Watch.entries`.
+        entries (list[dict]): `BenchIO.entries()`; bound to `Watch.entries`.
         previewed (tuple | None): The ref typed and what previewing it came to; bound to
             `Watch.previewed`.
     """

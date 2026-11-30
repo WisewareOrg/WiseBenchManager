@@ -8,7 +8,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 
-from wisebench import clone
+from wisebench import clone, git_adapter
 from wisebench.bench_state import DISABLED
 from wisebench.bench_test import BenchFailure, BenchTest, CandidateFailure
 from wisebench.check import Check
@@ -68,6 +68,53 @@ def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_arg
         stderr=subprocess.DEVNULL,
     )
     return job_name(kind, board, sha)
+
+
+def start_hand_job(board, ref, source, *, set_name=None, skip_build=False, pytest_args=()):
+    """Resolve `ref`, refuse a board that cannot run, and start a hand job for it.
+
+    Args:
+        board (str): The board's name.
+        ref (str): The ref to test.
+        source (str | None): A directory to resolve and fetch `ref` in.
+        set_name (str | None): The replay set name.
+        skip_build (bool): Whether the job skips the build.
+        pytest_args (Sequence[str]): Arguments for the target suite.
+
+    Returns:
+        tuple[str, str]: The job's labgrid name and the commit.
+
+    Raises:
+        BenchFailure: The board does not exist, has no `env.yaml`, is disabled, or `ref` does not
+            resolve to a commit.
+        OSError: The job's process could not be started.
+    """
+    try:
+        _, records = clone.locate(board)
+        env = clone.env_path(board)
+    except ValueError as exc:
+        raise BenchFailure(str(exc)) from exc
+    if not env.is_file():
+        raise BenchFailure(f"no access to {board}: its env.yaml is absent")
+    if (records / DISABLED).exists():
+        raise BenchFailure(f"{board} is disabled, see {records / DISABLED}")
+    try:
+        sha = git_adapter.resolve(ref, source)
+    except subprocess.CalledProcessError as exc:
+        raise BenchFailure(f"{ref} does not resolve to a commit") from exc
+    name = start_job(
+        board,
+        sha,
+        ref,
+        "test",
+        set_name=set_name,
+        skip_build=skip_build,
+        source=source,
+        pytest_args=list(pytest_args),
+        pr=None,
+        check_id=None,
+    )
+    return name, sha
 
 
 def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):

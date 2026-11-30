@@ -73,7 +73,7 @@ def queue(seen, entries):
 
     Args:
         seen (Seen): The read: the running run, if any.
-        entries (list[dict]): `Queue.entries()`.
+        entries (list[dict]): `BenchIO.entries()`.
 
     Returns:
         list[Waiting]: The rows.
@@ -87,26 +87,28 @@ def queue(seen, entries):
         rows.append(Waiting("running", run.kind == "test", label, running_sha, None, opened))
     for entry in entries:
         commit = entry["sha"] or ""
+        if entry.get("holds") and commit == running_sha:
+            continue
         if entry["kind"] == "test":
-            added = datetime.fromisoformat(entry["added"])
+            added = datetime.fromisoformat(entry["added"]) if entry.get("added") else None
             rows.append(Waiting(f"hand {entry['id']}", True, entry["ref"], commit, added))
         elif not commit or commit != running_sha:
-            title = f"PR #{entry['pr']} {entry['title']}"
+            title = entry.get("label") or f"PR #{entry['pr']} {entry['title']}"
             rows.append(Waiting(f"merge {entry['pr']}", False, title, commit))
     return rows
 
 
-def hand_entry(key):
-    """The id of the run queued by hand that a queue row's key names.
+def job_of(key):
+    """The labgrid name of the job a queue row's key names.
 
     Args:
         key (str | None): A `Waiting.key`, or None.
 
     Returns:
-        int | None: Its id; None for the running run, a merge-queue entry, or no row.
+        str | None: Its name; None for the running run, or no row.
     """
-    kind, _, entry = (key or "").partition(" ")
-    return int(entry) if kind == "hand" else None
+    kind, _, name = (key or "").partition(" ")
+    return name if kind in ("hand", "merge") else None
 
 
 def what(run):
