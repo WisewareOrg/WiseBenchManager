@@ -40,9 +40,16 @@ class GitHub:
         self.entries, self.events = [], []
         self.read_error = self.start_error = None
         monkeypatch.setattr(Check, "__init__", self._init)
-        monkeypatch.setattr(Check, "merge_queue", self._merge_queue)
-        monkeypatch.setattr(Check, "start", self._start, raising=False)
-        monkeypatch.setattr(Check, "complete", self._complete, raising=False)
+        monkeypatch.setattr(Check, "merge_queue", lambda check: self._merge_queue(check))
+        monkeypatch.setattr(
+            Check, "start", lambda check, sha: self._start(check, sha), raising=False
+        )
+        monkeypatch.setattr(
+            Check,
+            "complete",
+            lambda check, *args: self._complete(check, *args),
+            raising=False,
+        )
         real_popen = subprocess.Popen
 
         def popen(command, *args, **kwargs):
