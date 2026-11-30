@@ -2,7 +2,6 @@
 and the run's bench.log markers."""
 
 import contextlib
-import fcntl
 import os
 import re
 import subprocess
@@ -333,14 +332,3 @@ class FakePlace:
             yield
         finally:
             self.calls.append("released")
-
-
-@contextlib.contextmanager
-def holding(directory):
-    """Hold the lock `main` tries to take at `directory/lock`, on a second fd."""
-    with open(directory / "lock", "w") as held:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        try:
-            yield
-        finally:
-            fcntl.flock(held, fcntl.LOCK_UN)
