@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import create_autospec
 
 import pytest
+from bench_host import Coordinator
 from helpers import clone_root, repo_with_one_commit
 
 import wisebench
@@ -174,3 +175,19 @@ def local_zone(monkeypatch):
     yield
     monkeypatch.undo()
     time.tzset()
+
+
+@pytest.fixture
+def coordinator(tmp_path, monkeypatch):
+    """A real `labgrid-coordinator` on a free local port, named to the bench by `LG_COORDINATOR`.
+
+    Args:
+        tmp_path (pathlib.Path): Its working directory goes in here.
+        monkeypatch (pytest.MonkeyPatch): Restores `LG_COORDINATOR` at teardown.
+
+    Yields:
+        bench_host.Coordinator: The running coordinator; it is stopped at teardown.
+    """
+    with Coordinator.started(tmp_path / "coordinator") as running:
+        monkeypatch.setenv("LG_COORDINATOR", running.address)
+        yield running

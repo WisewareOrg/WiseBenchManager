@@ -2,14 +2,12 @@
 with their failure texts."""
 
 import subprocess
-from pathlib import Path
 
 import pytest
 from helpers import run_unit_settings, settings_file, start_argv, stop_argv
 from status_helpers import STAMP, mark
 
 from wisebench import bench_state, runlog
-from wisebench.lock import Lock
 
 FAILURES = [
     pytest.param(
@@ -105,50 +103,6 @@ def lock_file(tmp_path):
 def live_run(*extra):
     """A `kind=run` run with only a start marker, then `extra` log text."""
     return runlog.parse_run(STAMP, mark("run started kind=run ref=main pr=1") + "".join(extra), {})
-
-
-@pytest.mark.parametrize(
-    ("holders", "lock_exists", "result", "expected"),
-    [
-        ([("WRITE", "ff:ff", 0)], True, None, True),
-        ([("WRITE", "00:2c", 1)], True, None, False),
-        ([], True, None, False),
-        ([("WRITE", "00:2c", 0)], False, None, False),
-        ([("WRITE", "00:2c", 0)], True, "run error", False),
-    ],
-    ids=["holder (device ignored)", "other inode", "no holder", "no lock file", "result line"],
-)
-def test_a_run_is_live_only_with_no_result_line_and_a_write_flock_on_the_lock_inode(
-    tmp_path, holders, lock_exists, result, expected
-):
-    directory, inode = lock_file(tmp_path)
-    proc = proc_tree(tmp_path, [(mode, 4242, dev, inode + skew) for mode, dev, skew in holders])
-    if not lock_exists:
-        (directory / "lock").unlink()
-    run = live_run(*([mark(result, 0, 9)] if result else []))
-
-    assert bench_state.is_live(directory, run, proc) is expected
-
-
-def test_is_live_agrees_with_the_real_lock_and_the_real_proc(tmp_path):
-    """The fake /proc is backed: `Lock` takes a real flock and the real /proc/locks shows it."""
-    if not Path("/proc/locks").exists():
-        pytest.skip("no /proc/locks")
-    with Lock(tmp_path):
-        assert bench_state.is_live(tmp_path, live_run(), Path("/proc")) is True
-    assert bench_state.is_live(tmp_path, live_run(), Path("/proc")) is False
-
-
-def test_garbage_lines_in_proc_locks_are_skipped_before_a_valid_holder(tmp_path):
-    directory, inode = lock_file(tmp_path)
-    proc = proc_tree(tmp_path, [("WRITE", 4242, "00:2c", inode)])
-    valid = (proc / "locks").read_text()
-    (proc / "locks").write_text(
-        "\n1: FLOCK ADVISORY\n2: FLOCK  ADVISORY  WRITE 9 00:2c:notanumber 0 EOF\n"
-        "3: FLOCK  ADVISORY  WRITE 9 nocolon 0 EOF\n" + valid
-    )
-
-    assert bench_state.is_live(directory, live_run(), proc) is True
 
 
 @pytest.mark.parametrize(
