@@ -439,7 +439,7 @@ def preview(ref, outcome, waiting):
 
     Args:
         ref (str): The ref typed.
-        outcome (dict | Exception): `Queue.preview`'s result, or what it raised.
+        outcome (dict | Exception): `BenchIO.preview`'s result, or what it raised.
         waiting (list[Waiting]): The queue.
 
     Returns:
@@ -450,7 +450,7 @@ def preview(ref, outcome, waiting):
         return palette.line((f"{ref} does not resolve", "failed"))
     state = "clean tree" if outcome["clean"] else "uncommitted changes in the checkout"
     ahead = [each.label for each in waiting if each.key == "running" or each.by_hand]
-    place = f"joins as {len(ahead) + 1}" + (f", after {ahead[-1]}" if ahead else "")
+    place = f"joins as {len(ahead) + 1}" + (f", after {ahead[-1]}" if ahead and ahead[-1] else "")
     resolved = f'resolves to {outcome["sha"][:7]} "{outcome["subject"]}", {state}'
     return Text("\n").join(
         [

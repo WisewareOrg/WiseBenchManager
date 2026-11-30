@@ -34,6 +34,7 @@ Rows:focus, #pane:focus-within { border-left: heavy $hand; }
 #preview { height: auto; padding: 0 1; border: solid $hand; display: none; }
 
 #bottom { height: 2; border-top: solid $rule; }
+#board { width: auto; padding: 0 1; margin-right: 1; color: $ground; background: $ink; text-style: bold; }
 #state { width: 1fr; }
 #keys { width: 8; }
 #message, #command-row { height: 1; display: none; }
