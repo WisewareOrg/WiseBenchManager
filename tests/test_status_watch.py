@@ -27,6 +27,7 @@ from helpers import (
     source_repo,
     start_argv,
     stop_argv,
+    write_bench_toml,
 )
 from status_helpers import (
     NAMES,
@@ -577,6 +578,14 @@ class LabgridCase(WatchCase):
         rows = dict(self.table("#queue-rows"))
         return " ".join(rows[self.row_of("#queue-rows")])
 
+    def github(self):
+        """Serve one merge-queue entry, PR 31 `Add slot check`, through `Check`."""
+        write_bench_toml(self.clone.checkout)
+        add_settings('[github]\nrepo = "a/b"\napp_id = 1\nprivate_key = "/k"\ncheck = "bench"\n')
+        entries = [{"pr": 31, "title": "Add slot check", "sha": "9" * 40, "checks": []}]
+        self.monkeypatch.setattr(Check, "__init__", lambda self, *args: None)
+        self.monkeypatch.setattr(Check, "merge_queue", lambda self: entries)
+
     def fill_line(self, *placed):
         """Put runs in the board's line: the first holds it, the rest wait, by priority and age.
 
@@ -665,10 +674,7 @@ class TestRunCommand(LabgridCase):
             await self.command(":run -C src HEAD")
 
             await self.eventually(
-                lambda: (
-                    self.bench.coordinator.waiting("build")
-                    == [self.started(here), self.started(there)]
-                ),
+                lambda: self.bench.waiting("build") == [self.started(here), self.started(there)],
                 "a run each, at the commit the ref names",
             )
 
@@ -729,6 +735,7 @@ class TestWhichRun(LabgridCase):
 
     def two_live_runs(self):
         """The CI run (older record) and a newer hand run, both with a live process."""
+        self.github()
         pid = os.getpid()
         self.record(run_log("build", kind="run", pr=31, pid=pid, name=self.CI), OLDER)
         newer = run_log("checkout", kind="test", ref="feature/x", pr=None, pid=pid, name=self.HAND)
@@ -790,13 +797,6 @@ class TestQueueRows(LabgridCase):
         "hand-zero-1-ccccccc-4242",
         "ci-zero-1-bbbbbbb-4242",
     )
-
-    def github(self):
-        """Serve one merge-queue entry, PR 31 `Add slot check`, through `Check`."""
-        add_settings('[github]\nrepo = "a/b"\napp_id = 1\nprivate_key = "/k"\ncheck = "bench"\n')
-        entries = [{"pr": 31, "title": "Add slot check", "sha": "9" * 40, "checks": []}]
-        self.monkeypatch.setattr(Check, "__init__", lambda self, *args: None)
-        self.monkeypatch.setattr(Check, "merge_queue", lambda self: entries)
 
     async def rows(self, count):
         """Open the Queue and return its rows once it has `count`."""
@@ -1187,7 +1187,7 @@ class TestKeys(LabgridCase):
     async def test_keys_that_arrive_in_one_burst_act_as_if_typed_one_by_one(self):
         for name in (STAMP, OLDER, OLDEST):
             self.record(run_log(), name)
-        waiting = [(f"hand-zero-1-{n}", -1) for n in ("2222222", "3333333")]
+        waiting = [(f"hand-zero-1-{n}-4242", -1) for n in ("2222222", "3333333")]
         self.fill_line(("hand-zero-1-1111111-4242", -1), *waiting)
         self.periods(queue=OFTEN)
         names = {":": "colon", "/": "slash", " ": "space", "\r": "enter", "\b": "backspace"}

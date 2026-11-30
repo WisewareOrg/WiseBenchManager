@@ -11,7 +11,7 @@ import subprocess
 import pytest
 from helpers import BOARD, MACHINE, add_settings, head_sha, run_unit_settings
 from labgrid_helpers import eventually, start_coordinator
-from toy import name_of, without_pid
+from toy import name_of, started_prefix, without_pid
 
 from wisebench import rules
 from wisebench.records import Records
@@ -39,7 +39,7 @@ def test_a_run_that_has_no_image_waits_in_the_builders_line_not_the_boards(bench
     done = start(bench, sha)
 
     name = name_of("hand", BOARD, sha)
-    assert done.stdout.split()[:2] == ["started", name]
+    assert started_prefix(done) == name
     eventually(lambda: bench.waiting("build") == [name], "the run waits for build")
     assert bench.waiting(BOARD) == []
     assert bench.stages() == []
