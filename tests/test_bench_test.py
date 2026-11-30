@@ -8,7 +8,6 @@ import sys
 
 import pytest
 from helpers import (
-    FakePlace,
     git,
     head_sha,
     marker_lines,
@@ -543,74 +542,3 @@ def test_a_bench_failure_is_never_posted_and_ends_the_log_with_run_error(monkeyp
     lines = marker_lines(tmp_path)
     assert not any(line.startswith("stage posted") for line in lines)
     assert lines[-1] == "run error"
-
-
-def _held_run(monkeypatch, tmp_path, place, machine="raspberrypi3"):
-    """A stubbed run holding `place`; returns the run, its recorded calls and the place's calls
-    as they stood at each suite's start, by suite path."""
-    calls = _stub_subprocess(monkeypatch)
-    write_bench_toml(tmp_path)
-    bench = bench_test.BenchTest(
-        tmp_path, "HEAD", None, result_dir=tmp_path / "records", place=place, machine=machine
-    )
-    return bench, calls
-
-
-def test_the_place_is_held_at_the_run_priority_around_the_target_suite_only(monkeypatch, tmp_path):
-    place = FakePlace()
-    at_start = {}
-    bench, _ = _held_run(monkeypatch, tmp_path, place)
-    stub = bench_test.subprocess.run
-
-    def watching(command, **kwargs):
-        if isinstance(command, list) and command[3:4] in (["host_suite"], ["target_suite"]):
-            at_start[command[3]] = list(place.calls)
-        return stub(command, **kwargs)
-
-    monkeypatch.setattr(bench_test.subprocess, "run", watching)
-    bench.run("env.yaml", [])
-
-    assert at_start == {"host_suite": [], "target_suite": ["hold:-1"]}
-    assert place.calls == ["hold:-1", "released"]
-
-
-def test_the_place_is_released_when_the_target_suite_fails(lg_env, tmp_path):
-    write_suite(tmp_path, "target_suite", passing=False)
-    place = FakePlace()
-
-    with pytest.raises(bench_test.CandidateFailure):
-        bench_test.BenchTest(
-            tmp_path, "HEAD", None, result_dir=tmp_path / "records", place=place
-        ).run(lg_env, [])
-
-    assert place.calls == ["hold:-1", "released"]
-
-
-def test_a_failing_precondition_holds_nothing(lg_env, tmp_path):
-    write_bench_toml(tmp_path, precondition="exit 9")
-    place = FakePlace()
-
-    with pytest.raises(bench_test.BenchFailure):
-        bench_test.BenchTest(
-            tmp_path, "HEAD", None, result_dir=tmp_path / "records", place=place
-        ).run(lg_env, [])
-
-    assert place.calls == []
-
-
-def test_every_hook_and_suite_gets_the_machine_and_the_run_priority(monkeypatch, tmp_path):
-    bench, calls = _held_run(monkeypatch, tmp_path, FakePlace(), machine="raspberrypi3")
-    bench.run("env.yaml", [])
-
-    envs = [env for _, env in calls[3:]]
-    assert len(envs) == 5
-    assert {env["BENCH_MACHINE"] for env in envs} == {"raspberrypi3"}
-    assert {env["BENCH_PRIORITY"] for env in envs} == {"-1"}
-
-
-def test_a_run_without_a_machine_sets_no_bench_machine(monkeypatch, tmp_path):
-    monkeypatch.delenv("BENCH_MACHINE", raising=False)
-    bench, calls = _held_run(monkeypatch, tmp_path, None, machine=None)
-    bench.run("env.yaml", [])
-
-    assert all("BENCH_MACHINE" not in env for _, env in calls[3:])

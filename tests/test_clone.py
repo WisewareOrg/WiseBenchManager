@@ -32,3 +32,11 @@ def test_accessible_boards_lists_only_boards_whose_env_yaml_is_in_by_name(bench_
         if access:
             (folder / "env.yaml").write_text("targets: {}\n")
     assert clone.accessible_boards() == ["a-board", BOARD]
+
+
+def test_the_builders_clone_is_builder_in_the_bench(bench_clone):
+    assert clone.builder_dir() == clone.root() / "builder"
+
+
+def test_finished_images_are_kept_in_images_in_the_bench(bench_clone):
+    assert clone.images_dir() == clone.root() / "images"
