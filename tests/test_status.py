@@ -564,7 +564,7 @@ REAL_RUNS = {
 def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
     tmp_path, setup, options, expected, sections, result, raises
 ):
-    """The parser reads what a job's `BenchTest` wrote: stage states, result, sha, pr, sections
+    """The parser reads what a run's `BenchTest` wrote: stage states, result, sha, pr, sections
     and the real report.jsonl outcome and failure lines, for each way a run can end."""
     layer = make_layer(tmp_path, precondition=options.get("precondition", "true"), extra=setup)
     post = None if options.get("post") is False else (lambda failure, run_dir: None)

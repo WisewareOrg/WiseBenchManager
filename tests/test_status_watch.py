@@ -106,12 +106,12 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
     @staticmethod
     def with_pid(text):
-        """`text` with this process's pid on its `run started` line: a job that is alive."""
+        """`text` with this process's pid on its `run started` line: a run that is alive."""
         first, _, rest = text.partition("\n")
         return f"{first} pid={os.getpid()}\n{rest}"
 
     def live(self):
-        """Make the newest run's job alive: its `run started` line names a process that is."""
+        """Make the newest run's process alive: its `run started` line names a process that is."""
         self.alive = True
         log = self.records / STAMP / "bench.log"
         if log.exists():
@@ -254,7 +254,7 @@ class TestRun(WatchCase):
             assert list(self.log.lines) == ["hello"], "the open stage's output"
             assert "RUNNING" in self.shown("#state"), "the bench's state"
 
-    async def test_a_run_whose_job_is_alive_is_running_and_one_whose_job_is_gone_is_not(self):
+    async def test_a_run_whose_run_is_alive_is_running_and_one_whose_run_is_gone_is_not(self):
         gone = subprocess.Popen([sys.executable, "-c", "pass"])
         gone.wait()
         self.record(run_log("build", pid=gone.pid), OLDER)
@@ -265,8 +265,8 @@ class TestRun(WatchCase):
             self.record(run_log("build", pid=gone.pid))
             await self.read()
 
-            assert "RUNNING" in alive, "the job's process is alive"
-            assert "RUNNING" not in self.shown("#state"), "the job's process is gone"
+            assert "RUNNING" in alive, "the run's process is alive"
+            assert "RUNNING" not in self.shown("#state"), "the run's process is gone"
 
     async def test_the_stage_shown_follows_the_run_until_one_is_picked_and_1_goes_back(self):
         self.record(run_log("build"))
@@ -543,7 +543,7 @@ class TestHistory(WatchCase):
 
 
 class LabgridCase(WatchCase):
-    """A watch case with jobs in labgrid's lines, read through a real coordinator."""
+    """A watch case with runs in labgrid's lines, read through a real coordinator."""
 
     @property
     def bench(self):
@@ -564,8 +564,8 @@ class LabgridCase(WatchCase):
         rows = dict(self.table("#queue-rows"))
         return " ".join(rows[self.row_of("#queue-rows")])
 
-    def jobs(self, *placed):
-        """Put jobs in the board's line: the first holds it, the rest wait, by priority and age.
+    def fill_line(self, *placed):
+        """Put runs in the board's line: the first holds it, the rest wait, by priority and age.
 
         Args:
             *placed: `(name, priority)` pairs.
@@ -578,7 +578,7 @@ class LabgridCase(WatchCase):
 
 class TestQueue(LabgridCase):
     async def test_the_queue_lists_the_boards_holder_then_its_waiters_in_the_lines_order(self):
-        self.jobs(
+        self.fill_line(
             ("hand-zero-1-1111111", -1),
             ("ci-zero-1-2222222", -2),
             ("hand-zero-1-3333333", -1),
@@ -590,12 +590,22 @@ class TestQueue(LabgridCase):
             rows = self.lines()
             order = [next(w for w in row.split() if len(w) == 7 and w.isalnum()) for row in rows]
             assert [sha for sha in order if sha[0] in "123"] == ["1111111", "3333333", "2222222"]
-            assert "by hand" in rows[0] and "by hand" in rows[1], "hand jobs are by hand"
-            assert "merge queue" in rows[2], "a CI job is the merge queue's"
+            assert "by hand" in rows[0] and "by hand" in rows[1], "hand runs are by hand"
+            assert "merge queue" in rows[2], "a CI run is the merge queue's"
+
+    async def test_a_merge_queue_row_shows_the_runs_name(self):
+        self.fill_line(("hand-zero-1-1111111", -1), ("ci-zero-1-2222222", -2))
+
+        async with self.watch():
+            await self.queue_has(2)
+
+            rows = self.lines()
+            assert "ci-zero-1-2222222" in rows[1], rows
+            assert "merge queue" in rows[1], rows
 
     async def test_the_queue_lists_the_shown_boards_line_only(self):
         self.bench.add_board("prod")
-        self.jobs(("hand-zero-1-1111111", -1))
+        self.fill_line(("hand-zero-1-1111111", -1))
         self.bench.coordinator.acquire("prod", "hand-prod-2222222")
 
         async with self.watch():
@@ -615,7 +625,7 @@ class TestQueue(LabgridCase):
             await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 2, "the next read")
 
     async def test_a_coordinator_that_cannot_be_read_is_said_and_the_rows_stay(self):
-        self.jobs(("hand-zero-1-1111111", -1))
+        self.fill_line(("hand-zero-1-1111111", -1))
         self.periods(queue=OFTEN)
 
         async with self.watch():
@@ -629,10 +639,10 @@ class TestQueue(LabgridCase):
 
 class TestRunCommand(LabgridCase):
     def started(self, sha, board=BOARD):
-        """The job a `bench test` of `sha` on `board` starts, as the coordinator names it."""
+        """The run a `bench test` of `sha` on `board` starts, as the coordinator names it."""
         return f"hand-{board}-{sha[:7]}"
 
-    async def test_run_starts_a_job_for_the_commit_the_ref_names_here_or_in_a_directory(self):
+    async def test_run_starts_a_run_for_the_commit_the_ref_names_here_or_in_a_directory(self):
         here = self.bench.commit("here")
         there = source_repo(self.clone.elsewhere / "src")
         self.bench.coordinator.acquire("build", "interactive")
@@ -646,7 +656,7 @@ class TestRunCommand(LabgridCase):
                     self.bench.coordinator.waiting("build")
                     == [self.started(here), self.started(there)]
                 ),
-                "a job each, at the commit the ref names",
+                "a run each, at the commit the ref names",
             )
 
     async def test_a_ref_that_does_not_resolve_starts_nothing_and_says_so(self):
@@ -659,9 +669,9 @@ class TestRunCommand(LabgridCase):
             )
 
             assert self.bench.coordinator.waiting("build") == [], "nothing is waiting"
-            assert self.bench.processes() == [], "no job"
+            assert self.bench.processes() == [], "no run"
 
-    async def test_a_disabled_board_starts_no_job_and_says_so(self):
+    async def test_a_disabled_board_starts_no_run_and_says_so(self):
         sha = self.bench.commit("x")
         (self.records / "DISABLED").write_text(STOPPED)
         self.bench.coordinator.acquire("build", "interactive")
@@ -701,9 +711,9 @@ class TestRunCommand(LabgridCase):
 
 class TestRemoveCommand(LabgridCase):
     def setUp(self):
-        """A board held by one job, with a hand job and a CI job waiting for it."""
+        """A board held by one run, with a hand run and a CI run waiting for it."""
         self.hand, self.ci = "hand-zero-1-aaaaaaa", "ci-zero-1-bbbbbbb"
-        self.jobs(("hand-zero-1-ffffff0", -1), (self.hand, -1), (self.ci, -2))
+        self.fill_line(("hand-zero-1-ffffff0", -1), (self.hand, -1), (self.ci, -2))
 
     def waiting(self):
         """The names waiting for the board."""
@@ -719,14 +729,18 @@ class TestRemoveCommand(LabgridCase):
 
         await self.eventually(on_row, f"the cursor is on {text}")
 
-    async def test_remove_cancels_the_reservation_of_the_selected_job_only(self):
+    async def said(self):
+        """Wait until the command has said what came of it."""
+        await self.eventually(lambda: self.message != "", "the command said what came of it")
+
+    async def test_remove_cancels_the_reservation_of_the_selected_run_only(self):
         async with self.watch():
             await self.queue_has(3)
             await self.press("j")
             await self.selected("aaaaaaa")
             await self.command(":remove")
 
-            await self.eventually(lambda: self.waiting() == [self.ci], "only the selected job")
+            await self.eventually(lambda: self.waiting() == [self.ci], "only the selected run")
 
     async def test_remove_means_the_row_selected_when_the_line_opened(self):
         self.periods(queue=OFTEN)
@@ -737,17 +751,19 @@ class TestRemoveCommand(LabgridCase):
             await self.press(*":remove")
             self.bench.coordinator.cancel(self.hand)
             await self.selected("ffffff0")
+            assert self.message == "", "nothing is said before the command runs"
             await self.press("enter")
-            await self.pilot.pause(0.3)
+            await self.said()
 
-            assert self.waiting() == [self.ci], "the job in its place stays"
+            assert self.waiting() == [self.ci], "the run in its place stays"
 
-    async def test_remove_on_the_job_that_holds_the_board_cancels_nothing(self):
+    async def test_remove_on_the_run_that_holds_the_board_cancels_nothing(self):
         async with self.watch():
             await self.queue_has(3)
             await self.selected("ffffff0")
+            assert self.message == "", "nothing is said before the command runs"
             await self.command(":remove")
-            await self.pilot.pause(0.3)
+            await self.said()
 
             assert self.bench.coordinator.holder(BOARD) == "hand-zero-1-ffffff0"
             assert self.waiting() == [self.hand, self.ci], "nobody left the line"
@@ -758,8 +774,9 @@ class TestRemoveCommand(LabgridCase):
             await self.press("j")
             await self.selected("aaaaaaa")
             await self.press("1")
+            assert self.message == "", "nothing is said before the command runs"
             await self.command(":remove")
-            await self.pilot.pause(0.3)
+            await self.said()
 
             assert self.waiting() == [self.hand, self.ci], "nothing is removed"
 
@@ -908,7 +925,7 @@ class TestReads(LabgridCase):
             assert not returned, "before the call returned"
 
     async def test_looking_around_and_cancelling_every_command_writes_nothing(self):
-        self.jobs(("hand-zero-1-1111111", -1))
+        self.fill_line(("hand-zero-1-1111111", -1))
         self.record(
             run_log("target_suite", target_suite=queued("a") + started_log("a", 26, "boot")),
             target_suite=reports("a"),
@@ -939,7 +956,7 @@ class TestReads(LabgridCase):
             assert QUESTION in asked, "the question was asked"
             assert self.snapshot() == before, "no byte and no mtime changes"
             started = [argv for argv in processes if argv[0] != "git"]
-            assert started == [], "no job process started; the preview only reads with git"
+            assert started == [], "no run process started; the preview only reads with git"
             assert self.commands() == [], "systemctl is only asked whether the timer is active"
             assert self.bench.coordinator.holder(BOARD) == "hand-zero-1-1111111", (
                 "labgrid is only read"
@@ -1008,7 +1025,7 @@ class TestKeys(LabgridCase):
         for name in (STAMP, OLDER, OLDEST):
             self.record(run_log(), name)
         waiting = [(f"hand-zero-1-{n}", -1) for n in ("2222222", "3333333")]
-        self.jobs(("hand-zero-1-1111111", -1), *waiting)
+        self.fill_line(("hand-zero-1-1111111", -1), *waiting)
         self.periods(queue=OFTEN)
         names = {":": "colon", "/": "slash", " ": "space", "\r": "enter", "\b": "backspace"}
         for label, before, burst, outcome in (

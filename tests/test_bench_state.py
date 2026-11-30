@@ -1,4 +1,4 @@
-"""`bench_state`: liveness from the job's pid, the timer's state, the run unit, and the systemctl
+"""`bench_state`: liveness from the run's pid, the timer's state, the run unit, and the systemctl
 calls with their failure texts."""
 
 import os
@@ -137,7 +137,7 @@ def live_run(pid, *extra):
     ],
     ids=["alive pid", "gone pid", "no pid", "a result"],
 )
-def test_a_run_is_live_only_with_no_result_line_and_a_job_pid_that_is_alive(pid, result, expected):
+def test_a_run_is_live_only_with_no_result_line_and_a_run_pid_that_is_alive(pid, result, expected):
     if pid == "gone":
         done = subprocess.Popen(["true"])
         done.wait()

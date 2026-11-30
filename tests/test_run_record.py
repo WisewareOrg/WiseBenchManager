@@ -1,10 +1,10 @@
-"""A job's run record: it names the job's own pid, from the moment the job starts."""
+"""A run's record names the run's own pid, from the moment the run starts."""
 
 import os
 
 from helpers import BOARD
 from labgrid_helpers import eventually
-from test_job import start
+from test_run import start
 
 
 def started_line(bench, board=BOARD):
@@ -21,7 +21,7 @@ def alive(pid):
     return True
 
 
-def test_a_job_records_its_run_and_its_own_pid_as_soon_as_it_starts_before_it_waits_in_any_line(
+def test_a_run_records_its_run_and_its_own_pid_as_soon_as_it_starts_before_it_waits_in_any_line(
     bench,
 ):
     bench.coordinator.acquire("build", "interactive")
@@ -29,7 +29,7 @@ def test_a_job_records_its_run_and_its_own_pid_as_soon_as_it_starts_before_it_wa
 
     start(bench, sha)
 
-    eventually(lambda: len(bench.runs(BOARD)) == 1, "the job's run folder exists while it waits")
+    eventually(lambda: len(bench.runs(BOARD)) == 1, "the run's folder exists while it waits")
     line = started_line(bench)
     assert line.endswith(tuple(f"pid={pid}" for pid in bench.processes())), line
     pid = int(line.rsplit("pid=", 1)[1])

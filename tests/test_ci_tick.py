@@ -1,6 +1,6 @@
-"""`bench run`, the CI tick: one merge-queue read, a job per CI board per unanswered entry.
+"""`bench run`, the CI tick: one merge-queue read, a run per CI board per unanswered entry.
 
-GitHub is the only thing faked: `Check`'s three calls are replaced on the class. The jobs the tick
+GitHub is the only thing faked: `Check`'s three calls are replaced on the class. The runs the tick
 starts are real processes, seen in labgrid's builder line, which the test holds so they only wait.
 """
 
@@ -39,6 +39,7 @@ class GitHub:
     def __init__(self, monkeypatch):
         self.entries, self.events = [], []
         self.read_error = self.start_error = None
+        self.issued = {}
         monkeypatch.setattr(Check, "__init__", self._init)
         monkeypatch.setattr(Check, "merge_queue", lambda check: self._merge_queue(check))
         monkeypatch.setattr(Check, "start", lambda check, sha: self._start(check, sha))
@@ -51,7 +52,7 @@ class GitHub:
 
         def popen(command, *args, **kwargs):
             if command[0] == sys.executable:
-                self.events.append(("job", None, None))
+                self.events.append(("run", tuple(command), None))
             elif "fetch" in command:
                 self.events.append(("fetch", None, None))
             return real_popen(command, *args, **kwargs)
@@ -72,7 +73,8 @@ class GitHub:
         self.events.append(("start", check.test_name, sha))
         if self.start_error:
             raise self.start_error
-        return len(self.events)
+        self.issued[(check.test_name, sha)] = len(self.events)
+        return self.issued[(check.test_name, sha)]
 
     def _complete(self, check, check_id, conclusion, title, summary):
         self.events.append(("complete", check.test_name, conclusion))
@@ -128,22 +130,22 @@ def test_one_tick_reads_the_merge_queue_once_however_many_ci_boards_there_are(ti
     assert len(tick.github.seen("read")) == 1
 
 
-def test_it_starts_a_ci_job_per_ci_board_per_entry_and_none_for_a_board_that_is_not_ci(tick):
+def test_it_starts_a_ci_run_per_ci_board_per_entry_and_none_for_a_board_that_is_not_ci(tick):
     tick.github.entries = [entry(1, FIRST), entry(2, SECOND)]
 
     assert tick.run() == 0
 
     wanted = names((BOARD, FIRST), (BOARD, SECOND), ("pi3a", FIRST), ("pi3a", SECOND))
-    eventually(lambda: waiting(tick) == wanted, "a job per CI board per entry waits for build")
+    eventually(lambda: waiting(tick) == wanted, "a run per CI board per entry waits for build")
 
 
-def test_a_ci_job_waits_at_priority_minus_2(tick):
+def test_a_ci_run_waits_at_priority_minus_2(tick):
     tick.github.entries = [entry(1, FIRST)]
 
     tick.run()
 
     name = name_of("ci", BOARD, FIRST)
-    eventually(lambda: tick.bench.coordinator.reservation_of(name), "the job has a reservation")
+    eventually(lambda: tick.bench.coordinator.reservation_of(name), "the run has a reservation")
     assert tick.bench.coordinator.reservation_of(name)["prio"] == -2.0
 
 
@@ -161,29 +163,29 @@ def test_an_entry_that_carries_a_types_check_is_skipped_for_that_type_only(tick)
     }
 
 
-def test_the_check_is_posted_in_progress_before_its_job_starts(tick):
+def test_the_check_is_posted_in_progress_before_its_run_starts(tick):
     tick.github.entries = [entry(1, FIRST), entry(2, SECOND)]
 
     tick.run()
 
-    starts = jobs = 0
+    starts = runs = 0
     for kind, _, _ in tick.github.events:
         starts += kind == "start"
-        jobs += kind == "job"
-        assert jobs <= starts, tick.github.events
-    assert starts == jobs == 4
+        runs += kind == "run"
+        assert runs <= starts, tick.github.events
+    assert starts == runs == 4
 
 
 def test_a_second_tick_starts_nothing_for_entries_whose_checks_are_now_answered(tick):
     tick.github.entries = [entry(1, FIRST), entry(2, SECOND)]
     tick.run()
-    eventually(lambda: len(waiting(tick)) == 4, "four jobs wait")
+    eventually(lambda: len(waiting(tick)) == 4, "four runs wait")
     tick.github.answered()
     before = list(tick.github.events)
 
     assert tick.run() == 0
 
-    assert [e for e in tick.github.events[len(before) :] if e[0] in ("start", "job")] == []
+    assert [e for e in tick.github.events[len(before) :] if e[0] in ("start", "run")] == []
     assert len(waiting(tick)) == 4
 
 
@@ -193,10 +195,10 @@ def test_an_entry_github_has_not_built_yet_starts_nothing(tick):
     assert tick.run() == 0
 
     assert tick.github.seen("start") == []
-    assert tick.github.seen("job") == []
+    assert tick.github.seen("run") == []
 
 
-def test_a_ci_board_that_is_disabled_starts_no_job(tick):
+def test_a_ci_board_that_is_disabled_starts_no_run(tick):
     tick.github.entries = [entry(1, FIRST)]
     (tick.bench.boards["pi3a"] / "records" / "DISABLED").write_text("stamp\nreason\n")
 
@@ -206,7 +208,7 @@ def test_a_ci_board_that_is_disabled_starts_no_job(tick):
     assert {name for _, name, _ in tick.github.seen("start")} == {f"{CHECK} ({MACHINE})"}
 
 
-def test_a_ci_board_without_its_env_yaml_starts_no_job(tick):
+def test_a_ci_board_without_its_env_yaml_starts_no_run(tick):
     tick.github.entries = [entry(1, FIRST)]
     (tick.bench.boards["pi3a"] / "env.yaml").unlink()
 
@@ -231,22 +233,22 @@ def test_a_failed_merge_queue_read_exits_nonzero_with_the_reason_and_changes_not
     failed_tick_changes_nothing(tick, capsys, "github is down")
 
     assert tick.github.seen("start") == []
-    assert tick.github.seen("job") == []
+    assert tick.github.seen("run") == []
     assert waiting(tick) == set()
 
 
-def test_a_failed_check_post_exits_nonzero_with_the_reason_and_starts_no_job(tick, capsys):
+def test_a_failed_check_post_exits_nonzero_with_the_reason_and_starts_no_run(tick, capsys):
     (tick.bench.boards["pi3a"] / "env.yaml").unlink()
     tick.github.entries = [entry(1, FIRST)]
     tick.github.start_error = RuntimeError("cannot post the check")
 
     failed_tick_changes_nothing(tick, capsys, "cannot post the check")
 
-    assert tick.github.seen("job") == []
+    assert tick.github.seen("run") == []
     assert waiting(tick) == set()
 
 
-def test_a_job_that_cannot_be_started_exits_nonzero_with_the_reason_and_changes_nothing(
+def test_a_run_that_cannot_be_started_exits_nonzero_with_the_reason_and_changes_nothing(
     tick, capsys, monkeypatch
 ):
     (tick.bench.boards["pi3a"] / "env.yaml").unlink()
@@ -271,4 +273,26 @@ def test_settings_without_a_github_table_end_the_tick_with_a_non_zero_exit_namin
     assert tick.run() != 0
 
     assert "github" in capsys.readouterr().err
-    assert tick.github.seen("job") == []
+    assert tick.github.seen("run") == []
+
+
+def flag(command, name):
+    """The value after `name` in a run's command line."""
+    return command[command.index(name) + 1]
+
+
+def test_each_run_carries_the_check_id_start_returned_and_its_entrys_pr(tick):
+    tick.github.entries = [entry(11, FIRST), entry(12, SECOND)]
+    prs = {FIRST: 11, SECOND: 12}
+    machines = {BOARD: MACHINE, "pi3a": PI3}
+
+    tick.run()
+
+    commands = [command for _, command, _ in tick.github.seen("run")]
+    assert len(commands) == 4
+    for command in commands:
+        name = f"{CHECK} ({machines[flag(command, '--board')]})"
+        sha = flag(command, "--sha")
+        assert int(flag(command, "--check-id")) == tick.github.issued[(name, sha)], command
+        assert int(flag(command, "--pr")) == prs[sha], command
+        assert flag(command, "--kind") == "run", command

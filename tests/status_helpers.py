@@ -76,7 +76,7 @@ def run_log(until=None, state="open", kind="run", ref="main", pr=31, pid=None, *
         kind (str): "run" or "test".
         ref (str): The ref.
         pr (int | None): The PR, for a "run".
-        pid (int | None): The job's pid, recorded on the `run started` line; None records none.
+        pid (int | None): The run's pid, recorded on the `run started` line; None records none.
         **bodies (str): Per stage, the text between its markers.
 
     Returns:

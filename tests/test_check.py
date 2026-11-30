@@ -228,7 +228,7 @@ def test_start_creates_the_check_run_in_progress_and_returns_its_id(monkeypatch,
     assert "conclusion" not in write["input"]
 
 
-@pytest.mark.parametrize("conclusion", ["success", "failure"])
+@pytest.mark.parametrize("conclusion", ["success", "failure", "cancelled"])
 def test_complete_finishes_the_check_run_with_the_verdict(
     monkeypatch, private_key_path, conclusion
 ):

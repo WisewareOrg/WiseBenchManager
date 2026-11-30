@@ -206,6 +206,17 @@ class Bench:
             timeout=60,
         )
 
+    def spawn(self, *args):
+        """Start `bench <args>` in the background, output to `spawned.log`; returns the process."""
+        out = (self.log / "spawned.log").open("ab")
+        return subprocess.Popen(
+            [sys.executable, "-m", "wisebench.cli", *args],
+            cwd=self.clone.elsewhere,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+
     def events(self):
         """What the toy layer recorded so far, in order."""
         path = self.log / "events.jsonl"
@@ -287,5 +298,5 @@ class Bench:
 
 
 def name_of(kind, board, sha):
-    """The labgrid name of a job: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
+    """The labgrid name of a run: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
     return f"{kind}-{board}-{sha[:7]}"

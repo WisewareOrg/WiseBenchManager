@@ -1,4 +1,4 @@
-"""A process that waits in a place's line through `labgrid_adapter`, as a job does.
+"""A process that waits in a place's line through `labgrid_adapter`, as a run does.
 
 Usage: adapter_waiter.py PLACE PRIORITY LOG RELEASE_FILE
 

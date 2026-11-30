@@ -1,4 +1,4 @@
-"""`git_adapter`: what a hand job of a ref would run, and the bounds on git's network calls."""
+"""`git_adapter`: what a hand run of a ref would run, and the bounds on git's network calls."""
 
 import contextlib
 import os

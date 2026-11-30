@@ -63,7 +63,7 @@ def test_it_refuses_with_exit_2_a_ref_that_does_not_resolve_in_the_directory_it_
     refused(bench, "--board", BOARD, "-C", str(source), "no-such-branch")
 
 
-def test_a_branch_name_resolves_on_the_remote_and_names_the_job_for_its_commit(bench):
+def test_a_branch_name_resolves_on_the_remote_and_names_the_run_for_its_commit(bench):
     branch = subprocess.run(
         ["git", "symbolic-ref", "--short", "HEAD"], cwd=bench.layer, capture_output=True, text=True
     ).stdout.strip()
@@ -106,7 +106,7 @@ def test_resolving_touches_neither_the_builder_nor_the_boards_clone(bench, by):
     assert done.returncode == 0, done.stderr
     eventually(
         lambda: bench.coordinator.waiting("build") == [name_of("hand", BOARD, sha)],
-        "the job waits for build, so no tree has been used yet",
+        "the run waits for build, so no tree has been used yet",
     )
 
     assert snapshot(*trees) == before
@@ -145,7 +145,7 @@ def test_a_tilde_directory_is_expanded(bench, tmp_path):
     assert done.stdout.split()[:2] == ["started", name_of("hand", BOARD, sha)]
 
 
-def test_a_directory_that_is_not_a_repository_is_refused_and_starts_no_job(bench, tmp_path):
+def test_a_directory_that_is_not_a_repository_is_refused_and_starts_no_run(bench, tmp_path):
     (tmp_path / "plain").mkdir()
 
     refused(bench, "--board", BOARD, "-C", str(tmp_path / "plain"), "HEAD")

@@ -86,7 +86,7 @@ def make_bench(tmp_path, layer, **options):
 
 
 def run_all(tmp_path, layer, *, args=(), post=None, bench=None, **options):
-    """Run a job's two parts: begin, the builder's stages unless skipped, the board's stages."""
+    """Run a run's two parts: begin, the builder's stages unless skipped, the board's stages."""
     bench = bench or make_bench(tmp_path, layer, **options)
     lg_env = write_lg_env(layer.tree)
     bench.begin()
@@ -373,7 +373,7 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(tmp_path, capsy
     ]
 
 
-def test_begin_writes_the_run_folder_and_the_started_line_ending_in_the_jobs_pid(tmp_path):
+def test_begin_writes_the_run_folder_and_the_started_line_ending_in_the_runs_pid(tmp_path):
     layer = make_layer(tmp_path)
 
     make_bench(tmp_path, layer).begin()
