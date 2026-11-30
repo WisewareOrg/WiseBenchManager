@@ -413,7 +413,7 @@ class Watch(App):
         elif text == ":enable":
             self.action_command("", ENABLE.format(board=self.io.board))
         elif text == ":remove":
-            name = rules.job_of(target)
+            name = rules.run_of(target)
             if name is not None:
                 self.write(self.io.remove, name)
             else:

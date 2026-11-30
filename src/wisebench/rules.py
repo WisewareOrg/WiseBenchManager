@@ -95,15 +95,15 @@ def queue(seen, entries):
         if entry["kind"] == "test":
             added = datetime.fromisoformat(entry["added"]) if entry.get("added") else None
             rows.append(
-                Waiting(f"hand {entry.get('job', entry['id'])}", True, entry["ref"], commit, added)
+                Waiting(f"hand {entry.get('name', entry['id'])}", True, entry["ref"], commit, added)
             )
         elif not commit or commit != running_sha:
             title = entry.get("label") or f"PR #{entry['pr']} {entry['title']}"
-            rows.append(Waiting(f"merge {entry.get('job', entry['pr'])}", False, title, commit))
+            rows.append(Waiting(f"merge {entry.get('name', entry['pr'])}", False, title, commit))
     return rows
 
 
-def job_of(key):
+def run_of(key):
     """The labgrid name of the run a queue row's key names.
 
     Args:

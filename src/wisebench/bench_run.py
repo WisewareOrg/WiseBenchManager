@@ -1,6 +1,6 @@
 """A run: one commit tested on one board, waiting in labgrid's lines for the builder then the board.
 
-`start_job` starts a run as a detached process of its own; `run_job` is what that process does.
+`start_run` starts a run as a detached process of its own; `execute_run` is what that process does.
 """
 
 import os
@@ -20,12 +20,12 @@ PRIORITY = {"test": -1, "run": -2}
 NAME = {"test": "hand", "run": "ci"}
 
 
-def job_name(kind, board, sha):
+def run_name(kind, board, sha):
     """The run's labgrid name: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
     return f"{NAME[kind]}-{board}-{sha[:7]}"
 
 
-def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
+def start_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
     """Start `python -m wisebench.cli run --board ...` detached, in a session of its own.
 
     Args:
@@ -67,10 +67,10 @@ def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_arg
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    return job_name(kind, board, sha)
+    return run_name(kind, board, sha)
 
 
-def start_hand_job(board, ref, source, *, set_name=None, skip_build=False, pytest_args=()):
+def start_hand_run(board, ref, source, *, set_name=None, skip_build=False, pytest_args=()):
     """Resolve `ref`, refuse a board that cannot run, and start a hand run for it.
 
     Args:
@@ -102,7 +102,7 @@ def start_hand_job(board, ref, source, *, set_name=None, skip_build=False, pytes
         sha = git_adapter.resolve(ref, source)
     except subprocess.CalledProcessError as exc:
         raise BenchFailure(f"{ref} does not resolve to a commit") from exc
-    name = start_job(
+    name = start_run(
         board,
         sha,
         ref,
@@ -117,7 +117,7 @@ def start_hand_job(board, ref, source, *, set_name=None, skip_build=False, pytes
     return name, sha
 
 
-def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
+def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
     """Wait for the builder and build, then wait for the board and test; write the record.
 
     Runs under the run's labgrid name as `LG_USERNAME`. A run whose image exists, or that skips
@@ -141,7 +141,7 @@ def run_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args,
         Exception: A failure that is the bench's own, after `DISABLED` is written.
     """
     checkout, records = clone.locate(board)
-    os.environ["LG_USERNAME"] = job_name(kind, board, sha)
+    os.environ["LG_USERNAME"] = run_name(kind, board, sha)
     priority = PRIORITY[kind]
     run = None
     try:

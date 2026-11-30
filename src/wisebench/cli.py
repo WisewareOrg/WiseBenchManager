@@ -62,7 +62,7 @@ def _test(args, pytest_args):
         int: 0 once the run is started.
     """
     try:
-        name, sha = bench_run.start_hand_job(
+        name, sha = bench_run.start_hand_run(
             args.board,
             args.ref,
             args.source,
@@ -109,7 +109,7 @@ def _tick():
                 if Check.name_for(config, machine) in entry["checks"]:
                     continue
                 check_id = check.start(entry["sha"])
-                bench_run.start_job(
+                bench_run.start_run(
                     board,
                     entry["sha"],
                     entry["sha"],
@@ -127,8 +127,8 @@ def _tick():
     return 0
 
 
-def _job(args, pytest_args):
-    """Run one run, as the process `bench_run.start_job` started.
+def _execute(args, pytest_args):
+    """Execute one run, as the process `bench_run.start_run` started.
 
     Returns:
         int: 0 when the run ended, passed, failed or cancelled; 2 on the bench's own failure.
@@ -136,7 +136,7 @@ def _job(args, pytest_args):
     previous_handler = signal.signal(signal.SIGTERM, _raise_on_sigterm)
     try:
         _load_bench_env()
-        bench_run.run_job(
+        bench_run.execute_run(
             args.board,
             args.sha,
             args.ref,
@@ -203,7 +203,7 @@ def main(argv=None):
     if args.command == "test":
         return _test(args, pytest_args)
     if args.board:
-        return _job(args, pytest_args)
+        return _execute(args, pytest_args)
     return _tick()
 
 

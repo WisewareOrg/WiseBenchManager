@@ -12,7 +12,7 @@ from wisebench.labgrid_adapter import Place
 from wisebench.records import Records
 from wisebench.rules import Seen
 
-_JOB = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})")
+_RUN_NAME = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})")
 
 
 def _entry(name, holds):
@@ -26,7 +26,7 @@ def _entry(name, holds):
         dict: A hand entry for a `hand-` run or a name that is not a run's, a merge entry for a
         `ci-` run.
     """
-    found = _JOB.fullmatch(name)
+    found = _RUN_NAME.fullmatch(name)
     kind, sha = found.groups() if found else ("hand", "")
     if kind == "ci":
         return {
@@ -34,11 +34,11 @@ def _entry(name, holds):
             "pr": None,
             "title": "",
             "label": name,
-            "job": name,
+            "name": name,
             "sha": sha,
             "holds": holds,
         }
-    return {"kind": "test", "id": name, "ref": name, "job": name, "sha": sha, "holds": holds}
+    return {"kind": "test", "id": name, "ref": name, "name": name, "sha": sha, "holds": holds}
 
 
 class BenchIO:
@@ -120,7 +120,7 @@ class BenchIO:
             str: The run started, or why it was not.
         """
         try:
-            name, sha = bench_run.start_hand_job(self.board, ref, source)
+            name, sha = bench_run.start_hand_run(self.board, ref, source)
         except (bench_test.BenchFailure, OSError) as exc:
             return str(exc)
         return f"started {name} {sha[:7]}"
