@@ -35,11 +35,13 @@ cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true 
 [dependency-groups]
 dev = [
     "pexpect>=4.9.0",
+    "pytest-timeout>=2.4.0",
     "ruff>=0.17.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+timeout = 120
 addopts = "-p no:wisebench -p no:labgrid -p pytester"
 
 [tool.ruff]
