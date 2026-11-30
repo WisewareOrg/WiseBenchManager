@@ -53,6 +53,7 @@ from wisebench.records import Records
 SIZE = (120, 34)
 NEVER = 3600
 OFTEN = 0.02
+SEVERAL_A_SECOND = 0.2
 QUESTION = "Enable zero-1?"
 STOPPED = "2026-11-10T03:15:00+00:00\nthe board is gone\n"
 UNRESOLVED = subprocess.CalledProcessError(128, ["git", "rev-parse"])
@@ -636,7 +637,7 @@ class TestQueue(LabgridCase):
             assert "1111111" in self.lines()[0]
 
     async def test_the_queue_is_read_again_each_period_while_it_shows(self):
-        self.periods(queue=OFTEN)
+        self.periods(queue=SEVERAL_A_SECOND)
 
         async with self.watch():
             await self.queue_has(0)
@@ -646,9 +647,25 @@ class TestQueue(LabgridCase):
 
             await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 2, "the next read")
 
+    async def test_the_cursor_stays_on_its_run_through_the_reads(self):
+        self.fill_line(
+            ("hand-zero-1-1111111-4242", -1),
+            ("hand-zero-1-2222222-4242", -1),
+            ("hand-zero-1-3333333-4242", -1),
+        )
+        self.periods(queue=SEVERAL_A_SECOND)
+
+        async with self.watch():
+            await self.queue_has(3)
+            await self.press("j", "j")
+            on = self.row_of("#queue-rows")
+            for looks in range(1, 41):
+                await self.pilot.pause(0.05)
+                assert self.row_of("#queue-rows") == on, f"the cursor left {on} after {looks} looks"
+
     async def test_a_coordinator_that_cannot_be_read_is_said_and_the_rows_stay(self):
         self.fill_line(("hand-zero-1-1111111-4242", -1))
-        self.periods(queue=OFTEN)
+        self.periods(queue=SEVERAL_A_SECOND)
 
         async with self.watch():
             await self.queue_has(1)
@@ -798,21 +815,24 @@ class TestQueueRows(LabgridCase):
         "ci-zero-1-bbbbbbb-4242",
     )
 
+    def holder_is_the_live_run(self):
+        """The holder has the only live record, so it is the running row and the others wait."""
+        pid = os.getpid()
+        self.record(
+            run_log("build", kind="test", ref="holder-ref", pr=None, name=self.HOLDER, pid=pid),
+            OLDER,
+        )
+
     async def rows(self, count):
         """Open the Queue and return its rows once it has `count`."""
         await self.queue_has(count)
         return self.lines()
 
     async def test_a_hand_row_shows_its_ref_its_sha_and_when_its_reservation_was_made(self):
+        self.holder_is_the_live_run()
         self.record(
-            run_log(
-                "checkout",
-                kind="test",
-                ref="feature/rauc-retry",
-                pr=None,
-                name=self.HAND,
-                pid=os.getpid(),
-            )
+            run_log("checkout", kind="test", ref="feature/rauc-retry", pr=None, name=self.HAND),
+            OLDEST,
         )
         self.fill_line((self.HOLDER, -1), (self.HAND, -1))
 
@@ -826,7 +846,8 @@ class TestQueueRows(LabgridCase):
 
     async def test_a_ci_row_shows_its_pr_and_the_merge_queues_title_and_no_added_time(self):
         self.github()
-        self.record(run_log("checkout", kind="run", pr=31, name=self.CI, pid=os.getpid()), OLDER)
+        self.holder_is_the_live_run()
+        self.record(run_log("checkout", kind="run", pr=31, name=self.CI), OLDEST)
         self.fill_line((self.HOLDER, -1), (self.CI, -2))
 
         async with self.watch():
@@ -845,6 +866,7 @@ class TestQueueRows(LabgridCase):
             rows = await self.rows(2)
 
         assert any("interactive" in row for row in rows), rows
+        assert sum("by hand x" in row for row in rows) == 1, "the waiting run shows once"
 
     async def test_a_name_that_is_no_runs_is_a_hand_row_with_no_sha(self):
         self.fill_line((self.HOLDER, -1), ("interactive", 0))
@@ -897,7 +919,7 @@ class TestRemoveCommand(LabgridCase):
             await self.eventually(lambda: self.waiting() == [self.ci], "only the selected run")
 
     async def test_remove_means_the_row_selected_when_the_line_opened(self):
-        self.periods(queue=OFTEN)
+        self.periods(queue=SEVERAL_A_SECOND)
         async with self.watch():
             await self.queue_has(3)
             await self.press("j")
@@ -1063,7 +1085,7 @@ class TestBenchCommands(LabgridCase):
 
     async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
         self.monkeypatch.setenv("LG_COORDINATOR", "127.0.0.1:1")
-        self.periods(queue=OFTEN)
+        self.periods(queue=SEVERAL_A_SECOND)
 
         async with self.watch():
             await self.press("2")
@@ -1199,7 +1221,7 @@ class TestKeys(LabgridCase):
             self.record(run_log(), name)
         waiting = [(f"hand-zero-1-{n}-4242", -1) for n in ("2222222", "3333333")]
         self.fill_line(("hand-zero-1-1111111-4242", -1), *waiting)
-        self.periods(queue=OFTEN)
+        self.periods(queue=NEVER)
         names = {":": "colon", "/": "slash", " ": "space", "\r": "enter", "\b": "backspace"}
         for label, before, burst, outcome in (
             (

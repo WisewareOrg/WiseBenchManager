@@ -311,6 +311,16 @@ def test_the_holder_of_the_board_is_one_row_when_its_name_is_the_running_runs():
     assert [row.key for row in rows] == ["running"], "the holder is the running row, not a second"
 
 
+def test_the_running_run_that_waits_for_the_board_is_one_row():
+    name = "hand-zero-1-1111111-4242"
+    running = parsed(run_log("build", name=name))
+    waiter = hand(7, "feature-a", "1111111") | {"holds": False, "name": name}
+
+    rows = rules.queue(seen([running], LIVE), [waiter])
+
+    assert [row.key for row in rows] == ["running"], "it is the running row, not also a waiter"
+
+
 def test_a_holder_that_is_not_the_running_run_keeps_its_row():
     running = parsed(run_log("build", name="hand-zero-1-1111111-4242"))
     holder = hand(7, "x", "") | {"holds": True, "name": "interactive"}
