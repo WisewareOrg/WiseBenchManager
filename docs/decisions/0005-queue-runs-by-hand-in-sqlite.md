@@ -2,10 +2,14 @@
 
 **Status:** accepted
 **Decided:** 2026-11-16 (WisewareOrg/WiseBenchManager #72 Queue tab shows the whole merge queue)
-**Rev:** 1
+**Rev:** 2
 
 ## Revisions
 
+- **rev 2** — 2026-11-30 — the queue is one board's: `queue.db` sits in the board's folder, only a
+  board tagged `ci` reads the merge queue, and the exclusion is the board's hold (ADR 0003 rev 3,
+  ADR 0007 rev 1); the decision to queue by hand in SQLite and to take hand runs first is unchanged
+  (#92 run more than one bench board from one host).
 - **rev 1** — 2026-11-16 — first written (#60 Queue behaviour; #23 Queue view; #72 Queue tab shows
   the whole merge queue; #74 one-bench defect: the queue lives in the clone `bench` is installed
   from, the ref resolves in that clone's `checkout/` or in a directory named with `-C` from any
@@ -20,8 +24,8 @@ until the board was free, and the merge queue's runs and the hand runs had no co
 
 What the choice is held to:
 
-- Runs on the board stay one at a time, started by the timer of ADR 0003 rev 2, with the lock and
-  the `DISABLED` marker unchanged.
+- Runs on a board stay one at a time, started by the board's timer of ADR 0003 rev 3, with the
+  board's hold (ADR 0007 rev 1) and the `DISABLED` marker.
 - A maintained tool before code of our own, for the store and the exclusion both.
 - A run that is taken is never taken twice.
 
@@ -65,8 +69,8 @@ run queued by hand, else the first merge-queue entry GitHub has built.**
 8. **An entry is deleted when taken.** A running entry cannot be removed.
 9. **While `DISABLED` is present, entries wait and queueing still works.** The way to run one now is
    `bench run` by hand.
-10. **Queueing needs neither `LG_ENV` nor the board lock,** and is done from any directory: `bench`
-    acts on the clone it is installed from.
+10. **Queueing needs neither the board's `env.yaml` nor a hold on the board,** and is done from any
+    directory with `--board`: `bench` acts on the clone it is installed from.
 
 ## Alternatives considered
 
