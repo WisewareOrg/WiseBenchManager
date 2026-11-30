@@ -284,7 +284,7 @@ def test_the_queue_is_the_running_run_then_by_hand_then_the_merge_queue(local_zo
 @pytest.mark.parametrize(
     ("run", "entry", "label", "waiting"),
     [
-        (BUILDING, merge(31, "Add it", SHA), "PR #31 Add it", []),
+        (BUILDING, merge(31, "Add it", SHA), "PR #31 Add it", ["merge 31"]),
         (BUILDING, merge(31, "Add it", "e" * 40), "PR #31 Add it", ["merge 31"]),
         (BUILDING, merge(31, "Add it", None), "PR #31 Add it", ["merge 31"]),
         (BUILDING, merge(14), "PR #31", ["merge 14"]),
@@ -292,21 +292,32 @@ def test_the_queue_is_the_running_run_then_by_hand_then_the_merge_queue(local_zo
     ],
     ids=["its entry", "its PR rebuilt", "its PR unbuilt", "another's", "nothing checked out yet"],
 )
-def test_the_running_run_takes_its_prs_title_and_leaves_out_its_commits_entry(
+def test_the_running_run_takes_its_prs_title_and_no_entry_is_left_out_for_its_commit(
     run, entry, label, waiting
 ):
     (_, running), *rest = words(view.queue_rows(rules.queue(seen([run], LIVE), [entry])))
 
     assert running[2] == label, "the title of the entry with the run's PR"
-    assert [key for key, _ in rest] == waiting, "only the entry of the running commit is left out"
+    assert [key for key, _ in rest] == waiting, "a waiting entry of the same commit is its own run"
 
 
-def test_the_holder_of_the_board_is_one_row_whatever_the_length_of_its_sha():
-    holder = hand(7, "feature-a", "1111111") | {"holds": True}
+def test_the_holder_of_the_board_is_one_row_when_its_name_is_the_running_runs():
+    name = "hand-zero-1-1111111-4242"
+    running = parsed(run_log("build", name=name))
+    holder = hand(7, "feature-a", "1111111") | {"holds": True, "name": name}
 
-    rows = rules.queue(seen([BUILDING], LIVE), [holder])
+    rows = rules.queue(seen([running], LIVE), [holder])
 
     assert [row.key for row in rows] == ["running"], "the holder is the running row, not a second"
+
+
+def test_a_holder_that_is_not_the_running_run_keeps_its_row():
+    running = parsed(run_log("build", name="hand-zero-1-1111111-4242"))
+    holder = hand(7, "x", "") | {"holds": True, "name": "interactive"}
+
+    rows = rules.queue(seen([running], LIVE), [holder])
+
+    assert [row.key for row in rows] == ["running", "hand interactive"]
 
 
 def test_a_run_that_reused_an_image_shows_the_commit_of_its_board_checkout():
