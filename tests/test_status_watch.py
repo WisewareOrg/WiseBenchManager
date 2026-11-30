@@ -1,12 +1,12 @@
-"""`status.Watch` under Textual's Pilot, over real records, a real lock, SQLite and git.
+"""`status.Watch` under Textual's Pilot, over real records, SQLite and git.
 
-`Queue` is replaced, by an autospec, only where a test needs a call blocked, failing or counted.
+The coordinator is a real `labgrid-coordinator`; nothing labgrid-shaped is faked.
 """
 
 import asyncio
 import contextlib
-import fcntl
 import json
+import os
 import stat
 import subprocess
 import sys
@@ -18,22 +18,16 @@ from unittest import mock
 
 import pytest
 from helpers import (
-    add_settings,
-    holding,
-    run_unit_settings,
-    settings_file,
+    BOARD,
     source_repo,
     start_argv,
     stop_argv,
-    stub_merge_queue,
 )
 from status_helpers import (
     NAMES,
     OLDER,
     OLDEST,
     STAMP,
-    hand,
-    merge,
     output,
     queued,
     reports,
@@ -45,14 +39,13 @@ from textual import events
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
-from wisebench import bench_io, palette, status, view
-from wisebench.queue import Queue
+from wisebench import palette, status, view
 from wisebench.records import Records
 
 SIZE = (120, 34)
 NEVER = 3600
 OFTEN = 0.02
-QUESTION = "Enable the bench?"
+QUESTION = "Enable zero-1?"
 STOPPED = "2026-11-10T03:15:00+00:00\nthe board is gone\n"
 UNRESOLVED = subprocess.CalledProcessError(128, ["git", "rev-parse"])
 
@@ -81,11 +74,11 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     """A bench with a records directory and a queue, and the watch view opened over them."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, systemctl, monkeypatch):
-        self.clone, self.systemctl, self.monkeypatch = bench_clone, systemctl, monkeypatch
-        self.records = bench_clone.records
-        self.github = stub_merge_queue(monkeypatch, bench_clone.checkout)
-        add_settings(run_unit_settings())
+    def _bench(self, bench, systemctl, monkeypatch):
+        self.bench, self.clone = bench, bench.clone
+        self.systemctl, self.monkeypatch = systemctl, monkeypatch
+        self.records = bench.clone.records
+        self.alive = False
         self.periods(read=NEVER, queue=NEVER)
 
     async def asyncSetUp(self):
@@ -102,25 +95,27 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         suite = self.records / name / "target_suite"
         suite.mkdir(parents=True, exist_ok=True)
         (suite / "report.jsonl").write_text("".join(json.dumps(r) + "\n" for r in target_suite))
+        if self.alive and name == STAMP:
+            text = self.with_pid(text)
         (suite.parent / "bench.log").write_text(text)
 
-    def live(self):
-        """Hold the bench's lock, so the newest unfinished run is executing."""
-        self.enterContext(holding(self.records))
+    @staticmethod
+    def with_pid(text):
+        """`text` with this process's pid on its `run started` line: a job that is alive."""
+        first, _, rest = text.partition("\n")
+        return f"{first} pid={os.getpid()}\n{rest}"
 
-    def stub_queue(self, entries=()):
-        """Replace `Queue` by an autospec with nothing in it, and return that."""
-        queue = mock.create_autospec(Queue, instance=True)
-        queue.entries.return_value = list(entries)
-        queue.preview.return_value = {"sha": "5" * 40, "subject": "Fix it", "clean": True}
-        queue.add.return_value = (5, "5" * 40, 1)
-        self.monkeypatch.setattr(bench_io, "Queue", mock.create_autospec(Queue, return_value=queue))
-        return queue
+    def live(self):
+        """Make the newest run's job alive: its `run started` line names a process that is."""
+        self.alive = True
+        log = self.records / STAMP / "bench.log"
+        if log.exists():
+            log.write_text(self.with_pid(log.read_text()))
 
     @contextlib.asynccontextmanager
     async def watch(self):
         """Open the view and wait for its first read of the records."""
-        self.app = status.Watch(self.clone.checkout, self.records)
+        self.app = status.Watch(BOARD)
         async with self.app.run_test(size=SIZE) as self.pilot:
             count = len(list(self.records.glob("*/bench.log")))
             await self.eventually(lambda: self.records_read == count, "the records are read")
@@ -253,6 +248,39 @@ class TestRun(WatchCase):
             assert self.keys_of("#stages") == list(NAMES), "every stage of the run"
             assert list(self.log.lines) == ["hello"], "the open stage's output"
             assert "RUNNING" in self.shown("#state"), "the bench's state"
+
+    async def test_a_run_whose_job_is_alive_is_running_and_one_whose_job_is_gone_is_not(self):
+        gone = subprocess.Popen([sys.executable, "-c", "pass"])
+        gone.wait()
+        self.record(run_log("build", pid=gone.pid), OLDER)
+        self.record(run_log("build", pid=os.getpid()))
+
+        async with self.watch():
+            alive = self.shown("#state")
+            self.record(run_log("build", pid=gone.pid))
+            await self.read()
+
+            assert "RUNNING" in alive, "the job's process is alive"
+            assert "RUNNING" not in self.shown("#state"), "the job's process is gone"
+
+    async def test_a_run_without_a_pid_is_never_running(self):
+        self.record(run_log("build"))
+
+        async with self.watch():
+            assert "RUNNING" not in self.shown("#state")
+
+    async def test_a_run_that_ended_is_not_running_whatever_its_pid(self):
+        self.record(run_log(pid=os.getpid()))
+
+        async with self.watch():
+            assert "RUNNING" not in self.shown("#state")
+
+    async def test_a_job_waiting_in_a_line_is_running_for_as_long_as_its_process_is(self):
+        self.record(run_log("checkout", pid=os.getpid()))
+        self.bench.coordinator.acquire("build", "interactive")
+
+        async with self.watch():
+            assert "RUNNING" in self.shown("#state"), "no labgrid read decides it"
 
     async def test_the_stage_shown_follows_the_run_until_one_is_picked_and_1_goes_back(self):
         self.record(run_log("build"))
@@ -498,11 +526,12 @@ class TestHistory(WatchCase):
         self.record(run_log("build"))
 
         async with self.watch():
-            with holding(self.records):
-                await self.read()
-                await self.press("3")
-                live = self.result_shown
-                await self.press("1")
+            self.live()
+            await self.read()
+            await self.press("3")
+            live = self.result_shown
+            await self.press("1")
+            self.systemctl.answer("is-active", returncode=3)
             self.record(run_log())
             await self.read()
             await self.press("3")
@@ -527,224 +556,239 @@ class TestHistory(WatchCase):
             assert (self.tab, *self.run_shown) == ("run", STAMP, []), "the newest is unnamed"
 
 
-class TestQueue(WatchCase):
-    async def test_the_queue_shows_a_hand_entry_then_the_merge_entry_github_answers(self):
-        entry, _, _ = Queue(self.clone.checkout, self.records).add("HEAD", None, False, [])
-        self.github.result = [{"pr": 14, "title": "Add slot check", "sha": "9" * 40}]
+class LabgridCase(WatchCase):
+    """A watch case with jobs in labgrid's lines, read through a real coordinator."""
+
+    def lines(self, board=BOARD):
+        """The shown Queue's rows: each one's cells joined by spaces."""
+        return [" ".join(cells) for _, cells in self.table("#queue-rows")]
+
+    async def queue_has(self, count, board=BOARD):
+        """Open the Queue and wait for `count` rows."""
+        await self.press("2")
+        await self.eventually(lambda: len(self.keys_of("#queue-rows")) == count, f"{count} rows")
+
+    def row_text(self):
+        """The text of the row the Queue's cursor is on."""
+        rows = dict(self.table("#queue-rows"))
+        return " ".join(rows[self.row_of("#queue-rows")])
+
+    def jobs(self, *placed):
+        """Put jobs in the board's line: the first holds it, the rest wait, by priority and age.
+
+        Args:
+            *placed: `(name, priority)` pairs.
+        """
+        (holder, _), *waiting = placed
+        self.bench.coordinator.acquire(BOARD, holder)
+        for name, priority in waiting:
+            self.bench.coordinator.reserve(BOARD, name, priority)
+
+
+class TestQueue(LabgridCase):
+    async def test_the_queue_lists_the_boards_holder_then_its_waiters_in_the_lines_order(self):
+        self.jobs(
+            ("hand-zero-1-1111111", -1),
+            ("ci-zero-1-2222222", -2),
+            ("hand-zero-1-3333333", -1),
+        )
 
         async with self.watch():
-            await self.press("2")
-            await self.eventually(lambda: self.keys_of("#queue-rows"), "the queue is read")
+            await self.queue_has(3)
 
-            (first, first_cells), (second, second_cells) = self.table("#queue-rows")
-            assert (first, second) == (f"hand {entry}", "merge 14"), "in run order"
-            assert "HEAD" in first_cells, "the ref queued"
-            assert "PR #14 Add slot check" in second_cells, "the PR and its title"
+            rows = self.lines()
+            order = [next(w for w in row.split() if len(w) == 7 and w.isalnum()) for row in rows]
+            assert [sha for sha in order if sha[0] in "123"] == ["1111111", "3333333", "2222222"]
+            assert "by hand" in rows[0] and "by hand" in rows[1], "hand jobs are by hand"
+            assert "merge queue" in rows[2], "a CI job is the merge queue's"
 
-    async def test_the_queue_is_read_on_entering_and_each_period_while_it_shows(self):
-        queue = self.stub_queue()
+    async def test_the_queue_lists_the_shown_boards_line_only(self):
+        self.bench.add_board("prod")
+        self.jobs(("hand-zero-1-1111111", -1))
+        self.bench.coordinator.acquire("prod", "hand-prod-2222222")
 
         async with self.watch():
-            unread = queue.entries.call_count
+            await self.queue_has(1)
+
+            assert "1111111" in self.lines()[0]
+
+    async def test_the_queue_of_an_idle_board_is_empty(self):
+        async with self.watch():
             await self.press("2")
-            await self.eventually(lambda: queue.entries.call_count == 1, "read on entering")
-            self.periods(queue=OFTEN)
-            await self.press("1", "2")
-            await self.eventually(lambda: queue.entries.call_count > 4, "read each period")
-            await self.press("1")
-            left = queue.entries.call_count
-            await asyncio.sleep(20 * OFTEN)
+            await self.pilot.pause(0.2)
 
-            assert unread == 0, "not read before it shows"
-            assert queue.entries.call_count == left, "not read while it does not show"
+            assert self.keys_of("#queue-rows") == []
 
-    async def test_a_failed_read_says_why_keeps_the_rows_and_the_next_recovers(self):
-        queue = self.stub_queue([hand(3)])
+    async def test_the_queue_is_read_again_each_period_while_it_shows(self):
         self.periods(queue=OFTEN)
 
         async with self.watch():
-            await self.press("2")
-            await self.eventually(lambda: self.keys_of("#queue-rows") == ["hand 3"], "a read")
-            queue.entries.side_effect = RuntimeError("remote is down")
-            await self.eventually(lambda: self.message == "remote is down", "why it failed")
-            kept = self.keys_of("#queue-rows")
-            queue.entries.side_effect = [[hand(4)]] * 1000
-            await self.eventually(lambda: self.keys_of("#queue-rows") == ["hand 4"], "the next")
+            await self.queue_has(0)
+            self.bench.coordinator.acquire(BOARD, "hand-zero-1-4444444")
+            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 1, "a read")
+            self.bench.coordinator.reserve(BOARD, "ci-zero-1-5555555", -2)
 
-            assert kept == ["hand 3"], "the rows there were"
+            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 2, "the next read")
 
-    def shows(self, count):
-        """Whether the Queue has `count` rows."""
-        return len(self.keys_of("#queue-rows")) == count
-
-    async def test_the_cursor_stays_on_its_entry_and_is_on_the_first_row_when_it_goes(self):
-        queue = self.stub_queue([hand(3), hand(4), merge(14)])
+    async def test_a_coordinator_that_cannot_be_read_is_said_and_the_rows_stay(self):
+        self.jobs(("hand-zero-1-1111111", -1))
         self.periods(queue=OFTEN)
 
         async with self.watch():
-            await self.press("2")
-            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 3, "a read")
-            await self.press("j")
-            at = [self.row_of("#queue-rows")]
-            for entries in ([hand(4), merge(14)], [hand(2), hand(3), hand(4)], [hand(2), hand(3)]):
-                queue.entries.return_value = entries
-                await self.eventually(partial(self.shows, len(entries)), "a read")
-                await self.pilot.pause()
-                at.append(self.row_of("#queue-rows"))
+            await self.queue_has(1)
+            kept = self.lines()
+            self.monkeypatch.setenv("LG_COORDINATOR", "127.0.0.1:1")
 
-            assert at == ["hand 4", "hand 4", "hand 4", "hand 2"], "its entry, else the first row"
+            await self.eventually(lambda: self.message != "", "why it failed")
+            assert self.lines() == kept, "the rows there were"
 
 
-class TestRunCommand(WatchCase):
-    @property
-    def queue(self):
-        """The bench's real queue."""
-        return Queue(self.clone.checkout, self.records)
+class TestRunCommand(LabgridCase):
+    def started(self, sha, board=BOARD):
+        """The job a `bench test` of `sha` on `board` starts, as the coordinator names it."""
+        return f"hand-{board}-{sha[:7]}"
 
-    def hand_entries(self):
-        """The runs queued by hand."""
-        return [entry for entry in self.queue.entries() if entry["kind"] == "test"]
-
-    async def test_run_queues_the_commit_the_ref_names_here_or_in_a_directory(self):
+    async def test_run_starts_a_job_for_the_commit_the_ref_names_here_or_in_a_directory(self):
+        here = self.bench.commit("here")
         there = source_repo(self.clone.elsewhere / "src")
-        here = self.queue.add("HEAD", None, False, [])[1]
-        self.queue.remove(1)
+        self.bench.coordinator.acquire("build", "interactive")
 
         async with self.watch():
-            for entry, (typed, sha) in enumerate([("HEAD", here), ("-C src HEAD", there)], start=2):
-                await self.command(f":run {typed}")
-                said = f"queued {entry} {sha[:7]}"
-                await self.eventually(partial(self.says, said), "its id and commit")
+            await self.command(f":run {here}")
+            await self.command(":run -C src HEAD")
 
-            assert here != there, "two commits"
-            assert [(e["ref"], e["sha"]) for e in self.hand_entries()] == [
-                ("HEAD", here),
-                ("HEAD", there),
-            ], "an entry each, at the commit the ref names"
+            await self.eventually(
+                lambda: (
+                    self.bench.coordinator.waiting("build")
+                    == [self.started(here), self.started(there)]
+                ),
+                "a job each, at the commit the ref names",
+            )
 
-    async def test_a_queue_that_cannot_be_written_is_said(self):
-        (self.records / "queue.db").write_bytes(b"not a database" * 100)
+    async def test_a_ref_that_does_not_resolve_starts_nothing_and_says_so(self):
+        self.bench.coordinator.acquire("build", "interactive")
 
-        async with self.watch():
-            await self.command(":run HEAD")
-            await self.eventually(lambda: "not a database" in self.message, "why it failed")
-
-    async def test_a_ref_that_does_not_resolve_queues_nothing_and_says_so(self):
         async with self.watch():
             await self.command(":run nosuch")
             await self.eventually(
                 lambda: self.message == "nosuch does not resolve to a commit", "why not"
             )
 
-            assert self.hand_entries() == [], "nothing is queued"
+            assert self.bench.coordinator.waiting("build") == [], "nothing is waiting"
+            assert self.bench.processes() == [], "no job"
 
-    async def test_typing_run_shows_the_queue_and_what_the_ref_would_queue(self):
+    async def test_a_disabled_board_starts_no_job_and_says_so(self):
+        sha = self.bench.commit("x")
+        (self.records / "DISABLED").write_text(STOPPED)
+        self.bench.coordinator.acquire("build", "interactive")
+
+        async with self.watch():
+            await self.command(f":run {sha}")
+            await self.eventually(lambda: self.message != "", "a word on why")
+
+            assert self.bench.coordinator.waiting("build") == [], "nothing is waiting"
+
+    async def test_typing_run_shows_the_queue_and_what_the_ref_would_run(self):
         async with self.watch():
             await self.press(*":run")
             before = self.tab
             await self.press(*" HEAD")
             await self.eventually(
-                lambda: '"first", clean tree' in self.shown("#preview"), "the commit's subject"
+                lambda: '"toy layer", clean tree' in self.shown("#preview"), "the commit's subject"
             )
 
             assert (before, self.tab) == ("run", "queue"), "the Queue shows once a ref is typed"
 
-    async def test_the_preview_is_of_the_newest_ref_and_goes_with_the_command_line(self):
-        queue = self.stub_queue()
-        slow, last = Held(UNRESOLVED), Held(UNRESOLVED)
-        answers = {"a": slow, "ab": lambda: {"sha": "5" * 40, "subject": "of ab", "clean": True}}
-        answers["abc"] = last
-        queue.preview.side_effect = lambda ref, source: answers[ref]()
+    async def test_the_preview_says_the_builder_is_not_clean_when_it_has_a_change(self):
+        (self.bench.builder / "tracked.txt").write_text("changed\n")
 
         async with self.watch():
-            await self.press(*":run a")
-            await self.eventually(slow.started.is_set, "the first preview began")
-            await self.press("b")
-            await self.eventually(lambda: "of ab" in self.shown("#preview"), "the newest ref's")
-            slow.released.set()
-            await self.eventually(lambda: slow.returned, "the older one answered last")
-            await self.pilot.pause(0.1)
-            newest = self.shown("#preview")
-            await self.press("c")
-            await self.eventually(last.started.is_set, "another began")
-            await self.press("escape")
-            last.released.set()
-            await self.eventually(lambda: last.returned, "and answered after Esc")
-            await self.pilot.pause(0.1)
+            await self.press(*":run HEAD")
 
-            assert "of ab" in newest, "an older ref's answer is not shown"
-            assert self.shown("#preview") == "", "no preview without the command line"
+            await self.eventually(
+                lambda: (
+                    "clean tree" not in self.shown("#preview")
+                    and "toy layer" in self.shown("#preview")
+                ),
+                "the preview says the tree is not clean",
+            )
 
 
-class TestRemoveCommand(WatchCase):
+class TestRemoveCommand(LabgridCase):
     def setUp(self):
-        """Queue two runs by hand, ids 1 and 2."""
-        self.queue = Queue(self.clone.checkout, self.records)
-        for _ in range(2):
-            self.queue.add("HEAD", None, False, [])
-        self.github.result = [{"pr": 14, "title": "Add slot check", "sha": "9" * 40}]
+        """A board held by one job, with a hand job and a CI job waiting for it."""
+        self.hand, self.ci = "hand-zero-1-aaaaaaa", "ci-zero-1-bbbbbbb"
+        self.jobs(("hand-zero-1-ffffff0", -1), (self.hand, -1), (self.ci, -2))
         self.periods(queue=OFTEN)
 
     def waiting(self):
-        """The ids of the runs queued by hand."""
-        return [entry["id"] for entry in self.queue.entries() if entry["kind"] == "test"]
+        """The names waiting for the board."""
+        return self.bench.coordinator.waiting(BOARD)
 
-    async def selected(self, key):
-        """Wait for the cursor to be on a row of the Queue."""
-        await self.eventually(lambda: self.row_of("#queue-rows") == key, f"the cursor is on {key}")
+    async def selected(self, text):
+        """Wait for the cursor to be on the row that shows `text`."""
 
-    async def test_remove_removes_the_selected_run(self):
+        def on_row():
+            keys = self.keys_of("#queue-rows")
+            rows = dict(self.table("#queue-rows"))
+            return keys and text in " ".join(rows[self.row_of("#queue-rows")])
+
+        await self.eventually(on_row, f"the cursor is on {text}")
+
+    async def test_remove_cancels_the_reservation_of_the_selected_job_only(self):
         async with self.watch():
-            await self.press("2")
-            await self.selected("hand 1")
+            await self.queue_has(3)
             await self.press("j")
+            await self.selected("aaaaaaa")
             await self.command(":remove")
-            await self.eventually(partial(self.says, "removed queued run 2"), "what went")
 
-            assert self.waiting() == [1], "only the selected run"
+            await self.eventually(lambda: self.waiting() == [self.ci], "only the selected job")
+
+    async def test_remove_cancels_a_ci_job_too(self):
+        async with self.watch():
+            await self.queue_has(3)
+            await self.press("j", "j")
+            await self.selected("bbbbbbb")
+            await self.command(":remove")
+
+            await self.eventually(lambda: self.waiting() == [self.hand], "the ci job is gone")
 
     async def test_remove_means_the_row_selected_when_the_line_opened(self):
         async with self.watch():
-            await self.press("2")
-            await self.selected("hand 1")
+            await self.queue_has(3)
+            await self.press("j")
+            await self.selected("aaaaaaa")
             await self.press(*":remove")
-            self.queue.remove(1)
-            await self.selected("hand 2")
+            self.bench.coordinator.cancel(self.hand)
+            await self.selected("bbbbbbb")
             await self.press("enter")
-            await self.eventually(lambda: "no queued run 1" in self.message, "it had gone")
+            await self.pilot.pause(0.3)
 
-            assert self.waiting() == [2], "the row in its place stays"
+            assert self.waiting() == [self.ci], "the job in its place stays"
 
-    async def test_remove_on_the_running_run_and_on_a_merge_entry_removes_nothing(self):
-        self.record(run_log("build"))
-        self.live()
-
+    async def test_remove_on_the_job_that_holds_the_board_cancels_nothing(self):
         async with self.watch():
-            await self.press("2")
-            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 4, "the queue")
-            for keys, row in (("g", "running"), ("G", "merge 14")):
-                with self.subTest(row):
-                    await self.press(keys)
-                    await self.selected(row)
-                    await self.command(":remove")
+            await self.queue_has(3)
+            await self.selected("ffffff0")
+            await self.command(":remove")
+            await self.pilot.pause(0.3)
 
-                    assert "only hand-queued runs" in self.message, "why not"
-                    assert self.waiting() == [1, 2], "nothing is removed"
+            assert self.bench.coordinator.holder(BOARD) == "hand-zero-1-ffffff0"
+            assert self.waiting() == [self.hand, self.ci], "nobody left the line"
 
     async def test_remove_with_the_line_opened_on_another_tab_removes_nothing(self):
         async with self.watch():
-            await self.press("2")
-            await self.selected("hand 1")
-            await self.press("1", *":run ")
-            on_queue = self.tab
-            await self.press(*["backspace"] * 4, *"remove", "enter")
+            await self.queue_has(3)
+            await self.press("j")
+            await self.selected("aaaaaaa")
+            await self.press("1")
+            await self.command(":remove")
+            await self.pilot.pause(0.3)
 
-            assert on_queue == "queue", "the Queue shows, its cursor on a hand row"
-            assert "only hand-queued runs" in self.message, "why not"
-            assert self.waiting() == [1, 2], "nothing is removed"
+            assert self.waiting() == [self.hand, self.ci], "nothing is removed"
 
 
-class TestBenchCommands(WatchCase):
+class TestBenchCommands(LabgridCase):
     def setUp(self):
         """A disabled bench."""
         self.disabled = self.records / "DISABLED"
@@ -755,7 +799,7 @@ class TestBenchCommands(WatchCase):
             await self.command(":disable")
             await self.eventually(lambda: self.message == "bench disabled", "what came of it")
 
-            assert self.commands() == [stop_argv("bench-run")], "the timer is stopped once"
+            assert self.commands() == [stop_argv(f"bench-run@{BOARD}")], "the timer is stopped once"
 
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
         async with self.watch():
@@ -790,7 +834,7 @@ class TestBenchCommands(WatchCase):
 
             assert QUESTION in asked, "it asks first"
             assert before == (True, []), "nothing changes before the answer"
-            assert self.commands() == [start_argv("bench-run")], "the timer is started"
+            assert self.commands() == [start_argv(f"bench-run@{BOARD}")], "the timer is started"
             assert not self.disabled.exists(), "DISABLED is removed"
 
     async def test_any_other_answer_changes_nothing(self):
@@ -815,61 +859,19 @@ class TestBenchCommands(WatchCase):
             await self.eventually(partial(self.says, "bench disabled"), "the command runs")
 
             assert QUESTION in asked, "it asked"
-            assert self.commands() == [stop_argv("bench-run")], "only what was typed"
+            assert self.commands() == [stop_argv(f"bench-run@{BOARD}")], "only what was typed"
 
-    async def test_without_a_run_unit_both_say_so_and_change_nothing(self):
-        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
-        async with self.watch():
-            for command in (":disable", ":enable"):
-                with self.subTest(command):
-                    await self.command(command)
-
-                    assert "no [run] unit" in self.message, "why not"
-                    assert self.question == "", "it asks nothing"
-            await self.pilot.pause(0.1)
-
-            assert self.systemctl.calls == [], "systemctl is not called"
-            assert self.disabled.exists(), "DISABLED stays"
-
-    async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
-        queue = self.stub_queue()
-        held = queue.entries.side_effect = Held(RuntimeError("remote is down"))
-
-        async with self.watch():
-            await self.press("2")
-            await self.eventually(held.started.is_set, "a read began")
-            await self.command(":enable")
-            held.released.set()
-            await self.eventually(partial(self.says, "remote is down"), "the read failed")
-            asked, queue.entries.side_effect = self.question, None
-            await self.command("y")
-            await self.eventually(partial(self.says, "bench enabled"), "the answer is taken")
-
-            assert QUESTION in asked, "the question stays"
-            assert self.commands() == [start_argv("bench-run")], "the timer is started"
-
-
-class TestReads(WatchCase):
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
         self.record(run_log())
-        for name, keys, outcome in (
-            ("entries", ["2"], []),
-            ("preview", [*":run x", "escape"], RuntimeError("no")),
-            ("add", [*":run x", "enter"], (5, "5" * 40, 1)),
-            ("runs", [], []),
-        ):
+        for name, keys, outcome in (("runs", [], []),):
             with self.subTest(name):
                 await self.key_while_blocked(name, keys, Held(outcome))
 
     async def key_while_blocked(self, name, keys, held):
         """Press a key while a call is held, and assert it took effect before the call returned."""
-        queue = self.stub_queue()
         self.periods(read=OFTEN)
         async with self.watch():
-            if name == "runs":
-                self.monkeypatch.setattr(Records, "runs", held)
-            else:
-                getattr(queue, name).side_effect = held
+            self.monkeypatch.setattr(Records, name, held)
             await self.press(*keys)
             await self.eventually(held.started.is_set, "the call began")
             await self.press("3")
@@ -880,24 +882,21 @@ class TestReads(WatchCase):
             assert not returned, "before the call returned"
 
     async def test_looking_around_and_cancelling_every_command_writes_nothing(self):
-        queue = self.stub_queue([hand(3)])
+        self.jobs(("hand-zero-1-1111111", -1))
         self.record(
             run_log("target_suite", target_suite=queued("a") + started_log("a", 26, "boot")),
             target_suite=reports("a"),
         )
         self.record(run_log(), OLDER)
         (self.records / "DISABLED").write_text(STOPPED)
-        (self.records / "lock").touch()
-        locks, processes = [], []
-        for name in ("flock", "lockf"):
-            self.monkeypatch.setattr(fcntl, name, lambda *args: locks.append(args))
+        processes = []
         self.monkeypatch.setattr(subprocess, "Popen", lambda argv, **kw: processes.append(argv))
         before = self.snapshot()
 
         async with self.watch():
             await self.press("[", "]", "enter", "space", "space", *"/boot", "enter", "n")
             await self.press("3", "j", "enter", "1", "?", "?", "2")
-            await self.eventually(lambda: self.keys_of("#queue-rows") == ["hand 3"], "the queue")
+            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 1, "the queue")
             typed = []
             for command in (":run main", ":remove", ":disable", ":enable"):
                 await self.press(*command)
@@ -912,10 +911,9 @@ class TestReads(WatchCase):
         assert typed == [":run main", ":remove", ":disable", ":enable"], "each was typed"
         assert QUESTION in asked, "the question was asked"
         assert self.snapshot() == before, "no byte and no mtime changes"
-        assert (locks, processes) == ([], []), "no lock is taken and no process started"
+        assert processes == [], "no process started"
         assert self.commands() == [], "systemctl is only asked whether the timer is active"
-        called = {name for name, _, _ in queue.method_calls}
-        assert called == {"entries", "preview"}, "the queue is only read"
+        assert self.bench.coordinator.holder(BOARD) == "hand-zero-1-1111111", "labgrid is only read"
 
     def snapshot(self):
         """Every entry of the clone and the records: kind, mtime and bytes."""
@@ -927,7 +925,7 @@ class TestReads(WatchCase):
         return found
 
 
-class TestKeys(WatchCase):
+class TestKeys(LabgridCase):
     async def test_vim_keys_move_a_list_as_the_named_keys_do(self):
         for i in range(60):
             self.record(run_log(), f"202611{i:02d}T030715Z")
@@ -979,9 +977,8 @@ class TestKeys(WatchCase):
     async def test_keys_that_arrive_in_one_burst_act_as_if_typed_one_by_one(self):
         for name in (STAMP, OLDER, OLDEST):
             self.record(run_log(), name)
-        queue = Queue(self.clone.checkout, self.records)
-        for _ in range(3):
-            queue.add("HEAD", None, False, [])
+        waiting = [(f"hand-zero-1-{n}", -1) for n in ("2222222", "3333333")]
+        self.jobs(("hand-zero-1-1111111", -1), *waiting)
         self.periods(queue=OFTEN)
         names = {":": "colon", "/": "slash", " ": "space", "\r": "enter", "\b": "backspace"}
         for label, before, burst, outcome in (
@@ -1007,13 +1004,13 @@ class TestKeys(WatchCase):
                 "a vim key after Esc",
                 "2",
                 [*":x", "escape", "j"],
-                lambda: self.row_of("#queue-rows") == "hand 2",
+                lambda: "2222222" in self.row_text(),
             ),
             (
                 "a command after a vim key",
                 "2",
                 ["j", *":remove", "\r"],
-                lambda: [e["id"] for e in queue.entries() if e["kind"] == "test"] == [1, 3],
+                lambda: self.bench.coordinator.waiting(BOARD) == ["hand-zero-1-3333333"],
             ),
         ):
             with self.subTest(label):
@@ -1184,9 +1181,103 @@ def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
     monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: stdin))
     monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: stdout))
 
-    code = status.watch(bench_clone.checkout, bench_clone.records)
+    code = status.watch()
 
     said = "" if started else "BENCH ERROR: bench status --watch needs a terminal\n"
     assert code == (0 if started else 2), "the exit code"
     assert capsys.readouterr().err == said, "the error line"
     assert app.return_value.run.call_count == started, "the app starts only on a terminal"
+
+
+class TestBoards(LabgridCase):
+    def board(self, name, access=True):
+        """Make a board's folder; its `env.yaml` is in when `access`. Returns its records."""
+        folder = self.clone.root / "boards" / name
+        (folder / "records").mkdir(parents=True)
+        if access:
+            (folder / "env.yaml").write_text("targets: {}\n")
+        return folder / "records"
+
+    def record_in(self, records, text, name=STAMP):
+        """Write a run's `bench.log` in another board's records."""
+        (records / name).mkdir()
+        (records / name / "bench.log").write_text(text)
+
+    @property
+    def shown_board(self):
+        """The name in the box at the left of the status bar."""
+        return self.shown("#board")
+
+    async def test_the_status_bar_opens_with_the_shown_boards_name(self):
+        async with self.watch():
+            assert self.shown_board == BOARD
+
+    async def test_b_and_capital_b_show_the_next_and_previous_board_by_name_and_wrap(self):
+        self.board("prod")
+        self.board("pi3a")
+
+        async with self.watch():
+            names = []
+            for key in ("b", "b", "b", "B", "B", "B"):
+                await self.press(key)
+                names.append(self.shown_board)
+
+        assert names == ["pi3a", "prod", BOARD, "prod", "pi3a", BOARD]
+
+    async def test_a_board_without_an_env_yaml_is_never_shown(self):
+        self.board("prod", access=False)
+
+        async with self.watch():
+            await self.press("b")
+
+            assert self.shown_board == BOARD, "the one board with access stays"
+
+    async def test_switching_shows_the_other_boards_runs_and_none_of_the_first(self):
+        other = self.board("prod")
+        self.record(run_log(), STAMP)
+        self.record_in(other, run_log(ref="prod-ref", pr=None, kind="test"), OLDER)
+
+        async with self.watch():
+            await self.press("3")
+            assert self.keys_of("#history-rows") == [STAMP]
+            await self.press("b")
+            await self.eventually(
+                lambda: self.keys_of("#history-rows") == [OLDER], "the other board's runs"
+            )
+            await self.press("B")
+            await self.eventually(lambda: self.keys_of("#history-rows") == [STAMP], "back")
+
+    async def test_the_enable_question_names_the_board_shown(self):
+        self.board("prod")
+
+        async with self.watch():
+            await self.press("b")
+            await self.command(":enable")
+
+            assert "Enable prod?" in self.question
+
+    async def test_commands_act_on_the_board_shown(self):
+        self.bench.add_board("prod")
+        sha = self.bench.commit("for prod")
+        self.bench.coordinator.acquire("build", "interactive")
+
+        async with self.watch():
+            await self.press("b")
+            await self.command(f":run {sha}")
+
+            await self.eventually(
+                lambda: self.bench.coordinator.waiting("build") == [f"hand-prod-{sha[:7]}"],
+                "a job for prod",
+            )
+
+    async def test_the_queue_follows_the_board_shown(self):
+        self.bench.add_board("prod")
+        self.bench.coordinator.acquire(BOARD, "hand-zero-1-1111111")
+        self.bench.coordinator.acquire("prod", "hand-prod-2222222")
+
+        async with self.watch():
+            await self.press("2")
+            await self.eventually(lambda: "1111111" in " ".join(self.lines()[:1]), "zero-1's")
+            await self.press("b")
+
+            await self.eventually(lambda: "2222222" in " ".join(self.lines()[:1]), "prod's")
