@@ -46,7 +46,8 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
    Overrunning is the bench's fault, as a timeout was before.
 4. **Cancelling a job is cancelling its reservation.** The waiting process sees it and exits. A
    job that reaches a board that went `DISABLED` or lost its `env.yaml` while it waited also exits,
-   writing nothing more.
+   writing nothing more. A job ended while it waits, by a signal or by losing the coordinator, ends
+   the same way; only a job that holds a place can fault.
 5. **CI is one board per type.** `bench run`, started by one timer, reads the merge queue once and,
    for each CI board, skips entries that already carry that type's check, posts the check in
    progress and starts a job. The posted check is the claim. Each type posts
@@ -84,14 +85,17 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 - **Tests run a real `labgrid-coordinator`;** nothing labgrid-shaped is faked. The device end is a
   stand-in whose answers a test scripts, and labgrid's own scheduling is labgrid's to test.
 - **A coordinator restart drops every hold and reservation.** A waiting hand job is lost; a running
-  job's place is released under it. A CI job lost this way leaves its check in progress, and the
-  tick does not start that entry again for that type until GitHub ends the check.
-- **A reboot drops waiting hand jobs,** which is accepted.
+  job's place is released under it.
+- **A reboot drops waiting jobs** without disabling their boards, which is accepted. A job holding a
+  place when the host goes down is a bench fault.
 - **A job killed outright (SIGKILL, the OOM killer) keeps its places,** which belong to its name;
   every job behind it waits until `labgrid-client -p <place> release --kick`, or a coordinator
   restart, frees them.
-- **A cancelled job leaves its record with no result line,** and a CI job cancelled this way leaves
-  its check in progress until GitHub ends it.
+- **A cancelled job leaves its record with no result line.**
+- **A CI job that ends without a verdict** (a bench fault, a cancel, a closed board, a coordinator
+  restart, a reboot) leaves its check in progress. The tick does not start that entry again for that
+  type. The PR leaves the merge queue at the queue's status-check timeout, or when it is removed and
+  queued again.
 - **The Queue tab lists labgrid's reservations of the builder and of the board whose name is the
   board's,** which carry a job's name and creation time and no ref or pull request title.
 - **A job's labgrid name is not unique:** two hand jobs of one commit on one board share it.

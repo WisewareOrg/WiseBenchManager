@@ -9,7 +9,7 @@ decisions are in [`docs/decisions/`](docs/decisions/README.md).
 
 ```sh
 bench run                      # on a timer: the CI tick. Read the merge queue once and, for each CI
-                               # board, start a job for every built entry that does not yet carry
+                               # board, start a job for the first built entry that does not yet carry
                                # that board type's check, after posting the check in progress
 bench test --board <name> [-C <dir>] [--set <name>] [--skip-build] <ref> [-- <pytest args>]
                                # by hand, for investigations: start a job of <ref> on that board
@@ -33,9 +33,10 @@ board. A job started by hand waits at priority -1 and a CI job at -2, behind a p
 a prompt, whose priority is labgrid's default 0. What waits is labgrid's reservation list
 (`labgrid-client reservations`), and cancelling a job is cancelling its reservation; the waiting
 process sees that and ends without running more. A reboot or a coordinator restart drops the jobs
-that were waiting. A CI job lost this way leaves its check in progress, and the tick does not
-start that entry again for that type until GitHub ends the check. Jobs already waiting for a
-`DISABLED` board end without running.
+that were waiting, without disabling their boards. A CI job lost this way leaves its check in
+progress. The tick does not start that entry again for that type. The PR waits in the merge queue
+until the queue's status-check timeout removes it, or until it is removed by hand and queued again.
+Jobs already waiting for a `DISABLED` board end without running.
 
 `bench test` does not fetch `origin`: it resolves the ref in the board's checkout. Each tree, the
 builder's and the board's, runs `git fetch origin` itself, only if it lacks the commit. With `-C
@@ -74,7 +75,9 @@ board's `records/`.
    record's path, `boards/<name>/records/<stamp>`; for a job started by hand, the record alone.
 
 A job holds a place for at most six hours at a time; the time it waits in a line is not counted.
-One that overruns is ended as a bench fault.
+One that overruns is ended as a bench fault. A job that ends while a step runs stops the step
+first: `SIGTERM` to the step's processes, `SIGKILL` after 5 minutes. Only then does it release its
+place.
 
 A failing hook or test is the candidate's failure and, for a CI job, is posted. An error in a
 fixture or the precondition is the bench's failure: the board's `DISABLED` marker is written, the
@@ -330,9 +333,9 @@ this repository.
 The runner is cloned on the pipeline host and run from its clone at a tag; the record names the
 tag. `bench run` is started by one systemd user timer and returns once it has started its jobs
 (ADR 0003 rev 3). It reads the first 50 entries of GitHub's GraphQL merge queue as the bench's
-GitHub App (`Check.merge_queue`) once, and for each CI board, in name order, and each entry GitHub
-has built, in GitHub's order, it skips the entry if that type's check is on the commit
-(`Check.posted`), else posts the check in progress (`Check.start`) and starts a job. A CI board
+GitHub App (`Check.merge_queue`) once. For each CI board, in name order, it takes the first entry
+GitHub has built, in GitHub's order, whose commit lacks that type's check (`Check.posted`), posts
+the check in progress (`Check.start`) and starts a job; the next entry is the next tick's. A CI board
 with no `env.yaml`, or with `DISABLED`, is skipped, which is no error. A tick that itself fails exits
 2, writes no `DISABLED` and stops no timer; the next tick tries again.
 
@@ -399,18 +402,20 @@ The unit is a tick. It starts each job as a plain detached process and exits, an
 is deliberate, so a job outlives the tick: the journal's "remains running after unit stopped" line is
 expected. `TimeoutStartSec` bounds one tick, not a job. `systemctl --user stop <unit>.service` stops
 only a tick; jobs already started are not touched. To stop jobs, cancel the job's reservation
-(`:remove` in the watch). `systemctl --user kill -s TERM --kill-whom=all <unit>.service` makes each
-job it started release its places, and each of those is a bench fault: `DISABLED` on its board and
-the timer stopped; jobs started by `bench test` or `:run` are not in that unit and are not reached.
+(`:remove` in the watch). `systemctl --user kill -s TERM --kill-whom=all <unit>.service` ends each job it
+started. One that holds a place releases it as a bench fault: `DISABLED` on its board, and the timer
+stopped. One that waits ends as a cancel. Jobs started by `bench test` or `:run` are not in that
+unit and are not reached.
 A job killed with `SIGKILL`, or by the OOM killer, cannot release: its places stay held under its
-name and every later job for them waits. Free one with `labgrid-client -p <place> release --kick`. The user manager must outlive the login session, so
-`loginctl enable-linger` is a prerequisite.
+name and every later job for them waits. Free one with `labgrid-client -p <place> release --kick`. The user manager must outlive the login
+session, so `loginctl enable-linger` is a prerequisite.
 
 A job that hits its own failure writes its board's `DISABLED` beside that board's records and
 stops the timer, which stops CI for every board. Clearing it is not something `bench run` does
 itself: read `DISABLED`, then `:enable` in `bench status --watch`, or by hand remove it and run
 `systemctl --user start <unit>.timer`. The job that faulted is not started again; start it again
-after clearing `DISABLED`; for a CI job its check stays in progress until GitHub ends it.
+after clearing `DISABLED`. A hand job is started again with `bench test`; a CI job's check stays in
+progress, so remove its PR from the merge queue and queue it again.
 
 Replay recordings are made by hand, the only time a proxy reaches a real upstream:
 

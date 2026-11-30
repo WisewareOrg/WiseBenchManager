@@ -168,8 +168,9 @@ def tick(root):
     """The CI tick: a job for every CI board and every built merge-queue entry without its check.
 
     Reads the merge queue once. A CI board is a labgrid place tagged `ci=yes`; one with no
-    `env.yaml`, or with `DISABLED`, is skipped. The entries go in GitHub's order and the boards in
-    name order; an entry whose board type's check is already on the commit is skipped for it.
+    `env.yaml`, or with `DISABLED`, is skipped; one with no `machine` tag is an error. The entries
+    go in GitHub's order and the boards in name order. A board takes at most one entry per tick,
+    the first without its type's check on the commit.
 
     Args:
         root (pathlib.Path): The clone.
@@ -200,15 +201,17 @@ def tick(root):
         )
         for board, machine in machines.items()
     }
+    started = set()
     for entry in next(iter(checks.values())).merge_queue():
         sha = entry["sha"]
         if sha is None:
             continue
         for board, machine in machines.items():
-            if checks[board].posted(sha):
+            if board in started or checks[board].posted(sha):
                 continue
             check_id = checks[board].start(sha)
             launch(root, board, machine, sha, sha, "run", pr=entry["pr"], check_id=check_id)
+            started.add(board)
 
 
 def _load_bench_env():
@@ -234,11 +237,11 @@ def _load_bench_env():
         os.environ[key.strip()] = value
 
 
-def _terminated(reason):
-    """A signal handler that raises `BenchFailure(reason)`."""
+def _raising(exception):
+    """A signal handler that raises `exception`."""
 
     def handler(signum, frame):
-        raise BenchFailure(reason)
+        raise exception
 
     return handler
 
@@ -270,7 +273,6 @@ class Job:
         self.skip_build, self.check_id, self.pytest_args = skip_build, check_id, pytest_args
         self.name = job_name(kind, board, sha)
         self.folder = clone.board(self.root, board)
-        self.faulted = False
 
     def run(self):
         """Run the job; a bench fault writes the board's `DISABLED`, stops the timer and re-raises.
@@ -279,10 +281,10 @@ class Job:
         normally.
         """
         os.environ["LG_USERNAME"] = self.name
-        signal.signal(signal.SIGTERM, _terminated("terminated"))
+        signal.signal(signal.SIGTERM, _raising(Cancelled("terminated while waiting")))
         signal.signal(
             signal.SIGALRM,
-            _terminated(f"terminated: held its place longer than {HOLD_LIMIT // 3600}h"),
+            _raising(BenchFailure(f"terminated: held its place longer than {HOLD_LIMIT // 3600}h")),
         )
         bench = BenchTest(
             self.folder / "checkout",
@@ -311,7 +313,10 @@ class Job:
         except (Cancelled, CandidateFailure):
             return
         except Exception as exc:
-            self._fault(exc)
+            self._disable(exc)
+            failure = bench_state.stop_timer(bench_state.read_run_unit())
+            if failure:
+                print(f"bench run: {failure}", file=sys.stderr)
             raise
 
     def _begin(self, log):
@@ -324,8 +329,9 @@ class Job:
     def _holding(self, phase):
         """Wait in the line of the builder or the board, and hold it; at most `HOLD_LIMIT` seconds.
 
-        A fault is written, `DISABLED` first, before the place is released, so the job behind
-        this one finds the board closed.
+        A fault writes the board's `DISABLED` before the place is released, so the job behind
+        this one finds the board closed. While the place is held, `SIGTERM` is a bench fault; while
+        the job waits, it is a cancel.
 
         Args:
             phase (str): `"builder"` or `"board"`.
@@ -335,6 +341,7 @@ class Job:
         """
         place = "build" if phase == "builder" else self.board
         with labgrid_adapter.line(place, PRIORITY[self.kind]):
+            waiting = signal.signal(signal.SIGTERM, _raising(BenchFailure("terminated")))
             signal.alarm(HOLD_LIMIT)
             try:
                 if phase == "board" and (reason := bench_state.closed(self.folder)):
@@ -344,24 +351,19 @@ class Job:
                 except (CandidateFailure, Cancelled):
                     raise
                 except Exception as exc:
-                    self._fault(exc)
+                    self._disable(exc)
                     raise
             finally:
                 signal.alarm(0)
+                signal.signal(signal.SIGTERM, waiting)
 
-    def _fault(self, exc):
-        """Write the board's `DISABLED`, unless it is there, and stop the timer; once per job."""
-        if self.faulted:
-            return
-        self.faulted = True
+    def _disable(self, exc):
+        """Write the board's `DISABLED` with the fault's first line, unless it is there."""
         disabled = self.folder / "records" / bench_state.DISABLED
         disabled.parent.mkdir(parents=True, exist_ok=True)
         reason = str(exc).splitlines()[0] if str(exc) else ""
         with contextlib.suppress(FileExistsError), disabled.open("x") as marker:
             marker.write(f"{datetime.now(UTC).isoformat()}\n{reason}\n")
-        failure = bench_state.stop_timer(bench_state.read_run_unit())
-        if failure:
-            print(f"bench run: {failure}", file=sys.stderr)
 
     def _post(self, failure, run_dir):
         """Complete the check run with the verdict: success without a failure, else failure.

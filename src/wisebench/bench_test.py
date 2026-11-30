@@ -6,6 +6,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,6 +25,7 @@ from wisebench.plugin import (
 )
 
 _NETWORK_TIMEOUT = 30
+STOP_WAIT = 300
 BENCH_IMAGE_DIR = "BENCH_IMAGE_DIR"
 BENCH_MACHINE = "BENCH_MACHINE"
 BENCH_PRIORITY = "BENCH_PRIORITY"
@@ -83,6 +85,43 @@ def _git(args, cwd, network=False):
             )
         raise subprocess.CalledProcessError(process.returncode, ["git", *args], out, err)
     return out
+
+
+def _run_step(*args, **kwargs):
+    """Run a hook or suite in its own process group and wait for it.
+
+    If an exception ends the wait (`SIGALRM`, `SIGTERM`), the group gets `SIGTERM`, then up to
+    `STOP_WAIT` seconds to empty, then `SIGKILL`, before the exception goes on, so that a job
+    releases its place only once nothing its step started is still running.
+
+    Args:
+        *args: For `subprocess.Popen`.
+        **kwargs: For `subprocess.Popen`.
+
+    Returns:
+        int: The step's exit status.
+    """
+    with subprocess.Popen(*args, start_new_session=True, **kwargs) as process:
+        try:
+            return process.wait()
+        except BaseException:
+            os.killpg(process.pid, signal.SIGTERM)
+            deadline = time.monotonic() + STOP_WAIT
+            while time.monotonic() < deadline and _group_alive(process):
+                time.sleep(0.1)
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            raise
+
+
+def _group_alive(process):
+    """Whether any process of the step's group is left; the step itself is reaped."""
+    process.poll()
+    try:
+        os.killpg(process.pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def _source_dir(source):
@@ -474,18 +513,11 @@ class BenchTest:
             CandidateFailure: `build` or `bundle` exited nonzero.
         """
         failure_cls = BenchFailure if name == "precondition" else CandidateFailure
-        try:
-            subprocess.run(
-                command,
-                shell=True,
-                cwd=tree,
-                env=env,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                check=True,
-            )
-        except subprocess.CalledProcessError as exc:
-            raise failure_cls(f"{name} exited {exc.returncode}") from exc
+        code = _run_step(
+            command, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT
+        )
+        if code:
+            raise failure_cls(f"{name} exited {code}")
 
     def _run_suite(self, stage, run_dir, suite, env, extra_args, log):
         """Run pytest on one suite directory of `BENCH_TREE`, its output appended to `log`.
@@ -527,10 +559,8 @@ class BenchTest:
             "PYTHONUNBUFFERED": "1",
             BENCH_RECORD_DIR: str((run_dir / stage).resolve()),
         }
-        result = subprocess.run(
-            command, cwd=tree, env=suite_env, stdout=log, stderr=subprocess.STDOUT
-        )
-        if result.returncode == 1:
+        code = _run_step(command, cwd=tree, env=suite_env, stdout=log, stderr=subprocess.STDOUT)
+        if code == 1:
             raise CandidateFailure(f"{suite} failed")
-        if result.returncode != 0:
-            raise BenchFailure(f"{suite} pytest exited {result.returncode}")
+        if code != 0:
+            raise BenchFailure(f"{suite} pytest exited {code}")

@@ -7,6 +7,7 @@ the name a process sets before its first call is the owner of everything it rese
 """
 
 import asyncio
+import contextlib
 import os
 import threading
 from contextlib import contextmanager
@@ -135,7 +136,7 @@ async def _wait(session, token):
     """Poll the reservation until it is no longer waiting.
 
     Raises:
-        Cancelled: The reservation does not exist.
+        Cancelled: The reservation does not exist, or the coordinator went away.
         RuntimeError: The reservation ended as anything but allocated.
     """
     while True:
@@ -144,6 +145,8 @@ async def _wait(session, token):
         except grpc.aio.AioRpcError as exc:
             if exc.code() == grpc.StatusCode.FAILED_PRECONDITION:
                 raise Cancelled(f"reservation {token} was cancelled") from exc
+            if exc.code() == grpc.StatusCode.UNAVAILABLE:
+                raise Cancelled("the coordinator went away while waiting") from exc
             raise
         state = Reservation.from_pb2(response.reservation).state
         if state is ReservationState.allocated:
@@ -192,7 +195,7 @@ def line(place, prio):
         None: While the place is held.
 
     Raises:
-        Cancelled: The reservation was cancelled while waiting.
+        Cancelled: The reservation was cancelled, or the coordinator went away, while waiting.
     """
     token = _call(_reserve, place, prio)
     try:
@@ -203,7 +206,8 @@ def line(place, prio):
         finally:
             _call(_release, place)
     finally:
-        _call(_cancel, token)
+        with contextlib.suppress(LabgridError):
+            _call(_cancel, token)
 
 
 def tags():
