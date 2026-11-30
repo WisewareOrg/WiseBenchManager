@@ -125,6 +125,7 @@ class Watch(App):
         self.theme = palette.THEME.name
         self.root = root
         self.io = BenchIO(root, clone.boards(root)[0])
+        self.target_job = None
         self.animation_level = "none"
 
     async def on_event(self, event):
@@ -352,6 +353,7 @@ class Watch(App):
         """
         self.say("")
         target = self.query_one("#queue-rows").key if self.tab == "queue" else None
+        self.target_job = next((each for each in self.entries if each["token"] == target), None)
         self.query_one(CommandLine).open(text, target, question)
 
     def action_close(self):
@@ -401,7 +403,7 @@ class Watch(App):
         elif text == ":enable":
             self.action_command("", f"Enable {self.io.board}? [y/N] {ENABLE}")
         elif text == ":remove":
-            job = next((each for each in self.entries if each["token"] == target), None)
+            job = self.target_job
             if job is not None:
                 self.write(self.io.remove, job["token"], job["name"])
             else:

@@ -1,25 +1,27 @@
 """labgrid_adapter: the bench's one interface to labgrid; the only module calling its internals.
 
 The coordinator is read from `LG_COORDINATOR`, default `127.0.0.1:20408`, as labgrid's own client
-and exporter do. Every call opens its own short session. A place held, or a reservation waiting,
+and exporter do. The process keeps one session open. A place held, or a reservation waiting,
 belongs to its owner's name (`<host>/<user>`, `LG_USERNAME` for the user), not to a connection, so
 the name a process sets before its first call is the owner of everything it reserves and holds.
 """
 
 import asyncio
-import concurrent.futures
 import os
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 
 import grpc
-from labgrid.remote.client import start_session
+from labgrid.remote.client import ClientSession
 from labgrid.remote.common import Reservation, ReservationState
 from labgrid.remote.generated import labgrid_coordinator_pb2 as pb
+from labgrid.util.proxy import proxymanager
 
 POLL_EVERY = 1.0
-_ONE_SESSION = threading.Lock()
+_OPENING = threading.Lock()
+_loop = None
+_session = None
 
 
 class Cancelled(Exception):
@@ -46,40 +48,48 @@ def _address():
     return os.environ.get("LG_COORDINATOR", "127.0.0.1:20408")
 
 
-def _call(operation, *args):
-    """Run `operation(session, *args)` in a started session; its result.
+def _open():
+    """The process's one session, started on a thread of its own; a new one if its stream ended.
 
-    One session at a time per process: two share one connection, which the coordinator refuses.
-    It runs on a thread of its own, so a caller that has an event loop running, or a signal handler
-    that raises, is never in labgrid's way.
+    The coordinator tells every connection of a process apart by one peer, so a process has one
+    session, kept open: a read is then one round trip, not a new connection.
+
+    Raises:
+        labgrid.remote.client.ServerError: The coordinator could not be reached.
+    """
+    global _loop, _session
+    with _OPENING:
+        if _session is not None and not _session.stopping.is_set():
+            return _session
+        if _loop is None:
+            _loop = asyncio.new_event_loop()
+            threading.Thread(target=_loop.run_forever, daemon=True).start()
+
+        async def start():
+            session = ClientSession(
+                proxymanager.get_grpc_address(_address(), default_port=20408), _loop
+            )
+            await session.start()
+            return session
+
+        _session = asyncio.run_coroutine_threadsafe(start(), _loop).result()
+        return _session
+
+
+def _call(operation, *args):
+    """Run `operation(session, *args)` on the session's loop; its result.
 
     Raises:
         labgrid.remote.client.ServerError: The coordinator could not be reached.
         grpc.aio.AioRpcError: The coordinator refused the call.
     """
-
-    def run():
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        session = start_session(_address(), loop=loop)
-        try:
-            return loop.run_until_complete(operation(session, *args))
-        finally:
-            loop.run_until_complete(session.stop())
-            loop.run_until_complete(session.close())
-            loop.close()
-
-    future = concurrent.futures.Future()
-
-    def target():
-        try:
-            future.set_result(run())
-        except BaseException as exc:
-            future.set_exception(exc)
-
-    with _ONE_SESSION:
-        threading.Thread(target=target, daemon=True).start()
+    session = _open()
+    future = asyncio.run_coroutine_threadsafe(operation(session, *args), _loop)
+    try:
         return future.result()
+    except BaseException:
+        future.cancel()
+        raise
 
 
 def _user(owner):
@@ -146,7 +156,8 @@ async def _cancel(session, token):
 
 
 async def _places(session):
-    """Every place's name, tags and holder, after the coordinator has synced."""
+    """Every place's name, tags and holder, after the coordinator has processed what came before."""
+    await session.sync_with_coordinator()
     return {name: (dict(place.tags), place.acquired) for name, place in session.places.items()}
 
 
