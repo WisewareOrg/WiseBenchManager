@@ -1,5 +1,6 @@
 """Isolates every test's HOME, and supplies the autospec `BenchTest` the runner tests share."""
 
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -7,11 +8,59 @@ from types import SimpleNamespace
 from unittest.mock import create_autospec
 
 import pytest
-from helpers import clone_root, repo_with_one_commit
+from helpers import BOARD, clone_root, repo_with_one_commit
+from labgrid_helpers import start_coordinator
+from toy import Bench
 
 import wisebench
 from wisebench import bench_run
 from wisebench.bench_test import BenchTest
+
+REAL_PACKAGE = Path(__file__).resolve().parents[1] / "src" / "wisebench"
+
+
+@pytest.fixture(scope="session")
+def _session_coordinator(tmp_path_factory):
+    """One real `labgrid-coordinator` for the whole session, on a free port."""
+    running = start_coordinator(tmp_path_factory.mktemp("coordinator"))
+    yield running
+    running.stop()
+
+
+@pytest.fixture
+def coordinator(_session_coordinator, monkeypatch):
+    """The session's coordinator, empty: no place, no reservation, before and after the test.
+
+    `LG_COORDINATOR`, labgrid's own variable, names it for the test and for every process it
+    starts.
+
+    Yields:
+        labgrid_helpers.Coordinator: The running coordinator.
+    """
+    _session_coordinator.clear()
+    monkeypatch.setenv("LG_COORDINATOR", _session_coordinator.address)
+    yield _session_coordinator
+    _session_coordinator.clear()
+
+
+@pytest.fixture
+def bench(bench_clone, coordinator, tmp_path, monkeypatch):
+    """The fake clone made a bench over a toy layer, with a real coordinator and its `build` place.
+
+    Whatever processes the test started are killed afterwards.
+
+    Args:
+        bench_clone (types.SimpleNamespace): The fake clone.
+        coordinator (labgrid_helpers.Coordinator): The coordinator.
+        tmp_path (pathlib.Path): The test's directory.
+        monkeypatch (pytest.MonkeyPatch): Sets what every started process inherits.
+
+    Yields:
+        toy.Bench: The bench.
+    """
+    made = Bench(bench_clone, coordinator, tmp_path, monkeypatch)
+    yield made
+    made.stop_everything()
 
 
 @pytest.fixture(autouse=True)
@@ -29,9 +78,11 @@ def _isolated_home(monkeypatch, tmp_path):
 def bench_clone(monkeypatch, tmp_path, _isolated_home):
     """Make a fake WiseBenchManager clone and put the package in it, for every test.
 
-    `wisebench.__file__` points into the fake, so the clone locator finds it and no test can reach
-    the live clone. The clone is a git repo with `pyproject.toml`, `records/` and `checkout/`,
-    which is its own git repo holding one commit. HOME is `tmp_path`, with an empty
+    `wisebench.__file__` points into the fake, which holds a copy of the package source, so the
+    clone locator finds it, a child process started with `PYTHONPATH` at its `src` runs the same
+    code against it, and no test can reach the live clone. The clone is a git repo with
+    `pyproject.toml` and `boards/<BOARD>/` (`records/`, `checkout/`, `env.yaml`), whose `checkout/`
+    is its own git repo holding one commit. HOME is `tmp_path`, with an empty
     `~/.config/wisebench/bench.env`. The working directory is an unrelated empty directory.
 
     Args:
@@ -45,8 +96,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     """
     root = clone_root(tmp_path)
     package = root / "src" / "wisebench"
-    package.mkdir(parents=True)
-    (package / "__init__.py").write_text("")
+    shutil.copytree(REAL_PACKAGE, package, ignore=shutil.ignore_patterns("__pycache__"))
     (root / "pyproject.toml").write_text('[project]\nname = "wisebench"\nversion = "0"\n')
     subprocess.run(["git", "init", "-q"], cwd=root, check=True, capture_output=True)
     (root / "records").mkdir()
