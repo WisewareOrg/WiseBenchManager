@@ -1,10 +1,10 @@
-"""Check: posts a run's verdict as a GitHub check run and reads the merge queue, as a GitHub App."""
+"""Check: a run's verdict as a GitHub check run, and the merge queue, as a GitHub App."""
 
 from pathlib import Path
 
 from github import Auth, GithubIntegration
 
-_CONCLUSIONS = ("success", "failure")
+_CONCLUSIONS = ("success", "failure", "cancelled")
 _MERGE_QUEUE = """
 query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
@@ -27,7 +27,7 @@ query($owner: String!, $name: String!) {
 
 
 class Check:
-    """One check run per `post`, and the merge queue by `merge_queue`, as a GitHub App.
+    """One check run per `start` and `complete`, the merge queue by `merge_queue`, as a GitHub App.
 
     The App is installed on one repository.
 
@@ -66,6 +66,19 @@ class Check:
         with Path(private_key).expanduser().open() as f:
             self._auth = Auth.AppAuth(app_id, f.read())
 
+    @staticmethod
+    def name_for(config, machine):
+        """The check run's name for one machine type: `<[github] check> (<machine>)`.
+
+        Args:
+            config (wisebench.config.Config): The loaded configuration.
+            machine (str): The board's `machine` tag.
+
+        Returns:
+            str | None: The name; None when the `[github]` table is absent.
+        """
+        return f"{config.github_check} ({machine})" if config.github_check else None
+
     @classmethod
     def for_machine(cls, config, machine):
         """A `Check` named for one machine type: `<[github] check> (<machine>)`.
@@ -77,7 +90,7 @@ class Check:
         Raises:
             ValueError: As `__init__`, when the `[github]` table is absent.
         """
-        name = f"{config.github_check} ({machine})" if config.github_check else None
+        name = cls.name_for(config, machine)
         return cls(config.github_repo, config.github_app_id, config.github_private_key, name)
 
     def _github(self):
@@ -90,12 +103,12 @@ class Check:
         """Read the repository's merge queue for `main` from GitHub's GraphQL API.
 
         Authenticates as the App's installation on the repository, then reads the first 50
-        entries, and leaves out an entry whose merge-group commit already carries a check run of
-        this `Check`'s name, whatever its conclusion or whether it is still in progress.
+        entries.
 
         Returns:
-            list[dict]: `{pr, title, sha}` per entry, in GitHub's order; `sha` is the merge
-            group's commit, None while GitHub has not built it.
+            list[dict]: `{pr, title, sha, checks}` per entry, in GitHub's order; `sha` is the merge
+            group's commit, None while GitHub has not built it; `checks` lists the names of the
+            check runs on that commit, whatever their conclusion or whether they are in progress.
 
         Raises:
             ValueError: The repository has no merge queue on `main`.
@@ -108,47 +121,56 @@ class Check:
         queue = data["data"]["repository"]["mergeQueue"]
         if queue is None:
             raise ValueError(f"{self._owner}/{self._name} has no merge queue on main")
-        nodes = queue["entries"]["nodes"]
         return [
             {
                 "pr": node["pullRequest"]["number"],
                 "title": node["pullRequest"]["title"],
                 "sha": node["headCommit"]["oid"] if node["headCommit"] else None,
+                "checks": self._names(node["headCommit"]),
             }
-            for node in nodes
-            if not self._answered(node["headCommit"])
+            for node in queue["entries"]["nodes"]
         ]
 
-    def _answered(self, commit):
-        """Whether a merge-group commit carries a check run of this `Check`'s name."""
+    @staticmethod
+    def _names(commit):
+        """The names of the check runs a merge-group commit carries."""
         rollup = (commit or {}).get("statusCheckRollup") or {}
         contexts = rollup.get("contexts", {}).get("nodes", [])
-        return any(context.get("name") == self._check for context in contexts)
+        return [context["name"] for context in contexts if "name" in context]
 
-    def post(self, sha, conclusion, title, summary):
-        """Create one completed check run on a commit.
-
-        Authenticates as the App's installation on the repository, then creates the check run
-        under that installation's token.
+    def start(self, sha):
+        """Create one check run, in progress, on a commit.
 
         Args:
             sha (str): The commit's full sha the check run is posted against.
-            conclusion (str): "success" or "failure".
+
+        Returns:
+            int: The check run's id, for `complete`.
+
+        Raises:
+            github.GithubException: PyGithub's own call failed.
+            jwt.exceptions.InvalidKeyError: the App's private key is malformed.
+        """
+        repository = self._github().get_repo(f"{self._owner}/{self._name}")
+        return repository.create_check_run(name=self._check, head_sha=sha, status="in_progress").id
+
+    def complete(self, check_id, conclusion, title, summary):
+        """Complete a check run `start` created, with the verdict.
+
+        Args:
+            check_id (int): The id `start` returned.
+            conclusion (str): "success", "failure" or "cancelled".
             title (str): The one-line verdict.
             summary (str): The run's record path under the clone, `records/<stamp>`.
 
         Raises:
-            ValueError: `conclusion` is neither "success" nor "failure".
+            ValueError: `conclusion` is not one of the three.
             github.GithubException: PyGithub's own call failed.
             jwt.exceptions.InvalidKeyError: the App's private key is malformed.
         """
         if conclusion not in _CONCLUSIONS:
-            raise ValueError(f"conclusion must be 'success' or 'failure', got {conclusion!r}")
-        gh = self._github()
-        gh.get_repo(f"{self._owner}/{self._name}").create_check_run(
-            name=self._check,
-            head_sha=sha,
-            status="completed",
-            conclusion=conclusion,
-            output={"title": title, "summary": summary},
+            raise ValueError(f"conclusion must be one of {_CONCLUSIONS}, got {conclusion!r}")
+        repository = self._github().get_repo(f"{self._owner}/{self._name}")
+        repository.get_check_run(check_id).edit(
+            status="completed", conclusion=conclusion, output={"title": title, "summary": summary}
         )
