@@ -208,3 +208,49 @@ def test_every_git_call_is_detached_and_never_prompts(builder, monkeypatch):
         assert kwargs["start_new_session"] is True
         assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
         assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE
+
+
+@pytest.fixture
+def remote_builder(bench_clone, tmp_path):
+    """The builder, a clone of an origin with `main`, `fix/main` and an annotated tag `v1`.
+
+    Returns:
+        types.SimpleNamespace: `main` and `fix` (the branch tips) and `v1` (the commit `v1` tags).
+    """
+    from types import SimpleNamespace
+
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    repo_with_one_commit(origin)
+    git(origin, "branch", "-M", "main")
+    tagged = head_sha(origin)
+    git(origin, "tag", "-a", "-m", "release", "v1")
+    git(origin, "checkout", "-q", "-b", "fix/main")
+    (origin / "fix.txt").write_text("fix\n")
+    git(origin, "add", "fix.txt")
+    git(origin, "commit", "-q", "-m", "fix")
+    fix = head_sha(origin)
+    git(origin, "checkout", "-q", "main")
+    (origin / "main.txt").write_text("main\n")
+    git(origin, "add", "main.txt")
+    git(origin, "commit", "-q", "-m", "main again")
+    subprocess.run(
+        ["git", "clone", "-q", str(origin), str(bench_clone.root / "builder")], check=True
+    )
+    return SimpleNamespace(main=head_sha(origin), fix=fix, v1=tagged)
+
+
+def resolve(ref):
+    """`git_adapter.resolve`, imported when called so each test fails on its own."""
+    from wisebench import git_adapter
+
+    return git_adapter.resolve(ref)
+
+
+def test_a_branch_name_resolves_to_that_branch_not_to_one_that_ends_in_it(remote_builder):
+    assert resolve("main") == remote_builder.main
+    assert resolve("main") != remote_builder.fix
+
+
+def test_an_annotated_tag_resolves_to_the_commit_it_tags_not_to_the_tag_object(remote_builder):
+    assert resolve("v1") == remote_builder.v1

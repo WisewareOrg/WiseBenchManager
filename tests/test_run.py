@@ -500,3 +500,21 @@ def test_a_ci_run_with_a_bench_fault_posts_nothing_and_disables_its_board(bench,
 
     assert verdicts() == []
     assert (bench.boards[BOARD] / "records" / "DISABLED").is_file()
+
+
+def test_two_runs_of_one_commit_for_one_machine_build_it_once(bench):
+    bench.add_board("prod")
+    sha = bench.commit()
+    bench.coordinator.acquire("build", "interactive")
+    start(bench, sha, BOARD)
+    start(bench, sha, "prod")
+    eventually(lambda: len(bench.coordinator.waiting("build")) == 2, "both wait for the builder")
+
+    bench.coordinator.release("build", "interactive")
+    finished(bench)
+
+    assert bench.stages(sha).count("build") == 1, bench.stages(sha)
+    assert bench.stages(sha).count("target_suite") == 2, bench.stages(sha)
+    for board in (BOARD, "prod"):
+        assert not (bench.boards[board] / "records" / "DISABLED").exists(), board
+        assert "run passed" in bench.log_text(board), board
