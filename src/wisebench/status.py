@@ -128,6 +128,7 @@ class Watch(App):
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name
         self.io = BenchIO(board)
+        self.shows_read_error = False
         self.animation_level = "none"
 
     async def on_event(self, event):
@@ -218,8 +219,8 @@ class Watch(App):
                 return
             if error is None:
                 self.entries = entries
-            else:
-                self.say(error)
+            elif self.shows_read_error or not self.query_one("#message").display:
+                self.say(error, read=True)
             await asyncio.sleep(self.QUEUE_EVERY)
 
     @work(exclusive=True, group="preview")
@@ -251,12 +252,15 @@ class Watch(App):
         label = palette.styled(f"1 Run  {self.record}" if self.record else "1 Run")
         self.query_one("#tab-run", Tab).label = label
 
-    def say(self, text):
+    def say(self, text, read=False):
         """Show a message under the status bar.
 
         Args:
             text (object): The message; blank clears it.
+            read (bool): The message is why a read failed, which a later failed read may replace
+                but a command's own message is not replaced by.
         """
+        self.shows_read_error = read
         message = self.query_one("#message")
         message.update(palette.styled(str(text)))
         message.display = bool(text)
