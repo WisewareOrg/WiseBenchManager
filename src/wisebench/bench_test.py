@@ -105,12 +105,15 @@ def _run_step(*args, **kwargs):
         try:
             return process.wait()
         except BaseException:
-            os.killpg(process.pid, signal.SIGTERM)
-            deadline = time.monotonic() + STOP_WAIT
-            while time.monotonic() < deadline and _group_alive(process):
-                time.sleep(0.1)
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
+            try:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGTERM)
+                deadline = time.monotonic() + STOP_WAIT
+                while time.monotonic() < deadline and _group_alive(process):
+                    time.sleep(0.1)
+            finally:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
             raise
 
 
@@ -307,55 +310,21 @@ class BenchTest:
                 if begin is not None:
                     begin(log)
                 builds = not self.skip_build and not self.image_dir.exists()
-                posted = False
                 if builds:
-                    with holding("builder"):
-                        builds = not self.image_dir.exists()
-                        if builds:
-                            partial = self.image_dir.with_name(f"{self.image_dir.name}.partial")
-                            shutil.rmtree(partial, ignore_errors=True)
-                            partial.mkdir(parents=True)
-                            commit, config, env = self._prepare(
-                                log, self.builder, partial, holds_build=True
-                            )
-                            with self._stage(log, "build"):
-                                self._run_hook(
-                                    config.hooks["build"], env, self.builder, "build", log
-                                )
-                            with self._stage(log, "bundle"):
-                                self._run_hook(
-                                    config.hooks["bundle"], env, self.builder, "bundle", log
-                                )
-                            stage = "host_suite"
-                            with self._stage(log, stage):
-                                self._run_suite(stage, run_dir, config.host_suite, env, [], log)
-                            partial.rename(self.image_dir)
-                with holding("board"):
-                    commit, config, env = self._prepare(
-                        log, self.checkout, self.image_dir, holds_build=False
-                    )
-                    if not builds:
-                        for stage in ("build", "bundle", "host_suite"):
-                            self._mark(log, f"stage {stage} skipped")
-                    candidate_args = [] if self.skip_build else [BENCH_CANDIDATE_OPTION, commit]
-                    target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
-                    stage = "target_suite"
                     try:
-                        with self._stage(log, stage):
-                            self._run_suite(
-                                stage, run_dir, config.target_suite, env, target_args, log
-                            )
+                        with holding("builder"):
+                            builds = self._build(log, run_dir)
                     except CandidateFailure as failure:
-                        posted = True
-                        if post is not None:
-                            self._post(log, post, failure, run_dir)
+                        self._post(log, post, failure, run_dir)
                         raise
-                    posted = True
-                    if post is not None:
-                        self._post(log, post, None, run_dir)
-            except CandidateFailure as failure:
-                if post is not None and not posted:
-                    self._post(log, post, failure, run_dir)
+                with holding("board"):
+                    try:
+                        self._test_on_board(log, run_dir, lg_env, pytest_args, builds)
+                    except CandidateFailure as failure:
+                        self._post(log, post, failure, run_dir)
+                        raise
+                    self._post(log, post, None, run_dir)
+            except CandidateFailure:
                 outcome = "failed"
                 raise
             outcome = "passed"
@@ -366,6 +335,49 @@ class BenchTest:
             if outcome:
                 self._mark(log, f"run {outcome}")
             log.close()
+
+    def _build(self, log, run_dir):
+        """Build in the builder's tree, holding the builder, unless the image is there by now.
+
+        The image is made in `<image folder>.partial` and renamed only when the host suite has
+        passed, so no folder that reads as a kept image is ever left half made.
+
+        Returns:
+            bool: Whether it built; False when another job finished the image while this one waited.
+        """
+        if self.image_dir.exists():
+            return False
+        partial = self.image_dir.with_name(f"{self.image_dir.name}.partial")
+        shutil.rmtree(partial, ignore_errors=True)
+        partial.mkdir(parents=True)
+        _, config, env = self._prepare(log, self.builder, partial, holds_build=True)
+        with self._stage(log, "build"):
+            self._run_hook(config.hooks["build"], env, self.builder, "build", log)
+        with self._stage(log, "bundle"):
+            self._run_hook(config.hooks["bundle"], env, self.builder, "bundle", log)
+        with self._stage(log, "host_suite"):
+            self._run_suite("host_suite", run_dir, config.host_suite, env, [], log)
+        partial.rename(self.image_dir)
+        return True
+
+    def _test_on_board(self, log, run_dir, lg_env, pytest_args, built):
+        """Run `precondition` and the target suite in the board's checkout, holding the board.
+
+        Args:
+            log (BinaryIO): The run's bench.log.
+            run_dir (pathlib.Path): The run's folder.
+            lg_env (str): Path to the labgrid env file.
+            pytest_args (list[str]): Arguments for the target suite.
+            built (bool): The builder phase ran; otherwise its stages are marked skipped.
+        """
+        commit, config, env = self._prepare(log, self.checkout, self.image_dir, holds_build=False)
+        if not built:
+            for stage in ("build", "bundle", "host_suite"):
+                self._mark(log, f"stage {stage} skipped")
+        candidate_args = [] if self.skip_build else [BENCH_CANDIDATE_OPTION, commit]
+        target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
+        with self._stage(log, "target_suite"):
+            self._run_suite("target_suite", run_dir, config.target_suite, env, target_args, log)
 
     def _prepare(self, log, tree, image_dir, holds_build):
         """Check out the commit in `tree`, load the layer's configuration there, run `precondition`.
@@ -402,7 +414,9 @@ class BenchTest:
         return commit, config, env
 
     def _post(self, log, post, failure, run_dir):
-        """Call `post(failure, run_dir)` inside the `posted` stage."""
+        """Call `post(failure, run_dir)` inside the `posted` stage; nothing when `post` is None."""
+        if post is None:
+            return
         with self._stage(log, "posted"):
             post(failure, run_dir)
 
