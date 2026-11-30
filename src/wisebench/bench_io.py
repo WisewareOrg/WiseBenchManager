@@ -42,16 +42,16 @@ class BenchIO:
         """Read the records, the board's holder and `DISABLED`.
 
         The board's run is the record with no result line whose name holds the board's place; it
-        goes first. A failed read of labgrid counts as nothing held.
+        goes first.
 
         Returns:
             Seen: What was read.
+
+        Raises:
+            LabgridError: The board's holder could not be read.
         """
         runs = self.records.runs()
-        try:
-            holder = labgrid_adapter.holder(self.board)
-        except Exception:
-            holder = None
+        holder = labgrid_adapter.holder(self.board)
         live = next((run for run in runs if run.result is None and run.name == holder), None)
         if live and runs[0] is not live:
             runs = [live, *(run for run in runs if run is not live)]

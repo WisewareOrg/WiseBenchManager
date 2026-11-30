@@ -56,10 +56,10 @@ def main(argv=None):
             clone,
             args.board,
             args.ref,
-            args.source,
-            args.set_name,
-            args.skip_build,
-            pytest_args,
+            source=args.source,
+            set_name=args.set_name,
+            skip_build=args.skip_build,
+            pytest_args=pytest_args,
         )
     except subprocess.CalledProcessError:
         print(f"BENCH ERROR: {args.ref} does not resolve to a commit", file=sys.stderr)

@@ -157,11 +157,9 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
         sha,
         ref,
         "test",
-        None,
-        set_name,
-        skip_build,
-        None,
-        pytest_args,
+        set_name=set_name,
+        skip_build=skip_build,
+        pytest_args=pytest_args,
     )
     return name, sha
 
@@ -184,11 +182,12 @@ def tick(root):
     if config.run_unit is None:
         raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
     tags = labgrid_adapter.tags()
-    machines = {
-        name: place["machine"]
-        for name, place in sorted(tags.items())
-        if place.get("ci") == "yes" and not bench_state.closed(clone.board(root, name))
-    }
+    machines = {}
+    for name, place in sorted(tags.items()):
+        if place.get("ci") == "yes" and not bench_state.closed(clone.board(root, name)):
+            if "machine" not in place:
+                raise RuntimeError(f"labgrid has no place {name} with a machine tag")
+            machines[name] = place["machine"]
     if not machines:
         return
     checks = {
@@ -209,7 +208,7 @@ def tick(root):
             if checks[board].posted(sha):
                 continue
             check_id = checks[board].start(sha)
-            launch(root, board, machine, sha, sha, "run", entry["pr"], check_id=check_id)
+            launch(root, board, machine, sha, sha, "run", pr=entry["pr"], check_id=check_id)
 
 
 def _load_bench_env():

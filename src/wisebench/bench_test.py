@@ -223,12 +223,13 @@ class BenchTest:
     def run(self, lg_env, pytest_args, holding, post=None, begin=None):
         """Check out the ref, run the hooks, then run both suites, logging every stage.
 
-        Every hook and suite inherits `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, and, when the run has
-        them, `BENCH_SKIP_BUILD`, `BENCH_IMAGE_DIR`, `BENCH_MACHINE` and `BENCH_PRIORITY`; each
-        suite also gets `BENCH_RECORD_DIR` and `PYTHONUNBUFFERED` (see `_run_suite`). Unless
-        skipping the build or reusing the image, the builder phase runs in `builder`:
-        `precondition`, `build`, `bundle` and the host suite. The board phase then runs in
-        `checkout`: `precondition` and the target suite, which gets the commit as
+        Every hook and suite inherits `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_IMAGE_DIR`,
+        `BENCH_MACHINE` and `BENCH_PRIORITY`, and `BENCH_SKIP_BUILD` when skipping the build; the
+        builder phase's steps also get `BENCH_HOLDS_BUILD`, and each suite gets `BENCH_RECORD_DIR`
+        and `PYTHONUNBUFFERED` (see `_run_suite`). Unless skipping the build, or the image is kept,
+        including by a job that finished it while this one waited for the builder, the builder
+        phase runs in `builder`: `precondition`, `build`, `bundle` and the host suite. The board
+        phase then runs in `checkout`: `precondition` and the target suite, which gets the commit as
         `--bench-candidate` unless the build was skipped. Every hook's and suite's output, and a
         `bench:` marker line per stage, land in `<result_dir>/<stamp>/bench.log`; nothing prints
         to the terminal.
@@ -241,7 +242,9 @@ class BenchTest:
             post (Callable[[CandidateFailure | None, pathlib.Path], None] | None): Called in a
                 `posted` stage when the run passes (with `None`) or a `CandidateFailure` ends it
                 (with that failure), and with the run's own folder, before the `run passed|failed`
-                line; the failure is then re-raised.
+                line; the failure is then re-raised. A verdict of the board phase is posted
+                while the board is still held; one of the builder phase, after the builder is
+                released.
                 None runs no `posted` stage. A `post` that raises ends the run as `run error`.
             begin (Callable[[BinaryIO], None] | None): Called with the log right after the
                 run-started line, before anything else.
@@ -260,42 +263,62 @@ class BenchTest:
         try:
             try:
                 pr = f" pr={self.pr}" if self.pr is not None else ""
-                name = f" name={self.name}" if self.name else ""
+                name = f" name={self.name}"
                 self._mark(log, f"run started kind={self.kind} ref={self.ref}{pr}{name}")
                 if begin is not None:
                     begin(log)
                 builds = not self.skip_build and not self.image_dir.exists()
+                posted = False
                 if builds:
                     with holding("builder"):
-                        partial = self.image_dir.with_name(f"{self.image_dir.name}.partial")
-                        shutil.rmtree(partial, ignore_errors=True)
-                        partial.mkdir(parents=True)
-                        commit, config, env = self._prepare(log, self.builder, partial)
-                        with self._stage(log, "build"):
-                            self._run_hook(config.hooks["build"], env, self.builder, "build", log)
-                        with self._stage(log, "bundle"):
-                            self._run_hook(config.hooks["bundle"], env, self.builder, "bundle", log)
-                        stage = "host_suite"
-                        with self._stage(log, stage):
-                            self._run_suite(stage, run_dir, config.host_suite, env, [], log)
-                        partial.rename(self.image_dir)
+                        builds = not self.image_dir.exists()
+                        if builds:
+                            partial = self.image_dir.with_name(f"{self.image_dir.name}.partial")
+                            shutil.rmtree(partial, ignore_errors=True)
+                            partial.mkdir(parents=True)
+                            commit, config, env = self._prepare(
+                                log, self.builder, partial, holds_build=True
+                            )
+                            with self._stage(log, "build"):
+                                self._run_hook(
+                                    config.hooks["build"], env, self.builder, "build", log
+                                )
+                            with self._stage(log, "bundle"):
+                                self._run_hook(
+                                    config.hooks["bundle"], env, self.builder, "bundle", log
+                                )
+                            stage = "host_suite"
+                            with self._stage(log, stage):
+                                self._run_suite(stage, run_dir, config.host_suite, env, [], log)
+                            partial.rename(self.image_dir)
                 with holding("board"):
-                    commit, config, env = self._prepare(log, self.checkout, self.image_dir)
+                    commit, config, env = self._prepare(
+                        log, self.checkout, self.image_dir, holds_build=False
+                    )
                     if not builds:
                         for stage in ("build", "bundle", "host_suite"):
                             self._mark(log, f"stage {stage} skipped")
                     candidate_args = [] if self.skip_build else [BENCH_CANDIDATE_OPTION, commit]
                     target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
                     stage = "target_suite"
-                    with self._stage(log, stage):
-                        self._run_suite(stage, run_dir, config.target_suite, env, target_args, log)
+                    try:
+                        with self._stage(log, stage):
+                            self._run_suite(
+                                stage, run_dir, config.target_suite, env, target_args, log
+                            )
+                    except CandidateFailure as failure:
+                        posted = True
+                        if post is not None:
+                            self._post(log, post, failure, run_dir)
+                        raise
+                    posted = True
+                    if post is not None:
+                        self._post(log, post, None, run_dir)
             except CandidateFailure as failure:
-                if post is not None:
+                if post is not None and not posted:
                     self._post(log, post, failure, run_dir)
                 outcome = "failed"
                 raise
-            if post is not None:
-                self._post(log, post, None, run_dir)
             outcome = "passed"
         except Cancelled:
             outcome = None
@@ -305,13 +328,14 @@ class BenchTest:
                 self._mark(log, f"run {outcome}")
             log.close()
 
-    def _prepare(self, log, tree, image_dir):
+    def _prepare(self, log, tree, image_dir, holds_build):
         """Check out the commit in `tree`, load the layer's configuration there, run `precondition`.
 
         Args:
             log (BinaryIO): The run's bench.log.
             tree (pathlib.Path): The builder or the board's checkout.
             image_dir (pathlib.Path): `BENCH_IMAGE_DIR` for the steps run in `tree`.
+            holds_build (bool): The steps run holding the builder: `BENCH_HOLDS_BUILD=1`.
 
         Returns:
             tuple[str, Config, dict[str, str]]: The commit, the configuration and the environment
@@ -332,7 +356,7 @@ class BenchTest:
         }
         if self.skip_build:
             env[BENCH_SKIP_BUILD] = "true"
-        if tree == self.builder:
+        if holds_build:
             env[BENCH_HOLDS_BUILD] = "1"
         with self._stage(log, "precondition"):
             self._run_hook(config.hooks["precondition"], env, tree, "precondition", log)

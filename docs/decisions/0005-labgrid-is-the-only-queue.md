@@ -84,8 +84,12 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 - **Tests run a real `labgrid-coordinator`;** nothing labgrid-shaped is faked. The device end is a
   stand-in whose answers a test scripts, and labgrid's own scheduling is labgrid's to test.
 - **A coordinator restart drops every hold and reservation.** A waiting hand job is lost; a running
-  job's place is released under it. CI picks its entries up again from GitHub's merge queue.
+  job's place is released under it. A CI job lost this way leaves its check in progress, and the
+  tick does not start that entry again for that type until GitHub ends the check.
 - **A reboot drops waiting hand jobs,** which is accepted.
+- **A job killed outright (SIGKILL, the OOM killer) keeps its places,** which belong to its name;
+  every job behind it waits until `labgrid-client -p <place> release --kick`, or a coordinator
+  restart, frees them.
 - **A cancelled job leaves its record with no result line,** and a CI job cancelled this way leaves
   its check in progress until GitHub ends it.
 - **The Queue tab lists labgrid's reservations,** which carry a job's name and creation time and no

@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 import grpc
-from labgrid.remote.client import ClientSession
+from labgrid.remote.client import ClientSession, ServerError
 from labgrid.remote.common import Reservation, ReservationState
 from labgrid.remote.generated import labgrid_coordinator_pb2 as pb
 from labgrid.util.proxy import proxymanager
@@ -24,8 +24,25 @@ _loop = None
 _session = None
 
 
+class LabgridError(Exception):
+    """labgrid could not be reached, or refused the call."""
+
+
 class Cancelled(Exception):
     """The reservation being waited on no longer exists: it was cancelled."""
+
+
+@dataclass(frozen=True)
+class Place:
+    """A place as the coordinator lists it.
+
+    Args:
+        tags (dict[str, str]): Its tags.
+        holder (str | None): Its holder's name, `<host>/<user>`; None when it is free.
+    """
+
+    tags: dict
+    holder: str | None
 
 
 @dataclass(frozen=True)
@@ -80,16 +97,18 @@ def _call(operation, *args):
     """Run `operation(session, *args)` on the session's loop; its result.
 
     Raises:
-        labgrid.remote.client.ServerError: The coordinator could not be reached.
-        grpc.aio.AioRpcError: The coordinator refused the call.
+        LabgridError: The coordinator could not be reached, or refused the call.
     """
-    session = _open()
-    future = asyncio.run_coroutine_threadsafe(operation(session, *args), _loop)
     try:
-        return future.result()
-    except BaseException:
-        future.cancel()
-        raise
+        session = _open()
+        future = asyncio.run_coroutine_threadsafe(operation(session, *args), _loop)
+        try:
+            return future.result()
+        except BaseException:
+            future.cancel()
+            raise
+    except (ServerError, grpc.aio.AioRpcError) as exc:
+        raise LabgridError(str(exc)) from exc
 
 
 def _user(owner):
@@ -158,7 +177,7 @@ async def _cancel(session, token):
 async def _places(session):
     """Every place's name, tags and holder, after the coordinator has processed what came before."""
     await session.sync_with_coordinator()
-    return {name: (dict(place.tags), place.acquired) for name, place in session.places.items()}
+    return {name: Place(dict(place.tags), place.acquired) for name, place in session.places.items()}
 
 
 @contextmanager
@@ -193,7 +212,7 @@ def tags():
     Returns:
         dict[str, dict[str, str]]: Place name to its tags.
     """
-    return {name: held[0] for name, held in _call(_places).items()}
+    return {name: place.tags for name, place in _call(_places).items()}
 
 
 def holder(place):
@@ -205,7 +224,7 @@ def holder(place):
     Returns:
         str | None: The user part of the holder's name; None when the place is free.
     """
-    owner = _call(_places)[place][1]
+    owner = _call(_places)[place].holder
     return _user(owner) if owner else None
 
 

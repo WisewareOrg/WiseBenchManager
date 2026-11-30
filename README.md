@@ -33,7 +33,8 @@ board. A job started by hand waits at priority -1 and a CI job at -2, behind a p
 a prompt, whose priority is labgrid's default 0. What waits is labgrid's reservation list
 (`labgrid-client reservations`), and cancelling a job is cancelling its reservation; the waiting
 process sees that and ends without running more. A reboot or a coordinator restart drops the jobs
-that were waiting; CI starts its entries again on the next tick. Jobs already waiting for a
+that were waiting. A CI job lost this way leaves its check in progress, and the tick does not
+start that entry again for that type until GitHub ends the check. Jobs already waiting for a
 `DISABLED` board end without running.
 
 `bench test` does not fetch `origin`: it resolves the ref in the board's checkout. Each tree, the
@@ -397,15 +398,18 @@ The unit is a tick. It starts each job as a plain detached process and exits, an
 is deliberate, so a job outlives the tick: the journal's "remains running after unit stopped" line is
 expected. `TimeoutStartSec` bounds one tick, not a job. `systemctl --user stop <unit>.service` stops
 only a tick; jobs already started are not touched. To stop jobs, cancel the job's reservation
-(`:remove` in the watch) or `systemctl --user kill -s TERM --kill-whom=all <unit>.service`, which
-makes each release its places. The user manager must outlive the login session, so
+(`:remove` in the watch). `systemctl --user kill -s TERM --kill-whom=all <unit>.service` makes each
+job it started release its places, and each of those is a bench fault: `DISABLED` on its board and
+the timer stopped; jobs started by `bench test` or `:run` are not in that unit and are not reached.
+A job killed with `SIGKILL`, or by the OOM killer, cannot release: its places stay held under its
+name and every later job for them waits. Free one with `labgrid-client -p <place> release --kick`. The user manager must outlive the login session, so
 `loginctl enable-linger` is a prerequisite.
 
 A job that hits its own failure writes its board's `DISABLED` beside that board's records and
 stops the timer, which stops CI for every board. Clearing it is not something `bench run` does
 itself: read `DISABLED`, then `:enable` in `bench status --watch`, or by hand remove it and run
 `systemctl --user start <unit>.timer`. The job that faulted is not started again; start it again
-after clearing `DISABLED`.
+after clearing `DISABLED`; for a CI job its check stays in progress until GitHub ends it.
 
 Replay recordings are made by hand, the only time a proxy reaches a real upstream:
 

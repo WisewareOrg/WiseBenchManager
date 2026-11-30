@@ -28,6 +28,7 @@ from wisebench import clone, palette, rules, view
 from wisebench.bench_io import BenchIO
 from wisebench.command_line import CommandLine
 from wisebench.history_view import HistoryView
+from wisebench.labgrid_adapter import LabgridError
 from wisebench.queue_view import QueueView
 from wisebench.run_view import RunView, StagePane
 
@@ -125,7 +126,7 @@ class Watch(App):
         self.theme = palette.THEME.name
         self.root = root
         self.io = BenchIO(root, clone.boards(root)[0])
-        self.target_job = None
+        self.unreadable = False
         self.animation_level = "none"
 
     async def on_event(self, event):
@@ -189,11 +190,21 @@ class Watch(App):
     async def read_now(self):
         """Read the shown board's records and state off the screen's thread, and show them.
 
-        A read of a board that is no longer the shown one is dropped.
+        A read of a board that is no longer the shown one is dropped. A read that fails because
+        labgrid cannot be read says why and keeps the last read.
         """
         io = self.io
-        seen = await in_daemon_thread(io.look)
+        try:
+            seen = await in_daemon_thread(io.look)
+        except LabgridError as exc:
+            if self.is_running and io is self.io:
+                self.unreadable = True
+                self.say(exc)
+            return
         if self.is_running and io is self.io:
+            if self.unreadable:
+                self.unreadable = False
+                self.say("")
             self.seen = seen
 
     @work
@@ -215,8 +226,11 @@ class Watch(App):
         boards = clone.boards(self.root)
         if not boards:
             return
-        shown = boards.index(self.io.board) if self.io.board in boards else -by
-        self.io = BenchIO(self.root, boards[(shown + by) % len(boards)])
+        if self.io.board in boards:
+            board = boards[(boards.index(self.io.board) + by) % len(boards)]
+        else:
+            board = boards[0]
+        self.io = BenchIO(self.root, board)
         self.query_one("#board").update(f" {self.io.board} ")
         self.record, self.entries, self.seen = None, [], rules.NOTHING
         self.query_one(RunView).picked = None
@@ -353,8 +367,8 @@ class Watch(App):
         """
         self.say("")
         target = self.query_one("#queue-rows").key if self.tab == "queue" else None
-        self.target_job = next((each for each in self.entries if each["token"] == target), None)
-        self.query_one(CommandLine).open(text, target, question)
+        job = next((each for each in self.entries if each["token"] == target), None)
+        self.query_one(CommandLine).open(text, job, question)
 
     def action_close(self):
         """Close the command line."""
@@ -392,7 +406,7 @@ class Watch(App):
 
         Args:
             text (str): The command.
-            target (str | None): The queue row that was selected when the line was opened.
+            target (dict | None): The waiting job that was selected when the line was opened.
         """
         if text in (":disable", ":enable") and self.io.unit is None:
             self.say("no [run] unit in the bench's settings file")
@@ -403,9 +417,8 @@ class Watch(App):
         elif text == ":enable":
             self.action_command("", f"Enable {self.io.board}? [y/N] {ENABLE}")
         elif text == ":remove":
-            job = self.target_job
-            if job is not None:
-                self.write(self.io.remove, job["token"], job["name"])
+            if target is not None:
+                self.write(self.io.remove, target["token"], target["name"])
             else:
                 self.say("only a waiting job can be removed")
         elif typed := rules.typed_run(text):

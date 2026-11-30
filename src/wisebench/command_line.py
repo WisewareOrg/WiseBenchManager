@@ -8,7 +8,7 @@ class CommandLine(Horizontal):
     """The line a command, a search or an answer is typed on, and the hint beside it.
 
     Attributes:
-        target (str | None): The queue row selected when it was opened, which `:remove` means.
+        target (dict | None): The waiting job selected when it was opened, which `:remove` means.
         asked (bool): It was opened with a question, so what is typed answers that.
     """
 
@@ -36,7 +36,7 @@ class CommandLine(Horizontal):
 
         Args:
             text (str): What it starts with.
-            target (str | None): The queue row selected, which `:remove` means.
+            target (dict | None): The waiting job selected, which `:remove` means.
             question (str): What it asks, shown where the text would be; blank for a plain line.
         """
         self.target, self.asked = target, bool(question)
