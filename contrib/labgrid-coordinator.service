@@ -1,0 +1,9 @@
+[Unit]
+Description=labgrid coordinator: who holds which board
+
+[Service]
+ExecStart=/path/to/the/venv/bin/labgrid-coordinator
+Restart=always
+
+[Install]
+WantedBy=default.target

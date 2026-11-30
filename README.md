@@ -260,20 +260,18 @@ output carries no `is_replay`, holds HTTP flows only and is written at shutdown,
 ours inside mitmproxy is what ADR 0002 rev 1 rejects; so `flows.py` runs mitmproxy's own
 `FlowReader` and prints one JSON line per flow.
 
-Three facts from labgrid 26.0 are the contract between this runner and the layer's env file:
+Two facts from labgrid 26.0 are the contract between this runner and the layer's env file:
 
 - The file's path comes from `--lg-env <path>` or the `LG_ENV` variable
   (`labgrid/pytestplugin/hooks.py`); no `-p` flag of ours is needed alongside it.
-- `!template` substitutes only `LG_`-prefixed environment variables (`labgrid/config.py`), so the
-  board's address is named `LG_BENCH_ADDRESS`:
+- A board's env file reaches the board through labgrid's coordinator, so it names the place:
 
   ```yaml
   targets:
     main:
       resources:
-        NetworkService:
-          address: !template $LG_BENCH_ADDRESS
-          username: root
+        RemotePlace:
+          name: <board>
       drivers:
         SSHDriver: {}
   ```
@@ -294,10 +292,22 @@ The clone holds, all ignored by git:
 - `images/<commit>/<machine>/`, finished image bundles, which are kept.
 
 A board is a labgrid place of the same name, with a `machine` tag naming its type and, for a board
-the CI tick tests, `ci` = `yes`. A board's `env.yaml` is the access the bench has to it: `bench test`
-refuses a board whose file is absent, and the tick skips it. The bench never writes the file.
-`bench` holds a board's place only for the target suite, so an interactive user of the board waits in
-the same line.
+the CI tick tests, `ci` = `yes`. Create each place once, and the build place, which has no hardware:
+
+```sh
+labgrid-client -p <name> create
+labgrid-client -p <name> add-match '<exporter>/<name>/NetworkService'
+labgrid-client -p <name> set-tags machine=<machine> ci=yes   # ci=yes on one board per machine type
+labgrid-client -p build create
+```
+
+A board's `env.yaml` is the access the bench has to it: `bench test` refuses a board whose file is
+absent, and the tick skips it. The bench never writes the file. `bench` holds a board's place only
+for the target suite, so an interactive user of the board waits in the same line.
+
+To move a bench from the single-board layout to this one, move `checkout/` to `builder/` and copy it
+to `boards/<name>/checkout/`, and move `records/` to `boards/<name>/records/`. The old
+`records/queue.db` and `lock` are not read and may be removed.
 
 ### The CI tick
 
@@ -361,11 +371,14 @@ not `bench-run`. `TimeoutStartSec` bounds one tick, which only starts runs, not 
 `KillMode=process` keeps the runs a tick started running when the tick exits; stopping the unit
 stops only the tick, and a run is stopped with `SIGTERM` to its process, which releases its labgrid
 holds. Create `~/.config/wisebench/bench.toml` with `[github]` and `[run]` (see "What a layer
-provides"). Write `LG_BENCH_ADDRESS` and any other variable a board's env file or a run needs into
+provides"). Write any variable a board's env file or a run needs into
 `~/.config/wisebench/bench.env`, which `bench run` and every run read themselves. Link and start both
 units straight from this checkout: `systemctl --user enable --now <this clone>/contrib/<unit>.service
-<this clone>/contrib/<unit>.timer`. The labgrid coordinator and each board's exporter are the
-operator's, run as they run any labgrid.
+<this clone>/contrib/<unit>.timer`. The labgrid coordinator and the exporter run the same way, from
+`contrib/labgrid-coordinator.service` and `contrib/labgrid-exporter.service` (edit their paths
+first; the exporter's configuration holds each board's resources): `systemctl --user enable --now
+<this clone>/contrib/labgrid-coordinator.service <this clone>/contrib/labgrid-exporter.service`.
+Both restart themselves.
 
 A run that hits the bench's own failure, or that is killed with `SIGTERM`, writes `DISABLED` beside
 its board's records. Clearing it is not something a run does itself: read `DISABLED`, then `:enable`

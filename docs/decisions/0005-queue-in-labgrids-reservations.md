@@ -54,6 +54,14 @@ for its board's place.
 
 ## Alternatives considered
 
+- **A lock and registry of our own (the earlier multi-board design).** Rejected: it is a second
+  registry of which board is held by whom beside the one labgrid's coordinator already keeps, and
+  an interactive user of a board would not be in it.
+- **Jumpstarter.** Rejected: sharing boards needs Kubernetes, and it would replace the labgrid the
+  suites already use.
+- **LAVA.** Rejected: its footprint is far larger than a bench of a few boards, and it has no OTA
+  install method, as ADR 0001 found.
+- **boardfarm3.** Rejected: it is built for routers and would replace labgrid's pytest plugin.
 - **The SQLite table of rev 1, taken by one tick at a time.** Rejected: it is a second queue beside
   labgrid's, it knows nothing of an interactive holder, and it ran one run at a time for the whole
   bench.

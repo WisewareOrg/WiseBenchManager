@@ -1,0 +1,11 @@
+[Unit]
+Description=labgrid exporter: the boards' resources, from its config file
+Wants=labgrid-coordinator.service
+After=labgrid-coordinator.service
+
+[Service]
+ExecStart=/path/to/the/venv/bin/labgrid-exporter /path/to/exporter.yaml
+Restart=always
+
+[Install]
+WantedBy=default.target
