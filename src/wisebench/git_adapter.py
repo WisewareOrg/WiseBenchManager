@@ -71,7 +71,8 @@ def resolve(ref, source=None):
     Args:
         ref (str): The git ref, as typed.
         source (str | None): A directory to resolve `ref` in, as typed. None: a full commit is
-            taken as given, and any other name is looked up on the builder's remote.
+            taken as given, and any other name is looked up on the builder's remote by its exact
+            name: a tag (peeled to its commit), else a branch, else a full ref name or `HEAD`.
 
     Returns:
         str: The commit sha.
@@ -84,10 +85,13 @@ def resolve(ref, source=None):
         return _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], _directory(source)).strip()
     if FULL_SHA.fullmatch(ref):
         return ref
-    lines = _git(["ls-remote", "origin", ref], clone.builder_dir(), network=True).splitlines()
-    if not lines:
-        raise bench_test.BenchFailure(f"{ref} does not resolve to a commit")
-    return lines[0].split()[0]
+    names = [f"refs/tags/{ref}^{{}}", f"refs/tags/{ref}", f"refs/heads/{ref}", ref]
+    lines = _git(["ls-remote", "origin", *names], clone.builder_dir(), network=True).splitlines()
+    found = dict(line.split("\t")[::-1] for line in lines)
+    for name in names:
+        if name in found:
+            return found[name]
+    raise bench_test.BenchFailure(f"{ref} does not resolve to a commit")
 
 
 def fetch(tree, sha, source=None, log=None):

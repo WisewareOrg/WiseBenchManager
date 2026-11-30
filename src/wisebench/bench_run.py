@@ -143,7 +143,6 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
     checkout, records = clone.locate(board)
     os.environ["LG_USERNAME"] = run_name(kind, board, sha)
     priority = PRIORITY[kind]
-    run = None
     try:
         tags = Place(board).tags()
         if "machine" not in tags:
@@ -186,7 +185,8 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
         try:
             if not skip_build and not image_dir.is_dir():
                 with Place("build").hold(priority):
-                    run.build_stages(image_dir.with_name(f"{machine}.partial"), post)
+                    if not image_dir.is_dir():
+                        run.build_stages(image_dir.with_name(f"{machine}.partial"), post)
             with Place(board).hold(priority):
                 run.board_stages(str(clone.env_path(board)), image_dir, pytest_args, post)
         except Cancelled:

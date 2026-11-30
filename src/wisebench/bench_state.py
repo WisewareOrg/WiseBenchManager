@@ -46,7 +46,7 @@ def is_live(run):
     except ProcessLookupError:
         return False
     except PermissionError:
-        return True
+        pass
     return True
 
 
