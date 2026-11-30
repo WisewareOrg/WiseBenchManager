@@ -5,15 +5,19 @@ independent of the bench's own labgrid adapter.
 """
 
 import os
-import re
 import socket
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+import grpc
+from labgrid.remote.generated import labgrid_coordinator_pb2 as pb
+from labgrid.remote.generated import labgrid_coordinator_pb2_grpc as pb_grpc
+
 BIN = Path(sys.executable).parent
 HOST = socket.gethostname()
+STATES = {0: "waiting", 1: "allocated", 2: "acquired", 3: "expired", 4: "invalid"}
 
 
 def eventually(holds, meaning, timeout=15.0):
@@ -42,6 +46,7 @@ class Coordinator:
 
     def __init__(self, address, process):
         self.address, self.process = address, process
+        self._stub = pb_grpc.CoordinatorStub(grpc.insecure_channel(address))
 
     def client(self, *args, user=None, check=True):
         """Run one `labgrid-client` command as `user`, and return its standard output.
@@ -79,28 +84,34 @@ class Coordinator:
         """Queue a reservation of `place` as `user`; it waits while the place is held."""
         self.client("reserve", f"--prio={priority}", f"name={place}", user=user)
 
+    def _places(self):
+        """Every place the coordinator holds, as labgrid's own messages."""
+        return self._stub.GetPlaces(pb.GetPlacesRequest()).places
+
+    def places(self):
+        """The names of the places."""
+        return [place.name for place in self._places()]
+
     def holder(self, place):
         """The name that holds `place` (`LG_USERNAME`), or None."""
-        shown = self.client("-p", place, "show")
-        match = re.search(r"^\s*acquired: (?!None)\S+/(\S+)$", shown, re.MULTILINE)
-        return match.group(1) if match else None
+        for each in self._places():
+            if each.name == place and each.HasField("acquired"):
+                return each.acquired.split("/", 1)[1]
+        return None
 
     def reservations(self):
         """Every reservation: `{token, name, state, prio, created, place}`, in listing order."""
         found = []
-        for block in re.split(r"^Reservation ", self.client("reservations"), flags=re.MULTILINE)[
-            1:
-        ]:
-            fields = dict(re.findall(r"^  (\w+): (.*)$", block, re.MULTILINE))
-            wanted = re.search(r"name=(\S+)", block)
+        for each in self._stub.GetReservations(pb.GetReservationsRequest()).reservations:
+            wanted = next((f.filter.get("name") for f in each.filters.values()), None)
             found.append(
                 {
-                    "token": fields["token"],
-                    "name": fields["owner"].split("/", 1)[1],
-                    "state": fields["state"],
-                    "prio": float(fields.get("prio", 0)),
-                    "created": fields["created"],
-                    "place": wanted.group(1) if wanted else None,
+                    "token": each.token,
+                    "name": each.owner.split("/", 1)[1],
+                    "state": STATES[each.state],
+                    "prio": float(each.prio),
+                    "created": each.created,
+                    "place": wanted,
                 }
             )
         return found
@@ -125,11 +136,10 @@ class Coordinator:
         """Cancel every reservation, and release and delete every place."""
         for reservation in self.reservations():
             self.client("cancel-reservation", reservation["token"])
-        for line in self.client("places").splitlines():
-            if line.strip():
-                place = line.split()[0]
-                self.client("-p", place, "release", "-k", check=False)
-                self.client("-p", place, "delete")
+        for each in self._places():
+            if each.HasField("acquired"):
+                self.client("-p", each.name, "release", "-k", check=False)
+            self.client("-p", each.name, "delete")
 
     def stop(self):
         """Stop the coordinator."""
