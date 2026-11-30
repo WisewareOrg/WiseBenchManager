@@ -2,7 +2,6 @@
 and the run's bench.log markers."""
 
 import contextlib
-import fcntl
 import os
 import re
 import subprocess
@@ -77,15 +76,6 @@ bundle = "{bundle}"
 host_suite = "{host_suite}"
 target_suite = "{target_suite}"
 """)
-
-
-GITHUB_SETTINGS = """
-[github]
-repo = "acme/layer"
-app_id = 7
-private_key = "/outside/app.pem"
-check = "bench"
-"""
 
 
 def settings_file():
@@ -225,84 +215,6 @@ def stop_argv(unit):
 def start_argv(unit):
     """The argv that starts `unit`'s timer."""
     return ["systemctl", "--user", "start", f"{unit}.timer"]
-
-
-def stub_fetch(monkeypatch):
-    """Make `git fetch` succeed without a remote, for a repo with no `origin`.
-
-    Every other command runs as before, through whatever `subprocess.run` and `subprocess.Popen`
-    are in place.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores both at teardown.
-    """
-    real_run, real_popen = subprocess.run, subprocess.Popen
-
-    def run(command, **kwargs):
-        if command[:2] == ["git", "fetch"]:
-            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
-        return real_run(command, **kwargs)
-
-    def popen(command, **kwargs):
-        if command[:2] == ["git", "fetch"]:
-            return FakePopen(command, ("", "", 0))
-        return real_popen(command, **kwargs)
-
-    monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(subprocess, "Popen", popen)
-
-
-class FakeMergeQueueCheck:
-    """Stand-in for `wisebench.check.Check` as `Queue` builds it.
-
-    Serves `result` as the merge queue.
-
-    `result` is a list of `{pr, title, sha}` or an exception to raise; `constructed` holds the
-    arguments of every instance built.
-    """
-
-    constructed = []
-    result = []
-
-    def __init__(self, repo, app_id, private_key, check):
-        FakeMergeQueueCheck.constructed.append((repo, app_id, private_key, check))
-
-    def merge_queue(self):
-        if isinstance(FakeMergeQueueCheck.result, Exception):
-            raise FakeMergeQueueCheck.result
-        return [dict(entry) for entry in FakeMergeQueueCheck.result]
-
-
-def stub_merge_queue(monkeypatch, checkout, entries=()):
-    """Write `checkout`'s `bench.toml` and the settings `[github]`; put `FakeMergeQueueCheck` in.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores `wisebench.queue.Check` at teardown.
-        checkout (pathlib.Path): The directory the `bench.toml` is written in.
-        entries (list[dict]): The merge queue to serve, `{pr, title, sha}` each.
-
-    Returns:
-        type: `FakeMergeQueueCheck`, reset; set its `result` to change what is served.
-    """
-    from wisebench import queue
-
-    write_bench_toml(checkout)
-    add_settings(GITHUB_SETTINGS)
-    monkeypatch.setattr(queue, "Check", FakeMergeQueueCheck)
-    FakeMergeQueueCheck.constructed = []
-    FakeMergeQueueCheck.result = list(entries)
-    return FakeMergeQueueCheck
-
-
-@contextlib.contextmanager
-def holding(directory):
-    """Hold the lock `main` tries to take at `directory/lock`, on a second fd."""
-    with open(directory / "lock", "w") as held:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        try:
-            yield
-        finally:
-            fcntl.flock(held, fcntl.LOCK_UN)
 
 
 def hold(phase):
