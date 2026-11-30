@@ -78,7 +78,7 @@ def queue(seen, entries):
     rows, run = [], seen.running
     if run:
         opened = next((s.name for s in run.stages if s.state == "open"), "")
-        rows.append(Waiting("running", run.kind == "test", what(run), sha(run), None, opened))
+        rows.append(Waiting("running", run.kind == "test", what(run), sha(run)[:7], None, opened))
     for entry in entries:
         added = datetime.fromisoformat(entry["added"])
         rows.append(Waiting(entry["token"], entry["kind"] == "test", "", entry["sha"], added))

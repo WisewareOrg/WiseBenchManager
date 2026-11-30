@@ -423,7 +423,7 @@ def queue_rows(waiting):
             palette.styled("▶", "running") if running else palette.styled(str(place)),
             palette.styled(source, "hand" if each.by_hand and not running else None),
             palette.styled(each.label),
-            palette.styled(each.sha[:7]),
+            palette.styled(each.sha),
             palette.styled(each.added.astimezone().strftime("%H:%M") if each.added else ""),
             palette.styled(f"running, {display_name(each.stage)}" if running else "", "running"),
         )
