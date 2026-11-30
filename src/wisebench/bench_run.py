@@ -26,7 +26,7 @@ def job_name(kind, board, sha):
 
 
 def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
-    """Start `bench job` as a detached process in a session of its own, and return.
+    """Start `bench run --board` as a detached process in a session of its own, and return.
 
     Args:
         board (str): The board's name.
@@ -46,7 +46,7 @@ def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_arg
     Raises:
         OSError: The process could not be started.
     """
-    command = [sys.executable, "-m", "wisebench.cli", "job", "--board", board, "--sha", sha]
+    command = [sys.executable, "-m", "wisebench.cli", "run", "--board", board, "--sha", sha]
     command += ["--ref", ref, "--kind", kind]
     for flag, value in (
         ("--set", set_name),

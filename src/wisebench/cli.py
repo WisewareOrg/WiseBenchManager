@@ -1,7 +1,8 @@
 """`bench` command line.
 
-Argument parsing for `bench test`/`bench run`/`bench status` and the internal `bench job`, and their
-exit mapping. `test` starts a hand job for a board, `run` is the CI tick, `job` is what both start.
+Argument parsing for `bench test`/`bench run`/`bench status` and their exit mapping. `test` starts a
+hand run of a commit on a board, `run` without `--board` is the CI tick, and `run --board` is the
+run of one commit that both start.
 """
 
 import argparse
@@ -154,7 +155,7 @@ def _job(args, pytest_args):
 
 
 def main(argv=None):
-    """Parse arguments and run one `bench test`, `bench run`, `bench status` or `bench job`.
+    """Parse arguments and run one `bench test`, `bench run`, or `bench status`.
 
     Args:
         argv (list[str] | None): Arguments to parse, defaulting to `sys.argv[1:]`.
@@ -181,28 +182,27 @@ def main(argv=None):
     test_parser.add_argument("--set", dest="set_name", default=None)
     test_parser.add_argument("--skip-build", action="store_true")
     test_parser.add_argument("-C", dest="source", default=None)
-    subparsers.add_parser("run")
+    run_parser = subparsers.add_parser("run")
+    run_parser.add_argument("--board")
+    run_parser.add_argument("--sha")
+    run_parser.add_argument("--ref")
+    run_parser.add_argument("--kind", choices=["test", "run"])
+    run_parser.add_argument("--set", dest="set_name", default=None)
+    run_parser.add_argument("--skip-build", action="store_true")
+    run_parser.add_argument("--source", default=None)
+    run_parser.add_argument("--pr", type=int, default=None)
+    run_parser.add_argument("--check-id", type=int, default=None)
     status_parser = subparsers.add_parser("status")
     status_parser.add_argument("--watch", action="store_true", required=True)
-    job_parser = subparsers.add_parser("job")
-    job_parser.add_argument("--board", required=True)
-    job_parser.add_argument("--sha", required=True)
-    job_parser.add_argument("--ref", required=True)
-    job_parser.add_argument("--kind", required=True, choices=["test", "run"])
-    job_parser.add_argument("--set", dest="set_name", default=None)
-    job_parser.add_argument("--skip-build", action="store_true")
-    job_parser.add_argument("--source", default=None)
-    job_parser.add_argument("--pr", type=int, default=None)
-    job_parser.add_argument("--check-id", type=int, default=None)
     args = parser.parse_args(own_args)
 
     if args.command == "status":
         return status.watch()
     if args.command == "test":
         return _test(args, pytest_args)
-    if args.command == "run":
-        return _tick()
-    return _job(args, pytest_args)
+    if args.board:
+        return _job(args, pytest_args)
+    return _tick()
 
 
 if __name__ == "__main__":
