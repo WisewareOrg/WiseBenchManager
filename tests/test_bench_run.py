@@ -6,6 +6,7 @@ reservations and holders; labgrid's scheduling is labgrid's to test, not ours.
 """
 
 import contextlib
+import re
 
 import pytest
 from bench_host import MACHINE, BenchHost, ToyLayer
@@ -19,8 +20,16 @@ ENDINGS = [
     ({"target_suite": "fail"}, "target_suite", False),
     ({"host_suite": "fault"}, "host_suite", True),
     ({"target_suite": "fault"}, "target_suite", True),
+    ({"target_suite": "overrun"}, "target_suite", True),
 ]
-ENDING_IDS = ["passed", "build failed", "target suite failed", "fault building", "fault testing"]
+ENDING_IDS = [
+    "passed",
+    "build failed",
+    "target suite failed",
+    "fault building",
+    "fault testing",
+    "overran",
+]
 
 
 class TestAJob:
@@ -60,6 +69,12 @@ class TestAJob:
         """The reservation whose filter names `place` at this moment, or None."""
         found = self.coordinator.reservations()
         return next((each for each in found if each.filters.get("name") == place), None)
+
+    def record_of(self, sha):
+        """The text of the one record whose started line names `sha` as its ref."""
+        texts = [each.read_text() for each in self.bench.records("prod")]
+        (text,) = [each for each in texts if f"ref={sha}" in each]
+        return text
 
     def steps(self, name):
         """The toy layer's logged steps called `name`."""
@@ -300,3 +315,34 @@ class TestAJob:
             f"the refusal names the ref: {refused.stderr}"
         )
         assert self.bench.jobs() == [], "no job is started"
+
+    def test_a_job_waiting_on_a_board_that_faults_does_not_run(self):
+        second = self.layer.commit("second")
+        for tree in (self.builder, self.checkout):
+            git(tree, "fetch", "-q", "origin")
+        for sha in (self.sha, second):
+            self.bench.image(sha).mkdir(parents=True)
+        self.layer.make(target_suite="fault")
+        self.coordinator.hold("prod")
+        self.start()
+        assert self.reservation_for("prod") is not None, "the first job waits for prod"
+        self.start(ref=second)
+        both = self.coordinator.reservations_once(lambda found: len(found) == 2)
+        assert len(both) == 2, f"both jobs wait for prod: {both}"
+
+        self.coordinator.release("prod")
+        alive = self.bench.jobs_after_waiting()
+
+        assert alive == [], f"both jobs end: {alive}"
+        ran = [each.step for each in self.layer.steps() if each.head == second]
+        assert ran == [], f"the second job runs nothing on the faulted board: {ran}"
+        record = self.record_of(second)
+        assert "stage checkout" not in record, "the second job never checks out on the board"
+        assert not re.search(r" run (passed|failed|error)$", record, re.M), (
+            f"the second job's record has no result line: {record}"
+        )
+        assert self.bench.disabled("prod").exists(), "the first job's fault disabled prod"
+        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
+        assert stops == 1, f"bench-run.timer is stopped once, by the first job: {stops}"
+        assert self.coordinator.holder("prod") is None, "prod is released"
+        assert self.coordinator.reservations() == [], "no reservation is left"

@@ -1,56 +1,19 @@
 """`bench run`, the CI tick: one job per CI board per merge-queue entry, against a real coordinator.
 
-GitHub is the one thing faked: `Check`'s calls answer from `GitHub`, in this process only. Every
-board is held by someone else and every image is kept, so each job the tick starts waits in its
-board's line, where labgrid lists it.
+GitHub is the one thing faked: `Check`'s calls answer from `bench_host.GitHub`, in this process.
+Every board is held by someone else and every image is kept, so each job the tick starts waits in
+its board's line, where labgrid lists it.
 """
 
 import contextlib
-import inspect
 
 import pytest
-from bench_host import BenchHost, ToyLayer
+from bench_host import BenchHost, GitHub, ToyLayer
 from helpers import add_settings, run_unit_settings
 
-from wisebench import check, cli
+from wisebench import cli
 
 ZERO, THREE = "raspberrypi0-wifi", "raspberrypi3"
-REAL_INIT = check.Check.__init__
-
-
-class GitHub:
-    """The merge queue and the check runs on its commits, as the tick's `Check` sees them.
-
-    Args:
-        entries (list[dict]): The merge queue, `{pr, title, sha}` each.
-        runs (list[tuple[str, str]]): `(sha, check name)` of every check run on a commit.
-        started (list[tuple[str, str]]): `(sha, check name)` of every check run `start` made.
-    """
-
-    def __init__(self, monkeypatch):
-        self.entries, self.runs, self.started = [], [], []
-        github = self
-
-        def __init__(self, repo, app_id, private_key, check, machine):
-            inspect.signature(REAL_INIT).bind(self, repo, app_id, private_key, check, machine)
-            self.name = f"{check} ({machine})"
-
-        def merge_queue(self):
-            return [dict(entry) for entry in github.entries]
-
-        def posted(self, sha):
-            return (sha, self.name) in github.runs
-
-        def start(self, sha):
-            github.runs.append((sha, self.name))
-            github.started.append((sha, self.name))
-            return len(github.runs)
-
-        def complete(self, check_id, conclusion, title, summary):
-            pass
-
-        for fake in (__init__, merge_queue, posted, start, complete):
-            monkeypatch.setattr(check.Check, fake.__name__, fake, raising=False)
 
 
 class TestTheCiTick:

@@ -1,62 +1,58 @@
-"""`main`'s exit-code mapping, against autospecs of `BenchTest` and `BenchRun`."""
-
-from unittest.mock import create_autospec
+"""`main`'s exit-code mapping for the CI tick and `bench status`."""
 
 import pytest
-from helpers import (
-    GITHUB_SETTINGS,
-    add_settings,
-    run_unit_settings,
-    write_bench_toml,
-)
+from bench_host import MACHINE, BenchHost, GitHub, ToyLayer
+from helpers import add_settings, run_unit_settings
 
-from wisebench import bench_run, bench_test, cli
-
-
-def _write_bench_toml(repo):
-    write_bench_toml(repo)
-    add_settings(GITHUB_SETTINGS)
-    add_settings(run_unit_settings())
+from wisebench import bench_test, check, cli
 
 
 @pytest.fixture
-def made_run(monkeypatch):
-    """Set a harmless `LG_ENV` and replace `BenchRun` in `cli` with an autospec.
-
-    The mock takes the real constructor and `run` signatures, so a test fails when either
-    changes.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): pytest's own monkeypatch fixture.
+def ticking(bench_clone, coordinator, tmp_path, monkeypatch):
+    """A bench with one CI board, `zero`, held by someone else, and GitHub's merge queue faked.
 
     Returns:
-        unittest.mock.MagicMock: The mocked class; `.return_value.run` is the run.
+        bench_host.GitHub: The fake; set its `entries` to change the merge queue.
     """
-    monkeypatch.setenv("LG_ENV", "unused.yaml")
-    mock = create_autospec(bench_run.BenchRun)
-    monkeypatch.setattr(cli, "BenchRun", mock)
-    return mock
+    coordinator.create_place("build")
+    coordinator.create_place("zero", machine=MACHINE, ci="yes")
+    coordinator.hold("zero")
+    layer = ToyLayer(tmp_path / "layer")
+    bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+    bench.add_builder(layer)
+    bench.add_board("zero", layer)
+    bench.image(layer.sha).mkdir(parents=True)
+    key = tmp_path / "app.pem"
+    key.write_text("not-a-real-key")
+    add_settings(
+        f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
+    )
+    github = GitHub(monkeypatch)
+    github.sha = layer.sha
+    yield github
+    bench.kill_jobs()
 
 
-def test_main_run_returns_0_on_a_clean_cycle(made_run, monkeypatch, tmp_path, bench_clone):
+def test_main_run_returns_0_on_a_clean_cycle(ticking):
     """main returns 0 on a clean bench run cycle."""
-    _write_bench_toml(bench_clone.checkout)
+    add_settings(run_unit_settings())
     assert cli.main(["run"]) == 0
-    made_run.return_value.run.assert_called_once_with("unused.yaml")
 
 
-def test_main_run_returns_2_on_any_exception(made_run, monkeypatch, tmp_path, bench_clone):
+def test_main_run_returns_2_on_any_exception(ticking, monkeypatch):
     """main returns 2 when a bench run cycle raises."""
-    _write_bench_toml(bench_clone.checkout)
-    made_run.return_value.run.side_effect = bench_test.BenchFailure("precondition exited 9")
+    add_settings(run_unit_settings())
+
+    def merge_queue(self):
+        raise bench_test.BenchFailure("precondition exited 9")
+
+    monkeypatch.setattr(check.Check, "merge_queue", merge_queue)
     assert cli.main(["run"]) == 2
 
 
-def test_main_run_returns_2_when_the_settings_have_no_run_table(monkeypatch, bench_clone):
+def test_main_run_returns_2_when_the_settings_have_no_run_table(ticking):
     """main returns 2 for bench run when the bench's settings have no [run] table."""
-    write_bench_toml(bench_clone.checkout)
-    add_settings(GITHUB_SETTINGS)
-    monkeypatch.setenv("LG_ENV", "unused.yaml")
+    ticking.entries = [{"pr": 1, "title": "t", "sha": ticking.sha}]
     assert cli.main(["run"]) == 2
 
 
@@ -79,7 +75,7 @@ def watched(monkeypatch):
 def test_main_status_watch_reaches_the_watch_loop_without_lg_env(watched, bench_clone):
     """`bench status --watch` skips `LG_ENV`, watches the clone's records and returns its code."""
     assert cli.main(["status", "--watch"]) == 7
-    assert watched == [((bench_clone.checkout, bench_clone.records), {})]
+    assert watched == [((bench_clone.root,), {})]
 
 
 def test_main_status_without_watch_exits_2_asking_for_it(watched, capsys):

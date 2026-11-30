@@ -8,6 +8,7 @@ it starts finds the same clone.
 """
 
 import contextlib
+import inspect
 import json
 import os
 import shutil
@@ -29,6 +30,7 @@ from tenacity import (
 )
 
 import wisebench
+from wisebench import check
 
 BIN = Path(sys.executable).parent
 MACHINE = "raspberrypi0-wifi"
@@ -183,8 +185,10 @@ class ToyLayer:
 
     Every step appends `{step, cwd, head, env, args}` to `log`: `env` holds the `BENCH_*`
     variables it saw, `args` the pytest arguments of a suite. `control` maps a step to `fail`
-    (a hook exits 1, a suite's test fails) or `fault` (a suite's pytest exits 3); every other
-    step passes. The bundle hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`.
+    (a hook exits 1, a suite's test fails), `fault` (a suite's pytest exits 3) or `overrun` (a
+    suite's test sends the job, its pytest's parent, the `SIGALRM` a hold past its limit gets,
+    then sleeps); every other step passes. The bundle hook writes `candidate.raucb` into
+    `BENCH_IMAGE_DIR`.
 
     Args:
         origin (pathlib.Path): The repository.
@@ -266,8 +270,10 @@ class Step:
 _STEP = '''"""Log one step of the toy layer, and do what the control file says."""
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 LOG = Path({log!r})
@@ -282,7 +288,11 @@ def record(step, args=()):
     with LOG.open("a") as log:
         line = {{"step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args)}}
         log.write(json.dumps(line) + "\\n")
-    return json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
+    outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
+    if outcome == "overrun":
+        os.kill(os.getppid(), signal.SIGALRM)
+        time.sleep(60)
+    return outcome
 
 
 if __name__ == "__main__":
@@ -416,3 +426,41 @@ class BenchHost:
         for pid in self.jobs():
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
+
+
+REAL_INIT = check.Check.__init__
+
+
+class GitHub:
+    """The merge queue and the check runs on its commits, as the tick's `Check` sees them.
+
+    Args:
+        entries (list[dict]): The merge queue, `{pr, title, sha}` each.
+        runs (list[tuple[str, str]]): `(sha, check name)` of every check run on a commit.
+        started (list[tuple[str, str]]): `(sha, check name)` of every check run `start` made.
+    """
+
+    def __init__(self, monkeypatch):
+        self.entries, self.runs, self.started = [], [], []
+        github = self
+
+        def __init__(self, repo, app_id, private_key, check, machine):
+            inspect.signature(REAL_INIT).bind(self, repo, app_id, private_key, check, machine)
+            self.name = f"{check} ({machine})"
+
+        def merge_queue(self):
+            return [dict(entry) for entry in github.entries]
+
+        def posted(self, sha):
+            return (sha, self.name) in github.runs
+
+        def start(self, sha):
+            github.runs.append((sha, self.name))
+            github.started.append((sha, self.name))
+            return len(github.runs)
+
+        def complete(self, check_id, conclusion, title, summary):
+            pass
+
+        for fake in (__init__, merge_queue, posted, start, complete):
+            monkeypatch.setattr(check.Check, fake.__name__, fake, raising=False)
