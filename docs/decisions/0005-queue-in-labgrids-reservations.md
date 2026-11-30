@@ -39,12 +39,13 @@ for its board's place.
 1. **The line is labgrid's.** A run reserves a place with its priority (hand -1, CI -2; an
    interactive caller keeps labgrid's 0 and goes first), waits until the reservation is allocated,
    acquires the place, and releases it and cancels the reservation however it ends.
-2. **The holder is named.** The run sets `LG_USERNAME` to `hand-<board>-<sha7>` or
-   `ci-<board>-<sha7>` for itself and its children, so the line, the coordinator and the watch view
-   all name the run.
+2. **The holder is named.** The run sets `LG_USERNAME` to `hand-<board>-<sha7>-<pid>` or
+   `ci-<board>-<sha7>-<pid>` for itself and its children, its own process id keeping two runs of
+   one commit apart, so the line, the coordinator and the watch view all name the run.
 3. **One builder, one clone per board.** `builder/` is one persistent clone reused by every build,
-   and each board has its own clone to test in. Finished images are kept by commit and machine and
-   a run whose image exists skips the builder.
+   and each board has its own clone to test in. The folder `images/<commit>/<machine>/` is kept as the
+   record that the commit's build passed for that machine, and a run whose image exists skips the
+   builder's stages; the bench reads nothing in it.
 4. **Cancelling is cancelling the reservation.** `:remove` in the watch view, or labgrid's own
    client, cancels a waiting run's reservation; the run sees it, removes its run folder and ends.
 5. **Reading the line is the coordinator's own session.** `labgrid_adapter.py` drives labgrid's

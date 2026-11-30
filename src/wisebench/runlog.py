@@ -4,7 +4,16 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-STAGES = ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite")
+STAGES = (
+    "checkout",
+    "precondition",
+    "build",
+    "bundle",
+    "host_suite",
+    "board_checkout",
+    "board_precondition",
+    "target_suite",
+)
 POSTED = "posted"
 
 _SEVERITY = {"passed": 0, "skipped": 1, "failed": 2}

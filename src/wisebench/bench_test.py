@@ -171,14 +171,9 @@ class BenchTest:
         outcome = "error"
         try:
             try:
-                env, config = self._stages_env(self.checkout, image_dir)
-                self._precondition(config, env)
-                candidate_args = []
-                if self.skip_build:
-                    for name in ("build", "bundle", "host_suite"):
-                        self._mark(self.log, f"stage {name} skipped")
-                else:
-                    candidate_args = [BENCH_CANDIDATE_OPTION, self.sha]
+                env, config = self._stages_env(self.checkout, image_dir, "board_")
+                self._precondition(config, env, "board_")
+                candidate_args = [] if self.skip_build else [BENCH_CANDIDATE_OPTION, self.sha]
                 target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
                 with self._stage("target_suite"):
                     self._run_suite(
@@ -195,13 +190,27 @@ class BenchTest:
         finally:
             self._finish(outcome)
 
-    def _stages_env(self, tree, image_dir):
+    def skip_build_stages(self, reason):
+        """Write the builder's five stages as skipped, for a run that does not build.
+
+        Args:
+            reason (str): Why: `--skip-build` or `image exists`.
+        """
+        for name in ("checkout", "precondition", "build", "bundle", "host_suite"):
+            self._mark(self.log, f"stage {name} skipped reason={reason}")
+
+    def _stages_env(self, tree, image_dir, prefix=""):
         """Check out the commit in `tree`, load its config and make the stages' environment.
+
+        Args:
+            tree (pathlib.Path): The tree to check out in.
+            image_dir (pathlib.Path): Passed as `BENCH_IMAGE_DIR`.
+            prefix (str): `board_` for the board's tree, named in its stage markers.
 
         Returns:
             tuple[dict[str, str], wisebench.config.Config]: The environment and the configuration.
         """
-        with self._stage("checkout") as info:
+        with self._stage(f"{prefix}checkout") as info:
             self._checkout_commit(tree)
             config = Config.load(tree / "bench.toml", settings_path())
             info["sha"] = self.sha
@@ -218,9 +227,9 @@ class BenchTest:
             env[BENCH_SKIP_BUILD] = "true"
         return env, config
 
-    def _precondition(self, config, env):
-        """Run the precondition hook in the tree `env` names."""
-        with self._stage("precondition"):
+    def _precondition(self, config, env, prefix=""):
+        """Run the precondition hook in the tree `env` names, as stage `<prefix>precondition`."""
+        with self._stage(f"{prefix}precondition"):
             self._run_hook(
                 Path(env[BENCH_TREE]),
                 config.hooks["precondition"],

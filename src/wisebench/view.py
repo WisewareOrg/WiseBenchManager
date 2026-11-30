@@ -448,10 +448,11 @@ def preview(ref, outcome, waiting):
     """
     if isinstance(outcome, Exception):
         return palette.line((f"{ref} does not resolve", "failed"))
-    state = "clean tree" if outcome["clean"] else "uncommitted changes in the checkout"
+    state = "clean tree" if outcome["clean"] else "uncommitted changes in builder/"
     ahead = [each.label for each in waiting if each.key == "running" or each.by_hand]
     place = f"joins as {len(ahead) + 1}" + (f", after {ahead[-1]}" if ahead else "")
-    resolved = f'resolves to {outcome["sha"][:7]} "{outcome["subject"]}", {state}'
+    subject = f' "{outcome["subject"]}"' if outcome["subject"] else ""
+    resolved = f"resolves to {outcome['sha'][:7]}{subject}, {state}"
     return Text("\n").join(
         [
             palette.line(("will queue", "hand", True)),

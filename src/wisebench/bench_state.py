@@ -13,6 +13,7 @@ from wisebench.config import settings_path
 
 DASH = "—"
 DISABLED = "DISABLED"
+_BOOT_SLACK = 2  # seconds: `btime` is read in whole seconds
 
 
 @dataclass(frozen=True)
@@ -31,23 +32,42 @@ class Bench:
 
 
 def is_live(run):
-    """Whether `run` is executing: it has no result and the run process it names is alive.
+    """Whether `run` is executing.
+
+    It is when the run has no result and its pid is a process that started no later than the run's
+    own `run started` line. A process that started after that line reuses the pid, as after a
+    reboot, and is not the run.
 
     Args:
         run (Run): The run.
 
     Returns:
-        bool: False for a run with a result, or one that names no process or a process that is gone.
+        bool: False for a run with a result or no pid or start time, or whose pid is gone or is a
+        later process.
     """
-    if run.result is not None or run.pid is None:
+    if run.result is not None or run.pid is None or run.started is None:
         return False
     try:
-        os.kill(run.pid, 0)
-    except ProcessLookupError:
+        began = _process_start(run.pid)
+    except (OSError, ValueError, IndexError):
         return False
-    except PermissionError:
-        pass
-    return True
+    return began <= run.started.timestamp() + _BOOT_SLACK
+
+
+def _process_start(pid):
+    """When process `pid` started, as seconds since the epoch, from `/proc`.
+
+    Raises:
+        OSError: There is no such process.
+    """
+    stat = Path(f"/proc/{pid}/stat").read_text()
+    ticks = int(stat.rpartition(")")[2].split()[19])
+    boot = next(
+        int(line.split()[1])
+        for line in Path("/proc/stat").read_text().splitlines()
+        if line.startswith("btime ")
+    )
+    return boot + ticks / os.sysconf("SC_CLK_TCK")
 
 
 def timer_state(run_unit):

@@ -136,7 +136,7 @@ def what(run):
 
 
 def sha(run):
-    """The commit the run checked out; blank before it has.
+    """The commit the run checked out, from the first stage that names one; blank before it has.
 
     Args:
         run (Run): The run.
@@ -144,7 +144,7 @@ def sha(run):
     Returns:
         str: The sha.
     """
-    return next((s.sha for s in run.stages if s.name == "checkout"), None) or ""
+    return next((s.sha for s in run.stages if s.sha), None) or ""
 
 
 def auto_stage(run, newest, bench):

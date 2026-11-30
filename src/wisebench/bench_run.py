@@ -21,12 +21,12 @@ from wisebench.labgrid_adapter import Cancelled, Place
 PRIORITY = {"test": -1, "run": -2}
 NAME = {"test": "hand", "run": "ci"}
 KIND = {name: kind for kind, name in NAME.items()}
-_RUN_NAME = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})")
+_RUN_NAME = re.compile(r"(hand|ci)-.+-([0-9a-f]{7})-\d+")
 
 
-def run_name(kind, board, sha):
-    """The run's labgrid name: `hand-<board>-<sha7>` or `ci-<board>-<sha7>`."""
-    return f"{NAME[kind]}-{board}-{sha[:7]}"
+def run_name(kind, board, sha, pid):
+    """The run's labgrid name: `hand-<board>-<sha7>-<pid>` or `ci-<board>-<sha7>-<pid>`."""
+    return f"{NAME[kind]}-{board}-{sha[:7]}-{pid}"
 
 
 def parse_run_name(name):
@@ -52,7 +52,7 @@ def start_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_arg
         board (str): The board's name.
         sha (str): The commit to test.
         ref (str): The name the record shows.
-        kind (str): `"test"` for a hand run, `"run"` for a CI run.
+        kind (str): `"test"` for a run by hand, `"run"` for a CI run.
         set_name (str | None): The replay set name.
         skip_build (bool): Whether the run skips the build.
         source (str | None): A directory to fetch `sha` from.
@@ -80,14 +80,14 @@ def start_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_arg
         command.append("--skip-build")
     if pytest_args:
         command += ["--", *pytest_args]
-    subprocess.Popen(
+    process = subprocess.Popen(
         command,
         start_new_session=True,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    return run_name(kind, board, sha)
+    return run_name(kind, board, sha, process.pid)
 
 
 def start_hand_run(board, ref, source, *, set_name=None, skip_build=False, pytest_args=()):
@@ -149,7 +149,7 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
         board (str): The board's name.
         sha (str): The commit to test.
         ref (str): The name the record shows.
-        kind (str): `"test"` or `"run"`; a `"run"` run completes check `check_id`.
+        kind (str): `"test"` (by hand) or `"run"` (CI); a CI run completes check `check_id`.
         set_name (str | None): The replay set name.
         skip_build (bool): Whether to skip the build.
         source (str | None): A directory to fetch `sha` from.
@@ -161,7 +161,8 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
         Exception: A failure that is the bench's own, after `DISABLED` is written.
     """
     checkout, records = clone.locate(board)
-    os.environ["LG_USERNAME"] = run_name(kind, board, sha)
+    name = run_name(kind, board, sha, os.getpid())
+    os.environ["LG_USERNAME"] = name
     priority = PRIORITY[kind]
     try:
         load_bench_env()
@@ -179,7 +180,7 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
             builder=clone.builder_dir(),
             skip_build=skip_build,
             kind=kind,
-            name=run_name(kind, board, sha),
+            name=name,
             pr=pr,
             machine=machine,
             priority=priority,
@@ -205,9 +206,15 @@ def execute_run(board, sha, ref, kind, *, set_name, skip_build, source, pytest_a
                     check().complete(check_id, "failure", str(failure).splitlines()[0], summary)
 
         try:
-            if not skip_build and not image_dir.is_dir():
+            if skip_build:
+                run.skip_build_stages("--skip-build")
+            elif image_dir.is_dir():
+                run.skip_build_stages("image exists")
+            else:
                 with Place("build").hold(priority):
-                    if not image_dir.is_dir():
+                    if image_dir.is_dir():
+                        run.skip_build_stages("image exists")
+                    else:
                         run.build_stages(image_dir.with_name(f"{machine}.partial"), post)
             with Place(board).hold(priority):
                 run.board_stages(str(clone.env_path(board)), image_dir, pytest_args, post)

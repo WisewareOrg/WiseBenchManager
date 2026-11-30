@@ -13,6 +13,7 @@ from wisebench.errors import BenchFailure
 
 _NETWORK_TIMEOUT = 30
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
+_REVISION = re.compile(r"[~^@:]|\.\.|^[0-9a-f]{4,39}$|^origin/")
 
 
 def _git(args, cwd, network=False, log=None):
@@ -90,7 +91,13 @@ def resolve(ref, source=None):
     for name in names:
         if name in found:
             return found[name]
-    raise BenchFailure(f"{ref} does not resolve to a commit")
+    message = f"{ref} does not resolve to a commit"
+    if _REVISION.search(ref):
+        message += (
+            ": without -C, give a full commit or a branch or tag name of origin;"
+            " -C <dir> takes any revision"
+        )
+    raise BenchFailure(message)
 
 
 def fetch(tree, sha, source=None, log=None):
@@ -110,25 +117,28 @@ def fetch(tree, sha, source=None, log=None):
 
 
 def preview(ref, source=None):
-    """Describe what a hand run of `ref` would run, touching no tree and fetching nothing.
+    """Describe what a hand run of `ref` would run, fetching nothing and touching no tree.
 
     Args:
         ref (str): The git ref, as typed.
         source (str | None): A directory to resolve `ref` in, as typed (`~` is expanded and a
-            relative path is taken against the working directory); None resolves in the builder's
-            clone.
+            relative path is taken against the working directory); None resolves as `resolve`
+            does, on the builder's remote.
 
     Returns:
-        dict: `{sha, subject, clean}`: the commit `ref` resolves to, its subject line, and whether
-        the builder's clone has no uncommitted change to a tracked file (untracked files are
-        ignored).
+        dict: `{sha, subject, clean}`: the commit `ref` resolves to, its subject line (None when
+        the repository the subject is read in lacks the commit), and whether the builder's clone
+        has no uncommitted change to a tracked file (untracked files are ignored).
 
     Raises:
-        subprocess.CalledProcessError: `ref` does not resolve to a commit there.
+        subprocess.CalledProcessError: `ref` does not resolve to a commit in `source`.
+        BenchFailure: The remote could not be read, or has no such name.
     """
     builder = clone.builder_dir()
-    where = _directory(source) if source else builder
-    sha = _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], where).strip()
-    subject = _git(["log", "-1", "--format=%s", sha], where).strip()
+    sha = resolve(ref, source)
+    try:
+        subject = _git(["log", "-1", "--format=%s", sha], _directory(source) if source else builder)
+    except subprocess.CalledProcessError:
+        subject = None
     status = _git(["--no-optional-locks", "status", "--porcelain", "--untracked-files=no"], builder)
-    return {"sha": sha, "subject": subject, "clean": not status.strip()}
+    return {"sha": sha, "subject": subject and subject.strip(), "clean": not status.strip()}

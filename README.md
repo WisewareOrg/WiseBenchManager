@@ -33,13 +33,16 @@ starts the run and prints `started <name> <sha>`. It exits 2, starting nothing, 
 not a folder under `boards/`, whose `env.yaml` is absent, or that is `DISABLED`, and for a ref that
 does not resolve to a commit.
 
-`bench test` does not touch `builder/` or a board's clone to resolve: a remote name is looked up
-with `git ls-remote`, a full commit is taken as given, and with `-C <dir>` (`~` is expanded, a
-relative path is taken against the caller's directory) the ref resolves in `<dir>`. Each tree then
+`bench test` does not touch `builder/` or a board's clone to resolve. Without `-C`, a ref is a full
+40-hex commit, taken as given, or the exact name of a tag or branch of `origin` (or `HEAD`, or a
+full ref name), looked up with `git ls-remote`; a short sha, `HEAD~1`, `main^` or `origin/main` is
+refused with exit 2 and a message that names `-C`. With `-C <dir>` (`~` is expanded, a relative path
+is taken against the caller's directory) any revision resolves in `<dir>`. Each tree then
 fetches the commit it needs while its holder holds it, from `origin` or from `<dir>`, as objects
 only, no ref and no `FETCH_HEAD`; an unpushed commit is testable. Nothing checks that `<dir>` is the
-same project. In the watch, `:run -C <dir> <ref>` previews the commit in `<dir>` and starts the run
-on `Enter`.
+same project. In the watch, `:run [-C <dir>] <ref>` previews the commit the ref resolves to, resolved as
+`bench test` does, with its subject when `builder/` or `<dir>` holds it and whether `builder/` has
+uncommitted changes, and starts the run on `Enter`.
 
 A run builds the commit it resolved, in the builder's tree, unless `--skip-build`, which skips the
 build, `bundle` and the host suite entirely, and refuses a dirty tree when it starts. A built run's
@@ -70,12 +73,14 @@ clone is `boards/<name>/checkout/`.
 3. Verdict: for a CI run, one GitHub check run, created in progress by the tick and completed with
    the verdict and the report path; for a hand run, the record alone.
 
-Images are kept in `images/<commit>/<machine>/`. The bench creates `images/<commit>/<machine>.partial/`,
-passes it to the bundle hook and the host suite as `BENCH_IMAGE_DIR`, and renames it to the final
-folder only when the host suite has passed, so a half-written image never counts as existing. The
-target suite gets the final folder as `BENCH_IMAGE_DIR`. Every hook and suite run while the run holds
-`build` also gets `BENCH_HOLDS_BUILD=1`. The layer bundles into `BENCH_IMAGE_DIR` and installs from
-it; that part is the layer's, not this repository's.
+`images/<commit>/<machine>/` exists when that commit's build, bundle and host suite passed for that
+machine; a later run of the commit on that machine skips those stages, which is the reuse. The bench
+creates `images/<commit>/<machine>.partial/`, passes it to the bundle hook and the host suite as
+`BENCH_IMAGE_DIR`, and renames it to the final folder only when the host suite has passed, so a
+half-written image never counts as existing. The target suite gets the final folder as
+`BENCH_IMAGE_DIR`. Every hook and suite run while the run holds `build` also gets
+`BENCH_HOLDS_BUILD=1`. The folder holds whatever the layer's hooks write into `BENCH_IMAGE_DIR`; the
+bench reads nothing in it, and the audit trail of a build is the record of the run that built it.
 
 `--skip-build` skips the build stage entirely; the target suite then gets `bench_candidate` `None`.
 
@@ -193,10 +198,12 @@ the suites run with `--capture=tee-sys` and `PYTHONUNBUFFERED=1`, so a line is i
 printed. The runner's own lines start `bench: <ISO time> ` and sit on their own line:
 
 - `run started kind=<test|run> ref=<ref>`, with ` pr=<n>` (the PR its queue entry names) for a
-  merge-queue run, and a last ` pid=<pid>`, the run's process;
+  merge-queue run, then ` pid=<pid>`, the run's process, and ` name=<name>`, its labgrid name;
 - `stage <name> started`, then `passed`, `failed` or `error`, for `checkout`, `precondition`,
-  `build`, `bundle`, `host_suite`, `target_suite` and, when the result is posted, `posted`;
-  `stage <name> skipped` for `build`, `bundle` and `host_suite` of a `--skip-build` run;
+  `build`, `bundle` and `host_suite` (the builder's tree), `board_checkout`, `board_precondition`
+  and `target_suite` (the board's tree) and, when the result is posted, `posted`;
+  `stage <name> skipped reason=<why>` for the five builder stages of a run that does not build,
+  `<why>` being `--skip-build` or `image exists`;
 - inside a suite, `test queued <nodeid>` once per test it will run, once collection ends;
   `setup <fixture> started` when a fixture that takes `bench_candidate` is set up, named as the
   layer named it; and `test started <nodeid>` when a test's body begins. `<nodeid>` is pytest's
@@ -289,7 +296,7 @@ The clone holds, all ignored by git:
 - `boards/<name>/checkout/`, that board's clone of the layer, where its target suite runs;
 - `boards/<name>/records/`, that board's records, and its `DISABLED` marker;
 - `boards/<name>/env.yaml`, that board's labgrid env file, passed to its target suite as `LG_ENV`;
-- `images/<commit>/<machine>/`, finished image bundles, which are kept.
+- `images/<commit>/<machine>/`, the marker that a commit's build passed for a machine, which is kept.
 
 A board is a labgrid place of the same name, with a `machine` tag naming its type and, for a board
 the CI tick tests, `ci` = `yes`. Create each place once, and the build place, which has no hardware:
@@ -350,8 +357,9 @@ line and exits 2.
 
 On a timer, off the screen's thread, it reads the shown board's `records/*/bench.log`, each suite's
 `report.jsonl` and `records/DISABLED`, and the timer's state from `systemctl --user`; the settings
-file's `[run] unit` is read when it starts. A run is running while its `run started` line names a
-process (`pid=`) that is alive and it has no result. While Queue shows, it reads the board's line
+file's `[run] unit` is read when it starts. A run is running while it has no result and its `run started` line names a
+process (`pid=`) that is alive and started no later than that line, so a reused pid is not the run.
+When several runs are running, the Run tab follows the one whose `name=` holds the board. While Queue shows, it reads the board's line
 from labgrid's coordinator on a slower timer, and again after a change. It runs no git except the
 `:run` preview. It starts runs and cancels reservations only through the same calls as `bench test`;
 beside that, only `:enable` writes a file (it removes `DISABLED`), and only `:disable` and `:enable`
