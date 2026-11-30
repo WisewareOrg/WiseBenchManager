@@ -285,12 +285,10 @@ show it. No command of `bench` writes or removes the file. The gate is cooperati
 another machine stays outside it. A `DISABLED` file never decides access; it marks a bench fault,
 and `:enable` in the watch removes it.
 
-**The one-time move** from a bench with one board: stop `bench-run.timer`, wait for a run in
-progress, then in the clone `mkdir -p boards/<name>` and `mv checkout builder`, `cp -r builder
-boards/<name>/checkout`, `mv records boards/<name>/records`, remove `queue.db` and `lock` from
-it, and take `LG_ENV` and `LG_BENCH_ADDRESS` out of `bench.env`: the board's env file is now its
-`env.yaml`, and its address is in the exporter's config. Then create the labgrid places above and
-start the units.
+**Moving a one-board bench** takes `checkout/` to `builder/` and a copy of it to
+`boards/<name>/checkout`, and `records/` to `boards/<name>/records`, with the timer stopped and no
+run in progress. `queue.db` and `lock` are not used. A board's env file is its `env.yaml` and its
+address is in the exporter's config, so `LG_ENV` and `LG_BENCH_ADDRESS` are not read.
 
 `uv sync --frozen` installs exactly the versions in `uv.lock`. The package's version is derived from
 the checked-out tag by hatch-vcs when uv builds it; `run.json` carries that version.
@@ -401,14 +399,13 @@ expected. `TimeoutStartSec` bounds one tick, not a job. `systemctl --user stop <
 only a tick; jobs already started are not touched. To stop jobs, cancel the job's reservation
 (`:remove` in the watch) or `systemctl --user kill -s TERM --kill-whom=all <unit>.service`, which
 makes each release its places. The user manager must outlive the login session, so
-`loginctl enable-linger` is a prerequisite. A job that holds the builder or its board for more than
-six hours is ended as a bench fault: `DISABLED`, timer stopped, nothing posted.
+`loginctl enable-linger` is a prerequisite.
 
 A job that hits its own failure writes its board's `DISABLED` beside that board's records and
 stops the timer, which stops CI for every board. Clearing it is not something `bench run` does
 itself: read `DISABLED`, then `:enable` in `bench status --watch`, or by hand remove it and run
 `systemctl --user start <unit>.timer`. The job that faulted is not started again; start it again
-after clearing `DISABLED`. Jobs already waiting for a `DISABLED` board end without running.
+after clearing `DISABLED`.
 
 Replay recordings are made by hand, the only time a proxy reaches a real upstream:
 
