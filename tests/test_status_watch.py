@@ -757,6 +757,18 @@ class TestBenchCommands(WatchCase):
 
             assert self.commands() == [stop_argv("bench-run")], "the timer is stopped once"
 
+    async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
+        async with self.watch():
+            for text in (":disabel", ":remove 5"):
+                with self.subTest(text):
+                    await self.command(text)
+
+                    await self.eventually(
+                        partial(self.says, f"unknown command {text}"), "the command is refused"
+                    )
+                    assert self.commands() == [], "the timer is left alone"
+                    assert self.disabled.exists(), "DISABLED is left in place"
+
     async def test_a_failure_to_stop_or_start_the_timer_is_shown(self):
         async with self.watch():
             for verb, commands in (("stop", [":disable"]), ("start", [":enable", "y"])):

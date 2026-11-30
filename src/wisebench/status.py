@@ -383,6 +383,8 @@ class Watch(App):
             self.write(self.io.queue_run, *typed)
         elif text.startswith("/"):
             self.action_find(text[1:])
+        else:
+            self.say(f"unknown command {text}")
 
     @work
     async def write(self, call, *args):
