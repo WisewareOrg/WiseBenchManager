@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 import pytest
-from helpers import BOARD, MACHINE, add_settings, run_unit_settings
+from helpers import BOARD, MACHINE, add_settings, run_unit_settings, settings_file
 from labgrid_helpers import eventually
 from toy import name_of
 
@@ -264,3 +264,14 @@ def test_a_job_that_cannot_be_started_exits_nonzero_with_the_reason_and_changes_
     monkeypatch.setattr(subprocess, "Popen", refuse)
 
     failed_tick_changes_nothing(tick, capsys, "cannot start a process")
+
+
+def test_settings_without_a_github_table_end_the_tick_with_a_non_zero_exit_naming_why(tick, capsys):
+    settings = settings_file()
+    settings.write_text(settings.read_text().replace(SETTINGS, ""))
+    tick.github.entries = [entry(1, FIRST)]
+
+    assert tick.run() != 0
+
+    assert "github" in capsys.readouterr().err
+    assert tick.github.seen("job") == []

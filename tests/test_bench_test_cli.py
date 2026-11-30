@@ -110,3 +110,42 @@ def test_resolving_touches_neither_the_builder_nor_the_boards_clone(bench, by):
     )
 
     assert snapshot(*trees) == before
+
+
+def source_with_topic(bench, tmp_path):
+    """A clone of the layer with a commit on `topic` the layer lacks; returns its path and sha."""
+    source = tmp_path / "source"
+    subprocess.run(["git", "clone", "-q", bench.layer, source], check=True)
+    git(source, "checkout", "-q", "-b", "topic")
+    (source / "topic.txt").write_text("topic\n")
+    git(source, "add", "-A")
+    git(source, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "topic")
+    return source, head_sha(source)
+
+
+def test_a_relative_directory_is_taken_against_the_working_directory(bench, tmp_path):
+    source, sha = source_with_topic(bench, tmp_path)
+    bench.coordinator.acquire("build", "interactive")
+
+    done = bench.cli(
+        "test", "--board", BOARD, "-C", "../source", "topic", cwd=bench.clone.elsewhere
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split()[:2] == ["started", name_of("hand", BOARD, sha)]
+
+
+def test_a_tilde_directory_is_expanded(bench, tmp_path):
+    source, sha = source_with_topic(bench, tmp_path)
+    bench.coordinator.acquire("build", "interactive")
+
+    done = bench.cli("test", "--board", BOARD, "-C", "~/source", "topic")
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split()[:2] == ["started", name_of("hand", BOARD, sha)]
+
+
+def test_a_directory_that_is_not_a_repository_is_refused_and_starts_no_job(bench, tmp_path):
+    (tmp_path / "plain").mkdir()
+
+    refused(bench, "--board", BOARD, "-C", str(tmp_path / "plain"), "HEAD")

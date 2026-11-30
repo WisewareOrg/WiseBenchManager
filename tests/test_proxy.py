@@ -34,12 +34,6 @@ _POST_RESPONSE = "from-post"
 
 
 @pytest.fixture(autouse=True)
-def _record_dir(monkeypatch, bench_clone):
-    """Record each run in one stamp folder under the board's records, as the runner does."""
-    monkeypatch.setenv("BENCH_RECORD_DIR", str(bench_clone.records / "20260101T000000Z"))
-
-
-@pytest.fixture(autouse=True)
 def _tools_env(bench_clone):
     """Give the fake clone this repository's `tools/mitmproxy`, synced, as its own."""
     (bench_clone.root / "tools").mkdir()

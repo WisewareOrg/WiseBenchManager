@@ -12,12 +12,6 @@ import pytest
 from wisebench.plugin import SETUP_ERROR_EXIT_STATUS, write_mark
 
 
-@pytest.fixture(autouse=True)
-def _record_dir(monkeypatch, bench_clone):
-    """Record each run in one stamp folder under the board's records, as the runner does."""
-    monkeypatch.setenv("BENCH_RECORD_DIR", str(bench_clone.records / "20260101T000000Z"))
-
-
 def _run_one_passing_test(pytester, monkeypatch, bench_clone):
     pytester.makepyfile("def test_pass():\n    assert True\n")
     result = pytester.runpytest()
@@ -116,16 +110,17 @@ def test_bench_candidate_reads_the_command_line_option(pytester, monkeypatch):
     result.assert_outcomes(passed=1)
 
 
-def test_a_run_outside_the_runner_records_nothing_and_prints_no_bench_line(
+def test_a_plain_run_records_under_a_stamp_folder_and_prints_no_bench_line(
     pytester, monkeypatch, bench_clone
 ):
-    """With BENCH_RECORD_DIR unset, nothing is written and no `bench:` line prints."""
+    """With BENCH_RECORD_DIR unset, records land in records/<stamp>/ and no `bench:` line prints."""
     monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
     pytester.makepyfile("def test_pass():\n    assert True\n")
     result = pytester.runpytest("-s")
     result.assert_outcomes(passed=1)
-    assert list(bench_clone.records.iterdir()) == []
-    assert not (pytester.path / "report.jsonl").exists()
+    (stamp_dir,) = bench_clone.records.iterdir()
+    assert (stamp_dir / "report.jsonl").is_file()
+    assert (stamp_dir / "run.json").is_file()
     assert not any(line.startswith("bench:") for line in result.outlines)
 
 
