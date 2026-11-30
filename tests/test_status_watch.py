@@ -590,15 +590,17 @@ class TestHistory(WatchCase):
 class TestQueue(WatchCase):
     async def test_the_queue_lists_the_jobs_waiting_in_the_boards_line(self):
         self.coordinator.hold(BOARD)
+        self.wait_in_line("alice", prio=0)
         self.wait_in_line("hand-zero-1111111", prio=-1)
         self.wait_in_line("ci-zero-2222222", prio=-2)
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 2, "the queue")
+            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 3, "the queue")
 
             rows = [cells for _, cells in self.table("#queue-rows")]
             assert [row[1:4] for row in rows] == [
+                ["by hand", "", ""],
                 ["by hand", "", "1111111"],
                 ["merge queue", "", "2222222"],
             ], f"source, a blank what and the sha7 of each job, in labgrid's order: {rows}"
@@ -701,6 +703,18 @@ class TestRunCommand(WatchCase):
                 lambda: self.message == "nosuch does not resolve to a commit", "why not"
             )
 
+            assert self.waiting_tokens() == [], "nothing waits in labgrid"
+
+    async def test_a_shown_board_whose_env_yaml_goes_stays_shown_and_run_refuses(self):
+        async with self.watch():
+            (self.records.parent / "env.yaml").unlink()
+            await self.command(":run HEAD")
+            await self.eventually(
+                partial(self.says, f"{BOARD} has no env.yaml"), "why nothing starts"
+            )
+            box = str(self.app.query_one("#bottom").children[0].render()).strip()
+
+            assert box == BOARD, f"the board stays shown until b or B: {box}"
             assert self.waiting_tokens() == [], "nothing waits in labgrid"
 
     async def test_typing_run_shows_the_queue_and_what_the_ref_would_queue(self):
@@ -1321,6 +1335,9 @@ class TestCost(WatchCase):
 def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
     monkeypatch, capsys, bench_clone, stdin, stdout, started
 ):
+    board = bench_clone.root / "boards" / BOARD
+    board.mkdir(parents=True)
+    (board / "env.yaml").write_text("targets: {}\n")
     app = mock.create_autospec(status.Watch)
     app.return_value.return_code = None
     monkeypatch.setattr(status, "Watch", app)
@@ -1333,3 +1350,19 @@ def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
     assert code == (0 if started else 2), "the exit code"
     assert capsys.readouterr().err == said, "the error line"
     assert app.return_value.run.call_count == started, "the app starts only on a terminal"
+
+
+def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(
+    monkeypatch, capsys, bench_clone
+):
+    (bench_clone.root / "boards" / BOARD).mkdir(parents=True)
+    app = mock.create_autospec(status.Watch)
+    monkeypatch.setattr(status, "Watch", app)
+    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: True))
+    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: True))
+
+    code = status.watch(bench_clone.root)
+
+    assert code == 2, "the exit code"
+    assert capsys.readouterr().err == "BENCH ERROR: no board has an env.yaml\n", "the error line"
+    assert app.return_value.run.call_count == 0, "the app does not start"

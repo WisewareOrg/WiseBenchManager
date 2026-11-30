@@ -8,6 +8,7 @@ import re
 import signal
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from helpers import (
@@ -354,6 +355,25 @@ def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(lg_env, t
     assert lines[0] == f"run started kind=test ref=HEAD name=hand-zero-{pinned[:7]}"
     assert f"stage checkout passed sha={pinned}" in lines
     assert lines[-1] == "run passed"
+
+
+def test_begin_gets_the_log_after_run_started_and_before_the_first_hook(lg_env, tmp_path):
+    """`begin` is called once with the open log, after `run started`, before any hook runs."""
+    write_bench_toml(tmp_path, precondition="touch precondition-ran")
+    seen = []
+
+    def begin(log):
+        record = Path(f"/proc/self/fd/{log.fileno()}").resolve()
+        seen.append((record, marker_lines(tmp_path), (tmp_path / "precondition-ran").exists()))
+
+    a_job(tmp_path).run(lg_env, [], holding=hold, begin=begin)
+
+    ((record, lines, hooked),) = seen
+    assert record == next((tmp_path / "records").rglob("bench.log")).resolve(), "the run's log"
+    assert lines == [f"run started kind=test ref=HEAD name=hand-zero-{head_sha(tmp_path)[:7]}"], (
+        f"only the run started line is written before it: {lines}"
+    )
+    assert hooked is False, "no hook has run yet"
 
 
 def _recording_post(tmp_path):
