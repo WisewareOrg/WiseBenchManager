@@ -74,6 +74,8 @@ def make_layer(tmp_path, *, passing=(True, True), second_commit=False, extra=Non
 def make_bench(tmp_path, layer, **options):
     """The `BenchTest` of the layer's sha, recording into `tmp_path/records`."""
     options.setdefault("priority", -1)
+    options.setdefault("machine", "m")
+    options.setdefault("kind", "test")
     return bench_test.BenchTest(
         layer.tree,
         "HEAD",
