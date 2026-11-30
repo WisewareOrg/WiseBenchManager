@@ -1065,7 +1065,7 @@ class TestReads(WatchCase):
     async def key_while_blocked(self, name, keys, held):
         """Press a key while a call is held, and assert it took effect before the call returned."""
         io = self.stub_io()
-        self.periods(read=OFTEN)
+        self.periods(read=OFTEN if name == "runs" else NEVER)
         async with self.watch():
             if name == "runs":
                 self.monkeypatch.setattr(Records, "runs", held)
