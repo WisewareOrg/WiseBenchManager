@@ -277,9 +277,7 @@ class BenchTest:
                             self._run_hook(config.hooks["bundle"], env, self.builder, "bundle", log)
                         stage = "host_suite"
                         with self._stage(log, stage):
-                            self._run_suite(
-                                stage, run_dir, config.host_suite, env, self.builder, [], log
-                            )
+                            self._run_suite(stage, run_dir, config.host_suite, env, [], log)
                         partial.rename(self.image_dir)
                 with holding("board"):
                     commit, config, env = self._prepare(log, self.checkout, self.image_dir)
@@ -290,15 +288,7 @@ class BenchTest:
                     target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
                     stage = "target_suite"
                     with self._stage(log, stage):
-                        self._run_suite(
-                            stage,
-                            run_dir,
-                            config.target_suite,
-                            env,
-                            self.checkout,
-                            target_args,
-                            log,
-                        )
+                        self._run_suite(stage, run_dir, config.target_suite, env, target_args, log)
             except CandidateFailure as failure:
                 if post is not None:
                     self._post(log, post, failure, run_dir)
@@ -473,8 +463,8 @@ class BenchTest:
         except subprocess.CalledProcessError as exc:
             raise failure_cls(f"{name} exited {exc.returncode}") from exc
 
-    def _run_suite(self, stage, run_dir, suite, env, tree, extra_args, log):
-        """Run pytest on one suite directory of `tree`, its output appended to `log`.
+    def _run_suite(self, stage, run_dir, suite, env, extra_args, log):
+        """Run pytest on one suite directory of `BENCH_TREE`, its output appended to `log`.
 
         The suite's records go in `<run folder>/<stage>/` (`BENCH_RECORD_DIR`).
         The suite runs unbuffered and with `--capture=tee-sys`, so its output reaches `log` live.
@@ -482,9 +472,9 @@ class BenchTest:
         Args:
             stage (str): The stage's name, which names the suite's record folder.
             run_dir (pathlib.Path): The run's folder; the suite's records go in `run_dir/<stage>/`.
-            suite (str): The suite's path, relative to `tree`.
+            suite (str): The suite's path, relative to `BENCH_TREE`, the tree it runs in and
+                pytest's rootdir; the checkout when the environment names none.
             env (dict[str, str]): The subprocess environment.
-            tree (pathlib.Path): The tree the suite runs in, pytest's rootdir.
             extra_args (list[str]): Extra pytest arguments, after the fixed ones.
             log (BinaryIO): The run's bench.log.
 
@@ -495,6 +485,7 @@ class BenchTest:
                 (`plugin.py` substitutes its own exit status whenever the session reports an
                 error).
         """
+        tree = Path(env.get(BENCH_TREE, self.checkout))
         command = [
             sys.executable,
             "-m",
