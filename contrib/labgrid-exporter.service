@@ -1,0 +1,11 @@
+[Unit]
+Description=labgrid exporter: the bench boards' resources, their addresses in its config
+After=labgrid-coordinator.service
+Wants=labgrid-coordinator.service
+
+[Service]
+ExecStart=/path/to/the/venv/bin/labgrid-exporter /path/to/exporter.yaml
+Restart=always
+
+[Install]
+WantedBy=default.target

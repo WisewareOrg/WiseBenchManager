@@ -1,7 +1,8 @@
 [Unit]
-Description=bench run: build the next queued entry, OTA it to the bench board, post a merge-queue entry's verdict
+Description=bench run: the CI tick, one job per CI board per merge-queue entry that lacks that board type's check
 
 [Service]
 Type=oneshot
 ExecStart=/path/to/the/venv/bin/bench run
-TimeoutStartSec=6h
+KillMode=process
+TimeoutStartSec=5min

@@ -19,7 +19,6 @@ from labgrid.remote.generated import labgrid_coordinator_pb2 as pb
 
 POLL_EVERY = 1.0
 _ONE_SESSION = threading.Lock()
-_LIVE = (ReservationState.waiting, ReservationState.allocated, ReservationState.acquired)
 
 
 class Cancelled(Exception):
@@ -170,30 +169,17 @@ def tags():
     return {name: held[0] for name, held in _call(_places).items()}
 
 
-def users(places):
-    """The users holding or waiting for any of `places`.
+def holder(place):
+    """The user holding `place`.
 
     Args:
-        places (Iterable[str]): Place names.
+        place (str): The place's name.
 
     Returns:
-        set[str]: The user parts of the owners that hold a place or own a live reservation for one.
+        str | None: The user part of the holder's name; None when the place is free.
     """
-    wanted = set(places)
-
-    async def read(session):
-        places = await _places(session)
-        return [
-            owner for name, (_, owner) in places.items() if name in wanted
-        ], await _reservations(session)
-
-    holders, reservations = _call(read)
-    named = {
-        _user(each.owner)
-        for each in reservations
-        if each.state in _LIVE and each.filters["main"].get("name") in wanted
-    }
-    return {_user(owner) for owner in holders if owner} | named
+    owner = _call(_places)[place][1]
+    return _user(owner) if owner else None
 
 
 def waiting(place):
