@@ -355,7 +355,9 @@ log.
 
 In this clone, edit `contrib/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`); rename both `contrib/bench-run.service` and
 `contrib/bench-run.timer` to `<unit>.service`/`<unit>.timer` if the settings file's `[run] unit` is
-not `bench-run`. `TimeoutStartSec` bounds one tick, which only starts jobs, not a run. Create
+not `bench-run`. `TimeoutStartSec` bounds one tick, which only starts jobs, not a run. `KillMode=process` keeps the jobs a tick started running when the tick exits; stopping the unit
+stops only the tick, and a job is stopped with `SIGTERM` to its process, which releases its labgrid
+holds. Create
 `~/.config/wisebench/bench.toml` with `[github]` and `[run]` (see "What a layer provides"). Write
 `LG_BENCH_ADDRESS` and any other variable a board's env file or a job needs into
 `~/.config/wisebench/bench.env`, which `bench run` and every job read themselves. Link and start both

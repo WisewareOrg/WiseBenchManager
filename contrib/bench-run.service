@@ -5,3 +5,4 @@ Description=bench run: read the merge queue and start a job for each CI board's 
 Type=oneshot
 ExecStart=/path/to/the/venv/bin/bench run
 TimeoutStartSec=5min
+KillMode=process
