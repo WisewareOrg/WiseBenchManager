@@ -108,12 +108,12 @@ class BenchTest:
     def build_stages(self, image_dir, post=None):
         """In the builder's tree: checkout, precondition, build, bundle and the host suite.
 
-        The hooks and the host suite get `BENCH_IMAGE_DIR` set to `image_dir` with `.partial`
-        appended, which this creates; it is renamed to `image_dir` once the host suite passes.
-        They also get `BENCH_HOLDS_BUILD=1`. Writes the final `run` line only when it raises.
+        The hooks and the host suite get `BENCH_IMAGE_DIR` set to `image_dir`, which this creates;
+        it is renamed without its `.partial` suffix once the host suite passes. They also get
+        `BENCH_HOLDS_BUILD=1`. Writes the final `run` line only when it raises.
 
         Args:
-            image_dir (pathlib.Path): `images/<commit>/<machine>`, the image's final folder.
+            image_dir (pathlib.Path): `images/<commit>/<machine>.partial`.
             post (Callable[[CandidateFailure | None, pathlib.Path], None] | None): Called in a
                 `posted` stage with the failure when a `CandidateFailure` ends the run, and the
                 run's folder.
@@ -123,12 +123,11 @@ class BenchTest:
             CandidateFailure: A `build`/`bundle` hook, or a test's own call, failed.
             Exception: Any other step raised, propagated unwrapped.
         """
-        partial = image_dir.with_name(f"{image_dir.name}.partial")
-        partial.mkdir(parents=True, exist_ok=True)
+        image_dir.mkdir(parents=True, exist_ok=True)
         outcome = "error"
         try:
             try:
-                env, config = self._stages_env(self.builder, partial)
+                env, config = self._stages_env(self.builder, image_dir)
                 env[BENCH_HOLDS_BUILD] = "1"
                 self._precondition(config, env)
                 with self._stage("build"):
@@ -146,7 +145,7 @@ class BenchTest:
                     self._post(post, failure)
                 outcome = "failed"
                 raise
-            partial.rename(image_dir)
+            image_dir.rename(image_dir.with_name(image_dir.name.removesuffix(".partial")))
             outcome = None
         finally:
             if outcome:
