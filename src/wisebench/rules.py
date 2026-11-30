@@ -97,7 +97,7 @@ def queue(seen, entries):
         rows.append(Waiting("running", run.kind == "test", label, running_sha, None, opened))
     for entry in entries:
         commit = entry["sha"] or ""
-        if entry["holds"] and run and entry["name"] == run.name:
+        if run and entry["name"] == run.name:
             continue
         if entry["kind"] == "test":
             added = datetime.fromisoformat(entry["added"]) if entry["added"] else None
