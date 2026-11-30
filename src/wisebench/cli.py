@@ -156,6 +156,35 @@ def _execute(args, pytest_args):
     return 0
 
 
+def parser():
+    """The parser of `bench`: `test`, `run` (the tick, or one commit's run) and `status`.
+
+    Returns:
+        argparse.ArgumentParser: The parser; arguments after `--` are split off before it.
+    """
+    bench = argparse.ArgumentParser(prog="bench")
+    subparsers = bench.add_subparsers(dest="command", required=True)
+    test_parser = subparsers.add_parser("test")
+    test_parser.add_argument("--board", required=True)
+    test_parser.add_argument("ref")
+    test_parser.add_argument("--set", dest="set_name", default=None)
+    test_parser.add_argument("--skip-build", action="store_true")
+    test_parser.add_argument("-C", dest="source", default=None)
+    run_parser = subparsers.add_parser("run")
+    run_parser.add_argument("--board")
+    run_parser.add_argument("--sha")
+    run_parser.add_argument("--ref")
+    run_parser.add_argument("--kind", choices=["test", "run"])
+    run_parser.add_argument("--set", dest="set_name", default=None)
+    run_parser.add_argument("--skip-build", action="store_true")
+    run_parser.add_argument("--source", default=None)
+    run_parser.add_argument("--pr", type=int, default=None)
+    run_parser.add_argument("--check-id", type=int, default=None)
+    status_parser = subparsers.add_parser("status")
+    status_parser.add_argument("--watch", action="store_true", required=True)
+    return bench
+
+
 def main(argv=None):
     """Parse arguments and run one `bench test`, `bench run`, or `bench status`.
 
@@ -176,27 +205,7 @@ def main(argv=None):
     else:
         own_args, pytest_args = argv, []
 
-    parser = argparse.ArgumentParser(prog="bench")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-    test_parser = subparsers.add_parser("test")
-    test_parser.add_argument("--board", required=True)
-    test_parser.add_argument("ref")
-    test_parser.add_argument("--set", dest="set_name", default=None)
-    test_parser.add_argument("--skip-build", action="store_true")
-    test_parser.add_argument("-C", dest="source", default=None)
-    run_parser = subparsers.add_parser("run")
-    run_parser.add_argument("--board")
-    run_parser.add_argument("--sha")
-    run_parser.add_argument("--ref")
-    run_parser.add_argument("--kind", choices=["test", "run"])
-    run_parser.add_argument("--set", dest="set_name", default=None)
-    run_parser.add_argument("--skip-build", action="store_true")
-    run_parser.add_argument("--source", default=None)
-    run_parser.add_argument("--pr", type=int, default=None)
-    run_parser.add_argument("--check-id", type=int, default=None)
-    status_parser = subparsers.add_parser("status")
-    status_parser.add_argument("--watch", action="store_true", required=True)
-    args = parser.parse_args(own_args)
+    args = parser().parse_args(own_args)
 
     if args.command == "status":
         return status.watch()
