@@ -7,6 +7,7 @@ the name a process sets before its first call is the owner of everything it rese
 """
 
 import asyncio
+import concurrent.futures
 import os
 import threading
 from contextlib import contextmanager
@@ -49,12 +50,15 @@ def _call(operation, *args):
     """Run `operation(session, *args)` in a started session; its result.
 
     One session at a time per process: two share one connection, which the coordinator refuses.
+    It runs on a thread of its own, so a caller that has an event loop running, or a signal handler
+    that raises, is never in labgrid's way.
 
     Raises:
         labgrid.remote.client.ServerError: The coordinator could not be reached.
         grpc.aio.AioRpcError: The coordinator refused the call.
     """
-    with _ONE_SESSION:
+
+    def run():
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         session = start_session(_address(), loop=loop)
@@ -64,6 +68,18 @@ def _call(operation, *args):
             loop.run_until_complete(session.stop())
             loop.run_until_complete(session.close())
             loop.close()
+
+    future = concurrent.futures.Future()
+
+    def target():
+        try:
+            future.set_result(run())
+        except BaseException as exc:
+            future.set_exception(exc)
+
+    with _ONE_SESSION:
+        threading.Thread(target=target, daemon=True).start()
+        return future.result()
 
 
 def _user(owner):
