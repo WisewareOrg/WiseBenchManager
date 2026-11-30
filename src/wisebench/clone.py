@@ -14,6 +14,24 @@ def root():
     return Path(wisebench.__file__).resolve().parents[2]
 
 
+def builder_dir():
+    """The builder's clone of the layer: `<clone>/builder`.
+
+    Returns:
+        pathlib.Path: The folder.
+    """
+    return root() / "builder"
+
+
+def images_dir():
+    """Where finished images are kept, by commit and machine: `<clone>/images`.
+
+    Returns:
+        pathlib.Path: The folder.
+    """
+    return root() / "images"
+
+
 def board_dir(board):
     """The folder of one board: `<clone>/boards/<board>`.
 
