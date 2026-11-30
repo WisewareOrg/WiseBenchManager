@@ -387,7 +387,9 @@ units straight from this checkout: `systemctl --user enable --now <this clone>/c
 `contrib/labgrid-coordinator.service` and `contrib/labgrid-exporter.service` (edit their paths
 first; the exporter's configuration holds each board's resources): `systemctl --user enable --now
 <this clone>/contrib/labgrid-coordinator.service <this clone>/contrib/labgrid-exporter.service`.
-Both restart themselves.
+Both restart themselves. The coordinator listens on `127.0.0.1:20408` only, as its API has no
+authentication, and keeps its state in its systemd state directory; a laptop reaches it with an
+`ssh -L 20408:127.0.0.1:20408 <bench host>` forward.
 
 A run that hits the bench's own failure, or that is killed with `SIGTERM`, writes `DISABLED` beside
 its board's records. Clearing it is not something a run does itself: read `DISABLED`, then `:enable`

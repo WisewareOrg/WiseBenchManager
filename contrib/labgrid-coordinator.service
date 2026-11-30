@@ -2,7 +2,9 @@
 Description=labgrid coordinator: who holds which board
 
 [Service]
-ExecStart=/path/to/the/venv/bin/labgrid-coordinator
+StateDirectory=labgrid-coordinator
+WorkingDirectory=%S/labgrid-coordinator
+ExecStart=/path/to/the/venv/bin/labgrid-coordinator -l 127.0.0.1:20408
 Restart=always
 
 [Install]
