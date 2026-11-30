@@ -44,6 +44,8 @@ host. What the choice is held to:
   with no `env.yaml` or with `DISABLED` is skipped.
 - The tick's unit is `Type=oneshot` with `KillMode=process`, so a job it started outlives it; a
   job is a plain detached process, not a unit of its own.
+- GitHub is reached through PyGithub as the bench's GitHub App, for the merge-queue read and the
+  check runs, rather than hand-written REST calls.
 - Reading the merge queue is one call inside the one `Check` class, so a different merge queue is a
   different read there.
 

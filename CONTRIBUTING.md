@@ -98,8 +98,8 @@ everything below.
    sentence hold up under review? (§ ["How a change is built and
    tested"](#how-a-change-is-built-and-tested))
 5. **Every check watched failing.** Has a new fixture or runner step been proven against a scripted
-   stand-in with a test that fails when the check is removed, and once on
-   the real board? (§ ["How a change is built and tested"](#how-a-change-is-built-and-tested))
+   stand-in with a test that fails when the check is removed, and once on the real board? (§ ["How
+   a change is built and tested"](#how-a-change-is-built-and-tested))
 6. **No new provenance bypass.** Does the change add another way to skip the build, beyond the one
    named exception? (§ ["How a change is built and tested"](#how-a-change-is-built-and-tested))
 7. **Two outcomes only.** Does the change keep outcomes to exactly two — the candidate's failure
