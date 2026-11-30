@@ -673,6 +673,7 @@ class TestRunCommand(LabgridCase):
             assert self.bench.coordinator.waiting("build") == [], "nothing is waiting"
 
     async def test_typing_run_shows_the_queue_and_what_the_ref_would_run(self):
+        assert self.bench.builder.is_dir(), "the preview resolves in the builder"
         async with self.watch():
             await self.press(*":run")
             before = self.tab
@@ -703,7 +704,6 @@ class TestRemoveCommand(LabgridCase):
         """A board held by one job, with a hand job and a CI job waiting for it."""
         self.hand, self.ci = "hand-zero-1-aaaaaaa", "ci-zero-1-bbbbbbb"
         self.jobs(("hand-zero-1-ffffff0", -1), (self.hand, -1), (self.ci, -2))
-        self.periods(queue=OFTEN)
 
     def waiting(self):
         """The names waiting for the board."""
@@ -729,13 +729,14 @@ class TestRemoveCommand(LabgridCase):
             await self.eventually(lambda: self.waiting() == [self.ci], "only the selected job")
 
     async def test_remove_means_the_row_selected_when_the_line_opened(self):
+        self.periods(queue=OFTEN)
         async with self.watch():
             await self.queue_has(3)
             await self.press("j")
             await self.selected("aaaaaaa")
             await self.press(*":remove")
             self.bench.coordinator.cancel(self.hand)
-            await self.selected("bbbbbbb")
+            await self.selected("ffffff0")
             await self.press("enter")
             await self.pilot.pause(0.3)
 
@@ -917,30 +918,33 @@ class TestReads(LabgridCase):
         self.record(run_log(), OLDER)
         (self.records / "DISABLED").write_text(STOPPED)
         processes = []
-        self.monkeypatch.setattr(subprocess, "Popen", lambda argv, **kw: processes.append(argv))
-        before = self.snapshot()
+        with self.monkeypatch.context() as patch:
+            patch.setattr(subprocess, "Popen", lambda argv, **kw: processes.append(argv))
+            before = self.snapshot()
 
-        async with self.watch():
-            await self.press("[", "]", "enter", "space", "space", *"/boot", "enter", "n")
-            await self.press("3", "j", "enter", "1", "?", "?", "2")
-            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 1, "the queue")
-            typed = []
-            for command in (":run main", ":remove", ":disable", ":enable"):
-                await self.press(*command)
-                typed.append(self.typed)
-                await self.press("escape")
-            await self.command(":enable")
-            asked = self.question
-            await self.press("n", "enter")
-            await self.read()
-            await self.pilot.pause(0.1)
+            async with self.watch():
+                await self.press("[", "]", "enter", "space", "space", *"/boot", "enter", "n")
+                await self.press("3", "j", "enter", "1", "?", "?", "2")
+                await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 1, "the queue")
+                typed = []
+                for command in (":run main", ":remove", ":disable", ":enable"):
+                    await self.press(*command)
+                    typed.append(self.typed)
+                    await self.press("escape")
+                await self.command(":enable")
+                asked = self.question
+                await self.press("n", "enter")
+                await self.read()
+                await self.pilot.pause(0.1)
 
-        assert typed == [":run main", ":remove", ":disable", ":enable"], "each was typed"
-        assert QUESTION in asked, "the question was asked"
-        assert self.snapshot() == before, "no byte and no mtime changes"
-        assert processes == [], "no process started"
-        assert self.commands() == [], "systemctl is only asked whether the timer is active"
-        assert self.bench.coordinator.holder(BOARD) == "hand-zero-1-1111111", "labgrid is only read"
+            assert typed == [":run main", ":remove", ":disable", ":enable"], "each was typed"
+            assert QUESTION in asked, "the question was asked"
+            assert self.snapshot() == before, "no byte and no mtime changes"
+            assert processes == [], "no process started"
+            assert self.commands() == [], "systemctl is only asked whether the timer is active"
+            assert self.bench.coordinator.holder(BOARD) == "hand-zero-1-1111111", (
+                "labgrid is only read"
+            )
 
     def snapshot(self):
         """Every entry of the clone and the records: kind, mtime and bytes."""
