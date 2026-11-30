@@ -156,8 +156,8 @@ A one-time, by-hand step, before `[github]` can be filled in:
 
 A hook is a command run with the checkout as its working directory and `BENCH_SHA`, `BENCH_TREE`,
 `BENCH_SET`, `BENCH_MACHINE` (the board's `machine` tag), `BENCH_PRIORITY` (the job's labgrid
-priority) and `BENCH_IMAGE_DIR` in its environment, output appended to that run's `bench.log`; its exit status is pass
-or fail. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
+priority) and `BENCH_IMAGE_DIR` in its environment, output appended to that run's `bench.log`;
+its exit status is pass or fail. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
 layer's test helpers may import only labgrid, pytest, pytest-reportlog, tenacity, the standard
 library and whatever the layer's own `pythonpath` adds. The checkout's own `pyproject.toml`
 `addopts` never reach that run. mitmproxy is not among them, yet the `proxy` fixture and `mitmdump`

@@ -26,7 +26,7 @@ def job_name(kind, board, sha):
 
 
 def start_job(board, sha, ref, kind, *, set_name, skip_build, source, pytest_args, pr, check_id):
-    """Start `bench run --board` as a detached process in a session of its own, and return.
+    """Start `python -m wisebench.cli run --board ...` detached, in a session of its own, and return.
 
     Args:
         board (str): The board's name.
