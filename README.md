@@ -258,8 +258,11 @@ labgrid is the queue (ADR 0005 rev 2). `labgrid-coordinator` and `labgrid-export
 user units with `Restart=always`, from `contrib/labgrid-coordinator.service` and
 `contrib/labgrid-exporter.service`; edit their `ExecStart` as `bench-run.service`'s, and put each
 board's address in the exporter's config. The bench finds the coordinator at `LG_COORDINATOR`,
-default `127.0.0.1:20408`, as labgrid's own client does. A restart of the coordinator drops every
-hold and reservation.
+default `127.0.0.1:20408`, as labgrid's own client does. The coordinator has no authentication, so
+its unit listens on loopback only and keeps its `places.yaml` in
+`~/.local/state/labgrid-coordinator`; another machine reaches it through an ssh forward,
+`ssh -L 20408:127.0.0.1:20408 <bench host>`. A restart of the coordinator drops every hold and
+reservation.
 
 Everything about a board is in labgrid and in its folder:
 
