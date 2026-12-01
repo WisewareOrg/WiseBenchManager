@@ -49,11 +49,11 @@ class Waiting(NamedTuple):
     """One row of the queue.
 
     Args:
-        key (str): `running`, `hand <id>` or `merge <pr>`.
-        by_hand (bool): It was queued by hand.
-        label (str): What it runs.
-        sha (str): Its commit; blank until it has one.
-        added (datetime | None): When it was queued by hand.
+        key (str): `running`, or a waiting job's reservation token.
+        by_hand (bool): It was started by hand.
+        label (str): What it runs; blank for a waiting job, whose reservation carries no ref.
+        sha (str): Its commit's sha7; blank for a reservation that names none.
+        added (datetime | None): When the job was reserved.
         stage (str): The running run's open stage.
     """
 
@@ -66,47 +66,23 @@ class Waiting(NamedTuple):
 
 
 def queue(seen, entries):
-    """The queue: the running run, the hand entries, then the merge-queue entries.
-
-    The running run takes its title from the merge entry with its PR, and the merge entry for the
-    commit it checked out is left out.
+    """The queue: the running run, then the jobs waiting in labgrid's line.
 
     Args:
         seen (Seen): The read: the running run, if any.
-        entries (list[dict]): `Queue.entries()`.
+        entries (list[dict]): `BenchIO.jobs()`.
 
     Returns:
         list[Waiting]: The rows.
     """
-    rows, run, running_sha = [], seen.running, None
+    rows, run = [], seen.running
     if run:
         opened = next((s.name for s in run.stages if s.state == "open"), "")
-        running_sha = sha(run)
-        merge = next((e for e in entries if e["kind"] == "run" and e["pr"] == run.pr), None)
-        label = what(run) + (f" {merge['title']}" if run.pr and merge else "")
-        rows.append(Waiting("running", run.kind == "test", label, running_sha, None, opened))
+        rows.append(Waiting("running", run.kind == "test", what(run), sha(run)[:7], None, opened))
     for entry in entries:
-        commit = entry["sha"] or ""
-        if entry["kind"] == "test":
-            added = datetime.fromisoformat(entry["added"])
-            rows.append(Waiting(f"hand {entry['id']}", True, entry["ref"], commit, added))
-        elif not commit or commit != running_sha:
-            title = f"PR #{entry['pr']} {entry['title']}"
-            rows.append(Waiting(f"merge {entry['pr']}", False, title, commit))
+        added = datetime.fromisoformat(entry["added"])
+        rows.append(Waiting(entry["token"], entry["kind"] == "test", "", entry["sha"], added))
     return rows
-
-
-def hand_entry(key):
-    """The id of the run queued by hand that a queue row's key names.
-
-    Args:
-        key (str | None): A `Waiting.key`, or None.
-
-    Returns:
-        int | None: Its id; None for the running run, a merge-queue entry, or no row.
-    """
-    kind, _, entry = (key or "").partition(" ")
-    return int(entry) if kind == "hand" else None
 
 
 def what(run):

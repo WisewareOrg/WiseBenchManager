@@ -12,7 +12,7 @@ import pexpect
 import pytest
 from status_helpers import (
     STAMP,
-    merge,
+    job,
     output,
     queued,
     reports,
@@ -31,8 +31,13 @@ def hostile(label):
 
 class TestTerminal:
     @pytest.fixture(autouse=True)
-    def _terminal(self, bench_clone, tmp_path):
+    def _terminal(self, bench_clone, tmp_path, coordinator):
         self.clone, self.began = bench_clone, tmp_path / "began"
+        coordinator.create_place("zero")
+        board = bench_clone.root / "boards" / "zero"
+        self.records = board / "records"
+        self.records.mkdir(parents=True)
+        (board / "env.yaml").write_text("targets: {}\n")
         with contextlib.ExitStack() as self.cleanup:
             yield
 
@@ -47,8 +52,7 @@ class TestTerminal:
         code = (
             "import sys, time\nfrom pathlib import Path\nfrom wisebench import bench_io, status\n"
             f"{prelude}\n"
-            f"sys.exit(status.watch(Path({str(self.clone.checkout)!r}), "
-            f"Path({str(self.clone.records)!r})))"
+            f"sys.exit(status.watch(Path({str(self.clone.root)!r})))"
         )
         env = {**os.environ, "TERM": "xterm-256color"}
         child = pexpect.spawn(
@@ -66,7 +70,7 @@ class TestTerminal:
 
     def record(self, name, text, target_suite=()):
         """Write a run's `bench.log` and its target suite's report."""
-        suite = self.clone.records / name / "target_suite"
+        suite = self.records / name / "target_suite"
         suite.mkdir(parents=True)
         (suite / "report.jsonl").write_text("".join(json.dumps(r) + "\n" for r in target_suite))
         (suite.parent / "bench.log").write_text(text)
@@ -91,7 +95,7 @@ class TestTerminal:
 
     def test_text_from_outside_never_drives_the_terminal(self):
         self.record(STAMP, run_log("build", "error", build=output(hostile("log"))))
-        (self.clone.records / "DISABLED").write_text(f"2026-11-10T03:15:00\n{hostile('reason')}\n")
+        (self.records / "DISABLED").write_text(f"2026-11-10T03:15:00\n{hostile('reason')}\n")
         self.record(
             f"2025{hostile('record')}",
             run_log(
@@ -104,9 +108,9 @@ class TestTerminal:
             ),
             reports("a", "failed"),
         )
-        entries = [merge(title=hostile("title"))]
+        jobs = [job(sha=hostile("title"))]
 
-        child = self.watch(f"bench_io.Queue.entries = lambda self: {entries!r}")
+        child = self.watch(f"bench_io.BenchIO.jobs = lambda self: {jobs!r}")
         for keys, labels in (
             ("", ("reason", "log")),
             ("2", ("title",)),
@@ -129,7 +133,7 @@ class TestTerminal:
             "def entries(self):\n"
             f"    Path({str(self.began)!r}).touch()\n"
             "    time.sleep(8)\n"
-            "bench_io.Queue.entries = entries"
+            "bench_io.BenchIO.jobs = entries"
         )
         child.send("2")
         self.wait_for(self.began)

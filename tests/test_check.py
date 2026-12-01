@@ -1,4 +1,4 @@
-"""`Check.post`: one completed check run through PyGithub's app authentication."""
+"""`Check`: a check run per board type, started then completed, through PyGithub's app auth."""
 
 import json
 from pathlib import Path
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import create_autospec
 
 import pytest
-from github import Auth, Github, GithubIntegration, Repository
+from github import Auth, CheckRun, Commit, Github, GithubIntegration, Repository
 from github.Installation import Installation
 from github.Requester import Requester
 
@@ -29,6 +29,9 @@ def integration(monkeypatch):
         and `repository` it leads to.
     """
     repository = create_autospec(Repository.Repository, instance=True)
+    repository.create_check_run.return_value = create_autospec(CheckRun.CheckRun, instance=True)
+    repository.get_check_run.return_value = create_autospec(CheckRun.CheckRun, instance=True)
+    repository.get_commit.return_value = create_autospec(Commit.Commit, instance=True)
     github = create_autospec(Github, instance=True)
     github.get_repo.return_value = repository
     installation = create_autospec(Installation, instance=True)
@@ -48,12 +51,12 @@ def private_key_path(tmp_path):
 
 def test_init_raises_oserror_when_the_private_key_path_is_missing(tmp_path):
     with pytest.raises(OSError):
-        check.Check("acme/layer", 1, tmp_path / "missing.pem", "bench")
+        check.Check("acme/layer", 1, tmp_path / "missing.pem", "bench", "m")
 
 
 def test_init_expands_a_leading_tilde_in_the_private_key_path(tmp_path):
     (tmp_path / "app.pem").write_text("not-a-real-key")
-    check.Check("acme/layer", 1, "~/app.pem", "bench")
+    check.Check("acme/layer", 1, "~/app.pem", "bench", "m")
 
 
 @pytest.mark.parametrize(
@@ -69,7 +72,7 @@ def test_init_raises_valueerror_naming_a_none_argument(
     repo, app_id, private_key, check_name, missing
 ):
     with pytest.raises(ValueError, match=f"\\[github\\] {missing} is required"):
-        check.Check(repo, app_id, private_key, check_name)
+        check.Check(repo, app_id, private_key, check_name, "m")
 
 
 @pytest.mark.parametrize(
@@ -81,44 +84,93 @@ def test_init_raises_valueerror_naming_a_none_argument(
 )
 def test_init_raises_valueerror_when_repo_is_not_owner_slash_name(private_key_path, repo, match):
     with pytest.raises(ValueError, match=match):
-        check.Check(repo, 1, private_key_path, "bench")
+        check.Check(repo, 1, private_key_path, "bench", "m")
 
 
-def test_post_creates_one_completed_check_run(integration, private_key_path):
-    one = check.Check("acme/layer", 1, private_key_path, "a-different-check-name")
-    one.post("deadbeef", "success", "PASS", "records/run")
+def test_start_creates_the_types_check_run_in_progress_and_returns_its_id(
+    integration, private_key_path
+):
+    integration.repository.create_check_run.return_value.id = 42
+    one = check.Check("acme/layer", 1, private_key_path, "a-different-check-name", "zero-w")
 
+    check_id = one.start("deadbeef")
+
+    assert check_id == 42, f"start returns the check run's id, not {check_id}"
     integration.cls.assert_called_once()
     assert integration.cls.call_args.kwargs["auth"].app_id == "1"
     integration.cls.return_value.get_repo_installation.assert_called_once_with("acme", "layer")
     integration.github.get_repo.assert_called_once_with("acme/layer")
     integration.repository.create_check_run.assert_called_once_with(
-        name="a-different-check-name",
-        head_sha="deadbeef",
-        status="completed",
-        conclusion="success",
-        output={"title": "PASS", "summary": "records/run"},
+        name="a-different-check-name (zero-w)", head_sha="deadbeef", status="in_progress"
     )
 
 
-@pytest.mark.parametrize("conclusion", ["pending", "neutral", "skipped"])
-def test_post_raises_valueerror_on_an_invalid_conclusion(integration, private_key_path, conclusion):
-    one = check.Check("acme/layer", 1, private_key_path, "bench")
+def test_complete_completes_the_check_run_it_names(integration, private_key_path):
+    one = check.Check("acme/layer", 1, private_key_path, "bench", "zero-w")
+
+    one.complete(42, "success", "PASS", "boards/zero/records/run")
+
+    integration.repository.get_check_run.assert_called_once_with(42)
+    integration.repository.get_check_run.return_value.edit.assert_called_once_with(
+        status="completed",
+        conclusion="success",
+        output={"title": "PASS", "summary": "boards/zero/records/run"},
+    )
+
+
+@pytest.mark.parametrize("conclusion", ["pending", "neutral", "skipped", "cancelled"])
+def test_complete_raises_valueerror_on_an_invalid_conclusion(
+    integration, private_key_path, conclusion
+):
+    one = check.Check("acme/layer", 1, private_key_path, "bench", "zero-w")
     with pytest.raises(ValueError, match="success' or 'failure'"):
-        one.post("deadbeef", conclusion, "title", "summary")
+        one.complete(42, conclusion, "title", "summary")
 
 
-@pytest.mark.parametrize("conclusion", ["pending", "neutral", "skipped"])
-def test_post_never_calls_github_integration_on_an_invalid_conclusion(
+@pytest.mark.parametrize("conclusion", ["pending", "neutral", "skipped", "cancelled"])
+def test_complete_never_calls_github_integration_on_an_invalid_conclusion(
     monkeypatch, private_key_path, conclusion
 ):
     def boom(*args, **kwargs):
         raise AssertionError("GithubIntegration must not be constructed")
 
     monkeypatch.setattr(check, "GithubIntegration", boom)
-    one = check.Check("acme/layer", 1, private_key_path, "bench")
+    one = check.Check("acme/layer", 1, private_key_path, "bench", "zero-w")
     with pytest.raises(ValueError):
-        one.post("deadbeef", conclusion, "title", "summary")
+        one.complete(42, conclusion, "title", "summary")
+
+
+class CheckRuns(list):
+    """Check runs as PyGithub pages them: iterable, with a `totalCount`."""
+
+    @property
+    def totalCount(self):  # noqa: N802 - PyGithub's spelling
+        return len(self)
+
+
+@pytest.mark.parametrize(
+    ("names", "posted"),
+    [
+        ([], False),
+        (["bench (pi3)"], False),
+        (["bench (zero-w)"], True),
+        (["bench (pi3)", "bench (zero-w)"], True),
+    ],
+    ids=["none", "another type's", "this type's", "both"],
+)
+def test_posted_is_whether_the_types_check_run_is_on_the_commit(
+    integration, private_key_path, names, posted
+):
+    commit = integration.repository.get_commit.return_value
+    commit.get_check_runs.side_effect = lambda check_name=None, **kwargs: CheckRuns(
+        SimpleNamespace(name=name) for name in names if check_name in (None, name)
+    )
+    one = check.Check("acme/layer", 1, private_key_path, "bench", "zero-w")
+
+    found = one.posted("deadbeef")
+
+    assert found is posted, f"posted is {found} with check runs {names} on the commit"
+    integration.repository.get_commit.assert_called_once_with("deadbeef")
 
 
 def _serve(monkeypatch, response):
@@ -156,7 +208,7 @@ def test_merge_queue_parses_a_recorded_response_into_entries_in_githubs_order(
 ):
     sent = _serve(monkeypatch, json.loads((FIXTURES / "merge_queue_response.json").read_text()))
 
-    entries = check.Check("acme/layer", 1, private_key_path, "bench").merge_queue()
+    entries = check.Check("acme/layer", 1, private_key_path, "bench", "m").merge_queue()
 
     assert entries == [
         {
@@ -184,7 +236,7 @@ def test_merge_queue_parses_a_recorded_response_into_entries_in_githubs_order(
 def test_merge_queue_of_an_empty_queue_is_empty(monkeypatch, private_key_path):
     nodes = {"entries": {"nodes": []}}
     _serve(monkeypatch, {"data": {"repository": {"mergeQueue": nodes}}})
-    assert check.Check("acme/layer", 1, private_key_path, "bench").merge_queue() == []
+    assert check.Check("acme/layer", 1, private_key_path, "bench", "m").merge_queue() == []
 
 
 def test_merge_queue_of_a_repository_without_a_merge_queue_raises_naming_the_repository(
@@ -192,4 +244,4 @@ def test_merge_queue_of_a_repository_without_a_merge_queue_raises_naming_the_rep
 ):
     _serve(monkeypatch, {"data": {"repository": {"mergeQueue": None}}})
     with pytest.raises(ValueError, match="acme/layer has no merge queue on main"):
-        check.Check("acme/layer", 1, private_key_path, "bench").merge_queue()
+        check.Check("acme/layer", 1, private_key_path, "bench", "m").merge_queue()

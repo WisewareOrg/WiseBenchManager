@@ -1,0 +1,9 @@
+[Unit]
+Description=labgrid coordinator: the places, reservations and holders the bench's jobs wait in
+
+[Service]
+ExecStart=/path/to/the/venv/bin/labgrid-coordinator
+Restart=always
+
+[Install]
+WantedBy=default.target

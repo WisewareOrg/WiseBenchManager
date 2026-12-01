@@ -1,477 +1,718 @@
-"""`BenchRun.run`: `DISABLED`, the merge-queue entry taken, and the posted verdict."""
+"""One job, started by `bench test --board`, against a real labgrid coordinator and a toy layer.
 
-import inspect
-import subprocess
-from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import ANY, create_autospec
+A job waits in labgrid's line for the builder unless its image is kept, builds in `builder/`,
+then waits for its board and tests in the board's checkout. These tests read labgrid's own
+reservations and holders; labgrid's scheduling is labgrid's to test, not ours.
+"""
+
+import contextlib
+import os
+import re
+import signal
+import threading
+import time
+from datetime import datetime
 
 import pytest
-from helpers import (
-    git,
-    head_sha,
-    marker_lines,
-    repo_with_one_commit,
-    stop_argv,
-    stub_fetch,
-    stub_merge_queue,
-    write_bench_toml,
-    write_lg_env,
-    write_suite,
-)
+from bench_host import MACHINE, BenchHost, GitHub, ToyLayer, eventually, until
+from helpers import add_settings, git, head_sha, run_unit_settings, settings_file
 
-from wisebench import bench_run, bench_test
-from wisebench.check import Check
-from wisebench.config import Config
-from wisebench.queue import Queue
+from wisebench import bench_run
+
+BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
+BOARD_STEPS = ["precondition", "target_suite"]
+ENDINGS = [
+    ({}, "target_suite", False),
+    ({"build": "fail"}, "build", False),
+    ({"target_suite": "fail"}, "target_suite", False),
+    ({"host_suite": "fault"}, "host_suite", True),
+    ({"target_suite": "fault"}, "target_suite", True),
+    ({"target_suite": "overrun"}, "target_suite", True),
+]
+ENDING_IDS = [
+    "passed",
+    "build failed",
+    "target suite failed",
+    "fault building",
+    "fault testing",
+    "overran",
+]
+REACHED = [(outcome, last_step) for outcome, last_step, _ in ENDINGS]
 
 
-def _config(run_unit="bench-run"):
-    return Config(
-        hooks={"precondition": "true", "build": "true", "bundle": "true"},
-        host_suite="host_suite",
-        target_suite="target_suite",
-        github_repo="acme/layer",
-        github_app_id=1,
-        github_private_key="/outside/the/tree/app.pem",
-        github_check="bench",
-        run_unit=run_unit,
+class TestAJob:
+    @pytest.fixture(autouse=True)
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch):
+        self.coordinator = coordinator
+        coordinator.create_place("build")
+        coordinator.create_place("prod", machine=MACHINE)
+        self.tmp, self.bench_env, self.monkeypatch = tmp_path, bench_clone.bench_env, monkeypatch
+        self.layer = ToyLayer(tmp_path / "layer")
+        self.sha = self.layer.sha
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.bench.add_builder(self.layer)
+        self.bench.add_board("prod", self.layer)
+        self.builder = str(bench_clone.root / "builder")
+        self.checkout = str(self.bench.board("prod") / "checkout")
+        add_settings(run_unit_settings())
+        with contextlib.ExitStack() as cleanup:
+            cleanup.callback(self.bench.kill_jobs)
+            yield
+
+    def start(self, *options, ref=None):
+        """Run `bench test --board prod <options> <ref>`; `ref` defaults to the layer's commit."""
+        return self.bench.run("test", "--board", "prod", *options, ref or self.sha)
+
+    def launch(self, sha):
+        """Start a hand job on `prod` at `sha`, as `bench test` does once it has the commit."""
+        return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "test")
+
+    def launch_ci(self, sha):
+        """Start a CI job on `prod` at `sha`, as the tick does, completing check 7."""
+        return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "run", check_id=7)
+
+    def github_answers_after_a_pause(self, fails):
+        """Fake GitHub in the jobs: each `complete` waits 2 s, long enough for a waiter to take a
+        board released early, then raises `fails`."""
+        add_settings(
+            '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
+            'check = "bench"\n'
+        )
+        GitHub(self.monkeypatch).serve_jobs(self.tmp, pause=2, fails=fails)
+
+    def disabled_reason(self):
+        """The reason line of the board's `DISABLED`."""
+        return self.bench.disabled("prod").read_text().splitlines()[1]
+
+    def keep_image(self):
+        """Make the kept image folder of the layer's commit for the board's machine."""
+        self.bench.image(self.sha).mkdir(parents=True)
+
+    def reservation_for(self, place):
+        """Wait for a reservation whose filter names `place`; it, or None."""
+        found = self.coordinator.reservations_once(
+            lambda found: any(each.filters.get("name") == place for each in found)
+        )
+        return next((each for each in found if each.filters.get("name") == place), None)
+
+    def reservation_for_now(self, place):
+        """The reservation whose filter names `place` at this moment, or None."""
+        found = self.coordinator.reservations()
+        return next((each for each in found if each.filters.get("name") == place), None)
+
+    def record_of(self, sha):
+        """The text of the one record whose started line names `sha` as its ref."""
+        texts = [each.read_text() for each in self.bench.records("prod")]
+        (text,) = [each for each in texts if f"ref={sha}" in each]
+        return text
+
+    def steps(self, name):
+        """The toy layer's logged steps called `name`."""
+        return [each for each in self.layer.steps() if each.step == name]
+
+    def test_bench_test_returns_while_its_job_waits_for_the_builder_at_hand_priority(self):
+        self.coordinator.hold("build")
+
+        started = self.start()
+        assert started.returncode == 0, f"bench test exits 0 having started the job: {started}"
+        waiting = self.reservation_for("build")
+
+        assert waiting is not None, "the job reserves the place `build`"
+        assert waiting.prio == -1, f"a hand job waits at priority -1, not {waiting.prio}"
+        assert waiting.user == f"hand-prod-{self.sha[:7]}", (
+            f"the job's labgrid name says what it is, not {waiting.user!r}"
+        )
+        assert started.stdout == f"started hand-prod-{self.sha[:7]} {self.sha}\n", (
+            f"bench test names the job it started and its commit: {started.stdout!r}"
+        )
+
+    def test_a_job_whose_image_is_kept_waits_for_its_board_at_hand_priority(self):
+        self.keep_image()
+        self.coordinator.hold("prod")
+
+        started = self.start()
+        assert started.returncode == 0, f"bench test exits 0 having started the job: {started}"
+        waiting = self.reservation_for("prod")
+
+        assert waiting is not None, "the job reserves its board's place `prod`"
+        assert waiting.prio == -1, f"a hand job waits at priority -1, not {waiting.prio}"
+        assert waiting.user == f"hand-prod-{self.sha[:7]}", (
+            f"the job's labgrid name says what it is, not {waiting.user!r}"
+        )
+
+    def test_a_job_releases_the_builder_before_it_waits_for_its_board(self):
+        self.coordinator.hold("prod")
+
+        self.start()
+        waiting = self.reservation_for("prod")
+
+        assert waiting is not None, "the job reaches its board's line"
+        assert self.coordinator.holder("build") is None, "the builder is free while it waits"
+        assert self.reservation_for_now("build") is None, "the job no longer waits for the builder"
+
+    @pytest.mark.parametrize(
+        ("needs_no_build", "options"),
+        [("its image is kept", ()), ("--skip-build", ("--skip-build",))],
     )
+    def test_a_job_that_needs_no_build_never_waits_for_the_builder(self, needs_no_build, options):
+        if not options:
+            self.keep_image()
+        self.coordinator.hold("build")
 
+        self.start(*options)
+        alive = self.bench.jobs_after_waiting()
 
-def _make_run(tmp_path, *, run_unit="bench-run"):
-    return bench_run.BenchRun(tmp_path, _config(run_unit=run_unit), tmp_path / "records")
+        assert alive == [], f"the job ends though the builder is held ({needs_no_build}): {alive}"
+        assert [each.step for each in self.layer.steps()] == BOARD_STEPS, (
+            f"only the board's steps run ({needs_no_build}): {self.layer.steps()}"
+        )
 
+    def test_each_step_runs_in_its_own_tree_in_order(self):
+        self.start()
+        self.bench.jobs_after_waiting()
 
-def _make_clone_run(bench_clone):
-    """A `BenchRun` in the clone's geometry: the records directory is beside the checkout."""
-    return bench_run.BenchRun(bench_clone.checkout, _config(), bench_clone.records)
+        ran = [(each.step, each.cwd) for each in self.layer.steps()]
+        assert ran == [(step, self.builder) for step in BUILDER_STEPS] + [
+            (step, self.checkout) for step in BOARD_STEPS
+        ], f"the builder's steps run in builder/, then the board's in its checkout: {ran}"
 
+    def test_every_step_runs_at_the_jobs_commit(self):
+        later = self.layer.commit("later")
+        for tree in (self.builder, self.checkout):
+            git(tree, "fetch", "-q", "origin")
+            git(tree, "checkout", "-q", later)
 
-@pytest.fixture
-def made(monkeypatch):
-    """Point BenchRun at autospecced `Queue` and `Check` classes.
+        self.start()
+        self.bench.jobs_after_waiting()
 
-    The mocks take the real constructor and method signatures, so a test fails when either
-    changes. A test sets `made.queue.return_value.take.return_value` (or `side_effect`) and
-    `made.check.return_value.post.side_effect`, and reads the recorded calls.
+        heads = {each.head for each in self.layer.steps()}
+        assert heads == {self.sha}, f"every step runs at {self.sha}, not the trees' {later}"
 
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores the real classes at teardown.
+    def test_the_bundle_is_kept_in_the_image_folder_of_the_commit_and_machine(self):
+        self.start()
+        self.bench.jobs_after_waiting()
 
-    Returns:
-        types.SimpleNamespace: `queue` and `check`, the mocked classes.
-    """
-    queue_class = create_autospec(Queue)
-    queue_class.return_value.take.return_value = None
-    check_class = create_autospec(Check)
-    monkeypatch.setattr(bench_run, "Queue", queue_class)
-    monkeypatch.setattr(bench_run, "Check", check_class)
-    return SimpleNamespace(queue=queue_class, check=check_class)
+        bundle = self.bench.image(self.sha) / "candidate.raucb"
+        assert bundle.exists(), f"what the bundle hook wrote to BENCH_IMAGE_DIR is kept: {bundle}"
 
+    def test_the_build_and_bundle_hooks_run_holding_the_builder_at_hand_priority(self):
+        self.start()
+        self.bench.jobs_after_waiting()
+        hooks = self.steps("build") + self.steps("bundle")
+        assert len(hooks) == 2, f"the build and bundle hooks ran once each: {hooks}"
 
-def _posts(made):
-    """The arguments of each `Check.post` call."""
-    return [call.args for call in made.check.return_value.post.call_args_list]
+        for hook in hooks:
+            assert hook.env.get("BENCH_HOLDS_BUILD") == "1", (
+                f"{hook.step} is told the bench holds `build`, so the layer reserves nothing: "
+                f"{hook.env}"
+            )
+            assert float(hook.env.get("BENCH_PRIORITY", "nan")) == -1, (
+                f"{hook.step} gets the hand job's priority -1: {hook.env}"
+            )
+            assert hook.env.get("BENCH_MACHINE") == MACHINE, (
+                f"{hook.step} gets the board's machine {MACHINE}: {hook.env}"
+            )
 
+    def test_the_target_suite_gets_the_boards_env_image_machine_and_priority(self):
+        self.start()
+        self.bench.jobs_after_waiting()
 
-RUN_DIR = Path("records/20261110T030715Z")
-_QUEUE_HEAD = {"kind": "run", "pr": 14, "title": "Add slot check", "sha": "cafef00d"}
-_HAND_ENTRY = {
-    "kind": "test",
-    "id": 3,
-    "added": "2026-11-12 09:00:00",
-    "ref": "feature/x",
-    "sha": "0123abcd",
-    "set": "s1",
-    "skip_build": True,
-    "args": ["-k", "x"],
-}
+        (suite,) = self.steps("target_suite")
+        lg_env = suite.args[suite.args.index("--lg-env") + 1]
+        assert lg_env == str(self.bench.board("prod") / "env.yaml"), (
+            f"the target suite takes the board's env from boards/prod/env.yaml, not {lg_env}"
+        )
+        assert suite.env.get("BENCH_IMAGE_DIR") == str(self.bench.image(self.sha)), (
+            f"the target suite installs from images/<commit>/<machine>/: {suite.env}"
+        )
+        assert suite.env.get("BENCH_MACHINE") == MACHINE, (
+            f"the target suite gets the board's machine {MACHINE}: {suite.env}"
+        )
+        assert float(suite.env.get("BENCH_PRIORITY", "nan")) == -1, (
+            f"the target suite's own builds wait at the job's priority -1: {suite.env}"
+        )
+        assert suite.env.get("BENCH_HOLDS_BUILD") != "1", (
+            f"the target suite's own builds wait in the builder's line: {suite.env}"
+        )
 
+    def test_set_and_pytest_arguments_reach_the_target_suite(self):
+        self.bench.run("test", "--board", "prod", "--set", "replay", self.sha, "--", "-x")
+        self.bench.jobs_after_waiting()
 
-def _run_of(bench_test_class):
-    """The mocked `BenchTest.run` of the one instance BenchRun built."""
-    return bench_test_class.return_value.run
+        (suite,) = self.steps("target_suite")
+        assert suite.env.get("BENCH_SET") == "replay", f"--set reaches the suite: {suite.env}"
+        assert suite.args[-1] == "-x", f"arguments after -- reach the suite last: {suite.args}"
 
+    def test_a_commit_only_in_the_directory_dash_c_names_is_built_and_tested(self):
+        work = self.tmp / "work"
+        self.layer.clone_to(work)
+        (work / "change.txt").write_text("unpushed\n")
+        git(work, "add", "change.txt")
+        git(work, "-c", "user.email=a@b.invalid", "-c", "user.name=a", "commit", "-q", "-m", "x")
+        unpushed = head_sha(work)
 
-def _post_of(bench_test_class):
-    """The `post` callable BenchRun handed to `BenchTest.run`."""
-    return _run_of(bench_test_class).call_args.kwargs["post"]
+        self.start("-C", str(work), ref=unpushed)
+        self.bench.jobs_after_waiting()
 
+        heads = {each.head for each in self.layer.steps()}
+        assert heads == {unpushed}, f"every step runs at the commit only {work} holds: {heads}"
+        assert len(self.steps("target_suite")) == 1, "the job reaches its target suite"
 
-def _run_posting(outcome):
-    """A `BenchTest.run` side effect that calls `post(outcome)`, as the real one does."""
+    def test_the_jobs_record_is_kept_in_its_boards_records_under_its_name(self):
+        self.start()
+        self.bench.jobs_after_waiting()
 
-    def run(lg_env, pytest_args, post=None):
-        post(outcome, RUN_DIR)
+        (record,) = self.bench.records("prod")
+        text = record.read_text()
+        started = next(line for line in text.splitlines() if "run started" in line)
+        assert started.endswith(f" name=hand-prod-{self.sha[:7]}"), (
+            f"the run started line ends with the job's labgrid name: {started!r}"
+        )
+        assert text.rstrip().endswith("run passed"), (
+            f"the job's record in boards/prod/records/ ends with its result: {record}"
+        )
 
-    return run
+    @pytest.mark.parametrize(("outcome", "last_step"), REACHED, ids=ENDING_IDS)
+    def test_a_job_ends_holding_nothing_and_reserving_nothing(self, outcome, last_step):
+        self.layer.make(**outcome)
 
+        self.start()
+        alive = self.bench.jobs_after_waiting()
+        assert self.steps(last_step), f"the job reached {last_step}"
 
-def _assert_bench_failure_path(tmp_path, systemctl, run_unit, reason_substring):
-    """Common assertions for the bench-failure path: `DISABLED` written (two lines, the second
-    the reason's first line), the configured unit's timer stopped, once."""
-    disabled = (tmp_path / "records" / "DISABLED").read_text().splitlines()
-    assert len(disabled) == 2
-    assert reason_substring in disabled[1]
-    assert "\n" not in disabled[1]
-    assert systemctl.calls == [stop_argv(run_unit)]
+        assert alive == [], f"the job ends: {alive}"
+        assert self.coordinator.reservations() == [], "the job cancels its reservations"
+        assert self.coordinator.holder("build") is None, "the job releases the builder"
+        assert self.coordinator.holder("prod") is None, "the job releases its board"
 
+    @pytest.mark.parametrize(("outcome", "last_step", "fault"), ENDINGS, ids=ENDING_IDS)
+    def test_only_a_bench_fault_writes_the_boards_disabled(self, outcome, last_step, fault):
+        self.layer.make(**outcome)
 
-def test_init_raises_valueerror_when_run_unit_is_missing(tmp_path):
-    """BenchRun.__init__ raises ValueError when bench.toml has no [run] unit."""
-    with pytest.raises(ValueError, match=r"\[run\] unit"):
-        bench_run.BenchRun(tmp_path, _config(run_unit=None), tmp_path / "records")
+        self.start()
+        self.bench.jobs_after_waiting()
+        assert self.steps(last_step), f"the job reached {last_step}"
 
+        written = self.bench.disabled("prod").exists()
+        assert written == fault, f"boards/prod/records/DISABLED written: {written}"
+        assert (self.bench.board("prod") / "env.yaml").exists(), "no ending touches the gate"
 
-def test_run_exits_quietly_when_no_job_is_queued(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path, capsys
-):
-    """run exits quietly when the queue has no job, and creates no run directory."""
-    made.queue.return_value.take.return_value = None
-    run = _make_run(tmp_path)
-    run.run("env.yaml")
-    assert "no job" in capsys.readouterr().out
-    bench_test_class.assert_not_called()
-    assert not (tmp_path / "records").exists()
+    @pytest.mark.parametrize(("outcome", "last_step", "fault"), ENDINGS, ids=ENDING_IDS)
+    def test_only_a_bench_fault_stops_the_ci_timer(self, outcome, last_step, fault):
+        self.layer.make(**outcome)
 
+        self.start()
+        self.bench.jobs_after_waiting()
+        assert self.steps(last_step), f"the job reached {last_step}"
 
-def test_run_refuses_while_disabled_exists(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path, capsys
-):
-    """run refuses while DISABLED exists."""
-    (tmp_path / "records").mkdir()
-    (tmp_path / "records" / "DISABLED").write_text("2026-10-12T00:00:00+00:00\nbench failure\n")
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    run = _make_run(tmp_path)
-    run.run("env.yaml")
-    assert "disabled" in capsys.readouterr().out
-    bench_test_class.assert_not_called()
+        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
+        assert stops == (1 if fault else 0), f"bench-run.timer stopped {stops} times"
 
+    @pytest.mark.parametrize(("place", "never_ran"), [("build", "build"), ("prod", "target_suite")])
+    def test_cancelling_a_waiting_jobs_reservation_ends_the_job(self, place, never_ran):
+        if place == "prod":
+            self.keep_image()
+        self.coordinator.hold(place)
+        self.start()
+        waiting = self.reservation_for(place)
+        assert waiting is not None, f"the job waits for {place}"
 
-def test_run_tests_the_merge_entrys_sha_then_posts_success(
-    made, bench_test_class, systemctl, monkeypatch, bench_clone
-):
-    """run tests the merge entry's sha, then posts success naming the run's record folder.
+        self.coordinator.cancel(waiting.token)
+        alive = self.bench.jobs_after_waiting()
+        self.coordinator.release(place)
 
-    The summary is the records directory's name and the run's stamp, not an absolute path.
-    """
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    run = _make_clone_run(bench_clone)
-    run.run("env.yaml")
+        assert alive == [], f"the waiting job sees its reservation cancelled and exits: {alive}"
+        assert self.steps(never_ran) == [], f"the cancelled job never ran {never_ran}"
 
-    assert systemctl.calls == []
-    bench_test_class.assert_called_once_with(
-        bench_clone.checkout, "cafef00d", None, kind="run", pr=14, result_dir=bench_clone.records
+    @pytest.mark.parametrize("closed", ["env.yaml is out", "the board is DISABLED"])
+    def test_bench_test_refuses_a_closed_board_and_starts_nothing(self, closed):
+        if closed == "env.yaml is out":
+            (self.bench.board("prod") / "env.yaml").unlink()
+        else:
+            self.bench.disabled("prod").parent.mkdir(parents=True, exist_ok=True)
+            self.bench.disabled("prod").write_text("a fault\n")
+        self.coordinator.hold("build")
+        self.coordinator.hold("prod")
+
+        refused = self.start()
+
+        assert refused.returncode == 2, f"bench test refuses with exit 2 ({closed}): {refused}"
+        assert refused.stderr.startswith("BENCH ERROR: "), f"the bench refuses: {refused.stderr}"
+        assert self.bench.jobs() == [], f"no job is started ({closed})"
+        assert self.coordinator.reservations() == [], f"nothing waits in labgrid ({closed})"
+
+    def test_bench_test_refuses_a_ref_that_is_not_a_commit_and_starts_nothing(self):
+        self.coordinator.hold("build")
+
+        refused = self.start(ref="no-such-ref")
+
+        assert refused.returncode == 2, f"bench test refuses with exit 2: {refused}"
+        assert refused.stderr.strip() == "BENCH ERROR: no-such-ref does not resolve to a commit", (
+            f"the refusal names the ref: {refused.stderr}"
+        )
+        assert self.bench.jobs() == [], "no job is started"
+
+    @pytest.mark.parametrize(
+        ("fault", "reason"),
+        [
+            ("in its target suite", "target_suite pytest exited 3"),
+            ("posting its verdict", "GitHub is down"),
+        ],
     )
-    _run_of(bench_test_class).assert_called_once_with("env.yaml", [], post=ANY)
-    assert _posts(made) == []
-    _post_of(bench_test_class)(None, RUN_DIR)
-    assert _posts(made) == [("cafef00d", "success", "PASS", "records/20261110T030715Z")]
+    def test_a_job_waiting_on_a_board_that_faults_does_not_run(self, fault, reason):
+        second = self.layer.commit("second")
+        for tree in (self.builder, self.checkout):
+            git(tree, "fetch", "-q", "origin")
+        for sha in (self.sha, second):
+            self.bench.image(sha).mkdir(parents=True)
+        self.coordinator.hold("prod")
+        if fault == "in its target suite":
+            self.layer.make(target_suite="fault")
+            start = self.launch
+        else:
+            self.github_answers_after_a_pause("GitHub is down")
+            start = self.launch_ci
+        start(self.sha)
+        assert self.reservation_for("prod") is not None, "the first job waits for prod"
+        start(second)
+        both = self.coordinator.reservations_once(lambda found: len(found) == 2)
+        assert len(both) == 2, f"both jobs wait for prod: {both}"
 
+        self.coordinator.release("prod")
+        alive = self.bench.jobs_after_waiting()
 
-def test_run_posts_failure_on_a_candidate_failure_and_does_not_raise(
-    made, bench_test_class, systemctl, monkeypatch, bench_clone
-):
-    """run posts failure on a candidate failure, without raising or disabling the timer."""
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    _run_of(bench_test_class).side_effect = bench_test.CandidateFailure(
-        "target_suite failed\nextra detail"
+        assert alive == [], f"both jobs end: {alive}"
+        ran = [each.step for each in self.layer.steps() if each.head == second]
+        assert ran == [], f"the second job runs nothing on the faulted board: {ran}"
+        record = self.record_of(second)
+        assert "stage checkout" not in record, "the second job never checks out on the board"
+        assert not re.search(r" run (passed|failed|error)$", record, re.M), (
+            f"the second job's record has no result line: {record}"
+        )
+        assert self.disabled_reason() == reason, f"DISABLED gives the first job's fault {reason!r}"
+        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
+        assert stops == 1, f"bench-run.timer is stopped once, by the first job: {stops}"
+        assert self.coordinator.holder("prod") is None, "prod is released"
+        assert self.coordinator.reservations() == [], "no reservation is left"
+
+    @pytest.mark.parametrize(
+        ("options", "candidate", "skip_build"),
+        [((), "the commit", None), (("--skip-build",), None, "true")],
+        ids=["its image is kept", "--skip-build"],
     )
-    run = _make_clone_run(bench_clone)
-    run.run("env.yaml")
-    _post_of(bench_test_class)(
-        bench_test.CandidateFailure("target_suite failed\nextra detail"), RUN_DIR
+    def test_only_skip_build_runs_the_target_suite_without_a_candidate(
+        self, options, candidate, skip_build
+    ):
+        if not options:
+            self.keep_image()
+
+        self.start(*options)
+        self.bench.jobs_after_waiting()
+
+        (suite,) = self.steps("target_suite")
+        args = suite.args
+        given = args[args.index("--bench-candidate") + 1] if "--bench-candidate" in args else None
+        expected = self.sha if candidate else None
+        assert given == expected, f"the target suite's --bench-candidate is {given}: {args}"
+        assert suite.env.get("BENCH_SKIP_BUILD") == skip_build, (
+            f"BENCH_SKIP_BUILD is {skip_build}: {suite.env}"
+        )
+
+    @pytest.mark.parametrize(
+        "outcome",
+        [
+            {"build": "fail"},
+            {"host_suite": "fail"},
+            {"host_suite": "fault"},
+            {"host_suite": "killed"},
+        ],
+        ids=["build failed", "host suite failed", "fault in the host suite", "killed building"],
     )
+    def test_a_build_that_does_not_pass_keeps_no_image(self, outcome):
+        self.layer.make(**outcome)
+        (last_step,) = outcome
 
-    assert systemctl.calls == []
-    assert _posts(made) == [
-        ("cafef00d", "failure", "target_suite failed", "records/20261110T030715Z")
-    ]
+        self.start()
+        self.bench.jobs_after_waiting()
+        assert self.steps(last_step), f"the job reached {last_step}"
 
+        image = self.bench.image(self.sha)
+        assert not image.exists(), f"no image is kept for a build that did not pass: {image}"
 
-def test_run_on_a_bench_failure_writes_disabled_stops_the_timer_and_reraises(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """run on a BenchFailure writes DISABLED, stops the timer, and reraises."""
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    _run_of(bench_test_class).side_effect = bench_test.BenchFailure("precondition exited 9")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    def test_a_commit_the_trees_lack_is_fetched_from_origin_into_each(self):
+        later = self.layer.commit("later")
 
-    with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
-        run.run("env.yaml")
+        self.launch(later)
+        self.bench.jobs_after_waiting()
 
-    assert _posts(made) == [], "nothing is posted"
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "precondition exited 9")
+        ran = [(each.step, each.head) for each in self.layer.steps()]
+        assert ran == [(step, later) for step in BUILDER_STEPS + BOARD_STEPS], (
+            f"each tree fetched {later} from origin and ran every step at it: {ran}"
+        )
 
+    def test_a_commit_origin_cannot_serve_ends_as_a_bench_fault(self):
+        for tree in (self.builder, self.checkout):
+            git(tree, "remote", "set-url", "origin", str(self.tmp / "gone.git"))
 
-def test_run_on_a_failed_merge_queue_read_writes_disabled_and_stops_the_timer(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """run on a failed merge-queue read writes DISABLED and stops the timer."""
-    made.queue.return_value.take.side_effect = RuntimeError("graphql down")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+        self.launch("0" * 40)
+        self.bench.jobs_after_waiting()
 
-    with pytest.raises(RuntimeError, match="graphql down"):
-        run.run("env.yaml")
+        assert self.disabled_reason().startswith("git fetch: "), (
+            f"DISABLED gives the fetch's failure: {self.disabled_reason()!r}"
+        )
+        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
+        assert stops == 1, f"bench-run.timer is stopped once: {stops}"
+        assert self.coordinator.holder("build") is None, "the builder is released"
 
-    assert _posts(made) == [], "nothing is posted"
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "graphql down")
-    bench_test_class.assert_not_called()
+    def test_disabled_holds_the_time_and_the_faults_first_line(self):
+        self.layer.make(target_suite="fault")
 
+        self.start()
+        self.bench.jobs_after_waiting()
 
-def test_run_on_check_construction_failing_writes_disabled_and_stops_the_timer(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """run on Check construction failing writes DISABLED and stops the timer."""
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    made.check.side_effect = OSError("private key path does not exist")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+        lines = self.bench.disabled("prod").read_text().splitlines()
+        assert len(lines) == 2, f"DISABLED is a time line and a reason line: {lines}"
+        assert datetime.fromisoformat(lines[0]).utcoffset() is not None, (
+            f"its first line is when, with its zone: {lines[0]!r}"
+        )
+        assert lines[1] == "target_suite pytest exited 3", f"the reason: {lines[1]!r}"
 
-    with pytest.raises(OSError, match="private key"):
-        run.run("env.yaml")
+    def test_a_fault_whose_timer_will_not_stop_still_disables_and_releases(self):
+        self.bench.make_systemctl_fail()
+        self.layer.make(target_suite="fault")
 
-    assert _posts(made) == [], "nothing is posted"
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "private key")
-    bench_test_class.assert_not_called()
+        self.start()
+        alive = self.bench.jobs_after_waiting()
 
+        assert alive == [], f"the job ends: {alive}"
+        assert self.bench.disabled("prod").exists(), "the board is disabled"
+        assert self.coordinator.holder("prod") is None, "the board is released"
+        assert self.coordinator.reservations() == [], "no reservation is left"
 
-def test_run_on_post_failing_after_a_candidate_failure_writes_disabled_and_stops_the_timer(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """run on Check.post failing after a candidate failure writes DISABLED, stops the timer."""
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    _run_of(bench_test_class).side_effect = _run_posting(
-        bench_test.CandidateFailure("target_suite failed")
+    def test_a_job_sent_sigterm_ends_as_a_bench_fault(self):
+        self.keep_image()
+        self.layer.make(target_suite="hang")
+        self.start()
+        for attempt in eventually():
+            with attempt:
+                assert self.steps("target_suite"), "the job is in its target suite"
+        pids = until(self.bench.job_pids, bool, 30)
+        assert len(pids) == 1, f"one job is running: {pids}"
+        os.kill(pids[0], signal.SIGTERM)
+
+        alive = self.bench.jobs_after_waiting(seconds=30)
+
+        assert alive == [], f"the job ends: {alive}"
+        assert self.disabled_reason() == "terminated", f"the reason: {self.disabled_reason()!r}"
+        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
+        assert stops == 1, f"bench-run.timer is stopped once: {stops}"
+        assert self.coordinator.holder("prod") is None, "the board is released"
+        assert self.coordinator.reservations() == [], "no reservation is left"
+
+    def test_bench_env_reaches_the_steps_with_its_quotes_removed(self):
+        self.bench_env.write_text('# the timer\'s environment\nBENCH_FROM_FILE="from it"\n')
+
+        self.start()
+        self.bench.jobs_after_waiting()
+
+        (suite,) = self.steps("target_suite")
+        assert suite.env.get("BENCH_FROM_FILE") == "from it", f"bench.env's value: {suite.env}"
+
+    def test_a_job_without_bench_env_ends_as_a_bench_fault(self):
+        self.bench_env.unlink()
+
+        self.start()
+        self.bench.jobs_after_waiting()
+
+        assert self.disabled_reason().startswith("cannot read "), (
+            f"DISABLED names the unreadable bench.env: {self.disabled_reason()!r}"
+        )
+        assert self.layer.steps() == [], "no step runs"
+
+    @pytest.mark.parametrize(
+        "broken", ["no [run] unit", "labgrid cannot be reached", "the place has no machine tag"]
     )
-    made.check.return_value.post.side_effect = RuntimeError("github is down")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    def test_bench_test_refuses_with_exit_2_when_it_cannot_start_a_job(self, broken):
+        if broken == "no [run] unit":
+            settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
+        elif broken == "labgrid cannot be reached":
+            self.monkeypatch.setenv("LG_COORDINATOR", "127.0.0.1:1")
+        else:
+            self.coordinator.create_place("bare")
+            self.bench.add_board("bare", self.layer)
 
-    with pytest.raises(RuntimeError, match="github is down"):
-        run.run("env.yaml")
+        refused = self.bench.run(
+            "test", "--board", "bare" if broken.startswith("the place") else "prod", self.sha
+        )
 
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "github is down")
+        assert refused.returncode == 2, f"bench test refuses with exit 2 ({broken}): {refused}"
+        lines = refused.stderr.splitlines()
+        refusals = [line for line in lines if line.startswith("BENCH ERROR: ")]
+        assert len(refusals) == 1, f"the bench refuses, saying why: {refused.stderr}"
+        assert self.bench.jobs() == [], f"no job is started ({broken})"
+
+    def test_two_jobs_of_one_commit_and_machine_build_it_once(self):
+        self.coordinator.hold("build")
+        self.start()
+        self.start()
+        both = self.coordinator.reservations_once(lambda found: len(found) == 2)
+        assert len(both) == 2, f"both jobs wait for the builder: {both}"
+
+        self.coordinator.release("build")
+        alive = self.bench.jobs_after_waiting()
+
+        assert alive == [], f"both jobs end: {alive}"
+        assert len(self.steps("build")) == 1, f"the build ran once: {self.steps('build')}"
+        assert self.bench.image(self.sha).exists(), "the image is kept"
+        assert not self.bench.disabled("prod").exists(), "no fault disabled prod"
+        assert self.bench.systemctl_calls() == [], "the timer was never stopped"
+        records = [each.read_text() for each in self.bench.records("prod")]
+        skipped = [text for text in records if "stage build skipped" in text]
+        assert len(skipped) == 1, "the second job found the first one's image and skipped its build"
+
+    def test_a_job_killed_outright_keeps_the_builder_until_it_is_kicked(self):
+        self.layer.make(host_suite="killed")
+        self.start()
+        self.bench.jobs_after_waiting()
+        held = self.coordinator.holder("build")
+        assert held is not None and held.endswith(f"/hand-prod-{self.sha[:7]}"), (
+            f"the killed job's name still holds the builder: {held}"
+        )
+
+        self.coordinator.client("-p", "build", "release", "--kick")
+        partial = self.bench.image(self.sha).with_name(f"{MACHINE}.partial")
+        partial.mkdir(parents=True, exist_ok=True)
+        (partial / "planted").write_text("left by the killed build\n")
+        self.layer.make()
+        self.start()
+        alive = self.bench.jobs_after_waiting(seconds=150)
+
+        assert alive == [], f"the second job ends: {alive}"
+        newest = self.bench.records("prod")[-1].read_text()
+        assert newest.rstrip().endswith("run passed"), f"the second job passes: {newest}"
+        assert self.bench.image(self.sha).exists(), "its image is kept"
+        assert not (self.bench.image(self.sha) / "planted").exists(), (
+            "the kept image is the new build's, not the killed build's leftovers"
+        )
+
+    def test_a_waiting_job_sent_sigterm_ends_as_a_cancel(self):
+        self.keep_image()
+        self.coordinator.hold("prod")
+        self.start()
+        assert self.reservation_for("prod") is not None, "the job waits for prod"
+        pids = until(self.bench.job_pids, bool, 30)
+        assert len(pids) == 1, f"one job is running: {pids}"
+
+        os.kill(pids[0], signal.SIGTERM)
+        alive = self.bench.jobs_after_waiting(seconds=30)
+
+        assert alive == [], f"the job ends: {alive}"
+        assert not self.bench.disabled("prod").exists(), "a job that held nothing faults nothing"
+        assert self.bench.systemctl_calls() == [], "the timer is left alone"
+        assert self.coordinator.reservations() == [], "no reservation is left"
+        (record,) = self.bench.records("prod")
+        assert not re.search(r" run (passed|failed|error)$", record.read_text(), re.M), (
+            "its record has no result line"
+        )
+
+    def test_a_waiting_job_that_loses_the_coordinator_ends_as_a_cancel(self):
+        self.keep_image()
+        self.coordinator.hold("prod")
+        self.start()
+        assert self.reservation_for("prod") is not None, "the job waits for prod"
+
+        self.coordinator.stop()
+        alive = self.bench.jobs_after_waiting(seconds=60)
+
+        assert alive == [], f"the job ends: {alive}"
+        assert not self.bench.disabled("prod").exists(), "a job that held nothing faults nothing"
+        assert self.bench.systemctl_calls() == [], "the timer is left alone"
+
+    def test_a_job_that_overruns_its_build_stops_the_build_before_it_releases_the_builder(self):
+        later = self.layer.commit("later")
+        self.layer.make(build="overrun with a child")
+        self.coordinator.hold("build")
+        self.launch(self.sha)
+        assert self.reservation_for("build") is not None, "the first job waits for the builder"
+        self.launch(later)
+        both = self.coordinator.reservations_once(lambda found: len(found) == 2)
+        assert len(both) == 2, f"both jobs wait for the builder: {both}"
+
+        self.coordinator.release("build")
+        alive = self.bench.jobs_after_waiting(seconds=120)
+
+        assert alive == [], f"both jobs end: {alive}"
+        events = dict(self.layer.child_events())
+        assert "term" in events, f"the overrun build's child got SIGTERM: {events}"
+        (second_build,) = [each for each in self.steps("build") if each.head == later]
+        assert second_build.time > events.get("exit", float("inf")), (
+            "the next build starts only after the overrun build's child has exited"
+        )
 
 
-def test_run_on_post_failing_after_a_pass_writes_disabled_and_stops_the_timer(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """run on Check.post failing after a pass writes DISABLED and stops the timer."""
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    _run_of(bench_test_class).side_effect = _run_posting(None)
-    made.check.return_value.post.side_effect = RuntimeError("github is down")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
-
-    with pytest.raises(RuntimeError, match="github is down"):
-        run.run("env.yaml")
-
-    _assert_bench_failure_path(tmp_path, systemctl, "scratch-unit", "github is down")
-
-
-def test_run_disabled_reason_is_only_the_exceptions_first_line(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """DISABLED's reason is only the exception's first line."""
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    _run_of(bench_test_class).side_effect = bench_test.BenchFailure(
-        "first line\nsecond line\nthird line"
+class TestJobNames:
+    @pytest.mark.parametrize(
+        ("kind", "board"), [("test", "prod"), ("run", "zero"), ("run", "my-board")]
     )
-    run = _make_run(tmp_path, run_unit="scratch-unit")
+    def test_a_jobs_name_gives_back_its_kind_and_sha7(self, kind, board):
+        sha = "5585caf" + "0" * 33
 
-    with pytest.raises(bench_test.BenchFailure):
-        run.run("env.yaml")
+        parsed = bench_run.parse_name(bench_run.job_name(kind, board, sha))
 
-    disabled = (tmp_path / "records" / "DISABLED").read_text().splitlines()
-    assert len(disabled) == 2
-    assert disabled[1] == "first line"
-    assert systemctl.calls == [stop_argv("scratch-unit")]
+        assert parsed == (kind, "5585caf"), f"the name of a {kind} job on {board} reads {parsed}"
 
+    @pytest.mark.parametrize("name", ["alice", "hand-zero", "ci-zero", "nightly-zero-5585caf"])
+    def test_a_name_no_job_gave_reads_as_by_hand_with_no_sha(self, name):
+        parsed = bench_run.parse_name(name)
 
-def test_run_prints_a_failing_systemctl_stop_but_still_reraises(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path, capsys
-):
-    """A failing `systemctl stop` is printed as `bench run: systemctl failed: <stderr>`, and the
-    original fault is re-raised."""
-    systemctl.answer("stop", returncode=1, stderr="Unit scratch-unit.timer not found.\n")
-    made.queue.return_value.take.return_value = _QUEUE_HEAD
-    _run_of(bench_test_class).side_effect = bench_test.BenchFailure("precondition exited 9")
-    run = _make_run(tmp_path, run_unit="scratch-unit")
-
-    with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
-        run.run("env.yaml")
-
-    assert capsys.readouterr().err == (
-        "bench run: systemctl failed: Unit scratch-unit.timer not found.\n"
-    )
-    assert (tmp_path / "records" / "DISABLED").exists()
+        assert parsed == ("test", ""), f"{name!r} reads {parsed}"
 
 
-def test_a_real_candidate_failure_is_posted_once_inside_the_posted_stage_before_run_failed(
-    made, systemctl, monkeypatch, tmp_path
-):
-    """BenchRun on the real BenchTest posts a target-suite failure once, in `stage posted`."""
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    git(tmp_path, "remote", "add", "origin", str(tmp_path))
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=False)
-    lg_env = write_lg_env(tmp_path)
-    sha = head_sha(tmp_path)
-    made.queue.return_value.take.return_value = {
-        "kind": "run",
-        "pr": 14,
-        "title": "Add slot check",
-        "sha": sha,
-    }
-    seen = []
-    made.check.return_value.post.side_effect = lambda sha, conclusion, title, summary: seen.append(
-        (conclusion, title, marker_lines(tmp_path))
-    )
+class TestTheHoldLimit:
+    """A job's hold of a place is bounded by `HOLD_LIMIT`; its wait in the line is not."""
 
-    _make_run(tmp_path).run(lg_env)
+    @pytest.fixture(autouse=True)
+    def _job(self, bench_clone, coordinator, monkeypatch):
+        self.coordinator = coordinator
+        coordinator.create_place("build")
+        board = bench_clone.root / "boards" / "prod"
+        (board / "records").mkdir(parents=True)
+        (board / "env.yaml").write_text("targets: {}\n")
+        add_settings(run_unit_settings())
+        monkeypatch.setattr(bench_run, "HOLD_LIMIT", 1)
+        sha = "a" * 40
+        self.job = bench_run.Job(
+            str(bench_clone.root), "prod", MACHINE, sha, sha, "test", None, None, False, None, []
+        )
+        monkeypatch.setenv("LG_USERNAME", self.job.name)
+        self.alarms = []
+        previous = signal.signal(signal.SIGALRM, lambda *_: self.alarms.append(1))
+        with contextlib.ExitStack() as cleanup:
+            cleanup.callback(signal.signal, signal.SIGALRM, previous)
+            cleanup.callback(signal.alarm, 0)
+            yield
 
-    assert systemctl.calls == []
-    assert len(seen) == 1
-    conclusion, title, lines_at_post = seen[0]
-    assert (conclusion, title) == ("failure", "target_suite failed")
-    assert lines_at_post[-1] == "stage posted started"
-    final = marker_lines(tmp_path)
-    assert final[-3:] == ["stage posted started", "stage posted passed", "run failed"]
+    def test_holding_a_place_longer_than_the_limit_raises_the_alarm(self):
+        with self.job._holding("builder"):
+            time.sleep(2)
 
+        assert self.alarms == [1], f"the alarm went off once: {self.alarms}"
 
-def _bound(signature, call, *leading):
-    """The arguments of a recorded mock `call` bound to `signature`, defaults applied."""
-    bound = signature.bind(*leading, *call.args, **call.kwargs)
-    bound.apply_defaults()
-    return bound.arguments
+    def test_waiting_in_the_line_does_not_count_against_the_limit(self):
+        self.coordinator.hold("build")
+        releasing = threading.Timer(2.5, self.coordinator.release, args=("build",))
+        releasing.start()
 
+        with self.job._holding("builder"):
+            pass
+        releasing.join()
 
-def _ctor_args(bench_test_class):
-    """The arguments BenchRun constructed `BenchTest` with, by parameter name."""
-    signature = inspect.signature(bench_test.BenchTest.__init__)
-    return _bound(signature, bench_test_class.call_args, None)
+        assert self.alarms == [], f"no alarm for the time spent waiting: {self.alarms}"
 
+    def test_the_alarm_is_cleared_when_the_place_is_released(self):
+        with self.job._holding("builder"):
+            pass
 
-def _run_args(bench_test_class):
-    """The arguments BenchRun called `BenchTest.run` with, by parameter name."""
-    signature = inspect.signature(bench_test.BenchTest.run)
-    return _bound(signature, _run_of(bench_test_class).call_args, None)
+        left = signal.alarm(0)
 
-
-def test_run_takes_from_the_queue_in_the_records_directory(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """BenchRun reads the queue at `Queue(checkout, result_dir)`, where `bench test` writes."""
-    made.queue.return_value.take.return_value = None
-    _make_run(tmp_path).run("env.yaml")
-    made.queue.assert_called_once_with(tmp_path, tmp_path / "records")
-
-
-def test_run_of_a_hand_entry_reaches_bench_test_as_kind_test_with_the_queued_options(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """A hand entry runs as kind=test: ref as typed, the queued sha, set, skip_build and args."""
-    made.queue.return_value.take.return_value = dict(_HAND_ENTRY)
-    _make_run(tmp_path).run("env.yaml")
-
-    bench_test_class.assert_called_once()
-    ctor = _ctor_args(bench_test_class)
-    assert ctor["checkout"] == tmp_path
-    assert ctor["ref"] == "feature/x"
-    assert ctor["sha"] == "0123abcd"
-    assert ctor["set_name"] == "s1"
-    assert ctor["skip_build"] is True
-    assert ctor["kind"] == "test" == _HAND_ENTRY["kind"]
-    assert ctor["result_dir"] == tmp_path / "records"
-    _run_of(bench_test_class).assert_called_once()
-    run_args = _run_args(bench_test_class)
-    assert run_args["lg_env"] == "env.yaml"
-    assert run_args["pytest_args"] == ["-k", "x"]
-    assert systemctl.calls == []
-
-
-def test_run_of_a_hand_entry_builds_no_check_and_posts_nothing(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """A hand run constructs no `Check` and hands `BenchTest.run` no `post`."""
-    made.queue.return_value.take.return_value = dict(_HAND_ENTRY)
-    _make_run(tmp_path).run("env.yaml")
-
-    made.check.assert_not_called()
-    assert _posts(made) == []
-    assert _run_args(bench_test_class)["post"] is None
-
-
-def test_run_of_a_hand_entry_with_a_candidate_failure_returns_without_disabling(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """A hand run's CandidateFailure: no DISABLED, no timer stop, normal return, no post."""
-    made.queue.return_value.take.return_value = dict(_HAND_ENTRY)
-    _run_of(bench_test_class).side_effect = bench_test.CandidateFailure("target_suite failed")
-
-    _make_run(tmp_path).run("env.yaml")
-
-    assert not (tmp_path / "records" / "DISABLED").exists()
-    assert systemctl.calls == []
-    made.check.assert_not_called()
-    assert _posts(made) == []
-
-
-@pytest.mark.parametrize(
-    "fault",
-    [
-        bench_test.BenchFailure("precondition exited 9"),
-        RuntimeError("tree is dirty: [' M x']"),
-        subprocess.CalledProcessError(128, ["git", "checkout", "0123abcd"]),
-    ],
-    ids=["bench-failure", "dirty-tree", "checkout-failure"],
-)
-def test_run_of_a_hand_entry_with_any_other_failure_is_a_bench_fault(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path, fault
-):
-    """Anything but CandidateFailure from a hand run writes DISABLED, stops the timer, raises."""
-    made.queue.return_value.take.return_value = dict(_HAND_ENTRY)
-    _run_of(bench_test_class).side_effect = fault
-
-    with pytest.raises(type(fault)):
-        _make_run(tmp_path, run_unit="scratch-unit").run("env.yaml")
-
-    disabled = (tmp_path / "records" / "DISABLED").read_text().splitlines()
-    assert len(disabled) == 2
-    assert systemctl.calls == [stop_argv("scratch-unit")]
-    assert _posts(made) == []
-
-
-def test_run_of_an_entry_queued_by_the_real_queue_reaches_bench_test_with_what_was_queued(
-    bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """What `Queue.add` stores is what `BenchRun.run` reads: no hand-copied entry between them."""
-    repo_with_one_commit(tmp_path)
-    sha = head_sha(tmp_path)
-    stub_fetch(monkeypatch)
-    stub_merge_queue(monkeypatch, tmp_path)
-    Queue(tmp_path, tmp_path / "records").add("HEAD", "s1", True, ["-k", "x"])
-
-    _make_run(tmp_path).run("env.yaml")
-
-    ctor = _ctor_args(bench_test_class)
-    assert ctor["ref"] == "HEAD"
-    assert ctor["sha"] == sha
-    assert ctor["set_name"] == "s1"
-    assert ctor["skip_build"] is True
-    assert ctor["kind"] == "test"
-    assert _run_args(bench_test_class)["pytest_args"] == ["-k", "x"]
-    assert systemctl.calls == []
-
-
-def test_run_routes_on_kind_so_a_merge_entry_carrying_an_id_still_takes_the_merge_path(
-    made, bench_test_class, systemctl, monkeypatch, tmp_path
-):
-    """A merge entry is run as kind=run with a Check even if it has an `id` key."""
-    made.queue.return_value.take.return_value = {**_QUEUE_HEAD, "id": 99}
-    _make_run(tmp_path).run("env.yaml")
-
-    made.check.assert_called_once()
-    assert _ctor_args(bench_test_class)["kind"] == "run" == _QUEUE_HEAD["kind"]
-    assert _run_args(bench_test_class)["post"] is not None
+        assert left == 0, f"no alarm is left set after the hold, {left} s were"

@@ -2,7 +2,6 @@
 and the run's bench.log markers."""
 
 import contextlib
-import fcntl
 import os
 import re
 import subprocess
@@ -79,15 +78,6 @@ target_suite = "{target_suite}"
 """)
 
 
-GITHUB_SETTINGS = """
-[github]
-repo = "acme/layer"
-app_id = 7
-private_key = "/outside/app.pem"
-check = "bench"
-"""
-
-
 def settings_file():
     """The bench's own settings file under the test's HOME."""
     return Path.home() / ".config" / "wisebench" / "bench.toml"
@@ -139,7 +129,7 @@ TIMES_OUT = object()
 
 
 class FakePopen:
-    """A `subprocess.Popen` stand-in for `Queue._git`: scripted output, a pid no process has.
+    """A `subprocess.Popen` stand-in for `bench_test._git`: scripted output, a pid no process has.
 
     `communicate(timeout=...)` returns the scripted `(stdout, stderr)`, or, for `TIMES_OUT`,
     raises `TimeoutExpired` once and then returns empty output, as a reaped child does.
@@ -227,79 +217,37 @@ def start_argv(unit):
     return ["systemctl", "--user", "start", f"{unit}.timer"]
 
 
-def stub_fetch(monkeypatch):
-    """Make `git fetch` succeed without a remote, for a repo with no `origin`.
-
-    Every other command runs as before, through whatever `subprocess.run` and `subprocess.Popen`
-    are in place.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores both at teardown.
-    """
-    real_run, real_popen = subprocess.run, subprocess.Popen
-
-    def run(command, **kwargs):
-        if command[:2] == ["git", "fetch"]:
-            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
-        return real_run(command, **kwargs)
-
-    def popen(command, **kwargs):
-        if command[:2] == ["git", "fetch"]:
-            return FakePopen(command, ("", "", 0))
-        return real_popen(command, **kwargs)
-
-    monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(subprocess, "Popen", popen)
+def hold(phase):
+    """A `holding` that holds nothing: the place is the test's, as a job's would be."""
+    return contextlib.nullcontext()
 
 
-class FakeMergeQueueCheck:
-    """Stand-in for `wisebench.check.Check` as `Queue` builds it.
-
-    Serves `result` as the merge queue.
-
-    `result` is a list of `{pr, title, sha}` or an exception to raise; `constructed` holds the
-    arguments of every instance built.
-    """
-
-    constructed = []
-    result = []
-
-    def __init__(self, repo, app_id, private_key, check):
-        FakeMergeQueueCheck.constructed.append((repo, app_id, private_key, check))
-
-    def merge_queue(self):
-        if isinstance(FakeMergeQueueCheck.result, Exception):
-            raise FakeMergeQueueCheck.result
-        return [dict(entry) for entry in FakeMergeQueueCheck.result]
-
-
-def stub_merge_queue(monkeypatch, checkout, entries=()):
-    """Write `checkout`'s `bench.toml` and the settings `[github]`; put `FakeMergeQueueCheck` in.
+def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
+    """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
     Args:
-        monkeypatch (pytest.MonkeyPatch): Restores `wisebench.queue.Check` at teardown.
-        checkout (pathlib.Path): The directory the `bench.toml` is written in.
-        entries (list[dict]): The merge queue to serve, `{pr, title, sha}` each.
+        checkout (pathlib.Path): The board's checkout, and the builder's tree.
+        ref (str): The ref the record shows.
+        set_name (str | None): The replay set.
+        sha (str | None): The commit; None takes `checkout`'s HEAD.
+        **options: `skip_build`, `kind` or `pr`, as the job passes them.
 
     Returns:
-        type: `FakeMergeQueueCheck`, reset; set its `result` to change what is served.
+        wisebench.bench_test.BenchTest: The run; its records go in `checkout/records`.
     """
-    from wisebench import queue
+    from wisebench import bench_test
 
-    write_bench_toml(checkout)
-    add_settings(GITHUB_SETTINGS)
-    monkeypatch.setattr(queue, "Check", FakeMergeQueueCheck)
-    FakeMergeQueueCheck.constructed = []
-    FakeMergeQueueCheck.result = list(entries)
-    return FakeMergeQueueCheck
-
-
-@contextlib.contextmanager
-def holding(directory):
-    """Hold the lock `main` tries to take at `directory/lock`, on a second fd."""
-    with open(directory / "lock", "w") as held:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        try:
-            yield
-        finally:
-            fcntl.flock(held, fcntl.LOCK_UN)
+    sha = sha or head_sha(checkout)
+    return bench_test.BenchTest(
+        checkout,
+        ref,
+        set_name,
+        result_dir=checkout / "records",
+        builder=checkout,
+        image_dir=checkout / "images" / sha / "raspberrypi0-wifi",
+        machine="raspberrypi0-wifi",
+        priority=-1,
+        name=f"hand-zero-{sha[:7]}",
+        sha=sha,
+        **options,
+    )

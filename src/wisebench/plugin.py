@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from wisebench.clone import locate
+from wisebench.clone import root
 from wisebench.proxy import proxy as proxy
 
 _STDOUT_FD = 1
@@ -78,7 +78,7 @@ def _run_dir(config):
     record_dir = environ.get(BENCH_RECORD_DIR)
     if record_dir:
         return Path(record_dir)
-    return locate()[1] / config._wisebench_timestamp
+    return root() / "records" / config._wisebench_timestamp
 
 
 def pytest_addoption(parser):

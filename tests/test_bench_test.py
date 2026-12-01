@@ -1,21 +1,30 @@
-"""`BenchTest.run`: one test per failure class, the happy-path order, the real suite."""
+"""`BenchTest.run`: one test per failure class, the happy-path order, the real suite; and the git
+helpers `resolve`, `preview` and `fetch_from`."""
 
+import contextlib
 import functools
 import os
 import re
+import signal
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from helpers import (
+    TIMES_OUT,
+    a_job,
     git,
     head_sha,
+    hold,
     marker_lines,
     repo_with_one_commit,
+    stub_popen,
     write_bench_toml,
     write_lg_env,
     write_suite,
 )
+from tenacity import Retrying, stop_after_delay, wait_fixed
 
 from wisebench import bench_test
 
@@ -26,9 +35,9 @@ def test_a_dirty_tree_raises_runtime_error(monkeypatch, tmp_path):
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path)
     (tmp_path / "tracked.txt").write_text("changed\n")
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path)
     with pytest.raises(RuntimeError, match=r"tree is dirty: \["):
-        bench.run("env.yaml", [])
+        bench.run("env.yaml", [], holding=hold)
 
 
 def test_a_failing_precondition_hook_is_a_bench_failure(monkeypatch, tmp_path):
@@ -36,9 +45,9 @@ def test_a_failing_precondition_hook_is_a_bench_failure(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, precondition="exit 9")
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path)
     with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
-        bench.run("env.yaml", [])
+        bench.run("env.yaml", [], holding=hold)
 
     lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
     assert lines[-1].endswith("run error")
@@ -49,9 +58,9 @@ def test_a_failing_build_hook_is_a_candidate_failure(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, build="exit 3")
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path)
     with pytest.raises(bench_test.CandidateFailure, match="build exited 3"):
-        bench.run("env.yaml", [])
+        bench.run("env.yaml", [], holding=hold)
 
     lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
     assert any(line.endswith("stage build failed reason=build exited 3") for line in lines)
@@ -64,9 +73,9 @@ def test_a_failing_host_suite_is_a_candidate_failure(monkeypatch, tmp_path):
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path)
     write_suite(tmp_path, "host_suite", passing=False)
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path)
     with pytest.raises(bench_test.CandidateFailure, match="host_suite failed"):
-        bench.run("env.yaml", [])
+        bench.run("env.yaml", [], holding=hold)
 
 
 def test_a_failing_target_suite_is_a_candidate_failure(monkeypatch, tmp_path):
@@ -77,9 +86,9 @@ def test_a_failing_target_suite_is_a_candidate_failure(monkeypatch, tmp_path):
     write_suite(tmp_path, "host_suite", passing=True)
     write_suite(tmp_path, "target_suite", passing=False)
     lg_env = write_lg_env(tmp_path)
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path)
     with pytest.raises(bench_test.CandidateFailure, match="target_suite failed"):
-        bench.run(lg_env, [])
+        bench.run(lg_env, [], holding=hold)
 
 
 @pytest.fixture
@@ -106,7 +115,8 @@ def lg_env(monkeypatch, tmp_path):
 
 
 def _stub_subprocess(monkeypatch):
-    """Stub `bench_test.subprocess.run`, recording every call's command and environment.
+    """Stub `bench_test.subprocess.run` and `bench_test._run_step`, recording every call's command
+    and environment in the order made.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): pytest's own monkeypatch fixture.
@@ -127,8 +137,23 @@ def _stub_subprocess(monkeypatch):
             return subprocess.CompletedProcess(command, 0, stdout="")
         return subprocess.CompletedProcess(command, 0)
 
+    def fake_step(command, **kwargs):
+        calls.append((command if isinstance(command, str) else list(command), kwargs.get("env")))
+        return 0
+
     monkeypatch.setattr(bench_test.subprocess, "run", fake_run)
+    monkeypatch.setattr(bench_test, "_run_step", fake_step)
     return calls
+
+
+def _is_git(call):
+    """Whether a recorded call is a git command."""
+    return isinstance(call[0], list) and call[0][:1] == ["git"]
+
+
+def _steps(calls):
+    """The recorded hook and suite calls, without the git ones."""
+    return [call for call in calls if not _is_git(call)]
 
 
 def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
@@ -137,15 +162,19 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path, sha="deadbeef")
 
-    bench.run("env.yaml", ["-k", "x"])
+    bench.run("env.yaml", ["-k", "x"], holding=hold)
 
-    rev_parse, status, checkout, precondition, build, bundle, host, target = calls
-    assert rev_parse[0][:2] == ["git", "rev-parse"]
-    assert status[0][:2] == ["git", "status"]
-    assert checkout[0][:2] == ["git", "checkout"]
+    precondition, build, bundle, host, board_precondition, target = _steps(calls)
+    checkouts = [i for i, call in enumerate(calls) if call[0][:2] == ["git", "checkout"]]
+    assert not any(call[0][:2] == ["git", "rev-parse"] for call in calls if _is_git(call))
+    assert any(call[0][:2] == ["git", "status"] for call in calls if _is_git(call))
+    assert len(checkouts) == 2
+    assert checkouts[0] < calls.index(precondition)
+    assert calls.index(host) < checkouts[1] < calls.index(board_precondition)
     assert precondition[0] == "true"
+    assert board_precondition[0] == "true"
     assert build[0] == "true"
     assert bundle[0] == "true"
     host_command, host_env = host
@@ -173,12 +202,10 @@ def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, t
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
 
-    bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(
-        "env.yaml", []
-    )
+    a_job(tmp_path, sha="deadbeef").run("env.yaml", [], holding=hold)
 
     run_dir = next((tmp_path / "records").rglob("bench.log")).parent.resolve()
-    precondition, _build, _bundle, host, target = calls[3:]
+    precondition, _build, _bundle, host, _board_precondition, target = _steps(calls)
     assert precondition[1].get("BENCH_RECORD_DIR") is None
     assert host[1]["BENCH_RECORD_DIR"] == str(run_dir / "host_suite")
     assert target[1]["BENCH_RECORD_DIR"] == str(run_dir / "target_suite")
@@ -189,13 +216,11 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
     monkeypatch.chdir(tmp_path)
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
-    bench = bench_test.BenchTest(
-        tmp_path, "HEAD", None, result_dir=tmp_path / "records", skip_build=True
-    )
+    bench = a_job(tmp_path, sha="deadbeef", skip_build=True)
 
-    bench.run("env.yaml", ["-k", "x"])
+    bench.run("env.yaml", ["-k", "x"], holding=hold)
 
-    precondition, target = calls[3:]
+    precondition, target = _steps(calls)
     target_command, target_env = target
     assert precondition[0] == "true"
     assert target_command[:4] == [sys.executable, "-m", "pytest", "target_suite"]
@@ -219,7 +244,7 @@ def test_a_real_pytest_subprocess_clears_addopts(tmp_path, monkeypatch):
     ini = '[tool.pytest.ini_options]\naddopts = "--no-such-option"\n'
     (tmp_path / "pyproject.toml").write_text(ini)
     write_suite(tmp_path, "suite", passing=True)
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path, sha="deadbeef")
     with open(tmp_path / "bench.log", "ab+") as log:
         bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log)
 
@@ -228,7 +253,7 @@ def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monk
     """pytest exiting nonzero for a usage error is BenchFailure, not CandidateFailure."""
     monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
     write_suite(tmp_path, "suite", passing=True)
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path, sha="deadbeef")
     with (
         open(tmp_path / "bench.log", "w") as log,
         pytest.raises(bench_test.BenchFailure, match="pytest exited"),
@@ -251,7 +276,7 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
         "def test_one(broken):\n"
         "    pass\n"
     )
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path, sha="deadbeef")
     with (
         open(tmp_path / "bench.log", "w") as log,
         pytest.raises(bench_test.BenchFailure, match="pytest exited"),
@@ -262,9 +287,9 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
 def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_path, capsys):
     """Hook output and every marker land in bench.log, in order; nothing prints to a terminal."""
     write_bench_toml(tmp_path, precondition="echo precondition-output")
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path)
 
-    bench.run(lg_env, [])
+    bench.run(lg_env, [], holding=hold)
 
     assert capsys.readouterr() == ("", "")
     log_text = next((tmp_path / "records").rglob("bench.log")).read_text()
@@ -279,7 +304,7 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_pat
     checkout_end = next(line for line in lines if line.startswith("stage checkout p"))
     assert re.fullmatch(r"stage checkout passed sha=[0-9a-f]{40}", checkout_end)
     assert lines == [
-        "run started kind=test ref=HEAD",
+        f"run started kind=test ref=HEAD name=hand-zero-{head_sha(tmp_path)[:7]}",
         "stage checkout started",
         checkout_end,
         "stage precondition started",
@@ -292,6 +317,10 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_pat
         "test queued host_suite/test_one.py::test_one",
         "test started host_suite/test_one.py::test_one",
         "stage host_suite passed",
+        "stage checkout started",
+        checkout_end,
+        "stage precondition started",
+        "stage precondition passed",
         "stage target_suite started",
         "test queued target_suite/test_one.py::test_one",
         "test started target_suite/test_one.py::test_one",
@@ -303,11 +332,9 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_pat
 def test_run_started_line_carries_the_pr_number_when_one_is_given(lg_env, tmp_path):
     """BenchTest(pr=7, kind=run) writes `run started kind=run ref=<ref> pr=7`."""
     write_bench_toml(tmp_path, precondition="true")
-    bench = bench_test.BenchTest(
-        tmp_path, "HEAD", None, result_dir=tmp_path / "records", kind="run", pr=7
-    )
+    bench = a_job(tmp_path, kind="run", pr=7)
 
-    bench.run(lg_env, [])
+    bench.run(lg_env, [], holding=hold)
 
     log_text = next((tmp_path / "records").rglob("bench.log")).read_text()
     lines = [
@@ -315,7 +342,7 @@ def test_run_started_line_carries_the_pr_number_when_one_is_given(lg_env, tmp_pa
         for line in log_text.splitlines()
         if line.startswith("bench: ")
     ]
-    assert lines[0] == "run started kind=run ref=HEAD pr=7"
+    assert lines[0] == f"run started kind=run ref=HEAD pr=7 name=hand-zero-{head_sha(tmp_path)[:7]}"
 
 
 def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(lg_env, tmp_path):
@@ -324,18 +351,35 @@ def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(lg_env, t
     (tmp_path / "tracked.txt").write_text("two\n")
     git(tmp_path, "commit", "-q", "-am", "second")
     write_bench_toml(tmp_path, precondition="printf %s $BENCH_SHA > bench_sha.txt")
-    bench = bench_test.BenchTest(
-        tmp_path, "HEAD", None, result_dir=tmp_path / "records", sha=pinned
-    )
+    bench = a_job(tmp_path, sha=pinned)
 
-    bench.run(lg_env, [])
+    bench.run(lg_env, [], holding=hold)
 
     assert (tmp_path / "bench_sha.txt").read_text() == pinned
     assert (tmp_path / "tracked.txt").read_text() == "one\n"
     lines = marker_lines(tmp_path)
-    assert lines[0] == "run started kind=test ref=HEAD"
+    assert lines[0] == f"run started kind=test ref=HEAD name=hand-zero-{pinned[:7]}"
     assert f"stage checkout passed sha={pinned}" in lines
     assert lines[-1] == "run passed"
+
+
+def test_begin_gets_the_log_after_run_started_and_before_the_first_hook(lg_env, tmp_path):
+    """`begin` is called once with the open log, after `run started`, before any hook runs."""
+    write_bench_toml(tmp_path, precondition="touch precondition-ran")
+    seen = []
+
+    def begin(log):
+        record = Path(f"/proc/self/fd/{log.fileno()}").resolve()
+        seen.append((record, marker_lines(tmp_path), (tmp_path / "precondition-ran").exists()))
+
+    a_job(tmp_path).run(lg_env, [], holding=hold, begin=begin)
+
+    ((record, lines, hooked),) = seen
+    assert record == next((tmp_path / "records").rglob("bench.log")).resolve(), "the run's log"
+    assert lines == [f"run started kind=test ref=HEAD name=hand-zero-{head_sha(tmp_path)[:7]}"], (
+        f"only the run started line is written before it: {lines}"
+    )
+    assert hooked is False, "no hook has run yet"
 
 
 def _recording_post(tmp_path):
@@ -352,9 +396,7 @@ def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(lg_env, tm
     """A passing run calls post(None) inside `stage posted`, before `run passed`."""
     post, calls = _recording_post(tmp_path)
 
-    bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(
-        lg_env, [], post=post
-    )
+    a_job(tmp_path).run(lg_env, [], holding=hold, post=post)
 
     assert len(calls) == 1
     assert calls[0][0] is None
@@ -375,9 +417,7 @@ def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed
     post, calls = _recording_post(tmp_path)
 
     with pytest.raises(bench_test.CandidateFailure, match="target_suite failed") as raised:
-        bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(
-            lg_env, [], post=post
-        )
+        a_job(tmp_path).run(lg_env, [], holding=hold, post=post)
 
     assert len(calls) == 1
     assert calls[0][0] is raised.value
@@ -393,9 +433,9 @@ def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(lg_env, 
     write_bench_toml(tmp_path, host_suite="suites/host", target_suite="suites/target")
     write_suite(tmp_path, "suites/host", passing=True)
     write_suite(tmp_path, "suites/target", passing=True)
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    bench = a_job(tmp_path)
 
-    bench.run(lg_env, [])
+    bench.run(lg_env, [], holding=hold)
 
     log_text = next((tmp_path / "records").rglob("bench.log")).read_text()
     marker_lines = [
@@ -411,18 +451,18 @@ def test_a_keyboardinterrupt_during_a_hook_is_an_error_and_reraises(monkeypatch,
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path)
-    real_run = subprocess.run
+    real_step = bench_test._run_step
 
-    def fake_run(command, **kwargs):
+    def fake_step(command, **kwargs):
         if command == "true":
             raise KeyboardInterrupt
-        return real_run(command, **kwargs, timeout=30)
+        return real_step(command, **kwargs)
 
-    monkeypatch.setattr(bench_test.subprocess, "run", fake_run)
-    bench = bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records")
+    monkeypatch.setattr(bench_test, "_run_step", fake_step)
+    bench = a_job(tmp_path)
 
     with pytest.raises(KeyboardInterrupt):
-        bench.run("env.yaml", [])
+        bench.run("env.yaml", [], holding=hold)
 
     lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
     assert any(line.endswith("stage precondition error reason=KeyboardInterrupt") for line in lines)
@@ -439,7 +479,7 @@ def test_suite_records_land_in_the_run_folder_and_nowhere_else(monkeypatch, tmp_
     write_suite(tmp_path, "target_suite", passing=True)
     lg_env = write_lg_env(tmp_path)
 
-    bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(lg_env, [])
+    a_job(tmp_path).run(lg_env, [], holding=hold)
 
     run_dir = next((tmp_path / "records").rglob("bench.log")).parent
     for stage in ("host_suite", "target_suite"):
@@ -480,7 +520,7 @@ def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(
     )
     lg_env = write_lg_env(tmp_path)
 
-    bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(lg_env, [])
+    a_job(tmp_path).run(lg_env, [], holding=hold)
 
     lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
     begin = next(i for i, line in enumerate(lines) if line.endswith("stage target_suite started"))
@@ -515,9 +555,7 @@ def test_a_post_that_raises_ends_the_log_with_posted_error_then_run_error_and_pr
         raise OSError("github unreachable")
 
     with pytest.raises(OSError, match="github unreachable"):
-        bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(
-            lg_env, [], post=post
-        )
+        a_job(tmp_path).run(lg_env, [], holding=hold, post=post)
 
     lines = marker_lines(tmp_path)
     assert lines[-3] == "stage posted started"
@@ -534,11 +572,209 @@ def test_a_bench_failure_is_never_posted_and_ends_the_log_with_run_error(monkeyp
     post, calls = _recording_post(tmp_path)
 
     with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
-        bench_test.BenchTest(tmp_path, "HEAD", None, result_dir=tmp_path / "records").run(
-            "env.yaml", [], post=post
-        )
+        a_job(tmp_path).run("env.yaml", [], holding=hold, post=post)
 
     assert calls == []
     lines = marker_lines(tmp_path)
     assert not any(line.startswith("stage posted") for line in lines)
     assert lines[-1] == "run error"
+
+
+class TestGit:
+    """The git helpers `bench test`, the view and the job share: resolve, preview, fetch."""
+
+    @pytest.fixture(autouse=True)
+    def _repo(self, tmp_path):
+        self.repo = tmp_path / "repo"
+        self.repo.mkdir()
+        repo_with_one_commit(self.repo)
+        self.tmp_path = tmp_path
+
+    def git_out(self, *args):
+        """The output of a git command in the repo."""
+        return subprocess.run(
+            ["git", *args], cwd=self.repo, stdout=subprocess.PIPE, text=True, check=True
+        ).stdout.strip()
+
+    def stub_fetch(self, monkeypatch, calls=None, kwargs_seen=None, timeouts=None, hung=None):
+        """Fake `subprocess.Popen` for `git fetch`; any other command fails the test.
+
+        Returns:
+            list: The `(pgid, signal)` of each `os.killpg` call.
+        """
+
+        def answer(command):
+            if hung is not None and command[: len(hung)] == hung:
+                return TIMES_OUT
+            if command[:2] == ["git", "fetch"]:
+                return "", "", 0
+            raise AssertionError(f"unexpected command: {command}")
+
+        return stub_popen(monkeypatch, answer, calls, kwargs_seen, timeouts)
+
+    def test_resolve_takes_an_annotated_tag_to_the_commit_it_points_at(self):
+        commit = self.git_out("rev-parse", "HEAD")
+        self.git_out("tag", "-a", "-m", "release", "v1")
+        assert self.git_out("rev-parse", "v1") != commit, "the tag is an object of its own"
+
+        resolved = bench_test.resolve(self.repo, "v1")
+
+        assert resolved == commit, f"v1 resolves to the commit {commit}, not {resolved}"
+
+    def test_a_failed_fetch_raises_bench_failure_with_the_first_stderr_line(self, monkeypatch):
+        monkeypatch.setenv("LC_ALL", "C")
+        sha = self.git_out("rev-parse", "HEAD")
+
+        with pytest.raises(bench_test.BenchFailure) as failure:
+            bench_test.fetch_from(self.repo, str(self.tmp_path / "no-such-remote.git"), sha)
+
+        message = str(failure.value)
+        assert message.startswith("git fetch: "), f"it names the command: {message!r}"
+        assert "does not appear to be a git repository" in message, f"git's reason: {message!r}"
+        assert "\n" not in message, f"only the first line: {message!r}"
+
+    def test_a_timed_out_fetch_raises_bench_failure(self, monkeypatch):
+        self.stub_fetch(monkeypatch, hung=["git", "fetch"])
+
+        with pytest.raises(bench_test.BenchFailure) as failure:
+            bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
+
+        assert str(failure.value).startswith("git fetch: "), f"it names the command: {failure}"
+
+    def test_a_failed_network_call_with_no_stderr_names_its_exit_status(self, monkeypatch):
+        stub_popen(monkeypatch, lambda command: ("", "\n", 7))
+
+        with pytest.raises(bench_test.BenchFailure) as failure:
+            bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
+
+        assert str(failure.value) == "git fetch: exit status 7", f"the exit status: {failure}"
+
+    def test_a_timed_out_network_call_kills_git_and_every_process_it_started(self, monkeypatch):
+        bin_dir, pid_file = self.tmp_path / "bin", self.tmp_path / "grandchild.pid"
+        bin_dir.mkdir()
+        fake_git = bin_dir / "git"
+        fake_git.write_text(f"#!/bin/sh\nsleep 120 >/dev/null 2>&1 &\necho $! > {pid_file}\nwait\n")
+        fake_git.chmod(0o755)
+        monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+        monkeypatch.setattr(bench_test, "_NETWORK_TIMEOUT", 2)
+        try:
+            with pytest.raises(bench_test.BenchFailure, match="timed out"):
+                bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
+            grandchild = int(pid_file.read_text())
+
+            for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):
+                with attempt:
+                    assert not _alive(grandchild), f"git's child {grandchild} is killed too"
+        finally:
+            if pid_file.exists():
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(int(pid_file.read_text()), signal.SIGKILL)
+
+    def test_the_fetch_is_bounded_detached_never_prompting_and_captures_stderr(self, monkeypatch):
+        calls, kwargs_seen, timeouts = [], [], []
+        self.stub_fetch(monkeypatch, calls=calls, kwargs_seen=kwargs_seen, timeouts=timeouts)
+        source, sha = self.tmp_path / "src", "0" * 40
+
+        bench_test.fetch_from(self.repo, str(source), sha)
+
+        assert calls == [
+            ["git", "fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(source), sha]
+        ], f"objects only, from the directory: {calls}"
+        assert timeouts == [30], f"bounded at 30 s: {timeouts}"
+        for kwargs in kwargs_seen:
+            assert kwargs["start_new_session"] is True, "detached from the terminal"
+            assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0", "never prompting"
+            assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE, "output captured"
+
+    def test_every_git_call_is_detached_and_never_prompts(self, monkeypatch):
+        seen = _real_run_spy(monkeypatch)
+        network = []
+
+        bench_test.resolve(self.repo, "HEAD")
+        bench_test.preview(self.repo, "HEAD")
+        self.stub_fetch(monkeypatch, kwargs_seen=network)
+        bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
+
+        assert len(seen) >= 3, f"resolve and preview ran git: {seen}"
+        for _, kwargs in [*seen, *((None, kwargs) for kwargs in network)]:
+            assert kwargs["start_new_session"] is True, "detached from the terminal"
+            assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0", "never prompting"
+            assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE, "output captured"
+
+    def test_preview_of_a_clean_checkout_returns_sha_subject_and_clean(self):
+        preview = bench_test.preview(self.repo, "HEAD")
+
+        expected = {"sha": self.git_out("rev-parse", "HEAD"), "subject": "first", "clean": True}
+        assert preview == expected, f"the commit, its subject, a clean tree: {preview}"
+
+    def test_preview_reports_the_subject_of_the_commit_the_ref_names_not_of_head(self):
+        first = self.git_out("rev-parse", "HEAD")
+        (self.repo / "tracked.txt").write_text("two\n")
+        self.git_out("commit", "-q", "-am", "second")
+
+        preview = bench_test.preview(self.repo, first)
+
+        assert (preview["sha"], preview["subject"]) == (first, "first"), f"{preview}"
+
+    def test_preview_resolves_an_annotated_tag_to_the_commit(self):
+        commit = self.git_out("rev-parse", "HEAD")
+        self.git_out("tag", "-a", "-m", "release", "v1")
+
+        preview = bench_test.preview(self.repo, "v1")
+
+        assert preview["sha"] == commit, f"v1 previews its commit {commit}: {preview}"
+
+    @pytest.mark.parametrize(
+        ("change", "clean"),
+        [("modified", False), ("staged", False), ("untracked", True)],
+    )
+    def test_preview_is_clean_unless_a_tracked_file_changed(self, change, clean):
+        if change == "untracked":
+            (self.repo / "untracked.txt").write_text("x\n")
+        else:
+            (self.repo / "tracked.txt").write_text("changed\n")
+        if change == "staged":
+            self.git_out("add", "tracked.txt")
+
+        preview = bench_test.preview(self.repo, "HEAD")
+
+        assert preview["clean"] is clean, f"a {change} file leaves clean {preview['clean']}"
+
+    def test_preview_of_an_unresolvable_ref_raises_called_process_error(self):
+        with pytest.raises(subprocess.CalledProcessError):
+            bench_test.preview(self.repo, "no-such-ref")
+
+    def test_preview_checks_status_without_taking_git_locks(self, monkeypatch):
+        seen = _real_run_spy(monkeypatch)
+
+        bench_test.preview(self.repo, "HEAD")
+
+        status = next(command for command, _ in seen if "status" in command)
+        assert status[:3] == ["git", "--no-optional-locks", "status"], f"no locks: {status}"
+        assert "--porcelain" in status, f"machine-readable: {status}"
+
+
+def _alive(pid):
+    """Whether `pid` is a running process; a zombie awaiting its reaper is not."""
+    try:
+        with open(f"/proc/{pid}/stat") as stat:
+            return stat.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+
+
+def _real_run_spy(monkeypatch):
+    """Wrap `subprocess.Popen` so it records `(command, kwargs)` and still runs for real.
+
+    Returns:
+        list[tuple[list[str], dict]]: Every call, in order.
+    """
+    real_popen = subprocess.Popen
+    seen = []
+
+    def spy(command, **kwargs):
+        seen.append((command, kwargs))
+        return real_popen(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", spy)
+    return seen

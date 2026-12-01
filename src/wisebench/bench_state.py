@@ -1,9 +1,8 @@
-"""Bench state: whether a run is executing, whether the bench is disabled, the timer's state.
+"""Bench state: whether a run is executing, whether a board is closed, the timer's state.
 
 It also changes the timer and `DISABLED`: `stop_timer` and `enable`.
 """
 
-import os
 import subprocess
 import tomllib
 from dataclasses import dataclass
@@ -30,39 +29,17 @@ class Bench:
     timer: str
 
 
-def is_live(directory, run, proc_root):
-    """Whether `run` is executing.
-
-    It is when the run has no result line and a process holds a write `flock` on the records
-    directory's `lock` file.
-
-    The lock is matched by inode only; `/proc/locks` prints the superblock's device, which need
-    not equal the file's `st_dev`. No lock is taken.
+def is_live(run, users):
+    """Whether `run` is executing: it has no result line and its name holds the board's place.
 
     Args:
-        directory (pathlib.Path): The records directory.
-        run (Run): The newest run.
-        proc_root (pathlib.Path): The `/proc` directory.
+        run (Run): The run.
+        users (set[str]): The users holding the board's place; at most one.
 
     Returns:
         bool: True if the run is live.
     """
-    if run.result is not None:
-        return False
-    try:
-        inode = os.stat(Path(directory) / "lock").st_ino
-        locks = (Path(proc_root) / "locks").read_text().splitlines()
-    except OSError:
-        return False
-    for entry in locks:
-        fields = entry.split()
-        try:
-            held = fields[1] == "FLOCK" and fields[3] == "WRITE"
-            if held and int(fields[5].rsplit(":", 1)[1]) == inode:
-                return True
-        except (IndexError, ValueError):
-            continue
-    return False
+    return run.result is None and run.name in users
 
 
 def timer_state(run_unit):
@@ -155,20 +132,37 @@ def read_run_unit():
         return None
 
 
-def read_bench(directory, newest, run_unit, proc_root):
+def read_bench(directory, newest, run_unit, users):
     """Read whether the newest run is live, whether DISABLED exists, and the timer's state.
 
     Args:
-        directory (pathlib.Path): The records directory; DISABLED is checked for presence only.
-        newest (Run | None): The newest run.
+        directory (pathlib.Path): The board's records directory; DISABLED is checked for presence
+            only.
+        newest (Run | None): The board's run: the live one when there is one, else the newest.
         run_unit (str | None): The systemd unit base name; None gives the timer "—".
-        proc_root (pathlib.Path): The `/proc` directory.
+        users (set[str]): The users holding the board's place.
 
     Returns:
         Bench: The bench's state.
     """
     return Bench(
-        live=newest is not None and is_live(directory, newest, proc_root),
+        live=newest is not None and is_live(newest, users),
         disabled=(Path(directory) / DISABLED).exists(),
         timer=DASH if run_unit is None else timer_state(run_unit),
     )
+
+
+def closed(board):
+    """Why a board is closed, if it is: its `env.yaml` is out, or its `DISABLED` is there.
+
+    Args:
+        board (pathlib.Path): The board's folder.
+
+    Returns:
+        str | None: The reason, ready for a message; None when the board is open.
+    """
+    if not (board / "env.yaml").exists():
+        return f"{board.name} has no env.yaml"
+    if (board / "records" / DISABLED).exists():
+        return f"{board.name} is DISABLED"
+    return None

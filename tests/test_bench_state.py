@@ -1,15 +1,13 @@
-"""`bench_state`: liveness from the lock, the timer's state, the run unit, and the systemctl calls
-with their failure texts."""
+"""`bench_state`: liveness from labgrid's users, the timer's state, the run unit, and the systemctl
+calls with their failure texts."""
 
 import subprocess
-from pathlib import Path
 
 import pytest
 from helpers import run_unit_settings, settings_file, start_argv, stop_argv
-from status_helpers import STAMP, mark
+from status_helpers import OLDER, STAMP, mark, run_log
 
-from wisebench import bench_state, runlog
-from wisebench.lock import Lock
+from wisebench import bench_io, bench_state, runlog
 
 FAILURES = [
     pytest.param(
@@ -82,73 +80,37 @@ def test_enable_that_cannot_remove_disabled_says_so_and_does_not_start_the_timer
     assert systemctl.calls == []
 
 
-def proc_tree(tmp_path, holders):
-    """A fake /proc whose `locks` lists `holders` as (mode, pid, dev, inode) FLOCK lines."""
-    proc = tmp_path / "proc"
-    proc.mkdir(parents=True)
-    lines = [
-        f"{i}: FLOCK  ADVISORY  {mode} {pid} {dev}:{inode} 0 EOF"
-        for i, (mode, pid, dev, inode) in enumerate(holders, 1)
-    ]
-    (proc / "locks").write_text("\n".join(lines) + ("\n" if lines else ""))
-    return proc
+NAME = "ci-zero-5585caf"
 
 
-def lock_file(tmp_path):
-    """Create the records directory's lock file; return the directory and the file's inode."""
-    lock = tmp_path / "records" / "lock"
-    lock.parent.mkdir(exist_ok=True)
-    lock.touch()
-    return lock.parent, lock.stat().st_ino
-
-
-def live_run(*extra):
+def live_run(*extra, started="run started kind=run ref=main pr=1 name=" + NAME):
     """A `kind=run` run with only a start marker, then `extra` log text."""
-    return runlog.parse_run(STAMP, mark("run started kind=run ref=main pr=1") + "".join(extra), {})
+    return runlog.parse_run(STAMP, mark(started) + "".join(extra), {})
 
 
 @pytest.mark.parametrize(
-    ("holders", "lock_exists", "result", "expected"),
+    ("run", "users", "expected"),
     [
-        ([("WRITE", "ff:ff", 0)], True, None, True),
-        ([("WRITE", "00:2c", 1)], True, None, False),
-        ([], True, None, False),
-        ([("WRITE", "00:2c", 0)], False, None, False),
-        ([("WRITE", "00:2c", 0)], True, "run error", False),
+        (live_run(), {NAME, "someone"}, True),
+        (live_run(), {"someone"}, False),
+        (live_run(), set(), False),
+        (live_run(mark("run passed", 9)), {NAME}, False),
+        (live_run(started="run started kind=run ref=main pr=1"), {NAME}, False),
     ],
-    ids=["holder (device ignored)", "other inode", "no holder", "no lock file", "result line"],
+    ids=["its name holds the board", "another name", "nobody", "result line", "record from main"],
 )
-def test_a_run_is_live_only_with_no_result_line_and_a_write_flock_on_the_lock_inode(
-    tmp_path, holders, lock_exists, result, expected
+def test_a_run_is_live_only_with_no_result_line_and_its_name_among_labgrids_users(
+    run, users, expected
 ):
-    directory, inode = lock_file(tmp_path)
-    proc = proc_tree(tmp_path, [(mode, 4242, dev, inode + skew) for mode, dev, skew in holders])
-    if not lock_exists:
-        (directory / "lock").unlink()
-    run = live_run(*([mark(result, 0, 9)] if result else []))
+    live = bench_state.is_live(run, users)
 
-    assert bench_state.is_live(directory, run, proc) is expected
+    assert live is expected, f"is_live is {live} for users {users}"
 
 
-def test_is_live_agrees_with_the_real_lock_and_the_real_proc(tmp_path):
-    """The fake /proc is backed: `Lock` takes a real flock and the real /proc/locks shows it."""
-    if not Path("/proc/locks").exists():
-        pytest.skip("no /proc/locks")
-    with Lock(tmp_path):
-        assert bench_state.is_live(tmp_path, live_run(), Path("/proc")) is True
-    assert bench_state.is_live(tmp_path, live_run(), Path("/proc")) is False
+def test_the_run_started_line_names_the_run():
+    run = live_run()
 
-
-def test_garbage_lines_in_proc_locks_are_skipped_before_a_valid_holder(tmp_path):
-    directory, inode = lock_file(tmp_path)
-    proc = proc_tree(tmp_path, [("WRITE", 4242, "00:2c", inode)])
-    valid = (proc / "locks").read_text()
-    (proc / "locks").write_text(
-        "\n1: FLOCK ADVISORY\n2: FLOCK  ADVISORY  WRITE 9 00:2c:notanumber 0 EOF\n"
-        "3: FLOCK  ADVISORY  WRITE 9 nocolon 0 EOF\n" + valid
-    )
-
-    assert bench_state.is_live(directory, live_run(), proc) is True
+    assert run.name == NAME, f"the run's name is read from its started line, not {run.name!r}"
 
 
 @pytest.mark.parametrize(
@@ -193,18 +155,54 @@ def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, u
 def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, systemctl):
     """disabled = DISABLED exists (content unread); live = is_live of the newest run; timer =
     timer_state(run_unit), the dash for a None unit; no newest run is not live."""
-    directory, inode = lock_file(tmp_path)
-    proc = proc_tree(tmp_path, [("WRITE", 4242, "00:2c", inode)])
+    directory = tmp_path / "records"
+    directory.mkdir()
+    users = {NAME}
     systemctl.answer("is-active", returncode=0)
     newest = live_run()
 
-    quiet = bench_state.read_bench(directory, newest, "bench-run", proc)
+    quiet = bench_state.read_bench(directory, newest, "bench-run", users)
     assert quiet == bench_state.Bench(live=True, disabled=False, timer="on")
 
     (directory / "DISABLED").write_bytes(b"\xff\xfe not text")
-    disabled = bench_state.read_bench(directory, newest, None, proc)
+    disabled = bench_state.read_bench(directory, newest, None, users)
     assert disabled == bench_state.Bench(live=True, disabled=True, timer="—")
     assert len(systemctl.calls) == 1
 
-    first_launch = bench_state.read_bench(directory, None, "bench-run", proc)
+    first_launch = bench_state.read_bench(directory, None, "bench-run", users)
     assert first_launch == bench_state.Bench(live=False, disabled=True, timer="on")
+
+
+class TestTheLiveRunOnABoard:
+    """The board's lock decides its live run: the unfinished record whose name holds the board."""
+
+    HOLDER, WAITER = "hand-prod-aaaaaaa", "hand-prod-bbbbbbb"
+
+    @pytest.fixture(autouse=True)
+    def _board(self, bench_clone, coordinator):
+        self.coordinator = coordinator
+        coordinator.create_place("prod")
+        self.root = bench_clone.root
+        records = self.root / "boards" / "prod" / "records"
+        for stamp, name in ((OLDER, self.HOLDER), (STAMP, self.WAITER)):
+            (records / stamp).mkdir(parents=True)
+            (records / stamp / "bench.log").write_text(run_log("target_suite", name=name))
+        (records.parent / "env.yaml").write_text("targets: {}\n")
+        coordinator.hold("prod", user=self.HOLDER)
+        coordinator.client("reserve", "--prio", "-1", "name=prod", user=self.WAITER)
+
+    def test_the_run_holding_the_board_is_first_and_live_though_a_newer_one_waits(self):
+        seen = bench_io.BenchIO(self.root, "prod").look()
+
+        first = seen.runs[0].record
+        assert first == OLDER, f"the holder's run comes first, not {first}"
+        assert seen.bench.live is True, "the run holding the board is live"
+
+    def test_with_the_board_free_a_waiting_jobs_newer_run_is_not_live(self):
+        self.coordinator.release("prod", user=self.HOLDER)
+
+        seen = bench_io.BenchIO(self.root, "prod").look()
+
+        first = seen.runs[0].record
+        assert first == STAMP, f"the newest run comes first, not {first}"
+        assert seen.bench.live is False, "a job waiting for the board is not live on it"

@@ -1,4 +1,4 @@
-"""Builders shared by the status tests: marker text, report lines, run logs and queue entries."""
+"""Builders shared by the status tests: marker text, report lines, run logs and waiting jobs."""
 
 import json
 from datetime import UTC, datetime
@@ -64,7 +64,7 @@ def setup_log(name, minute, *lines):
     return mark(f"setup {name} started", minute) + output(*lines)
 
 
-def run_log(until=None, state="open", kind="run", ref="main", pr=31, **bodies):
+def run_log(until=None, state="open", kind="run", ref="main", pr=31, name=None, **bodies):
     """A run's log: every stage passed up to `until`, which is left in `state`.
 
     Stages start five minutes apart and last two seconds. A run whose last stage is not open ends
@@ -76,12 +76,14 @@ def run_log(until=None, state="open", kind="run", ref="main", pr=31, **bodies):
         kind (str): "run" or "test".
         ref (str): The ref.
         pr (int | None): The PR, for a "run".
+        name (str | None): The run's labgrid name, ending its started line; None for none.
         **bodies (str): Per stage, the text between its markers.
 
     Returns:
         str: The text of `bench.log`.
     """
-    text = mark(f"run started kind={kind} ref={ref}" + (f" pr={pr}" if pr else ""))
+    started = f"run started kind={kind} ref={ref}" + (f" pr={pr}" if pr else "")
+    text = mark(started + (f" name={name}" if name else ""))
     for index, name in enumerate(NAMES if kind == "run" else NAMES[:-1]):
         ends = state if name == until else "passed"
         text += mark(f"stage {name} started", 5 * index) + bodies.get(name, "")
@@ -105,23 +107,23 @@ def stage_of(run, name):
     return next(stage for stage in run.stages if stage.name == name)
 
 
-def hand(entry_id=3, ref="feature-a", sha="1" * 40):
-    """A run queued by hand, as `Queue.entries` lists it."""
-    return {
-        "kind": "test",
-        "id": entry_id,
-        "added": "2026-11-10T03:15:00+00:00",
-        "ref": ref,
-        "sha": sha,
-        "set": None,
-        "skip_build": False,
-        "args": [],
-    }
+def job(
+    kind="test",
+    token="T3",
+    name="hand-zero-1111111",
+    sha="1111111",
+    added="2026-11-10T03:15:00+00:00",
+):
+    """A job waiting for the board, as `BenchIO.jobs` lists it from labgrid's reservations.
 
-
-def merge(pr=14, title="Add slot check", sha="9f8e7d6" + "0" * 33):
-    """A merge-queue entry, as `Queue.entries` lists it."""
-    return {"kind": "run", "pr": pr, "title": title, "sha": sha}
+    Args:
+        kind (str): "test" for a hand job, "run" for a CI job; the prefix of its labgrid name.
+        token (str): Its reservation's token, the row's key and what `:remove` cancels.
+        name (str): Its labgrid name, which `:remove`'s message names.
+        sha (str): The sha7 its labgrid name ends in.
+        added (str): Its reservation's `created`, ISO-8601.
+    """
+    return {"kind": kind, "token": token, "name": name, "sha": sha, "added": added}
 
 
 REAL_RUN = Path(__file__).parent / "fixtures" / "real_run"

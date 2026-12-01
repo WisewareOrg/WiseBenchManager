@@ -1,6 +1,6 @@
-"""Status: `bench status --watch`, Textual's own widgets over the records, the bench and the queue.
+"""Status: `bench status --watch`, Textual's own widgets over one board's records and labgrid.
 
-Writes go through `Queue` and `bench_state` only; nothing here takes a lock or runs git.
+Writes go through `BenchIO` only; nothing here takes a lock or runs git.
 """
 
 import asyncio
@@ -24,17 +24,15 @@ from textual.widgets import (
     Tabs,
 )
 
-from wisebench import palette, rules, view
+from wisebench import clone, palette, rules, view
 from wisebench.bench_io import BenchIO
 from wisebench.command_line import CommandLine
 from wisebench.history_view import HistoryView
+from wisebench.labgrid_adapter import LabgridError
 from wisebench.queue_view import QueueView
 from wisebench.run_view import RunView, StagePane
 
-ENABLE = (
-    "Enable the bench? [y/N] Clears DISABLED and starts the timer;"
-    " the next run checks the board first."
-)
+ENABLE = "Clears DISABLED and starts the timer; the next run checks the board first."
 
 VIM = {
     "j": "down",
@@ -78,11 +76,11 @@ async def in_daemon_thread(call, *args):
 
 
 class Watch(App):
-    """The watch view: Run, Queue and History.
+    """The watch view of one board at a time: Run, Queue and History.
 
     Args:
-        checkout (pathlib.Path): The bench's layer checkout.
-        directory (pathlib.Path): The records directory.
+        root (pathlib.Path): The clone, the bench's state folder; the view opens on its first board
+            whose `env.yaml` is in.
 
     Attributes:
         READ_EVERY (int): Seconds between reads of the records.
@@ -94,7 +92,9 @@ class Watch(App):
     CSS_PATH = "status.tcss"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS = [
-        Binding("1", "live", "Run, the newest run"),
+        Binding("b", "board(1)", "next board"),
+        Binding("B", "board(-1)", "previous board"),
+        Binding("1", "live", "Run, the board's run"),
         Binding("2", "tab('queue')", "Queue"),
         Binding("3", "tab('history')", "History"),
         Binding("colon,semicolon", "command(':')", ":run :remove :disable :enable :q"),
@@ -115,17 +115,18 @@ class Watch(App):
     typed = var(None, init=False)
     previewed = var(None, init=False)
 
-    def __init__(self, checkout, directory):
-        """A view of the records in `directory` and the queue of `checkout`.
+    def __init__(self, root):
+        """A view of the first board of the clone `root` whose `env.yaml` is in.
 
         Args:
-            checkout (pathlib.Path): The bench's layer checkout.
-            directory (pathlib.Path): The records directory.
+            root (pathlib.Path): The clone, the bench's state folder.
         """
         super().__init__()
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name
-        self.io = BenchIO(checkout, directory)
+        self.root = root
+        self.io = BenchIO(root, clone.boards(root)[0])
+        self.unreadable = False
         self.animation_level = "none"
 
     async def on_event(self, event):
@@ -169,6 +170,7 @@ class Watch(App):
             yield QueueView(id="queue").data_bind(Watch.seen, Watch.entries, Watch.previewed)
             yield HistoryView(id="history").data_bind(Watch.seen, Watch.tab)
         with Horizontal(id="bottom"):
+            yield Static(f" {self.io.board} ", id="board")
             yield Static(id="state")
             yield Static(palette.KEYS, id="keys")
         yield Static(id="message")
@@ -185,22 +187,62 @@ class Watch(App):
         """Show the time."""
         self.query_one("#clock").update(view.clock(datetime.now(UTC)))
 
+    async def read_now(self):
+        """Read the shown board's records and state off the screen's thread, and show them.
+
+        A read of a board that is no longer the shown one is dropped. A read that fails because
+        labgrid cannot be read says why and keeps the last read.
+        """
+        io = self.io
+        try:
+            seen = await in_daemon_thread(io.look)
+        except LabgridError as exc:
+            if self.is_running and io is self.io:
+                self.unreadable = True
+                self.say(exc)
+            return
+        if self.is_running and io is self.io:
+            if self.unreadable:
+                self.unreadable = False
+                self.say("")
+            self.seen = seen
+
     @work
     async def read_disk(self):
-        """Read the records and the bench every `READ_EVERY` seconds, off the screen's thread."""
+        """Read the records and the bench every `READ_EVERY` seconds."""
         while True:
-            seen = await in_daemon_thread(self.io.look)
+            await self.read_now()
             if not self.is_running:
                 return
-            self.seen = seen
             await asyncio.sleep(self.READ_EVERY)
+
+    @work(exclusive=True, group="board")
+    async def action_board(self, by):
+        """Show the next or previous board whose `env.yaml` is in, and read it at once.
+
+        Args:
+            by (int): 1 the next, -1 the previous, in name order, round.
+        """
+        boards = clone.boards(self.root)
+        if not boards:
+            return
+        if self.io.board in boards:
+            board = boards[(boards.index(self.io.board) + by) % len(boards)]
+        else:
+            board = boards[0]
+        self.io = BenchIO(self.root, board)
+        self.query_one("#board").update(f" {self.io.board} ")
+        self.record, self.entries, self.seen = None, [], rules.NOTHING
+        self.query_one(RunView).picked = None
+        self.read_queue()
+        await self.read_now()
 
     @work(exclusive=True, group="queue")
     async def read_queue(self):
-        """Read the queue every `QUEUE_EVERY` seconds while its tab shows."""
+        """Read the waiting jobs every `QUEUE_EVERY` seconds while the Queue shows."""
         while self.is_running and self.tab == "queue":
             try:
-                entries, error = await in_daemon_thread(self.io.queue.entries), None
+                entries, error = await in_daemon_thread(self.io.jobs), None
             except Exception as exc:
                 entries, error = None, exc
             if not self.is_running:
@@ -218,7 +260,7 @@ class Watch(App):
             return
         source, ref = self.typed
         try:
-            outcome = await in_daemon_thread(self.io.queue.preview, ref, source)
+            outcome = await in_daemon_thread(self.io.preview, ref, source)
         except Exception as exc:
             outcome = exc
         if self.is_running:
@@ -325,7 +367,8 @@ class Watch(App):
         """
         self.say("")
         target = self.query_one("#queue-rows").key if self.tab == "queue" else None
-        self.query_one(CommandLine).open(text, target, question)
+        job = next((each for each in self.entries if each["token"] == target), None)
+        self.query_one(CommandLine).open(text, job, question)
 
     def action_close(self):
         """Close the command line."""
@@ -363,7 +406,7 @@ class Watch(App):
 
         Args:
             text (str): The command.
-            target (str | None): The queue row that was selected when the line was opened.
+            target (dict | None): The waiting job that was selected when the line was opened.
         """
         if text in (":disable", ":enable") and self.io.unit is None:
             self.say("no [run] unit in the bench's settings file")
@@ -372,13 +415,12 @@ class Watch(App):
         elif text == ":disable":
             self.write(self.io.disable)
         elif text == ":enable":
-            self.action_command("", ENABLE)
+            self.action_command("", f"Enable {self.io.board}? [y/N] {ENABLE}")
         elif text == ":remove":
-            entry = rules.hand_entry(target)
-            if entry is not None:
-                self.write(self.io.remove, entry)
+            if target is not None:
+                self.write(self.io.remove, target["token"], target["name"])
             else:
-                self.say("only hand-queued runs can be removed, from the Queue tab")
+                self.say("only a waiting job can be removed")
         elif typed := rules.typed_run(text):
             self.write(self.io.queue_run, *typed)
         elif text.startswith("/"):
@@ -415,19 +457,22 @@ class Watch(App):
             self.say(f"no match for {missing}")
 
 
-def watch(checkout, directory):
+def watch(root):
     """Run the watch view until the user quits.
 
     Args:
-        checkout (pathlib.Path): The bench's layer checkout.
-        directory (pathlib.Path): The records directory.
+        root (pathlib.Path): The clone, the bench's state folder.
 
     Returns:
-        int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when not on a terminal.
+        int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when not on a terminal
+        or when no board has an `env.yaml`.
     """
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print("BENCH ERROR: bench status --watch needs a terminal", file=sys.stderr)
         return 2
-    app = Watch(checkout, directory)
+    if not clone.boards(root):
+        print("BENCH ERROR: no board has an env.yaml", file=sys.stderr)
+        return 2
+    app = Watch(root)
     app.run(mouse=False)
     return app.return_code or 0

@@ -10,8 +10,7 @@ from status_helpers import (
     OLDER,
     SHA,
     STAMP,
-    hand,
-    merge,
+    job,
     output,
     parsed,
     rep,
@@ -30,6 +29,9 @@ STOPPED = "2026-11-10T03:15:00+00:00\nthe board is gone\n"
 PASSED = parsed(run_log())
 BUILDING = parsed(run_log("build"))
 BY_HAND = parsed(run_log(kind="test", ref="feature-a", pr=None))
+HAND_3 = job("test", "T3", "hand-zero-3333333")
+HAND_4 = job("test", "T4", "hand-zero-4444444")
+CI = job("run", "T9", "ci-zero-9999999")
 
 
 def seen(runs, bench=IDLE, now=None):
@@ -261,42 +263,21 @@ def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live():
     assert idle[0][1][3:5] == ["no result", "—"], "a run the bench left is not running"
 
 
-def test_the_queue_is_the_running_run_then_by_hand_then_the_merge_queue(local_zone):
-    entries = [hand(3), hand(4, "feature-b"), merge(14), merge(15, "Fix", None)]
+def test_the_queue_is_the_running_run_then_the_boards_waiting_jobs_in_labgrids_order(local_zone):
+    jobs = [
+        job("test", "T3", "hand-zero-1111111", "1111111"),
+        job("run", "T4", "ci-zero-2222222", "2222222"),
+    ]
 
-    rows = words(view.queue_rows(rules.queue(seen([BUILDING], LIVE), entries)))
-    idle = words(view.queue_rows(rules.queue(seen([PASSED], IDLE), entries)))
+    rows = words(view.queue_rows(rules.queue(seen([BUILDING], LIVE), jobs)))
+    idle = words(view.queue_rows(rules.queue(seen([PASSED], IDLE), jobs)))
 
     assert rows == [
         ("running", ["▶", "merge queue", "PR #31", SHA[:7], "", "running, build"]),
-        ("hand 3", ["2", "by hand", "feature-a", "1111111", "06:15", ""]),
-        ("hand 4", ["3", "by hand", "feature-b", "1111111", "06:15", ""]),
-        ("merge 14", ["4", "merge queue", "PR #14 Add slot check", "9f8e7d6", "", ""]),
-        ("merge 15", ["5", "merge queue", "PR #15 Fix", "", "", ""]),
-    ], "place, source, what, sha, added, and the running run's stage"
-    assert [cells[0] for _, cells in idle] == ["1", "2", "3", "4"], (
-        "nothing running, no place taken"
-    )
-
-
-@pytest.mark.parametrize(
-    ("run", "entry", "label", "waiting"),
-    [
-        (BUILDING, merge(31, "Add it", SHA), "PR #31 Add it", []),
-        (BUILDING, merge(31, "Add it", "e" * 40), "PR #31 Add it", ["merge 31"]),
-        (BUILDING, merge(31, "Add it", None), "PR #31 Add it", ["merge 31"]),
-        (BUILDING, merge(14), "PR #31", ["merge 14"]),
-        (parsed(run_log("checkout")), merge(14, sha=None), "PR #31", ["merge 14"]),
-    ],
-    ids=["its entry", "its PR rebuilt", "its PR unbuilt", "another's", "nothing checked out yet"],
-)
-def test_the_running_run_takes_its_prs_title_and_leaves_out_its_commits_entry(
-    run, entry, label, waiting
-):
-    (_, running), *rest = words(view.queue_rows(rules.queue(seen([run], LIVE), [entry])))
-
-    assert running[2] == label, "the title of the entry with the run's PR"
-    assert [key for key, _ in rest] == waiting, "only the entry of the running commit is left out"
+        ("T3", ["2", "by hand", "", "1111111", "06:15", ""]),
+        ("T4", ["3", "merge queue", "", "2222222", "06:15", ""]),
+    ], "place, source, a blank what, the name's sha7, added, and the running run's stage"
+    assert [cells[0] for _, cells in idle] == ["1", "2"], "nothing running, no place taken"
 
 
 def test_a_running_run_by_hand_says_so():
@@ -306,19 +287,20 @@ def test_a_running_run_by_hand_says_so():
 
 
 @pytest.mark.parametrize(
-    ("bench", "entries", "place"),
+    ("bench", "jobs", "place"),
     [
         (IDLE, [], "joins as 1"),
-        (IDLE, [merge()], "joins as 1"),
-        (LIVE, [merge()], "joins as 2, after PR #31"),
-        (LIVE, [hand(3), hand(4, "feature-b"), merge()], "joins as 4, after feature-b"),
+        (IDLE, [CI], "joins as 1"),
+        (LIVE, [CI], "joins as 2, after PR #31"),
+        (LIVE, [HAND_3, HAND_4, CI], "joins as 4"),
+        (LIVE, [HAND_3, CI], "joins as 3"),
     ],
-    ids=["empty", "a merge entry", "a running run", "runs by hand"],
+    ids=["empty", "a ci job", "a running run", "runs by hand", "a run by hand and a ci job"],
 )
 def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs(
-    bench, entries, place
+    bench, jobs, place
 ):
-    rows = rules.queue(seen([BUILDING], bench), entries)
+    rows = rules.queue(seen([BUILDING], bench), jobs)
     commit = {"sha": "1234567" + "0" * 33, "subject": "Fix it", "clean": True}
 
     box = view.preview("main", commit, rows).plain.splitlines()
