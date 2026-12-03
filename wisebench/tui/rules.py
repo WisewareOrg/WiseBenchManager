@@ -8,8 +8,8 @@ from collections import Counter
 from datetime import datetime
 from typing import NamedTuple
 
-from wisebench.bench_state import DASH, Bench
-from wisebench.runlog import Section
+from wisebench.lab.bench_state import DASH, Bench
+from wisebench.tui.runlog import Section
 
 _RUN_PROMPT = re.compile(r":run\s+(.*)")
 

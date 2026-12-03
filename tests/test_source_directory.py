@@ -8,7 +8,8 @@ import pytest
 from bench_host import MACHINE, BenchHost, ToyLayer
 from helpers import add_settings, git, has_commit, run_unit_settings, source_repo
 
-from wisebench import bench_test, cli
+from wisebench import cli
+from wisebench.lab import bench_test
 
 
 @pytest.fixture

@@ -233,9 +233,9 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
         **options: `skip_build`, `kind` or `pr`, as the job passes them.
 
     Returns:
-        wisebench.bench_test.BenchTest: The run; its records go in `checkout/records`.
+        wisebench.lab.bench_test.BenchTest: The run; its records go in `checkout/records`.
     """
-    from wisebench import bench_test
+    from wisebench.lab import bench_test
 
     sha = sha or head_sha(checkout)
     return bench_test.BenchTest(

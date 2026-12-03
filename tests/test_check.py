@@ -10,7 +10,7 @@ from github import Auth, CheckRun, Commit, Github, GithubIntegration, Repository
 from github.Installation import Installation
 from github.Requester import Requester
 
-from wisebench import check
+from wisebench.lab import check
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

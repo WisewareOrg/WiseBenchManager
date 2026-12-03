@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wisebench import runlog
+from wisebench.tui import runlog
 
 STAMP = "20261110T030715Z"
 OLDER = "20261109T030715Z"

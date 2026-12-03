@@ -1,4 +1,4 @@
-"""`wisebench.view`: what the operator sees of the runs, the bench and the queue."""
+"""`wisebench.tui.view`: what the operator sees of the runs, the bench and the queue."""
 
 import subprocess
 import unicodedata
@@ -20,7 +20,8 @@ from status_helpers import (
     started_log,
 )
 
-from wisebench import bench_state, palette, rules, view
+from wisebench.lab import bench_state
+from wisebench.tui import palette, rules, view
 
 LIVE = bench_state.Bench(live=True, disabled=False, timer="on")
 IDLE = bench_state.Bench(live=False, disabled=False, timer="on")

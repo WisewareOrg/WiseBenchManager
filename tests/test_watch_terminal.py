@@ -50,7 +50,8 @@ class TestTerminal:
     def start(self, prelude):
         """Start the view in a child process, after `prelude`."""
         code = (
-            "import sys, time\nfrom pathlib import Path\nfrom wisebench import bench_io, status\n"
+            "import sys, time\nfrom pathlib import Path\n"
+            "from wisebench.tui import bench_io, status\n"
             f"{prelude}\n"
             f"sys.exit(status.watch(Path({str(self.clone.root)!r})))"
         )

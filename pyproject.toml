@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.entry-points.pytest11]
-wisebench = "wisebench.plugin"
+wisebench = "wisebench.fixtures.plugin"
 
 [project.scripts]
 bench = "wisebench.cli:main"

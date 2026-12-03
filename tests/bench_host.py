@@ -31,7 +31,7 @@ from tenacity import (
 )
 
 import wisebench
-from wisebench import check
+from wisebench.lab import bench_run, check
 
 BIN = Path(sys.executable).parent
 MACHINE = "raspberrypi0-wifi"
@@ -227,7 +227,9 @@ class ToyLayer:
         repo_with_one_commit(self.origin)
         tools = self.origin / "tools"
         tools.mkdir()
-        (tools / "step.py").write_text(_STEP.format(log=str(self.log), control=str(self.control)))
+        (tools / "step.py").write_text(
+            _STEP.format(log=str(self.log), control=str(self.control), job=bench_run.__name__)
+        )
         hook = f"{sys.executable} tools/step.py"
         (self.origin / "bench.toml").write_text(
             "[hooks]\n"
@@ -352,10 +354,10 @@ CHILD = (
 
 
 def job():
-    """The pid of the job above this step: the nearest ancestor running wisebench.bench_run."""
+    """The pid of the job above this step: the nearest ancestor running the job module."""
     pid = os.getppid()
     while pid > 1:
-        if b"wisebench.bench_run" in Path(f"/proc/{{pid}}/cmdline").read_bytes():
+        if b"{job}" in Path(f"/proc/{{pid}}/cmdline").read_bytes():
             return pid
         pid = int(Path(f"/proc/{{pid}}/stat").read_text().rsplit(")", 1)[1].split()[1])
     raise RuntimeError("no job above this step")
@@ -405,7 +407,7 @@ class BenchHost:
         package = Path(wisebench.__spec__.origin).parent
         shutil.copytree(
             package,
-            root / "src" / "wisebench",
+            root / "wisebench",
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__"),
         )
@@ -416,7 +418,7 @@ class BenchHost:
         self.systemctl.write_text(f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\n')
         self.systemctl.chmod(0o755)
         job_process = Path(__file__).parent / "job_process"
-        monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(root / "src"), str(job_process)]))
+        monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(root), str(job_process)]))
         monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
 
@@ -490,14 +492,14 @@ class BenchHost:
         return until(self.jobs, lambda alive: not alive, seconds)
 
     def job_pids(self):
-        """The pids of the live jobs themselves, `python -m wisebench.bench_run`."""
+        """The pids of the live jobs themselves, `python -m <the job module>`."""
         found = []
         for pid in self.jobs():
             try:
                 argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
             except OSError:
                 continue
-            if b"wisebench.bench_run" in argv:
+            if bench_run.__name__.encode() in argv:
                 found.append(pid)
         return found
 
@@ -509,7 +511,7 @@ class BenchHost:
                 argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:-1]
             except OSError:
                 continue
-            if b"wisebench.bench_run" in argv:
+            if bench_run.__name__.encode() in argv:
                 found.append(json.loads(argv[-1]))
         return found
 

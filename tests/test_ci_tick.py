@@ -12,8 +12,9 @@ import pytest
 from bench_host import BenchHost, GitHub, ToyLayer, until
 from helpers import add_settings, run_unit_settings
 
-from wisebench import bench_run, cli
-from wisebench.bench_test import CandidateFailure
+from wisebench import cli
+from wisebench.lab import bench_run
+from wisebench.lab.bench_test import CandidateFailure
 
 ZERO, THREE = "raspberrypi0-wifi", "raspberrypi3"
 

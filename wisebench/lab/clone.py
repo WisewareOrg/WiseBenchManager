@@ -11,7 +11,7 @@ def root():
     Returns:
         pathlib.Path: The WiseBenchManager clone the package is installed in.
     """
-    return Path(wisebench.__file__).resolve().parents[2]
+    return Path(wisebench.__file__).resolve().parents[1]
 
 
 def builder(root):

@@ -42,7 +42,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         directory) and `bench_env` (the path of the fake `bench.env`).
     """
     root = clone_root(tmp_path)
-    package = root / "src" / "wisebench"
+    package = root / "wisebench"
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("")
     (root / "pyproject.toml").write_text('[project]\nname = "wisebench"\nversion = "0"\n')

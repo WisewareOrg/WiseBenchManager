@@ -7,7 +7,8 @@ import pytest
 from helpers import run_unit_settings, settings_file, start_argv, stop_argv
 from status_helpers import OLDER, STAMP, mark, run_log
 
-from wisebench import bench_io, bench_state, runlog
+from wisebench.lab import bench_state
+from wisebench.tui import bench_io, runlog
 
 FAILURES = [
     pytest.param(
