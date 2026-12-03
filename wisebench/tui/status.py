@@ -24,7 +24,7 @@ from textual.widgets import (
     Tabs,
 )
 
-from wisebench.lab import clone
+from wisebench.lab import state
 from wisebench.lab.labgrid_adapter import LabgridError
 from wisebench.tui import palette, rules, view
 from wisebench.tui.bench_io import BenchIO
@@ -126,7 +126,7 @@ class Watch(App):
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name
         self.root = root
-        self.io = BenchIO(root, clone.boards(root)[0])
+        self.io = BenchIO(root, state.boards(root)[0])
         self.unreadable = False
         self.animation_level = "none"
 
@@ -224,7 +224,7 @@ class Watch(App):
         Args:
             by (int): 1 the next, -1 the previous, in name order, round.
         """
-        boards = clone.boards(self.root)
+        boards = state.boards(self.root)
         if not boards:
             return
         if self.io.board in boards:
@@ -471,7 +471,7 @@ def watch(root):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print("BENCH ERROR: bench status --watch needs a terminal", file=sys.stderr)
         return 2
-    if not clone.boards(root):
+    if not state.boards(root):
         print("BENCH ERROR: no board has an env.yaml", file=sys.stderr)
         return 2
     app = Watch(root)

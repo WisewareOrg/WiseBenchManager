@@ -9,8 +9,6 @@ from pathlib import Path
 import pytest
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
-from wisebench.lab import clone
-
 _LISTEN_TIMEOUT = 10
 _LISTEN_INTERVAL = 0.1
 
@@ -172,8 +170,8 @@ class Proxy:
 
 
 def _tools():
-    """The clone's own mitmproxy environment: `<clone>/tools/mitmproxy`."""
-    return clone.root() / "tools" / "mitmproxy"
+    """The mitmproxy environment in this package's own source tree: `<tree>/tools/mitmproxy`."""
+    return Path(__file__).resolve().parents[2] / "tools" / "mitmproxy"
 
 
 def _flows(path, growing=False):

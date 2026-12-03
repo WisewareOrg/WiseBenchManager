@@ -8,8 +8,28 @@ import subprocess
 import sys
 
 from wisebench.lab import bench_run
-from wisebench.lab.clone import root
+from wisebench.lab.config import state_folder
 from wisebench.tui import status
+
+
+def build_parser():
+    """The `bench` command line's argparse parser.
+
+    Returns:
+        argparse.ArgumentParser: The parser, with one subparser per subcommand.
+    """
+    parser = argparse.ArgumentParser(prog="bench")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    test_parser = subparsers.add_parser("test")
+    test_parser.add_argument("ref")
+    test_parser.add_argument("--board", required=True)
+    test_parser.add_argument("--set", dest="set_name", default=None)
+    test_parser.add_argument("--skip-build", action="store_true")
+    test_parser.add_argument("-C", dest="source", default=None)
+    subparsers.add_parser("run")
+    status_parser = subparsers.add_parser("status")
+    status_parser.add_argument("--watch", action="store_true", required=True)
+    return parser
 
 
 def main(argv=None):
@@ -32,20 +52,13 @@ def main(argv=None):
     else:
         own_args, pytest_args = argv, []
 
-    parser = argparse.ArgumentParser(prog="bench")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-    test_parser = subparsers.add_parser("test")
-    test_parser.add_argument("ref")
-    test_parser.add_argument("--board", required=True)
-    test_parser.add_argument("--set", dest="set_name", default=None)
-    test_parser.add_argument("--skip-build", action="store_true")
-    test_parser.add_argument("-C", dest="source", default=None)
-    subparsers.add_parser("run")
-    status_parser = subparsers.add_parser("status")
-    status_parser.add_argument("--watch", action="store_true", required=True)
-    args = parser.parse_args(own_args)
+    args = build_parser().parse_args(own_args)
 
-    clone = root()
+    try:
+        clone = state_folder()
+    except ValueError as exc:
+        print(f"BENCH ERROR: {exc}", file=sys.stderr)
+        return 2
     if args.command == "status":
         return status.watch(clone)
 

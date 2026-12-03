@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wisebench.lab import bench_state, bench_test, clone, labgrid_adapter
+from wisebench.lab import bench_state, bench_test, labgrid_adapter, state
 from wisebench.lab.bench_test import BenchFailure, BenchTest, CandidateFailure
 from wisebench.lab.check import Check
 from wisebench.lab.config import Config, settings_path
@@ -140,13 +140,13 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
         BenchFailure: Fetching the commit from `source` failed or timed out.
         ValueError: The settings file has no `[run] unit`.
     """
-    folder = clone.board(root, board)
+    folder = state.board(root, board)
     if reason := bench_state.closed(folder):
         raise RuntimeError(reason)
     checkout = folder / "checkout"
     sha = bench_test.resolve(checkout, ref, source)
     if source is not None:
-        for tree in (clone.builder(root), checkout):
+        for tree in (state.builder(root), checkout):
             bench_test.fetch_from(tree, source, sha)
     place = labgrid_adapter.tags().get(board)
     if place is None or "machine" not in place:
@@ -180,13 +180,13 @@ def tick(root):
         ValueError: The settings file has no `[run] unit`, or no complete `[github]` table.
         Exception: Whatever the read of labgrid or GitHub raised.
     """
-    config = Config.load(clone.builder(root) / "bench.toml", settings_path())
+    config = Config.load(state.builder(root) / "bench.toml", settings_path())
     if config.run_unit is None:
         raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
     tags = labgrid_adapter.tags()
     machines = {}
     for name, place in sorted(tags.items()):
-        if place.get("ci") == "yes" and not bench_state.closed(clone.board(root, name)):
+        if place.get("ci") == "yes" and not bench_state.closed(state.board(root, name)):
             if "machine" not in place:
                 raise RuntimeError(f"labgrid has no place {name} with a machine tag")
             machines[name] = place["machine"]
@@ -273,7 +273,7 @@ class Job:
         self.kind, self.pr, self.set_name = kind, pr, set_name
         self.skip_build, self.check_id, self.pytest_args = skip_build, check_id, pytest_args
         self.name = job_name(kind, board, sha)
-        self.folder = clone.board(self.root, board)
+        self.folder = state.board(self.root, board)
 
     def run(self):
         """Run the job; a bench fault writes the board's `DISABLED`, stops the timer and re-raises.
@@ -296,8 +296,8 @@ class Job:
             kind=self.kind,
             pr=self.pr,
             sha=self.sha,
-            builder=clone.builder(self.root),
-            image_dir=clone.image(self.root, self.sha, self.machine),
+            builder=state.builder(self.root),
+            image_dir=state.image(self.root, self.sha, self.machine),
             machine=self.machine,
             priority=PRIORITY[self.kind],
             name=self.name,
