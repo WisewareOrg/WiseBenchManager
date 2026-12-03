@@ -1,4 +1,7 @@
-"""The bench's state folder: where its builder, boards and images live under the folder."""
+"""The bench's state folder: where its builder, boards and images live under the folder.
+
+`config.state_folder()` finds the folder.
+"""
 
 
 def builder(root):

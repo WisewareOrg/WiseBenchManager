@@ -9,7 +9,7 @@ def settings_path():
     """The bench's own settings file, `~/.config/wisebench/bench.toml`.
 
     Returns:
-        pathlib.Path: Where `[github]` and `[run]` are read from; the file may not exist.
+        pathlib.Path: Where `[state]`, `[github]` and `[run]` are read from; the file may not exist.
     """
     return Path.home() / ".config" / "wisebench" / "bench.toml"
 
@@ -30,12 +30,14 @@ def state_folder():
         with open(settings, "rb") as f:
             value = tomllib.load(f)["state"]["folder"]
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
-        raise ValueError(f"{settings} has no readable [state] folder") from exc
+        raise ValueError(f"{settings} has no readable [state] folder: {exc!r}") from exc
     try:
-        folder = Path(value).expanduser() if isinstance(value, str) and value else None
-    except RuntimeError as exc:
-        raise ValueError(f"[state] folder in {settings} is not a usable path: {value!r}") from exc
-    if folder is None or not folder.is_absolute():
+        folder = Path(value).expanduser()
+    except (TypeError, RuntimeError) as exc:
+        raise ValueError(
+            f"[state] folder in {settings} is not an absolute path: {value!r}"
+        ) from exc
+    if not folder.is_absolute():
         raise ValueError(f"[state] folder in {settings} is not an absolute path: {value!r}")
     if not folder.is_dir():
         raise ValueError(f"[state] folder in {settings} is not a folder: {folder}")

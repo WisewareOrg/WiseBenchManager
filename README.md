@@ -250,7 +250,10 @@ ln -s "$PWD/WiseBenchManager/tools/mitmproxy/.venv/bin/mitmdump" ~/.local/bin/mi
 git clone <the layer repository> <state>/builder
 ```
 
-The state folder is the one `[state] folder` names, not this clone. The link puts `bench` on `PATH`
+Create the state folder first (`mkdir -p <state>`) and name it with `[state] folder` in
+`~/.config/wisebench/bench.toml` ("What a layer provides" gives the key, its rules and the
+layout); with no key, every `bench` command exits 2. The state folder is the one `[state] folder`
+names, not this clone. The link puts `bench` on `PATH`
 without activating the venv. `<state>/builder/` is the builder's clone of the layer, where every
 build runs, and `<state>/images/<commit>/<machine>/` holds the finished images, kept; none is a
 working tree to edit in. `<state>` in the commands is that folder. A job

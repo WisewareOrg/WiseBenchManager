@@ -62,11 +62,8 @@ def write_mark(fd, event):
     os.write(fd, f"bench: {timestamp} {event}\n".encode())
 
 
-def _run_dir(config):
+def _run_dir():
     """The directory this run's records go in.
-
-    Args:
-        config (pytest.Config): The session's pytest configuration.
 
     Returns:
         pathlib.Path | None: `BENCH_RECORD_DIR`, or `None` outside a job.
@@ -101,14 +98,13 @@ def bench_candidate(request):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
-    """Sets this run's timestamp and, inside a job, points pytest-reportlog at its report path.
+    """Sets the run's start and folder and, inside a job, points pytest-reportlog at its report.
 
     Args:
         config (pytest.Config): The session's pytest configuration.
     """
-    config._wisebench_timestamp = datetime.now(UTC).strftime(TIMESTAMP)
     config._wisebench_start = datetime.now(UTC)
-    config._wisebench_run_dir = _run_dir(config)
+    config._wisebench_run_dir = _run_dir()
     if config._wisebench_run_dir is not None:
         config.option.report_log = str(config._wisebench_run_dir / "report.jsonl")
 
@@ -148,7 +144,7 @@ def pytest_collection_finish(session):
     Args:
         session (pytest.Session): The session whose collection finished.
     """
-    if environ.get(BENCH_RECORD_DIR):
+    if session.config._wisebench_run_dir is not None:
         for item in session.items:
             write_mark(_STDOUT_FD, f"test queued {item.nodeid}")
 
@@ -161,7 +157,7 @@ def pytest_fixture_setup(fixturedef, request):
         fixturedef (pytest.FixtureDef): The fixture being set up.
         request (pytest.FixtureRequest): The request that needs it.
     """
-    if environ.get(BENCH_RECORD_DIR) and "bench_candidate" in fixturedef.argnames:
+    if request.config._wisebench_run_dir is not None and "bench_candidate" in fixturedef.argnames:
         write_mark(_STDOUT_FD, f"setup {fixturedef.argname} started")
     return (yield)
 
@@ -173,6 +169,6 @@ def pytest_runtest_call(item):
     Args:
         item (pytest.Item): The test about to run.
     """
-    if environ.get(BENCH_RECORD_DIR):
+    if item.config._wisebench_run_dir is not None:
         write_mark(_STDOUT_FD, f"test started {item.nodeid}")
     return (yield)

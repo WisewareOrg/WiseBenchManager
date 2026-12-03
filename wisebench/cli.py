@@ -40,7 +40,8 @@ def main(argv=None):
 
     Returns:
         int: 0 a job started (or, for `run`, the tick finished), 2 a ref that is not a commit, a
-        board that is closed, or the bench's own failure; for `status`, the watch loop's exit code.
+        board that is closed, a state folder that is not usable, or the bench's own failure; for
+        `status`, the watch loop's exit code.
 
     Raises:
         SystemExit: argparse rejected the arguments, or printed `--help`.
