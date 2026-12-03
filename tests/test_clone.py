@@ -11,6 +11,7 @@ def test_root_is_the_clone_the_package_is_installed_in_not_the_working_directory
 
 
 def test_root_of_the_real_package_is_the_repository_root_that_holds_pyproject_toml(monkeypatch):
+    # Restores the real package location that the autouse `bench_clone` fixture replaces.
     monkeypatch.setattr(wisebench, "__file__", wisebench.__spec__.origin)
 
     root = clone.root()
