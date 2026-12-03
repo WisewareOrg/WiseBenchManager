@@ -36,12 +36,12 @@ def _run_one_passing_test(pytester, record_dir):
         ("def test_fail():\n    assert False\n", 1),
     ],
 )
-def test_run_json_has_the_named_fields(pytester, in_a_job, body, expected_exit_status):
+def test_run_json_has_the_named_fields(pytester, job_record_dir, body, expected_exit_status):
     """run.json has exactly the always-present fields, with the right exit_status."""
     pytester.makepyfile(body)
     result = pytester.runpytest()
     assert result.ret == expected_exit_status
-    data = json.loads((in_a_job / "run.json").read_text())
+    data = json.loads((job_record_dir / "run.json").read_text())
     assert set(data) == {"version", "command_line", "start", "end", "exit_status"}
     assert data["version"]
     assert data["command_line"]
@@ -49,17 +49,17 @@ def test_run_json_has_the_named_fields(pytester, in_a_job, body, expected_exit_s
     assert data["exit_status"] == expected_exit_status
 
 
-def test_reportlog_lands_under_the_results_dir(pytester, in_a_job):
+def test_reportlog_lands_under_the_results_dir(pytester, job_record_dir):
     """report.jsonl lands under the results directory."""
-    run_dir = _run_one_passing_test(pytester, in_a_job)
+    run_dir = _run_one_passing_test(pytester, job_record_dir)
     assert (run_dir / "report.jsonl").is_file()
 
 
-def test_run_json_carries_the_bench_fields_that_are_set(pytester, monkeypatch, in_a_job):
+def test_run_json_carries_the_bench_fields_that_are_set(pytester, monkeypatch, job_record_dir):
     """run.json carries test_commit and set from their env vars, and omits unset fields."""
     monkeypatch.setenv("BENCH_SHA", "deadbeef")
     monkeypatch.setenv("BENCH_SET", "scratch-set")
-    run_dir = _run_one_passing_test(pytester, in_a_job)
+    run_dir = _run_one_passing_test(pytester, job_record_dir)
     data = json.loads((run_dir / "run.json").read_text())
     assert data["test_commit"] == "deadbeef"
     assert "tree" not in data
@@ -67,10 +67,10 @@ def test_run_json_carries_the_bench_fields_that_are_set(pytester, monkeypatch, i
     assert "skip_build" not in data
 
 
-def test_run_json_carries_skip_build_when_set(pytester, monkeypatch, in_a_job):
+def test_run_json_carries_skip_build_when_set(pytester, monkeypatch, job_record_dir):
     """run.json carries skip_build when BENCH_SKIP_BUILD is set."""
     monkeypatch.setenv("BENCH_SKIP_BUILD", "true")
-    run_dir = _run_one_passing_test(pytester, in_a_job)
+    run_dir = _run_one_passing_test(pytester, job_record_dir)
     data = json.loads((run_dir / "run.json").read_text())
     assert data["skip_build"] == "true"
 
@@ -87,7 +87,7 @@ BROKEN_FIXTURE = """
 """
 
 
-def test_a_fixture_setup_error_substitutes_the_exit_status(pytester, in_a_job):
+def test_a_fixture_setup_error_substitutes_the_exit_status(pytester, job_record_dir):
     """In a job, a fixture erroring during setup substitutes SETUP_ERROR_EXIT_STATUS for
     pytest's own, in the exit code and in run.json."""
     pytester.makepyfile(BROKEN_FIXTURE)
@@ -95,7 +95,7 @@ def test_a_fixture_setup_error_substitutes_the_exit_status(pytester, in_a_job):
     result = pytester.runpytest()
 
     assert result.ret == SETUP_ERROR_EXIT_STATUS
-    data = json.loads((in_a_job / "run.json").read_text())
+    data = json.loads((job_record_dir / "run.json").read_text())
     assert data["exit_status"] == SETUP_ERROR_EXIT_STATUS
 
 
@@ -184,7 +184,7 @@ def test_write_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_on
     assert terminated_lines[1].startswith("bench: ")
 
 
-@pytest.mark.usefixtures("in_a_job")
+@pytest.mark.usefixtures("job_record_dir")
 def test_the_marker_hooks_mark_a_test_queued_and_started_and_only_candidate_fixtures_set_up(
     pytester, tmp_path
 ):

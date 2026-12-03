@@ -67,7 +67,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
 
 
 @pytest.fixture
-def in_a_job(monkeypatch, tmp_path):
+def job_record_dir(monkeypatch, tmp_path):
     """Run as the job process does: `BENCH_RECORD_DIR` names a fresh folder, which is returned.
 
     Args:

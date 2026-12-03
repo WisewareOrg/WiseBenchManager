@@ -235,7 +235,7 @@ def test_start_kills_a_process_that_never_starts_listening(har, tmp_path, monkey
 
 
 def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(
-    pytester, in_a_job, har
+    pytester, job_record_dir, har
 ):
     """The fixture yields a `Proxy`, and records the sha256, served_count and killed_count."""
     pytester.makepyfile(f"""
@@ -255,18 +255,18 @@ def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_coun
 
     with open(har, "rb") as f:
         expected_sha256 = hashlib.file_digest(f, "sha256").hexdigest()
-    report = (in_a_job / "report.jsonl").read_text()
+    report = (job_record_dir / "report.jsonl").read_text()
     assert f'"recording_sha256", "{expected_sha256}"' in report
     assert '"served_count", 1]' in report
     assert '"killed_count", 0]' in report
 
-    proxy_logs = list(in_a_job.glob("proxy-test_it-*.log"))
+    proxy_logs = list(job_record_dir.glob("proxy-test_it-*.log"))
     assert len(proxy_logs) == 1
     assert "[replay]" in proxy_logs[0].read_text()
 
 
 def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(
-    pytester, in_a_job, har
+    pytester, job_record_dir, har
 ):
     """`served_count` sums every replay, not the count of distinct recorded requests."""
     pytester.makepyfile(f"""
@@ -285,11 +285,11 @@ def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_r
     result = pytester.runpytest()
     result.assert_outcomes(passed=1)
 
-    report = (in_a_job / "report.jsonl").read_text()
+    report = (job_record_dir / "report.jsonl").read_text()
     assert '"served_count", 2]' in report
 
 
-def test_proxy_fixture_records_a_kill_and_the_session_continues(pytester, in_a_job, har):
+def test_proxy_fixture_records_a_kill_and_the_session_continues(pytester, job_record_dir, har):
     """A kill never fails the test or ends the session; served_count counts only replays."""
     pytester.makepyfile(f"""
         import urllib.error
@@ -312,13 +312,13 @@ def test_proxy_fixture_records_a_kill_and_the_session_continues(pytester, in_a_j
     assert result.ret == 0
     result.assert_outcomes(passed=2)
 
-    report = (in_a_job / "report.jsonl").read_text()
+    report = (job_record_dir / "report.jsonl").read_text()
     assert '"served_count", 0]' in report
     assert '"killed_count", 1]' in report
 
 
 def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
-    pytester, in_a_job, har
+    pytester, job_record_dir, har
 ):
     """A non-HTTP flow is counted into killed_count, and the session continues past it."""
     pytester.makepyfile(f"""
@@ -353,7 +353,7 @@ def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
     assert result.ret == 0
     result.assert_outcomes(passed=2)
 
-    report = (in_a_job / "report.jsonl").read_text()
+    report = (job_record_dir / "report.jsonl").read_text()
     assert '"killed_count", 1]' in report
 
 
