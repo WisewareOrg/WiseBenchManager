@@ -10,13 +10,10 @@ import time
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 
 from wisebench.fixtures import proxy
-
-_TOOLS_ENV = Path(__file__).resolve().parents[1] / "tools" / "mitmproxy"
 
 _HIT_URL = "http://example.invalid/hello"
 _HIT_BODY = b"hello-body"
@@ -31,13 +28,6 @@ _TCP_GARBAGE = b"not-http-or-tls\n"
 _BOTH_METHODS_URL = "http://example.invalid/submit"
 _GET_RESPONSE = "from-get"
 _POST_RESPONSE = "from-post"
-
-
-@pytest.fixture(autouse=True)
-def _tools_env(bench_clone):
-    """Give the fake clone this repository's `tools/mitmproxy`, synced, as its own."""
-    (bench_clone.root / "tools").mkdir()
-    (bench_clone.root / "tools" / "mitmproxy").symlink_to(_TOOLS_ENV, target_is_directory=True)
 
 
 def _har_entry(url, body, method="GET", request_body=None):

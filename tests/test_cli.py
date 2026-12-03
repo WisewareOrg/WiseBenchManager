@@ -1,10 +1,11 @@
-"""`main`'s exit-code mapping for the CI tick and `bench status`."""
+"""`main`'s exit-code mapping for the CI tick and `bench status`, and the state folder it needs."""
 
+import argparse
 import contextlib
 
 import pytest
 from bench_host import MACHINE, BenchHost, GitHub, ToyLayer
-from helpers import add_settings, run_unit_settings
+from helpers import add_settings, run_unit_settings, settings_file
 
 from wisebench import cli
 from wisebench.lab import bench_test, check
@@ -100,3 +101,80 @@ def test_main_status_without_watch_exits_2_asking_for_it(watched, capsys):
     assert "--watch" in err
     assert "invalid choice" not in err
     assert watched == []
+
+
+ARGV_BY_SUBCOMMAND = {
+    "test": ["test", "HEAD", "--board", "bench"],
+    "run": ["run"],
+    "status": ["status", "--watch"],
+}
+
+BAD_STATE_SETTINGS = {
+    "no key": "",
+    "relative path": '[state]\nfolder = "relative/state"\n',
+    "missing folder": '[state]\nfolder = "/no/such/folder/for/wisebench"\n',
+}
+
+
+def test_the_argv_table_covers_every_subcommand_of_the_parser():
+    """A new subcommand fails here until the table below it covers it."""
+    parser = cli.build_parser()
+    subcommands = next(
+        action for action in parser._actions if isinstance(action, argparse._SubParsersAction)
+    ).choices
+
+    assert set(subcommands) == set(ARGV_BY_SUBCOMMAND), (
+        f"parser subcommands {sorted(subcommands)}, argv table {sorted(ARGV_BY_SUBCOMMAND)}"
+    )
+
+
+@pytest.mark.parametrize("settings", BAD_STATE_SETTINGS.values(), ids=BAD_STATE_SETTINGS.keys())
+@pytest.mark.parametrize("argv", ARGV_BY_SUBCOMMAND.values(), ids=ARGV_BY_SUBCOMMAND.keys())
+def test_every_subcommand_exits_2_naming_the_key_and_file_when_the_state_folder_is_unusable(
+    watched, capsys, argv, settings
+):
+    """The state folder key is absent, relative or names no folder: exit 2, nothing started."""
+    settings_file().write_text(settings)
+
+    exited = cli.main(argv)
+
+    assert exited == 2, f"{argv} exits {exited}, not 2"
+    err = capsys.readouterr().err
+    assert err.startswith("BENCH ERROR:"), f"stderr starts with BENCH ERROR: {err!r}"
+    assert "[state] folder" in err, f"it names the key: {err!r}"
+    assert str(settings_file()) in err, f"it names the settings file: {err!r}"
+    assert watched == [], "the watch loop never started"
+
+
+@pytest.mark.parametrize("argv", ARGV_BY_SUBCOMMAND.values(), ids=ARGV_BY_SUBCOMMAND.keys())
+def test_every_subcommand_exits_2_when_there_is_no_settings_file(watched, capsys, argv):
+    """No settings file at all is the same refusal."""
+    settings_file().unlink()
+
+    exited = cli.main(argv)
+
+    assert exited == 2, f"{argv} exits {exited}, not 2"
+    err = capsys.readouterr().err
+    assert "[state] folder" in err, f"it names the key: {err!r}"
+    assert str(settings_file()) in err, f"it names the settings file: {err!r}"
+
+
+def test_help_exits_0_without_the_state_folder_key(watched):
+    """argparse runs before the key is read, so `--help` needs no settings."""
+    settings_file().write_text("")
+
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["--help"])
+
+    assert raised.value.code == 0
+
+
+def test_an_argument_error_exits_2_through_argparse_without_the_state_folder_key(watched, capsys):
+    """A usage error is argparse's, not a `BENCH ERROR`, whether or not the key is set."""
+    settings_file().write_text("")
+
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["status"])
+
+    assert raised.value.code == 2
+    assert "BENCH ERROR" not in capsys.readouterr().err

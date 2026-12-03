@@ -3,8 +3,8 @@
 Nothing labgrid-shaped is faked. The coordinator is labgrid's own, on a free local port, read and
 driven through `labgrid-client` as the owner would. The toy layer is a git repository whose hooks
 and suites append one JSON line per step to a log outside every tree. The bench runs as its
-installed `bench` command against a copy of the package in the fake clone, so the detached job
-it starts finds the same clone.
+installed `bench` command against a copy of the package outside the state folder, so the
+detached job it starts runs the code under test.
 """
 
 import contextlib
@@ -385,18 +385,19 @@ def test_{step}(request):
 
 
 class BenchHost:
-    """The bench's clone and state folder, the `bench` command, and the jobs it starts.
+    """The bench's state folder, the `bench` command, and the jobs it starts.
 
-    The clone gets a copy of the package under test, found first through `PYTHONPATH`, so a job
-    the bench starts in the background resolves the same clone. `systemctl` on the bench's
+    A copy of the package under test, kept apart from the state folder, is found first through
+    `PYTHONPATH`, so a job the bench starts in the background runs it. `systemctl` on the bench's
     `PATH` is a stub logging its arguments, so no job reaches the host's timers. Every process
     the bench starts carries a marker in its environment; `jobs()` finds them by it. All three
     are set in this process's environment, so a job the bench starts from inside the test
     process, as a tick does, carries them too.
 
     Args:
-        root (pathlib.Path): The fake clone, the bench's state folder.
-        scratch (pathlib.Path): A directory outside the clone for the stubs and their logs.
+        root (pathlib.Path): The bench's state folder.
+        scratch (pathlib.Path): A directory outside the state folder for the stubs, their logs and
+            the package copy.
         monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
     """
 
@@ -405,9 +406,10 @@ class BenchHost:
         name, value = "WISEBENCH_TEST_JOB", uuid.uuid4().hex
         self.marker = f"{name}={value}"
         package = Path(wisebench.__spec__.origin).parent
+        copy = scratch / "job-package"
         shutil.copytree(
             package,
-            root / "wisebench",
+            copy / "wisebench",
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__"),
         )
@@ -418,7 +420,7 @@ class BenchHost:
         self.systemctl.write_text(f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\n')
         self.systemctl.chmod(0o755)
         job_process = Path(__file__).parent / "job_process"
-        monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(root), str(job_process)]))
+        monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(copy), str(job_process)]))
         monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
 
