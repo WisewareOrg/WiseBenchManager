@@ -28,7 +28,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     """Make a fake WiseBenchManager clone and put the package in it, for every test.
 
     `wisebench.__file__` points into the fake, so the clone locator finds it and no test can reach
-    the live clone. The clone is a git repo with `pyproject.toml`, `records/` and `checkout/`,
+    the live clone. The clone is a git repo with `pyproject.toml` and `checkout/`,
     which is its own git repo holding one commit. HOME is `tmp_path`, with an empty
     `~/.config/wisebench/bench.env`. The working directory is an unrelated empty directory.
 
@@ -38,7 +38,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         _isolated_home (None): Orders this fixture after HOME is set.
 
     Returns:
-        types.SimpleNamespace: `root`, `records`, `checkout`, `elsewhere` (the working
+        types.SimpleNamespace: `root`, `checkout`, `elsewhere` (the working
         directory) and `bench_env` (the path of the fake `bench.env`).
     """
     root = clone_root(tmp_path)
@@ -47,7 +47,6 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     (package / "__init__.py").write_text("")
     (root / "pyproject.toml").write_text('[project]\nname = "wisebench"\nversion = "0"\n')
     subprocess.run(["git", "init", "-q"], cwd=root, check=True, capture_output=True)
-    (root / "records").mkdir()
     checkout = root / "checkout"
     checkout.mkdir()
     repo_with_one_commit(checkout)
@@ -60,7 +59,6 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     monkeypatch.chdir(elsewhere)
     return SimpleNamespace(
         root=root,
-        records=root / "records",
         checkout=checkout,
         elsewhere=elsewhere,
         bench_env=bench_env,

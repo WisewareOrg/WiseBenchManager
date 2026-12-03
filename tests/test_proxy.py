@@ -245,9 +245,11 @@ def test_start_kills_a_process_that_never_starts_listening(har, tmp_path, monkey
 
 
 def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(
-    pytester, monkeypatch, har, bench_clone
+    pytester, monkeypatch, har, tmp_path
 ):
     """The fixture yields a `Proxy`, and records the sha256, served_count and killed_count."""
+    run_dir = tmp_path / "record"
+    monkeypatch.setenv("BENCH_RECORD_DIR", str(run_dir))
     pytester.makepyfile(f"""
         import urllib.request
 
@@ -263,7 +265,6 @@ def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_coun
     result = pytester.runpytest()
     result.assert_outcomes(passed=1)
 
-    run_dir = next(bench_clone.records.iterdir())
     with open(har, "rb") as f:
         expected_sha256 = hashlib.file_digest(f, "sha256").hexdigest()
     report = (run_dir / "report.jsonl").read_text()
@@ -277,9 +278,11 @@ def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_coun
 
 
 def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(
-    pytester, monkeypatch, har, bench_clone
+    pytester, monkeypatch, har, tmp_path
 ):
     """`served_count` sums every replay, not the count of distinct recorded requests."""
+    run_dir = tmp_path / "record"
+    monkeypatch.setenv("BENCH_RECORD_DIR", str(run_dir))
     pytester.makepyfile(f"""
         import urllib.request
 
@@ -296,15 +299,16 @@ def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_r
     result = pytester.runpytest()
     result.assert_outcomes(passed=1)
 
-    run_dir = next(bench_clone.records.iterdir())
     report = (run_dir / "report.jsonl").read_text()
     assert '"served_count", 2]' in report
 
 
 def test_proxy_fixture_records_a_kill_and_the_session_continues(
-    pytester, monkeypatch, har, bench_clone
+    pytester, monkeypatch, har, tmp_path
 ):
     """A kill never fails the test or ends the session; served_count counts only replays."""
+    run_dir = tmp_path / "record"
+    monkeypatch.setenv("BENCH_RECORD_DIR", str(run_dir))
     pytester.makepyfile(f"""
         import urllib.error
         import urllib.request
@@ -326,16 +330,17 @@ def test_proxy_fixture_records_a_kill_and_the_session_continues(
     assert result.ret == 0
     result.assert_outcomes(passed=2)
 
-    run_dir = next(bench_clone.records.iterdir())
     report = (run_dir / "report.jsonl").read_text()
     assert '"served_count", 0]' in report
     assert '"killed_count", 1]' in report
 
 
 def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
-    pytester, monkeypatch, har, bench_clone
+    pytester, monkeypatch, har, tmp_path
 ):
     """A non-HTTP flow is counted into killed_count, and the session continues past it."""
+    run_dir = tmp_path / "record"
+    monkeypatch.setenv("BENCH_RECORD_DIR", str(run_dir))
     pytester.makepyfile(f"""
         import socket
 
@@ -368,9 +373,39 @@ def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
     assert result.ret == 0
     result.assert_outcomes(passed=2)
 
-    run_dir = next(bench_clone.records.iterdir())
     report = (run_dir / "report.jsonl").read_text()
     assert '"killed_count", 1]' in report
+
+
+def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(
+    pytester, monkeypatch, har, bench_clone
+):
+    """With BENCH_RECORD_DIR unset the proxy replays, and no log, flow file or record is written
+    outside pytest's temporary folders."""
+    monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
+    pytester.makepyfile(f"""
+        import urllib.request
+
+        import pytest
+
+        @pytest.mark.parametrize("proxy", [{str(har)!r}], indirect=True)
+        def test_it(proxy):
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({{"http": f"http://127.0.0.1:{{proxy.port}}"}})
+            )
+            assert opener.open({_HIT_URL!r}, timeout=5).read() == {_HIT_BODY!r}
+    """)
+
+    result = pytester.runpytest()
+
+    result.assert_outcomes(passed=1)
+    written = [
+        found
+        for folder in (bench_clone.root, pytester.path)
+        for pattern in ("report.jsonl", "run.json", "proxy-*")
+        for found in folder.rglob(pattern)
+    ]
+    assert written == [], f"a run outside a job wrote {written}; it must write no record"
 
 
 def test_proxy_fixture_exits_2_on_an_unreadable_recording(pytester, monkeypatch, tmp_path):
