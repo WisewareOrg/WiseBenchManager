@@ -247,10 +247,11 @@ uv sync --project WiseBenchManager --frozen
 ln -s "$PWD/WiseBenchManager/.venv/bin/bench" ~/.local/bin/bench
 uv sync --project WiseBenchManager/tools/mitmproxy --frozen
 ln -s "$PWD/WiseBenchManager/tools/mitmproxy/.venv/bin/mitmdump" ~/.local/bin/mitmdump
+mkdir -p <state>
 git clone <the layer repository> <state>/builder
 ```
 
-Create the state folder first (`mkdir -p <state>`) and name it with `[state] folder` in
+Name the state folder with `[state] folder` in
 `~/.config/wisebench/bench.toml` ("What a layer provides" gives the key, its rules and the
 layout); with no key, every `bench` command exits 2. The state folder is the one `[state] folder`
 names, not this clone. The link puts `bench` on `PATH`
