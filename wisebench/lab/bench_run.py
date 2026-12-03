@@ -1,6 +1,6 @@
 """BenchRun: the CI tick, the start of a job, and one job -- the builder's line, then a board's.
 
-A job is a plain detached process (`python -m wisebench.lab.bench_run <json>`). It waits in
+A job is a plain detached process (`python -m` this module, given the job as JSON). It waits in
 labgrid's line for the builder unless its image is kept, builds in `builder/`, then waits in its
 board's line and tests in the board's checkout. Its labgrid name says what it is and is its labgrid
 user.
