@@ -20,8 +20,8 @@ bench status --watch           # one board's run, what waits for it, and every r
 ```
 
 `bench` acts on the state folder `[state] folder` names in its settings file, from whatever
-directory it is started in: one state folder, a record history per board. `bench test` resolves the ref to a
-commit in the board's checkout (`boards/<name>/checkout/`), starts the job as a plain detached
+directory it is started in: one state folder, a record history per board. `bench test`
+resolves the ref to a commit in the board's checkout (`boards/<name>/checkout/`), starts the job as a plain detached
 background process, and prints `started <name> <sha>`: the job's labgrid name, which is what
 labgrid lists and what a cancel names, and the commit it will build. It exits 2 and starts nothing
 for a ref that does not resolve to a commit, for a board whose `env.yaml` is out or that is
@@ -402,7 +402,7 @@ per board whatever the records say.
 In this clone, edit `deploy/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`);
 rename both `deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and
 `<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
-`~/.config/wisebench/bench.toml` with `[github]` and `[run]` (see "What a layer provides"). Write
+`~/.config/wisebench/bench.toml` with `[state]`, `[github]` and `[run]` (see "What a layer provides"). Write
 `~/.config/wisebench/bench.env` with whatever the layer's own steps read, which every job reads
 itself. Link and start the units straight from this checkout: `systemctl --user enable
 --now <this clone>/deploy/<unit>.service <this clone>/deploy/<unit>.timer`.

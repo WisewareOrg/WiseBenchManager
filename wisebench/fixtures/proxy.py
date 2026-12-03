@@ -18,8 +18,8 @@ class Proxy:
 
     Holds the subprocess, the port it is listening on, and the log and flow files mitmdump
     writes to; starts mitmdump and waits for it to accept connections. mitmdump, and the
-    `flows.py` that reads flows back with mitmproxy's own `FlowReader`, run from the clone's
-    `tools/mitmproxy` environment. `served` and `killed` report what mitmdump did from that
+    `flows.py` that reads flows back with mitmproxy's own `FlowReader`, run from the package's
+    source-tree `tools/mitmproxy` environment. `served` and `killed` report what mitmdump did from that
     read-back, and work both while mitmdump is running and after `stop`.
     """
 

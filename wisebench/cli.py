@@ -55,19 +55,19 @@ def main(argv=None):
     args = build_parser().parse_args(own_args)
 
     try:
-        clone = state_folder()
+        root = state_folder()
     except ValueError as exc:
         print(f"BENCH ERROR: {exc}", file=sys.stderr)
         return 2
     if args.command == "status":
-        return status.watch(clone)
+        return status.watch(root)
 
     try:
         if args.command == "run":
-            bench_run.tick(clone)
+            bench_run.tick(root)
             return 0
         name, sha = bench_run.start_by_hand(
-            clone,
+            root,
             args.board,
             args.ref,
             source=args.source,
