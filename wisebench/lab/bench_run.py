@@ -74,7 +74,7 @@ def launch(
     """Start a job as a detached background process and return at once.
 
     Args:
-        root (pathlib.Path): The clone, the bench's state folder.
+        root (pathlib.Path): The bench's state folder.
         board (str): The board's name.
         machine (str): The board's `machine=` tag.
         sha (str): The commit to build and test.
@@ -121,7 +121,7 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
     """Start a job of `ref` on a board, as `bench test` and the watch view's `:run` do.
 
     Args:
-        root (pathlib.Path): The clone.
+        root (pathlib.Path): The bench's state folder.
         board (str): The board's name.
         ref (str): The git ref, as typed.
         source (str | None): A directory to resolve `ref` in, as typed; its commit is fetched into
@@ -174,7 +174,7 @@ def tick(root):
     the first without its type's check on the commit.
 
     Args:
-        root (pathlib.Path): The clone.
+        root (pathlib.Path): The bench's state folder.
 
     Raises:
         ValueError: The settings file has no `[run] unit`, or no complete `[github]` table.
@@ -251,7 +251,7 @@ class Job:
     """One job: the builder's line unless its image is kept, then its board's.
 
     Args:
-        root (str): The clone, the bench's state folder.
+        root (str): The bench's state folder.
         board (str): The board's name.
         machine (str): The board's `machine=` tag.
         sha (str): The commit to build and test.
@@ -371,7 +371,7 @@ class Job:
 
         Args:
             failure (CandidateFailure | None): What failed the candidate; None if it passed.
-            run_dir (pathlib.Path): The run's folder, whose path under the clone is posted.
+            run_dir (pathlib.Path): The run's folder, whose path under the state folder is posted.
         """
         config = Config.load(self.folder / "checkout" / "bench.toml", settings_path())
         check = Check(

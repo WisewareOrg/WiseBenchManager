@@ -80,7 +80,7 @@ class Watch(App):
     """The watch view of one board at a time: Run, Queue and History.
 
     Args:
-        root (pathlib.Path): The clone, the bench's state folder; the view opens on its first board
+        root (pathlib.Path): The bench's state folder; the view opens on its first board
             whose `env.yaml` is in.
 
     Attributes:
@@ -117,10 +117,10 @@ class Watch(App):
     previewed = var(None, init=False)
 
     def __init__(self, root):
-        """A view of the first board of the clone `root` whose `env.yaml` is in.
+        """A view of the first board of the state folder `root` whose `env.yaml` is in.
 
         Args:
-            root (pathlib.Path): The clone, the bench's state folder.
+            root (pathlib.Path): The bench's state folder.
         """
         super().__init__()
         self.register_theme(palette.THEME)
@@ -462,7 +462,7 @@ def watch(root):
     """Run the watch view until the user quits.
 
     Args:
-        root (pathlib.Path): The clone, the bench's state folder.
+        root (pathlib.Path): The bench's state folder.
 
     Returns:
         int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when not on a terminal
