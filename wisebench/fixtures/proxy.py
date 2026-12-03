@@ -201,7 +201,7 @@ def _flows(path, growing=False):
 
 
 @pytest.fixture
-def proxy(request, record_property):
+def proxy(request, record_property, tmp_path_factory):
     """Start mitmdump replaying `request.param`'s HAR file, and yield the `Proxy`.
 
     `request.param` is the recording's path; a test or its conftest supplies it with
@@ -210,8 +210,9 @@ def proxy(request, record_property):
     `record_property` under the key `recording_sha256`. mitmdump's combined stdout and stderr,
     and the flow file `served` and `killed` read, are written to one pair of files per fixture
     use, named for the test and an incrementing per-session count, beside this run's
-    `report.jsonl`. A setup failure -- the recording unreadable, mitmdump missing or never
-    listening -- ends the session with `pytest.exit(..., returncode=2)`, naming the test and the
+    `report.jsonl`, or under pytest's temporary folder outside a job.
+    A setup failure -- the recording unreadable, mitmdump missing or never listening --
+    ends the session with `pytest.exit(..., returncode=2)`, naming the test and the
     log's last lines. At teardown, after `stop`, `served_count` (the total of `served()`) and
     `killed_count` (the length of `killed()`) are recorded through `record_property`. A kill
     neither fails the test nor ends the session; a test asserts on `served()` or `killed()`
@@ -221,12 +222,13 @@ def proxy(request, record_property):
         request (pytest.FixtureRequest): Supplies the recording path as `request.param`.
         record_property: pytest's built-in fixture this fixture records the recording's sha256
             and the served and killed counts through.
+        tmp_path_factory (pytest.TempPathFactory): Supplies the files' folder outside a job.
 
     Yields:
         Proxy: The running proxy, whose `port`, `served()` and `killed()` a test reads.
     """
     har = request.param
-    run_dir = Path(request.config.option.report_log).parent
+    run_dir = request.config._wisebench_run_dir or tmp_path_factory.mktemp("proxy")
     count = getattr(request.session, "_wisebench_proxy_count", 0)
     request.session._wisebench_proxy_count = count + 1
     log_path = run_dir / f"proxy-{request.node.originalname}-{count}.log"

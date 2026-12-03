@@ -1,7 +1,7 @@
 """pytest plugin: the `bench_candidate` and `proxy` fixtures, the record and run.json.
 
-Each run writes `report.jsonl` and `run.json` directly into `BENCH_RECORD_DIR` when it is set,
-otherwise under `<the clone's records>/<UTC timestamp>/`. With `BENCH_RECORD_DIR` set it also
+With `BENCH_RECORD_DIR` set, each run writes `report.jsonl` and `run.json` directly into it;
+without it, a run writes no record. With it set the plugin also
 writes `bench:` marker lines (`test queued`, `setup`, `test started`) to stdout through
 `write_mark`.
 run.json holds `version`, `command_line`, `start`, `end`, `exit_status`, and each `BENCH_FIELDS`
@@ -19,7 +19,6 @@ from pathlib import Path
 import pytest
 
 from wisebench.fixtures.proxy import proxy as proxy
-from wisebench.lab.clone import root
 
 _STDOUT_FD = 1
 
@@ -66,19 +65,14 @@ def write_mark(fd, event):
 def _run_dir(config):
     """The directory this run's records go in.
 
-    BENCH_RECORD_DIR when set, otherwise the clone's records directory, then this run's
-    timestamp.
-
     Args:
         config (pytest.Config): The session's pytest configuration.
 
     Returns:
-        pathlib.Path: The run's own record directory.
+        pathlib.Path | None: `BENCH_RECORD_DIR`, or `None` outside a job.
     """
     record_dir = environ.get(BENCH_RECORD_DIR)
-    if record_dir:
-        return Path(record_dir)
-    return root() / "records" / config._wisebench_timestamp
+    return Path(record_dir) if record_dir else None
 
 
 def pytest_addoption(parser):
@@ -107,18 +101,20 @@ def bench_candidate(request):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
-    """Sets this run's timestamp and points pytest-reportlog at this run's report path.
+    """Sets this run's timestamp and, inside a job, points pytest-reportlog at its report path.
 
     Args:
         config (pytest.Config): The session's pytest configuration.
     """
     config._wisebench_timestamp = datetime.now(UTC).strftime(TIMESTAMP)
     config._wisebench_start = datetime.now(UTC)
-    config.option.report_log = str(_run_dir(config) / "report.jsonl")
+    config._wisebench_run_dir = _run_dir(config)
+    if config._wisebench_run_dir is not None:
+        config.option.report_log = str(config._wisebench_run_dir / "report.jsonl")
 
 
 def pytest_sessionfinish(session, exitstatus):
-    """Writes run.json, substituting SETUP_ERROR_EXIT_STATUS when the session reports any error.
+    """Substitutes SETUP_ERROR_EXIT_STATUS on any session error, then inside a job writes run.json.
 
     Args:
         session (pytest.Session): The finished session.
@@ -128,7 +124,9 @@ def pytest_sessionfinish(session, exitstatus):
     terminalreporter = config.pluginmanager.get_plugin("terminalreporter")
     if terminalreporter is not None and terminalreporter.stats.get("error"):
         session.exitstatus = SETUP_ERROR_EXIT_STATUS
-    run_dir = _run_dir(config)
+    run_dir = config._wisebench_run_dir
+    if run_dir is None:
+        return
     run_dir.mkdir(parents=True, exist_ok=True)
     data = {
         "version": version("wisebench"),
