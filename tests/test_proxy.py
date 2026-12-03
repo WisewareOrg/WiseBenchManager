@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from wisebench import proxy
+from wisebench.fixtures import proxy
 
 _TOOLS_ENV = Path(__file__).resolve().parents[1] / "tools" / "mitmproxy"
 
@@ -470,6 +470,6 @@ def test_start_runs_the_clones_own_mitmdump_never_one_found_on_path(har, tmp_pat
 
 def test_the_runner_and_its_plugin_import_without_mitmproxy():
     """mitmproxy runs only as processes from its own environment; the runner never imports it."""
-    blocked = "import sys; sys.modules['mitmproxy'] = None; import wisebench.plugin"
+    blocked = "import sys; sys.modules['mitmproxy'] = None; import wisebench.fixtures.plugin"
     result = subprocess.run([sys.executable, "-c", blocked], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

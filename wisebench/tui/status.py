@@ -24,13 +24,14 @@ from textual.widgets import (
     Tabs,
 )
 
-from wisebench import clone, palette, rules, view
-from wisebench.bench_io import BenchIO
-from wisebench.command_line import CommandLine
-from wisebench.history_view import HistoryView
-from wisebench.labgrid_adapter import LabgridError
-from wisebench.queue_view import QueueView
-from wisebench.run_view import RunView, StagePane
+from wisebench.lab import clone
+from wisebench.lab.labgrid_adapter import LabgridError
+from wisebench.tui import palette, rules, view
+from wisebench.tui.bench_io import BenchIO
+from wisebench.tui.command_line import CommandLine
+from wisebench.tui.history_view import HistoryView
+from wisebench.tui.queue_view import QueueView
+from wisebench.tui.run_view import RunView, StagePane
 
 ENABLE = "Clears DISABLED and starts the timer; the next run checks the board first."
 

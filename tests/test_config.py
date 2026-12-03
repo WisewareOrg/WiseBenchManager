@@ -3,7 +3,7 @@
 import pytest
 from helpers import settings_file
 
-from wisebench import config
+from wisebench.lab import config
 
 
 def test_config_load_reads_the_hooks_and_suites_from_the_layer_and_github_from_the_settings(

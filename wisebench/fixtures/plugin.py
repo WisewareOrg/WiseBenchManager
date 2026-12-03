@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from wisebench.clone import root
-from wisebench.proxy import proxy as proxy
+from wisebench.fixtures.proxy import proxy as proxy
+from wisebench.lab.clone import root
 
 _STDOUT_FD = 1
 

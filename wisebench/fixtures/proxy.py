@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
-from wisebench import clone
+from wisebench.lab import clone
 
 _LISTEN_TIMEOUT = 10
 _LISTEN_INTERVAL = 0.1

@@ -4,8 +4,8 @@ from textual.containers import Vertical
 from textual.reactive import var
 from textual.widgets import Static
 
-from wisebench import rules, view
-from wisebench.rows import Rows
+from wisebench.tui import rules, view
+from wisebench.tui.rows import Rows
 
 
 class QueueView(Vertical):

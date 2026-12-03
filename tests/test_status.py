@@ -1,4 +1,4 @@
-"""`wisebench.runlog` and `records`: the log and report files read into the run model."""
+"""`wisebench.tui.runlog` and `records`: the log and report files read into the run model."""
 
 import functools
 import json
@@ -19,8 +19,9 @@ from helpers import (
 )
 from status_helpers import NAMES, STAMP, mark, real_run, rep, stage_of
 
-from wisebench import bench_test, runlog
-from wisebench.records import Records
+from wisebench.lab import bench_test
+from wisebench.tui import runlog
+from wisebench.tui.records import Records
 
 TEST_STARTED = mark("run started kind=test ref=main")
 STARTED = datetime(2026, 11, 10, 3, 0, 0, tzinfo=UTC)

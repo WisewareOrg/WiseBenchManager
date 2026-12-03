@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from wisebench.plugin import SETUP_ERROR_EXIT_STATUS, write_mark
+from wisebench.fixtures.plugin import SETUP_ERROR_EXIT_STATUS, write_mark
 
 
 def _run_one_passing_test(pytester, monkeypatch, bench_clone):

@@ -45,8 +45,9 @@ from textual import events
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
-from wisebench import bench_io, bench_run, palette, status, view
-from wisebench.records import Records
+from wisebench.lab import bench_run
+from wisebench.tui import bench_io, palette, status, view
+from wisebench.tui.records import Records
 
 SIZE = (120, 34)
 NEVER = 3600

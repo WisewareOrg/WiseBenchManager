@@ -255,8 +255,8 @@ the file is `KEY=value` lines, blank lines and `#` comments.
 ### More than one board
 
 labgrid is the queue (ADR 0005 rev 2). `labgrid-coordinator` and `labgrid-exporter` run as systemd
-user units with `Restart=always`, from `contrib/labgrid-coordinator.service` and
-`contrib/labgrid-exporter.service`; edit their `ExecStart` as `bench-run.service`'s, and put each
+user units with `Restart=always`, from `deploy/labgrid-coordinator.service` and
+`deploy/labgrid-exporter.service`; edit their `ExecStart` as `bench-run.service`'s, and put each
 board's address in the exporter's config. The bench finds the coordinator at `LG_COORDINATOR`,
 default `127.0.0.1:20408`, as labgrid's own client does. The coordinator has no authentication, so
 its unit listens on loopback only and keeps its `places.yaml` in
@@ -393,13 +393,13 @@ per board whatever the records say.
 
 ### Installing `bench run`
 
-In this clone, edit `contrib/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`);
-rename both `contrib/bench-run.service` and `contrib/bench-run.timer` to `<unit>.service` and
+In this clone, edit `deploy/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`);
+rename both `deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and
 `<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
 `~/.config/wisebench/bench.toml` with `[github]` and `[run]` (see "What a layer provides"). Write
 `~/.config/wisebench/bench.env` with whatever the layer's own steps read, which every job reads
 itself. Link and start the units straight from this checkout: `systemctl --user enable
---now <this clone>/contrib/<unit>.service <this clone>/contrib/<unit>.timer`.
+--now <this clone>/deploy/<unit>.service <this clone>/deploy/<unit>.timer`.
 
 The unit is a tick. It starts each job as a plain detached process and exits, and `KillMode=process`
 is deliberate, so a job outlives the tick: the journal's "remains running after unit stopped" line is

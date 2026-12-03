@@ -26,7 +26,7 @@ from helpers import (
 )
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
-from wisebench import bench_test
+from wisebench.lab import bench_test
 
 
 def test_a_dirty_tree_raises_runtime_error(monkeypatch, tmp_path):

@@ -17,7 +17,7 @@ if _RULES:
     import time
     from pathlib import Path
 
-    from wisebench import check
+    from wisebench.lab import check
 
     _REAL_INIT = inspect.signature(check.Check.__init__)
     _REAL_COMPLETE = inspect.signature(check.Check.complete)

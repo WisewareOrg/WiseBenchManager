@@ -6,9 +6,9 @@ Writes go through `bench_run`, `labgrid_adapter` and `bench_state` only; nothing
 import subprocess
 from datetime import UTC, datetime
 
-from wisebench import bench_run, bench_state, bench_test, clone, labgrid_adapter
-from wisebench.records import Records
-from wisebench.rules import Seen
+from wisebench.lab import bench_run, bench_state, bench_test, clone, labgrid_adapter
+from wisebench.tui.records import Records
+from wisebench.tui.rules import Seen
 
 
 class BenchIO:

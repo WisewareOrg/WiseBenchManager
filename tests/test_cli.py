@@ -6,7 +6,8 @@ import pytest
 from bench_host import MACHINE, BenchHost, GitHub, ToyLayer
 from helpers import add_settings, run_unit_settings
 
-from wisebench import bench_test, check, cli
+from wisebench import cli
+from wisebench.lab import bench_test, check
 
 
 class TestTheTick:
@@ -71,7 +72,7 @@ class TestTheTick:
 @pytest.fixture
 def watched(monkeypatch):
     """Record `status.watch`'s calls, return 7 from it, and unset `LG_ENV`."""
-    from wisebench import status
+    from wisebench.tui import status
 
     calls = []
 

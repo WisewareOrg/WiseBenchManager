@@ -11,9 +11,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wisebench.config import Config, settings_path
-from wisebench.labgrid_adapter import Cancelled
-from wisebench.plugin import (
+from wisebench.fixtures.plugin import (
     BENCH_CANDIDATE_OPTION,
     BENCH_RECORD_DIR,
     BENCH_SET,
@@ -23,6 +21,8 @@ from wisebench.plugin import (
     TIMESTAMP,
     write_mark,
 )
+from wisebench.lab.config import Config, settings_path
+from wisebench.lab.labgrid_adapter import Cancelled
 
 _NETWORK_TIMEOUT = 30
 STOP_WAIT = 300

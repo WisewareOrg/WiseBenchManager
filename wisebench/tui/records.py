@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 
-from wisebench.runlog import parse_run
+from wisebench.tui.runlog import parse_run
 
 _NAME_RE = re.compile(r"^(?P<stamp>.+?)(?:-(?P<suffix>\d+))?$")
 _SUITES = ("host_suite", "target_suite")

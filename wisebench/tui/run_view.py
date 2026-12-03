@@ -7,8 +7,8 @@ from textual.containers import Horizontal, Vertical
 from textual.reactive import var
 from textual.widgets import DataTable, Log, Static, Tree
 
-from wisebench import palette, rules, view
-from wisebench.rows import Rows
+from wisebench.tui import palette, rules, view
+from wisebench.tui.rows import Rows
 
 
 class Tests(Tree):

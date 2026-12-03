@@ -8,7 +8,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from wisebench.config import settings_path
+from wisebench.lab.config import settings_path
 
 DASH = "—"
 DISABLED = "DISABLED"

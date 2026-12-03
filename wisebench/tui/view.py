@@ -10,9 +10,9 @@ from datetime import datetime
 from rich.style import Style
 from rich.text import Text
 
-from wisebench import palette, rules
-from wisebench.bench_state import DASH
-from wisebench.runlog import KAS_STAMP
+from wisebench.lab.bench_state import DASH
+from wisebench.tui import palette, rules
+from wisebench.tui.runlog import KAS_STAMP
 
 _LOG_PREFIX = re.compile(KAS_STAMP + r"[A-Z]+\s+- ")
 _RESULTS = {

@@ -1,8 +1,9 @@
 """BenchRun: the CI tick, the start of a job, and one job -- the builder's line, then a board's.
 
-A job is a plain detached process (`python -m wisebench.bench_run <json>`). It waits in labgrid's
-line for the builder unless its image is kept, builds in `builder/`, then waits in its board's line
-and tests in the board's checkout. Its labgrid name says what it is and is its labgrid user.
+A job is a plain detached process (`python -m wisebench.lab.bench_run <json>`). It waits in
+labgrid's line for the builder unless its image is kept, builds in `builder/`, then waits in its
+board's line and tests in the board's checkout. Its labgrid name says what it is and is its labgrid
+user.
 """
 
 import contextlib
@@ -15,11 +16,11 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wisebench import bench_state, bench_test, clone, labgrid_adapter
-from wisebench.bench_test import BenchFailure, BenchTest, CandidateFailure
-from wisebench.check import Check
-from wisebench.config import Config, settings_path
-from wisebench.labgrid_adapter import Cancelled
+from wisebench.lab import bench_state, bench_test, clone, labgrid_adapter
+from wisebench.lab.bench_test import BenchFailure, BenchTest, CandidateFailure
+from wisebench.lab.check import Check
+from wisebench.lab.config import Config, settings_path
+from wisebench.lab.labgrid_adapter import Cancelled
 
 HOLD_LIMIT = 6 * 3600
 PRIORITY = {"test": -1, "run": -2}
@@ -107,7 +108,7 @@ def launch(
         "pytest_args": list(pytest_args),
     }
     subprocess.Popen(
-        [sys.executable, "-m", "wisebench.bench_run", json.dumps(job)],
+        [sys.executable, "-m", __spec__.name, json.dumps(job)],
         start_new_session=True,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,

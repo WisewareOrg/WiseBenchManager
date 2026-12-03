@@ -7,8 +7,9 @@ import argparse
 import subprocess
 import sys
 
-from wisebench import bench_run, status
-from wisebench.clone import root
+from wisebench.lab import bench_run
+from wisebench.lab.clone import root
+from wisebench.tui import status
 
 
 def main(argv=None):
