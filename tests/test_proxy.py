@@ -475,8 +475,8 @@ def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(
     assert server.killed() == [_BOTH_METHODS_URL]
 
 
-def test_start_runs_the_clones_own_mitmdump_never_one_found_on_path(har, tmp_path, monkeypatch):
-    """A `mitmdump` earlier on PATH is unpinned; the clone's locked one is the one that runs."""
+def test_start_runs_the_trees_own_mitmdump_never_one_found_on_path(har, tmp_path, monkeypatch):
+    """An unpinned `mitmdump` earlier on PATH is ignored; the source tree's locked one runs."""
     path_bin = tmp_path / "path-bin"
     path_bin.mkdir()
     impostor = path_bin / "mitmdump"
