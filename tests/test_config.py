@@ -194,8 +194,13 @@ class TestStateFolder:
 
         self.assert_refused_naming_key_and_file()
 
-    def test_a_settings_file_with_no_state_table_is_refused(self):
-        self.file.write_text('[run]\nunit = "bench-run"\n')
+    @pytest.mark.parametrize(
+        "text",
+        ['[run]\nunit = "bench-run"\n', 'state = "x"\n'],
+        ids=["no state key", "state is not a table"],
+    )
+    def test_a_settings_file_with_no_state_table_is_refused(self, text):
+        self.file.write_text(text)
 
         self.assert_refused_naming_key_and_file()
 
@@ -216,7 +221,6 @@ class TestStateFolder:
 
     def test_an_absolute_path_that_does_not_exist_is_refused_naming_the_path(self):
         missing = self.tmp_path / "missing"
-
         self.file.write_text(f'[state]\nfolder = "{missing}"\n')
 
         message = self.assert_refused_naming_key_and_file()
@@ -226,7 +230,6 @@ class TestStateFolder:
     def test_an_absolute_path_that_is_a_file_is_refused_naming_the_path(self):
         a_file = self.tmp_path / "a-file"
         a_file.write_text("")
-
         self.file.write_text(f'[state]\nfolder = "{a_file}"\n')
 
         message = self.assert_refused_naming_key_and_file()

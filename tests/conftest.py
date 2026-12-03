@@ -66,6 +66,22 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     )
 
 
+@pytest.fixture
+def in_a_job(monkeypatch, tmp_path):
+    """Run as the job process does: `BENCH_RECORD_DIR` names a fresh folder, which is returned.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
+        tmp_path (pathlib.Path): The record folder is made under it.
+
+    Returns:
+        pathlib.Path: The record folder, not yet created.
+    """
+    record_dir = tmp_path / "record"
+    monkeypatch.setenv("BENCH_RECORD_DIR", str(record_dir))
+    return record_dir
+
+
 ALLOWED_VERBS = ("is-active", "stop", "start")
 
 

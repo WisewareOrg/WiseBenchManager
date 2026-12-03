@@ -38,11 +38,10 @@ def _run_one_passing_test(pytester, record_dir):
 )
 def test_run_json_has_the_named_fields(pytester, in_a_job, body, expected_exit_status):
     """run.json has exactly the always-present fields, with the right exit_status."""
-    record_dir = in_a_job
     pytester.makepyfile(body)
     result = pytester.runpytest()
     assert result.ret == expected_exit_status
-    data = json.loads((record_dir / "run.json").read_text())
+    data = json.loads((in_a_job / "run.json").read_text())
     assert set(data) == {"version", "command_line", "start", "end", "exit_status"}
     assert data["version"]
     assert data["command_line"]
@@ -91,13 +90,12 @@ BROKEN_FIXTURE = """
 def test_a_fixture_setup_error_substitutes_the_exit_status(pytester, in_a_job):
     """In a job, a fixture erroring during setup substitutes SETUP_ERROR_EXIT_STATUS for
     pytest's own, in the exit code and in run.json."""
-    record_dir = in_a_job
     pytester.makepyfile(BROKEN_FIXTURE)
 
     result = pytester.runpytest()
 
     assert result.ret == SETUP_ERROR_EXIT_STATUS
-    data = json.loads((record_dir / "run.json").read_text())
+    data = json.loads((in_a_job / "run.json").read_text())
     assert data["exit_status"] == SETUP_ERROR_EXIT_STATUS
 
 
@@ -186,12 +184,12 @@ def test_write_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_on
     assert terminated_lines[1].startswith("bench: ")
 
 
+@pytest.mark.usefixtures("in_a_job")
 def test_the_marker_hooks_mark_a_test_queued_and_started_and_only_candidate_fixtures_set_up(
-    pytester, monkeypatch, tmp_path
+    pytester, tmp_path
 ):
     """With BENCH_RECORD_DIR set, a run marks each test queued and started, and marks the setup
     of a fixture that takes bench_candidate and of no other."""
-    monkeypatch.setenv("BENCH_RECORD_DIR", str(tmp_path / "record"))
     pytester.makepyfile(
         test_one="""
         import pytest

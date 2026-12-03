@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def clone_root(tmp_path):
-    """The fake WiseBenchManager clone the `bench_clone` fixture makes under `tmp_path`."""
+    """The fake state folder the `bench_clone` fixture makes under `tmp_path`."""
     return tmp_path / "bench"
 
 
