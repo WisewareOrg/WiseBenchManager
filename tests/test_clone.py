@@ -16,5 +16,6 @@ def test_root_of_the_real_package_is_the_repository_root_that_holds_pyproject_to
 
     root = clone.root()
 
-    assert root == Path(__file__).resolve().parents[1]
-    assert (root / "pyproject.toml").is_file()
+    repository = Path(__file__).resolve().parents[1]
+    assert root == repository, f"clone.root() is {root}, but the repository root is {repository}"
+    assert (root / "pyproject.toml").is_file(), f"clone.root() {root} holds no pyproject.toml"
