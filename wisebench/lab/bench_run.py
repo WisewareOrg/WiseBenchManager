@@ -297,7 +297,7 @@ class Job:
             _raising(BenchFailure(f"terminated: held its place longer than {HOLD_LIMIT // 3600}h")),
         )
         bench = BenchTest(
-            self.folder / "checkout",
+            state.checkout(self.root, self.board),
             self.ref,
             self.set_name,
             result_dir=self.folder / "records",

@@ -237,6 +237,60 @@ def fetch_from(clone, source, sha):
     )
 
 
+def make_worktree(clone, tree, output):
+    """Make `tree` as a detached worktree of the clone, unless it exists.
+
+    Args:
+        clone (pathlib.Path): The project's clone.
+        tree (pathlib.Path): The place's working tree.
+        output (BinaryIO): Where git's output goes.
+
+    Raises:
+        subprocess.CalledProcessError: Git failed to make the worktree.
+    """
+    if tree.exists():
+        return
+    subprocess.run(
+        ["git", "worktree", "add", "--detach", str(tree)],
+        cwd=clone,
+        stdout=output,
+        stderr=subprocess.STDOUT,
+        check=True,
+    )
+
+
+def checkout_commit(tree, sha, output):
+    """Refuse a dirty tree, then check out a commit in it.
+
+    Args:
+        tree (pathlib.Path): The tree to check the commit out in.
+        sha (str): The commit.
+        output (BinaryIO): Where git's output goes.
+
+    Raises:
+        RuntimeError: The tree has modified or staged tracked files.
+        subprocess.CalledProcessError: The checkout failed, as when `tree` lacks the commit.
+    """
+    status = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=tree,
+        stdout=subprocess.PIPE,
+        stderr=output,
+        text=True,
+        check=True,
+    ).stdout
+    dirty = [line for line in status.splitlines() if not line.startswith("??")]
+    if dirty:
+        raise RuntimeError(f"tree is dirty: {dirty}")
+    subprocess.run(
+        ["git", "checkout", sha],
+        cwd=tree,
+        stdout=output,
+        stderr=subprocess.STDOUT,
+        check=True,
+    )
+
+
 class BenchTest:
     """One run of a ref: the trees, ref, replay set name and skip-build flag."""
 
@@ -429,15 +483,9 @@ class BenchTest:
             of every hook and suite run in `tree`.
         """
         with self._stage(log, "checkout") as info:
-            if not tree.exists():
-                subprocess.run(
-                    ["git", "worktree", "add", "--detach", str(tree)],
-                    cwd=self.clone,
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    check=True,
-                )
-            commit = self._checkout_commit(log, tree)
+            make_worktree(self.clone, tree, log)
+            checkout_commit(tree, self.sha, log)
+            commit = self.sha
             config = Config.load(tree / "bench.toml")
             info["sha"] = commit
         env = {
@@ -510,43 +558,6 @@ class BenchTest:
         else:
             sha = f" sha={info['sha']}" if "sha" in info else ""
             self._mark(log, f"stage {name} passed{sha}")
-
-    def _checkout_commit(self, log, tree):
-        """Refuse a dirty tree, then check out the job's commit.
-
-        Git's own output lands in `log`.
-
-        Args:
-            log (BinaryIO): The run's bench.log.
-            tree (pathlib.Path): The tree to check the commit out in.
-
-        Returns:
-            str: The commit hex.
-
-        Raises:
-            RuntimeError: The tree has modified or staged tracked files.
-            subprocess.CalledProcessError: The checkout failed, as when `tree` lacks the commit.
-        """
-        commit = self.sha
-        status = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=tree,
-            stdout=subprocess.PIPE,
-            stderr=log,
-            text=True,
-            check=True,
-        ).stdout
-        dirty = [line for line in status.splitlines() if not line.startswith("??")]
-        if dirty:
-            raise RuntimeError(f"tree is dirty: {dirty}")
-        subprocess.run(
-            ["git", "checkout", commit],
-            cwd=tree,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            check=True,
-        )
-        return commit
 
     def _run_hook(self, command, env, tree, name, log):
         """Run one configured hook in `tree`, its output appended to `log`.

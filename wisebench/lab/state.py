@@ -55,6 +55,19 @@ def board(root, name):
     return root / "boards" / name
 
 
+def checkout(root, name):
+    """A board's working tree, the worktree of the clone its job holds the board in.
+
+    Args:
+        root (pathlib.Path): The bench's state folder.
+        name (str): The board's name, which is also its labgrid place's name.
+
+    Returns:
+        pathlib.Path: `<root>/boards/<name>/checkout`.
+    """
+    return board(root, name) / "checkout"
+
+
 def boards(root):
     """The boards the owner has opened: those whose folder holds an `env.yaml`.
 
