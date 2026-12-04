@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from bench_host import GITHUB_REPO, BenchHost, GitHub, ToyLayer, until
-from helpers import add_settings, git, has_commit, run_unit_settings
+from helpers import add_settings, git, has_commit, run_unit_settings, settings_file
 
 from wisebench import cli
 from wisebench.lab import bench_run
@@ -176,7 +176,17 @@ class TestTheCiTick:
     )
     def test_a_ci_jobs_verdict_completes_its_check(self, failure, conclusion, title):
         job = bench_run.Job(
-            str(self.root), "zero", ZERO, self.first, self.first, "run", 1, None, False, 42, []
+            str(self.root),
+            "zero",
+            ZERO,
+            sha=self.first,
+            ref=self.first,
+            kind="run",
+            pr=1,
+            set_name=None,
+            skip_build=False,
+            check_id=42,
+            pytest_args=[],
         )
 
         job._post(failure, Path("/anywhere/20261130T000000Z"))
@@ -295,9 +305,35 @@ class TestATickOnAHostWithNoTrees:
         )
         assert has_commit(self.bench.clone, self.sha), "the tick made the clone"
 
+    def test_a_tick_whose_clone_cannot_be_made_starts_no_check_and_closes_no_board(
+        self, monkeypatch
+    ):
+        settings = settings_file()
+        settings.write_text(settings.read_text().replace(GITHUB_REPO, "acme/unreachable"))
+        monkeypatch.setenv("GIT_SSH_COMMAND", "false")
+
+        ticked = cli.main(["run"])
+
+        assert ticked == 2, f"the tick fails with exit 2, not {ticked}"
+        err = self.capsys.readouterr().err
+        assert err.startswith("BENCH ERROR: git clone: "), f"it gives the clone's failure: {err!r}"
+        assert self.github.started == [], f"no check is started: {self.github.started}"
+        assert self.coordinator.reservations() == [], "no job waits in labgrid"
+        assert not self.bench.disabled("zero").exists(), "no board is DISABLED by a tick's fault"
+
     def test_a_jobs_verdict_is_posted_before_any_tree_is_read(self):
         job = bench_run.Job(
-            str(self.root), "zero", ZERO, self.sha, self.sha, "run", 1, None, False, 42, []
+            str(self.root),
+            "zero",
+            ZERO,
+            sha=self.sha,
+            ref=self.sha,
+            kind="run",
+            pr=1,
+            set_name=None,
+            skip_build=False,
+            check_id=42,
+            pytest_args=[],
         )
 
         job._post(None, Path("/anywhere/20261130T000000Z"))

@@ -67,6 +67,12 @@ class TestAJob:
         """Start a hand job on `prod` at `sha`, as `bench test` does once it has the commit."""
         return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "test")
 
+    def launch_after_the_queue_fetch(self, sha):
+        """Start a hand job at `sha`, a commit pushed since the clone, after the fetch `bench test`
+        makes when it queues a job."""
+        bench_test.fetch_origin(self.bench.clone)
+        return self.launch(sha)
+
     def launch_ci(self, sha):
         """Start a CI job on `prod` at `sha`, as the tick does, completing check 7."""
         return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "run", check_id=7)
@@ -635,8 +641,7 @@ class TestAJob:
         self.coordinator.hold("build")
         self.launch(self.sha)
         assert self.reservation_for("build") is not None, "the first job waits for the builder"
-        bench_test.fetch_origin(self.bench.clone)
-        self.launch(later)
+        self.launch_after_the_queue_fetch(later)
         both = self.coordinator.reservations_once(lambda found: len(found) == 2)
         assert len(both) == 2, f"both jobs wait for the builder: {both}"
 

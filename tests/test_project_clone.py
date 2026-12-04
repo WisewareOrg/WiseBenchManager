@@ -10,7 +10,7 @@ import contextlib
 
 import pytest
 from bench_host import GITHUB_REPO, MACHINE, BenchHost, ToyLayer
-from helpers import add_settings, git, has_commit, head_sha, run_unit_settings, settings_file
+from helpers import add_settings, run_unit_settings, settings_file
 
 BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
 BOARD_STEPS = ["precondition", "target_suite"]
@@ -45,18 +45,17 @@ class TestAHostThatHoldsOnlyItsConfiguration:
         }
         return [paths[name] for name in names]
 
-    def run_job(self, *options, ref=None):
-        """Run `bench test --board prod` to the end of its job; the finished `bench test`."""
+    def assert_a_job_runs_to_its_end(self, *options, ref=None):
+        """Run `bench test --board prod` and assert it starts a job that ends."""
         started = self.bench.run("test", "--board", "prod", *options, ref or self.layer.sha)
         assert started.returncode == 0, f"bench test starts the job: {started}"
         assert self.bench.jobs_after_waiting() == [], "the job ends"
-        return started
 
     def steps_since(self, count):
         """The toy layer's logged steps after the first `count`."""
         return self.layer.steps()[count:]
 
-    def test_the_clone_is_made_when_the_job_is_queued_and_a_tree_when_its_phase_begins(self):
+    def test_the_clone_is_made_when_the_job_is_queued_and_holds_no_tree_before_a_phase_begins(self):
         self.coordinator.hold("build")
 
         started = self.bench.run("test", "--board", "prod", self.layer.sha)
@@ -69,19 +68,13 @@ class TestAHostThatHoldsOnlyItsConfiguration:
         )
         assert not (self.bench.root / "builder").exists(), "no builder tree before its phase"
 
-        self.coordinator.release("build")
-        assert self.bench.jobs_after_waiting() == [], "the job ends once it has the builder"
-        assert (self.bench.root / "builder").resolve() in self.bench.worktrees(), (
-            "the builder's tree is made when its phase begins"
-        )
-
     @pytest.mark.parametrize(("options", "phases"), JOBS)
     def test_a_job_makes_the_clone_and_the_trees_it_runs_in_as_worktrees_of_it(
         self, options, phases
     ):
         sha = self.layer.sha
 
-        self.run_job(*options)
+        self.assert_a_job_runs_to_its_end(*options)
 
         expected = {self.bench.clone.resolve(), *(tree.resolve() for tree in self.trees(phases))}
         assert self.bench.worktrees() == expected, (
@@ -100,7 +93,7 @@ class TestAHostThatHoldsOnlyItsConfiguration:
 
     @pytest.mark.parametrize(("options", "phases"), JOBS)
     def test_a_second_job_reuses_the_clone_and_the_trees(self, options, phases):
-        self.run_job(*options)
+        self.assert_a_job_runs_to_its_end(*options)
         trees = self.trees(phases)
         for tree in trees:
             (tree / "kept.txt").write_text("left by the first job\n")
@@ -108,7 +101,7 @@ class TestAHostThatHoldsOnlyItsConfiguration:
         first_steps = len(self.layer.steps())
         later = self.layer.commit("later")
 
-        self.run_job(*options, ref=later)
+        self.assert_a_job_runs_to_its_end(*options, ref=later)
 
         assert self.bench.worktrees() == before, "the second job makes no tree"
         for tree in trees:
@@ -120,25 +113,15 @@ class TestAHostThatHoldsOnlyItsConfiguration:
             "it ran in the first job's trees"
         )
 
-    def test_dash_c_brings_an_unpushed_commit_into_the_clone_and_fetches_nothing_from_origin(self):
-        self.bench.add_clone(self.layer)
-        work = self.tmp / "work"
-        self.layer.clone_to(work)
-        (work / "change.txt").write_text("unpushed\n")
-        git(work, "add", "change.txt")
-        git(work, "-c", "user.email=a@b.invalid", "-c", "user.name=a", "commit", "-q", "-m", "x")
-        unpushed = head_sha(work)
-        pushed_since = self.layer.commit("pushed after the clone and the work copy")
-        self.coordinator.hold("build")
-
-        started = self.bench.run("test", "--board", "prod", "-C", str(work), unpushed)
-
-        assert started.returncode == 0, f"bench test starts a job of {unpushed}: {started}"
-        assert has_commit(self.bench.clone, unpushed), "the clone holds the directory's commit"
-        assert not has_commit(self.bench.clone, pushed_since), "origin is not fetched for -C"
-
-    def test_a_clone_that_cannot_be_made_refuses_the_job(self):
-        settings_file().write_text(settings_file().read_text().replace(self.github_table, ""))
+    @pytest.mark.parametrize(
+        "replacement",
+        ["", '[github]\nrepo = "acme/unreachable"\n'],
+        ids=["no repo configured", "a configured repo ssh cannot reach"],
+    )
+    def test_a_clone_that_cannot_be_made_refuses_the_job(self, replacement):
+        settings_file().write_text(
+            settings_file().read_text().replace(self.github_table, replacement)
+        )
         self.monkeypatch.setenv("GIT_SSH_COMMAND", "false")
 
         refused = self.bench.run("test", "--board", "prod", self.layer.sha)

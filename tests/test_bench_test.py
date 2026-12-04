@@ -114,13 +114,12 @@ def lg_env(monkeypatch, tmp_path):
     return write_lg_env(tmp_path)
 
 
-def _stub_subprocess(monkeypatch, has_commit=True):
+def _stub_subprocess(monkeypatch):
     """Stub `bench_test.subprocess.run` and `bench_test._run_step`, recording every call's command
     and environment in the order made.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): pytest's own monkeypatch fixture.
-        has_commit (bool): Whether `git cat-file` finds the commit in the tree.
 
     Returns:
         list[tuple]: One `(command, env)` pair per call, in order -- `command` is the shell
@@ -136,8 +135,6 @@ def _stub_subprocess(monkeypatch, has_commit=True):
             return subprocess.CompletedProcess(command, 0, stdout="deadbeef\n")
         if isinstance(command, list) and command[:2] == ["git", "status"]:
             return subprocess.CompletedProcess(command, 0, stdout="")
-        if isinstance(command, list) and command[:2] == ["git", "cat-file"]:
-            return subprocess.CompletedProcess(command, 0 if has_commit else 1)
         return subprocess.CompletedProcess(command, 0)
 
     def fake_step(command, **kwargs):
@@ -199,10 +196,10 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     assert target_env["PYTHONUNBUFFERED"] == "1"
 
 
-def test_a_phase_never_fetches_even_for_a_commit_its_tree_lacks(monkeypatch, tmp_path):
-    """A commit missing from the tree is not fetched at phase time: the fetch is the queue's."""
+def test_a_phase_never_fetches(monkeypatch, tmp_path):
+    """No phase runs `git fetch`: the fetch is the queue's."""
     monkeypatch.chdir(tmp_path)
-    _stub_subprocess(monkeypatch, has_commit=False)
+    _stub_subprocess(monkeypatch)
     network = []
     stub_popen(monkeypatch, lambda command: ("", "", 0), calls=network)
     write_bench_toml(tmp_path)

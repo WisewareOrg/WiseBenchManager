@@ -55,6 +55,7 @@ def test_an_unpushed_commit_in_the_directory_is_started_and_present_in_the_clone
 
     assert capsys.readouterr().out == f"started hand-prod-{sha[:7]} {sha}\n"
     assert has_commit(bench.clone, sha)
+    assert not has_commit(bench.clone, pushed_since), "origin is not fetched for -C"
 
 
 def test_a_ref_that_resolves_only_in_the_checkout_is_refused_for_a_directory(source, bench, capsys):
