@@ -10,13 +10,10 @@ import time
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 
 from wisebench.fixtures import proxy
-
-_TOOLS_ENV = Path(__file__).resolve().parents[1] / "tools" / "mitmproxy"
 
 _HIT_URL = "http://example.invalid/hello"
 _HIT_BODY = b"hello-body"
@@ -31,13 +28,6 @@ _TCP_GARBAGE = b"not-http-or-tls\n"
 _BOTH_METHODS_URL = "http://example.invalid/submit"
 _GET_RESPONSE = "from-get"
 _POST_RESPONSE = "from-post"
-
-
-@pytest.fixture(autouse=True)
-def _tools_env(bench_clone):
-    """Give the fake clone this repository's `tools/mitmproxy`, synced, as its own."""
-    (bench_clone.root / "tools").mkdir()
-    (bench_clone.root / "tools" / "mitmproxy").symlink_to(_TOOLS_ENV, target_is_directory=True)
 
 
 def _har_entry(url, body, method="GET", request_body=None):
@@ -245,7 +235,7 @@ def test_start_kills_a_process_that_never_starts_listening(har, tmp_path, monkey
 
 
 def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(
-    pytester, monkeypatch, har, bench_clone
+    pytester, job_record_dir, har
 ):
     """The fixture yields a `Proxy`, and records the sha256, served_count and killed_count."""
     pytester.makepyfile(f"""
@@ -263,21 +253,20 @@ def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_coun
     result = pytester.runpytest()
     result.assert_outcomes(passed=1)
 
-    run_dir = next(bench_clone.records.iterdir())
     with open(har, "rb") as f:
         expected_sha256 = hashlib.file_digest(f, "sha256").hexdigest()
-    report = (run_dir / "report.jsonl").read_text()
+    report = (job_record_dir / "report.jsonl").read_text()
     assert f'"recording_sha256", "{expected_sha256}"' in report
     assert '"served_count", 1]' in report
     assert '"killed_count", 0]' in report
 
-    proxy_logs = list(run_dir.glob("proxy-test_it-*.log"))
+    proxy_logs = list(job_record_dir.glob("proxy-test_it-*.log"))
     assert len(proxy_logs) == 1
     assert "[replay]" in proxy_logs[0].read_text()
 
 
 def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(
-    pytester, monkeypatch, har, bench_clone
+    pytester, job_record_dir, har
 ):
     """`served_count` sums every replay, not the count of distinct recorded requests."""
     pytester.makepyfile(f"""
@@ -296,14 +285,11 @@ def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_r
     result = pytester.runpytest()
     result.assert_outcomes(passed=1)
 
-    run_dir = next(bench_clone.records.iterdir())
-    report = (run_dir / "report.jsonl").read_text()
+    report = (job_record_dir / "report.jsonl").read_text()
     assert '"served_count", 2]' in report
 
 
-def test_proxy_fixture_records_a_kill_and_the_session_continues(
-    pytester, monkeypatch, har, bench_clone
-):
+def test_proxy_fixture_records_a_kill_and_the_session_continues(pytester, job_record_dir, har):
     """A kill never fails the test or ends the session; served_count counts only replays."""
     pytester.makepyfile(f"""
         import urllib.error
@@ -326,14 +312,13 @@ def test_proxy_fixture_records_a_kill_and_the_session_continues(
     assert result.ret == 0
     result.assert_outcomes(passed=2)
 
-    run_dir = next(bench_clone.records.iterdir())
-    report = (run_dir / "report.jsonl").read_text()
+    report = (job_record_dir / "report.jsonl").read_text()
     assert '"served_count", 0]' in report
     assert '"killed_count", 1]' in report
 
 
 def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
-    pytester, monkeypatch, har, bench_clone
+    pytester, job_record_dir, har
 ):
     """A non-HTTP flow is counted into killed_count, and the session continues past it."""
     pytester.makepyfile(f"""
@@ -368,9 +353,39 @@ def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
     assert result.ret == 0
     result.assert_outcomes(passed=2)
 
-    run_dir = next(bench_clone.records.iterdir())
-    report = (run_dir / "report.jsonl").read_text()
+    report = (job_record_dir / "report.jsonl").read_text()
     assert '"killed_count", 1]' in report
+
+
+def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(
+    pytester, monkeypatch, har, bench_clone
+):
+    """With BENCH_RECORD_DIR unset the proxy replays, and no log, flow file or record is written
+    outside pytest's temporary folders."""
+    monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
+    pytester.makepyfile(f"""
+        import urllib.request
+
+        import pytest
+
+        @pytest.mark.parametrize("proxy", [{str(har)!r}], indirect=True)
+        def test_it(proxy):
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({{"http": f"http://127.0.0.1:{{proxy.port}}"}})
+            )
+            assert opener.open({_HIT_URL!r}, timeout=5).read() == {_HIT_BODY!r}
+    """)
+
+    result = pytester.runpytest()
+
+    result.assert_outcomes(passed=1)
+    written = [
+        found
+        for folder in (bench_clone.root, pytester.path)
+        for pattern in ("report.jsonl", "run.json", "proxy-*")
+        for found in folder.rglob(pattern)
+    ]
+    assert written == [], f"a run outside a job wrote {written}; it must write no record"
 
 
 def test_proxy_fixture_exits_2_on_an_unreadable_recording(pytester, monkeypatch, tmp_path):
@@ -450,8 +465,8 @@ def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(
     assert server.killed() == [_BOTH_METHODS_URL]
 
 
-def test_start_runs_the_clones_own_mitmdump_never_one_found_on_path(har, tmp_path, monkeypatch):
-    """A `mitmdump` earlier on PATH is unpinned; the clone's locked one is the one that runs."""
+def test_start_runs_the_trees_own_mitmdump_never_one_found_on_path(har, tmp_path, monkeypatch):
+    """An unpinned `mitmdump` earlier on PATH is ignored; the source tree's locked one runs."""
     path_bin = tmp_path / "path-bin"
     path_bin.mkdir()
     impostor = path_bin / "mitmdump"

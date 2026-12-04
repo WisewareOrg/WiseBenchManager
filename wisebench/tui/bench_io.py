@@ -6,7 +6,7 @@ Writes go through `bench_run`, `labgrid_adapter` and `bench_state` only; nothing
 import subprocess
 from datetime import UTC, datetime
 
-from wisebench.lab import bench_run, bench_state, bench_test, clone, labgrid_adapter
+from wisebench.lab import bench_run, bench_state, bench_test, labgrid_adapter, state
 from wisebench.tui.records import Records
 from wisebench.tui.rules import Seen
 
@@ -15,7 +15,7 @@ class BenchIO:
     """One board's records, its waiting jobs and its state.
 
     Args:
-        root (pathlib.Path): The clone, the bench's state folder.
+        root (pathlib.Path): The bench's state folder.
         board (str): The board's name.
 
     Attributes:
@@ -30,10 +30,10 @@ class BenchIO:
         """Open the board's records.
 
         Args:
-            root (pathlib.Path): The clone, the bench's state folder.
+            root (pathlib.Path): The bench's state folder.
             board (str): The board's name.
         """
-        folder = clone.board(root, board)
+        folder = state.board(root, board)
         self.root, self.board = root, board
         self.directory, self.checkout = folder / "records", folder / "checkout"
         self.records, self.unit = Records(self.directory), bench_state.read_run_unit()

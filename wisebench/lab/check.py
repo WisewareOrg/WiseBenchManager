@@ -142,7 +142,8 @@ class Check:
             check_id (int): The id `start` returned.
             conclusion (str): "success" or "failure".
             title (str): The one-line verdict.
-            summary (str): The run's record path under the clone, `boards/<board>/records/<stamp>`.
+            summary (str): The run's record path under the state folder,
+                `boards/<board>/records/<stamp>`.
 
         Raises:
             ValueError: `conclusion` is neither "success" nor "failure"; nothing is called.

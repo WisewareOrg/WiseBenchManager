@@ -24,7 +24,7 @@ from textual.widgets import (
     Tabs,
 )
 
-from wisebench.lab import clone
+from wisebench.lab import state
 from wisebench.lab.labgrid_adapter import LabgridError
 from wisebench.tui import palette, rules, view
 from wisebench.tui.bench_io import BenchIO
@@ -80,7 +80,7 @@ class Watch(App):
     """The watch view of one board at a time: Run, Queue and History.
 
     Args:
-        root (pathlib.Path): The clone, the bench's state folder; the view opens on its first board
+        root (pathlib.Path): The bench's state folder; the view opens on its first board
             whose `env.yaml` is in.
 
     Attributes:
@@ -117,16 +117,16 @@ class Watch(App):
     previewed = var(None, init=False)
 
     def __init__(self, root):
-        """A view of the first board of the clone `root` whose `env.yaml` is in.
+        """A view of the first board of the state folder `root` whose `env.yaml` is in.
 
         Args:
-            root (pathlib.Path): The clone, the bench's state folder.
+            root (pathlib.Path): The bench's state folder.
         """
         super().__init__()
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name
         self.root = root
-        self.io = BenchIO(root, clone.boards(root)[0])
+        self.io = BenchIO(root, state.boards(root)[0])
         self.unreadable = False
         self.animation_level = "none"
 
@@ -224,7 +224,7 @@ class Watch(App):
         Args:
             by (int): 1 the next, -1 the previous, in name order, round.
         """
-        boards = clone.boards(self.root)
+        boards = state.boards(self.root)
         if not boards:
             return
         if self.io.board in boards:
@@ -462,7 +462,7 @@ def watch(root):
     """Run the watch view until the user quits.
 
     Args:
-        root (pathlib.Path): The clone, the bench's state folder.
+        root (pathlib.Path): The bench's state folder.
 
     Returns:
         int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when not on a terminal
@@ -471,7 +471,7 @@ def watch(root):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print("BENCH ERROR: bench status --watch needs a terminal", file=sys.stderr)
         return 2
-    if not clone.boards(root):
+    if not state.boards(root):
         print("BENCH ERROR: no board has an env.yaml", file=sys.stderr)
         return 2
     app = Watch(root)

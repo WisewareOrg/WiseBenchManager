@@ -19,9 +19,9 @@ bench test --board <name> [-C <dir>] [--set <name>] [--skip-build] <ref> [-- <py
 bench status --watch           # one board's run, what waits for it, and every run on disk
 ```
 
-`bench` acts on the clone of this repository it is installed from, from whatever directory it is
-started in: one state folder, a record history per board. `bench test` resolves the ref to a
-commit in the board's checkout (`boards/<name>/checkout/`), starts the job as a plain detached
+`bench` acts on the state folder `[state] folder` names in its settings file, from whatever
+directory it is started in: one state folder, a record history per board. `bench test`
+resolves the ref to a commit in the board's checkout (`boards/<name>/checkout/`), starts the job as a plain detached
 background process, and prints `started <name> <sha>`: the job's labgrid name, which is what
 labgrid lists and what a cancel names, and the commit it will build. It exits 2 and starts nothing
 for a ref that does not resolve to a commit, for a board whose `env.yaml` is out or that is
@@ -102,10 +102,13 @@ host_suite   = "tests/host_suite"
 target_suite = "tests/target_suite"
 ```
 
-The bench's own settings, `[github]` and `[run]`, are read from `~/.config/wisebench/bench.toml`,
+The bench's own settings, `[state]`, `[github]` and `[run]`, are read from `~/.config/wisebench/bench.toml`,
 a file `bench` never writes:
 
 ```toml
+[state]
+folder      = "/path/to/the/state/folder"  # absolute, or starting with ~
+
 [github]
 repo        = "owner/name"
 app_id      = 123456
@@ -115,6 +118,11 @@ check       = "bench"
 [run]
 unit        = "bench-run"  # a job stops bench-run.timer on the bench's own failure
 ```
+
+`[state] folder` is required and has no default: it names the folder holding the bench's state, an
+absolute path or one starting with `~`. With the key missing, relative, or naming no folder, every
+`bench` command except `--help` exits 2, naming the key and the settings file. Under it:
+`builder/`, `boards/<name>/` (`env.yaml`, `checkout/`, `records/` with `DISABLED`) and `images/`.
 
 `[github]` names the GitHub App `bench run` posts a verdict through: `repo` the layer's
 own repository, `app_id` the App's id, `private_key` a filesystem path to the App's PEM-encoded
@@ -189,8 +197,7 @@ There is no pytest mark and no credit rule of the runner's own.
 A job writes one folder, `boards/<name>/records/<stamp>/`. It holds `bench.log` and one folder per suite,
 `host_suite/` and `target_suite/`; each suite folder holds that suite's `report.jsonl` and
 `run.json`. The runner sets `BENCH_RECORD_DIR` to the suite's folder, and the plugin writes there
-directly. Run on its own, outside the runner, the plugin writes the clone's `records/<UTC start
-time>/` instead and prints no `bench:` line.
+directly. Run on its own, outside the runner, the plugin writes no record and prints no `bench:` line.
 
 `bench.log` holds every hook's and suite's output, and every test's output, passing or failing:
 the suites run with `--capture=tee-sys` and `PYTHONUNBUFFERED=1`, so a line is in the log as it is
@@ -240,14 +247,17 @@ uv sync --project WiseBenchManager --frozen
 ln -s "$PWD/WiseBenchManager/.venv/bin/bench" ~/.local/bin/bench
 uv sync --project WiseBenchManager/tools/mitmproxy --frozen
 ln -s "$PWD/WiseBenchManager/tools/mitmproxy/.venv/bin/mitmdump" ~/.local/bin/mitmdump
-git clone <the layer repository> WiseBenchManager/builder
+mkdir -p <state>
+git clone <the layer repository> <state>/builder
 ```
 
-The clone is the bench: `bench` finds it from where the package is installed, so the package must be
-the editable install `uv sync` makes in the clone; a wheel or `uv tool install` puts it outside the
-clone. The link puts `bench` on `PATH` without activating the venv. `builder/` is the builder's
-clone of the layer, where every build runs, and `images/<commit>/<machine>/` holds the finished
-images, kept; both, and `boards/`, are ignored by git, and none is a working tree to edit in. A job
+Name the state folder with `[state] folder` in
+`~/.config/wisebench/bench.toml` ("What a layer provides" gives the key, its rules and the
+layout); with no key, every `bench` command exits 2. The state folder is the one `[state] folder`
+names, not this clone. The link puts `bench` on `PATH`
+without activating the venv. `<state>/builder/` is the builder's clone of the layer, where every
+build runs, and `<state>/images/<commit>/<machine>/` holds the finished images, kept; none is a
+working tree to edit in. `<state>` in the commands is that folder. A job
 reads `~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself before
 anything else, so a job started by hand has the timer's environment, its values over the caller's;
 the file is `KEY=value` lines, blank lines and `#` comments.
@@ -282,8 +292,8 @@ clone of the layer, for its tests) and `records/` (its runs and `DISABLED`).
 labgrid-client -p build create
 labgrid-client -p prod create
 labgrid-client -p prod set-tags machine=raspberrypi0-wifi ci=yes
-git clone <the layer repository> WiseBenchManager/boards/prod/checkout
-cp prod-env.yaml WiseBenchManager/boards/prod/env.yaml
+git clone <the layer repository> <state>/boards/prod/checkout
+cp prod-env.yaml <state>/boards/prod/env.yaml
 ```
 
 **Access.** `boards/<name>/env.yaml` existing is what opens a board: with no file there is nothing to
@@ -396,7 +406,7 @@ per board whatever the records say.
 In this clone, edit `deploy/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`);
 rename both `deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and
 `<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
-`~/.config/wisebench/bench.toml` with `[github]` and `[run]` (see "What a layer provides"). Write
+`~/.config/wisebench/bench.toml` with `[state]`, `[github]` and `[run]` (see "What a layer provides"). Write
 `~/.config/wisebench/bench.env` with whatever the layer's own steps read, which every job reads
 itself. Link and start the units straight from this checkout: `systemctl --user enable
 --now <this clone>/deploy/<unit>.service <this clone>/deploy/<unit>.timer`.

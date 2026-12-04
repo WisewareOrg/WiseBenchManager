@@ -8,30 +8,16 @@ import subprocess
 import sys
 
 from wisebench.lab import bench_run
-from wisebench.lab.clone import root
+from wisebench.lab.config import state_folder
 from wisebench.tui import status
 
 
-def main(argv=None):
-    """Parse arguments and run one `bench test`, `bench run` or `bench status`.
-
-    Args:
-        argv (list[str] | None): Arguments to parse, defaulting to `sys.argv[1:]`.
+def build_parser():
+    """The `bench` command line's argparse parser.
 
     Returns:
-        int: 0 a job started (or, for `run`, the tick finished), 2 a ref that is not a commit, a
-        board that is closed, or the bench's own failure; for `status`, the watch loop's exit code.
-
-    Raises:
-        SystemExit: argparse rejected the arguments, or printed `--help`.
+        argparse.ArgumentParser: The parser, with one subparser per subcommand.
     """
-    argv = sys.argv[1:] if argv is None else argv
-    if "--" in argv:
-        split = argv.index("--")
-        own_args, pytest_args = argv[:split], argv[split + 1 :]
-    else:
-        own_args, pytest_args = argv, []
-
     parser = argparse.ArgumentParser(prog="bench")
     subparsers = parser.add_subparsers(dest="command", required=True)
     test_parser = subparsers.add_parser("test")
@@ -43,18 +29,46 @@ def main(argv=None):
     subparsers.add_parser("run")
     status_parser = subparsers.add_parser("status")
     status_parser.add_argument("--watch", action="store_true", required=True)
-    args = parser.parse_args(own_args)
+    return parser
 
-    clone = root()
+
+def main(argv=None):
+    """Parse arguments and run one `bench test`, `bench run` or `bench status`.
+
+    Args:
+        argv (list[str] | None): Arguments to parse, defaulting to `sys.argv[1:]`.
+
+    Returns:
+        int: 0 a job started (or, for `run`, the tick finished), 2 a ref that is not a commit, a
+        board that is closed, a state folder that is not usable, or the bench's own failure; for
+        `status`, the watch loop's exit code.
+
+    Raises:
+        SystemExit: argparse rejected the arguments, or printed `--help`.
+    """
+    argv = sys.argv[1:] if argv is None else argv
+    if "--" in argv:
+        split = argv.index("--")
+        own_args, pytest_args = argv[:split], argv[split + 1 :]
+    else:
+        own_args, pytest_args = argv, []
+
+    args = build_parser().parse_args(own_args)
+
+    try:
+        root = state_folder()
+    except ValueError as exc:
+        print(f"BENCH ERROR: {exc}", file=sys.stderr)
+        return 2
     if args.command == "status":
-        return status.watch(clone)
+        return status.watch(root)
 
     try:
         if args.command == "run":
-            bench_run.tick(clone)
+            bench_run.tick(root)
             return 0
         name, sha = bench_run.start_by_hand(
-            clone,
+            root,
             args.board,
             args.ref,
             source=args.source,

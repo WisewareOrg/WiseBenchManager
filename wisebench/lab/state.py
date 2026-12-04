@@ -1,24 +1,14 @@
-"""The WiseBenchManager clone that is the bench: its state folder, found from the package itself."""
+"""The bench's state folder: where its builder, boards and images live under the folder.
 
-from pathlib import Path
-
-import wisebench
-
-
-def root():
-    """Find the bench from the installed package's own location, never from the working directory.
-
-    Returns:
-        pathlib.Path: The WiseBenchManager clone the package is installed in.
-    """
-    return Path(wisebench.__file__).resolve().parents[1]
+`config.state_folder()` finds the folder.
+"""
 
 
 def builder(root):
     """The builder's clone of the layer.
 
     Args:
-        root (pathlib.Path): The clone `root()` finds.
+        root (pathlib.Path): The bench's state folder.
 
     Returns:
         pathlib.Path: `<root>/builder`.
@@ -30,7 +20,7 @@ def image(root, sha, machine):
     """Where the finished image of a commit for a machine is kept.
 
     Args:
-        root (pathlib.Path): The clone `root()` finds.
+        root (pathlib.Path): The bench's state folder.
         sha (str): The commit's full sha.
         machine (str): The board type's `machine=` tag.
 
@@ -44,7 +34,7 @@ def board(root, name):
     """A board's folder: its `env.yaml`, its `checkout/` and its `records/`.
 
     Args:
-        root (pathlib.Path): The clone `root()` finds.
+        root (pathlib.Path): The bench's state folder.
         name (str): The board's name, which is also its labgrid place's name.
 
     Returns:
@@ -57,7 +47,7 @@ def boards(root):
     """The boards the owner has opened: those whose folder holds an `env.yaml`.
 
     Args:
-        root (pathlib.Path): The clone `root()` finds.
+        root (pathlib.Path): The bench's state folder.
 
     Returns:
         list[str]: Their names, sorted.

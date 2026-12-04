@@ -12,13 +12,21 @@ import pytest
 from wisebench.fixtures.plugin import SETUP_ERROR_EXIT_STATUS, write_mark
 
 
-def _run_one_passing_test(pytester, monkeypatch, bench_clone):
+def _records_written(*folders):
+    """Every report.jsonl and run.json under `folders`."""
+    return sorted(
+        found
+        for folder in folders
+        for name in ("report.jsonl", "run.json")
+        for found in folder.rglob(name)
+    )
+
+
+def _run_one_passing_test(pytester, record_dir):
     pytester.makepyfile("def test_pass():\n    assert True\n")
     result = pytester.runpytest()
     result.assert_outcomes(passed=1)
-    run_dirs = list(bench_clone.records.iterdir())
-    assert len(run_dirs) == 1
-    return run_dirs[0]
+    return record_dir
 
 
 @pytest.mark.parametrize(
@@ -28,16 +36,12 @@ def _run_one_passing_test(pytester, monkeypatch, bench_clone):
         ("def test_fail():\n    assert False\n", 1),
     ],
 )
-def test_run_json_has_the_named_fields(
-    pytester, monkeypatch, bench_clone, body, expected_exit_status
-):
+def test_run_json_has_the_named_fields(pytester, job_record_dir, body, expected_exit_status):
     """run.json has exactly the always-present fields, with the right exit_status."""
     pytester.makepyfile(body)
     result = pytester.runpytest()
     assert result.ret == expected_exit_status
-    run_dirs = list(bench_clone.records.iterdir())
-    assert len(run_dirs) == 1
-    data = json.loads((run_dirs[0] / "run.json").read_text())
+    data = json.loads((job_record_dir / "run.json").read_text())
     assert set(data) == {"version", "command_line", "start", "end", "exit_status"}
     assert data["version"]
     assert data["command_line"]
@@ -45,17 +49,17 @@ def test_run_json_has_the_named_fields(
     assert data["exit_status"] == expected_exit_status
 
 
-def test_reportlog_lands_under_the_results_dir(pytester, monkeypatch, bench_clone):
+def test_reportlog_lands_under_the_results_dir(pytester, job_record_dir):
     """report.jsonl lands under the results directory."""
-    run_dir = _run_one_passing_test(pytester, monkeypatch, bench_clone)
+    run_dir = _run_one_passing_test(pytester, job_record_dir)
     assert (run_dir / "report.jsonl").is_file()
 
 
-def test_run_json_carries_the_bench_fields_that_are_set(pytester, monkeypatch, bench_clone):
+def test_run_json_carries_the_bench_fields_that_are_set(pytester, monkeypatch, job_record_dir):
     """run.json carries test_commit and set from their env vars, and omits unset fields."""
     monkeypatch.setenv("BENCH_SHA", "deadbeef")
     monkeypatch.setenv("BENCH_SET", "scratch-set")
-    run_dir = _run_one_passing_test(pytester, monkeypatch, bench_clone)
+    run_dir = _run_one_passing_test(pytester, job_record_dir)
     data = json.loads((run_dir / "run.json").read_text())
     assert data["test_commit"] == "deadbeef"
     assert "tree" not in data
@@ -63,31 +67,50 @@ def test_run_json_carries_the_bench_fields_that_are_set(pytester, monkeypatch, b
     assert "skip_build" not in data
 
 
-def test_run_json_carries_skip_build_when_set(pytester, monkeypatch, bench_clone):
+def test_run_json_carries_skip_build_when_set(pytester, monkeypatch, job_record_dir):
     """run.json carries skip_build when BENCH_SKIP_BUILD is set."""
     monkeypatch.setenv("BENCH_SKIP_BUILD", "true")
-    run_dir = _run_one_passing_test(pytester, monkeypatch, bench_clone)
+    run_dir = _run_one_passing_test(pytester, job_record_dir)
     data = json.loads((run_dir / "run.json").read_text())
     assert data["skip_build"] == "true"
 
 
-def test_a_fixture_setup_error_substitutes_the_exit_status(pytester, monkeypatch, bench_clone):
-    """A fixture erroring during setup substitutes SETUP_ERROR_EXIT_STATUS for pytest's own."""
-    pytester.makepyfile("""
-        import pytest
+BROKEN_FIXTURE = """
+    import pytest
 
-        @pytest.fixture
-        def broken():
-            raise RuntimeError("board unreachable")
+    @pytest.fixture
+    def broken():
+        raise RuntimeError("board unreachable")
 
-        def test_one(broken):
-            pass
-    """)
+    def test_one(broken):
+        pass
+"""
+
+
+def test_a_fixture_setup_error_substitutes_the_exit_status(pytester, job_record_dir):
+    """In a job, a fixture erroring during setup substitutes SETUP_ERROR_EXIT_STATUS for
+    pytest's own, in the exit code and in run.json."""
+    pytester.makepyfile(BROKEN_FIXTURE)
+
     result = pytester.runpytest()
+
     assert result.ret == SETUP_ERROR_EXIT_STATUS
-    run_dirs = list(bench_clone.records.iterdir())
-    data = json.loads((run_dirs[0] / "run.json").read_text())
+    data = json.loads((job_record_dir / "run.json").read_text())
     assert data["exit_status"] == SETUP_ERROR_EXIT_STATUS
+
+
+def test_a_fixture_setup_error_outside_a_job_still_exits_with_the_substituted_status(
+    pytester, monkeypatch, bench_clone
+):
+    """Outside a job the exit code is SETUP_ERROR_EXIT_STATUS and no run.json is written."""
+    monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
+    pytester.makepyfile(BROKEN_FIXTURE)
+
+    result = pytester.runpytest()
+
+    assert result.ret == SETUP_ERROR_EXIT_STATUS
+    written = _records_written(bench_clone.root.parent, pytester.path)
+    assert written == [], f"a run outside a job wrote {written}; it must write no record"
 
 
 def test_bench_candidate_defaults_to_none(pytester, monkeypatch):
@@ -110,17 +133,19 @@ def test_bench_candidate_reads_the_command_line_option(pytester, monkeypatch):
     result.assert_outcomes(passed=1)
 
 
-def test_a_plain_run_records_under_a_stamp_folder_and_prints_no_bench_line(
+def test_a_run_outside_a_job_writes_no_record_and_prints_no_bench_line(
     pytester, monkeypatch, bench_clone
 ):
-    """With BENCH_RECORD_DIR unset, records land in records/<stamp>/ and no `bench:` line prints."""
+    """With BENCH_RECORD_DIR unset, no report.jsonl or run.json is written anywhere and no
+    `bench:` line prints."""
     monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
     pytester.makepyfile("def test_pass():\n    assert True\n")
+
     result = pytester.runpytest("-s")
+
     result.assert_outcomes(passed=1)
-    (stamp_dir,) = bench_clone.records.iterdir()
-    assert (stamp_dir / "report.jsonl").is_file()
-    assert (stamp_dir / "run.json").is_file()
+    written = _records_written(bench_clone.root.parent, pytester.path)
+    assert written == [], f"a run outside a job wrote {written}; it must write no record"
     assert not any(line.startswith("bench:") for line in result.outlines)
 
 
@@ -134,7 +159,8 @@ def test_record_dir_receives_the_records_directly_with_no_stamp_folder(
     result = pytester.runpytest()
     result.assert_outcomes(passed=1)
     assert sorted(p.name for p in record_dir.iterdir()) == ["report.jsonl", "run.json"]
-    assert list(bench_clone.records.iterdir()) == []
+    written = _records_written(bench_clone.root.parent, pytester.path)
+    assert written == [record_dir / "report.jsonl", record_dir / "run.json"]
 
 
 def test_write_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_one(tmp_path):
@@ -158,12 +184,12 @@ def test_write_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_on
     assert terminated_lines[1].startswith("bench: ")
 
 
+@pytest.mark.usefixtures("job_record_dir")
 def test_the_marker_hooks_mark_a_test_queued_and_started_and_only_candidate_fixtures_set_up(
-    pytester, monkeypatch, tmp_path
+    pytester, tmp_path
 ):
     """With BENCH_RECORD_DIR set, a run marks each test queued and started, and marks the setup
     of a fixture that takes bench_candidate and of no other."""
-    monkeypatch.setenv("BENCH_RECORD_DIR", str(tmp_path / "record"))
     pytester.makepyfile(
         test_one="""
         import pytest

@@ -9,9 +9,39 @@ def settings_path():
     """The bench's own settings file, `~/.config/wisebench/bench.toml`.
 
     Returns:
-        pathlib.Path: Where `[github]` and `[run]` are read from; the file may not exist.
+        pathlib.Path: Where `[state]`, `[github]` and `[run]` are read from; the file may not exist.
     """
     return Path.home() / ".config" / "wisebench" / "bench.toml"
+
+
+def state_folder():
+    """The bench's state folder, the `[state] folder` key of the settings file.
+
+    Returns:
+        pathlib.Path: The folder, absolute, with a leading `~` expanded and no symlink resolved.
+
+    Raises:
+        ValueError: The key is unreadable (the file is missing, unreadable or not TOML, or has no
+            `[state] folder`), is not an absolute path, or names no folder; the message names the
+            key and the settings file.
+    """
+    settings = settings_path()
+    try:
+        with open(settings, "rb") as f:
+            value = tomllib.load(f)["state"]["folder"]
+    except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
+        raise ValueError(f"{settings} has no readable [state] folder: {exc!r}") from exc
+    try:
+        folder = Path(value).expanduser()
+    except (TypeError, RuntimeError) as exc:
+        raise ValueError(
+            f"[state] folder in {settings} is not an absolute path: {value!r}"
+        ) from exc
+    if not folder.is_absolute():
+        raise ValueError(f"[state] folder in {settings} is not an absolute path: {value!r}")
+    if not folder.is_dir():
+        raise ValueError(f"[state] folder in {settings} is not a folder: {folder}")
+    return folder
 
 
 @dataclass(frozen=True)

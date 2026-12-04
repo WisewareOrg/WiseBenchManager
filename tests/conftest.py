@@ -1,4 +1,4 @@
-"""Isolates every test's HOME and fakes the bench's clone; a real labgrid coordinator on request."""
+"""Isolates every test's HOME and fakes the bench's state folder; a real coordinator on request."""
 
 import subprocess
 import time
@@ -25,12 +25,13 @@ def _isolated_home(monkeypatch, tmp_path):
 
 @pytest.fixture(autouse=True)
 def bench_clone(monkeypatch, tmp_path, _isolated_home):
-    """Make a fake WiseBenchManager clone and put the package in it, for every test.
+    """Make a fake state folder and name it in the fake settings file, for every test.
 
-    `wisebench.__file__` points into the fake, so the clone locator finds it and no test can reach
-    the live clone. The clone is a git repo with `pyproject.toml`, `records/` and `checkout/`,
-    which is its own git repo holding one commit. HOME is `tmp_path`, with an empty
-    `~/.config/wisebench/bench.env`. The working directory is an unrelated empty directory.
+    HOME is `tmp_path`; its `~/.config/wisebench/bench.toml` holds `[state] folder` naming the
+    state folder, and `~/.config/wisebench/bench.env` is empty. `wisebench.__file__` points into
+    an empty decoy package folder outside the state folder, so a state folder found from the
+    install path is the decoy and the test fails. The state folder holds `checkout/`, a git repo
+    with one commit. The working directory is an unrelated empty directory.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): Restores `wisebench.__file__` and the working directory.
@@ -38,16 +39,14 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         _isolated_home (None): Orders this fixture after HOME is set.
 
     Returns:
-        types.SimpleNamespace: `root`, `records`, `checkout`, `elsewhere` (the working
+        types.SimpleNamespace: `root`, `checkout`, `elsewhere` (the working
         directory) and `bench_env` (the path of the fake `bench.env`).
     """
     root = clone_root(tmp_path)
-    package = root / "wisebench"
-    package.mkdir(parents=True)
-    (package / "__init__.py").write_text("")
-    (root / "pyproject.toml").write_text('[project]\nname = "wisebench"\nversion = "0"\n')
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True, capture_output=True)
-    (root / "records").mkdir()
+    root.mkdir()
+    decoy = tmp_path / "package" / "wisebench"
+    decoy.mkdir(parents=True)
+    (decoy / "__init__.py").write_text("")
     checkout = root / "checkout"
     checkout.mkdir()
     repo_with_one_commit(checkout)
@@ -56,15 +55,31 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     bench_env = tmp_path / ".config" / "wisebench" / "bench.env"
     bench_env.parent.mkdir(parents=True)
     bench_env.write_text("# the fake bench.env\n")
-    monkeypatch.setattr(wisebench, "__file__", str(package / "__init__.py"))
+    (bench_env.parent / "bench.toml").write_text(f'[state]\nfolder = "{root}"\n')
+    monkeypatch.setattr(wisebench, "__file__", str(decoy / "__init__.py"))
     monkeypatch.chdir(elsewhere)
     return SimpleNamespace(
         root=root,
-        records=root / "records",
         checkout=checkout,
         elsewhere=elsewhere,
         bench_env=bench_env,
     )
+
+
+@pytest.fixture
+def job_record_dir(monkeypatch, tmp_path):
+    """Run as the job process does: `BENCH_RECORD_DIR` names a fresh folder, which is returned.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
+        tmp_path (pathlib.Path): The record folder is made under it.
+
+    Returns:
+        pathlib.Path: The record folder, not yet created.
+    """
+    record_dir = tmp_path / "record"
+    monkeypatch.setenv("BENCH_RECORD_DIR", str(record_dir))
+    return record_dir
 
 
 ALLOWED_VERBS = ("is-active", "stop", "start")
