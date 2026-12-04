@@ -22,8 +22,8 @@ def state_folder():
 
     Raises:
         ValueError: The key is unreadable (the file is missing, unreadable or not TOML, or has no
-            `[state] folder`), is not an absolute path, or names no folder; the message names the
-            key and the settings file.
+            `[state] folder`), or is not an absolute path; the message names the key and the
+            settings file.
     """
     settings = settings_path()
     try:

@@ -137,7 +137,8 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
         RuntimeError: The board is closed (no `env.yaml`, or `DISABLED`), labgrid has no place of
             that name, or the place has no `machine` tag.
         subprocess.CalledProcessError: `ref` does not resolve to a commit there.
-        BenchFailure: Fetching the commit from `source` failed or timed out.
+        BenchFailure: Making the clone, fetching `origin`, or fetching the commit from `source`
+            failed or timed out.
         ValueError: The settings file has no `[run] unit`.
     """
     folder = state.board(root, board)
@@ -184,8 +185,8 @@ def tick(root):
         BenchFailure: Making the clone or fetching `origin` failed.
         Exception: Whatever the read of labgrid or GitHub raised.
     """
-    config = host_settings(settings_path())
-    if config["run_unit"] is None:
+    settings = host_settings(settings_path())
+    if settings["run_unit"] is None:
         raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
     tags = labgrid_adapter.tags()
     machines = {}
@@ -198,17 +199,17 @@ def tick(root):
         return
     checks = {
         board: Check(
-            config["github_repo"],
-            config["github_app_id"],
-            config["github_private_key"],
-            config["github_check"],
+            settings["github_repo"],
+            settings["github_app_id"],
+            settings["github_private_key"],
+            settings["github_check"],
             machine,
         )
         for board, machine in machines.items()
     }
     entries = next(iter(checks.values())).merge_queue()
     clone = state.clone(root)
-    bench_test.make_clone(clone, config["github_repo"])
+    bench_test.make_clone(clone, settings["github_repo"])
     bench_test.fetch_origin(clone)
     started = set()
     for entry in entries:
@@ -382,12 +383,12 @@ class Job:
             failure (CandidateFailure | None): What failed the candidate; None if it passed.
             run_dir (pathlib.Path): The run's folder, whose path under the state folder is posted.
         """
-        config = host_settings(settings_path())
+        settings = host_settings(settings_path())
         check = Check(
-            config["github_repo"],
-            config["github_app_id"],
-            config["github_private_key"],
-            config["github_check"],
+            settings["github_repo"],
+            settings["github_app_id"],
+            settings["github_private_key"],
+            settings["github_check"],
             self.machine,
         )
         summary = f"boards/{self.board}/records/{run_dir.name}"
