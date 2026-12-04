@@ -52,9 +52,9 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if "--" in argv:
         split = argv.index("--")
-        own_args, pytest_args = argv[:split], argv[split + 1 :]
+        own_args, after_dashes = argv[:split], argv[split + 1 :]
     else:
-        own_args, pytest_args = argv, []
+        own_args, after_dashes = argv, []
 
     args = build_parser().parse_args(own_args)
 
@@ -67,7 +67,7 @@ def main(argv=None):
         return status.watch(root)
     if args.command == "exec":
         try:
-            return bench_run.exec_command(root, args.place, pytest_args)
+            return bench_run.exec_command(root, args.place, after_dashes)
         except Exception as exc:
             print(f"BENCH ERROR: {exc}", file=sys.stderr)
             return 2
@@ -83,7 +83,7 @@ def main(argv=None):
             source=args.source,
             set_name=args.set_name,
             skip_build=args.skip_build,
-            pytest_args=pytest_args,
+            pytest_args=after_dashes,
         )
     except subprocess.CalledProcessError:
         print(f"BENCH ERROR: {args.ref} does not resolve to a commit", file=sys.stderr)

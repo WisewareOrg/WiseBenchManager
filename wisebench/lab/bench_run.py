@@ -10,6 +10,7 @@ caller's commit; a process its holder started passes straight through.
 """
 
 import contextlib
+import functools
 import json
 import os
 import signal
@@ -29,6 +30,7 @@ from wisebench.lab.labgrid_adapter import Cancelled, LabgridError
 HOLD_LIMIT = 6 * 3600
 PRIORITY = {"test": -1, "run": -2}
 PREFIX = {"test": "hand", "run": "ci"}
+BUILDER_PLACE = "build"
 STOPS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGQUIT)
 
 
@@ -283,7 +285,7 @@ def hold(root, place, prio, on_wait=None):
     Raises:
         Cancelled: The reservation was cancelled, or the coordinator went away, while waiting.
     """
-    record = state.hold(root, place)
+    record = state.hold_record(root, place)
     with labgrid_adapter.line(place, prio, on_wait):
         try:
             record.parent.mkdir(parents=True, exist_ok=True)
@@ -315,21 +317,20 @@ def exec_command(root, place, command):
     Raises:
         Exception: Anything that ends exec before the command starts, with the place released.
     """
-    if place != "build" and place not in state.boards(root):
-        raise RuntimeError(f"{place} is neither build nor a board with an env.yaml")
+    if not _open_place(root, place):
+        raise RuntimeError(f"{place} is neither {BUILDER_PLACE} nor a board with an env.yaml")
     if not command:
         raise RuntimeError("no command after --")
-    tree = state.builder(root) if place == "build" else state.checkout(root, place)
+    tree = state.builder(root) if place == BUILDER_PLACE else state.checkout(root, place)
     if _held_by_an_ancestor(root, place):
         _pass_through(tree, command)
-    saved = {each: signal.getsignal(each) for each in STOPS}
-    for each in STOPS:
-        signal.signal(each, _raising(Cancelled(f"{each.name} before the command started")))
-    try:
+    else:
         return _hold_and_run(root, place, tree, command)
-    finally:
-        for each, handler in saved.items():
-            signal.signal(each, handler)
+
+
+def _open_place(root, place):
+    """Whether exec takes `place`: the builder, or a board whose folder holds an `env.yaml`."""
+    return place == BUILDER_PLACE or place in state.boards(root)
 
 
 def _held_by_an_ancestor(root, place):
@@ -338,7 +339,7 @@ def _held_by_an_ancestor(root, place):
     A missing record, or one that is not a process id, is no record.
     """
     try:
-        holder = int(state.hold(root, place).read_text())
+        holder = int(state.hold_record(root, place).read_text())
     except (FileNotFoundError, ValueError):
         return False
     return holder in _ancestors()
@@ -359,7 +360,11 @@ def _ancestors():
 def _pass_through(tree, command):
     """Replace this process with `command` in `tree`, already checked out by its holder.
 
-    The signals Python ignores at start-up go back to their defaults, as `Popen` sets them.
+    It does not return. The signals Python ignores at start-up go back to their defaults, as `Popen`
+    sets them.
+
+    Raises:
+        OSError: The command cannot be started, as when there is no such file.
     """
     os.chdir(tree)
     for name in ("SIGPIPE", "SIGXFZ", "SIGXFSZ"):
@@ -369,33 +374,47 @@ def _pass_through(tree, command):
 
 
 def _hold_and_run(root, place, tree, command):
-    """Fetch the caller's commit, then hold `place` and run `command` in `tree` at it."""
-    clone = state.clone(root)
-    cwd = os.getcwd()
+    """Fetch the caller's commit, then hold `place` and run `command` in `tree` at it.
+
+    `STOPS` cancel until the command starts. The handlers `_run` then installs stay through the
+    release, and the ones saved on entry are restored only after it.
+    """
+    saved = {each: signal.getsignal(each) for each in STOPS}
+    for each in STOPS:
+        signal.signal(each, _raising(Cancelled(f"{each.name} before the command started")))
     try:
-        sha = bench_test.resolve(clone, "HEAD", cwd)
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError(f"HEAD does not resolve to a commit in {cwd}") from exc
-    bench_test.make_clone(clone, host_settings(settings_path())["github_repo"])
-    bench_test.fetch_from(clone, cwd, sha)
-    if place == "build":
-        _load_bench_env()
-    status = None
-    try:
-        with hold(root, place, 0, on_wait=lambda: print(f"waiting for {place}", file=sys.stderr)):
-            if place != "build" and place not in state.boards(root):
-                raise RuntimeError(f"{place} has no env.yaml")
-            _in_tree(bench_test.make_worktree, clone, tree)
-            _in_tree(bench_test.checkout_commit, tree, sha)
-            status = _run(tree, command)
-    except LabgridError as exc:
-        if status is None:
-            raise
-        print(f"BENCH ERROR: releasing {place} failed, it may need --kick: {exc}", file=sys.stderr)
-    return status
+        clone = state.clone(root)
+        cwd = os.getcwd()
+        try:
+            sha = bench_test.resolve(clone, "HEAD", cwd)
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(f"HEAD does not resolve to a commit in {cwd}") from exc
+        bench_test.make_clone(clone, host_settings(settings_path())["github_repo"])
+        bench_test.fetch_from(clone, cwd, sha)
+        if place == BUILDER_PLACE:
+            _load_bench_env()
+        if place not in labgrid_adapter.tags():
+            raise RuntimeError(f"labgrid has no place {place}")
+        waiting = functools.partial(print, f"waiting for {place}", file=sys.stderr)
+        status = None
+        try:
+            with hold(root, place, 0, on_wait=waiting):
+                if not _open_place(root, place):
+                    raise RuntimeError(f"{place} has no env.yaml")
+                _git_quietly(bench_test.make_worktree, clone, tree)
+                _git_quietly(bench_test.checkout_commit, tree, sha)
+                status = _run(tree, command)
+        except LabgridError as exc:
+            if status is None:
+                raise
+            print(f"BENCH ERROR: {place} not released, it may need --kick: {exc}", file=sys.stderr)
+        return status
+    finally:
+        for each, handler in saved.items():
+            signal.signal(each, handler)
 
 
-def _in_tree(step, *args):
+def _git_quietly(step, *args):
     """Run `step(*args, output)` with git's output in a file of its own; a git failure as its line.
 
     Raises:
@@ -412,19 +431,27 @@ def _in_tree(step, *args):
 
 
 def _run(tree, command):
-    """Run `command` in `tree` as a plain child; its status, 128+N if signal N ended it."""
-    child = None
+    """Run `command` in `tree` as a plain child; its status, 128+N if signal N ended it.
+
+    `SIGTERM` and `SIGHUP` are passed on to the command, those that arrive while it is being
+    started once it exists. The handlers it installs for `STOPS` stay installed when it returns,
+    through the release: `_hold_and_run` restores the saved ones.
+    """
+    child, early = None, []
 
     def forward(signum, frame):
         if child is None:
-            raise Cancelled(f"{signal.Signals(signum).name} before the command started")
-        child.send_signal(signum)
+            early.append(signum)
+        else:
+            child.send_signal(signum)
 
     signal.signal(signal.SIGTERM, forward)
     signal.signal(signal.SIGHUP, forward)
     signal.signal(signal.SIGINT, _nothing)
     signal.signal(signal.SIGQUIT, _nothing)
     child = subprocess.Popen(command, cwd=tree)
+    for signum in early:
+        child.send_signal(signum)
     returncode = child.wait()
     return 128 - returncode if returncode < 0 else returncode
 
@@ -518,7 +545,8 @@ class Job:
         """Wait in the line of the builder or the board, and hold it; at most `HOLD_LIMIT` seconds.
 
         A fault writes the board's `DISABLED` before the place is released, so the job behind
-        this one finds the board closed. While the place is held, `SIGTERM` is a bench fault; while
+        this one finds the board closed; a hold record that cannot be written is the one fault
+        that writes it after. While the place is held, `SIGTERM` is a bench fault; while
         the job waits, it is a cancel.
 
         Args:
@@ -527,7 +555,7 @@ class Job:
         Raises:
             Cancelled: The reservation was cancelled, or the board is closed when the job gets it.
         """
-        place = "build" if phase == "builder" else self.board
+        place = BUILDER_PLACE if phase == "builder" else self.board
         with hold(self.root, place, PRIORITY[self.kind]):
             waiting = signal.signal(signal.SIGTERM, _raising(BenchFailure("terminated")))
             signal.alarm(HOLD_LIMIT)

@@ -65,9 +65,10 @@ nothing.
 Before the command starts, exec exits 2 with one `BENCH ERROR` line and runs nothing. It reserves
 nothing for a place that is neither `build` nor a board with an `env.yaml`, for no command after
 `--`, for a caller's directory whose `HEAD` is not a commit, when the project clone or the fetch
-fails, for `build` when `bench.env` cannot be read, and when labgrid cannot be reached. It releases
-the place first for a board whose `env.yaml` went while it waited, a dirty tree, a git failure
-(git's first line in the `BENCH ERROR` line) and a command that cannot be started.
+fails, for `build` when `bench.env` cannot be read, for a place labgrid does not have, and when
+labgrid cannot be reached. It releases the place first for a board whose `env.yaml` went while it
+waited, a dirty tree, a git failure (git's first line in the `BENCH ERROR` line) and a command that
+cannot be started.
 
 The command gets the caller's stdin, stdout, stderr and environment, `build`'s with `bench.env`'s
 values over the caller's; exec adds no variable. Exec exits with the command's status, 128+N if

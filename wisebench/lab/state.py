@@ -68,7 +68,7 @@ def checkout(root, name):
     return board(root, name) / "checkout"
 
 
-def hold(root, place):
+def hold_record(root, place):
     """The record of who holds a place through the bench: the holder's process id.
 
     Args:

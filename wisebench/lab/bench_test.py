@@ -485,12 +485,11 @@ class BenchTest:
         with self._stage(log, "checkout") as info:
             make_worktree(self.clone, tree, log)
             checkout_commit(tree, self.sha, log)
-            commit = self.sha
             config = Config.load(tree / "bench.toml")
-            info["sha"] = commit
+            info["sha"] = self.sha
         env = {
             **os.environ,
-            BENCH_SHA: commit,
+            BENCH_SHA: self.sha,
             BENCH_TREE: str(tree),
             BENCH_SET: self.set_name,
             BENCH_IMAGE_DIR: str(image_dir),
@@ -503,7 +502,7 @@ class BenchTest:
             env[BENCH_HOLDS_BUILD] = "1"
         with self._stage(log, "precondition"):
             self._run_hook(config.hooks["precondition"], env, tree, "precondition", log)
-        return commit, config, env
+        return self.sha, config, env
 
     def _post(self, log, post, failure, run_dir):
         """Call `post(failure, run_dir)` inside the `posted` stage; nothing when `post` is None."""
