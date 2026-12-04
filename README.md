@@ -270,7 +270,7 @@ caller's; the file is `KEY=value` lines, blank lines and `#` comments.
 
 ### More than one board
 
-labgrid is the queue (ADR 0005 rev 3). `labgrid-coordinator` and `labgrid-exporter` run as systemd
+labgrid is the queue (ADR 0005 rev 4). `labgrid-coordinator` and `labgrid-exporter` run as systemd
 user units with `Restart=always`, from `deploy/labgrid-coordinator.service` and
 `deploy/labgrid-exporter.service`; edit their `ExecStart` as `bench-run.service`'s, and put each
 board's address in the exporter's config. The bench finds the coordinator at `LG_COORDINATOR`,
