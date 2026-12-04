@@ -171,14 +171,14 @@ def _source_dir(source):
     return Path(os.path.abspath(os.path.expanduser(source)))
 
 
-def resolve(checkout, ref, source=None):
+def resolve(tree, ref, source=None):
     """Resolve `ref` to the commit sha it names.
 
     Args:
-        checkout (pathlib.Path): The tree to resolve in when `source` is None.
+        tree (pathlib.Path): The clone or worktree to resolve in when `source` is None.
         ref (str): The git ref, as typed.
         source (str | None): A directory to resolve `ref` in, as typed (`~` is expanded and a
-            relative path is taken against the working directory); None resolves in `checkout`.
+            relative path is taken against the working directory); None resolves in `tree`.
 
     Returns:
         str: The commit sha.
@@ -186,9 +186,7 @@ def resolve(checkout, ref, source=None):
     Raises:
         subprocess.CalledProcessError: `ref` does not resolve to a commit there.
     """
-    return _git(
-        ["rev-parse", "--verify", f"{ref}^{{commit}}"], _source_dir(source) or checkout
-    ).strip()
+    return _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], _source_dir(source) or tree).strip()
 
 
 def preview(checkout, ref, source=None):
@@ -216,14 +214,14 @@ def preview(checkout, ref, source=None):
     return {"sha": sha, "subject": subject, "clean": not status.strip()}
 
 
-def fetch_from(checkout, source, sha):
-    """Fetch a commit from a directory into a tree, writing objects only.
+def fetch_from(clone, source, sha):
+    """Fetch a commit from a directory into the clone, writing objects only.
 
-    No ref and no `FETCH_HEAD`, so it cannot contend with a git call of a job using the tree;
+    No ref and no `FETCH_HEAD`, so it cannot contend with a git call of a job using the clone;
     `--no-auto-maintenance` keeps it from starting a background gc that would hold ref locks.
 
     Args:
-        checkout (pathlib.Path): The tree to fetch into.
+        clone (pathlib.Path): The project's clone.
         source (str): The directory the commit is in, as typed.
         sha (str): The commit.
 
@@ -232,7 +230,7 @@ def fetch_from(checkout, source, sha):
     """
     _git(
         ["fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(_source_dir(source)), sha],
-        checkout,
+        clone,
         network=True,
     )
 
@@ -261,7 +259,7 @@ class BenchTest:
         """Bind one run to a checkout, a git ref, a replay set name and whether to skip the build.
 
         Args:
-            checkout (pathlib.Path): The tree to test in: the board's clone of the layer.
+            checkout (pathlib.Path): The tree to test in: the board's worktree of the clone.
             ref (str): The name the record shows for the commit.
             set_name (str | None): The replay set name from `--set`, or None.
             result_dir (pathlib.Path): The records directory the run's folder goes in.

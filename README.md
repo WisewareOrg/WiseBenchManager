@@ -21,13 +21,12 @@ bench status --watch           # one board's run, what waits for it, and every r
 
 `bench` acts on the state folder `[state] folder` names in its settings file, from whatever
 directory it is started in: one state folder, a record history per board. `bench test`
-resolves the ref to a commit in the project's clone (`<state>/clone/`), starts the job as a plain detached
-background process, and prints `started <name> <sha>`: the job's labgrid name, which is what
-labgrid lists and what a cancel names, and the commit it will build. It exits 2 and starts nothing
-for a ref that does not resolve to a commit, for a board whose `env.yaml` is out or that is
+resolves the ref to a commit in the project's clone (`<state>/clone/`), starts the job as a plain
+detached background process, and prints `started <name> <sha>`: the job's labgrid name, which is
+what labgrid lists and what a cancel names, and the commit it will build. It exits 2 and starts
+nothing for a ref that does not resolve to a commit, for a board whose `env.yaml` is out or that is
 `DISABLED`, for a settings file with no `[run] unit`, when the clone or the fetch fails, or when
-labgrid cannot be reached. A job
-started by hand posts nothing, and its record reads `kind=test`.
+labgrid cannot be reached. A job started by hand posts nothing, and its record reads `kind=test`.
 
 A job waits in labgrid's lines, which are the queue: first the builder, the place `build`, then its
 board. A job started by hand waits at priority -1 and a CI job at -2, behind a person or an agent at
@@ -89,7 +88,7 @@ apart: a fixture erroring during setup or teardown is never read as the candidat
 
 ## What a layer provides
 
-The runner reads `bench.toml` from the bench's checkout, and only its `[hooks]` and `[tests]`; a
+The runner reads `bench.toml` from the tree a job runs in, and only its `[hooks]` and `[tests]`; a
 `[github]` or `[run]` table in it is ignored. Board identity is never in it — see "Running it".
 
 ```toml
@@ -168,9 +167,9 @@ A one-time, by-hand step, before `[github]` can be filled in:
 7. Write `[github]` `repo`, `app_id`, `private_key` and `check` into
    `~/.config/wisebench/bench.toml`.
 
-A hook is a command run with the tree it runs in, the `builder/` or the board's `checkout/` worktree, as its working
-directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_IMAGE_DIR` (`images/<commit>/<machine>/`),
-`BENCH_MACHINE` (the board's `machine=` tag) and `BENCH_PRIORITY` (the job's labgrid priority, -1 or
+A hook is a command run with the tree it runs in, the `builder/` or the board's `checkout/`
+worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_IMAGE_DIR`
+(`images/<commit>/<machine>/`), `BENCH_MACHINE` (the board's `machine=` tag) and `BENCH_PRIORITY` (the job's labgrid priority, -1 or
 -2) in its environment, output appended to that job's `bench.log`; its exit status is pass or fail.
 The builder phase's steps also get `BENCH_HOLDS_BUILD=1`: the job already holds `build`, so a layer's
 build script that reserves it itself takes nothing. The target suite's own builds do not get it, and
@@ -308,8 +307,9 @@ another machine stays outside it. A `DISABLED` file never decides access; it mar
 and `:enable` in the watch removes it.
 
 **Moving a one-board bench** takes `records/` to `boards/<name>/records`, with the timer stopped and
-no run in progress; the bench makes the clone and the trees. `queue.db` and `lock` are not used. A board's env file is its `env.yaml` and its
-address is in the exporter's config, so `LG_ENV` and `LG_BENCH_ADDRESS` are not read.
+no run in progress; the bench makes the clone and the trees. `queue.db` and `lock` are not used. A
+board's env file is its `env.yaml` and its address is in the exporter's config, so `LG_ENV` and
+`LG_BENCH_ADDRESS` are not read.
 
 `uv sync --frozen` installs exactly the versions in `uv.lock`. The package's version is derived from
 the checked-out tag by hatch-vcs when uv builds it; `run.json` carries that version.
@@ -351,11 +351,11 @@ The runner is cloned on the pipeline host and run from its clone at a tag; the r
 tag. `bench run` is started by one systemd user timer and returns once it has started its jobs
 (ADR 0003 rev 3). It reads the first 50 entries of GitHub's GraphQL merge queue as the bench's
 GitHub App (`Check.merge_queue`) once, then fetches `origin` into the clone once, before it starts
-any check. For each CI board, in name order, it takes the first entry
-GitHub has built, in GitHub's order, whose commit lacks that type's check (`Check.posted`), posts
-the check in progress (`Check.start`) and starts a job; the next entry is the next tick's. A CI board
-with no `env.yaml`, or with `DISABLED`, is skipped, which is no error. A tick that itself fails, a failed fetch included, exits
-2, writes no `DISABLED` and stops no timer; the next tick tries again.
+any check. For each CI board, in name order, it takes the first entry GitHub has built, in GitHub's
+order, whose commit lacks that type's check (`Check.posted`), posts the check in progress
+(`Check.start`) and starts a job; the next entry is the next tick's. A CI board with no `env.yaml`,
+or with `DISABLED`, is skipped, which is no error. A tick that itself fails, a failed fetch
+included, exits 2, writes no `DISABLED` and stops no timer; the next tick tries again.
 
 `bench status --watch` is the view of all of it, run from any directory. It is a Textual app
 (ADR 0006 rev 1) over one board at a time, shown in an outlined box at the left of the bottom bar,
