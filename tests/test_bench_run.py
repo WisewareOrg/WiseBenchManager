@@ -290,6 +290,22 @@ class TestAJob:
         assert self.coordinator.reservations() == [], "the job cancels its reservations"
         assert self.coordinator.holder("build") is None, "the job releases the builder"
         assert self.coordinator.holder("prod") is None, "the job releases its board"
+        left = self.bench.hold_records()
+        assert left == [], f"the job leaves no hold record: {left}"
+
+    def test_a_job_holding_its_board_keeps_its_pid_in_the_boards_hold_record(self):
+        self.keep_image()
+        self.layer.make(target_suite="hang")
+        self.start()
+        for attempt in eventually():
+            with attempt:
+                assert self.steps("target_suite"), "the job's hook runs holding prod"
+        pids = until(self.bench.job_pids, bool, 30)
+        assert len(pids) == 1, f"one job is running: {pids}"
+
+        record = self.bench.hold_record("prod")
+
+        assert record == f"{pids[0]}\n", f"prod's record is the job's pid {pids[0]}: {record!r}"
 
     @pytest.mark.parametrize(("outcome", "last_step", "fault"), ENDINGS, ids=ENDING_IDS)
     def test_only_a_bench_fault_writes_the_boards_disabled(self, outcome, last_step, fault):

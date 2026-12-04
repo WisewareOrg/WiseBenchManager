@@ -504,6 +504,15 @@ class BenchHost:
         """Board `board`'s `DISABLED` file."""
         return self.board(board) / "records" / "DISABLED"
 
+    def hold_record(self, place):
+        """The text of `place`'s hold record, `<state>/holds/<place>`; None when there is none."""
+        record = self.root / "holds" / place
+        return record.read_text() if record.exists() else None
+
+    def hold_records(self):
+        """The places whose hold record is in `<state>/holds/`, sorted."""
+        return sorted(path.name for path in (self.root / "holds").glob("*"))
+
     def make_systemctl_fail(self):
         """Make every `systemctl` call a job makes log its arguments and exit 1."""
         self.systemctl.write_text(
