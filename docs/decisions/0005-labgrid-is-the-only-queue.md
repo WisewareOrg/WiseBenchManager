@@ -1,11 +1,15 @@
 # 0005 — labgrid is the only queue; a job is a process waiting in its lines
 
 **Status:** accepted
-**Decided:** 2026-11-30 (WisewareOrg/WiseBenchManager #92 run more than one bench board from one host)
-**Rev:** 2
+**Decided:** 2026-12-03 (WisewareOrg/WiseBenchManager #105 one clone per project with a worktree per resource)
+**Rev:** 3
 
 ## Revisions
 
+- **rev 3** — 2026-12-03 — one clone per project, with a worktree per resource, made by the bench,
+  replaces a hand-made clone per resource; a job's commit is fetched once, at queue time, and a
+  failed queue-time fetch is not a job fault (#105 one clone per project with a worktree per
+  resource). Supersedes decision item 2's clones.
 - **rev 2** — 2026-11-30 — labgrid's places and reservations are the queue, for the builder and for
   every board; `queue.db`, `take()`, the flock and `bench unqueue` go (#92 run more than one bench
   board from one host; #96 show and switch boards in the watch view; #103 a board's env.yaml is its
@@ -39,8 +43,10 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
    its internals: wait in a place's line, hold it, release it and cancel the reservation; read tags,
    holders and waiters. A job is named for what it is, and the name is its labgrid user.
 2. **A job holds the builder for its build, bundle and host suite, and its board only for the
-   target suite.** An image that exists, or `--skip-build`, skips the builder. The builder has one
-   clone, each board has its own, and finished images are kept by commit and machine: reuse and
+   target suite.** An image that exists, or `--skip-build`, skips the builder. The project has one
+   clone, made by the bench, with a worktree for the builder and one for each board, kept between
+   jobs. The commit is fetched into the clone once, when the job is queued, and no phase fetches;
+   a failed fetch at queue time is not a job fault. Finished images are kept by commit and machine: reuse and
    an audit trail.
 3. **A job holds a place for at most six hours at a time,** and waiting in a line is not counted.
    Overrunning is the bench's fault, as a timeout was before.
@@ -72,7 +78,8 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
   through Kubernetes; LAVA's footprint is large and it has no over-the-air install; boardfarm3 is
   built for routers.
 - **One checkout per board shared by build and tests.** Rejected: a board's jobs then wait for each
-  other's builds. A worktree or build folder per job is rejected for the cost of a cold build each.
+  other's builds. A worktree or build folder per job is rejected for the cost of a cold build each. Separate
+  clones per resource are rejected too: they were made by hand and fetched once each.
 - **Deleting an image after use.** Rejected: it loses reuse and the audit trail.
 - **A labgrid hold as the access switch, or labgrid's `allow`.** Rejected: a hold is lost on every
   coordinator restart and `allow` is runtime only. Permission guards in the agent's tooling are rejected too: the
