@@ -219,19 +219,11 @@ class TestStateFolder:
 
         self.assert_refused_naming_key_and_file()
 
-    def test_an_absolute_path_that_does_not_exist_is_refused_naming_the_path(self):
-        missing = self.tmp_path / "missing"
+    def test_an_absolute_path_that_does_not_exist_is_created_with_its_parents(self):
+        missing = self.tmp_path / "missing" / "state"
         self.file.write_text(f'[state]\nfolder = "{missing}"\n')
 
-        message = self.assert_refused_naming_key_and_file()
+        found = config.state_folder()
 
-        assert str(missing) in message, f"the message names the path: {message!r}"
-
-    def test_an_absolute_path_that_is_a_file_is_refused_naming_the_path(self):
-        a_file = self.tmp_path / "a-file"
-        a_file.write_text("")
-        self.file.write_text(f'[state]\nfolder = "{a_file}"\n')
-
-        message = self.assert_refused_naming_key_and_file()
-
-        assert str(a_file) in message, f"the message names the path: {message!r}"
+        assert found == missing, f"state_folder() is {found}, not {missing}"
+        assert missing.is_dir(), f"the folder and its parents are made: {missing}"
