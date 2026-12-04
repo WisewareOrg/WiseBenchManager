@@ -107,6 +107,7 @@ ARGV_BY_SUBCOMMAND = {
     "test": ["test", "HEAD", "--board", "bench"],
     "run": ["run"],
     "status": ["status", "--watch"],
+    "exec": ["exec", "build", "--", "true"],
 }
 
 BAD_STATE_SETTINGS = {
