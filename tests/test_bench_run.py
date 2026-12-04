@@ -439,26 +439,27 @@ class TestAJob:
         image = self.bench.image(self.sha)
         assert not image.exists(), f"no image is kept for a build that did not pass: {image}"
 
-    def test_a_commit_the_trees_lack_is_fetched_from_origin_into_each(self):
+    def test_a_commit_pushed_to_origin_after_the_clone_is_fetched_when_the_job_is_queued(self):
+        later = self.layer.commit("later")
+
+        started = self.start(ref=later)
+        self.bench.jobs_after_waiting()
+
+        assert started.returncode == 0, f"bench test starts a job of {later}: {started}"
+        ran = [(each.step, each.head) for each in self.layer.steps()]
+        assert ran == [(step, later) for step in BUILDER_STEPS + BOARD_STEPS], (
+            f"{later} was fetched into the clone at queue time and every step ran at it: {ran}"
+        )
+
+    def test_a_phase_never_fetches_so_a_commit_the_clone_lacks_ends_as_a_bench_fault(self):
         later = self.layer.commit("later")
 
         self.launch(later)
         self.bench.jobs_after_waiting()
 
-        ran = [(each.step, each.head) for each in self.layer.steps()]
-        assert ran == [(step, later) for step in BUILDER_STEPS + BOARD_STEPS], (
-            f"each tree fetched {later} from origin and ran every step at it: {ran}"
-        )
-
-    def test_a_commit_origin_cannot_serve_ends_as_a_bench_fault(self):
-        for tree in (self.builder, self.checkout):
-            git(tree, "remote", "set-url", "origin", str(self.tmp / "gone.git"))
-
-        self.launch("0" * 40)
-        self.bench.jobs_after_waiting()
-
-        assert self.disabled_reason().startswith("git fetch: "), (
-            f"DISABLED gives the fetch's failure: {self.disabled_reason()!r}"
+        assert self.bench.disabled("prod").exists(), "the board is DISABLED"
+        assert self.layer.steps() == [], (
+            f"no step runs at a commit nobody fetched: {self.layer.steps()}"
         )
         stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
         assert stops == 1, f"bench-run.timer is stopped once: {stops}"

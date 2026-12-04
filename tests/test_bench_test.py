@@ -114,12 +114,13 @@ def lg_env(monkeypatch, tmp_path):
     return write_lg_env(tmp_path)
 
 
-def _stub_subprocess(monkeypatch):
+def _stub_subprocess(monkeypatch, has_commit=True):
     """Stub `bench_test.subprocess.run` and `bench_test._run_step`, recording every call's command
     and environment in the order made.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): pytest's own monkeypatch fixture.
+        has_commit (bool): Whether `git cat-file` finds the commit in the tree.
 
     Returns:
         list[tuple]: One `(command, env)` pair per call, in order -- `command` is the shell
@@ -135,6 +136,8 @@ def _stub_subprocess(monkeypatch):
             return subprocess.CompletedProcess(command, 0, stdout="deadbeef\n")
         if isinstance(command, list) and command[:2] == ["git", "status"]:
             return subprocess.CompletedProcess(command, 0, stdout="")
+        if isinstance(command, list) and command[:2] == ["git", "cat-file"]:
+            return subprocess.CompletedProcess(command, 0 if has_commit else 1)
         return subprocess.CompletedProcess(command, 0)
 
     def fake_step(command, **kwargs):
@@ -194,6 +197,20 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     assert target_env["BENCH_SHA"] == "deadbeef"
     assert host_env["PYTHONUNBUFFERED"] == "1"
     assert target_env["PYTHONUNBUFFERED"] == "1"
+
+
+def test_a_phase_never_fetches_even_for_a_commit_its_tree_lacks(monkeypatch, tmp_path):
+    """A commit missing from the tree is not fetched at phase time: the fetch is the queue's."""
+    monkeypatch.chdir(tmp_path)
+    _stub_subprocess(monkeypatch, has_commit=False)
+    network = []
+    stub_popen(monkeypatch, lambda command: ("", "", 0), calls=network)
+    write_bench_toml(tmp_path)
+
+    a_job(tmp_path, sha="deadbeef").run("env.yaml", [], holding=hold)
+
+    fetches = [command for command in network if command[:2] == ["git", "fetch"]]
+    assert fetches == [], f"no phase runs git fetch: {fetches}"
 
 
 def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, tmp_path):

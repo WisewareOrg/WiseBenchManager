@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from bench_host import Coordinator
-from helpers import clone_root, repo_with_one_commit
+from helpers import clone_root
 
 import wisebench
 
@@ -30,8 +30,9 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     HOME is `tmp_path`; its `~/.config/wisebench/bench.toml` holds `[state] folder` naming the
     state folder, and `~/.config/wisebench/bench.env` is empty. `wisebench.__file__` points into
     an empty decoy package folder outside the state folder, so a state folder found from the
-    install path is the decoy and the test fails. The state folder holds `checkout/`, a git repo
-    with one commit. The working directory is an unrelated empty directory.
+    install path is the decoy and the test fails. The state folder is empty: the bench makes the
+    project clone and the worktrees, or a test's `BenchHost` does. The working directory is an
+    unrelated empty directory.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): Restores `wisebench.__file__` and the working directory.
@@ -39,7 +40,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         _isolated_home (None): Orders this fixture after HOME is set.
 
     Returns:
-        types.SimpleNamespace: `root`, `checkout`, `elsewhere` (the working
+        types.SimpleNamespace: `root`, `elsewhere` (the working
         directory) and `bench_env` (the path of the fake `bench.env`).
     """
     root = clone_root(tmp_path)
@@ -47,9 +48,6 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     decoy = tmp_path / "package" / "wisebench"
     decoy.mkdir(parents=True)
     (decoy / "__init__.py").write_text("")
-    checkout = root / "checkout"
-    checkout.mkdir()
-    repo_with_one_commit(checkout)
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     bench_env = tmp_path / ".config" / "wisebench" / "bench.env"
@@ -60,7 +58,6 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     monkeypatch.chdir(elsewhere)
     return SimpleNamespace(
         root=root,
-        checkout=checkout,
         elsewhere=elsewhere,
         bench_env=bench_env,
     )
