@@ -1,4 +1,7 @@
-"""Config: the layer's `bench.toml` and the bench's own, parsed once into a frozen dataclass."""
+"""Config: the layer's `bench.toml` in a frozen dataclass.
+
+`state_folder` and `host_settings` read the bench's own settings file.
+"""
 
 import tomllib
 from dataclasses import dataclass
@@ -44,7 +47,7 @@ def state_folder():
 
 
 def host_settings(settings):
-    """The host-settings fields of `Config`: `[github]` and `[run]` of the bench's own file.
+    """The bench's own settings: `[github]` and `[run]` of its settings file.
 
     Args:
         settings (pathlib.Path): The bench's own settings file; see `settings_path()`.
