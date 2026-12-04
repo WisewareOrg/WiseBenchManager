@@ -15,7 +15,7 @@ def settings_path():
 
 
 def state_folder():
-    """The bench's state folder, the `[state] folder` key of the settings file.
+    """The bench's state folder, the `[state] folder` key of the settings file, made if missing.
 
     Returns:
         pathlib.Path: The folder, absolute, with a leading `~` expanded and no symlink resolved.
@@ -39,8 +39,7 @@ def state_folder():
         ) from exc
     if not folder.is_absolute():
         raise ValueError(f"[state] folder in {settings} is not an absolute path: {value!r}")
-    if not folder.is_dir():
-        raise ValueError(f"[state] folder in {settings} is not a folder: {folder}")
+    folder.mkdir(parents=True, exist_ok=True)
     return folder
 
 
