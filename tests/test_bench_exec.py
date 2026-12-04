@@ -9,6 +9,7 @@ straight through. These tests read labgrid's own reservations and holders, and t
 
 import contextlib
 import itertools
+import json
 import os
 import signal
 import subprocess
@@ -18,6 +19,7 @@ from bench_host import BIN, GITHUB_REPO, MACHINE, BenchHost, ToyLayer, eventuall
 from helpers import add_settings, git, head_sha, run_unit_settings
 
 BOARD = "zero"
+UNLISTED = "unlisted"
 SIGPIPE_BIT = 1 << (signal.SIGPIPE - 1)
 SIGXFSZ_BIT = 1 << (signal.SIGXFSZ - 1)
 
@@ -98,6 +100,14 @@ class Exec:
     def bench_errors(self):
         """Its stderr lines that are the bench's own refusals, `BENCH ERROR: ...`."""
         return [line for line in self.stderr().splitlines() if line.startswith("BENCH ERROR: ")]
+
+    def session_left_running(self):
+        """Whether any process of its session is still alive once it has ended and been reaped."""
+        try:
+            os.killpg(self.pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
 
     def kill(self):
         """Kill it and everything in its session, if any of them is still alive."""
@@ -227,6 +237,18 @@ class TestBenchExec:
 
         assert refused.returncode == 2, f"exec refuses with exit 2: {refused.stderr()!r}"
         assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
+        self.assert_nothing_left()
+
+    def test_a_place_labgrid_does_not_have_is_refused_with_exit_2_and_nothing_reserved(self):
+        self.bench.open_board(UNLISTED)
+
+        refused = self.run("exec", UNLISTED, "--", *touching(self.ran))
+
+        assert refused.returncode == 2, f"exec refuses a place labgrid lacks: {refused.stderr()!r}"
+        errors = refused.bench_errors()
+        assert len(errors) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
+        assert UNLISTED in errors[0], f"the line names the missing labgrid place: {errors[0]!r}"
+        assert not self.ran.exists(), "the command never ran"
         self.assert_nothing_left()
 
     def test_a_disabled_board_still_runs_the_command(self):
@@ -435,6 +457,37 @@ class TestBenchExec:
         assert returncode == 9, f"exec exits with the command's own status: {returncode}"
         self.assert_nothing_left()
 
+    def term_as_forked(self, command):
+        """An environment in which exec sends itself SIGTERM as `command` is forked, before its
+        `Popen` returns (tests/job_process/sitecustomize.py); and the file the seam touches."""
+        fired = self.tmp / "term-as-forked"
+        seam = json.dumps({"argv": command, "fired": str(fired)})
+        return {**os.environ, "WISEBENCH_TERM_AS_FORKED": seam}, fired
+
+    def test_a_sigterm_as_the_command_starts_reaches_it_and_exec_takes_its_status(self):
+        command = ["sleep", "37"]
+        env, fired = self.term_as_forked(command)
+
+        ran = self.run("exec", "build", "--", *command, env=env)
+
+        assert fired.exists(), "the SIGTERM reached exec as the command was forked"
+        assert ran.returncode == 128 + signal.SIGTERM, (
+            f"exec exits with the command's status, dead of the TERM: {ran.returncode}"
+        )
+        assert not ran.session_left_running(), "the command is not left running after exec ends"
+        self.assert_nothing_left()
+
+    def test_a_sigterm_as_a_command_that_cannot_start_is_forked_leaves_the_refusal(self):
+        command = [str(self.tmp / "no-such-command")]
+        env, fired = self.term_as_forked(command)
+
+        refused = self.run("exec", "build", "--", *command, env=env)
+
+        assert fired.exists(), "the SIGTERM reached exec as the command was forked"
+        assert refused.returncode == 2, f"the refusal stands, exit 2: {refused.returncode}"
+        assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
+        self.assert_nothing_left()
+
     def test_sigint_to_the_foreground_group_ends_the_command_and_exec_exits_130(self):
         started = self.tmp / "started"
         command = ["sh", "-c", f"touch {started}; exec sleep 60"]
@@ -479,6 +532,18 @@ class TestBenchExec:
         self.assert_nothing_left()
 
     # Passing straight through.
+
+    def test_a_pass_through_opens_no_labgrid_session(self):
+        unreachable = ["env", "LG_COORDINATOR=127.0.0.1:1"]
+        inner = [*unreachable, str(BIN / "bench"), "exec", "build", "--", *touching(self.ran)]
+
+        ran = self.run("exec", "build", "--", *inner)
+
+        assert ran.returncode == 0, (
+            f"the inner exec passes through with no coordinator: {ran.stderr()!r}"
+        )
+        assert self.ran.exists(), "the command ran"
+        self.assert_nothing_left()
 
     def test_a_job_hook_calling_exec_for_its_own_place_runs_at_once_in_its_tree(self):
         out, err = self.tmp / "nested.out", self.tmp / "nested.err"
