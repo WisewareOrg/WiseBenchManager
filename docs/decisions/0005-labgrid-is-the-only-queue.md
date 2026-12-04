@@ -45,8 +45,8 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
    holders and waiters. A job is named for what it is, and the name is its labgrid user.
 2. **A job holds the builder for its build, bundle and host suite, and its board only for the
    target suite.** An image that exists, or `--skip-build`, skips the builder. Each place has its
-   own working tree, used only by whoever holds that place (a job, or `bench exec`), and finished images are kept by
-   commit and machine: reuse and an audit trail.
+   own working tree, used only by whoever holds that place (a job, or `bench exec`), and finished
+   images are kept by commit and machine: reuse and an audit trail.
 3. **A job holds a place for at most six hours at a time,** and waiting in a line is not counted.
    Overrunning is the bench's fault, as a timeout was before. `bench exec` has no limit: it holds
    for the command's whole life.
@@ -63,17 +63,14 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
    never decides access.
 7. **The live run on a board is the record with no result line whose name holds the board's
    place.** labgrid lets one owner hold a place, so there is at most one.
-
 8. **`bench exec <place> -- <command>` runs the command holding the place, and a command already
    under that hold passes through.** Whoever takes a place through the bench, a job or `bench exec`,
-   writes its process id to `<state>/holds/<place>` before anything runs under the hold and removes
-   it before release. An exec passes straight through, with no second reservation, iff that record
-   exists and its process is an ancestor of the caller; it then runs the command in the place's tree
-   and replaces itself with it. Otherwise it reserves at priority 0, like a person at a prompt,
-   wherever it is called from, including a different place inside a CI job. The record is the
-   bench's own because labgrid has no reentrant hold: it refuses to acquire a place that is already
-   acquired, even by the same owner, and knows a holder only as `<host>/<user>`, which one OS user
-   cannot tell apart.
+   records the hold in the state folder, and an exec started under it passes straight through with
+   no second reservation; the README gives the record and the test. Otherwise exec reserves at
+   priority 0, like a person at a prompt, wherever it is called from, including a different place
+   inside a CI job. The record is the bench's own because labgrid has no reentrant hold: it refuses
+   to acquire a place that is already acquired, even by the same owner, and knows a holder only as
+   `<host>/<user>`, which one OS user cannot tell apart.
 
 ## Alternatives considered
 
@@ -117,15 +114,16 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 - **A reboot drops waiting jobs** without disabling their boards, which is accepted. A job holding a
   place when the host goes down is a bench fault.
 - **A holder killed outright (SIGKILL, the OOM killer) keeps its places,** which belong to its
-  name; its hold record stays until the next holder overwrites it. Every job behind it waits until `labgrid-client -p <place> release --kick`, or a coordinator
-  restart, frees them.
+  name; its hold record stays until the next holder overwrites it. Every job behind it waits until
+  `labgrid-client -p <place> release --kick`, or a coordinator restart, frees them.
 - **A cancelled job leaves its record with no result line.**
 - **A CI job that ends without a verdict** (a bench fault, a cancel, a closed board, a coordinator
   restart, a reboot) leaves its check in progress. The tick does not start that entry again for that
   type. The PR leaves the merge queue at the queue's status-check timeout, or when it is removed and
   queued again.
 - **The Queue tab lists labgrid's reservations of the builder and of the board whose name is the
-  board's,** which carry a job's name, or for `bench exec` its caller's labgrid user, and creation time and no ref or pull request title.
+  board's,** which carry a job's name, or for `bench exec` its caller's labgrid user, and creation
+  time and no ref or pull request title.
 - **A job's labgrid name is not unique:** two hand jobs of one commit on one board share it.
 - **A tick that fails starts nothing and writes no `DISABLED`:** it belongs to no board, and the next
   tick tries again.

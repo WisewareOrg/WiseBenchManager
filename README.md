@@ -53,27 +53,35 @@ the board's worktree and `:run -C <dir> <ref>` previews the commit in `<dir>`; n
 `Enter` queues the job, which does.
 
 `bench exec <place> -- <command>` runs the command holding `place`, `build` or a board, for the
-command's whole life, with no time limit. It exits 2 with one `BENCH ERROR` line, running nothing
-and reserving nothing, for a place that is neither `build` nor a board with an `env.yaml`, for no
-command after `--`, for a caller's directory whose `HEAD` is not a commit, when the project clone or
-the fetch fails, for `build` when `bench.env` cannot be read, and when labgrid cannot be reached. It
-resolves the caller's committed `HEAD` and fetches it into the project clone as `-C .` does, so an
-unpushed commit runs and uncommitted edits do not, and nothing checks that the directory is the same
-project. It then waits in the place's line at priority 0, wherever it is called from, saying once on
-stderr that it waits when it has to. Holding the place, it makes the place's tree if it is missing,
-the `builder/` or the board's `checkout/`, checks the commit out there, refusing a dirty tree as a
-job does, and runs the command there; a board whose `env.yaml` went while it waited, a dirty tree, a
-git failure (git's first line in the `BENCH ERROR` line) or a command that cannot be started exits
-2, the place released. `DISABLED` never refuses an exec, and an exec writes no `DISABLED` and no run
-record, and posts nothing. The command gets the caller's stdin, stdout, stderr and environment,
-`build`'s with `bench.env`'s values over the caller's, and exec adds no variable. exec exits with
-the command's status, 128+N if signal N ended it; a release that fails after the command ends prints
-one `BENCH ERROR` line and keeps that status. A terminal's Ctrl-C reaches the command and exec
-releases once it ends; `SIGTERM` or `SIGHUP` sent to exec is passed on to the command; `kill -INT`
-sent to exec alone does nothing; a command that ignores `SIGTERM` keeps the place until it ends. A
-process started under a hold, a job's hook or an outer exec's command, that runs `bench exec` for
-the same place passes straight through: it runs at once in the held tree, at the holder's commit,
-reserving nothing and printing nothing.
+command's whole life, with no time limit. It resolves the caller's committed `HEAD` and fetches it
+into the project clone as `-C .` does, so an unpushed commit runs and uncommitted edits do not, and
+nothing checks that the directory is the same project. It then waits in the place's line at
+priority 0, wherever it is called from, saying once on stderr that it waits when it has to. Holding
+the place, it makes the place's tree if it is missing, the `builder/` or the board's `checkout/`,
+checks the commit out there, refusing a dirty tree as a job does, and runs the command there.
+`DISABLED` never refuses an exec, and an exec writes no `DISABLED` and no run record, and posts
+nothing.
+
+Before the command starts, exec exits 2 with one `BENCH ERROR` line and runs nothing. It reserves
+nothing for a place that is neither `build` nor a board with an `env.yaml`, for no command after
+`--`, for a caller's directory whose `HEAD` is not a commit, when the project clone or the fetch
+fails, for `build` when `bench.env` cannot be read, and when labgrid cannot be reached. It releases
+the place first for a board whose `env.yaml` went while it waited, a dirty tree, a git failure
+(git's first line in the `BENCH ERROR` line) and a command that cannot be started.
+
+The command gets the caller's stdin, stdout, stderr and environment, `build`'s with `bench.env`'s
+values over the caller's; exec adds no variable. Exec exits with the command's status, 128+N if
+signal N ended it; a release that fails after the command ends prints one `BENCH ERROR` line and
+keeps that status. A terminal's Ctrl-C reaches the command, and exec releases the place once the
+command ends. `SIGTERM` or `SIGHUP` sent to exec is passed on to the command, `kill -INT` sent to
+exec alone does nothing, and a command that ignores `SIGTERM` keeps the place until it ends.
+
+Whoever takes a place through the bench, a job or `bench exec`, writes its process id to
+`<state>/holds/<place>` before anything runs under the hold, and removes it before the release. A
+`bench exec` for that place from a descendant of the holder, such as a job's hook or an outer exec's
+command, passes straight through: it runs at once in the held tree, at the holder's commit,
+reserving nothing and printing nothing. An exec from any other process reserves the place as usual,
+even one started in the held tree.
 
 A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
 job whose image is kept, at `images/<commit>/<machine>/`, does not build it again. A built job's
@@ -290,9 +298,8 @@ the bench makes `<state>`, `<state>/clone/` (the project clone, a `--no-checkout
 repo` over ssh) when a job or `bench exec` is queued, and the worktrees of it, `<state>/builder/`
 and each board's `checkout/`, when whoever holds that place first needs them, and keeps them between
 holders. `<state>/builder/` is the builder's worktree, where every build runs, and
-`<state>/images/<commit>/<machine>/` holds the finished images, kept; none is a working tree to edit
-in: whoever holds a place, a job or `bench exec`, runs in its tree at its own commit. `<state>` in
-the commands is that folder.
+`<state>/images/<commit>/<machine>/` holds the finished images, kept; none is a tree to edit by
+hand. `<state>` in the commands is that folder.
 A job reads `~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself
 before anything else, so a job started by hand has the timer's environment, its values over the
 caller's; the file is `KEY=value` lines, blank lines and `#` comments.
@@ -321,8 +328,8 @@ Everything about a board is in labgrid and in its folder:
 | The builder | the place `build`, with no hardware; `labgrid-client -p build create` |
 
 A board's folder holds `env.yaml` (labgrid's env file, naming the place), `checkout/` (the board's
-worktree of the project clone, for its tests, made by the bench) and `records/` (its runs and
-`DISABLED`).
+worktree of the project clone, for whoever holds the board, made by the bench) and `records/` (its
+runs and `DISABLED`).
 
 ```sh
 labgrid-client -p build create

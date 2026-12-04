@@ -56,7 +56,7 @@ def board(root, name):
 
 
 def checkout(root, name):
-    """A board's working tree, the worktree of the clone its job holds the board in.
+    """A board's working tree, a worktree of the project clone, used by whoever holds the board.
 
     Args:
         root (pathlib.Path): The bench's state folder.

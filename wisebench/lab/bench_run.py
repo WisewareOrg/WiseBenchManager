@@ -357,7 +357,7 @@ def _ancestors():
 
 
 def _pass_through(tree, command):
-    """Replace this process with `command` in `tree`, which its holder has checked out already.
+    """Replace this process with `command` in `tree`, already checked out by its holder.
 
     The signals Python ignores at start-up go back to their defaults, as `Popen` sets them.
     """
