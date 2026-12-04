@@ -21,7 +21,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from helpers import git, head_sha, repo_with_one_commit
+from helpers import git, head_sha, repo_with_one_commit, worktrees
 from tenacity import (
     Retrying,
     retry_if_exception_type,
@@ -257,6 +257,19 @@ class ToyLayer:
         git(self.origin, "commit", "-q", "-m", subject)
         return head_sha(self.origin)
 
+    def set_hook(self, name, command, subject):
+        """Replace hook `name`'s command in `bench.toml` and commit it as `subject`; its sha."""
+        toml = self.origin / "bench.toml"
+        lines = toml.read_text().splitlines(keepends=True)
+        replaced = [
+            f'{name} = "{command}"\n' if line.startswith(f"{name} = ") else line for line in lines
+        ]
+        assert replaced != lines, f"bench.toml has no hook {name}"
+        toml.write_text("".join(replaced))
+        git(self.origin, "add", "bench.toml")
+        git(self.origin, "commit", "-q", "-m", subject)
+        return head_sha(self.origin)
+
     def clone_to(self, path):
         """Clone the layer to `path`: a working copy of the owner's, apart from the bench's."""
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -480,17 +493,7 @@ class BenchHost:
 
     def worktrees(self):
         """The paths of every tree the clone has, itself included, as `git worktree list` says."""
-        listed = subprocess.run(
-            ["git", "-C", str(self.clone), "worktree", "list", "--porcelain"],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-        return {
-            Path(line.removeprefix("worktree ")).resolve()
-            for line in listed.splitlines()
-            if line.startswith("worktree ")
-        }
+        return worktrees(self.clone)
 
     def image(self, sha, machine=MACHINE):
         """The folder a finished image of `sha` for `machine` is kept in."""

@@ -22,6 +22,30 @@ SIGPIPE_BIT = 1 << (signal.SIGPIPE - 1)
 SIGXFSZ_BIT = 1 << (signal.SIGXFSZ - 1)
 
 
+WHERE_AND_WHAT = "pwd -P; git rev-parse HEAD"
+
+
+def touching(path):
+    """A command that creates `path`."""
+    return ["touch", str(path)]
+
+
+def where_and_what():
+    """A command that prints its working directory, physically, then the `HEAD` there."""
+    return ["sh", "-c", WHERE_AND_WHAT]
+
+
+def waiting_on(path):
+    """A command that creates `<path>.started`, then waits until `path` exists."""
+    return ["sh", "-c", f"touch {path}.started; while [ ! -e {path} ]; do sleep 0.1; done"]
+
+
+def environment_of(printed):
+    """The variables of a `/proc/<pid>/environ` dump, as a dict."""
+    pairs = [each.partition("=") for each in printed.split("\0") if each]
+    return {key: value for key, _, value in pairs}
+
+
 class Exec:
     """One `bench <argv>` process, started in a session of its own, its output in two files.
 
@@ -129,18 +153,6 @@ class TestBenchExec:
         finished.returncode_within()
         return finished
 
-    def touching(self, path):
-        """A command that creates `path`."""
-        return ["touch", str(path)]
-
-    def where_and_what(self):
-        """A command that prints its working directory, physically, then the `HEAD` there."""
-        return ["sh", "-c", "pwd -P; git rev-parse HEAD"]
-
-    def waiting_on(self, path):
-        """A command that creates `<path>.started`, then waits until `path` exists."""
-        return ["sh", "-c", f"touch {path}.started; while [ ! -e {path} ]; do sleep 0.1; done"]
-
     def reservation_for(self, place):
         """Wait for a reservation whose filter names `place`; it, or None."""
         found = self.coordinator.reservations_once(
@@ -157,6 +169,19 @@ class TestBenchExec:
             f"no hold record is left: {self.bench.hold_records()}"
         )
 
+    @contextlib.contextmanager
+    def held_by_another_owner(self, place):
+        """Hold `place` for the block as another owner would.
+
+        An exec that reserved the place before refusing would wait behind this hold, outlast
+        the wait and exit with no refusal, so the hold is what makes "reserves nothing" fail.
+        """
+        self.coordinator.hold(place)
+        try:
+            yield
+        finally:
+            self.coordinator.release(place)
+
     # Refusals before anything is reserved.
 
     @pytest.mark.parametrize(
@@ -172,7 +197,7 @@ class TestBenchExec:
     )
     def test_a_refused_exec_exits_2_runs_nothing_and_reserves_nothing(self, refusal):
         place, cwd = "build", None
-        command = ["--", *self.touching(self.ran)]
+        command = ["--", *touching(self.ran)]
         if refusal == "a name that is neither build nor a board":
             place = "nowhere"
         elif refusal == "a board with no env.yaml":
@@ -184,14 +209,13 @@ class TestBenchExec:
             command = ["--"]
         elif refusal == "a caller outside any checkout":
             cwd = self.elsewhere
-        else:
+        elif refusal == "an unreadable bench.env for build":
             self.bench_env.unlink()
-        if place != "nowhere":
-            self.coordinator.hold(place)
+        else:
+            raise AssertionError(f"no arrangement for the refusal {refusal!r}")
 
-        refused = self.run("exec", place, *command, cwd=cwd)
-        if place != "nowhere":
-            self.coordinator.release(place)
+        with self.held_by_another_owner(place) if place != "nowhere" else contextlib.nullcontext():
+            refused = self.run("exec", place, *command, cwd=cwd)
 
         assert refused.returncode == 2, f"exec refuses with exit 2 ({refusal}): {refused.stderr()}"
         assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
@@ -210,9 +234,20 @@ class TestBenchExec:
         disabled.parent.mkdir(parents=True)
         disabled.write_text("a fault\n")
 
-        ran = self.run("exec", BOARD, "--", *self.touching(self.ran))
+        ran = self.run("exec", BOARD, "--", *touching(self.ran))
 
         assert ran.returncode == 0, f"exec runs on a DISABLED board: {ran.stderr()!r}"
+        assert self.ran.exists(), "the command ran"
+        self.assert_nothing_left()
+
+    def test_a_hold_record_left_empty_by_a_killed_holder_does_not_refuse_an_exec(self):
+        record = self.bench.root / "holds" / "build"
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text("")
+
+        ran = self.run("exec", "build", "--", *touching(self.ran))
+
+        assert ran.returncode == 0, f"exec runs past a leftover record: {ran.stderr()!r}"
         assert self.ran.exists(), "the command ran"
         self.assert_nothing_left()
 
@@ -220,7 +255,8 @@ class TestBenchExec:
 
     def test_exec_waits_at_priority_0_saying_so_and_runs_once_the_place_is_free(self):
         self.coordinator.hold(BOARD)
-        waiting = self.start("exec", BOARD, "--", *self.touching(self.ran))
+        inside_a_ci_job = {**os.environ, "BENCH_PRIORITY": "-2"}
+        waiting = self.start("exec", BOARD, "--", *touching(self.ran), env=inside_a_ci_job)
         reservation = self.reservation_for(BOARD)
         for attempt in eventually():
             with attempt:
@@ -232,7 +268,9 @@ class TestBenchExec:
         returncode = waiting.returncode_within()
 
         assert reservation is not None, f"exec reserves {BOARD}"
-        assert reservation.prio == 0, f"exec reserves at priority 0, not {reservation.prio}"
+        assert reservation.prio == 0, (
+            f"exec ignores the inherited BENCH_PRIORITY, reserving at 0: {reservation.prio}"
+        )
         assert BOARD in notice, f"the notice names the place: {notice!r}"
         assert not ran_while_held, "the command waits for the place"
         assert returncode == 0, f"exec ends with the command's status: {waiting.stderr()!r}"
@@ -241,7 +279,7 @@ class TestBenchExec:
 
     def test_a_reservation_cancelled_while_waiting_exits_2_and_runs_nothing(self):
         self.coordinator.hold(BOARD)
-        waiting = self.start("exec", BOARD, "--", *self.touching(self.ran))
+        waiting = self.start("exec", BOARD, "--", *touching(self.ran))
         reservation = self.reservation_for(BOARD)
         assert reservation is not None, f"exec waits for {BOARD}"
 
@@ -256,7 +294,7 @@ class TestBenchExec:
 
     def test_a_board_whose_env_yaml_goes_while_exec_waits_is_refused_once_held(self):
         self.coordinator.hold(BOARD)
-        waiting = self.start("exec", BOARD, "--", *self.touching(self.ran))
+        waiting = self.start("exec", BOARD, "--", *touching(self.ran))
         assert self.reservation_for(BOARD) is not None, f"exec waits for {BOARD}"
 
         (self.bench.board(BOARD) / "env.yaml").unlink()
@@ -275,7 +313,7 @@ class TestBenchExec:
         tree = self.trees[place]
         assert not tree.exists(), f"{tree} is missing"
 
-        ran = self.run("exec", place, "--", *self.where_and_what())
+        ran = self.run("exec", place, "--", *where_and_what())
 
         assert ran.returncode == 0, f"exec runs the command: {ran.stderr()!r}"
         expected = [str(tree.resolve()), self.unpushed]
@@ -291,22 +329,27 @@ class TestBenchExec:
         self.bench.add_builder(self.layer)
         (self.trees["build"] / "tracked.txt").write_text("changed by hand\n")
 
-        refused = self.run("exec", "build", "--", *self.touching(self.ran))
+        refused = self.run("exec", "build", "--", *touching(self.ran))
 
         assert refused.returncode == 2, f"exec refuses a dirty tree: {refused.stderr()!r}"
-        assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
+        errors = refused.bench_errors()
+        assert len(errors) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
+        assert "tree is dirty" in errors[0], f"the line is the checkout's refusal: {errors[0]!r}"
         assert not self.ran.exists(), "the command never ran"
         self.assert_nothing_left()
 
     def test_a_git_failure_in_the_tree_is_refused_with_gits_own_first_line(self):
-        self.trees["build"].mkdir()
+        self.trees[BOARD].mkdir(parents=True)
 
-        refused = self.run("exec", "build", "--", *self.touching(self.ran))
+        refused = self.run("exec", BOARD, "--", *touching(self.ran))
 
         assert refused.returncode == 2, f"exec refuses a tree git cannot use: {refused.stderr()!r}"
         errors = refused.bench_errors()
         assert len(errors) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
         assert "fatal:" in errors[0], f"the line carries git's own first line: {errors[0]!r}"
+        assert not self.bench.disabled(BOARD).exists(), (
+            "a bench fault under exec writes no DISABLED"
+        )
         assert not self.ran.exists(), "the command never ran"
         self.assert_nothing_left()
 
@@ -355,7 +398,7 @@ class TestBenchExec:
 
     def test_sigterm_while_waiting_exits_2_and_runs_nothing(self):
         self.coordinator.hold(BOARD)
-        waiting = self.start("exec", BOARD, "--", *self.touching(self.ran))
+        waiting = self.start("exec", BOARD, "--", *touching(self.ran))
         assert self.reservation_for(BOARD) is not None, f"exec waits for {BOARD}"
 
         os.kill(waiting.pid, signal.SIGTERM)
@@ -412,17 +455,16 @@ class TestBenchExec:
 
     @pytest.mark.parametrize("place", ["build", BOARD])
     def test_the_command_gets_the_callers_environment_and_build_also_gets_bench_env(self, place):
-        self.bench_env.write_text('SHARED=from-bench-env\nFROM_BENCH_ENV="quoted"\n')
+        self.bench_env.write_text("SHARED=from-bench-env\nFROM_BENCH_ENV=plain\n")
         # A set LC_ALL keeps Python from coercing the locale at exec's start-up, which would add
         # LC_CTYPE to exec's environment before any of exec's own code runs.
         caller = {**os.environ, "LC_ALL": "C.UTF-8", "SHARED": "from-the-caller"}
-        bench_env = {"SHARED": "from-bench-env", "FROM_BENCH_ENV": "quoted"}
+        bench_env = {"SHARED": "from-bench-env", "FROM_BENCH_ENV": "plain"}
 
         ran = self.run("exec", place, "--", "cat", "/proc/self/environ", env=caller)
 
         assert ran.returncode == 0, f"exec runs the command: {ran.stderr()!r}"
-        pairs = [each.partition("=") for each in ran.stdout().split("\0") if each]
-        seen = {key: value for key, _, value in pairs}
+        seen = environment_of(ran.stdout())
         expected = {**caller, **bench_env} if place == "build" else caller
         added = {key: seen[key] for key in seen.keys() - expected.keys()}
         removed = sorted(expected.keys() - seen.keys())
@@ -441,14 +483,10 @@ class TestBenchExec:
     def test_a_job_hook_calling_exec_for_its_own_place_runs_at_once_in_its_tree(self):
         out, err = self.tmp / "nested.out", self.tmp / "nested.err"
         bench = BIN / "bench"
-        nested = f"'{bench}' exec build -- sh -c 'pwd -P; git rev-parse HEAD' >'{out}' 2>'{err}'\n"
+        nested = f"'{bench}' exec build -- sh -c '{WHERE_AND_WHAT}' >'{out}' 2>'{err}'\n"
         (self.layer.origin / "tools" / "nested.sh").write_text(nested)
-        toml = self.layer.origin / "bench.toml"
-        build = next(line for line in toml.read_text().splitlines() if line.startswith("build = "))
-        toml.write_text(toml.read_text().replace(build, 'build = "sh tools/nested.sh"'))
-        git(self.layer.origin, "add", ".")
-        git(self.layer.origin, "commit", "-q", "-m", "a build that calls bench exec")
-        sha = head_sha(self.layer.origin)
+        git(self.layer.origin, "add", "tools/nested.sh")
+        sha = self.layer.set_hook("build", "sh tools/nested.sh", "a build that calls bench exec")
         add_settings(run_unit_settings())
 
         started = self.bench.run("test", "--board", BOARD, sha)
@@ -464,7 +502,7 @@ class TestBenchExec:
         self.assert_nothing_left()
 
     def test_exec_inside_exec_of_the_same_place_runs_at_once_with_default_pipe_signals(self):
-        command = ["sh", "-c", "pwd -P; git rev-parse HEAD; cat /proc/self/status"]
+        command = ["sh", "-c", f"{WHERE_AND_WHAT}; cat /proc/self/status"]
 
         ran = self.run("exec", "build", "--", str(BIN / "bench"), "exec", "build", "--", *command)
 
@@ -480,7 +518,7 @@ class TestBenchExec:
 
     def test_an_exec_outside_the_holders_process_tree_waits_even_from_inside_the_held_tree(self):
         go = self.tmp / "go"
-        holding = self.start("exec", "build", "--", *self.waiting_on(go))
+        holding = self.start("exec", "build", "--", *waiting_on(go))
         for attempt in eventually():
             with attempt:
                 assert go.with_name("go.started").exists(), "the first exec holds build"
@@ -488,9 +526,7 @@ class TestBenchExec:
             f"build's hold record: {self.bench.hold_records()}"
         )
 
-        second = self.start(
-            "exec", "build", "--", *self.touching(self.ran), cwd=self.trees["build"]
-        )
+        second = self.start("exec", "build", "--", *touching(self.ran), cwd=self.trees["build"])
         lined_up = self.coordinator.reservations_once(
             lambda found: sum(each.filters.get("name") == "build" for each in found) == 2
         )
@@ -508,7 +544,7 @@ class TestBenchExec:
         self.assert_nothing_left()
 
     def test_exec_of_a_board_inside_exec_of_build_reserves_the_board_at_the_callers_commit(self):
-        inner = [str(BIN / "bench"), "exec", BOARD, "--", *self.where_and_what()]
+        inner = [str(BIN / "bench"), "exec", BOARD, "--", *where_and_what()]
 
         ran = self.run("exec", "build", "--", *inner)
 

@@ -22,6 +22,7 @@ from helpers import (
     marker_lines,
     repo_with_one_commit,
     stub_popen,
+    worktrees,
     write_bench_toml,
     write_lg_env,
     write_suite,
@@ -779,7 +780,7 @@ class TestTheTreeFunctions:
     """
 
     @pytest.fixture(autouse=True)
-    def _clone(self, tmp_path, capfd):
+    def _clone(self, tmp_path):
         origin = tmp_path / "origin"
         origin.mkdir()
         repo_with_one_commit(origin)
@@ -790,7 +791,6 @@ class TestTheTreeFunctions:
         self.clone = tmp_path / "clone"
         git(tmp_path, "clone", "-q", "--no-checkout", str(origin), str(self.clone))
         self.tree = tmp_path / "builder"
-        self.capfd = capfd
         with tempfile.TemporaryFile() as output:
             self.output = output
             yield
@@ -798,20 +798,6 @@ class TestTheTreeFunctions:
     def add_tree_at_first(self):
         """Make the tree as a detached worktree of the clone at the first commit, as git does."""
         git(self.clone, "worktree", "add", "-q", "--detach", str(self.tree), self.first)
-
-    def worktrees(self):
-        """The resolved paths of every tree the clone has, itself included."""
-        listed = subprocess.run(
-            ["git", "-C", str(self.clone), "worktree", "list", "--porcelain"],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-        return {
-            Path(line.removeprefix("worktree ")).resolve()
-            for line in listed.splitlines()
-            if line.startswith("worktree ")
-        }
 
     def is_detached(self):
         """Whether the tree's HEAD names a commit, not a branch."""
@@ -830,14 +816,14 @@ class TestTheTreeFunctions:
 
         bench_test.make_worktree(self.clone, self.tree, self.output)
 
-        trees = self.worktrees()
+        trees = worktrees(self.clone)
         assert self.tree.resolve() in trees, f"{self.tree} is a worktree of the clone: {trees}"
         assert self.is_detached(), "the tree is detached, on no branch"
 
-    def test_making_a_tree_sends_gits_output_to_the_file_and_none_to_the_terminal(self):
+    def test_making_a_tree_sends_gits_output_to_the_file_and_none_to_the_terminal(self, capfd):
         bench_test.make_worktree(self.clone, self.tree, self.output)
 
-        terminal = self.capfd.readouterr()
+        terminal = capfd.readouterr()
         assert self.git_output(), "git's output lands in the file it is given"
         assert terminal.out == "", f"nothing on stdout: {terminal.out!r}"
         assert terminal.err == "", f"nothing on stderr: {terminal.err!r}"
@@ -845,11 +831,11 @@ class TestTheTreeFunctions:
     def test_a_present_tree_is_left_as_it_is(self):
         self.add_tree_at_first()
         (self.tree / "left.txt").write_text("a file the tree already had\n")
-        before = self.worktrees()
+        before = worktrees(self.clone)
 
         bench_test.make_worktree(self.clone, self.tree, self.output)
 
-        assert self.worktrees() == before, f"no tree is added: {self.worktrees()}"
+        assert worktrees(self.clone) == before, f"no tree is added: {worktrees(self.clone)}"
         assert (self.tree / "left.txt").exists(), "the tree keeps what it held"
         assert head_sha(self.tree) == self.first, "the tree stays at its commit"
 
@@ -861,12 +847,12 @@ class TestTheTreeFunctions:
         head = head_sha(self.tree)
         assert head == self.second, f"the tree is at {self.second}, not {head}"
 
-    def test_checking_out_sends_gits_output_to_the_file_and_none_to_the_terminal(self):
+    def test_checking_out_sends_gits_output_to_the_file_and_none_to_the_terminal(self, capfd):
         self.add_tree_at_first()
 
         bench_test.checkout_commit(self.tree, self.second, self.output)
 
-        terminal = self.capfd.readouterr()
+        terminal = capfd.readouterr()
         assert self.git_output(), "git's output lands in the file it is given"
         assert terminal.out == "", f"nothing on stdout: {terminal.out!r}"
         assert terminal.err == "", f"nothing on stderr: {terminal.err!r}"
