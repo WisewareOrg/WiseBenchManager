@@ -21,7 +21,7 @@ from wisebench.fixtures.plugin import (
     TIMESTAMP,
     write_mark,
 )
-from wisebench.lab.config import Config, settings_path
+from wisebench.lab.config import Config
 from wisebench.lab.labgrid_adapter import Cancelled
 
 _NETWORK_TIMEOUT = 30
@@ -108,13 +108,15 @@ def make_clone(clone, repo):
 def fetch_origin(clone):
     """Fetch `origin` into the clone.
 
+    `--no-auto-maintenance` keeps it from starting a background gc that would hold ref locks.
+
     Args:
         clone (pathlib.Path): The project's clone.
 
     Raises:
         BenchFailure: The fetch failed or timed out.
     """
-    _git(["fetch", "origin"], clone, network=True)
+    _git(["fetch", "--no-auto-maintenance", "origin"], clone, network=True)
 
 
 def _run_step(*args, **kwargs):
@@ -426,11 +428,17 @@ class BenchTest:
             tuple[str, Config, dict[str, str]]: The commit, the configuration and the environment
             of every hook and suite run in `tree`.
         """
-        if not tree.exists():
-            _git(["worktree", "add", "--detach", str(tree)], self.clone)
         with self._stage(log, "checkout") as info:
+            if not tree.exists():
+                subprocess.run(
+                    ["git", "worktree", "add", "--detach", str(tree)],
+                    cwd=self.clone,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    check=True,
+                )
             commit = self._checkout_commit(log, tree)
-            config = Config.load(tree / "bench.toml", settings_path())
+            config = Config.load(tree / "bench.toml")
             info["sha"] = commit
         env = {
             **os.environ,

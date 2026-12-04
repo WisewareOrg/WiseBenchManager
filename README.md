@@ -41,12 +41,13 @@ Jobs already waiting for a `DISABLED` board end without running.
 A job's commit is fetched once, when the job is queued, and no phase fetches. `bench test` makes the
 project clone if it is missing, runs `git fetch origin` in it and resolves the ref there; the CI
 tick makes the project clone if it is missing and runs `git fetch origin` once, after reading the
-merge queue and before it starts any check. With `-C <dir>` the ref resolves in `<dir>` (`~` is
-expanded, a relative path is taken against the caller's directory) and the commit is fetched from it
-into the project clone as objects only, no ref and no `FETCH_HEAD`, with no fetch of `origin`; an
-unpushed commit can be run. Nothing checks that `<dir>` is the same project. In the watch, `:run
-<ref>` previews the commit in the board's worktree and `:run -C <dir> <ref>` previews the commit in
-`<dir>`; neither fetches, and `Enter` queues the job, which does.
+merge queue and before it starts any check. Name a branch as `origin/<branch>`: the clone's own
+branches do not move. With `-C <dir>` the ref resolves in `<dir>` (`~` is expanded, a relative path
+is taken against the caller's directory) and the commit is fetched from it into the project clone as
+objects only, no ref and no `FETCH_HEAD`, with no fetch of `origin`; an unpushed commit can be run.
+Nothing checks that `<dir>` is the same project. In the watch, `:run <ref>` previews the commit in
+the board's worktree and `:run -C <dir> <ref>` previews the commit in `<dir>`; neither fetches, and
+`Enter` queues the job, which does.
 
 A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
 job whose image is kept, at `images/<commit>/<machine>/`, does not build it again. A built job's
