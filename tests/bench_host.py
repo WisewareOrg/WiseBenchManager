@@ -35,6 +35,7 @@ from wisebench.lab import bench_run, check
 
 BIN = Path(sys.executable).parent
 MACHINE = "raspberrypi0-wifi"
+GITHUB_REPO = "acme/layer"
 
 
 def eventually(seconds=30):
@@ -257,7 +258,7 @@ class ToyLayer:
         return head_sha(self.origin)
 
     def clone_to(self, path):
-        """Clone the layer to `path`, as the owner makes a tree of the bench."""
+        """Clone the layer to `path`: a working copy of the owner's, apart from the bench's."""
         path.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             ["git", "clone", "-q", str(self.origin), str(path)], check=True, capture_output=True
@@ -428,18 +429,68 @@ class BenchHost:
         """The folder of board `name`."""
         return self.root / "boards" / name
 
-    def add_board(self, name, layer):
-        """Give board `name` its access file, naming its place, and its checkout of `layer`."""
+    def open_board(self, name):
+        """Give board `name` its access file, naming its place; the bench makes the rest."""
         board = self.board(name)
         board.mkdir(parents=True)
         (board / "env.yaml").write_text(
             f"targets:\n  main:\n    resources:\n      RemotePlace:\n        name: {name}\n"
         )
-        layer.clone_to(board / "checkout")
+
+    def add_board(self, name, layer):
+        """Open board `name`, with the project clone and the board's worktree of it made."""
+        self.open_board(name)
+        self.add_worktree(layer, self.board(name) / "checkout")
 
     def add_builder(self, layer):
-        """Make `builder/`, the builder's clone of `layer`."""
-        layer.clone_to(self.root / "builder")
+        """Make the project clone and `builder/`, its worktree."""
+        self.add_worktree(layer, self.root / "builder")
+
+    @property
+    def clone(self):
+        """`<state>/clone`, the one clone of the project."""
+        return self.root / "clone"
+
+    def add_clone(self, layer):
+        """Make the project clone of `layer`, with no tree checked out, unless it is there."""
+        if not self.clone.exists():
+            subprocess.run(
+                ["git", "clone", "-q", "--no-checkout", str(layer.origin), str(self.clone)],
+                check=True,
+                capture_output=True,
+            )
+
+    def add_worktree(self, layer, path):
+        """Make the clone of `layer` if it is missing, then a detached worktree of it at `path`."""
+        self.add_clone(layer)
+        subprocess.run(
+            ["git", "-C", str(self.clone), "worktree", "add", "-q", "--detach", str(path)],
+            check=True,
+            capture_output=True,
+        )
+
+    def serve_origin_as_github(self, layer, repo=GITHUB_REPO):
+        """Make git read the ssh URL of `repo` on GitHub from `layer`'s origin.
+
+        The bench clones `git@github.com:<repo>.git`; git's own `url.insteadOf`, set in the test's
+        HOME, sends that URL to the local origin.
+        """
+        gitconfig = Path.home() / ".gitconfig"
+        gitconfig.write_text(f'[url "{layer.origin}"]\n\tinsteadOf = git@github.com:{repo}.git\n')
+
+    def worktrees(self):
+        """The paths of every tree the clone has, itself included, as `git worktree list` says."""
+        listed = subprocess.run(
+            ["git", "-C", str(self.clone), "worktree", "list", "--porcelain"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        return {
+            Path(line.removeprefix("worktree ")).resolve()
+            for line in listed.splitlines()
+            if line.startswith("worktree ")
+        }
 
     def image(self, sha, machine=MACHINE):
         """The folder a finished image of `sha` for `machine` is kept in."""
