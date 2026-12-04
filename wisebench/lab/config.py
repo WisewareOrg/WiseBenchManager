@@ -43,6 +43,35 @@ def state_folder():
     return folder
 
 
+def host_settings(settings):
+    """The host-settings fields of `Config`: `[github]` and `[run]` of the bench's own file.
+
+    Args:
+        settings (pathlib.Path): The bench's own settings file; see `settings_path()`.
+
+    Returns:
+        dict: `github_repo`, `github_app_id`, `github_private_key`, `github_check` and `run_unit`,
+        each None where the file, or its table or key, is missing.
+
+    Raises:
+        OSError: An existing settings file could not be read.
+        tomllib.TOMLDecodeError: The settings file is not valid TOML.
+    """
+    try:
+        with open(settings, "rb") as f:
+            bench = tomllib.load(f)
+    except FileNotFoundError:
+        bench = {}
+    github = bench.get("github", {})
+    return {
+        "github_repo": github.get("repo"),
+        "github_app_id": github.get("app_id"),
+        "github_private_key": github.get("private_key"),
+        "github_check": github.get("check"),
+        "run_unit": bench.get("run", {}).get("unit"),
+    }
+
+
 @dataclass(frozen=True)
 class Config:
     """The bench's configuration, read once: the layer's hooks and suites, the bench's own settings.
@@ -94,19 +123,9 @@ class Config:
         """
         with open(path, "rb") as f:
             raw = tomllib.load(f)
-        try:
-            with open(settings, "rb") as f:
-                bench = tomllib.load(f)
-        except FileNotFoundError:
-            bench = {}
-        github = bench.get("github", {})
         return cls(
             hooks=raw["hooks"],
             host_suite=raw["tests"]["host_suite"],
             target_suite=raw["tests"]["target_suite"],
-            github_repo=github.get("repo"),
-            github_app_id=github.get("app_id"),
-            github_private_key=github.get("private_key"),
-            github_check=github.get("check"),
-            run_unit=bench.get("run", {}).get("unit"),
+            **host_settings(settings),
         )
