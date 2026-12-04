@@ -256,6 +256,38 @@ def _raising(exception):
     return handler
 
 
+@contextmanager
+def hold(root, place, prio, on_wait=None):
+    """Wait in `place`'s line at `prio` and hold it, with the holder's record written.
+
+    Whoever takes a place through the bench writes its process id to `<root>/holds/<place>` before
+    anything runs under the hold, and the record is removed before the place is released. labgrid
+    has no reentrant hold, so the record is how a command run under a hold is known to be under it
+    (ADR 0005 rev 4).
+
+    Args:
+        root (pathlib.Path): The bench's state folder.
+        place (str): The place's name.
+        prio (float): The reservation's priority.
+        on_wait (Callable[[], None] | None): Called once when the place is taken by another;
+            see `labgrid_adapter.line`.
+
+    Yields:
+        None: While the place is held and recorded.
+
+    Raises:
+        Cancelled: The reservation was cancelled, or the coordinator went away, while waiting.
+    """
+    record = state.hold(root, place)
+    with labgrid_adapter.line(place, prio, on_wait):
+        try:
+            record.parent.mkdir(parents=True, exist_ok=True)
+            record.write_text(f"{os.getpid()}\n")
+            yield
+        finally:
+            record.unlink(missing_ok=True)
+
+
 class Job:
     """One job: the builder's line unless its image is kept, then its board's.
 
@@ -351,7 +383,7 @@ class Job:
             Cancelled: The reservation was cancelled, or the board is closed when the job gets it.
         """
         place = "build" if phase == "builder" else self.board
-        with labgrid_adapter.line(place, PRIORITY[self.kind]):
+        with hold(self.root, place, PRIORITY[self.kind]):
             waiting = signal.signal(signal.SIGTERM, _raising(BenchFailure("terminated")))
             signal.alarm(HOLD_LIMIT)
             try:

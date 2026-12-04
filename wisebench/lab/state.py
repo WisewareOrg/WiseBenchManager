@@ -68,6 +68,19 @@ def checkout(root, name):
     return board(root, name) / "checkout"
 
 
+def hold(root, place):
+    """The record of who holds a place through the bench: the holder's process id.
+
+    Args:
+        root (pathlib.Path): The bench's state folder.
+        place (str): The place's name.
+
+    Returns:
+        pathlib.Path: `<root>/holds/<place>`.
+    """
+    return root / "holds" / place
+
+
 def boards(root):
     """The boards the owner has opened: those whose folder holds an `env.yaml`.
 
