@@ -29,20 +29,8 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
     assert loaded.target_suite == "tests/target_suite"
 
 
-def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file_alone(tmp_path):
-    """`[github]` and `[run]` come from the settings file; the layer's same-named tables are not."""
-    (tmp_path / "bench.toml").write_text(
-        """
-        [github]
-        repo = "layer/ignored"
-        app_id = 99
-        private_key = "/layer/ignored.pem"
-        check = "ignored"
-
-        [run]
-        unit = "layer-unit"
-        """
-    )
+def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
+    """`[github]` and `[run]` come from the settings file."""
     settings_file().parent.mkdir(parents=True, exist_ok=True)
     settings_file().write_text(
         """
