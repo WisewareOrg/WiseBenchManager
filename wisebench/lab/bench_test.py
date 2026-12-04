@@ -191,6 +191,21 @@ def resolve(tree, ref, source=None):
     return _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], _source_dir(source) or tree).strip()
 
 
+def top_level(directory):
+    """The top level of the git checkout that contains `directory`.
+
+    Args:
+        directory (str): A directory inside the checkout.
+
+    Returns:
+        str: The checkout's top-level directory.
+
+    Raises:
+        subprocess.CalledProcessError: `directory` is not inside a git checkout.
+    """
+    return _git(["rev-parse", "--show-toplevel"], directory).strip()
+
+
 def preview(checkout, ref, source=None):
     """Describe what a job of `ref` would run, without starting it.
 

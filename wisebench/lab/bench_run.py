@@ -298,11 +298,12 @@ def exec_command(root, place, command):
     """Run `command` holding `place`, in the place's tree at the caller's commit: `bench exec`.
 
     A process whose ancestor holds `place` through the bench is replaced by the command, in the
-    place's tree, reserving nothing. Otherwise the caller's committed `HEAD` is fetched into the
-    clone, `build`'s command gets `bench.env`, and the place is reserved at priority 0 and held
-    until the command ends, with the tree made if missing and checked out at that commit. Before
-    the command starts, `SIGTERM`, `SIGHUP`, `SIGINT` and `SIGQUIT` cancel; while it runs,
-    `SIGTERM` and `SIGHUP` are passed on to it and `SIGINT` and `SIGQUIT` are left to it.
+    place's tree, reserving nothing. Otherwise the committed `HEAD` of the checkout the caller is in
+    is fetched into the clone from that checkout's top level, `build`'s command gets `bench.env`,
+    and the place is reserved at priority 0 and held until the command ends, with the tree made if
+    missing and checked out at that commit. Before the command starts, `SIGTERM`, `SIGHUP`, `SIGINT`
+    and `SIGQUIT` cancel; while it runs, `SIGTERM` and `SIGHUP` are passed on to it and `SIGINT` and
+    `SIGQUIT` are left to it.
 
     Args:
         root (pathlib.Path): The bench's state folder.
@@ -385,11 +386,12 @@ def _hold_and_run(root, place, tree, command):
         clone = state.clone(root)
         cwd = os.getcwd()
         try:
-            sha = bench_test.resolve(clone, "HEAD", cwd)
+            top = bench_test.top_level(cwd)
+            sha = bench_test.resolve(clone, "HEAD", top)
         except subprocess.CalledProcessError as exc:
             raise RuntimeError(f"HEAD does not resolve to a commit in {cwd}") from exc
         bench_test.make_clone(clone, host_settings(settings_path())["github_repo"])
-        bench_test.fetch_from(clone, cwd, sha)
+        bench_test.fetch_from(clone, top, sha)
         if place == BUILDER_PLACE:
             _load_bench_env()
         if place not in labgrid_adapter.tags():
