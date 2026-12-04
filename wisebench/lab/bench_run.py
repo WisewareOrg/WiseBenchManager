@@ -1,9 +1,12 @@
-"""BenchRun: the CI tick, the start of a job, and one job -- the builder's line, then a board's.
+"""BenchRun: the CI tick, the start of a job, one job, and `bench exec`.
 
 A job is a plain detached process (`python -m` this module, given the job as JSON). It waits in
 labgrid's line for the builder unless its image is kept, builds in `builder/`, then waits in its
 board's line and tests in the board's checkout. Its labgrid name says what it is and is its labgrid
 user.
+
+`bench exec` holds the builder or a board for one command's whole life, in that place's tree at the
+caller's commit; a process its holder started passes straight through.
 """
 
 import contextlib
@@ -12,6 +15,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,11 +24,12 @@ from wisebench.lab import bench_state, bench_test, labgrid_adapter, state
 from wisebench.lab.bench_test import BenchFailure, BenchTest, CandidateFailure
 from wisebench.lab.check import Check
 from wisebench.lab.config import host_settings, settings_path
-from wisebench.lab.labgrid_adapter import Cancelled
+from wisebench.lab.labgrid_adapter import Cancelled, LabgridError
 
 HOLD_LIMIT = 6 * 3600
 PRIORITY = {"test": -1, "run": -2}
 PREFIX = {"test": "hand", "run": "ci"}
+STOPS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGQUIT)
 
 
 def job_name(kind, board, sha):
@@ -286,6 +291,146 @@ def hold(root, place, prio, on_wait=None):
             yield
         finally:
             record.unlink(missing_ok=True)
+
+
+def exec_command(root, place, command):
+    """Run `command` holding `place`, in the place's tree at the caller's commit: `bench exec`.
+
+    A process whose ancestor holds `place` through the bench is replaced by the command, in the
+    place's tree, reserving nothing. Otherwise the caller's committed `HEAD` is fetched into the
+    clone, `build`'s command gets `bench.env`, and the place is reserved at priority 0 and held
+    until the command ends, with the tree made if missing and checked out at that commit. Before
+    the command starts, `SIGTERM`, `SIGHUP`, `SIGINT` and `SIGQUIT` cancel; while it runs,
+    `SIGTERM` and `SIGHUP` are passed on to it and `SIGINT` and `SIGQUIT` are left to it.
+
+    Args:
+        root (pathlib.Path): The bench's state folder.
+        place (str): `"build"`, or a board with an `env.yaml`.
+        command (list[str]): The command and its arguments.
+
+    Returns:
+        int: The command's status, 128+N if signal N ended it. A release that fails after the
+        command ends prints one `BENCH ERROR` line and still returns it.
+
+    Raises:
+        Exception: Anything that ends exec before the command starts, with the place released.
+    """
+    if place != "build" and place not in state.boards(root):
+        raise RuntimeError(f"{place} is neither build nor a board with an env.yaml")
+    if not command:
+        raise RuntimeError("no command after --")
+    tree = state.builder(root) if place == "build" else state.checkout(root, place)
+    if _held_by_an_ancestor(root, place):
+        _pass_through(tree, command)
+    saved = {each: signal.getsignal(each) for each in STOPS}
+    for each in STOPS:
+        signal.signal(each, _raising(Cancelled(f"{each.name} before the command started")))
+    try:
+        return _hold_and_run(root, place, tree, command)
+    finally:
+        for each, handler in saved.items():
+            signal.signal(each, handler)
+
+
+def _held_by_an_ancestor(root, place):
+    """Whether `place`'s hold record names a process this one descends from.
+
+    A missing record, or one that is not a process id, is no record.
+    """
+    try:
+        holder = int(state.hold(root, place).read_text())
+    except (FileNotFoundError, ValueError):
+        return False
+    return holder in _ancestors()
+
+
+def _ancestors():
+    """The process ids above this process, its parent first, from `/proc/<pid>/stat`."""
+    pid = os.getppid()
+    while pid > 0:
+        yield pid
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+        except OSError:
+            return
+        pid = int(stat.rpartition(")")[2].split()[1])
+
+
+def _pass_through(tree, command):
+    """Replace this process with `command` in `tree`, which its holder has checked out already.
+
+    The signals Python ignores at start-up go back to their defaults, as `Popen` sets them.
+    """
+    os.chdir(tree)
+    for name in ("SIGPIPE", "SIGXFZ", "SIGXFSZ"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), signal.SIG_DFL)
+    os.execvp(command[0], command)
+
+
+def _hold_and_run(root, place, tree, command):
+    """Fetch the caller's commit, then hold `place` and run `command` in `tree` at it."""
+    clone = state.clone(root)
+    cwd = os.getcwd()
+    try:
+        sha = bench_test.resolve(clone, "HEAD", cwd)
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"HEAD does not resolve to a commit in {cwd}") from exc
+    bench_test.make_clone(clone, host_settings(settings_path())["github_repo"])
+    bench_test.fetch_from(clone, cwd, sha)
+    if place == "build":
+        _load_bench_env()
+    status = None
+    try:
+        with hold(root, place, 0, on_wait=lambda: print(f"waiting for {place}", file=sys.stderr)):
+            if place != "build" and place not in state.boards(root):
+                raise RuntimeError(f"{place} has no env.yaml")
+            _in_tree(bench_test.make_worktree, clone, tree)
+            _in_tree(bench_test.checkout_commit, tree, sha)
+            status = _run(tree, command)
+    except LabgridError as exc:
+        if status is None:
+            raise
+        print(f"BENCH ERROR: releasing {place} failed, it may need --kick: {exc}", file=sys.stderr)
+    return status
+
+
+def _in_tree(step, *args):
+    """Run `step(*args, output)` with git's output in a file of its own; a git failure as its line.
+
+    Raises:
+        BenchFailure: Git failed; the message is `git <command>: <git's first line>`.
+    """
+    with tempfile.TemporaryFile() as output:
+        try:
+            step(*args, output)
+        except subprocess.CalledProcessError as exc:
+            output.seek(0)
+            lines = output.read().decode(errors="replace").splitlines()
+            reason = lines[0] if lines else f"exit status {exc.returncode}"
+            raise BenchFailure(f"git {exc.cmd[1]}: {reason}") from exc
+
+
+def _run(tree, command):
+    """Run `command` in `tree` as a plain child; its status, 128+N if signal N ended it."""
+    child = None
+
+    def forward(signum, frame):
+        if child is None:
+            raise Cancelled(f"{signal.Signals(signum).name} before the command started")
+        child.send_signal(signum)
+
+    signal.signal(signal.SIGTERM, forward)
+    signal.signal(signal.SIGHUP, forward)
+    signal.signal(signal.SIGINT, _nothing)
+    signal.signal(signal.SIGQUIT, _nothing)
+    child = subprocess.Popen(command, cwd=tree)
+    returncode = child.wait()
+    return 128 - returncode if returncode < 0 else returncode
+
+
+def _nothing(signum, frame):
+    """A signal handler that does nothing, leaving the signal to the command, which also got it."""
 
 
 class Job:
