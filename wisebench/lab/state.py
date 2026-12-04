@@ -1,11 +1,11 @@
-"""The bench's state folder: where its builder, boards and images live under the folder.
+"""The bench's state folder: where its clone, builder, boards and images live under the folder.
 
 `config.state_folder()` finds the folder.
 """
 
 
 def builder(root):
-    """The builder's clone of the layer.
+    """The builder's worktree of the clone.
 
     Args:
         root (pathlib.Path): The bench's state folder.
@@ -14,6 +14,18 @@ def builder(root):
         pathlib.Path: `<root>/builder`.
     """
     return root / "builder"
+
+
+def clone(root):
+    """The project's one clone, of which the builder and each board's checkout are worktrees.
+
+    Args:
+        root (pathlib.Path): The bench's state folder.
+
+    Returns:
+        pathlib.Path: `<root>/clone`.
+    """
+    return root / "clone"
 
 
 def image(root, sha, machine):

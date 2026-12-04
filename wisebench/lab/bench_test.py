@@ -21,7 +21,7 @@ from wisebench.fixtures.plugin import (
     TIMESTAMP,
     write_mark,
 )
-from wisebench.lab.config import Config, settings_path
+from wisebench.lab.config import Config
 from wisebench.lab.labgrid_adapter import Cancelled
 
 _NETWORK_TIMEOUT = 30
@@ -87,6 +87,38 @@ def _git(args, cwd, network=False):
     return out
 
 
+def make_clone(clone, repo):
+    """Clone the project into `clone` with no checkout, if `clone` does not exist.
+
+    Args:
+        clone (pathlib.Path): Where the project's one clone goes.
+        repo (str | None): The GitHub repository as "owner/name", cloned over ssh.
+
+    Raises:
+        BenchFailure: The clone failed or timed out.
+    """
+    if not clone.exists():
+        _git(
+            ["clone", "--no-checkout", f"git@github.com:{repo}.git", str(clone)],
+            clone.parent,
+            network=True,
+        )
+
+
+def fetch_origin(clone):
+    """Fetch `origin` into the clone.
+
+    `--no-auto-maintenance` keeps it from starting a background gc that would hold ref locks.
+
+    Args:
+        clone (pathlib.Path): The project's clone.
+
+    Raises:
+        BenchFailure: The fetch failed or timed out.
+    """
+    _git(["fetch", "--no-auto-maintenance", "origin"], clone, network=True)
+
+
 def _run_step(*args, **kwargs):
     """Run a hook or suite in its own process group and wait for it.
 
@@ -141,14 +173,14 @@ def _source_dir(source):
     return Path(os.path.abspath(os.path.expanduser(source)))
 
 
-def resolve(checkout, ref, source=None):
+def resolve(tree, ref, source=None):
     """Resolve `ref` to the commit sha it names.
 
     Args:
-        checkout (pathlib.Path): The tree to resolve in when `source` is None.
+        tree (pathlib.Path): The clone or worktree to resolve in when `source` is None.
         ref (str): The git ref, as typed.
         source (str | None): A directory to resolve `ref` in, as typed (`~` is expanded and a
-            relative path is taken against the working directory); None resolves in `checkout`.
+            relative path is taken against the working directory); None resolves in `tree`.
 
     Returns:
         str: The commit sha.
@@ -156,9 +188,7 @@ def resolve(checkout, ref, source=None):
     Raises:
         subprocess.CalledProcessError: `ref` does not resolve to a commit there.
     """
-    return _git(
-        ["rev-parse", "--verify", f"{ref}^{{commit}}"], _source_dir(source) or checkout
-    ).strip()
+    return _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], _source_dir(source) or tree).strip()
 
 
 def preview(checkout, ref, source=None):
@@ -186,14 +216,14 @@ def preview(checkout, ref, source=None):
     return {"sha": sha, "subject": subject, "clean": not status.strip()}
 
 
-def fetch_from(checkout, source, sha):
-    """Fetch a commit from a directory into a tree, writing objects only.
+def fetch_from(clone, source, sha):
+    """Fetch a commit from a directory into the clone, writing objects only.
 
-    No ref and no `FETCH_HEAD`, so it cannot contend with a git call of a job using the tree;
+    No ref and no `FETCH_HEAD`, so it cannot contend with a git call of a job using the clone;
     `--no-auto-maintenance` keeps it from starting a background gc that would hold ref locks.
 
     Args:
-        checkout (pathlib.Path): The tree to fetch into.
+        clone (pathlib.Path): The project's clone.
         source (str): The directory the commit is in, as typed.
         sha (str): The commit.
 
@@ -202,7 +232,7 @@ def fetch_from(checkout, source, sha):
     """
     _git(
         ["fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(_source_dir(source)), sha],
-        checkout,
+        clone,
         network=True,
     )
 
@@ -218,6 +248,7 @@ class BenchTest:
         *,
         result_dir,
         builder,
+        clone,
         image_dir,
         machine,
         priority,
@@ -230,11 +261,13 @@ class BenchTest:
         """Bind one run to a checkout, a git ref, a replay set name and whether to skip the build.
 
         Args:
-            checkout (pathlib.Path): The tree to test in: the board's clone of the layer.
+            checkout (pathlib.Path): The tree to test in: the board's worktree of the clone.
             ref (str): The name the record shows for the commit.
             set_name (str | None): The replay set name from `--set`, or None.
             result_dir (pathlib.Path): The records directory the run's folder goes in.
             builder (pathlib.Path): The tree the builder phase runs in, with `BENCH_HOLDS_BUILD=1`.
+            clone (pathlib.Path): The project's clone; a tree that does not exist is made as its
+                worktree when its phase begins.
             image_dir (pathlib.Path): Where the finished image is kept, `BENCH_IMAGE_DIR` for the
                 target suite. When it exists the build is not run again; the target suite still
                 gets the commit.
@@ -257,6 +290,7 @@ class BenchTest:
         self.pr = pr
         self.sha = sha
         self.builder = builder
+        self.clone = clone
         self.image_dir = image_dir
         self.machine = machine
         self.priority = priority
@@ -380,7 +414,9 @@ class BenchTest:
             self._run_suite("target_suite", run_dir, config.target_suite, env, target_args, log)
 
     def _prepare(self, log, tree, image_dir, holds_build):
-        """Check out the commit in `tree`, load the layer's configuration there, run `precondition`.
+        """Make `tree` if missing, check out the commit in it, load the layer's configuration there.
+
+        Then run the layer's `precondition` hook.
 
         Args:
             log (BinaryIO): The run's bench.log.
@@ -393,8 +429,16 @@ class BenchTest:
             of every hook and suite run in `tree`.
         """
         with self._stage(log, "checkout") as info:
+            if not tree.exists():
+                subprocess.run(
+                    ["git", "worktree", "add", "--detach", str(tree)],
+                    cwd=self.clone,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    check=True,
+                )
             commit = self._checkout_commit(log, tree)
-            config = Config.load(tree / "bench.toml", settings_path())
+            config = Config.load(tree / "bench.toml")
             info["sha"] = commit
         env = {
             **os.environ,
@@ -470,8 +514,7 @@ class BenchTest:
     def _checkout_commit(self, log, tree):
         """Refuse a dirty tree, then check out the job's commit.
 
-        The commit is fetched from `origin` first, only if `tree` lacks it. Git's own output lands
-        in `log`.
+        Git's own output lands in `log`.
 
         Args:
             log (BinaryIO): The run's bench.log.
@@ -482,15 +525,9 @@ class BenchTest:
 
         Raises:
             RuntimeError: The tree has modified or staged tracked files.
-            BenchFailure: Fetching the commit from `origin` failed or timed out.
-            subprocess.CalledProcessError: The checkout failed.
+            subprocess.CalledProcessError: The checkout failed, as when `tree` lacks the commit.
         """
         commit = self.sha
-        present = subprocess.run(
-            ["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=tree, capture_output=True
-        )
-        if present.returncode:
-            _git(["fetch", "origin"], tree, network=True)
         status = subprocess.run(
             ["git", "status", "--porcelain"],
             cwd=tree,

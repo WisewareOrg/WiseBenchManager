@@ -1,4 +1,5 @@
-"""`Config.load` reads `bench.toml` into the frozen dataclass; `state_folder` the state key."""
+"""`Config.load` reads the layer's `bench.toml`; `host_settings` the host's own file;
+`state_folder` its state key."""
 
 import pytest
 from helpers import settings_file
@@ -6,10 +7,8 @@ from helpers import settings_file
 from wisebench.lab import config
 
 
-def test_config_load_reads_the_hooks_and_suites_from_the_layer_and_github_from_the_settings(
-    tmp_path,
-):
-    """Config.load reads the hooks and suites from the layer's file, [github] from the settings."""
+def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
+    """Config.load reads the hooks and suites from the layer's file."""
     (tmp_path / "bench.toml").write_text(
         """
         [hooks]
@@ -22,50 +21,16 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer_and_github_from_t
         target_suite = "tests/target_suite"
         """
     )
-    settings_file().parent.mkdir(parents=True, exist_ok=True)
-    settings_file().write_text(
-        """
-        [github]
-        repo = "acme/layer"
-        app_id = 1
-        private_key = "/outside/the/tree/app.pem"
-        check = "bench"
-        """
-    )
-    loaded = config.Config.load(tmp_path / "bench.toml", settings_file())
+
+    loaded = config.Config.load(tmp_path / "bench.toml")
+
     assert loaded.hooks == {"precondition": "true", "build": "just build", "bundle": "just bundle"}
     assert loaded.host_suite == "tests/host_suite"
     assert loaded.target_suite == "tests/target_suite"
-    assert loaded.github_repo == "acme/layer"
-    assert loaded.github_app_id == 1
-    assert loaded.github_private_key == "/outside/the/tree/app.pem"
-    assert loaded.github_check == "bench"
-    assert loaded.run_unit is None
 
 
-def test_config_load_reads_the_run_unit_from_the_settings_and_ignores_the_layers_tables(tmp_path):
-    """A `[github]` or `[run]` in the layer's `bench.toml` is ignored; the settings' are used."""
-    (tmp_path / "bench.toml").write_text(
-        """
-        [hooks]
-        precondition = "true"
-        build = "just build"
-        bundle = "just bundle"
-
-        [tests]
-        host_suite = "tests/host_suite"
-        target_suite = "tests/target_suite"
-
-        [github]
-        repo = "layer/ignored"
-        app_id = 99
-        private_key = "/layer/ignored.pem"
-        check = "ignored"
-
-        [run]
-        unit = "layer-unit"
-        """
-    )
+def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
+    """`[github]` and `[run]` come from the settings file."""
     settings_file().parent.mkdir(parents=True, exist_ok=True)
     settings_file().write_text(
         """
@@ -79,37 +44,36 @@ def test_config_load_reads_the_run_unit_from_the_settings_and_ignores_the_layers
         unit = "bench-run"
         """
     )
-    loaded = config.Config.load(tmp_path / "bench.toml", settings_file())
-    assert loaded.run_unit == "bench-run"
-    assert loaded.github_repo == "acme/layer"
+
+    assert config.host_settings(settings_file()) == {
+        "github_repo": "acme/layer",
+        "github_app_id": 1,
+        "github_private_key": "/outside/the/tree/app.pem",
+        "github_check": "bench",
+        "run_unit": "bench-run",
+    }
 
 
-def test_config_load_leaves_github_fields_none_when_the_settings_have_none(tmp_path):
-    """Config.load leaves every github field None when the settings file has no [github]."""
-    (tmp_path / "bench.toml").write_text(
-        """
-        [hooks]
-        precondition = "true"
-        build = "just build"
-        bundle = "just bundle"
-
-        [tests]
-        host_suite = "tests/host_suite"
-        target_suite = "tests/target_suite"
-        """
+def test_host_settings_leaves_every_field_none_when_the_settings_file_has_none():
+    """Every field is None when the settings file is absent, or holds no `[github]` or `[run]`."""
+    nones = dict.fromkeys(
+        ["github_repo", "github_app_id", "github_private_key", "github_check", "run_unit"]
     )
-    loaded = config.Config.load(tmp_path / "bench.toml", settings_file())
-    assert loaded.github_repo is None
-    assert loaded.github_app_id is None
-    assert loaded.github_private_key is None
-    assert loaded.github_check is None
+    absent = config.host_settings(settings_file())
+    settings_file().parent.mkdir(parents=True, exist_ok=True)
+    settings_file().write_text("[other]\nkey = 1\n")
+
+    empty = config.host_settings(settings_file())
+
+    assert absent == nones, f"no settings file: {absent}"
+    assert empty == nones, f"no tables: {empty}"
 
 
 def test_config_load_raises_keyerror_on_a_missing_table(tmp_path):
     """Config.load raises KeyError when a required table is missing."""
     (tmp_path / "bench.toml").write_text('[hooks]\nprecondition = "true"\n')
     with pytest.raises(KeyError):
-        config.Config.load(tmp_path / "bench.toml", settings_file())
+        config.Config.load(tmp_path / "bench.toml")
 
 
 def test_config_load_raises_keyerror_on_a_missing_target_suite(tmp_path):
@@ -126,7 +90,7 @@ def test_config_load_raises_keyerror_on_a_missing_target_suite(tmp_path):
         """
     )
     with pytest.raises(KeyError, match="target_suite"):
-        config.Config.load(tmp_path / "bench.toml", settings_file())
+        config.Config.load(tmp_path / "bench.toml")
 
 
 class TestStateFolder:
@@ -219,19 +183,11 @@ class TestStateFolder:
 
         self.assert_refused_naming_key_and_file()
 
-    def test_an_absolute_path_that_does_not_exist_is_refused_naming_the_path(self):
-        missing = self.tmp_path / "missing"
+    def test_an_absolute_path_that_does_not_exist_is_created_with_its_parents(self):
+        missing = self.tmp_path / "missing" / "state"
         self.file.write_text(f'[state]\nfolder = "{missing}"\n')
 
-        message = self.assert_refused_naming_key_and_file()
+        found = config.state_folder()
 
-        assert str(missing) in message, f"the message names the path: {message!r}"
-
-    def test_an_absolute_path_that_is_a_file_is_refused_naming_the_path(self):
-        a_file = self.tmp_path / "a-file"
-        a_file.write_text("")
-        self.file.write_text(f'[state]\nfolder = "{a_file}"\n')
-
-        message = self.assert_refused_naming_key_and_file()
-
-        assert str(a_file) in message, f"the message names the path: {message!r}"
+        assert found == missing, f"state_folder() is {found}, not {missing}"
+        assert missing.is_dir(), f"the folder and its parents are made: {missing}"

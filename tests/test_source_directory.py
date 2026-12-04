@@ -1,5 +1,5 @@
 """`bench test --board <name> -C <dir> <ref>`: the ref resolves in `<dir>`; its commit is fetched
-into `builder/` and the board's checkout."""
+into the project clone."""
 
 import contextlib
 import subprocess
@@ -17,7 +17,7 @@ def bench(bench_clone, coordinator, tmp_path, monkeypatch):
     """A bench with the builder held by someone else and one board, `prod`.
 
     Returns:
-        BenchHost: The bench; its jobs are killed at teardown.
+        BenchHost: The bench, with `layer` the project's origin; its jobs are killed at teardown.
     """
     coordinator.create_place("build")
     coordinator.create_place("prod", machine=MACHINE)
@@ -26,6 +26,7 @@ def bench(bench_clone, coordinator, tmp_path, monkeypatch):
     host = BenchHost(bench_clone.root, tmp_path, monkeypatch)
     host.add_builder(layer)
     host.add_board("prod", layer)
+    host.layer = layer
     add_settings(run_unit_settings())
     with contextlib.ExitStack() as cleanup:
         cleanup.callback(host.kill_jobs)
@@ -34,7 +35,7 @@ def bench(bench_clone, coordinator, tmp_path, monkeypatch):
 
 @pytest.fixture
 def source(tmp_path, bench):
-    """A repo holding an unpushed commit the bench's trees lack.
+    """A repo holding an unpushed commit the bench's clone lacks.
 
     Returns:
         tuple[pathlib.Path, str]: The repo and its tip commit.
@@ -43,21 +44,18 @@ def source(tmp_path, bench):
     return path, source_repo(path)
 
 
-def trees(bench):
-    """The builder's clone and the board's checkout."""
-    return bench.root / "builder", bench.board("prod") / "checkout"
-
-
-def test_an_unpushed_commit_in_the_directory_is_started_and_present_in_both_trees(
+def test_an_unpushed_commit_in_the_directory_is_started_and_present_in_the_clone(
     source, bench, capsys
 ):
     path, sha = source
-    assert not any(has_commit(tree, sha) for tree in trees(bench))
+    assert not has_commit(bench.clone, sha)
+    pushed_since = bench.layer.commit("pushed after the clone")
 
     assert cli.main(["test", "--board", "prod", "HEAD", "-C", str(path)]) == 0
 
     assert capsys.readouterr().out == f"started hand-prod-{sha[:7]} {sha}\n"
-    assert all(has_commit(tree, sha) for tree in trees(bench))
+    assert has_commit(bench.clone, sha)
+    assert not has_commit(bench.clone, pushed_since), "origin is not fetched for -C"
 
 
 def test_a_ref_that_resolves_only_in_the_checkout_is_refused_for_a_directory(source, bench, capsys):
@@ -83,7 +81,7 @@ def test_a_relative_directory_resolves_against_the_callers_directory(
 
     assert cli.main(["test", "--board", "prod", "HEAD", "-C", "../src"]) == 0
 
-    assert all(has_commit(tree, sha) for tree in trees(bench))
+    assert has_commit(bench.clone, sha)
 
 
 def refs_and_fetch_head(checkout):
@@ -117,18 +115,18 @@ class TestPreview:
 class TestFetchFromADirectory:
     def test_the_fetch_leaves_no_ref_and_no_fetch_head(self, source, bench):
         path, sha = source
-        before = [refs_and_fetch_head(tree) for tree in trees(bench)]
+        before = refs_and_fetch_head(bench.clone)
 
         cli.main(["test", "--board", "prod", "HEAD", "-C", str(path)])
 
-        assert all(has_commit(tree, sha) for tree in trees(bench))
-        assert [refs_and_fetch_head(tree) for tree in trees(bench)] == before
+        assert has_commit(bench.clone, sha)
+        assert refs_and_fetch_head(bench.clone) == before
 
     def test_a_fetch_the_directory_cannot_serve_exits_2_and_starts_no_job(
         self, source, bench, capsys
     ):
         path, _ = source
-        git(bench.root / "builder", "config", "protocol.file.allow", "never")
+        git(bench.clone, "config", "protocol.file.allow", "never")
 
         assert cli.main(["test", "--board", "prod", "HEAD", "-C", str(path)]) == 2
 

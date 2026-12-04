@@ -19,7 +19,7 @@ from functools import partial
 from unittest import mock
 
 import pytest
-from bench_host import MACHINE, BenchHost, until
+from bench_host import MACHINE, BenchHost, ToyLayer, until
 from helpers import (
     add_settings,
     repo_with_one_commit,
@@ -100,6 +100,12 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         if access:
             (board / "env.yaml").write_text("targets: {}\n")
         return board / "records"
+
+    def give_the_bench_a_clone(self):
+        """Make the project clone `:run` resolves a ref in, from a toy layer."""
+        scratch = self.clone.root.parent / "host"
+        scratch.mkdir()
+        BenchHost(self.clone.root, scratch, self.monkeypatch).add_clone(ToyLayer(scratch / "layer"))
 
     async def asyncSetUp(self):
         """Leave asyncio's debug mode, which `IsolatedAsyncioTestCase` turns on; it is slow."""
@@ -743,6 +749,7 @@ class TestRunCommand(WatchCase):
             await self.eventually(lambda: "labgrid is down" in self.message, "why it failed")
 
     async def test_a_ref_that_does_not_resolve_starts_nothing_and_says_so(self):
+        self.give_the_bench_a_clone()
         async with self.watch():
             await self.command(":run nosuch")
             await self.eventually(
@@ -1178,6 +1185,7 @@ class TestKeys(WatchCase):
     async def test_keys_that_arrive_in_one_burst_act_as_if_typed_one_by_one(self):
         for name in (STAMP, OLDER, OLDEST):
             self.record(run_log(), name)
+        self.give_the_bench_a_clone()
         self.coordinator.hold(BOARD)
         first, _, third = (self.wait_in_line(f"hand-zero-{n}{n}{n}{n}{n}{n}{n}") for n in (1, 2, 3))
         self.periods(queue=OFTEN)

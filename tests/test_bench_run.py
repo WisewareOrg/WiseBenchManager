@@ -17,7 +17,7 @@ import pytest
 from bench_host import MACHINE, BenchHost, GitHub, ToyLayer, eventually, until
 from helpers import add_settings, git, head_sha, run_unit_settings, settings_file
 
-from wisebench.lab import bench_run
+from wisebench.lab import bench_run, bench_test
 
 BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
 BOARD_STEPS = ["precondition", "target_suite"]
@@ -66,6 +66,12 @@ class TestAJob:
     def launch(self, sha):
         """Start a hand job on `prod` at `sha`, as `bench test` does once it has the commit."""
         return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "test")
+
+    def launch_after_the_queue_fetch(self, sha):
+        """Start a hand job at `sha`, a commit pushed since the clone, after the fetch `bench test`
+        makes when it queues a job."""
+        bench_test.fetch_origin(self.bench.clone)
+        return self.launch(sha)
 
     def launch_ci(self, sha):
         """Start a CI job on `prod` at `sha`, as the tick does, completing check 7."""
@@ -439,26 +445,27 @@ class TestAJob:
         image = self.bench.image(self.sha)
         assert not image.exists(), f"no image is kept for a build that did not pass: {image}"
 
-    def test_a_commit_the_trees_lack_is_fetched_from_origin_into_each(self):
+    def test_a_commit_pushed_to_origin_after_the_clone_is_fetched_when_the_job_is_queued(self):
+        later = self.layer.commit("later")
+
+        started = self.start(ref=later)
+        self.bench.jobs_after_waiting()
+
+        assert started.returncode == 0, f"bench test starts a job of {later}: {started}"
+        ran = [(each.step, each.head) for each in self.layer.steps()]
+        assert ran == [(step, later) for step in BUILDER_STEPS + BOARD_STEPS], (
+            f"{later} was fetched into the clone at queue time and every step ran at it: {ran}"
+        )
+
+    def test_a_phase_never_fetches_so_a_commit_the_clone_lacks_ends_as_a_bench_fault(self):
         later = self.layer.commit("later")
 
         self.launch(later)
         self.bench.jobs_after_waiting()
 
-        ran = [(each.step, each.head) for each in self.layer.steps()]
-        assert ran == [(step, later) for step in BUILDER_STEPS + BOARD_STEPS], (
-            f"each tree fetched {later} from origin and ran every step at it: {ran}"
-        )
-
-    def test_a_commit_origin_cannot_serve_ends_as_a_bench_fault(self):
-        for tree in (self.builder, self.checkout):
-            git(tree, "remote", "set-url", "origin", str(self.tmp / "gone.git"))
-
-        self.launch("0" * 40)
-        self.bench.jobs_after_waiting()
-
-        assert self.disabled_reason().startswith("git fetch: "), (
-            f"DISABLED gives the fetch's failure: {self.disabled_reason()!r}"
+        assert self.bench.disabled("prod").exists(), "the board is DISABLED"
+        assert self.layer.steps() == [], (
+            f"no step runs at a commit nobody fetched: {self.layer.steps()}"
         )
         stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
         assert stops == 1, f"bench-run.timer is stopped once: {stops}"
@@ -634,7 +641,7 @@ class TestAJob:
         self.coordinator.hold("build")
         self.launch(self.sha)
         assert self.reservation_for("build") is not None, "the first job waits for the builder"
-        self.launch(later)
+        self.launch_after_the_queue_fetch(later)
         both = self.coordinator.reservations_once(lambda found: len(found) == 2)
         assert len(both) == 2, f"both jobs wait for the builder: {both}"
 

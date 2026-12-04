@@ -225,6 +225,8 @@ def hold(phase):
 def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
     """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
+    Both trees exist, so the job makes none; its clone is a path nothing lives at.
+
     Args:
         checkout (pathlib.Path): The board's checkout, and the builder's tree.
         ref (str): The ref the record shows.
@@ -244,6 +246,7 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
         set_name,
         result_dir=checkout / "records",
         builder=checkout,
+        clone=checkout / "no-clone",
         image_dir=checkout / "images" / sha / "raspberrypi0-wifi",
         machine="raspberrypi0-wifi",
         priority=-1,

@@ -196,6 +196,20 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     assert target_env["PYTHONUNBUFFERED"] == "1"
 
 
+def test_a_phase_never_fetches(monkeypatch, tmp_path):
+    """No phase runs `git fetch`: the fetch is the queue's."""
+    monkeypatch.chdir(tmp_path)
+    _stub_subprocess(monkeypatch)
+    network = []
+    stub_popen(monkeypatch, lambda command: ("", "", 0), calls=network)
+    write_bench_toml(tmp_path)
+
+    a_job(tmp_path, sha="deadbeef").run("env.yaml", [], holding=hold)
+
+    fetches = [command for command in network if command[:2] == ["git", "fetch"]]
+    assert fetches == [], f"no phase runs git fetch: {fetches}"
+
+
 def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, tmp_path):
     """Each suite's BENCH_RECORD_DIR is its stage's folder inside the run folder, and no hook's."""
     monkeypatch.chdir(tmp_path)
