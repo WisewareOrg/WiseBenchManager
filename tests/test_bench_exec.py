@@ -179,6 +179,13 @@ class TestBenchExec:
             f"no hold record is left: {self.bench.hold_records()}"
         )
 
+    def term_as_forked(self, command):
+        """An environment in which exec sends itself SIGTERM as `command` is forked, before its
+        `Popen` returns (tests/job_process/sitecustomize.py); and the file the seam touches."""
+        fired = self.tmp / "term-as-forked"
+        seam = json.dumps({"argv": command, "fired": str(fired)})
+        return {**os.environ, "WISEBENCH_TERM_AS_FORKED": seam}, fired
+
     @contextlib.contextmanager
     def held_by_another_owner(self, place):
         """Hold `place` for the block as another owner would.
@@ -457,13 +464,6 @@ class TestBenchExec:
         assert returncode == 9, f"exec exits with the command's own status: {returncode}"
         self.assert_nothing_left()
 
-    def term_as_forked(self, command):
-        """An environment in which exec sends itself SIGTERM as `command` is forked, before its
-        `Popen` returns (tests/job_process/sitecustomize.py); and the file the seam touches."""
-        fired = self.tmp / "term-as-forked"
-        seam = json.dumps({"argv": command, "fired": str(fired)})
-        return {**os.environ, "WISEBENCH_TERM_AS_FORKED": seam}, fired
-
     def test_a_sigterm_as_the_command_starts_reaches_it_and_exec_takes_its_status(self):
         command = ["sleep", "37"]
         env, fired = self.term_as_forked(command)
@@ -505,6 +505,18 @@ class TestBenchExec:
         self.assert_nothing_left()
 
     # The command's environment.
+
+    def test_exec_build_reaches_the_coordinator_bench_env_names_not_the_callers(self):
+        self.bench_env.write_text(f"LG_COORDINATOR={self.coordinator.address}\n")
+        caller = {**os.environ, "LG_COORDINATOR": "127.0.0.1:1"}
+
+        ran = self.run("exec", "build", "--", *touching(self.ran), env=caller)
+
+        assert ran.returncode == 0, (
+            f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
+        )
+        assert self.ran.exists(), "the command ran"
+        self.assert_nothing_left()
 
     @pytest.mark.parametrize("place", ["build", BOARD])
     def test_the_command_gets_the_callers_environment_and_build_also_gets_bench_env(self, place):
