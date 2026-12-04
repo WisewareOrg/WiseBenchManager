@@ -19,7 +19,7 @@ from pathlib import Path
 from wisebench.lab import bench_state, bench_test, labgrid_adapter, state
 from wisebench.lab.bench_test import BenchFailure, BenchTest, CandidateFailure
 from wisebench.lab.check import Check
-from wisebench.lab.config import Config, settings_path
+from wisebench.lab.config import host_settings, settings_path
 from wisebench.lab.labgrid_adapter import Cancelled
 
 HOLD_LIMIT = 6 * 3600
@@ -125,7 +125,7 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
         board (str): The board's name.
         ref (str): The git ref, as typed.
         source (str | None): A directory to resolve `ref` in, as typed; its commit is fetched into
-            `builder/` and the board's checkout.
+            the clone. Without it, `origin` is fetched into the clone and `ref` is resolved there.
         set_name (str | None): The replay set name.
         skip_build (bool): Test the board as it is, with no build.
         pytest_args (Sequence[str]): Arguments for the target suite.
@@ -143,11 +143,13 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
     folder = state.board(root, board)
     if reason := bench_state.closed(folder):
         raise RuntimeError(reason)
-    checkout = folder / "checkout"
-    sha = bench_test.resolve(checkout, ref, source)
+    clone = state.clone(root)
+    bench_test.make_clone(clone, host_settings(settings_path())["github_repo"])
+    if source is None:
+        bench_test.fetch_origin(clone)
+    sha = bench_test.resolve(clone, ref, source)
     if source is not None:
-        for tree in (state.builder(root), checkout):
-            bench_test.fetch_from(tree, source, sha)
+        bench_test.fetch_from(clone, source, sha)
     place = labgrid_adapter.tags().get(board)
     if place is None or "machine" not in place:
         raise RuntimeError(f"labgrid has no place {board} with a machine tag")
@@ -168,7 +170,8 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
 def tick(root):
     """The CI tick: a job for every CI board and every built merge-queue entry without its check.
 
-    Reads the merge queue once. A CI board is a labgrid place tagged `ci=yes`; one with no
+    Reads the merge queue once, then fetches `origin` into the clone once, making the clone first
+    if it is missing. A CI board is a labgrid place tagged `ci=yes`; one with no
     `env.yaml`, or with `DISABLED`, is skipped; one with no `machine` tag is an error. The entries
     go in GitHub's order and the boards in name order. A board takes at most one entry per tick,
     the first without its type's check on the commit.
@@ -178,10 +181,11 @@ def tick(root):
 
     Raises:
         ValueError: The settings file has no `[run] unit`, or no complete `[github]` table.
+        BenchFailure: Making the clone or fetching `origin` failed.
         Exception: Whatever the read of labgrid or GitHub raised.
     """
-    config = Config.load(state.builder(root) / "bench.toml", settings_path())
-    if config.run_unit is None:
+    config = host_settings(settings_path())
+    if config["run_unit"] is None:
         raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
     tags = labgrid_adapter.tags()
     machines = {}
@@ -194,16 +198,20 @@ def tick(root):
         return
     checks = {
         board: Check(
-            config.github_repo,
-            config.github_app_id,
-            config.github_private_key,
-            config.github_check,
+            config["github_repo"],
+            config["github_app_id"],
+            config["github_private_key"],
+            config["github_check"],
             machine,
         )
         for board, machine in machines.items()
     }
+    entries = next(iter(checks.values())).merge_queue()
+    clone = state.clone(root)
+    bench_test.make_clone(clone, config["github_repo"])
+    bench_test.fetch_origin(clone)
     started = set()
-    for entry in next(iter(checks.values())).merge_queue():
+    for entry in entries:
         sha = entry["sha"]
         if sha is None:
             continue
@@ -297,6 +305,7 @@ class Job:
             pr=self.pr,
             sha=self.sha,
             builder=state.builder(self.root),
+            clone=state.clone(self.root),
             image_dir=state.image(self.root, self.sha, self.machine),
             machine=self.machine,
             priority=PRIORITY[self.kind],
@@ -373,12 +382,12 @@ class Job:
             failure (CandidateFailure | None): What failed the candidate; None if it passed.
             run_dir (pathlib.Path): The run's folder, whose path under the state folder is posted.
         """
-        config = Config.load(self.folder / "checkout" / "bench.toml", settings_path())
+        config = host_settings(settings_path())
         check = Check(
-            config.github_repo,
-            config.github_app_id,
-            config.github_private_key,
-            config.github_check,
+            config["github_repo"],
+            config["github_app_id"],
+            config["github_private_key"],
+            config["github_check"],
             self.machine,
         )
         summary = f"boards/{self.board}/records/{run_dir.name}"
