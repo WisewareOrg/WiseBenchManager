@@ -17,7 +17,7 @@ def bench(bench_clone, coordinator, tmp_path, monkeypatch):
     """A bench with the builder held by someone else and one board, `prod`.
 
     Returns:
-        BenchHost: The bench; its jobs are killed at teardown.
+        BenchHost: The bench, with `layer` the project's origin; its jobs are killed at teardown.
     """
     coordinator.create_place("build")
     coordinator.create_place("prod", machine=MACHINE)
@@ -26,6 +26,7 @@ def bench(bench_clone, coordinator, tmp_path, monkeypatch):
     host = BenchHost(bench_clone.root, tmp_path, monkeypatch)
     host.add_builder(layer)
     host.add_board("prod", layer)
+    host.layer = layer
     add_settings(run_unit_settings())
     with contextlib.ExitStack() as cleanup:
         cleanup.callback(host.kill_jobs)
@@ -48,6 +49,7 @@ def test_an_unpushed_commit_in_the_directory_is_started_and_present_in_the_clone
 ):
     path, sha = source
     assert not has_commit(bench.clone, sha)
+    pushed_since = bench.layer.commit("pushed after the clone")
 
     assert cli.main(["test", "--board", "prod", "HEAD", "-C", str(path)]) == 0
 

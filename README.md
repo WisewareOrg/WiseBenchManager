@@ -169,8 +169,9 @@ A one-time, by-hand step, before `[github]` can be filled in:
 
 A hook is a command run with the tree it runs in, the `builder/` or the board's `checkout/`
 worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_IMAGE_DIR`
-(`images/<commit>/<machine>/`), `BENCH_MACHINE` (the board's `machine=` tag) and `BENCH_PRIORITY` (the job's labgrid priority, -1 or
--2) in its environment, output appended to that job's `bench.log`; its exit status is pass or fail.
+(`images/<commit>/<machine>/`), `BENCH_MACHINE` (the board's `machine=` tag) and `BENCH_PRIORITY`
+(the job's labgrid priority, -1 or -2) in its environment, output appended to that job's
+`bench.log`; its exit status is pass or fail.
 The builder phase's steps also get `BENCH_HOLDS_BUILD=1`: the job already holds `build`, so a layer's
 build script that reserves it itself takes nothing. The target suite's own builds do not get it, and
 wait in the builder's line at the job's priority like any other build. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
