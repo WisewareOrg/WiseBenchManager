@@ -44,9 +44,9 @@ makes the clone if it is missing and runs `git fetch origin` once, after reading
 and before it starts any check. With `-C <dir>` the ref resolves in `<dir>` (`~` is expanded, a
 relative path is taken against the caller's directory) and the commit is fetched from it into the
 clone as objects only, no ref and no `FETCH_HEAD`, with no fetch of `origin`; an unpushed commit
-can be run. Nothing checks that `<dir>` is the
-same project. In the watch, `:run -C <dir> <ref>` previews the commit in `<dir>` and fetches on
-`Enter`.
+can be run. Nothing checks that `<dir>` is the same project. In the watch, `:run <ref>` previews
+the commit in the board's worktree and `:run -C <dir> <ref>` previews the commit in `<dir>`; neither
+fetches, and `Enter` queues the job, which does.
 
 A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
 job whose image is kept, at `images/<commit>/<machine>/`, does not build it again. A built job's
