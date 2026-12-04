@@ -7,7 +7,8 @@
 ## Revisions
 
 - **rev 4** — 2026-12-04 — decision item 2's per-place working tree is used by whoever holds the
-  place, a job or `bench exec` (#102 bench exec).
+  place, a job or `bench exec`, and a reservation in the Queue tab carries its holder's name
+  (#102 bench exec).
 - **rev 3** — 2026-12-03 — decision item 2's clone wording is trimmed to the per-place working
   tree (#105 one clone per project with a worktree per resource).
 - **rev 2** — 2026-11-30 — labgrid's places and reservations are the queue, for the builder and for
@@ -101,7 +102,7 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
   type. The PR leaves the merge queue at the queue's status-check timeout, or when it is removed and
   queued again.
 - **The Queue tab lists labgrid's reservations of the builder and of the board whose name is the
-  board's,** which carry a job's name and creation time and no ref or pull request title.
+  board's,** which carry their holder's name and creation time and no ref or pull request title.
 - **A job's labgrid name is not unique:** two hand jobs of one commit on one board share it.
 - **A tick that fails starts nothing and writes no `DISABLED`:** it belongs to no board, and the next
   tick tries again.
