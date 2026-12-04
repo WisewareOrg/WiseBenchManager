@@ -269,8 +269,7 @@ def hold(root, place, prio, on_wait=None):
 
     Whoever takes a place through the bench writes its process id to `<root>/holds/<place>` before
     anything runs under the hold, and the record is removed before the place is released. labgrid
-    has no reentrant hold, so the record is how a command run under a hold is known to be under it
-    (ADR 0005 rev 4).
+    has no reentrant hold, so the record is how a command run under a hold is known to be under it.
 
     Args:
         root (pathlib.Path): The bench's state folder.
