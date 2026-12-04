@@ -19,7 +19,7 @@ from functools import partial
 from unittest import mock
 
 import pytest
-from bench_host import MACHINE, BenchHost, until
+from bench_host import MACHINE, BenchHost, ToyLayer, until
 from helpers import (
     add_settings,
     repo_with_one_commit,
@@ -743,6 +743,9 @@ class TestRunCommand(WatchCase):
             await self.eventually(lambda: "labgrid is down" in self.message, "why it failed")
 
     async def test_a_ref_that_does_not_resolve_starts_nothing_and_says_so(self):
+        scratch = self.clone.root.parent / "host"
+        scratch.mkdir()
+        BenchHost(self.clone.root, scratch, self.monkeypatch).add_clone(ToyLayer(scratch / "layer"))
         async with self.watch():
             await self.command(":run nosuch")
             await self.eventually(

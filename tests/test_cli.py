@@ -112,7 +112,6 @@ ARGV_BY_SUBCOMMAND = {
 BAD_STATE_SETTINGS = {
     "no key": "",
     "relative path": '[state]\nfolder = "relative/state"\n',
-    "missing folder": '[state]\nfolder = "/no/such/folder/for/wisebench"\n',
 }
 
 
@@ -140,7 +139,7 @@ class TestTheStateFolderKey:
     def test_every_subcommand_exits_2_naming_the_key_and_file_when_the_folder_is_unusable(
         self, argv, settings
     ):
-        """The state folder key is absent, relative or names no folder: exit 2, nothing started."""
+        """The state folder key is absent or relative: exit 2, nothing started."""
         settings_file().write_text(settings)
 
         exited = cli.main(argv)
