@@ -354,6 +354,20 @@ class TestBenchExec:
         )
         self.assert_nothing_left()
 
+    def test_exec_from_a_subdirectory_of_the_callers_checkout_runs_at_its_commit(self):
+        subdirectory = self.caller / "tools"
+        assert subdirectory.is_dir(), f"{subdirectory} is a directory of the caller's checkout"
+        command = ["sh", "-c", f"{WHERE_AND_WHAT}; exit 3"]
+
+        ran = self.run("exec", "build", "--", *command, cwd=subdirectory)
+
+        assert ran.returncode == 3, f"exec exits with the command's status: {ran.stderr()!r}"
+        expected = [str(self.trees["build"].resolve()), self.unpushed]
+        assert ran.stdout().splitlines() == expected, (
+            f"the command runs in the builder at the caller's commit: {ran.stdout()!r}"
+        )
+        self.assert_nothing_left()
+
     def test_a_dirty_tree_is_refused_with_exit_2_and_the_place_released(self):
         self.bench.add_builder(self.layer)
         (self.trees["build"] / "tracked.txt").write_text("changed by hand\n")
