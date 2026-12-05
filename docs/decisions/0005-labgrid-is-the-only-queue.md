@@ -1,11 +1,14 @@
 # 0005 — labgrid is the only queue; a job is a process waiting in its lines
 
 **Status:** accepted
-**Decided:** 2026-12-03 (WisewareOrg/WiseBenchManager #105 one clone per project with a worktree per resource)
-**Rev:** 3
+**Decided:** 2026-12-04 (WisewareOrg/WiseBenchManager #102 bench exec)
+**Rev:** 4
 
 ## Revisions
 
+- **rev 4** — 2026-12-04 — decision item 2's per-place working tree is used by whoever holds the
+  place, a job or `bench exec`, and a reservation in the Queue tab carries its owner's name
+  (#102 bench exec).
 - **rev 3** — 2026-12-03 — decision item 2's clone wording is trimmed to the per-place working
   tree (#105 one clone per project with a worktree per resource).
 - **rev 2** — 2026-11-30 — labgrid's places and reservations are the queue, for the builder and for
@@ -42,8 +45,8 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
    holders and waiters. A job is named for what it is, and the name is its labgrid user.
 2. **A job holds the builder for its build, bundle and host suite, and its board only for the
    target suite.** An image that exists, or `--skip-build`, skips the builder. Each place has its
-   own working tree, used only by the job holding that place, and finished images are kept by
-   commit and machine: reuse and an audit trail.
+   own working tree, used only by whoever holds that place (a job or `bench exec`), and finished
+   images are kept by commit and machine: reuse and an audit trail.
 3. **A job holds a place for at most six hours at a time,** and waiting in a line is not counted.
    Overrunning is the bench's fault, as a timeout was before.
 4. **Cancelling a job is cancelling its reservation.** The waiting process sees it and exits. A
@@ -99,7 +102,7 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
   type. The PR leaves the merge queue at the queue's status-check timeout, or when it is removed and
   queued again.
 - **The Queue tab lists labgrid's reservations of the builder and of the board whose name is the
-  board's,** which carry a job's name and creation time and no ref or pull request title.
+  board's,** which carry their owner's name and creation time and no ref or pull request title.
 - **A job's labgrid name is not unique:** two hand jobs of one commit on one board share it.
 - **A tick that fails starts nothing and writes no `DISABLED`:** it belongs to no board, and the next
   tick tries again.

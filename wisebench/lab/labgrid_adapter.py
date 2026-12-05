@@ -132,8 +132,10 @@ async def _reserve(session, place, prio):
     return response.reservation.token
 
 
-async def _wait(session, token):
+async def _wait(session, token, on_wait=None):
     """Poll the reservation until it is no longer waiting.
+
+    `on_wait` is called once, on the first poll that comes back waiting.
 
     Raises:
         Cancelled: The reservation does not exist, or the coordinator went away.
@@ -153,6 +155,9 @@ async def _wait(session, token):
             return
         if state is not ReservationState.waiting:
             raise RuntimeError(f"reservation {token} is {state.name}")
+        if on_wait is not None:
+            on_wait()
+            on_wait = None
         await asyncio.sleep(POLL_EVERY)
 
 
@@ -183,12 +188,15 @@ async def _places(session):
 
 
 @contextmanager
-def line(place, prio):
+def line(place, prio, on_wait=None):
     """Wait in `place`'s line at `prio`, hold the place, and release it and cancel on the way out.
 
     Args:
         place (str): The place's name.
         prio (float): The reservation's priority; labgrid serves the highest first.
+        on_wait (Callable[[], None] | None): Called once, on the first poll that finds the place
+            taken. It runs on the adapter's loop thread and must not call back into the adapter:
+            `holder()` from there deadlocks.
 
     Yields:
         None: While the place is held.
@@ -198,7 +206,7 @@ def line(place, prio):
     """
     token = _call(_reserve, place, prio)
     try:
-        _call(_wait, token)
+        _call(_wait, token, on_wait)
         _call(_acquire, place)
         try:
             yield

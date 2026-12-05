@@ -1,6 +1,6 @@
 """`bench` command line.
 
-Argument parsing for `bench test`/`bench run`/`bench status` and their exit mapping.
+Argument parsing for `bench test`/`bench run`/`bench exec`/`bench status` and their exit mapping.
 """
 
 import argparse
@@ -27,13 +27,15 @@ def build_parser():
     test_parser.add_argument("--skip-build", action="store_true")
     test_parser.add_argument("-C", dest="source", default=None)
     subparsers.add_parser("run")
+    exec_parser = subparsers.add_parser("exec")
+    exec_parser.add_argument("place")
     status_parser = subparsers.add_parser("status")
     status_parser.add_argument("--watch", action="store_true", required=True)
     return parser
 
 
 def main(argv=None):
-    """Parse arguments and run one `bench test`, `bench run` or `bench status`.
+    """Parse arguments and run one `bench test`, `bench run`, `bench exec` or `bench status`.
 
     Args:
         argv (list[str] | None): Arguments to parse, defaulting to `sys.argv[1:]`.
@@ -41,7 +43,8 @@ def main(argv=None):
     Returns:
         int: 0 a job started (or, for `run`, the tick finished), 2 a ref that is not a commit, a
         board that is closed, a state folder that is not usable, or the bench's own failure; for
-        `status`, the watch loop's exit code.
+        `exec`, the command's status (128+N if signal N ended it), or 2 if exec ended before the
+        command started; for `status`, the watch loop's exit code.
 
     Raises:
         SystemExit: argparse rejected the arguments, or printed `--help`.
@@ -49,9 +52,9 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if "--" in argv:
         split = argv.index("--")
-        own_args, pytest_args = argv[:split], argv[split + 1 :]
+        own_args, after_dashes = argv[:split], argv[split + 1 :]
     else:
-        own_args, pytest_args = argv, []
+        own_args, after_dashes = argv, []
 
     args = build_parser().parse_args(own_args)
 
@@ -62,6 +65,12 @@ def main(argv=None):
         return 2
     if args.command == "status":
         return status.watch(root)
+    if args.command == "exec":
+        try:
+            return bench_run.exec_command(root, args.place, after_dashes)
+        except Exception as exc:
+            print(f"BENCH ERROR: {exc}", file=sys.stderr)
+            return 2
 
     try:
         if args.command == "run":
@@ -74,7 +83,7 @@ def main(argv=None):
             source=args.source,
             set_name=args.set_name,
             skip_build=args.skip_build,
-            pytest_args=pytest_args,
+            pytest_args=after_dashes,
         )
     except subprocess.CalledProcessError:
         print(f"BENCH ERROR: {args.ref} does not resolve to a commit", file=sys.stderr)

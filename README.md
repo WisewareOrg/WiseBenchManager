@@ -16,6 +16,9 @@ bench test --board <name> [-C <dir>] [--set <name>] [--skip-build] <ref> [-- <py
                                # and return; --set names a replay set for tests that use one;
                                # --skip-build tests the board as it already is, with no build and
                                # no install
+bench exec <place> -- <command> [<args>]
+                               # by hand or from a recipe: run the command holding the place,
+                               # build or a board, in that place's tree at the caller's commit
 bench status --watch           # one board's run, what waits for it, and every run on disk
 ```
 
@@ -48,6 +51,38 @@ objects only, no ref and no `FETCH_HEAD`, with no fetch of `origin`; an unpushed
 Nothing checks that `<dir>` is the same project. In the watch, `:run <ref>` previews the commit in
 the board's worktree and `:run -C <dir> <ref>` previews the commit in `<dir>`; neither fetches, and
 `Enter` queues the job, which does.
+
+`bench exec <place> -- <command>` runs the command holding `place`, `build` or a board, for the
+command's whole life, with no time limit. It resolves the committed `HEAD` of the checkout the
+caller is in, from any directory inside it, and fetches that commit into the project clone at queue
+time, objects only, so an unpushed commit runs and uncommitted edits do not; nothing checks that the
+checkout is the same project. It then waits in the place's line at priority 0, wherever it is called
+from, saying once on stderr that it waits when it has to. Holding the place, it makes the place's
+tree if it is missing, the `builder/` or the board's `checkout/`, checks the commit out there,
+refusing a dirty tree as a job does, and runs the command there. `DISABLED` never refuses an exec,
+and an exec writes no `DISABLED` and no run record, and posts nothing.
+
+Before the command starts, exec exits 2 with one `BENCH ERROR` line and runs nothing. It reserves
+nothing for a place that is neither `build` nor a board with an `env.yaml`, for no command after
+`--`, for a caller's directory that is not in a git checkout or whose `HEAD` is not a commit, when
+the project clone or the fetch fails, for `build` when `bench.env` cannot be read, for a place
+labgrid does not have, and when labgrid cannot be reached. It releases the place first for a board
+whose `env.yaml` went while it waited, a dirty tree, a git failure (git's first line in the
+`BENCH ERROR` line) and a command that cannot be started.
+
+The command gets the caller's stdin, stdout, stderr and environment, `build`'s with `bench.env`'s
+values over the caller's; exec adds no variable. Exec exits with the command's status, 128+N if
+signal N ended it; a release that fails after the command ends prints one `BENCH ERROR` line and
+keeps that status. A terminal's Ctrl-C reaches the command, and exec releases the place once the
+command ends. `SIGTERM` or `SIGHUP` sent to exec is passed on to the command, `kill -INT` sent to
+exec alone does nothing, and a command that ignores `SIGTERM` keeps the place until it ends.
+
+Whoever takes a place through the bench, a job or `bench exec`, writes its process id to
+`<state>/holds/<place>` before anything runs under the hold, and removes it before the release. A
+`bench exec` for that place from a descendant of the holder, such as a job's hook or an outer exec's
+command, passes straight through: it runs at once in the held tree, at the holder's commit,
+reserving nothing and printing nothing. An exec from any other process reserves the place as usual,
+even one started in the held tree.
 
 A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
 job whose image is kept, at `images/<commit>/<machine>/`, does not build it again. A built job's
@@ -127,7 +162,8 @@ absolute path or one starting with `~`. With the key missing or relative, every 
 except `--help` exits 2, naming the key and the settings file. The bench makes the folder, parents
 included, when it is missing. Under it: `clone/`, the project's one clone, and its worktrees
 `builder/` and `boards/<name>/checkout/`, which the bench makes; `boards/<name>/` also holds
-`env.yaml`, written by hand, and `records/` with `DISABLED`; and `images/`.
+`env.yaml`, written by hand, and `records/` with `DISABLED`; `images/`; and `holds/`, one file per
+place held through the bench, named for the place and holding the holder's process id.
 
 `[github]` names the GitHub App `bench run` posts a verdict through: `repo` the layer's
 own repository, `app_id` the App's id, `private_key` a filesystem path to the App's PEM-encoded
@@ -260,17 +296,18 @@ provides" gives the key, its rules and the layout); with no key, every `bench` c
 state folder is the one `[state] folder` names, not this clone. The link puts `bench` on `PATH`
 without activating the venv. Only the settings file and each board's `env.yaml` are written by hand:
 the bench makes `<state>`, `<state>/clone/` (the project clone, a `--no-checkout` clone of `[github]
-repo` over ssh) when a job is queued, and the worktrees of it, `<state>/builder/` and each board's
-`checkout/`, when a job's phase first needs them, and keeps them between jobs. `<state>/builder/` is
-the builder's worktree, where every build runs, and `<state>/images/<commit>/<machine>/` holds the
-finished images, kept; none is a working tree to edit in. `<state>` in the commands is that folder.
+repo` over ssh) when a job or `bench exec` is queued, and the worktrees of it, `<state>/builder/`
+and each board's `checkout/`, when whoever holds that place first needs them, and keeps them between
+holders. `<state>/builder/` is the builder's worktree, where every build runs, and
+`<state>/images/<commit>/<machine>/` holds the finished images, kept; none is a tree to edit by
+hand. `<state>` in the commands is that folder.
 A job reads `~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself
 before anything else, so a job started by hand has the timer's environment, its values over the
 caller's; the file is `KEY=value` lines, blank lines and `#` comments.
 
 ### More than one board
 
-labgrid is the queue (ADR 0005 rev 3). `labgrid-coordinator` and `labgrid-exporter` run as systemd
+labgrid is the queue (ADR 0005 rev 4). `labgrid-coordinator` and `labgrid-exporter` run as systemd
 user units with `Restart=always`, from `deploy/labgrid-coordinator.service` and
 `deploy/labgrid-exporter.service`; edit their `ExecStart` as `bench-run.service`'s, and put each
 board's address in the exporter's config. The bench finds the coordinator at `LG_COORDINATOR`,
@@ -292,8 +329,8 @@ Everything about a board is in labgrid and in its folder:
 | The builder | the place `build`, with no hardware; `labgrid-client -p build create` |
 
 A board's folder holds `env.yaml` (labgrid's env file, naming the place), `checkout/` (the board's
-worktree of the project clone, for its tests, made by the bench) and `records/` (its runs and
-`DISABLED`).
+worktree of the project clone, for whoever holds the board, made by the bench) and `records/` (its
+runs and `DISABLED`).
 
 ```sh
 labgrid-client -p build create

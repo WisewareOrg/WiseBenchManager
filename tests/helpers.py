@@ -47,6 +47,21 @@ def head_sha(repo):
     ).stdout.strip()
 
 
+def worktrees(clone):
+    """The resolved paths of every tree `clone` has, itself included."""
+    listed = subprocess.run(
+        ["git", "-C", str(clone), "worktree", "list", "--porcelain"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return {
+        Path(line.removeprefix("worktree ")).resolve()
+        for line in listed.splitlines()
+        if line.startswith("worktree ")
+    }
+
+
 def has_commit(repo, sha):
     """Whether `repo` holds the commit `sha`."""
     return (

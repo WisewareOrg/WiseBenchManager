@@ -1,5 +1,6 @@
-"""`BenchTest.run`: one test per failure class, the happy-path order, the real suite; and the git
-helpers `resolve`, `preview` and `fetch_from`."""
+"""`BenchTest.run`: one test per failure class, the happy-path order, the real suite; the git
+helpers `resolve`, `preview` and `fetch_from`; and the tree functions `make_worktree` and
+`checkout_commit`."""
 
 import contextlib
 import functools
@@ -8,6 +9,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -20,6 +22,7 @@ from helpers import (
     marker_lines,
     repo_with_one_commit,
     stub_popen,
+    worktrees,
     write_bench_toml,
     write_lg_env,
     write_suite,
@@ -766,6 +769,115 @@ class TestGit:
         status = next(command for command, _ in seen if "status" in command)
         assert status[:3] == ["git", "--no-optional-locks", "status"], f"no locks: {status}"
         assert "--porcelain" in status, f"machine-readable: {status}"
+
+
+class TestTheTreeFunctions:
+    """`make_worktree` and `checkout_commit`: the one path a job and `bench exec` share.
+
+    `make_worktree` makes a place's tree as a detached worktree of the project's clone when it is
+    missing; `checkout_commit` refuses a tree whose tracked files changed, then checks the commit
+    out there. Both send git's output to the file they are given.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _clone(self, tmp_path):
+        origin = tmp_path / "origin"
+        origin.mkdir()
+        repo_with_one_commit(origin)
+        self.first = head_sha(origin)
+        (origin / "tracked.txt").write_text("two\n")
+        git(origin, "commit", "-q", "-am", "second")
+        self.second = head_sha(origin)
+        self.clone = tmp_path / "clone"
+        git(tmp_path, "clone", "-q", "--no-checkout", str(origin), str(self.clone))
+        self.tree = tmp_path / "builder"
+        with tempfile.TemporaryFile() as output:
+            self.output = output
+            yield
+
+    def add_tree_at_first(self):
+        """Make the tree as a detached worktree of the clone at the first commit, as git does."""
+        git(self.clone, "worktree", "add", "-q", "--detach", str(self.tree), self.first)
+
+    def is_detached(self):
+        """Whether the tree's HEAD names a commit, not a branch."""
+        branch = subprocess.run(
+            ["git", "symbolic-ref", "-q", "HEAD"], cwd=self.tree, capture_output=True
+        )
+        return branch.returncode != 0
+
+    def git_output(self):
+        """Everything written to the output file so far."""
+        self.output.seek(0)
+        return self.output.read()
+
+    def test_a_missing_tree_is_made_as_a_detached_worktree_of_the_clone(self):
+        assert not self.tree.exists(), "the tree is missing"
+
+        bench_test.make_worktree(self.clone, self.tree, self.output)
+
+        trees = worktrees(self.clone)
+        assert self.tree.resolve() in trees, f"{self.tree} is a worktree of the clone: {trees}"
+        assert self.is_detached(), "the tree is detached, on no branch"
+
+    def test_making_a_tree_sends_gits_output_to_the_file_and_none_to_the_terminal(self, capfd):
+        bench_test.make_worktree(self.clone, self.tree, self.output)
+
+        terminal = capfd.readouterr()
+        assert self.git_output(), "git's output lands in the file it is given"
+        assert terminal.out == "", f"nothing on stdout: {terminal.out!r}"
+        assert terminal.err == "", f"nothing on stderr: {terminal.err!r}"
+
+    def test_a_present_tree_is_left_as_it_is(self):
+        self.add_tree_at_first()
+        (self.tree / "left.txt").write_text("a file the tree already had\n")
+        before = worktrees(self.clone)
+
+        bench_test.make_worktree(self.clone, self.tree, self.output)
+
+        assert worktrees(self.clone) == before, f"no tree is added: {worktrees(self.clone)}"
+        assert (self.tree / "left.txt").exists(), "the tree keeps what it held"
+        assert head_sha(self.tree) == self.first, "the tree stays at its commit"
+
+    def test_the_commit_is_checked_out_in_the_tree(self):
+        self.add_tree_at_first()
+
+        bench_test.checkout_commit(self.tree, self.second, self.output)
+
+        head = head_sha(self.tree)
+        assert head == self.second, f"the tree is at {self.second}, not {head}"
+
+    def test_checking_out_sends_gits_output_to_the_file_and_none_to_the_terminal(self, capfd):
+        self.add_tree_at_first()
+
+        bench_test.checkout_commit(self.tree, self.second, self.output)
+
+        terminal = capfd.readouterr()
+        assert self.git_output(), "git's output lands in the file it is given"
+        assert terminal.out == "", f"nothing on stdout: {terminal.out!r}"
+        assert terminal.err == "", f"nothing on stderr: {terminal.err!r}"
+
+    @pytest.mark.parametrize("change", ["modified", "staged"])
+    def test_a_tree_with_a_changed_tracked_file_is_refused_and_left_at_its_commit(self, change):
+        self.add_tree_at_first()
+        (self.tree / "tracked.txt").write_text("changed\n")
+        if change == "staged":
+            git(self.tree, "add", "tracked.txt")
+
+        with pytest.raises(RuntimeError, match=r"tree is dirty: \["):
+            bench_test.checkout_commit(self.tree, self.second, self.output)
+
+        head = head_sha(self.tree)
+        assert head == self.first, f"a {change} tree is not checked out: it is at {head}"
+
+    def test_an_untracked_file_does_not_refuse_the_checkout(self):
+        self.add_tree_at_first()
+        (self.tree / "untracked.txt").write_text("a file git does not track\n")
+
+        bench_test.checkout_commit(self.tree, self.second, self.output)
+
+        head = head_sha(self.tree)
+        assert head == self.second, f"the tree is at {self.second}, not {head}"
 
 
 def _alive(pid):

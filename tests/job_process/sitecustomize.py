@@ -1,13 +1,39 @@
-"""GitHub's check runs, faked inside a job the tests start, when `WISEBENCH_FAKE_GITHUB` is set.
+"""Test seams inside the processes the bench starts: GitHub's check runs, and a fork-time SIGTERM.
+
+GitHub's check runs are faked inside a job the tests start when `WISEBENCH_FAKE_GITHUB` is set.
 
 Python imports this at the start of every process whose `PYTHONPATH` holds this directory, as the
 bench host's does. With `WISEBENCH_FAKE_GITHUB` naming a JSON file, `Check` makes no network call,
 and each fake refuses a call the real method of its name would refuse:
 `complete` sleeps the file's `pause` seconds, appends its arguments to `<file>.completed`, then
 raises `RuntimeError(<the file's fails>)` if that is set. Without the variable it does nothing.
+
+With `WISEBENCH_TERM_AS_FORKED` holding `{"argv": [...], "fired": <path>}`, the process sends itself
+`SIGTERM` the moment `subprocess` has forked and started that argv, before `Popen` returns, and
+touches `fired`: the instant a signal can fall between a child existing and its `Popen` object.
 """
 
 import os
+
+_TERM_AS_FORKED = os.environ.get("WISEBENCH_TERM_AS_FORKED")
+
+if _TERM_AS_FORKED:
+    import json
+    import signal
+    import subprocess
+    from pathlib import Path
+
+    _SEAM = json.loads(_TERM_AS_FORKED)
+    _REAL_FORK_EXEC = subprocess._fork_exec
+
+    def _fork_exec(args, *rest):
+        pid = _REAL_FORK_EXEC(args, *rest)
+        if [os.fsdecode(each) for each in args] == _SEAM["argv"]:
+            Path(_SEAM["fired"]).touch()
+            os.kill(os.getpid(), signal.SIGTERM)
+        return pid
+
+    subprocess._fork_exec = _fork_exec
 
 _RULES = os.environ.get("WISEBENCH_FAKE_GITHUB")
 

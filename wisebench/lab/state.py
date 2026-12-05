@@ -55,6 +55,32 @@ def board(root, name):
     return root / "boards" / name
 
 
+def checkout(root, name):
+    """A board's working tree, a worktree of the project clone, used by whoever holds the board.
+
+    Args:
+        root (pathlib.Path): The bench's state folder.
+        name (str): The board's name, which is also its labgrid place's name.
+
+    Returns:
+        pathlib.Path: `<root>/boards/<name>/checkout`.
+    """
+    return board(root, name) / "checkout"
+
+
+def hold_record(root, place):
+    """The record of who holds a place through the bench: the holder's process id.
+
+    Args:
+        root (pathlib.Path): The bench's state folder.
+        place (str): The place's name.
+
+    Returns:
+        pathlib.Path: `<root>/holds/<place>`.
+    """
+    return root / "holds" / place
+
+
 def boards(root):
     """The boards the owner has opened: those whose folder holds an `env.yaml`.
 
