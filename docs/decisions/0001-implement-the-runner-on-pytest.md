@@ -6,10 +6,10 @@
 
 ## Revisions
 
-- **rev 3** — 2026-12-03 — two statements corrected, the decision unchanged: the suites run in the
-  layer's own environment (ADR 0007 rev 1), and the run-level file names the WiseBenchManager
-  version the suite ran under (WisewareOrg/WiseBenchManager#124 run each job under the candidate's
-  own pinned WiseBenchManager).
+- **rev 3** — 2026-12-03 — the suites' interpreter (rev 2's consequence) and the run-level file's
+  version were reversed; the choice now lives in ADR 0007 rev 1. `Decided` stays because pytest as
+  the harness is untouched (WisewareOrg/WiseBenchManager#124 run each job under the candidate's own
+  pinned WiseBenchManager).
 - **rev 2** — 2026-11-30 — the env file handed to the target suite is the board's own
   `boards/<name>/env.yaml` (#92 run more than one bench board from one host).
 - **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 as trade studies).
