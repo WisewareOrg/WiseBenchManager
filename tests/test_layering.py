@@ -4,9 +4,9 @@
 directions are written once, here, and the tests that check the real tree and the tests that check
 scratch repositories both run these patterns, so the shipped patterns are what is tested.
 
-No maintained tool is used because the ticket fixes the mechanism as `git grep`. Ruff's
-flake8-tidy-imports (`banned-api`, one rule per layer) is the maintained alternative; moving to it
-is the owner's call, not this module's.
+No maintained tool is used because WiseBenchManager#124 Contract item 4 fixes the mechanism as
+`git grep`. Ruff's flake8-tidy-imports (`banned-api`, one rule per layer) is the maintained
+alternative; replacing this module with it needs a change to that contract item.
 
 Accepted gaps, none of which the tree contains: relative imports, parenthesised multi-line
 `from wisebench import (...)` and `importlib` imports are not matched.
