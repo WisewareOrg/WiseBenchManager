@@ -9,7 +9,9 @@ No maintained tool is used because WiseBenchManager#124 Contract item 4 fixes th
 alternative; replacing this module with it needs a change to that contract item.
 
 Accepted gaps, none of which the tree contains: relative imports, parenthesised multi-line
-`from wisebench import (...)` and `importlib` imports are not matched.
+`from wisebench import (...)`, `importlib` imports and three single-line spellings
+(`from wisebench import fixtures, tui`, `from wisebench import (tui)` and
+`import os, wisebench.tui`) are not matched.
 
 `git grep` exits 0 on hits and 1 on none; any other exit fails the test, and so does a pathspec that
 names no tracked file, so a renamed layer cannot read as clean.
