@@ -15,16 +15,14 @@ class TestTheTick:
     """The tick's exit code, over one CI board, `zero`, held by someone else; GitHub faked."""
 
     @pytest.fixture(autouse=True)
-    def _bench(
-        self, bench_clone, coordinator, tmp_path, monkeypatch, wisebenchmanager_mock, capsys
-    ):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project, capsys):
         self.monkeypatch, self.capsys = monkeypatch, capsys
         coordinator.create_place("build")
         coordinator.create_place("zero", machine=MACHINE, ci="yes")
         coordinator.hold("zero")
-        layer = LayerMock(tmp_path / "layer", wisebenchmanager_mock)
+        layer = LayerMock(tmp_path / "layer", layer_project)
         self.sha = layer.sha
-        bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, wisebenchmanager_mock)
+        bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         bench.add_builder(layer)
         bench.add_board("zero", layer)
         bench.image(layer.sha).mkdir(parents=True)

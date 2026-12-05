@@ -315,15 +315,15 @@ class LayerMockWatchCase(WatchCase):
     """A `WatchCase` whose test also starts jobs or makes a clone from a layer mock."""
 
     @pytest.fixture(autouse=True)
-    def _layer_mock(self, wisebenchmanager_mock):
-        self.world = wisebenchmanager_mock
+    def _layer_mock(self, layer_project):
+        self.project = layer_project
 
     def give_the_bench_a_clone(self):
         """Make the project clone `:run` resolves a ref in, from a layer mock."""
         scratch = self.clone.root.parent / "host"
         scratch.mkdir()
-        host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.world)
-        host.add_clone(LayerMock(scratch / "layer", self.world))
+        host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.project)
+        host.add_clone(LayerMock(scratch / "layer", self.project))
 
 
 class TestRun(WatchCase):
@@ -643,7 +643,7 @@ class TestQueue(LayerMockWatchCase):
     async def test_a_job_waiting_for_the_builder_is_listed_and_removed(self):
         scratch = self.clone.root.parent / "host"
         scratch.mkdir()
-        host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.world)
+        host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.project)
         self.addCleanup(host.kill_jobs)
         self.coordinator.create_place("build")
         self.coordinator.hold("build")
