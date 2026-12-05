@@ -117,6 +117,12 @@ One that overruns is ended as a bench fault. A job that ends while a step runs s
 first: `SIGTERM` to the step's processes, `SIGKILL` after 5 minutes. Only then does it release its
 place.
 
+In each phase's checkout, after the commit is checked out and `bench.toml` is read, the job runs
+`uv sync --locked` in the tree under `mise exec`, then `pytest --help` of the tree's own `.venv`
+under `mise exec`, which loads every plugin, with the hooks' environment minus `PYTHONPATH`; a
+nonzero exit of either is the candidate's failure, posted with the stage `checkout` failed. A `mise`
+that will not start is the bench's.
+
 A failing hook or test is the candidate's failure and, for a CI job, is posted. An error in a
 fixture or the precondition is the bench's failure: the board's `DISABLED` marker is written, the
 timer is stopped, nothing is posted. pytest's own setup/call distinction is what tells the two
@@ -211,12 +217,19 @@ worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `
 `bench.log`; its exit status is pass or fail.
 The builder phase's steps also get `BENCH_HOLDS_BUILD=1`: the job already holds `build`, so a layer's
 build script that reserves it itself takes nothing. The target suite's own builds do not get it, and
-wait in the builder's line at the job's priority like any other build. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
-layer's test helpers may import only labgrid, pytest, pytest-reportlog, tenacity, the standard
-library and whatever the layer's own `pythonpath` adds. The checkout's own `pyproject.toml`
-`addopts` never reach that run. mitmproxy is not among them, yet the `proxy` fixture and `mitmdump`
-serve the layer the same way: the fixture runs `mitmdump` from mitmproxy's own environment, and
-`mitmdump` is on `PATH` for recording (see "Running it").
+wait in the builder's line at the job's priority like any other build. The suites are ordinary
+pytest directories, run with the interpreter of the tree's own locked environment (`<tree>/.venv`,
+made by `uv sync --locked` and kept between jobs) under `mise exec`, with the hooks' environment
+minus `PYTHONPATH`, so a layer's test helpers import whatever its own lock ships. The checkout's own
+`pyproject.toml` `addopts` never reach that run. A layer pins WiseBenchManager in its dev
+dependencies, as a uv git source of this repository with `tag = "vX.Y.Z"`, which is where `proxy`, `bench_candidate` and the plugin come from, and declares
+mitmproxy in its own `mise.toml`, which puts `mitmdump` on `PATH` for the `proxy` fixture and for
+recording.
+
+The host's `bench` runs every job, by hand or from the tick. A project's pinned `bench` is its
+recipes' CLI (`bench exec`), not a second runner. A release is a git tag `vX.Y.Z`, which Renovate
+moves a project's `tag =` pin to. Within a major version the state folder's format and labgrid's
+version stay compatible; nothing checks this. An install holds the `wisebench` package only.
 
 The board comes from labgrid's own pytest plugin and env file — a target named `main`, a
 `NetworkService` resource with the address templated from the environment, an `SSHDriver` — pointed
@@ -266,7 +279,8 @@ test ends and names no fixture, and pytest's own output has neither timestamps n
 maintained tool writes these markers, so the plugin does.
 
 Each suite's `run.json` is written at session end, so a run that fails halfway still leaves
-everything up to that point: the runner's own version (`importlib.metadata.version("wisebench")`), the pytest command
+everything up to that point: the version of the WiseBenchManager the suite ran under, the layer's pin
+(`importlib.metadata.version("wisebench")`), the pytest command
 line, the start and end times, and the exit status. The plugin reads whichever of a set of
 `BENCH_*` variables the runner set are present and writes each into `run.json` under its own
 field name: `test_commit` from `BENCH_SHA`, `set` from `BENCH_SET`, `skip_build` from
@@ -281,6 +295,9 @@ the flow file `served()` and `killed()` read back at `proxy-<test>-<n>.flows` be
 teardown it attaches `served_count` and `killed_count` through `record_property`.
 
 ## Running it
+
+The host needs mise on `bench.env`'s `PATH`, besides uv and git: every job runs `uv sync --locked`
+and its suites under `mise exec`, which installs the tools the tree's `mise.toml` declares.
 
 ```sh
 git clone https://github.com/WisewareOrg/WiseBenchManager.git
