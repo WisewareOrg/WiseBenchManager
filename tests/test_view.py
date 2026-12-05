@@ -52,19 +52,18 @@ def seen(runs: list[runlog.Run], bench: bench_state.Bench = IDLE, now: datetime 
     return rules.Seen(runs, bench, "", now, "records")
 
 
-def failed_at(name: str, state: str = "failed", record: str = OLDER, **bodies: str) -> runlog.Run:
+def failed_at(name: str, state: str = "failed", record: str = OLDER) -> runlog.Run:
     """A finished run whose stage `name` ended in `state`.
 
     Args:
         name: The stage that ended.
         state: The state it ended in.
         record: The run's record name.
-        **bodies: The stages' output, by stage name.
 
     Returns:
         The run.
     """
-    return parsed(run_log(name, state, **bodies), record=record)
+    return parsed(run_log(name, state), record=record)
 
 
 def building(*lines: str) -> runlog.Run:
