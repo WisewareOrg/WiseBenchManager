@@ -475,9 +475,8 @@ def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(
     server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
     with pytest.raises(OSError) as raised:
         server.start()
-    assert (
-        str(raised.value) == "mitmdump is not on PATH: declare mitmproxy in the project's mise.toml"
-    )
+    expected = "mitmdump is not on PATH: declare mitmproxy in the project's mise.toml"
+    assert str(raised.value) == expected, f"the error reads {str(raised.value)!r}, not {expected!r}"
 
 
 def test_the_runner_and_its_plugin_import_without_mitmproxy():

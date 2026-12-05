@@ -238,7 +238,7 @@ def hold(phase):
     return contextlib.nullcontext()
 
 
-def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, real_environment=False, **options):
+def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, syncs_environment=False, **options):
     """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
     Both trees exist, so the job makes none; its clone is a path nothing lives at.
@@ -248,7 +248,7 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, real_environment=Fal
         ref (str): The ref the record shows.
         set_name (str | None): The replay set.
         sha (str | None): The commit; None takes `checkout`'s HEAD.
-        real_environment (bool): Whether the job syncs and probes the candidate's environment for
+        syncs_environment (bool): Whether the job syncs and probes the candidate's environment for
             real. By default `_environment` is a stand-in that returns the test's own interpreter,
             as the lock-less repositories the unit tests make cannot be synced.
         **options: `skip_build`, `kind` or `pr`, as the job passes them.
@@ -273,6 +273,6 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, real_environment=Fal
         sha=sha,
         **options,
     )
-    if not real_environment:
+    if not syncs_environment:
         job._environment = lambda *args, **kwargs: sys.executable
     return job
