@@ -5,7 +5,6 @@ import os
 import shutil
 import signal
 import subprocess
-import sys
 import time
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -147,6 +146,14 @@ def _run_step(*args, **kwargs):
                 with contextlib.suppress(ProcessLookupError):
                     os.killpg(process.pid, signal.SIGKILL)
             raise
+
+
+def _candidate_env(env):
+    """Return `env` without `PYTHONPATH`, as the candidate's environment commands get it.
+
+    A path on it would precede the locked environment's own packages.
+    """
+    return {name: value for name, value in env.items() if name != "PYTHONPATH"}
 
 
 def _group_alive(process):
@@ -453,13 +460,13 @@ class BenchTest:
         partial = self.image_dir.with_name(f"{self.image_dir.name}.partial")
         shutil.rmtree(partial, ignore_errors=True)
         partial.mkdir(parents=True)
-        _, config, env = self._prepare(log, self.builder, partial, holds_build=True)
+        _, config, env, python = self._prepare(log, self.builder, partial, holds_build=True)
         with self._stage(log, "build"):
             self._run_hook(config.hooks["build"], env, self.builder, "build", log)
         with self._stage(log, "bundle"):
             self._run_hook(config.hooks["bundle"], env, self.builder, "bundle", log)
         with self._stage(log, "host_suite"):
-            self._run_suite("host_suite", run_dir, config.host_suite, env, [], log)
+            self._run_suite("host_suite", run_dir, config.host_suite, env, [], log, python)
         partial.rename(self.image_dir)
         return True
 
@@ -473,19 +480,24 @@ class BenchTest:
             pytest_args (list[str]): Arguments for the target suite.
             built (bool): The builder phase ran; otherwise its stages are marked skipped.
         """
-        commit, config, env = self._prepare(log, self.checkout, self.image_dir, holds_build=False)
+        commit, config, env, python = self._prepare(
+            log, self.checkout, self.image_dir, holds_build=False
+        )
         if not built:
             for stage in ("build", "bundle", "host_suite"):
                 self._mark(log, f"stage {stage} skipped")
         candidate_args = [] if self.skip_build else [BENCH_CANDIDATE_OPTION, commit]
         target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
         with self._stage(log, "target_suite"):
-            self._run_suite("target_suite", run_dir, config.target_suite, env, target_args, log)
+            self._run_suite(
+                "target_suite", run_dir, config.target_suite, env, target_args, log, python
+            )
 
     def _prepare(self, log, tree, image_dir, holds_build):
         """Make `tree` if missing, check out the commit in it, load the layer's configuration there.
 
-        Then run the layer's `precondition` hook.
+        Then make the tree's own environment (`_environment`), and run the layer's `precondition`
+        hook.
 
         Args:
             log (BinaryIO): The run's bench.log.
@@ -494,14 +506,10 @@ class BenchTest:
             holds_build (bool): The steps run holding the builder: `BENCH_HOLDS_BUILD=1`.
 
         Returns:
-            tuple[str, Config, dict[str, str]]: The commit, the configuration and the environment
-            of every hook and suite run in `tree`.
+            tuple[str, Config, dict[str, str], str]: The commit, the configuration, the
+            environment of every hook and suite run in `tree`, and the interpreter of the tree's
+            own environment.
         """
-        with self._stage(log, "checkout") as info:
-            make_worktree(self.clone, tree, log)
-            checkout_commit(tree, self.sha, log)
-            config = Config.load(tree / "bench.toml")
-            info["sha"] = self.sha
         env = {
             **os.environ,
             BENCH_SHA: self.sha,
@@ -515,9 +523,75 @@ class BenchTest:
             env[BENCH_SKIP_BUILD] = "true"
         if holds_build:
             env[BENCH_HOLDS_BUILD] = "1"
+        with self._stage(log, "checkout") as info:
+            make_worktree(self.clone, tree, log)
+            checkout_commit(tree, self.sha, log)
+            config = Config.load(tree / "bench.toml")
+            python = self._environment(log, tree, env)
+            info["sha"] = self.sha
         with self._stage(log, "precondition"):
             self._run_hook(config.hooks["precondition"], env, tree, "precondition", log)
-        return self.sha, config, env
+        return self.sha, config, env, python
+
+    def _environment(self, log, tree, env):
+        """Sync the tree's locked environment, and check that its pytest starts.
+
+        Both run under `mise exec`, in `tree`, with `env` minus `PYTHONPATH`.
+
+        Args:
+            log (BinaryIO): The run's bench.log.
+            tree (pathlib.Path): The builder or the board's checkout.
+            env (dict[str, str]): The environment of the hooks run in `tree`.
+
+        Returns:
+            str: The interpreter of the tree's own environment, `<tree>/.venv/bin/python`.
+
+        Raises:
+            CandidateFailure: The sync or the probe exited nonzero.
+        """
+        env = _candidate_env(env)
+        python = str(tree / ".venv" / "bin" / "python")
+        self._sync(log, tree, env)
+        self._probe(log, tree, env, python)
+        return python
+
+    def _sync(self, log, tree, env):
+        """Run `uv sync --locked` in `tree`, its output appended to `log`.
+
+        Raises:
+            CandidateFailure: It exited nonzero.
+        """
+        command = ["mise", "exec", "--", "uv", "sync", "--locked"]
+        code = _run_step(command, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT)
+        if code:
+            raise CandidateFailure(f"the candidate's environment did not sync: exited {code}")
+
+    def _probe(self, log, tree, env, python):
+        """Run `pytest --help` of the tree's environment, which loads every plugin.
+
+        Its stdout is discarded and its stderr appended to `log`.
+
+        Raises:
+            CandidateFailure: It exited nonzero.
+        """
+        command = [
+            "mise",
+            "exec",
+            "--",
+            python,
+            "-m",
+            "pytest",
+            "--rootdir",
+            str(tree),
+            "-o",
+            "addopts=",
+            "--help",
+        ]
+        code = _run_step(command, cwd=tree, env=env, stdout=subprocess.DEVNULL, stderr=log)
+        if code:
+            raise CandidateFailure(
+                f"pytest did not start in the candidate's environment: exited {code}"
+            )
 
     def _post(self, log, post, failure, run_dir):
         """Call `post(failure, run_dir)` inside the `posted` stage; nothing when `post` is None."""
@@ -595,7 +669,7 @@ class BenchTest:
         if code:
             raise failure_cls(f"{name} exited {code}")
 
-    def _run_suite(self, stage, run_dir, suite, env, extra_args, log):
+    def _run_suite(self, stage, run_dir, suite, env, extra_args, log, python):
         """Run pytest on one suite directory of `BENCH_TREE`, its output appended to `log`.
 
         The suite's records go in `<run folder>/<stage>/` (`BENCH_RECORD_DIR`).
@@ -609,6 +683,8 @@ class BenchTest:
             env (dict[str, str]): The subprocess environment.
             extra_args (list[str]): Extra pytest arguments, after the fixed ones.
             log (BinaryIO): The run's bench.log.
+            python (str): The interpreter of the tree's own environment, which runs pytest under
+                `mise exec`.
 
         Raises:
             CandidateFailure: pytest exited 1 -- a test's own call failed.
@@ -619,7 +695,10 @@ class BenchTest:
         """
         tree = Path(env.get(BENCH_TREE, self.checkout))
         command = [
-            sys.executable,
+            "mise",
+            "exec",
+            "--",
+            python,
             "-m",
             "pytest",
             suite,
@@ -631,7 +710,7 @@ class BenchTest:
             *extra_args,
         ]
         suite_env = {
-            **env,
+            **_candidate_env(env),
             "PYTHONUNBUFFERED": "1",
             BENCH_RECORD_DIR: str((run_dir / stage).resolve()),
         }

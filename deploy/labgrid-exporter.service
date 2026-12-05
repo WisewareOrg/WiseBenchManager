@@ -4,7 +4,7 @@ After=labgrid-coordinator.service
 Wants=labgrid-coordinator.service
 
 [Service]
-ExecStart=/path/to/the/venv/bin/labgrid-exporter /path/to/exporter.yaml
+ExecStart=%h/.local/bin/labgrid-exporter %E/wisebench/exporter.yaml
 Restart=always
 
 [Install]

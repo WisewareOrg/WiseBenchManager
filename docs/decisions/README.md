@@ -45,6 +45,7 @@ on whose it was.
 | [0004](0004-the-layer-installs-the-candidate.md) | 1 | 2026-10-13 | Install the candidate from the layer's own fixture; the runner owns no device procedure |
 | [0005](0005-labgrid-is-the-only-queue.md) | 4 | 2026-12-04 | labgrid is the only queue; a job is a process waiting in its lines |
 | [0006](0006-build-the-watch-view-on-textuals-own-widgets.md) | 1 | 2026-11-25 | Build the watch view on Textual's own widgets, keys and reactive model; the code here holds the bench's rules, words, layout and colours |
+| [0007](0007-run-the-suites-in-the-layers-own-locked-environment.md) | 1 | 2026-12-03 | Run the suites in the layer's own locked environment, under the WiseBenchManager the layer pins |
 
 ## Revisions
 

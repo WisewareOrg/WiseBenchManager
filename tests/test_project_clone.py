@@ -3,13 +3,13 @@
 `bench test` on a host that holds only its configuration: the project clone `<state>/clone` is made
 when a job is queued, and the builder's and the board's trees are worktrees of it, made when the
 job's phase begins and kept for the next job. The ssh URL of the project is read from git's own
-`url.insteadOf`, so the clone comes from the toy layer's local origin.
+`url.insteadOf`, so the clone comes from the layer mock's local origin.
 """
 
 import contextlib
 
 import pytest
-from bench_host import GITHUB_REPO, MACHINE, BenchHost, ToyLayer
+from bench_host import GITHUB_REPO, MACHINE, BenchHost, LayerMock
 from helpers import add_settings, run_unit_settings, settings_file
 
 BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
@@ -22,12 +22,12 @@ JOBS = [
 
 class TestAHostThatHoldsOnlyItsConfiguration:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
         self.coordinator, self.tmp, self.monkeypatch = coordinator, tmp_path, monkeypatch
         coordinator.create_place("build")
         coordinator.create_place("prod", machine=MACHINE)
-        self.layer = ToyLayer(tmp_path / "layer")
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.layer = LayerMock(tmp_path / "layer", layer_project)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         self.bench.open_board("prod")
         self.bench.serve_origin_as_github(self.layer)
         self.github_table = f'[github]\nrepo = "{GITHUB_REPO}"\n'
@@ -52,7 +52,7 @@ class TestAHostThatHoldsOnlyItsConfiguration:
         assert self.bench.jobs_after_waiting() == [], "the job ends"
 
     def steps_since(self, count):
-        """The toy layer's logged steps after the first `count`."""
+        """The layer mock's logged steps after the first `count`."""
         return self.layer.steps()[count:]
 
     def test_the_clone_is_made_when_the_job_is_queued_and_holds_no_tree_before_a_phase_begins(self):

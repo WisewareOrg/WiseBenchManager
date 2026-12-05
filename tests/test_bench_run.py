@@ -1,4 +1,4 @@
-"""One job, started by `bench test --board`, against a real labgrid coordinator and a toy layer.
+"""One job, started by `bench test --board`, against a real labgrid coordinator and a layer mock.
 
 A job waits in labgrid's line for the builder unless its image is kept, builds in `builder/`,
 then waits for its board and tests in the board's checkout. These tests read labgrid's own
@@ -12,9 +12,10 @@ import signal
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 
 import pytest
-from bench_host import MACHINE, BenchHost, GitHub, ToyLayer, eventually, until
+from bench_host import MACHINE, BenchHost, GitHub, LayerMock, eventually, until
 from helpers import add_settings, git, head_sha, run_unit_settings, settings_file
 
 from wisebench.lab import bench_run, bench_test
@@ -42,14 +43,14 @@ REACHED = [(outcome, last_step) for outcome, last_step, _ in ENDINGS]
 
 class TestAJob:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
         self.coordinator = coordinator
         coordinator.create_place("build")
         coordinator.create_place("prod", machine=MACHINE)
         self.tmp, self.bench_env, self.monkeypatch = tmp_path, bench_clone.bench_env, monkeypatch
-        self.layer = ToyLayer(tmp_path / "layer")
+        self.layer = LayerMock(tmp_path / "layer", layer_project)
         self.sha = self.layer.sha
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         self.bench.add_builder(self.layer)
         self.bench.add_board("prod", self.layer)
         self.builder = str(bench_clone.root / "builder")
@@ -113,7 +114,7 @@ class TestAJob:
         return text
 
     def steps(self, name):
-        """The toy layer's logged steps called `name`."""
+        """The layer mock's logged steps called `name`."""
         return [each for each in self.layer.steps() if each.step == name]
 
     def test_bench_test_returns_while_its_job_waits_for_the_builder_at_hand_priority(self):
@@ -172,6 +173,20 @@ class TestAJob:
         assert [each.step for each in self.layer.steps()] == BOARD_STEPS, (
             f"only the board's steps run ({needs_no_build}): {self.layer.steps()}"
         )
+
+    def test_a_jobs_suites_run_from_the_trees_own_environment(self):
+        self.start()
+        self.bench.jobs_after_waiting()
+
+        for suite, tree in (("host_suite", self.builder), ("target_suite", self.checkout)):
+            (step,) = self.steps(suite)
+            assert Path(step.module).is_relative_to(Path(tree) / ".venv"), (
+                f"{suite} imported wisebench from {step.module}, not from {tree}/.venv"
+            )
+            applied = step.env.get("LAYER_MOCK_MISE")
+            assert applied == "applied", (
+                f"{suite} saw LAYER_MOCK_MISE={applied!r}, not the mise.toml's"
+            )
 
     def test_each_step_runs_in_its_own_tree_in_order(self):
         self.start()
