@@ -14,6 +14,7 @@ from tenacity import Retrying, stop_after_delay, wait_fixed
 
 _LISTEN_TIMEOUT = 10
 _LISTEN_INTERVAL = 0.1
+# Written by `plugin.pytest_configure`; defined here because `plugin` imports `proxy`.
 _RUN_DIR = pytest.StashKey[Path | None]()
 _PROXY_COUNT = pytest.StashKey[int]()
 
@@ -27,7 +28,16 @@ class Proxy:
     with mitmproxy's own `FlowReader`, runs with the interpreter beside it. `served` and
     `killed` report what mitmdump did from that read-back, and work both while mitmdump is running
     and after `stop`.
+
+    Attributes:
+        har: Path to the HAR file `mitmdump --server-replay` reads.
+        log_path: Path mitmdump's combined stdout and stderr is written to.
+        flows_path: Path mitmdump saves every flow it handles to.
     """
+
+    har: str | os.PathLike[str]
+    log_path: str | os.PathLike[str]
+    flows_path: str | os.PathLike[str]
 
     def __init__(
         self, har: str | os.PathLike[str], log_path: str | os.PathLike[str], flows_path: str | os.PathLike[str]

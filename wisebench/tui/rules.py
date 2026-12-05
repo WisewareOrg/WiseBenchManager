@@ -6,7 +6,7 @@ Plain values in and out; `view` words them.
 import re
 from collections import Counter
 from datetime import datetime
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from wisebench.lab.bench_state import DASH, Bench
 from wisebench.tui.runlog import Run, Section, Stage
@@ -65,7 +65,7 @@ class Waiting(NamedTuple):
     stage: str = ""
 
 
-def queue(seen: Seen, entries: list[dict[str, Any]]) -> list[Waiting]:
+def queue(seen: Seen, entries: list[dict[str, str]]) -> list[Waiting]:
     """The queue: the running run, then the jobs waiting in labgrid's line.
 
     Args:

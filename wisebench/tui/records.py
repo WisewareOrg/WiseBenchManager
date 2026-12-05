@@ -61,7 +61,13 @@ def _reports(path: Path) -> list[Any]:
 
 
 class Records:
-    """The runs under a records directory, re-parsed only when a file's (mtime, size) changed."""
+    """The runs under a records directory, re-parsed only when a file's (mtime, size) changed.
+
+    Attributes:
+        directory: The records directory.
+    """
+
+    directory: Path
 
     def __init__(self, directory: str | Path) -> None:
         """An empty cache over `directory`.

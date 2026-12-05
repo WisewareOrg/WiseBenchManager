@@ -17,6 +17,7 @@ class BenchIO:
     """One board's records, its waiting jobs and its state.
 
     Attributes:
+        root: The bench's state folder.
         board: The board's name.
         directory: The board's records directory.
         checkout: The board's checkout, where its jobs test.
@@ -24,6 +25,7 @@ class BenchIO:
         unit: The `[run] unit` of the settings file.
     """
 
+    root: Path
     board: str
     directory: Path
     checkout: Path
@@ -66,7 +68,7 @@ class BenchIO:
         now = datetime.now(UTC) if bench.live else None
         return Seen(runs, bench, stopped, now, self.directory.name)
 
-    def jobs(self) -> list[dict[str, Any]]:
+    def jobs(self) -> list[dict[str, str]]:
         """The jobs of the board that wait, in the builder's line or in its own.
 
         Returns:
@@ -80,7 +82,7 @@ class BenchIO:
             kind, sha = bench_run.parse_name(each.user)
             if bench_run.job_name(kind, self.board, sha) == each.user:
                 builder.append(each)
-        rows: list[dict[str, Any]] = []
+        rows: list[dict[str, str]] = []
         for each in [*own, *builder]:
             kind, sha = bench_run.parse_name(each.user)
             added = datetime.fromtimestamp(each.created, UTC).isoformat()

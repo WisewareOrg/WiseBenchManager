@@ -320,7 +320,39 @@ def checkout_commit(tree: Path, sha: str, output: BinaryIO) -> None:
 
 
 class BenchTest:
-    """One run of a ref: the trees, ref, replay set name and skip-build flag."""
+    """One run of a ref: the trees, ref, replay set name and skip-build flag.
+
+    Attributes:
+        checkout: The tree to test in: the board's worktree of the clone.
+        result_dir: The records directory the run's folder goes in.
+        ref: The name the record shows for the commit.
+        set_name: The replay set name; blank when none.
+        skip_build: Skip `build`, `bundle` and the host suite.
+        kind: `"test"` or `"run"`, for the run-started line only.
+        pr: The PR a CI job names.
+        sha: The commit to build and test.
+        builder: The tree the builder phase runs in.
+        clone: The project's clone.
+        image_dir: Where the finished image is kept.
+        machine: The board's `machine=` tag.
+        priority: The job's labgrid priority.
+        name: The job's labgrid name.
+    """
+
+    checkout: Path
+    result_dir: Path
+    ref: str
+    set_name: str
+    skip_build: bool
+    kind: str
+    pr: int | None
+    sha: str
+    builder: Path
+    clone: Path
+    image_dir: Path
+    machine: str
+    priority: float
+    name: str
 
     def __init__(
         self,

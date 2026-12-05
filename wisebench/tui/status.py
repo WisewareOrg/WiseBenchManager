@@ -119,7 +119,7 @@ class Watch(App):
     tab = var("run", init=False)
     record: var[str | None] = var(None, init=False)
     seen = var(rules.NOTHING, init=False)
-    entries: var[list[dict[str, Any]]] = var(list, init=False)
+    entries: var[list[dict[str, str]]] = var(list, init=False)
     typed: var[tuple[str | None, str] | None] = var(None, init=False)
     previewed: var[tuple[str, dict[str, Any] | Exception] | None] = var(None, init=False)
 
@@ -234,7 +234,8 @@ class Watch(App):
         boards = state.boards(self.root)
         if not boards:
             return
-        board = boards[(boards.index(self.io.board) + by) % len(boards)] if self.io.board in boards else boards[0]
+        at = boards.index(self.io.board) + by if self.io.board in boards else 0
+        board = boards[at % len(boards)]
         self.io = BenchIO(self.root, board)
         self.query_one("#board", Static).update(f" {self.io.board} ")
         self.record, self.entries, self.seen = None, [], rules.NOTHING
@@ -409,7 +410,7 @@ class Watch(App):
         elif text == "y":
             self.write(self.io.enable)
 
-    def command(self, text: str, target: dict[str, Any] | None) -> None:
+    def command(self, text: str, target: dict[str, str] | None) -> None:
         """Do what a command typed says.
 
         Args:

@@ -104,8 +104,7 @@ def _change_timer(verb: str, run_unit: str | None) -> str | None:
 
     Args:
         verb: "stop" or "start".
-        run_unit: The systemd unit base name. None, from a settings file with no `[run] unit`, names `None.timer`,
-            which systemctl refuses, so the failure text is returned.
+        run_unit: The systemd unit base name; None returns the failure text.
 
     Returns:
         None on exit 0, else `systemctl failed: <detail>` -- stderr, else the exit
@@ -124,8 +123,7 @@ def stop_timer(run_unit: str | None) -> str | None:
     """Stop the run timer; a run in progress is the `.service` and is left alone.
 
     Args:
-        run_unit: The systemd unit base name. None, from a settings file with no `[run] unit`, names `None.timer`,
-            which systemctl refuses, so the failure text is returned.
+        run_unit: The systemd unit base name; None returns the failure text.
 
     Returns:
         None on success, else a message-ready failure text.
@@ -138,8 +136,7 @@ def enable(directory: Path, run_unit: str | None) -> str | None:
 
     Args:
         directory: The records directory `DISABLED` sits in.
-        run_unit: The systemd unit base name. None, from a settings file with no `[run] unit`, names `None.timer`,
-            which systemctl refuses, so the failure text is returned.
+        run_unit: The systemd unit base name; None returns the failure text.
 
     Returns:
         None on success, else a message-ready failure text; the timer is not

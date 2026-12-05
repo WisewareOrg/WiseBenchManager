@@ -110,7 +110,7 @@ def sha7(run: Run) -> str:
     return rules.sha(run)[:7] or DASH
 
 
-def result(run: Run, running: bool):
+def result(run: Run, running: bool) -> tuple[str, str]:
     """A run's result as a word and its meaning.
 
     Args:
@@ -118,12 +118,12 @@ def result(run: Run, running: bool):
         running: The bench is running it.
 
     Returns:
-        tuple[str, str]: The word and its meaning: "running", "passed", "failed" or "dim".
+        The word and its meaning: "running", "passed", "failed" or "dim".
     """
     return ("running", "running") if running else _RESULTS[run.result]
 
 
-def tone(state: str, running: bool):
+def tone(state: str, running: bool) -> tuple[str, str]:
     """The glyph and meaning of a stage or section state.
 
     Args:
@@ -131,7 +131,7 @@ def tone(state: str, running: bool):
         running: The run is live, so an open stage or section is running.
 
     Returns:
-        tuple[str, str]: The glyph and the meaning: "passed", "failed", "running" or "dim".
+        The glyph and the meaning: "passed", "failed", "running" or "dim".
     """
     if state == "passed":
         return "✓", "passed"

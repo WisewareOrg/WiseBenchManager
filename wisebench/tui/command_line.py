@@ -16,7 +16,7 @@ class CommandLine(Horizontal):
         asked: It was opened with a question, so what is typed answers that.
     """
 
-    target: dict[str, Any] | None
+    target: dict[str, str] | None
     asked: bool
 
     def __init__(self, **kwargs: Any) -> None:
@@ -38,7 +38,7 @@ class CommandLine(Horizontal):
         yield Input(id="command", compact=True, select_on_focus=False)
         yield Static("Enter queue it  Esc cancel", id="runhint")
 
-    def open(self, text: str, target: dict[str, Any] | None = None, question: str = "") -> None:
+    def open(self, text: str, target: dict[str, str] | None = None, question: str = "") -> None:
         """Show the line holding `text`, and give it the focus.
 
         Args:

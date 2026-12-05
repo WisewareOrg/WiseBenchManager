@@ -226,7 +226,7 @@ class StagePane(Vertical):
         log, tests = self.query_one(Log), self.query_one(Tests)
         log.display, tests.display = stage is not None and not suite, suite
         self.query_one("#hint", Static).display = suite
-        showing = run.record, stage.name if stage else None
+        showing = (run.record, stage.name if stage else None)
         if self.showing != showing:
             self.showing, self.match = showing, -1
             log.clear()
@@ -250,20 +250,31 @@ class StagePane(Vertical):
         if pattern is not None:
             self.pattern, self.match = pattern, -1
         output = self.output
-        places: Sequence[tuple[tuple[TreeNode[Section | str], int] | int, str]]
-        places = output.places() if isinstance(output, Tests) else list(enumerate(output.lines))
-        for at in (k % len(places) for k in range(self.match + 1, self.match + 1 + len(places))):
-            place, text = places[at]
-            if self.pattern and self.pattern in text:
+        if isinstance(output, Tests):
+            places = output.places()
+            at = self._next_match([text for _, text in places])
+            if at is not None:
+                output.go_to(places[at][0])
+        else:
+            at = self._next_match(output.lines)
+            if at is not None:
+                output.scroll_to(y=at, animate=False)
+        return "" if at is not None else self.pattern
+
+    def _next_match(self, texts: Sequence[str]) -> int | None:
+        """The index of the next line holding the search, after the last match, going round.
+
+        Args:
+            texts: The lines searched.
+
+        Returns:
+            The index, recorded as the last match; None when no line holds the search.
+        """
+        for at in (k % len(texts) for k in range(self.match + 1, self.match + 1 + len(texts))):
+            if self.pattern and self.pattern in texts[at]:
                 self.match = at
-                if isinstance(output, Tests):
-                    assert not isinstance(place, int), "a suite's places are a node and a row"
-                    output.go_to(place)
-                else:
-                    assert isinstance(place, int), "a log's places are its line numbers"
-                    output.scroll_to(y=place, animate=False)
-                return ""
-        return self.pattern
+                return at
+        return None
 
 
 class RunView(Vertical):

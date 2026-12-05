@@ -25,7 +25,7 @@ class QueueView(Vertical):
     """
 
     seen = var(rules.NOTHING, init=False)
-    entries: var[list[dict[str, Any]]] = var(list, init=False)
+    entries: var[list[dict[str, str]]] = var(list, init=False)
     previewed: var[tuple[str, dict[str, Any] | Exception] | None] = var(None, init=False)
 
     def compose(self) -> Iterator[Widget]:

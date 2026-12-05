@@ -217,7 +217,25 @@ class _Row:
 
 
 class _StageBuilder:
-    """Collects one stage's markers and lines while a log is read, then builds its `Stage`."""
+    """Collects one stage's markers and lines while a log is read, then builds its `Stage`.
+
+    Attributes:
+        name: The stage name.
+        state: The stage's state so far; "not-started" until its marker.
+        started: The `started` marker's time.
+        ended: The result marker's time.
+        sha: The commit a passed `checkout` resolved.
+        lines: Output lines that belong to no row.
+        rows: The setup and test rows, in marker order.
+    """
+
+    name: str
+    state: str
+    started: datetime | None
+    ended: datetime | None
+    sha: str | None
+    lines: list[str]
+    rows: list[_Row]
 
     def __init__(self, name: str) -> None:
         """An empty builder for the stage `name`.

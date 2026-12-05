@@ -549,7 +549,37 @@ def _nothing(signum: int, frame: FrameType | None) -> None:
 
 
 class Job:
-    """One job: the builder's line unless its image is kept, then its board's."""
+    """One job: the builder's line unless its image is kept, then its board's.
+
+    Attributes:
+        root: The bench's state folder.
+        board: The board's name.
+        machine: The board's `machine=` tag.
+        sha: The commit to build and test.
+        ref: The name the record shows for the commit.
+        kind: `"test"` for a job started by hand, `"run"` for a CI job.
+        pr: The PR a CI job's merge-queue entry names.
+        set_name: The replay set name.
+        skip_build: Test the board as it is, with no build.
+        check_id: The check run a CI job completes.
+        pytest_args: Arguments for the target suite.
+        name: The job's labgrid name.
+        folder: The board's folder under the state folder.
+    """
+
+    root: Path
+    board: str
+    machine: str
+    sha: str
+    ref: str
+    kind: str
+    pr: int | None
+    set_name: str | None
+    skip_build: bool
+    check_id: int | None
+    pytest_args: list[str]
+    name: str
+    folder: Path
 
     def __init__(
         self,

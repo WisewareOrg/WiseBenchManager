@@ -33,7 +33,8 @@ checks. To run them locally, after `mise install` and `uv sync --frozen`, run th
 `check-python` job in `.github/workflows/ci.yml` (again after any mitmproxy bump, or ty silently reports
 `wisebench/fixtures/flows.py`'s imports as unresolved), then `uv run --locked check-python`. The step exists
 because ty cannot see a mise-installed interpreter's site-packages without a path hint, and `check-python`
-takes none.
+takes none. Once the step has run, mitmproxy is importable in that `.venv`, which CI's `check` job never
+has; only the runner-imports-without-mitmproxy test in `tests/test_proxy.py` stops a runner import of it.
 
 **Well-supported tools before code of ours.** Every piece names what covers it, in the decisions
 index. A bespoke piece is written only with a sentence saying why no maintained tool fits, and that
