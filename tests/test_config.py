@@ -1,7 +1,4 @@
-"""`Config.load` reads the layer's `bench.toml`; `host_settings` the host's own file.
-
-`state_folder` reads its state key.
-"""
+"""`Config.load`, `host_settings` and `state_folder`: the layer's `bench.toml` and the host's settings."""
 
 from pathlib import Path
 from types import SimpleNamespace

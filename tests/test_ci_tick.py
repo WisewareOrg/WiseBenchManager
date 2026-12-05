@@ -103,7 +103,7 @@ class TestTheCiTick:
         """
         return (board, f"ci-{board}-{sha[:7]}", -2)
 
-    def tick_twice(self):
+    def tick_twice(self) -> None:
         """Tick, wait for its two jobs to reserve, as the timer's minute would, then tick again."""
         cli.main(["run"])
         self.waiting(2)

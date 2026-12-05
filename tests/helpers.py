@@ -4,13 +4,14 @@ A throwaway git repo, a bench.toml, suites and the run's bench.log markers.
 """
 
 import contextlib
+import enum
 import os
 import re
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import pytest
 
@@ -240,7 +241,17 @@ def marker_lines(tmp_path: Path) -> list[str]:
     return [re.sub(r"^bench: \S+ ", "", line) for line in log_text.splitlines() if line.startswith("bench: ")]
 
 
-TIMES_OUT = object()
+class Sentinel(enum.Enum):
+    """The one outcome that is no `(stdout, stderr, returncode)` tuple.
+
+    Attributes:
+        TIMES_OUT: The command's `communicate` times out once.
+    """
+
+    TIMES_OUT = enum.auto()
+
+
+TIMES_OUT = Sentinel.TIMES_OUT
 
 
 class FakePopen:
@@ -248,13 +259,33 @@ class FakePopen:
 
     `communicate(timeout=...)` returns the scripted `(stdout, stderr)`, or, for `TIMES_OUT`,
     raises `TimeoutExpired` once and then returns empty output, as a reaped child does.
+
+    Attributes:
+        args: The argv the process was started with.
+        command: The same argv.
+        outcome: The scripted result.
+        timeouts: Each `communicate` call's `timeout` is appended, if a list was given.
+        pid: A pid no process has.
+        returncode: The return code once the output was read; None before.
+        expired: Whether the scripted timeout has been raised.
     """
+
+    args: list[str]
+    command: list[str]
+    outcome: tuple[str, str, int] | Literal[Sentinel.TIMES_OUT]
+    timeouts: list[float | None] | None
+    pid: int
+    returncode: int | None
+    expired: bool
 
     _pids = iter(range(4_300_000, 5_000_000))
 
     def __init__(
-        self, command: list[str], outcome: tuple[str, str, int] | object, timeouts: list[float | None] | None = None
-    ):
+        self,
+        command: list[str],
+        outcome: tuple[str, str, int] | Literal[Sentinel.TIMES_OUT],
+        timeouts: list[float | None] | None = None,
+    ) -> None:
         """Script `outcome`, a `(stdout, stderr, returncode)` tuple or `TIMES_OUT`.
 
         Args:
@@ -290,7 +321,6 @@ class FakePopen:
                 raise subprocess.TimeoutExpired(self.command, timeout)
             self.returncode = -9
             return "", ""
-        assert isinstance(self.outcome, tuple), "an outcome other than TIMES_OUT is a tuple"
         stdout, stderr, self.returncode = self.outcome
         return stdout, stderr
 
@@ -334,7 +364,7 @@ class FakePopen:
 
 def stub_popen(
     monkeypatch: pytest.MonkeyPatch,
-    answer: Callable[[list[str]], tuple[str, str, int] | object],
+    answer: Callable[[list[str]], tuple[str, str, int] | Literal[Sentinel.TIMES_OUT]],
     calls: list[list[str]] | None = None,
     kwargs_seen: list[dict[str, Any]] | None = None,
     timeouts: list[float | None] | None = None,

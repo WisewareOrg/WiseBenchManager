@@ -57,7 +57,13 @@ DIRECTIONS = (
 
 
 class Repo:
-    """A working tree, read through git so ignored and untracked files are out of scope."""
+    """A working tree, read through git so ignored and untracked files are out of scope.
+
+    Attributes:
+        root: The working tree to ask.
+    """
+
+    root: Path
 
     def __init__(self, root: Path) -> None:
         """Remember the repository root.

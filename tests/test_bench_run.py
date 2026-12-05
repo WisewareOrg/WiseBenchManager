@@ -135,7 +135,7 @@ class TestAJob:
         """
         return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "run", check_id=7)
 
-    def github_answers_after_a_pause(self, fails: str):
+    def github_answers_after_a_pause(self, fails: str) -> None:
         """Fake GitHub in the jobs: each `complete` waits 2 s, then raises `fails`.
 
         The wait is long enough for a waiter to take a board released early.
@@ -154,7 +154,7 @@ class TestAJob:
         """
         return self.bench.disabled("prod").read_text().splitlines()[1]
 
-    def keep_image(self):
+    def keep_image(self) -> None:
         """Make the kept image folder of the layer's commit for the board's machine."""
         self.bench.image(self.sha).mkdir(parents=True)
 

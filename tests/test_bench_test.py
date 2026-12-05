@@ -16,11 +16,12 @@ import sysconfig
 import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, BinaryIO, NoReturn
+from typing import Any, BinaryIO, Literal, NoReturn
 
 import pytest
 from helpers import (
     TIMES_OUT,
+    Sentinel,
     a_job,
     git,
     head_sha,
@@ -135,7 +136,7 @@ def lg_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> str:
     `bench.toml` or a suite again.
 
     Args:
-        monkeypatch: Patches the environment and attributes for this test only.
+        monkeypatch: Restores the working directory and `subprocess.run`.
         tmp_path: The test's own temporary directory.
 
     Returns:
@@ -1154,7 +1155,7 @@ class TestGit:
             The `(pgid, signal)` of each `os.killpg` call.
         """
 
-        def answer(command: list[str]) -> tuple[str, str, int] | object:
+        def answer(command: list[str]) -> tuple[str, str, int] | Literal[Sentinel.TIMES_OUT]:
             """Script the outcome of a command: `TIMES_OUT` for the hung one, success for `git fetch`.
 
             Args:

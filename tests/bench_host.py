@@ -50,7 +50,8 @@ def _package_dir() -> Path:
         The `wisebench` package's directory.
     """
     spec = wisebench.__spec__
-    assert spec is not None and spec.origin is not None, "wisebench is imported from a file"
+    assert spec is not None, "wisebench is an imported module"
+    assert spec.origin is not None, "wisebench is imported from a file"
     return Path(spec.origin).parent
 
 
@@ -269,7 +270,7 @@ class Coordinator:
             The reservations, in the order `labgrid-client reservations` lists them.
         """
         found: list[dict[str, Any]] = []
-        fields: dict[str, Any] = {}
+        fields: dict[str, Any] | None = None
         section: str | None = None
         for line in self.client("reservations").splitlines():
             if line.startswith("Reservation '"):
@@ -282,8 +283,10 @@ class Coordinator:
             if line.startswith("  ") and not line.startswith("    "):
                 section = key
             if key == "main" and section == "filters":
+                assert fields is not None, "a reservation field follows its header"
                 fields["filters"] = dict(pair.split("=", 1) for pair in value.split())
             elif key in ("owner", "token", "state", "prio", "created"):
+                assert fields is not None, "a reservation field follows its header"
                 fields[key] = value
         return [
             Reservation(

@@ -61,7 +61,14 @@ if _RULES:
     _REAL_INIT = inspect.signature(check.Check.__init__)
     _REAL_COMPLETE = inspect.signature(check.Check.complete)
 
-    def _init(self: Any, repo: str, app_id: int, private_key: str | os.PathLike[str], check: str, machine: str) -> None:
+    def _init(
+        self: Any,
+        repo: str | None,
+        app_id: int | None,
+        private_key: str | os.PathLike[str] | None,
+        check: str | None,
+        machine: str,
+    ) -> None:
         """Name the check run and refuse the arguments the real `Check.__init__` would refuse.
 
         Args:

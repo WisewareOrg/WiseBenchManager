@@ -1,6 +1,6 @@
 """`bench_state`: liveness from labgrid's users, the timer's state, the run unit and systemctl.
 
-The systemctl calls are read with their failure texts.
+Failures of the systemctl calls come back as text.
 """
 
 import subprocess

@@ -315,13 +315,12 @@ def _serve(monkeypatch: pytest.MonkeyPatch, response: dict[str, Any]) -> list[di
     class Integration:
         """The app integration that finds the repository's installation."""
 
-        def __init__(self, *, auth: Auth.AppAuth):
+        def __init__(self, *, auth: Auth.AppAuth) -> None:
             """Take the `auth` that `Check` passes and ignore it.
 
             Args:
                 auth: The app's authentication.
             """
-            pass
 
         def get_repo_installation(self, owner: str, name: str) -> Installation:
             """The installation of the repository.
