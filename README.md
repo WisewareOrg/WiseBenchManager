@@ -287,6 +287,8 @@ git clone https://github.com/WisewareOrg/WiseBenchManager.git
 git -C WiseBenchManager checkout <tag>
 uv sync --project WiseBenchManager --frozen
 ln -s "$PWD/WiseBenchManager/.venv/bin/bench" ~/.local/bin/bench
+ln -s "$PWD/WiseBenchManager/.venv/bin/labgrid-coordinator" ~/.local/bin/labgrid-coordinator
+ln -s "$PWD/WiseBenchManager/.venv/bin/labgrid-exporter" ~/.local/bin/labgrid-exporter
 ```
 
 Name the state folder with `[state] folder` in `~/.config/wisebench/bench.toml` ("What a layer
@@ -307,9 +309,9 @@ caller's; the file is `KEY=value` lines, blank lines and `#` comments.
 
 labgrid is the queue (ADR 0005 rev 4). `labgrid-coordinator` and `labgrid-exporter` run as systemd
 user units with `Restart=always`, from `deploy/labgrid-coordinator.service` and
-`deploy/labgrid-exporter.service`; edit their `ExecStart` as `bench-run.service`'s, and put each
-board's address in the exporter's config. The bench finds the coordinator at `LG_COORDINATOR`,
-default `127.0.0.1:20408`, as labgrid's own client does. The coordinator has no authentication, so
+`deploy/labgrid-exporter.service`, which run the links "Running it" makes in `~/.local/bin`; put each
+board's address in the exporter's config, `~/.config/wisebench/exporter.yaml`. The bench finds the
+coordinator at `LG_COORDINATOR`, default `127.0.0.1:20408`, as labgrid's own client does. The coordinator has no authentication, so
 its unit listens on loopback only and keeps its `places.yaml` in
 `~/.local/state/labgrid-coordinator`; another machine reaches it through an ssh forward,
 `ssh -L 20408:127.0.0.1:20408 <bench host>`. A restart of the coordinator drops every hold and
@@ -444,9 +446,8 @@ per board whatever the records say.
 
 ### Installing `bench run`
 
-In this clone, edit `deploy/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`);
-rename both `deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and
-`<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
+The unit runs the `bench` link "Running it" makes. In this clone, rename both
+`deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and `<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
 `~/.config/wisebench/bench.toml` with `[state]`, `[github]` and `[run]` (see "What a layer provides"). Write
 `~/.config/wisebench/bench.env` with whatever the layer's own steps read, which every job reads
 itself. Link and start the units straight from this checkout: `systemctl --user enable
