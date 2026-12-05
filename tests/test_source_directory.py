@@ -5,7 +5,7 @@ import contextlib
 import subprocess
 
 import pytest
-from bench_host import MACHINE, BenchHost, ToyLayer
+from bench_host import MACHINE, BenchHost, LayerMock
 from helpers import add_settings, git, has_commit, run_unit_settings, source_repo
 
 from wisebench import cli
@@ -13,7 +13,7 @@ from wisebench.lab import bench_test
 
 
 @pytest.fixture
-def bench(bench_clone, coordinator, tmp_path, monkeypatch, toy_world):
+def bench(bench_clone, coordinator, tmp_path, monkeypatch, wisebenchmanager_mock):
     """A bench with the builder held by someone else and one board, `prod`.
 
     Returns:
@@ -22,8 +22,8 @@ def bench(bench_clone, coordinator, tmp_path, monkeypatch, toy_world):
     coordinator.create_place("build")
     coordinator.create_place("prod", machine=MACHINE)
     coordinator.hold("build")
-    layer = ToyLayer(tmp_path / "layer", toy_world)
-    host = BenchHost(bench_clone.root, tmp_path, monkeypatch, toy_world)
+    layer = LayerMock(tmp_path / "layer", wisebenchmanager_mock)
+    host = BenchHost(bench_clone.root, tmp_path, monkeypatch, wisebenchmanager_mock)
     host.add_builder(layer)
     host.add_board("prod", layer)
     host.layer = layer

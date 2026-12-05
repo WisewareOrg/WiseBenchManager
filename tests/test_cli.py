@@ -4,7 +4,7 @@ import argparse
 import contextlib
 
 import pytest
-from bench_host import MACHINE, BenchHost, GitHub, ToyLayer
+from bench_host import MACHINE, BenchHost, GitHub, LayerMock
 from helpers import add_settings, run_unit_settings, settings_file
 
 from wisebench import cli
@@ -15,14 +15,16 @@ class TestTheTick:
     """The tick's exit code, over one CI board, `zero`, held by someone else; GitHub faked."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, toy_world, capsys):
+    def _bench(
+        self, bench_clone, coordinator, tmp_path, monkeypatch, wisebenchmanager_mock, capsys
+    ):
         self.monkeypatch, self.capsys = monkeypatch, capsys
         coordinator.create_place("build")
         coordinator.create_place("zero", machine=MACHINE, ci="yes")
         coordinator.hold("zero")
-        layer = ToyLayer(tmp_path / "layer", toy_world)
+        layer = LayerMock(tmp_path / "layer", wisebenchmanager_mock)
         self.sha = layer.sha
-        bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, toy_world)
+        bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, wisebenchmanager_mock)
         bench.add_builder(layer)
         bench.add_board("zero", layer)
         bench.image(layer.sha).mkdir(parents=True)

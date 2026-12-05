@@ -363,7 +363,7 @@ def _locked_project(path, version):
     """
     repo_with_one_commit(path)
     pyproject = path / "pyproject.toml"
-    template = '[project]\nname = "toy"\nversion = "{}"\nrequires-python = ">=3.10"\n'
+    template = '[project]\nname = "mock"\nversion = "{}"\nrequires-python = ">=3.10"\n'
     pyproject.write_text(template.format(version))
     subprocess.run(
         ["mise", "exec", "--", "uv", "lock"],
