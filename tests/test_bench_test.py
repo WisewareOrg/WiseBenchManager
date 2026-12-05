@@ -33,8 +33,6 @@ from tenacity import Retrying, stop_after_delay, wait_fixed
 
 from wisebench.lab import bench_test
 
-_USER_HOME = os.environ.get("HOME", "")
-
 
 def test_a_dirty_tree_raises_runtime_error(monkeypatch, tmp_path):
     """A dirty tree raises RuntimeError."""
@@ -491,9 +489,6 @@ class TestCandidateEnvironment:
 
     def test_a_lock_the_project_has_moved_past_fails_the_checkout_and_is_posted(self):
         """Real uv refuses a stale lock: `stage checkout failed`, posted, naming the sync."""
-        self.monkeypatch.setenv(
-            "HOME", _USER_HOME
-        )  # mise's own `uv` runs only from the user's home
         self.monkeypatch.setenv("UV_OFFLINE", "1")
         sha = _locked_project(self.tmp_path, "0.1")
 

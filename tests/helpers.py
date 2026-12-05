@@ -9,6 +9,19 @@ import sys
 from pathlib import Path
 
 
+def isolate_home(env, home):
+    """Make `home` the HOME every process of the test sees, mise's included.
+
+    Args:
+        env (pytest.MonkeyPatch): Restores both variables at teardown.
+        home (pathlib.Path): The directory to use as HOME.
+    """
+    env.setenv("HOME", str(home))
+    # A nested `mise exec` under another HOME strips the PATH entries the parent mise listed
+    # there, uv among them; without the parent's diff it strips nothing.
+    env.delenv("__MISE_DIFF", raising=False)
+
+
 def clone_root(tmp_path):
     """The fake state folder the `bench_clone` fixture makes under `tmp_path`."""
     return tmp_path / "bench"

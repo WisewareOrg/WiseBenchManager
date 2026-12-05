@@ -22,12 +22,12 @@ JOBS = [
 
 class TestAHostThatHoldsOnlyItsConfiguration:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, toy_world):
         self.coordinator, self.tmp, self.monkeypatch = coordinator, tmp_path, monkeypatch
         coordinator.create_place("build")
         coordinator.create_place("prod", machine=MACHINE)
-        self.layer = ToyLayer(tmp_path / "layer")
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.layer = ToyLayer(tmp_path / "layer", toy_world)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, toy_world)
         self.bench.open_board("prod")
         self.bench.serve_origin_as_github(self.layer)
         self.github_table = f'[github]\nrepo = "{GITHUB_REPO}"\n'

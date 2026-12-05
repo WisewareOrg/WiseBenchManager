@@ -101,12 +101,6 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
             (board / "env.yaml").write_text("targets: {}\n")
         return board / "records"
 
-    def give_the_bench_a_clone(self):
-        """Make the project clone `:run` resolves a ref in, from a toy layer."""
-        scratch = self.clone.root.parent / "host"
-        scratch.mkdir()
-        BenchHost(self.clone.root, scratch, self.monkeypatch).add_clone(ToyLayer(scratch / "layer"))
-
     async def asyncSetUp(self):
         """Leave asyncio's debug mode, which `IsolatedAsyncioTestCase` turns on; it is slow."""
         asyncio.get_running_loop().set_debug(False)
@@ -315,6 +309,21 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     def commands(self):
         """The `systemctl` calls that change the timer."""
         return [call for call in self.systemctl.calls if "is-active" not in call]
+
+
+class ToyWatchCase(WatchCase):
+    """A `WatchCase` whose test also starts jobs or makes a clone from a toy layer."""
+
+    @pytest.fixture(autouse=True)
+    def _toy(self, toy_world):
+        self.world = toy_world
+
+    def give_the_bench_a_clone(self):
+        """Make the project clone `:run` resolves a ref in, from a toy layer."""
+        scratch = self.clone.root.parent / "host"
+        scratch.mkdir()
+        host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.world)
+        host.add_clone(ToyLayer(scratch / "layer", self.world))
 
 
 class TestRun(WatchCase):
@@ -613,7 +622,7 @@ class TestHistory(WatchCase):
             assert (self.tab, *self.run_shown) == ("run", STAMP, []), "the newest is unnamed"
 
 
-class TestQueue(WatchCase):
+class TestQueue(ToyWatchCase):
     async def test_the_queue_lists_the_jobs_waiting_in_the_boards_line(self):
         self.coordinator.hold(BOARD)
         self.wait_in_line("ci-zero-2222222", prio=-2)
@@ -634,7 +643,7 @@ class TestQueue(WatchCase):
     async def test_a_job_waiting_for_the_builder_is_listed_and_removed(self):
         scratch = self.clone.root.parent / "host"
         scratch.mkdir()
-        host = BenchHost(self.clone.root, scratch, self.monkeypatch)
+        host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.world)
         self.addCleanup(host.kill_jobs)
         self.coordinator.create_place("build")
         self.coordinator.hold("build")
@@ -726,7 +735,7 @@ class TestQueue(WatchCase):
             assert at == ["4444444", "4444444", "4444444", "2222222"], "its job, else the first"
 
 
-class TestRunCommand(WatchCase):
+class TestRunCommand(ToyWatchCase):
     async def test_run_starts_a_job_on_the_shown_board_from_here_or_a_directory(self):
         io = self.stub_io()
 
@@ -1133,7 +1142,7 @@ class TestReads(WatchCase):
         return found
 
 
-class TestKeys(WatchCase):
+class TestKeys(ToyWatchCase):
     async def test_vim_keys_move_a_list_as_the_named_keys_do(self):
         for i in range(60):
             self.record(run_log(), f"202611{i:02d}T030715Z")

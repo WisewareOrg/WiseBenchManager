@@ -43,14 +43,14 @@ REACHED = [(outcome, last_step) for outcome, last_step, _ in ENDINGS]
 
 class TestAJob:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, toy_world):
         self.coordinator = coordinator
         coordinator.create_place("build")
         coordinator.create_place("prod", machine=MACHINE)
         self.tmp, self.bench_env, self.monkeypatch = tmp_path, bench_clone.bench_env, monkeypatch
-        self.layer = ToyLayer(tmp_path / "layer")
+        self.layer = ToyLayer(tmp_path / "layer", toy_world)
         self.sha = self.layer.sha
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, toy_world)
         self.bench.add_builder(self.layer)
         self.bench.add_board("prod", self.layer)
         self.builder = str(bench_clone.root / "builder")
@@ -181,10 +181,14 @@ class TestAJob:
             for log in self.bench.records("prod")
         ]
 
-    def test_each_job_runs_its_suites_under_the_wisebench_its_commit_pins(self):
+    def test_each_job_runs_its_suites_in_the_environment_its_commit_pins(self):
         self.start()
         self.bench.jobs_after_waiting()
         assert self.suite_versions() == ["9.9.9"], "the first job imports the tag it pins"
+        for suite in ("host_suite", "target_suite"):
+            (step,) = self.steps(suite)
+            applied = step.env.get("TOY_MISE")
+            assert applied == "applied", f"{suite} saw TOY_MISE={applied!r}, not the mise.toml's"
         kept = self.bench.board("prod") / "checkout" / ".venv" / "kept"
         kept.write_text("")
         bumped = self.layer.bump_pin("move the pin")
