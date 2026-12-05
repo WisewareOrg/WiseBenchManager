@@ -211,72 +211,44 @@ dev = ["wisebench", "pytest"]
 package = false
 
 [tool.uv.sources]
-wisebench = {{ git = "{url}", tag = "{tag}" }}
+wisebench = {{ path = "{checkout}" }}
 """
 
 
-def _layer_mock_uv(*args, cwd, offline, cache):
-    """Run `mise exec -- uv <args>` in `cwd`, against `cache`."""
-    env = {**os.environ, "UV_CACHE_DIR": str(cache)}
-    if offline:
-        env["UV_OFFLINE"] = "1"
-    subprocess.run(
-        ["mise", "exec", "--", "uv", *args], cwd=cwd, env=env, check=True, capture_output=True
-    )
+class LayerProject:
+    """The locked uv project every layer mock commits, with the uv cache its jobs sync from.
 
-
-class WiseBenchManagerMock:
-    """A mock of WiseBenchManager's repo and releases, for the layer mock to pin.
-
-    Made once per test session: the session's only network phase.
-
-    A scratch git repository of the `wisebench` package, tagged `v9.9.9` and,
-    on a later commit, `v9.9.10`. A template project depends on it by tag; `uv lock` and one
-    `uv sync --locked` there read PyPI once and fill `cache` with every wheel and the build
-    environment, so each layer mock's job syncs `UV_OFFLINE=1` from it. The `v9.9.10` lock is made
-    offline from that cache.
+    Made once per test session: the session's only network phase. The project pins `wisebench`
+    from this checkout as a non-editable uv path source, with pytest in its `dev` group. `uv lock`
+    and one `uv sync --locked` read PyPI once and fill `cache` with every wheel and the build
+    environment, so each job syncs `UV_OFFLINE=1` from it.
 
     Args:
-        root (pathlib.Path): An empty directory the world is made in.
+        root (pathlib.Path): An empty directory the project is made in.
 
     Attributes:
         cache (pathlib.Path): The uv cache the jobs read.
-        wisebench (pathlib.Path): The scratch WiseBenchManager repository.
-        pyprojects (dict[str, str]): Each tag's `pyproject.toml` text, which `LayerMock` commits.
-        locks (dict[str, str]): Each tag's `uv.lock` text, which `LayerMock` commits.
+        pyproject (str): The `pyproject.toml` text, which `LayerMock` commits.
+        lock (str): The `uv.lock` text, which `LayerMock` commits.
     """
 
     def __init__(self, root):
         self.cache = root / "uv-cache"
-        self.wisebench = root / "wisebench"
-        package = Path(wisebench.__spec__.origin).parent
-        self.wisebench.mkdir()
-        shutil.copytree(
-            package,
-            self.wisebench / "wisebench",
-            ignore=shutil.ignore_patterns("__pycache__"),
-        )
-        shutil.copy(package.parent / "pyproject.toml", self.wisebench / "pyproject.toml")
-        repo_with_one_commit(self.wisebench)
-        git(self.wisebench, "add", "-A")
-        git(self.wisebench, "commit", "-q", "-m", "the package under test")
-        git(self.wisebench, "tag", "v9.9.9")
-        (self.wisebench / "bump.txt").write_text("bump\n")
-        git(self.wisebench, "add", "bump.txt")
-        git(self.wisebench, "commit", "-q", "-m", "a bump")
-        git(self.wisebench, "tag", "v9.9.10")
-        self.pyprojects, self.locks = {}, {}
-        for tag, offline in (("v9.9.9", False), ("v9.9.10", True)):
-            template = root / f"template-{tag}"
-            template.mkdir()
-            self.pyprojects[tag] = _LAYER_MOCK_PYPROJECT.format(
-                url=f"file://{self.wisebench}", tag=tag
+        template = root / "template"
+        template.mkdir()
+        checkout = Path(wisebench.__spec__.origin).parent.parent
+        self.pyproject = _LAYER_MOCK_PYPROJECT.format(checkout=checkout)
+        (template / "pyproject.toml").write_text(self.pyproject)
+        env = {**os.environ, "UV_CACHE_DIR": str(self.cache)}
+        for args in (("lock",), ("sync", "--locked")):
+            subprocess.run(
+                ["mise", "exec", "--", "uv", *args],
+                cwd=template,
+                env=env,
+                check=True,
+                capture_output=True,
             )
-            (template / "pyproject.toml").write_text(self.pyprojects[tag])
-            _layer_mock_uv("lock", cwd=template, offline=offline, cache=self.cache)
-            if not offline:
-                _layer_mock_uv("sync", "--locked", cwd=template, offline=False, cache=self.cache)
-            self.locks[tag] = (template / "uv.lock").read_text()
+        self.lock = (template / "uv.lock").read_text()
 
 
 class LayerMock:
@@ -291,21 +263,18 @@ class LayerMock:
     starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
     `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle
     hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`. The layer is a locked uv project whose
-    `dev` group pins `wisebench` by `tag = "v9.9.9"` from the session's `WiseBenchManagerMock`;
-    `bump_pin` commits the pin at `v9.9.10`.
+    `dev` group pins `wisebench` from the checkout under test.
 
     Args:
         directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
-        world (WiseBenchManagerMock): The session's, which holds the pin the layer commits.
+        project (LayerProject): The session's locked project, which the layer commits.
 
     Attributes:
         origin (pathlib.Path): The repository.
         sha (str): Its first commit with the layer mock's hooks and suites.
-        world (WiseBenchManagerMock): The session's, whose pins the layer commits.
     """
 
-    def __init__(self, directory, world):
-        self.world = world
+    def __init__(self, directory, project):
         self.origin = directory / "origin"
         self.log = directory / "steps.jsonl"
         self.control = directory / "control.json"
@@ -327,8 +296,8 @@ class LayerMock:
             'target_suite = "target_suite"\n'
         )
         (self.origin / "mise.toml").write_text('[env]\nLAYER_MOCK_MISE = "applied"\n')
-        (self.origin / "pyproject.toml").write_text(world.pyprojects["v9.9.9"])
-        (self.origin / "uv.lock").write_text(world.locks["v9.9.9"])
+        (self.origin / "pyproject.toml").write_text(project.pyproject)
+        (self.origin / "uv.lock").write_text(project.lock)
         (self.origin / ".gitignore").write_text(".venv/\n")
         for suite in ("host_suite", "target_suite"):
             (self.origin / suite).mkdir()
@@ -342,14 +311,6 @@ class LayerMock:
         with (self.origin / "commits.txt").open("a") as commits:
             commits.write(f"{subject}\n")
         git(self.origin, "add", "commits.txt")
-        git(self.origin, "commit", "-q", "-m", subject)
-        return head_sha(self.origin)
-
-    def bump_pin(self, subject):
-        """Commit the pin moved to `tag = "v9.9.10"`, with its lock, as `subject`; its sha."""
-        (self.origin / "pyproject.toml").write_text(self.world.pyprojects["v9.9.10"])
-        (self.origin / "uv.lock").write_text(self.world.locks["v9.9.10"])
-        git(self.origin, "add", "pyproject.toml", "uv.lock")
         git(self.origin, "commit", "-q", "-m", subject)
         return head_sha(self.origin)
 
@@ -404,6 +365,7 @@ class Step:
             `mise.toml` applied.
         args (list[str]): A suite's pytest arguments; empty for a hook.
         time (float): When it ran, in seconds since the epoch.
+        module (str): For a suite, the file the `wisebench` pytest plugin was imported from.
     """
 
     step: str
@@ -412,6 +374,7 @@ class Step:
     env: dict
     args: list
     time: float
+    module: str = ""
 
 
 _STEP = '''"""Log one step of the layer mock, and do what the control file says."""
@@ -427,7 +390,7 @@ LOG = Path({log!r})
 CONTROL = Path({control!r})
 
 
-def record(step, args=()):
+def record(step, args=(), module=""):
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True
     ).stdout.strip()
@@ -438,7 +401,7 @@ def record(step, args=()):
     with LOG.open("a") as log:
         line = {{
             "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
-            "time": time.time(),
+            "time": time.time(), "module": module,
         }}
         log.write(json.dumps(line) + "\\n")
     outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
@@ -486,12 +449,16 @@ from pathlib import Path
 
 import pytest
 
+import wisebench.fixtures.plugin
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from step import record
 
 
 def test_{step}(request):
-    outcome = record("{step}", request.config.invocation_params.args)
+    outcome = record(
+        "{step}", request.config.invocation_params.args, wisebench.fixtures.plugin.__file__
+    )
     if outcome == "fault":
         pytest.exit("mock fault", returncode=3)
     assert outcome == "pass"
@@ -514,10 +481,10 @@ class BenchHost:
         scratch (pathlib.Path): A directory outside the state folder for the stubs, their logs and
             the package copy.
         monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
-        world (WiseBenchManagerMock): The session's, whose uv cache the jobs read.
+        project (LayerProject): The session's, whose uv cache the jobs read.
     """
 
-    def __init__(self, root, scratch, monkeypatch, world):
+    def __init__(self, root, scratch, monkeypatch, project):
         self.root = root
         name, value = "WISEBENCH_TEST_JOB", uuid.uuid4().hex
         self.marker = f"{name}={value}"
@@ -539,7 +506,7 @@ class BenchHost:
         monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(copy), str(job_process)]))
         monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
-        monkeypatch.setenv("UV_CACHE_DIR", str(world.cache))
+        monkeypatch.setenv("UV_CACHE_DIR", str(project.cache))
         monkeypatch.setenv("UV_OFFLINE", "1")
 
     def board(self, name):

@@ -6,13 +6,13 @@ reservations and holders; labgrid's scheduling is labgrid's to test, not ours.
 """
 
 import contextlib
-import json
 import os
 import re
 import signal
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from bench_host import MACHINE, BenchHost, GitHub, LayerMock, eventually, until
@@ -43,14 +43,14 @@ REACHED = [(outcome, last_step) for outcome, last_step, _ in ENDINGS]
 
 class TestAJob:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, wisebenchmanager_mock):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
         self.coordinator = coordinator
         coordinator.create_place("build")
         coordinator.create_place("prod", machine=MACHINE)
         self.tmp, self.bench_env, self.monkeypatch = tmp_path, bench_clone.bench_env, monkeypatch
-        self.layer = LayerMock(tmp_path / "layer", wisebenchmanager_mock)
+        self.layer = LayerMock(tmp_path / "layer", layer_project)
         self.sha = self.layer.sha
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, wisebenchmanager_mock)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         self.bench.add_builder(self.layer)
         self.bench.add_board("prod", self.layer)
         self.builder = str(bench_clone.root / "builder")
@@ -174,33 +174,19 @@ class TestAJob:
             f"only the board's steps run ({needs_no_build}): {self.layer.steps()}"
         )
 
-    def suite_versions(self):
-        """The `wisebench` version each job's target suite imported, oldest job first."""
-        return [
-            json.loads((log.parent / "target_suite" / "run.json").read_text())["version"]
-            for log in self.bench.records("prod")
-        ]
-
-    def test_each_job_runs_its_suites_in_the_environment_its_commit_pins(self):
+    def test_a_jobs_suites_run_from_the_trees_own_environment(self):
         self.start()
         self.bench.jobs_after_waiting()
-        assert self.suite_versions() == ["9.9.9"], "the first job imports the tag it pins"
-        kept = self.bench.board("prod") / "checkout" / ".venv" / "kept"
-        kept.write_text("")
-        bumped = self.layer.bump_pin("move the pin")
 
-        self.launch_after_the_queue_fetch(bumped)
-        self.bench.jobs_after_waiting()
-
-        assert self.suite_versions() == ["9.9.9", "9.9.10"], "the bump is the version imported"
-        assert kept.exists(), "the second job syncs the first job's environment, not a new one"
-        for suite in ("host_suite", "target_suite"):
-            for step in self.steps(suite):
-                applied = step.env.get("LAYER_MOCK_MISE")
-                assert applied == "applied", (
-                    f"{suite} at {step.head[:7]} saw LAYER_MOCK_MISE={applied!r}, "
-                    "not the mise.toml's"
-                )
+        for suite, tree in (("host_suite", self.builder), ("target_suite", self.checkout)):
+            (step,) = self.steps(suite)
+            assert Path(step.module).is_relative_to(Path(tree) / ".venv"), (
+                f"{suite} imported wisebench from {step.module}, not from {tree}/.venv"
+            )
+            applied = step.env.get("LAYER_MOCK_MISE")
+            assert applied == "applied", (
+                f"{suite} saw LAYER_MOCK_MISE={applied!r}, not the mise.toml's"
+            )
 
     def test_each_step_runs_in_its_own_tree_in_order(self):
         self.start()

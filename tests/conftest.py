@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from bench_host import Coordinator, WiseBenchManagerMock
+from bench_host import Coordinator, LayerProject
 from helpers import clone_root, isolate_home
 
 import wisebench
@@ -24,25 +24,23 @@ def _isolated_home(monkeypatch, tmp_path):
 
 
 @pytest.fixture(scope="session")
-def wisebenchmanager_mock(tmp_path_factory):
-    """A mock of WiseBenchManager's repo and releases, for the layer mock to pin.
+def layer_project(tmp_path_factory):
+    """The locked uv project every layer mock commits, with a filled uv cache.
 
-    Made once per session: the session's only network phase. A scratch git repo of the `wisebench`
-    package, tagged v9.9.9 and v9.9.10, with a filled uv cache.
-
-    The world is made under its own HOME, as session fixtures run before `_isolated_home`.
+    Made once per session: the session's only network phase. It is made under its own HOME, as
+    session fixtures run before `_isolated_home`.
 
     Args:
-        tmp_path_factory (pytest.TempPathFactory): Makes the world's directory.
+        tmp_path_factory (pytest.TempPathFactory): Makes the project's directory.
 
     Returns:
-        bench_host.WiseBenchManagerMock: The session's world.
+        bench_host.LayerProject: The session's project.
     """
-    root = tmp_path_factory.mktemp("wisebenchmanager-mock")
+    root = tmp_path_factory.mktemp("layer-project")
     (root / "home").mkdir()
     with pytest.MonkeyPatch.context() as env:
         isolate_home(env, root / "home")
-        return WiseBenchManagerMock(root)
+        return LayerProject(root)
 
 
 @pytest.fixture(autouse=True)
