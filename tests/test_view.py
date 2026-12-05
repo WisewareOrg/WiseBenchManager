@@ -298,9 +298,7 @@ def test_a_running_run_by_hand_says_so():
     ],
     ids=["empty", "a ci job", "a running run", "runs by hand", "a run by hand and a ci job"],
 )
-def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs(
-    bench, jobs, place
-):
+def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs(bench, jobs, place):
     rows = rules.queue(seen([BUILDING], bench), jobs)
     commit = {"sha": "1234567" + "0" * 33, "subject": "Fix it", "clean": True}
 

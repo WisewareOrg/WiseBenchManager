@@ -133,10 +133,7 @@ def real_run():
     """The committed, scrubbed record of a host `bench test` (kind=test, every stage passed)
     parsed with `runlog.parse_run`."""
     suite_reports = {
-        suite_name: [
-            json.loads(line)
-            for line in (REAL_RUN / suite_name / "report.jsonl").read_text().splitlines()
-        ]
+        suite_name: [json.loads(line) for line in (REAL_RUN / suite_name / "report.jsonl").read_text().splitlines()]
         for suite_name in ("host_suite", "target_suite")
     }
     return runlog.parse_run(STAMP, (REAL_RUN / "bench.log").read_text(), suite_reports)

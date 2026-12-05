@@ -84,9 +84,7 @@ def _open():
             threading.Thread(target=_loop.run_forever, daemon=True).start()
 
         async def start():
-            session = ClientSession(
-                proxymanager.get_grpc_address(_address(), default_port=20408), _loop
-            )
+            session = ClientSession(proxymanager.get_grpc_address(_address(), default_port=20408), _loop)
             await session.start()
             return session
 
@@ -126,9 +124,7 @@ async def _reservations(session):
 async def _reserve(session, place, prio):
     """Reserve `place` at `prio`; the reservation's token."""
     filters = {"main": pb.Reservation.Filter(filter={"name": place})}
-    response = await session.stub.CreateReservation(
-        pb.CreateReservationRequest(filters=filters, prio=prio)
-    )
+    response = await session.stub.CreateReservation(pb.CreateReservationRequest(filters=filters, prio=prio))
     return response.reservation.token
 
 

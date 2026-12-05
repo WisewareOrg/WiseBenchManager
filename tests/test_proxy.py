@@ -75,9 +75,7 @@ def get_and_post_har(tmp_path):
 
 
 def _fetch(port, url):
-    opener = urllib.request.build_opener(
-        urllib.request.ProxyHandler({"http": f"http://127.0.0.1:{port}"})
-    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": f"http://127.0.0.1:{port}"}))
     return opener.open(url, timeout=5)
 
 
@@ -174,8 +172,7 @@ def test_killed_names_a_tcp_flow_the_proxy_could_not_classify_as_http(har, tmp_p
     try:
         with socket.create_connection(("127.0.0.1", server.port), timeout=5) as client:
             client.sendall(
-                f"CONNECT 127.0.0.1:{listener_port} HTTP/1.1\r\n"
-                f"Host: 127.0.0.1:{listener_port}\r\n\r\n".encode()
+                f"CONNECT 127.0.0.1:{listener_port} HTTP/1.1\r\nHost: 127.0.0.1:{listener_port}\r\n\r\n".encode()
             )
             assert b"200" in client.recv(4096)
             client.sendall(_TCP_GARBAGE)
@@ -233,9 +230,7 @@ def test_start_kills_a_process_that_never_starts_listening(har, tmp_path, monkey
     assert stand_in.waited
 
 
-def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(
-    pytester, job_record_dir, har
-):
+def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(pytester, job_record_dir, har):
     """The fixture yields a `Proxy`, and records the sha256, served_count and killed_count."""
     pytester.makepyfile(f"""
         import urllib.request
@@ -264,9 +259,7 @@ def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_coun
     assert "[replay]" in proxy_logs[0].read_text()
 
 
-def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(
-    pytester, job_record_dir, har
-):
+def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(pytester, job_record_dir, har):
     """`served_count` sums every replay, not the count of distinct recorded requests."""
     pytester.makepyfile(f"""
         import urllib.request
@@ -316,9 +309,7 @@ def test_proxy_fixture_records_a_kill_and_the_session_continues(pytester, job_re
     assert '"killed_count", 1]' in report
 
 
-def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
-    pytester, job_record_dir, har
-):
+def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(pytester, job_record_dir, har):
     """A non-HTTP flow is counted into killed_count, and the session continues past it."""
     pytester.makepyfile(f"""
         import socket
@@ -356,9 +347,7 @@ def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
     assert '"killed_count", 1]' in report
 
 
-def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(
-    pytester, monkeypatch, har, bench_clone
-):
+def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(pytester, monkeypatch, har, bench_clone):
     """With BENCH_RECORD_DIR unset the proxy replays, and no log, flow file or record is written
     outside pytest's temporary folders."""
     monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
@@ -446,9 +435,7 @@ def test_served_matches_on_method_and_url_together_not_on_the_url_alone(get_and_
     assert server.served() == {("GET", _BOTH_METHODS_URL): 1, ("POST", _BOTH_METHODS_URL): 0}
 
 
-def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(
-    get_and_post_har, tmp_path
-):
+def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(get_and_post_har, tmp_path):
     """A POST whose body is not the recorded one is killed; only the recorded body is served."""
     server = proxy.Proxy(get_and_post_har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
     server.start()
@@ -464,9 +451,7 @@ def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(
     assert server.killed() == [_BOTH_METHODS_URL]
 
 
-def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(
-    har, tmp_path, monkeypatch
-):
+def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(har, tmp_path, monkeypatch):
     """With no mitmdump on PATH, `start` raises the OSError that says where to declare it."""
     empty_bin = tmp_path / "empty-bin"
     empty_bin.mkdir()

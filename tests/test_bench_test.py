@@ -164,18 +164,12 @@ def _is_sync(call):
 def _is_probe(call):
     """Whether a recorded call is the start probe: the candidate's `pytest --help`."""
     command = call[0]
-    return (
-        isinstance(command, list)
-        and command[:3] == ["mise", "exec", "--"]
-        and (command[-1] == "--help")
-    )
+    return isinstance(command, list) and command[:3] == ["mise", "exec", "--"] and (command[-1] == "--help")
 
 
 def _steps(calls):
     """The recorded hook and suite calls, without the git ones and the environment's."""
-    return [
-        call for call in calls if not _is_git(call) and not _is_sync(call) and not _is_probe(call)
-    ]
+    return [call for call in calls if not _is_git(call) and not _is_sync(call) and not _is_probe(call)]
 
 
 def _suite_command(tree, suite):
@@ -287,9 +281,7 @@ def test_a_real_pytest_subprocess_clears_addopts(tmp_path, monkeypatch):
     write_suite(tmp_path, "suite", passing=True)
     bench = a_job(tmp_path, sha="deadbeef")
     with open(tmp_path / "bench.log", "ab+") as log:
-        bench._run_suite(
-            "suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log, python=sys.executable
-        )
+        bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log, python=sys.executable)
 
 
 def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monkeypatch):
@@ -330,9 +322,7 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
         open(tmp_path / "bench.log", "w") as log,
         pytest.raises(bench_test.BenchFailure, match="pytest exited"),
     ):
-        bench._run_suite(
-            "suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log, python=sys.executable
-        )
+        bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log, python=sys.executable)
 
 
 _SYNC = ["mise", "exec", "--", "uv", "sync", "--locked"]
@@ -393,14 +383,10 @@ def _venv_with_plugin(tree, plugin_dir, *, importable):
     dist.mkdir(parents=True)
     (dist / "METADATA").write_text("Metadata-Version: 2.1\nName: brokenp\nVersion: 1.0\n")
     (dist / "entry_points.txt").write_text("[pytest11]\nbrokenp = brokenp\n")
-    (plugin_dir / "brokenp.py").write_text(
-        "" if importable else 'raise ImportError("the plugin would not import")\n'
-    )
+    (plugin_dir / "brokenp.py").write_text("" if importable else 'raise ImportError("the plugin would not import")\n')
     site_packages = next((tree / ".venv").glob("lib/python*/site-packages"))
     host = sysconfig.get_paths()["purelib"]
-    (site_packages / "scratch.pth").write_text(
-        f'import site; site.addsitedir("{host}")\n{plugin_dir}\n'
-    )
+    (site_packages / "scratch.pth").write_text(f'import site; site.addsitedir("{host}")\n{plugin_dir}\n')
 
 
 class TestCandidateEnvironment:
@@ -421,9 +407,7 @@ class TestCandidateEnvironment:
         """
         calls = _stub_subprocess(self.monkeypatch)
         write_bench_toml(self.tmp_path)
-        a_job(self.tmp_path, sha="deadbeef", runs_environment_method=True).run(
-            "env.yaml", [], holding=hold
-        )
+        a_job(self.tmp_path, sha="deadbeef", runs_environment_method=True).run("env.yaml", [], holding=hold)
         return calls
 
     def log_lines(self):
@@ -462,13 +446,9 @@ class TestCandidateEnvironment:
             sync = calls.index(syncs[phase])
             probe = calls.index(probes[phase])
             hook_at = calls.index(hook)
-            assert checkout < sync, (
-                f"phase {phase}: the sync ran at {sync}, before checkout {checkout}"
-            )
+            assert checkout < sync, f"phase {phase}: the sync ran at {sync}, before checkout {checkout}"
             assert sync < probe, f"phase {phase}: the probe ran at {probe}, before the sync {sync}"
-            assert probe < hook_at, (
-                f"phase {phase}: the precondition ran at {hook_at}, before the probe {probe}"
-            )
+            assert probe < hook_at, f"phase {phase}: the precondition ran at {hook_at}, before the probe {probe}"
 
     def test_the_probe_and_the_suites_run_without_the_host_pythonpath(self):
         """`PYTHONPATH` set for a hook reaches neither the probe nor either suite."""
@@ -500,38 +480,28 @@ class TestCandidateEnvironment:
         assert failure is not None, "a stale lock did not fail the checkout"
         assert posted == [failure], f"the failure was not posted exactly once: {posted}"
         assert "sync" in str(failure), f"the failure does not name the sync: {failure}"
-        assert any(" stage checkout failed" in line for line in lines), (
-            "checkout was not logged failed"
-        )
+        assert any(" stage checkout failed" in line for line in lines), "checkout was not logged failed"
         assert not any("stage precondition started" in line for line in lines), (
             "the precondition started after a failed checkout"
         )
-        assert any("needs to be updated" in line for line in lines), (
-            "the sync's own output is not in bench.log"
-        )
+        assert any("needs to be updated" in line for line in lines), "the sync's own output is not in bench.log"
 
     def test_a_plugin_that_will_not_import_fails_the_probe_and_is_posted(self, lg_env):
         """Real pytest exits 3 on a `pytest11` plugin that will not import: checkout fails."""
         self.monkeypatch.setattr(bench_test.BenchTest, "_sync", lambda *args, **kwargs: None)
         _venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=False)
 
-        failure, posted = self.run_posting(
-            a_job(self.tmp_path, runs_environment_method=True), lg_env
-        )
+        failure, posted = self.run_posting(a_job(self.tmp_path, runs_environment_method=True), lg_env)
 
         lines = self.log_lines()
         assert failure is not None, "a plugin that will not import did not fail the checkout"
         assert posted == [failure], f"the failure was not posted exactly once: {posted}"
         assert "pytest" in str(failure), f"the failure does not name pytest: {failure}"
-        assert any(" stage checkout failed" in line for line in lines), (
-            "checkout was not logged failed"
-        )
+        assert any(" stage checkout failed" in line for line in lines), "checkout was not logged failed"
         assert not any("stage precondition started" in line for line in lines), (
             "the precondition started after a failed checkout"
         )
-        assert any("the plugin would not import" in line for line in lines), (
-            "the probe's stderr is not in bench.log"
-        )
+        assert any("the plugin would not import" in line for line in lines), "the probe's stderr is not in bench.log"
 
     def test_the_probe_passes_when_the_plugin_imports(self, lg_env):
         """The same environment, its plugin importing, gets past checkout and runs both suites."""
@@ -568,9 +538,7 @@ class TestCandidateEnvironment:
 
         lines = self.log_lines()
         assert posted == [], f"a bench fault was posted as a candidate failure: {posted}"
-        assert any(" stage checkout error" in line for line in lines), (
-            "checkout was not logged an error"
-        )
+        assert any(" stage checkout error" in line for line in lines), "checkout was not logged an error"
         assert re.fullmatch(r"bench: \S+ run error", lines[-1]), f"the last line is {lines[-1]!r}"
 
 
@@ -586,11 +554,7 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_pat
     assert "precondition-output" in log_text
     first_bench_line = next(line for line in log_text.splitlines() if line.startswith("bench: "))
     assert re.match(r"^bench: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00 ", first_bench_line)
-    lines = [
-        re.sub(r"^bench: \S+ ", "", line)
-        for line in log_text.splitlines()
-        if line.startswith("bench: ")
-    ]
+    lines = [re.sub(r"^bench: \S+ ", "", line) for line in log_text.splitlines() if line.startswith("bench: ")]
     checkout_end = next(line for line in lines if line.startswith("stage checkout p"))
     assert re.fullmatch(r"stage checkout passed sha=[0-9a-f]{40}", checkout_end)
     assert lines == [
@@ -627,11 +591,7 @@ def test_run_started_line_carries_the_pr_number_when_one_is_given(lg_env, tmp_pa
     bench.run(lg_env, [], holding=hold)
 
     log_text = next((tmp_path / "records").rglob("bench.log")).read_text()
-    lines = [
-        re.sub(r"^bench: \S+ ", "", line)
-        for line in log_text.splitlines()
-        if line.startswith("bench: ")
-    ]
+    lines = [re.sub(r"^bench: \S+ ", "", line) for line in log_text.splitlines() if line.startswith("bench: ")]
     assert lines[0] == f"run started kind=run ref=HEAD pr=7 name=hand-zero-{head_sha(tmp_path)[:7]}"
 
 
@@ -728,9 +688,7 @@ def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(lg_env, 
     bench.run(lg_env, [], holding=hold)
 
     log_text = next((tmp_path / "records").rglob("bench.log")).read_text()
-    marker_lines = [
-        line for line in log_text.splitlines() if line.startswith("bench: ") and " stage " in line
-    ]
+    marker_lines = [line for line in log_text.splitlines() if line.startswith("bench: ") and " stage " in line]
     assert any(line.endswith("stage host_suite started") for line in marker_lines)
     assert any(line.endswith("stage target_suite started") for line in marker_lines)
     assert not any("suites/host" in line or "suites/target" in line for line in marker_lines)
@@ -782,9 +740,7 @@ def test_suite_records_land_in_the_run_folder_and_nowhere_else(monkeypatch, tmp_
 _MARKER = r"bench: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00 "
 
 
-def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(
-    monkeypatch, tmp_path
-):
+def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(monkeypatch, tmp_path):
     """A suite's tests are queued, its bench_candidate fixture set up once, and output follows."""
     monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=60))
     monkeypatch.chdir(tmp_path)
@@ -819,26 +775,20 @@ def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(
     marks = [re.sub(rf"^{_MARKER}", "", line) for line in section if re.match(rf"^{_MARKER}", line)]
     queued = [m for m in marks if m.startswith("test queued ")]
     assert [q.rsplit("::", 1)[1] for q in queued] == ["test_prints", "test_second"]
-    assert all(
-        q.split(" ", 2)[2].endswith("test_marked.py::" + q.rsplit("::", 1)[1]) for q in queued
-    )
+    assert all(q.split(" ", 2)[2].endswith("test_marked.py::" + q.rsplit("::", 1)[1]) for q in queued)
     setups = [m for m in marks if m.startswith("setup ")]
     assert setups == ["setup installs_candidate started"]
     started = [m for m in marks if m.startswith("test started ")]
     prints_id = queued[0].split(" ", 2)[2]
     assert started[0] == f"test started {prints_id}"
-    started_at = next(
-        i for i, line in enumerate(section) if line.endswith(f"test started {prints_id}")
-    )
+    started_at = next(i for i, line in enumerate(section) if line.endswith(f"test started {prints_id}"))
     assert section.index("distinctive-output-line") > started_at
     first_queued = next(i for i, line in enumerate(section) if " test queued " in line)
     setup_at = next(i for i, line in enumerate(section) if " setup " in line)
     assert first_queued < setup_at < started_at
 
 
-def test_a_post_that_raises_ends_the_log_with_posted_error_then_run_error_and_propagates(
-    lg_env, tmp_path
-):
+def test_a_post_that_raises_ends_the_log_with_posted_error_then_run_error_and_propagates(lg_env, tmp_path):
     """A raising `post` logs `stage posted error`, then `run error` last, and propagates."""
 
     def post(outcome, run_dir):
@@ -967,9 +917,9 @@ class TestGit:
 
         bench_test.fetch_from(self.repo, str(source), sha)
 
-        assert calls == [
-            ["git", "fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(source), sha]
-        ], f"objects only, from the directory: {calls}"
+        assert calls == [["git", "fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(source), sha]], (
+            f"objects only, from the directory: {calls}"
+        )
         assert timeouts == [30], f"bounded at 30 s: {timeouts}"
         for kwargs in kwargs_seen:
             assert kwargs["start_new_session"] is True, "detached from the terminal"
@@ -1074,9 +1024,7 @@ class TestTheTreeFunctions:
 
     def is_detached(self):
         """Whether the tree's HEAD names a commit, not a branch."""
-        branch = subprocess.run(
-            ["git", "symbolic-ref", "-q", "HEAD"], cwd=self.tree, capture_output=True
-        )
+        branch = subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], cwd=self.tree, capture_output=True)
         return branch.returncode != 0
 
     def git_output(self):

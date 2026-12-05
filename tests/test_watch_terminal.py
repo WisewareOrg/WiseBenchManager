@@ -56,9 +56,7 @@ class TestTerminal:
             f"sys.exit(status.watch(Path({str(self.clone.root)!r})))"
         )
         env = {**os.environ, "TERM": "xterm-256color"}
-        child = pexpect.spawn(
-            sys.executable, ["-c", code], env=env, dimensions=(34, 120), timeout=30
-        )
+        child = pexpect.spawn(sys.executable, ["-c", code], env=env, dimensions=(34, 120), timeout=30)
         self.cleanup.callback(child.close, force=True)
         self.output = child.logfile_read = io.BytesIO()
         return child

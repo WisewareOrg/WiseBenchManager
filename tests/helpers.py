@@ -70,20 +70,13 @@ def worktrees(clone):
         text=True,
     ).stdout
     return {
-        Path(line.removeprefix("worktree ")).resolve()
-        for line in listed.splitlines()
-        if line.startswith("worktree ")
+        Path(line.removeprefix("worktree ")).resolve() for line in listed.splitlines() if line.startswith("worktree ")
     }
 
 
 def has_commit(repo, sha):
     """Whether `repo` holds the commit `sha`."""
-    return (
-        subprocess.run(
-            ["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo, capture_output=True
-        ).returncode
-        == 0
-    )
+    return subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo, capture_output=True).returncode == 0
 
 
 def write_bench_toml(
@@ -147,11 +140,7 @@ def write_suite(repo, name, *, passing=True):
 def marker_lines(tmp_path):
     """Return the run's `bench:` lines from bench.log, timestamp stripped."""
     log_text = next((tmp_path / "records").rglob("bench.log")).read_text()
-    return [
-        re.sub(r"^bench: \S+ ", "", line)
-        for line in log_text.splitlines()
-        if line.startswith("bench: ")
-    ]
+    return [re.sub(r"^bench: \S+ ", "", line) for line in log_text.splitlines() if line.startswith("bench: ")]
 
 
 TIMES_OUT = object()
@@ -251,9 +240,7 @@ def hold(phase):
     return contextlib.nullcontext()
 
 
-def a_job(
-    checkout, ref="HEAD", set_name=None, *, sha=None, runs_environment_method=False, **options
-):
+def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, runs_environment_method=False, **options):
     """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
     Both trees exist, so the job makes none; its clone is a path nothing lives at.

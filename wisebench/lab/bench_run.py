@@ -478,9 +478,7 @@ class Job:
         pytest_args (list[str]): Arguments for the target suite.
     """
 
-    def __init__(
-        self, root, board, machine, sha, ref, kind, pr, set_name, skip_build, check_id, pytest_args
-    ):
+    def __init__(self, root, board, machine, sha, ref, kind, pr, set_name, skip_build, check_id, pytest_args):
         """Bind one job to the commit it tests and the board it tests it on."""
         self.root = Path(root)
         self.board, self.machine, self.sha, self.ref = board, machine, sha, ref

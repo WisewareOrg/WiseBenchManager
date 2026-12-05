@@ -83,9 +83,7 @@ class BenchIO:
         for each in [*own, *builder]:
             kind, sha = bench_run.parse_name(each.user)
             added = datetime.fromtimestamp(each.created, UTC).isoformat()
-            rows.append(
-                {"kind": kind, "token": each.token, "name": each.user, "sha": sha, "added": added}
-            )
+            rows.append({"kind": kind, "token": each.token, "name": each.user, "sha": sha, "added": added})
         return rows
 
     def preview(self, ref, source=None):

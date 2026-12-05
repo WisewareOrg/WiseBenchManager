@@ -365,9 +365,7 @@ def state_line(seen):
     if bench.disabled and run:
         unposted = any(s.name == "posted" and s.state != "passed" for s in run.stages)
         since_when = since(seen.stopped.partition("\n")[0])
-        text += palette.line(
-            ("  since ", "dim"), (since_when + (", nothing posted" if unposted else ""),)
-        )
+        text += palette.line(("  since ", "dim"), (since_when + (", nothing posted" if unposted else ""),))
     return text
 
 

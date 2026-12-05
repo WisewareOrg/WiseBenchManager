@@ -69,9 +69,7 @@ class TestAHostThatHoldsOnlyItsConfiguration:
         assert not (self.bench.root / "builder").exists(), "no builder tree before its phase"
 
     @pytest.mark.parametrize(("options", "phases"), JOBS)
-    def test_a_job_makes_the_clone_and_the_trees_it_runs_in_as_worktrees_of_it(
-        self, options, phases
-    ):
+    def test_a_job_makes_the_clone_and_the_trees_it_runs_in_as_worktrees_of_it(self, options, phases):
         sha = self.layer.sha
 
         self.assert_a_job_runs_to_its_end(*options)
@@ -83,9 +81,7 @@ class TestAHostThatHoldsOnlyItsConfiguration:
         ran = [(each.step, each.cwd) for each in self.layer.steps()]
         by_phase = {"builder": BUILDER_STEPS, "checkout": BOARD_STEPS}
         want = [
-            (step, str(tree))
-            for name, tree in zip(phases, self.trees(phases), strict=True)
-            for step in by_phase[name]
+            (step, str(tree)) for name, tree in zip(phases, self.trees(phases), strict=True) for step in by_phase[name]
         ]
         assert ran == want, f"each phase runs in its own tree: {ran}"
         heads = {each.head for each in self.layer.steps()}
@@ -109,9 +105,7 @@ class TestAHostThatHoldsOnlyItsConfiguration:
         second = self.steps_since(first_steps)
         assert second, "the second job ran its steps"
         assert {each.head for each in second} == {later}, f"it ran at its own commit {later}"
-        assert {each.cwd for each in second} == {str(tree) for tree in trees}, (
-            "it ran in the first job's trees"
-        )
+        assert {each.cwd for each in second} == {str(tree) for tree in trees}, "it ran in the first job's trees"
 
     @pytest.mark.parametrize(
         "replacement",
@@ -119,9 +113,7 @@ class TestAHostThatHoldsOnlyItsConfiguration:
         ids=["no repo configured", "a configured repo ssh cannot reach"],
     )
     def test_a_clone_that_cannot_be_made_refuses_the_job(self, replacement):
-        settings_file().write_text(
-            settings_file().read_text().replace(self.github_table, replacement)
-        )
+        settings_file().write_text(settings_file().read_text().replace(self.github_table, replacement))
         self.monkeypatch.setenv("GIT_SSH_COMMAND", "false")
 
         refused = self.bench.run("test", "--board", "prod", self.layer.sha)

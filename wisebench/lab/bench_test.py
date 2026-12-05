@@ -79,9 +79,7 @@ def _git(args, cwd, network=False):
     if process.returncode:
         if network:
             lines = err.strip().splitlines()
-            raise BenchFailure(
-                f"git {args[0]}: {lines[0] if lines else f'exit status {process.returncode}'}"
-            )
+            raise BenchFailure(f"git {args[0]}: {lines[0] if lines else f'exit status {process.returncode}'}")
         raise subprocess.CalledProcessError(process.returncode, ["git", *args], out, err)
     return out
 
@@ -232,9 +230,7 @@ def preview(checkout, ref, source=None):
     directory = _source_dir(source) or checkout
     sha = resolve(checkout, ref, source)
     subject = _git(["log", "-1", "--format=%s", sha], directory).strip()
-    status = _git(
-        ["--no-optional-locks", "status", "--porcelain", "--untracked-files=no"], checkout
-    )
+    status = _git(["--no-optional-locks", "status", "--porcelain", "--untracked-files=no"], checkout)
     return {"sha": sha, "subject": subject, "clean": not status.strip()}
 
 
@@ -480,18 +476,14 @@ class BenchTest:
             pytest_args (list[str]): Arguments for the target suite.
             built (bool): The builder phase ran; otherwise its stages are marked skipped.
         """
-        commit, config, env, python = self._prepare(
-            log, self.checkout, self.image_dir, holds_build=False
-        )
+        commit, config, env, python = self._prepare(log, self.checkout, self.image_dir, holds_build=False)
         if not built:
             for stage in ("build", "bundle", "host_suite"):
                 self._mark(log, f"stage {stage} skipped")
         candidate_args = [] if self.skip_build else [BENCH_CANDIDATE_OPTION, commit]
         target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
         with self._stage(log, "target_suite"):
-            self._run_suite(
-                "target_suite", run_dir, config.target_suite, env, target_args, log, python
-            )
+            self._run_suite("target_suite", run_dir, config.target_suite, env, target_args, log, python)
 
     def _prepare(self, log, tree, image_dir, holds_build):
         """Make `tree` if missing, check out the commit in it, load the layer's configuration there.
@@ -589,9 +581,7 @@ class BenchTest:
         ]
         code = _run_step(command, cwd=tree, env=env, stdout=subprocess.DEVNULL, stderr=log)
         if code:
-            raise CandidateFailure(
-                f"pytest did not start in the candidate's environment: exited {code}"
-            )
+            raise CandidateFailure(f"pytest did not start in the candidate's environment: exited {code}")
 
     def _post(self, log, post, failure, run_dir):
         """Call `post(failure, run_dir)` inside the `posted` stage; nothing when `post` is None."""
@@ -663,9 +653,7 @@ class BenchTest:
             CandidateFailure: `build` or `bundle` exited nonzero.
         """
         failure_cls = BenchFailure if name == "precondition" else CandidateFailure
-        code = _run_step(
-            command, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT
-        )
+        code = _run_step(command, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT)
         if code:
             raise failure_cls(f"{name} exited {code}")
 

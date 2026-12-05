@@ -334,9 +334,7 @@ def test_suite_reports_are_read_from_each_suites_report_jsonl_and_a_cut_last_lin
     run_dir = write_record(
         tmp_path,
         text=text,
-        reports={
-            "target_suite": [rep("t.py::a", "call", "passed"), rep("t.py::a", "teardown", "passed")]
-        },
+        reports={"target_suite": [rep("t.py::a", "call", "passed"), rep("t.py::a", "teardown", "passed")]},
     )
     with open(run_dir / "target_suite" / "report.jsonl", "a") as f:
         f.write('{"$report_type": "TestReport", "nodeid": "t.py::b", "wh')
@@ -438,9 +436,7 @@ def test_real_bitbake_excerpts_parse_into_build_progress():
 
     bare = build(*(FIXTURES / "bitbake_bare.log").read_text().splitlines())
     assert (bare.done, bare.total) == (7307, 7308)
-    assert [(t.recipe, t.task, t.started) for t in bare.tasks] == [
-        ("update-bundle", "do_deploy", None)
-    ]
+    assert [(t.recipe, t.task, t.started) for t in bare.tasks] == [("update-bundle", "do_deploy", None)]
 
 
 def test_a_started_build_has_progress_with_zero_counts_before_any_count_line():
@@ -607,19 +603,14 @@ def test_a_committed_real_host_record_parses_into_the_model():
     assert (run.kind, run.ref[:7], run.pr, run.result) == ("test", "39e00d7", None, "passed")
     assert run.ended - run.started == timedelta(minutes=10, seconds=13)
     assert [(s.name, s.state) for s in run.stages] == [
-        (name, "passed")
-        for name in ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite")
+        (name, "passed") for name in ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite")
     ]
     assert len(stage_of(run, "checkout").sha) == 40
     build = stage_of(run, "build")
     assert build.sections == ()
     assert any("Tasks Summary" in line for line in build.lines)
-    assert [(s.kind, s.outcome) for s in stage_of(run, "host_suite").sections] == [
-        ("test", "passed")
-    ] * 2
+    assert [(s.kind, s.outcome) for s in stage_of(run, "host_suite").sections] == [("test", "passed")] * 2
     target = stage_of(run, "target_suite").sections
     assert [(s.kind, s.outcome) for s in target] == [("setup", "passed")] + [("test", "passed")] * 4
     assert target[0].name == "install_candidate"
-    assert target[-1].name.endswith(
-        "test_instance_reaches_out[/srv/bench/tests/replay/sets/cards4-live/flows.har]"
-    )
+    assert target[-1].name.endswith("test_instance_reaches_out[/srv/bench/tests/replay/sets/cards4-live/flows.har]")

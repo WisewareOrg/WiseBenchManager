@@ -87,9 +87,7 @@ class Check:
             github.GithubException: PyGithub's own call failed.
             jwt.exceptions.InvalidKeyError: the App's private key is malformed.
         """
-        _, data = self._github().requester.graphql_query(
-            _MERGE_QUEUE, {"owner": self._owner, "name": self._name}
-        )
+        _, data = self._github().requester.graphql_query(_MERGE_QUEUE, {"owner": self._owner, "name": self._name})
         queue = data["data"]["repository"]["mergeQueue"]
         if queue is None:
             raise ValueError(f"{self._owner}/{self._name} has no merge queue on main")

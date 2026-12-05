@@ -14,12 +14,7 @@ from wisebench.fixtures.plugin import SETUP_ERROR_EXIT_STATUS, write_mark
 
 def _records_written(*folders):
     """Every report.jsonl and run.json under `folders`."""
-    return sorted(
-        found
-        for folder in folders
-        for name in ("report.jsonl", "run.json")
-        for found in folder.rglob(name)
-    )
+    return sorted(found for folder in folders for name in ("report.jsonl", "run.json") for found in folder.rglob(name))
 
 
 def _run_one_passing_test(pytester, record_dir):
@@ -133,9 +128,7 @@ def test_bench_candidate_reads_the_command_line_option(pytester, monkeypatch):
     result.assert_outcomes(passed=1)
 
 
-def test_a_run_outside_a_job_writes_no_record_and_prints_no_bench_line(
-    pytester, monkeypatch, bench_clone
-):
+def test_a_run_outside_a_job_writes_no_record_and_prints_no_bench_line(pytester, monkeypatch, bench_clone):
     """With BENCH_RECORD_DIR unset, no report.jsonl or run.json is written anywhere and no
     `bench:` line prints."""
     monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
@@ -149,9 +142,7 @@ def test_a_run_outside_a_job_writes_no_record_and_prints_no_bench_line(
     assert not any(line.startswith("bench:") for line in result.outlines)
 
 
-def test_record_dir_receives_the_records_directly_with_no_stamp_folder(
-    pytester, monkeypatch, bench_clone
-):
+def test_record_dir_receives_the_records_directly_with_no_stamp_folder(pytester, monkeypatch, bench_clone):
     """With BENCH_RECORD_DIR set, report.jsonl and run.json land directly in it."""
     record_dir = pytester.path / "direct"
     monkeypatch.setenv("BENCH_RECORD_DIR", str(record_dir))
@@ -185,9 +176,7 @@ def test_write_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_on
 
 
 @pytest.mark.usefixtures("job_record_dir")
-def test_the_marker_hooks_mark_a_test_queued_and_started_and_only_candidate_fixtures_set_up(
-    pytester, tmp_path
-):
+def test_the_marker_hooks_mark_a_test_queued_and_started_and_only_candidate_fixtures_set_up(pytester, tmp_path):
     """With BENCH_RECORD_DIR set, a run marks each test queued and started, and marks the setup
     of a fixture that takes bench_candidate and of no other."""
     pytester.makepyfile(

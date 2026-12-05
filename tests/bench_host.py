@@ -220,9 +220,7 @@ def _toy_uv(*args, cwd, offline, cache):
     env = {**os.environ, "UV_CACHE_DIR": str(cache)}
     if offline:
         env["UV_OFFLINE"] = "1"
-    subprocess.run(
-        ["mise", "exec", "--", "uv", *args], cwd=cwd, env=env, check=True, capture_output=True
-    )
+    subprocess.run(["mise", "exec", "--", "uv", *args], cwd=cwd, env=env, check=True, capture_output=True)
 
 
 class ToyWorld:
@@ -353,9 +351,7 @@ class ToyLayer:
         """Replace hook `name`'s command in `bench.toml` and commit it as `subject`; its sha."""
         toml = self.origin / "bench.toml"
         lines = toml.read_text().splitlines(keepends=True)
-        replaced = [
-            f'{name} = "{command}"\n' if line.startswith(f"{name} = ") else line for line in lines
-        ]
+        replaced = [f'{name} = "{command}"\n' if line.startswith(f"{name} = ") else line for line in lines]
         assert replaced != lines, f"bench.toml has no hook {name}"
         toml.write_text("".join(replaced))
         git(self.origin, "add", "bench.toml")
@@ -365,9 +361,7 @@ class ToyLayer:
     def clone_to(self, path):
         """Clone the layer to `path`: a working copy of the owner's, apart from the bench's."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            ["git", "clone", "-q", str(self.origin), str(path)], check=True, capture_output=True
-        )
+        subprocess.run(["git", "clone", "-q", str(self.origin), str(path)], check=True, capture_output=True)
 
     def make(self, **outcomes):
         """Make the named steps `fail` or `fault` in every run from here on."""
@@ -618,9 +612,7 @@ class BenchHost:
 
     def make_systemctl_fail(self):
         """Make every `systemctl` call a job makes log its arguments and exit 1."""
-        self.systemctl.write_text(
-            f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\necho "no $1" >&2\nexit 1\n'
-        )
+        self.systemctl.write_text(f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\necho "no $1" >&2\nexit 1\n')
 
     def systemctl_calls(self):
         """The arguments of every `systemctl` call a job made, one string each."""

@@ -40,9 +40,7 @@ class TestTheCiTick:
                 self.bench.image(sha, machine).mkdir(parents=True)
         key = tmp_path / "app.pem"
         key.write_text("not-a-real-key")
-        add_settings(
-            f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
-        )
+        add_settings(f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n')
         add_settings(run_unit_settings())
         self.github = GitHub(monkeypatch)
         self.github.entries = [
@@ -77,9 +75,7 @@ class TestTheCiTick:
         assert waiting == {self.job("zero", self.first), self.job("three", self.first)}, (
             f"each CI board's job is the head entry's, at priority -2, under its name: {waiting}"
         )
-        assert len(self.github.started) == 2, (
-            f"the second entry is the next tick's: {self.github.started}"
-        )
+        assert len(self.github.started) == 2, f"the second entry is the next tick's: {self.github.started}"
 
     def test_ticks_post_each_types_check_in_progress_once_per_entry(self):
         self.tick_twice()
@@ -105,12 +101,8 @@ class TestTheCiTick:
         assert (self.first, f"bench ({ZERO})") not in self.github.started, (
             f"an answered entry is not started again for its type: {self.github.started}"
         )
-        assert self.job("zero", self.first) not in waiting, (
-            f"no job of the answered type is started: {waiting}"
-        )
-        assert self.job("three", self.first) in waiting, (
-            f"the other type's job is started: {waiting}"
-        )
+        assert self.job("zero", self.first) not in waiting, f"no job of the answered type is started: {waiting}"
+        assert self.job("three", self.first) in waiting, f"the other type's job is started: {waiting}"
 
     def test_a_third_tick_starts_nothing_more(self):
         self.tick_twice()
@@ -137,9 +129,7 @@ class TestTheCiTick:
         assert [name for _, name in self.github.started].count(f"bench ({ZERO})") == 0, (
             f"nothing is posted for the closed board's type ({closed}): {self.github.started}"
         )
-        assert waiting == {self.job("three", self.first)}, (
-            f"only the open CI board's job waits ({closed}): {waiting}"
-        )
+        assert waiting == {self.job("three", self.first)}, f"only the open CI board's job waits ({closed}): {waiting}"
 
     def test_each_job_carries_the_id_of_the_check_its_tick_started(self):
         cli.main(["run"])
@@ -284,10 +274,7 @@ class TestATickOnAHostWithNoTrees:
         self.bench.image(self.sha, ZERO).mkdir(parents=True)
         key = tmp_path / "app.pem"
         key.write_text("not-a-real-key")
-        add_settings(
-            f'[github]\nrepo = "{GITHUB_REPO}"\napp_id = 7\nprivate_key = "{key}"\n'
-            'check = "bench"\n'
-        )
+        add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n')
         add_settings(run_unit_settings())
         self.github = GitHub(monkeypatch)
         self.github.entries = [{"pr": 1, "title": "first", "sha": self.sha}]
@@ -305,9 +292,7 @@ class TestATickOnAHostWithNoTrees:
         )
         assert has_commit(self.bench.clone, self.sha), "the tick made the clone"
 
-    def test_a_tick_whose_clone_cannot_be_made_starts_no_check_and_closes_no_board(
-        self, monkeypatch
-    ):
+    def test_a_tick_whose_clone_cannot_be_made_starts_no_check_and_closes_no_board(self, monkeypatch):
         settings = settings_file()
         settings.write_text(settings.read_text().replace(GITHUB_REPO, "acme/unreachable"))
         monkeypatch.setenv("GIT_SSH_COMMAND", "false")

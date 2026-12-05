@@ -81,10 +81,7 @@ class TestAJob:
     def github_answers_after_a_pause(self, fails):
         """Fake GitHub in the jobs: each `complete` waits 2 s, long enough for a waiter to take a
         board released early, then raises `fails`."""
-        add_settings(
-            '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
-            'check = "bench"\n'
-        )
+        add_settings('[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\ncheck = "bench"\n')
         GitHub(self.monkeypatch).serve_jobs(self.tmp, pause=2, fails=fails)
 
     def disabled_reason(self):
@@ -197,9 +194,7 @@ class TestAJob:
         for suite in ("host_suite", "target_suite"):
             for step in self.steps(suite):
                 applied = step.env.get("TOY_MISE")
-                assert applied == "applied", (
-                    f"{suite} at {step.head[:7]} saw TOY_MISE={applied!r}, not the mise.toml's"
-                )
+                assert applied == "applied", f"{suite} at {step.head[:7]} saw TOY_MISE={applied!r}, not the mise.toml's"
 
     def test_each_step_runs_in_its_own_tree_in_order(self):
         self.start()
@@ -237,8 +232,7 @@ class TestAJob:
 
         for hook in hooks:
             assert hook.env.get("BENCH_HOLDS_BUILD") == "1", (
-                f"{hook.step} is told the bench holds `build`, so the layer reserves nothing: "
-                f"{hook.env}"
+                f"{hook.step} is told the bench holds `build`, so the layer reserves nothing: {hook.env}"
             )
             assert float(hook.env.get("BENCH_PRIORITY", "nan")) == -1, (
                 f"{hook.step} gets the hand job's priority -1: {hook.env}"
@@ -450,9 +444,7 @@ class TestAJob:
         [((), "the commit", None), (("--skip-build",), None, "true")],
         ids=["its image is kept", "--skip-build"],
     )
-    def test_only_skip_build_runs_the_target_suite_without_a_candidate(
-        self, options, candidate, skip_build
-    ):
+    def test_only_skip_build_runs_the_target_suite_without_a_candidate(self, options, candidate, skip_build):
         if not options:
             self.keep_image()
 
@@ -464,9 +456,7 @@ class TestAJob:
         given = args[args.index("--bench-candidate") + 1] if "--bench-candidate" in args else None
         expected = self.sha if candidate else None
         assert given == expected, f"the target suite's --bench-candidate is {given}: {args}"
-        assert suite.env.get("BENCH_SKIP_BUILD") == skip_build, (
-            f"BENCH_SKIP_BUILD is {skip_build}: {suite.env}"
-        )
+        assert suite.env.get("BENCH_SKIP_BUILD") == skip_build, f"BENCH_SKIP_BUILD is {skip_build}: {suite.env}"
 
     @pytest.mark.parametrize(
         "outcome",
@@ -508,9 +498,7 @@ class TestAJob:
         self.bench.jobs_after_waiting()
 
         assert self.bench.disabled("prod").exists(), "the board is DISABLED"
-        assert self.layer.steps() == [], (
-            f"no step runs at a commit nobody fetched: {self.layer.steps()}"
-        )
+        assert self.layer.steps() == [], f"no step runs at a commit nobody fetched: {self.layer.steps()}"
         stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
         assert stops == 1, f"bench-run.timer is stopped once: {stops}"
         assert self.coordinator.holder("build") is None, "the builder is released"
@@ -580,9 +568,7 @@ class TestAJob:
         )
         assert self.layer.steps() == [], "no step runs"
 
-    @pytest.mark.parametrize(
-        "broken", ["no [run] unit", "labgrid cannot be reached", "the place has no machine tag"]
-    )
+    @pytest.mark.parametrize("broken", ["no [run] unit", "labgrid cannot be reached", "the place has no machine tag"])
     def test_bench_test_refuses_with_exit_2_when_it_cannot_start_a_job(self, broken):
         if broken == "no [run] unit":
             settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
@@ -592,9 +578,7 @@ class TestAJob:
             self.coordinator.create_place("bare")
             self.bench.add_board("bare", self.layer)
 
-        refused = self.bench.run(
-            "test", "--board", "bare" if broken.startswith("the place") else "prod", self.sha
-        )
+        refused = self.bench.run("test", "--board", "bare" if broken.startswith("the place") else "prod", self.sha)
 
         assert refused.returncode == 2, f"bench test refuses with exit 2 ({broken}): {refused}"
         lines = refused.stderr.splitlines()
@@ -662,9 +646,7 @@ class TestAJob:
         assert self.bench.systemctl_calls() == [], "the timer is left alone"
         assert self.coordinator.reservations() == [], "no reservation is left"
         (record,) = self.bench.records("prod")
-        assert not re.search(r" run (passed|failed|error)$", record.read_text(), re.M), (
-            "its record has no result line"
-        )
+        assert not re.search(r" run (passed|failed|error)$", record.read_text(), re.M), "its record has no result line"
 
     def test_a_waiting_job_that_loses_the_coordinator_ends_as_a_cancel(self):
         self.keep_image()
@@ -702,9 +684,7 @@ class TestAJob:
 
 
 class TestJobNames:
-    @pytest.mark.parametrize(
-        ("kind", "board"), [("test", "prod"), ("run", "zero"), ("run", "my-board")]
-    )
+    @pytest.mark.parametrize(("kind", "board"), [("test", "prod"), ("run", "zero"), ("run", "my-board")])
     def test_a_jobs_name_gives_back_its_kind_and_sha7(self, kind, board):
         sha = "5585caf" + "0" * 33
 
@@ -732,9 +712,7 @@ class TestTheHoldLimit:
         add_settings(run_unit_settings())
         monkeypatch.setattr(bench_run, "HOLD_LIMIT", 1)
         sha = "a" * 40
-        self.job = bench_run.Job(
-            str(bench_clone.root), "prod", MACHINE, sha, sha, "test", None, None, False, None, []
-        )
+        self.job = bench_run.Job(str(bench_clone.root), "prod", MACHINE, sha, sha, "test", None, None, False, None, [])
         monkeypatch.setenv("LG_USERNAME", self.job.name)
         self.alarms = []
         previous = signal.signal(signal.SIGALRM, lambda *_: self.alarms.append(1))

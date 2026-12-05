@@ -84,11 +84,7 @@ class Records:
         if name in self._cache and self._cache[name][0] == signature:
             return self._cache[name][1]
         text = paths[0].read_bytes().decode("utf-8", errors="replace")
-        reports = {
-            suite: _reports(path)
-            for suite, path in zip(_SUITES, paths[1:], strict=True)
-            if path.exists()
-        }
+        reports = {suite: _reports(path) for suite, path in zip(_SUITES, paths[1:], strict=True) if path.exists()}
         run = parse_run(name, text, reports)
         self._cache[name] = (signature, run)
         return run

@@ -56,9 +56,7 @@ def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
 
 def test_host_settings_leaves_every_field_none_when_the_settings_file_has_none():
     """Every field is None when the settings file is absent, or holds no `[github]` or `[run]`."""
-    nones = dict.fromkeys(
-        ["github_repo", "github_app_id", "github_private_key", "github_check", "run_unit"]
-    )
+    nones = dict.fromkeys(["github_repo", "github_app_id", "github_private_key", "github_check", "run_unit"])
     absent = config.host_settings(settings_file())
     settings_file().parent.mkdir(parents=True, exist_ok=True)
     settings_file().write_text("[other]\nkey = 1\n")

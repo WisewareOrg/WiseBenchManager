@@ -77,9 +77,7 @@ class Repo:
         Returns:
             list[str]: The output lines.
         """
-        run = subprocess.run(
-            ["git", *args], cwd=self.root, capture_output=True, text=True, check=False
-        )
+        run = subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True, check=False)
         assert run.returncode in ok, f"git {' '.join(args)} exited {run.returncode}: {run.stderr}"
         return run.stdout.splitlines()
 
@@ -136,9 +134,7 @@ VALID = [
     pytest.param(LAB, "from wisebench.fixtures.plugin import proxy", id="lab-from-fixtures"),
     pytest.param(LAB, "# from wisebench.tui import app", id="lab-comment"),
     pytest.param(LAB, "from wisebench.tuiish import app", id="lab-name-prefix-only"),
-    pytest.param(
-        FIXTURES, "from wisebench.fixtures.proxy import proxy", id="fixtures-from-fixtures"
-    ),
+    pytest.param(FIXTURES, "from wisebench.fixtures.proxy import proxy", id="fixtures-from-fixtures"),
     pytest.param(FIXTURES, "import wisebench", id="fixtures-bare-package"),
     pytest.param(FIXTURES, "# from wisebench.lab import state", id="fixtures-comment"),
     pytest.param(FIXTURES, "from wisebench.labs import state", id="fixtures-name-prefix-only"),

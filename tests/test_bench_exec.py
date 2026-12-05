@@ -151,9 +151,7 @@ class TestBenchExec:
 
     def start(self, *argv, cwd=None, stdin=None, env=None):
         """Start `bench <argv>` from the caller's working copy, or `cwd`; it keeps running."""
-        started = Exec(
-            self.tmp / f"exec-{next(self.numbers)}", list(argv), cwd or self.caller, stdin, env
-        )
+        started = Exec(self.tmp / f"exec-{next(self.numbers)}", list(argv), cwd or self.caller, stdin, env)
         self.cleanup.callback(started.kill)
         return started
 
@@ -175,9 +173,7 @@ class TestBenchExec:
         assert self.coordinator.reservations() == [], "no reservation is left"
         assert self.coordinator.holder("build") is None, "the builder is released"
         assert self.coordinator.holder(BOARD) is None, f"{BOARD} is released"
-        assert self.bench.hold_records() == [], (
-            f"no hold record is left: {self.bench.hold_records()}"
-        )
+        assert self.bench.hold_records() == [], f"no hold record is left: {self.bench.hold_records()}"
 
     def term_as_forked(self, command):
         """An environment in which exec sends itself SIGTERM as `command` is forked, before its
@@ -297,9 +293,7 @@ class TestBenchExec:
         returncode = waiting.returncode_within()
 
         assert reservation is not None, f"exec reserves {BOARD}"
-        assert reservation.prio == 0, (
-            f"exec ignores the inherited BENCH_PRIORITY, reserving at 0: {reservation.prio}"
-        )
+        assert reservation.prio == 0, f"exec ignores the inherited BENCH_PRIORITY, reserving at 0: {reservation.prio}"
         assert BOARD in notice, f"the notice names the place: {notice!r}"
         assert not ran_while_held, "the command waits for the place"
         assert returncode == 0, f"exec ends with the command's status: {waiting.stderr()!r}"
@@ -349,9 +343,7 @@ class TestBenchExec:
         assert ran.stdout().splitlines() == expected, (
             f"the command runs in {tree} at the caller's commit: {ran.stdout()!r}"
         )
-        assert tree.resolve() in self.bench.worktrees(), (
-            f"{tree} is made as a worktree of the clone"
-        )
+        assert tree.resolve() in self.bench.worktrees(), f"{tree} is made as a worktree of the clone"
         self.assert_nothing_left()
 
     def test_exec_from_a_subdirectory_of_the_callers_checkout_runs_at_its_commit(self):
@@ -390,9 +382,7 @@ class TestBenchExec:
         errors = refused.bench_errors()
         assert len(errors) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
         assert "fatal:" in errors[0], f"the line carries git's own first line: {errors[0]!r}"
-        assert not self.bench.disabled(BOARD).exists(), (
-            "a bench fault under exec writes no DISABLED"
-        )
+        assert not self.bench.disabled(BOARD).exists(), "a bench fault under exec writes no DISABLED"
         assert not self.ran.exists(), "the command never ran"
         self.assert_nothing_left()
 
@@ -433,9 +423,7 @@ class TestBenchExec:
 
         assert returncode == 5, f"exec exits with the command's own status, not 2: {returncode}"
         assert len(running.bench_errors()) == 1, f"one BENCH ERROR line: {running.stderr()!r}"
-        assert self.bench.hold_records() == [], (
-            f"no hold record is left: {self.bench.hold_records()}"
-        )
+        assert self.bench.hold_records() == [], f"no hold record is left: {self.bench.hold_records()}"
 
     # Signals.
 
@@ -513,9 +501,7 @@ class TestBenchExec:
         os.killpg(running.pid, signal.SIGINT)
         returncode = running.returncode_within(30)
 
-        assert returncode == 128 + signal.SIGINT, (
-            f"exec exits 128+2 as the command died: {returncode}"
-        )
+        assert returncode == 128 + signal.SIGINT, f"exec exits 128+2 as the command died: {returncode}"
         self.assert_nothing_left()
 
     # The command's environment.
@@ -526,9 +512,7 @@ class TestBenchExec:
 
         ran = self.run("exec", "build", "--", *touching(self.ran), env=caller)
 
-        assert ran.returncode == 0, (
-            f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
-        )
+        assert ran.returncode == 0, f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
         assert self.ran.exists(), "the command ran"
         self.assert_nothing_left()
 
@@ -548,9 +532,7 @@ class TestBenchExec:
         added = {key: seen[key] for key in seen.keys() - expected.keys()}
         removed = sorted(expected.keys() - seen.keys())
         changed = {
-            key: (seen[key], expected[key])
-            for key in seen.keys() & expected.keys()
-            if seen[key] != expected[key]
+            key: (seen[key], expected[key]) for key in seen.keys() & expected.keys() if seen[key] != expected[key]
         }
         assert added == {}, f"exec adds no variable for {place}: {added}"
         assert removed == [], f"exec removes no variable for {place}: {removed}"
@@ -565,9 +547,7 @@ class TestBenchExec:
 
         ran = self.run("exec", "build", "--", *inner)
 
-        assert ran.returncode == 0, (
-            f"the inner exec passes through with no coordinator: {ran.stderr()!r}"
-        )
+        assert ran.returncode == 0, f"the inner exec passes through with no coordinator: {ran.stderr()!r}"
         assert self.ran.exists(), "the command ran"
         self.assert_nothing_left()
 
@@ -613,9 +593,7 @@ class TestBenchExec:
         for attempt in eventually():
             with attempt:
                 assert go.with_name("go.started").exists(), "the first exec holds build"
-        assert self.bench.hold_records() == ["build"], (
-            f"build's hold record: {self.bench.hold_records()}"
-        )
+        assert self.bench.hold_records() == ["build"], f"build's hold record: {self.bench.hold_records()}"
 
         second = self.start("exec", "build", "--", *touching(self.ran), cwd=self.trees["build"])
         lined_up = self.coordinator.reservations_once(

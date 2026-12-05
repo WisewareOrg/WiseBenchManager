@@ -28,9 +28,7 @@ class TestTheTick:
         bench.image(layer.sha).mkdir(parents=True)
         key = tmp_path / "app.pem"
         key.write_text("not-a-real-key")
-        add_settings(
-            f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
-        )
+        add_settings(f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n')
         self.github = GitHub(monkeypatch)
         with contextlib.ExitStack() as cleanup:
             cleanup.callback(bench.kill_jobs)
@@ -119,9 +117,7 @@ BAD_STATE_SETTINGS = {
 def test_the_argv_table_covers_every_subcommand_of_the_parser():
     """A new subcommand fails here until the table below it covers it."""
     parser = cli.build_parser()
-    subcommands = next(
-        action for action in parser._actions if isinstance(action, argparse._SubParsersAction)
-    ).choices
+    subcommands = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction)).choices
 
     assert set(subcommands) == set(ARGV_BY_SUBCOMMAND), (
         f"parser subcommands {sorted(subcommands)}, argv table {sorted(ARGV_BY_SUBCOMMAND)}"
@@ -137,9 +133,7 @@ class TestTheStateFolderKey:
 
     @pytest.mark.parametrize("settings", BAD_STATE_SETTINGS.values(), ids=BAD_STATE_SETTINGS.keys())
     @pytest.mark.parametrize("argv", ARGV_BY_SUBCOMMAND.values(), ids=ARGV_BY_SUBCOMMAND.keys())
-    def test_every_subcommand_exits_2_naming_the_key_and_file_when_the_folder_is_unusable(
-        self, argv, settings
-    ):
+    def test_every_subcommand_exits_2_naming_the_key_and_file_when_the_folder_is_unusable(self, argv, settings):
         """The state folder key is absent or relative: exit 2, nothing started."""
         settings_file().write_text(settings)
 

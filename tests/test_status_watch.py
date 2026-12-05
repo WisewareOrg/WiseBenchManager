@@ -159,9 +159,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
             self.stubs.jobs.return_value = list(jobs)
             return self.stubs
         stubs = self.stubs = types.SimpleNamespace(
-            jobs=self.enterContext(
-                mock.patch.object(bench_io.BenchIO, "jobs", autospec=True, return_value=list(jobs))
-            ),
+            jobs=self.enterContext(mock.patch.object(bench_io.BenchIO, "jobs", autospec=True, return_value=list(jobs))),
             preview=self.enterContext(
                 mock.patch.object(
                     bench_io.BenchIO,
@@ -171,9 +169,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
                 )
             ),
             start=self.enterContext(
-                mock.patch.object(
-                    bench_run, "start_by_hand", autospec=True, return_value=(NAME, "5" * 40)
-                )
+                mock.patch.object(bench_run, "start_by_hand", autospec=True, return_value=(NAME, "5" * 40))
             ),
         )
         return stubs
@@ -278,10 +274,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     def table(self, selector):
         """A table's rows: each one's key and the text of its cells."""
         table = self.app.query_one(selector, DataTable)
-        return [
-            (row.key.value, [str(cell).strip() for cell in table.get_row(row.key)])
-            for row in table.ordered_rows
-        ]
+        return [(row.key.value, [str(cell).strip() for cell in table.get_row(row.key)]) for row in table.ordered_rows]
 
     def keys_of(self, selector):
         """The keys of a table's rows."""
@@ -504,9 +497,7 @@ class TestSuite(WatchCase):
 
             assert left == [True, False], "the passed test opened, the running one folded"
             assert after_read == [True, False], "both stay as they were left"
-            assert self.tests == [("a", True, ["passed"]), ("b", True, ["one", "two"])], (
-                "opened on all of its output"
-            )
+            assert self.tests == [("a", True, ["passed"]), ("b", True, ["one", "two"])], "opened on all of its output"
 
     async def test_output_then_failure_lines_show_once_in_order_as_either_grows(self):
         self.suite(queued("a"), started_log("a", 26, "l1"))
@@ -657,9 +648,7 @@ class TestQueue(ToyWatchCase):
             await self.press("2")
             await self.eventually(lambda: self.shas_shown() == ["1111111"], "zero's job only")
             await self.command(":remove")
-            await self.eventually(
-                partial(self.says, "removed waiting job hand-zero-1111111"), "it is cancelled"
-            )
+            await self.eventually(partial(self.says, "removed waiting job hand-zero-1111111"), "it is cancelled")
             alive = host.jobs_after_waiting(seconds=30)
 
             assert alive == [], f"the cancelled job ends: {alive}"
@@ -761,9 +750,7 @@ class TestRunCommand(ToyWatchCase):
         self.give_the_bench_a_clone()
         async with self.watch():
             await self.command(":run nosuch")
-            await self.eventually(
-                lambda: self.message == "nosuch does not resolve to a commit", "why not"
-            )
+            await self.eventually(lambda: self.message == "nosuch does not resolve to a commit", "why not")
 
             assert self.waiting_tokens() == [], "nothing waits in labgrid"
 
@@ -771,9 +758,7 @@ class TestRunCommand(ToyWatchCase):
         async with self.watch():
             (self.records.parent / "env.yaml").unlink()
             await self.command(":run HEAD")
-            await self.eventually(
-                partial(self.says, f"{BOARD} has no env.yaml"), "why nothing starts"
-            )
+            await self.eventually(partial(self.says, f"{BOARD} has no env.yaml"), "why nothing starts")
             box = str(self.app.query_one("#bottom").children[0].render()).strip()
 
             assert box == BOARD, f"the board stays shown until b or B: {box}"
@@ -784,9 +769,7 @@ class TestRunCommand(ToyWatchCase):
             await self.press(*":run")
             before = self.tab
             await self.press(*" HEAD")
-            await self.eventually(
-                lambda: '"first", clean tree' in self.shown("#preview"), "the commit's subject"
-            )
+            await self.eventually(lambda: '"first", clean tree' in self.shown("#preview"), "the commit's subject")
 
             assert (before, self.tab) == ("run", "queue"), "the Queue shows once a ref is typed"
 
@@ -840,9 +823,7 @@ class TestRemoveCommand(WatchCase):
             await self.selected("1111111")
             await self.press("j")
             await self.command(":remove")
-            await self.eventually(
-                partial(self.says, f"removed waiting job {self.SECOND}"), "what went"
-            )
+            await self.eventually(partial(self.says, f"removed waiting job {self.SECOND}"), "what went")
 
             assert self.waiting_tokens() == [self.first], "only the selected job's reservation"
 
@@ -854,9 +835,7 @@ class TestRemoveCommand(WatchCase):
             self.coordinator.cancel(self.first)
             await self.selected("2222222")
             await self.press("enter")
-            await self.eventually(
-                lambda: f"no waiting job {self.FIRST}" in self.message, "it had gone"
-            )
+            await self.eventually(lambda: f"no waiting job {self.FIRST}" in self.message, "it had gone")
 
             assert self.waiting_tokens() == [self.second], "the row in its place stays"
 
@@ -905,9 +884,7 @@ class TestBenchCommands(WatchCase):
                 with self.subTest(text):
                     await self.command(text)
 
-                    await self.eventually(
-                        partial(self.says, f"unknown command {text}"), "the command is refused"
-                    )
+                    await self.eventually(partial(self.says, f"unknown command {text}"), "the command is refused")
                     assert self.commands() == [], "the timer is left alone"
                     assert self.disabled.exists(), "DISABLED is left in place"
 
@@ -919,9 +896,7 @@ class TestBenchCommands(WatchCase):
                     for each in commands:
                         await self.command(each)
 
-                    await self.eventually(
-                        partial(self.says, f"systemctl failed: no {verb}"), "why not"
-                    )
+                    await self.eventually(partial(self.says, f"systemctl failed: no {verb}"), "why not")
 
     async def test_enable_asks_and_y_enables(self):
         async with self.watch():
@@ -1015,9 +990,7 @@ class TestBoards(WatchCase):
     async def test_the_view_opens_on_the_first_board_by_name_named_in_an_outlined_box(self):
         async with self.watch():
             box = self.board_box
-            state_after_box = self.app.query_one("#bottom").children.index(
-                self.app.query_one("#state")
-            )
+            state_after_box = self.app.query_one("#bottom").children.index(self.app.query_one("#state"))
 
             assert box == ("alpha", True), f"the shown board's name, outlined: {box}"
             assert state_after_box == 1, "the state badge follows the board's box"
@@ -1387,9 +1360,7 @@ class TestCost(WatchCase):
             assert after[:-1] == rows, "the rows before it are the same rows"
 
 
-@pytest.mark.parametrize(
-    ("stdin", "stdout", "started"), [(False, True, 0), (True, False, 0), (True, True, 1)]
-)
+@pytest.mark.parametrize(("stdin", "stdout", "started"), [(False, True, 0), (True, False, 0), (True, True, 1)])
 def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
     monkeypatch, capsys, bench_clone, stdin, stdout, started
 ):
@@ -1410,9 +1381,7 @@ def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
     assert app.return_value.run.call_count == started, "the app starts only on a terminal"
 
 
-def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(
-    monkeypatch, capsys, bench_clone
-):
+def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(monkeypatch, capsys, bench_clone):
     (bench_clone.root / "boards" / BOARD).mkdir(parents=True)
     app = mock.create_autospec(status.Watch)
     monkeypatch.setattr(status, "Watch", app)

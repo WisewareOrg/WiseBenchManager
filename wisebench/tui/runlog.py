@@ -26,9 +26,7 @@ _PHASES = (
     ("Loading cache...done.", "parsing recipes"),
     ("Parsing recipes...done.", "initialising tasks"),
 )
-_TASK = re.compile(
-    r"recipe (?P<recipe>\S+): task (?P<task>\S+): (?P<what>Started|Succeeded|Failed)"
-)
+_TASK = re.compile(r"recipe (?P<recipe>\S+): task (?P<task>\S+): (?P<what>Started|Succeeded|Failed)")
 KAS_STAMP = r"^(?P<ts>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) - "
 _KAS_PREFIX = re.compile(KAS_STAMP + r"INFO\s+- NOTE: ")
 
@@ -297,18 +295,14 @@ class _StageBuilder:
             phases = by_node.get(row.name, []) if row.kind == "test" else []
             if row.kind == "setup":
                 following = next((r for r in self.rows[index + 1 :] if r.kind == "test"), None)
-                setup = [
-                    r for r in by_node.get(following and following.name, []) if r["when"] == "setup"
-                ]
+                setup = [r for r in by_node.get(following and following.name, []) if r["when"] == "setup"]
                 outcome = setup[0]["outcome"] if setup else "open"
             elif any(r.get("when") == "teardown" for r in phases):
                 outcome = max((r["outcome"] for r in phases), key=lambda o: _SEVERITY.get(o, 0))
                 failure = _failure(phases) if outcome == "failed" else ()
             else:
                 outcome = "open" if row.started is not None else "not-started"
-            sections.append(
-                Section(row.id, row.kind, row.name, outcome, row.started, tuple(row.lines), failure)
-            )
+            sections.append(Section(row.id, row.kind, row.name, outcome, row.started, tuple(row.lines), failure))
         started = self.state not in ("not-started", "skipped")
         progress = _progress(self.lines) if self.name == "build" and started else None
         return Stage(

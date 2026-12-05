@@ -17,9 +17,7 @@ FAILURES = [
         id="stderr",
     ),
     pytest.param(dict(returncode=5, stderr=""), "systemctl failed: exit 5", id="no stderr"),
-    pytest.param(
-        dict(raises=OSError("no systemctl")), "systemctl failed: no systemctl", id="oserror"
-    ),
+    pytest.param(dict(raises=OSError("no systemctl")), "systemctl failed: no systemctl", id="oserror"),
     pytest.param(
         dict(raises=subprocess.TimeoutExpired("systemctl", 1)),
         f"systemctl failed: {subprocess.TimeoutExpired('systemctl', 1)}",
@@ -61,17 +59,13 @@ def test_enable_without_a_disabled_file_still_starts_the_timer(systemctl, tmp_pa
 
 
 @pytest.mark.parametrize(("answer", "text"), FAILURES)
-def test_enable_returns_the_start_failure_text_and_does_not_raise(
-    systemctl, tmp_path, answer, text
-):
+def test_enable_returns_the_start_failure_text_and_does_not_raise(systemctl, tmp_path, answer, text):
     systemctl.answer("start", **answer)
 
     assert bench_state.enable(tmp_path, "bench-run") == text
 
 
-def test_enable_that_cannot_remove_disabled_says_so_and_does_not_start_the_timer(
-    systemctl, tmp_path
-):
+def test_enable_that_cannot_remove_disabled_says_so_and_does_not_start_the_timer(systemctl, tmp_path):
     (tmp_path / "DISABLED").mkdir()
     with pytest.raises(OSError) as refused:
         (tmp_path / "DISABLED").unlink()
@@ -100,9 +94,7 @@ def live_run(*extra, started="run started kind=run ref=main pr=1 name=" + NAME):
     ],
     ids=["its name holds the board", "another name", "nobody", "result line", "record from main"],
 )
-def test_a_run_is_live_only_with_no_result_line_and_its_name_among_labgrids_users(
-    run, users, expected
-):
+def test_a_run_is_live_only_with_no_result_line_and_its_name_among_labgrids_users(run, users, expected):
     live = bench_state.is_live(run, users)
 
     assert live is expected, f"is_live is {live} for users {users}"

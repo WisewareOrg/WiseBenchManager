@@ -43,7 +43,7 @@ testpaths = ["tests"]
 addopts = "-p no:wisebench -p no:labgrid -p pytester"
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "D"]

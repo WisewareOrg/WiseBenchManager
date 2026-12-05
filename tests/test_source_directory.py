@@ -44,9 +44,7 @@ def source(tmp_path, bench):
     return path, source_repo(path)
 
 
-def test_an_unpushed_commit_in_the_directory_is_started_and_present_in_the_clone(
-    source, bench, capsys
-):
+def test_an_unpushed_commit_in_the_directory_is_started_and_present_in_the_clone(source, bench, capsys):
     path, sha = source
     assert not has_commit(bench.clone, sha)
     pushed_since = bench.layer.commit("pushed after the clone")
@@ -71,9 +69,7 @@ def test_a_ref_that_resolves_only_in_the_checkout_is_refused_for_a_directory(sou
     assert bench.jobs() == []
 
 
-def test_a_relative_directory_resolves_against_the_callers_directory(
-    tmp_path, source, bench, monkeypatch
-):
+def test_a_relative_directory_resolves_against_the_callers_directory(tmp_path, source, bench, monkeypatch):
     _, sha = source
     work = tmp_path / "work"
     work.mkdir()
@@ -86,16 +82,12 @@ def test_a_relative_directory_resolves_against_the_callers_directory(
 
 def refs_and_fetch_head(checkout):
     """The checkout's refs, and whether `FETCH_HEAD` exists there."""
-    refs = subprocess.run(
-        ["git", "for-each-ref"], cwd=checkout, check=True, capture_output=True, text=True
-    ).stdout
+    refs = subprocess.run(["git", "for-each-ref"], cwd=checkout, check=True, capture_output=True, text=True).stdout
     return refs, (checkout / ".git" / "FETCH_HEAD").exists()
 
 
 class TestPreview:
-    def test_the_commit_and_subject_are_the_directorys_and_clean_is_the_checkouts(
-        self, source, bench
-    ):
+    def test_the_commit_and_subject_are_the_directorys_and_clean_is_the_checkouts(self, source, bench):
         path, sha = source
         checkout = bench.board("prod") / "checkout"
         (checkout / "tracked.txt").write_text("changed\n")
@@ -122,9 +114,7 @@ class TestFetchFromADirectory:
         assert has_commit(bench.clone, sha)
         assert refs_and_fetch_head(bench.clone) == before
 
-    def test_a_fetch_the_directory_cannot_serve_exits_2_and_starts_no_job(
-        self, source, bench, capsys
-    ):
+    def test_a_fetch_the_directory_cannot_serve_exits_2_and_starts_no_job(self, source, bench, capsys):
         path, _ = source
         git(bench.clone, "config", "protocol.file.allow", "never")
 
