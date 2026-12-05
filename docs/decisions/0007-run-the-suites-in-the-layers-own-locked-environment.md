@@ -1,7 +1,8 @@
 # 0007 — Run the suites in the layer's own locked environment
 
 **Status:** accepted
-**Decided:** 2026-12-03 (the owner's design ruling, built in WisewareOrg/WiseBenchManager#124)
+**Decided:** 2026-12-03 (WisewareOrg/WiseBenchManager#124 run each job under the candidate's own pinned
+WiseBenchManager)
 **Rev:** 1
 
 ## Revisions
@@ -37,7 +38,6 @@ locked environment**, with the WiseBenchManager the layer pins supplying `proxy`
   lock file ships.
 - **A layer that pins no WiseBenchManager has no `proxy` and no `bench_candidate`.** Its target
   suite exits 4 on `--bench-candidate`, a bench fault.
-- **`run.json` names the pinned WiseBenchManager version**, the one the suite ran under.
 
 **Premise that would reopen this:** a layer whose suites cannot run in an environment the layer
 locks itself, or a host-side step that must run under the layer's pinned code.
