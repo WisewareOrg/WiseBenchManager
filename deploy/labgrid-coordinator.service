@@ -2,7 +2,7 @@
 Description=labgrid coordinator: the places, reservations and holders the bench's jobs wait in
 
 [Service]
-ExecStart=/path/to/the/venv/bin/labgrid-coordinator -l 127.0.0.1:20408
+ExecStart=%h/.local/bin/labgrid-coordinator -l 127.0.0.1:20408
 StateDirectory=labgrid-coordinator
 WorkingDirectory=%S/labgrid-coordinator
 Restart=always
