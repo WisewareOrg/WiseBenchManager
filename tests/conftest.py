@@ -2,8 +2,10 @@
 
 import subprocess
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from bench_host import Coordinator, ToyWorld
@@ -13,27 +15,27 @@ import wisebench
 
 
 @pytest.fixture(autouse=True)
-def _isolated_home(monkeypatch, tmp_path):
+def _isolated_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Point HOME at `tmp_path` for the duration of one test.
 
     Args:
-        monkeypatch (pytest.MonkeyPatch): Restores the real HOME at teardown.
-        tmp_path (pathlib.Path): The test's own temporary directory.
+        monkeypatch: Restores the real HOME at teardown.
+        tmp_path: The test's own temporary directory.
     """
     isolate_home(monkeypatch, tmp_path)
 
 
 @pytest.fixture(scope="session")
-def toy_world(tmp_path_factory):
+def toy_world(tmp_path_factory: pytest.TempPathFactory) -> ToyWorld:
     """What every toy layer pins, made once per session: the session's only network phase.
 
     The world is made under its own HOME, as session fixtures run before `_isolated_home`.
 
     Args:
-        tmp_path_factory (pytest.TempPathFactory): Makes the world's directory.
+        tmp_path_factory: Makes the world's directory.
 
     Returns:
-        bench_host.ToyWorld: The session's world.
+        The session's world.
     """
     root = tmp_path_factory.mktemp("toy-world")
     (root / "home").mkdir()
@@ -43,7 +45,7 @@ def toy_world(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
-def bench_clone(monkeypatch, tmp_path, _isolated_home):
+def bench_clone(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, _isolated_home: None) -> SimpleNamespace:
     """Make a fake state folder and name it in the fake settings file, for every test.
 
     HOME is `tmp_path`; its `~/.config/wisebench/bench.toml` holds `[state] folder` naming the
@@ -54,13 +56,13 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     unrelated empty directory.
 
     Args:
-        monkeypatch (pytest.MonkeyPatch): Restores `wisebench.__file__` and the working directory.
-        tmp_path (pathlib.Path): The test's own temporary directory.
-        _isolated_home (None): Orders this fixture after HOME is set.
+        monkeypatch: Restores `wisebench.__file__` and the working directory.
+        tmp_path: The test's own temporary directory.
+        _isolated_home: Orders this fixture after HOME is set.
 
     Returns:
-        types.SimpleNamespace: `root`, `elsewhere` (the working
-        directory) and `bench_env` (the path of the fake `bench.env`).
+        A namespace holding `root`, `elsewhere` (the working directory) and `bench_env` (the path of
+        the fake `bench.env`).
     """
     root = clone_root(tmp_path)
     root.mkdir()
@@ -83,15 +85,15 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
 
 
 @pytest.fixture
-def job_record_dir(monkeypatch, tmp_path):
+def job_record_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """Run as the job process does: `BENCH_RECORD_DIR` names a fresh folder, which is returned.
 
     Args:
-        monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
-        tmp_path (pathlib.Path): The record folder is made under it.
+        monkeypatch: Restores the environment at teardown.
+        tmp_path: The record folder is made under it.
 
     Returns:
-        pathlib.Path: The record folder, not yet created.
+        The record folder, not yet created.
     """
     record_dir = tmp_path / "record"
     monkeypatch.setenv("BENCH_RECORD_DIR", str(record_dir))
@@ -104,32 +106,44 @@ ALLOWED_VERBS = ("is-active", "stop", "start")
 class Systemctl:
     """The recorded `systemctl` calls and the answers they get.
 
-    Args:
-        calls (list[list[str]]): The argv of each call, in order.
-        invocations (list[tuple[list[str], dict]]): The argv and keyword arguments of each call.
+    Attributes:
+        calls: The argv of each call, in order.
+        invocations: The argv and keyword arguments of each call.
     """
 
-    def __init__(self):
+    calls: list[list[str]]
+    invocations: list[tuple[list[str], dict[str, Any]]]
+
+    def __init__(self) -> None:
+        """An empty recorder; every verb answers by default."""
         self.calls = []
         self.invocations = []
         self._answers = {}
 
-    def answer(self, verb, returncode=0, stderr="", raises=None):
+    def answer(self, verb: str, returncode: int = 0, stderr: str = "", raises: BaseException | None = None) -> None:
         """Set what every later `systemctl --user <verb> ...` call returns or raises.
 
         Args:
-            verb (str): The systemctl verb, such as "stop".
-            returncode (int): The exit code.
-            stderr (str): The captured stderr text.
-            raises (BaseException | None): Raised instead of returning.
+            verb: The systemctl verb, such as "stop".
+            returncode: The exit code.
+            stderr: The captured stderr text.
+            raises: Raised instead of returning.
         """
         self._answers[verb] = (returncode, stderr, raises)
 
-    def run(self, command, **kwargs):
+    def run(self, command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str | bytes]:
         """Record the call and answer it; the stand-in for `subprocess.run`.
+
+        Args:
+            command: The argv; its third word is the verb.
+            **kwargs: The keyword arguments `subprocess.run` was called with.
+
+        Returns:
+            The scripted result, its output text when `text` was asked for, else bytes.
 
         Raises:
             AssertionError: The verb is not one of `is-active`, `stop` and `start`.
+            raises: The exception the test scripted for the verb with `answer`.
         """
         self.calls.append(list(command))
         self.invocations.append((list(command), kwargs))
@@ -147,7 +161,7 @@ class Systemctl:
 
 
 @pytest.fixture(autouse=True)
-def systemctl(monkeypatch):
+def systemctl(monkeypatch: pytest.MonkeyPatch) -> Systemctl:
     """Answer every `systemctl` call through `subprocess.run` with a recording fake.
 
     The real binary never runs. By default `is-active` exits 3 and every other call exits 0;
@@ -155,15 +169,25 @@ def systemctl(monkeypatch):
     further must pass `systemctl` commands on to the `subprocess.run` it finds in place.
 
     Args:
-        monkeypatch (pytest.MonkeyPatch): Restores `subprocess.run` at teardown.
+        monkeypatch: Restores `subprocess.run` at teardown.
 
     Returns:
-        Systemctl: The recorder.
+        The recorder.
     """
     fake = Systemctl()
     real_run = subprocess.run
 
-    def run(command, *args, **kwargs):
+    def run(command: list[str], *args: Any, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+        """Answer a `systemctl` command with the recorder; run any other as `subprocess.run` did.
+
+        Args:
+            command: The argv.
+            *args: The other positional arguments of `subprocess.run`.
+            **kwargs: Its keyword arguments.
+
+        Returns:
+            The recorder's answer, or the real result.
+        """
         if Path(command[0]).name == "systemctl":
             return fake.run(command, **kwargs)
         return real_run(command, *args, **kwargs)
@@ -173,11 +197,14 @@ def systemctl(monkeypatch):
 
 
 @pytest.fixture
-def local_zone(monkeypatch):
+def local_zone(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Pin the process time zone to UTC+3, so the local clock text a screen shows is fixed.
 
     Args:
-        monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
+        monkeypatch: Restores the environment at teardown.
+
+    Yields:
+        None: While the time zone is pinned.
     """
     monkeypatch.setenv("TZ", "ABC-3")
     time.tzset()
@@ -187,15 +214,15 @@ def local_zone(monkeypatch):
 
 
 @pytest.fixture
-def coordinator(tmp_path, monkeypatch):
+def coordinator(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Coordinator]:
     """A real `labgrid-coordinator` on a free local port, named to the bench by `LG_COORDINATOR`.
 
     Args:
-        tmp_path (pathlib.Path): Its working directory goes in here.
-        monkeypatch (pytest.MonkeyPatch): Restores `LG_COORDINATOR` at teardown.
+        tmp_path: Its working directory goes in here.
+        monkeypatch: Restores `LG_COORDINATOR` at teardown.
 
     Yields:
-        bench_host.Coordinator: The running coordinator; it is stopped at teardown.
+        Coordinator: The running coordinator; it is stopped at teardown.
     """
     with Coordinator.started(tmp_path / "coordinator") as running:
         monkeypatch.setenv("LG_COORDINATOR", running.address)

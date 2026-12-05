@@ -3,6 +3,7 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from wisebench.tui import runlog
 
@@ -13,29 +14,67 @@ SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 NAMES = ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite", "posted")
 
 
-def t(hour, minute=0, second=0):
-    """2026-11-10 at the given UTC time."""
+def t(hour: int, minute: int = 0, second: int = 0) -> datetime:
+    """2026-11-10 at the given UTC time.
+
+    Args:
+        hour: The hour.
+        minute: The minute.
+        second: The second.
+
+    Returns:
+        The moment.
+    """
     return datetime(2026, 11, 10, hour, minute, second, tzinfo=UTC)
 
 
 NOW = t(10, 7, 30)
 
 
-def mark(event, minute=0, second=0, fraction=""):
-    """One `bench:` marker line at 2026-11-10 03:<minute>:<second>, newline-terminated."""
+def mark(event: str, minute: int = 0, second: int = 0, fraction: str = "") -> str:
+    """One `bench:` marker line at 2026-11-10 03:<minute>:<second>, newline-terminated.
+
+    Args:
+        event: The marker's text after the timestamp.
+        minute: The minute.
+        second: The second.
+        fraction: The timestamp's fraction of a second, with its point, or none.
+
+    Returns:
+        The line.
+    """
     return f"bench: 2026-11-10T03:{minute:02d}:{second:02d}{fraction}+00:00 {event}\n"
 
 
-def rep(nodeid, when, outcome, longrepr=None):
-    """One pytest-reportlog TestReport line as a dict."""
+def rep(nodeid: str, when: str, outcome: str, longrepr: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    """One pytest-reportlog TestReport line as a dict.
+
+    Args:
+        nodeid: The test's node id.
+        when: `setup`, `call` or `teardown`.
+        outcome: The report's outcome.
+        longrepr: The report's failure text or record; left out when None.
+
+    Returns:
+        The line, as pytest-reportlog writes it.
+    """
     out = {"$report_type": "TestReport", "nodeid": nodeid, "when": when, "outcome": outcome}
     if longrepr is not None:
         out["longrepr"] = longrepr
     return out
 
 
-def reports(nodeid, outcome="passed", message=None):
-    """The three reports pytest writes for a test that ran to the end; `message` is its crash."""
+def reports(nodeid: str, outcome: str = "passed", message: str | None = None) -> list[dict[str, Any]]:
+    """The three reports pytest writes for a test that ran to the end; `message` is its crash.
+
+    Args:
+        nodeid: The test's node id.
+        outcome: The call's outcome.
+        message: The crash's message; none when None.
+
+    Returns:
+        The setup, call and teardown reports.
+    """
     crash = message and {"reprcrash": {"path": "t.py", "lineno": 3, "message": message}}
     return [
         rep(nodeid, "setup", "passed"),
@@ -44,43 +83,83 @@ def reports(nodeid, outcome="passed", message=None):
     ]
 
 
-def output(*lines):
-    """Output lines, each newline-terminated."""
+def output(*lines: str) -> str:
+    """Output lines, each newline-terminated.
+
+    Args:
+        *lines: The lines.
+
+    Returns:
+        Them joined.
+    """
     return "".join(f"{line}\n" for line in lines)
 
 
-def queued(*nodeids):
-    """The markers of the tests a suite will run."""
+def queued(*nodeids: str) -> str:
+    """The markers of the tests a suite will run.
+
+    Args:
+        *nodeids: The tests' node ids.
+
+    Returns:
+        The markers.
+    """
     return "".join(mark(f"test queued {nodeid}", 25) for nodeid in nodeids)
 
 
-def started_log(nodeid, minute, *lines):
-    """A test's marker and its output."""
+def started_log(nodeid: str, minute: int, *lines: str) -> str:
+    """A test's marker and its output.
+
+    Args:
+        nodeid: The test's node id.
+        minute: The minute it started.
+        *lines: Its output lines.
+
+    Returns:
+        The marker and the output.
+    """
     return mark(f"test started {nodeid}", minute) + output(*lines)
 
 
-def setup_log(name, minute, *lines):
-    """A setup's marker and its output."""
+def setup_log(name: str, minute: int, *lines: str) -> str:
+    """A setup's marker and its output.
+
+    Args:
+        name: The setup's name.
+        minute: The minute it started.
+        *lines: Its output lines.
+
+    Returns:
+        The marker and the output.
+    """
     return mark(f"setup {name} started", minute) + output(*lines)
 
 
-def run_log(until=None, state="open", kind="run", ref="main", pr=31, name=None, **bodies):
+def run_log(
+    until: str | None = None,
+    state: str = "open",
+    kind: str = "run",
+    ref: str = "main",
+    pr: int | None = 31,
+    name: str | None = None,
+    **bodies: str,
+) -> str:
     """A run's log: every stage passed up to `until`, which is left in `state`.
 
     Stages start five minutes apart and last two seconds. A run whose last stage is not open ends
     at 03:59 with the result that state gives it.
 
     Args:
-        until (str | None): The last stage started; None for a run that passed.
-        state (str): That stage's state: "open", "passed", "failed", "error" or "skipped".
-        kind (str): "run" or "test".
-        ref (str): The ref.
-        pr (int | None): The PR, for a "run".
-        name (str | None): The run's labgrid name, ending its started line; None for none.
-        **bodies (str): Per stage, the text between its markers.
+        until: The last stage started; None for a run that passed.
+        state: That stage's state: "open", "passed", "failed", "error" or "skipped".
+        kind: "run" or "test".
+        ref: The ref.
+        pr: The PR, for a "run".
+        name: The run's labgrid name, ending its started line; None for none.
+        **bodies: Per stage, the text between its markers.
 
     Returns:
-        str: The text of `bench.log`.
+        The text of `bench.log`.
     """
     started = f"run started kind={kind} ref={ref}" + (f" pr={pr}" if pr else "")
     text = mark(started + (f" name={name}" if name else ""))
@@ -97,31 +176,51 @@ def run_log(until=None, state="open", kind="run", ref="main", pr=31, name=None, 
     return text
 
 
-def parsed(text, suite_reports=None, record=STAMP):
-    """The `Run` read from a log's text; `suite_reports` are the target suite's report lines."""
+def parsed(text: str, suite_reports: list[dict[str, Any]] | None = None, record: str = STAMP) -> runlog.Run:
+    """The `Run` read from a log's text; `suite_reports` are the target suite's report lines.
+
+    Args:
+        text: The text of `bench.log`.
+        suite_reports: The target suite's report lines.
+        record: The record folder's name.
+
+    Returns:
+        The run.
+    """
     return runlog.parse_run(record, text, {"target_suite": suite_reports or []})
 
 
-def stage_of(run, name):
-    """The stage of `run` called `name`."""
+def stage_of(run: runlog.Run, name: str) -> runlog.Stage:
+    """The stage of `run` called `name`.
+
+    Args:
+        run: The run.
+        name: The stage's name.
+
+    Returns:
+        The stage.
+    """
     return next(stage for stage in run.stages if stage.name == name)
 
 
 def job(
-    kind="test",
-    token="T3",
-    name="hand-zero-1111111",
-    sha="1111111",
-    added="2026-11-10T03:15:00+00:00",
-):
+    kind: str = "test",
+    token: str = "T3",
+    name: str = "hand-zero-1111111",
+    sha: str = "1111111",
+    added: str = "2026-11-10T03:15:00+00:00",
+) -> dict[str, str]:
     """A job waiting for the board, as `BenchIO.jobs` lists it from labgrid's reservations.
 
     Args:
-        kind (str): "test" for a hand job, "run" for a CI job; the prefix of its labgrid name.
-        token (str): Its reservation's token, the row's key and what `:remove` cancels.
-        name (str): Its labgrid name, which `:remove`'s message names.
-        sha (str): The sha7 its labgrid name ends in.
-        added (str): Its reservation's `created`, ISO-8601.
+        kind: "test" for a hand job, "run" for a CI job; the prefix of its labgrid name.
+        token: Its reservation's token, the row's key and what `:remove` cancels.
+        name: Its labgrid name, which `:remove`'s message names.
+        sha: The sha7 its labgrid name ends in.
+        added: Its reservation's `created`, ISO-8601.
+
+    Returns:
+        The job, as a row of `BenchIO.jobs`.
     """
     return {"kind": kind, "token": token, "name": name, "sha": sha, "added": added}
 
@@ -129,9 +228,12 @@ def job(
 REAL_RUN = Path(__file__).parent / "fixtures" / "real_run"
 
 
-def real_run():
-    """The committed, scrubbed record of a host `bench test` (kind=test, every stage passed)
-    parsed with `runlog.parse_run`."""
+def real_run() -> runlog.Run:
+    """The committed, scrubbed record of a host `bench test` (kind=test, every stage passed).
+
+    Returns:
+        The record, parsed with `runlog.parse_run`.
+    """
     suite_reports = {
         suite_name: [json.loads(line) for line in (REAL_RUN / suite_name / "report.jsonl").read_text().splitlines()]
         for suite_name in ("host_suite", "target_suite")

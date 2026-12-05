@@ -1,20 +1,28 @@
-"""Helpers shared by the runner tests: a throwaway git repo, a bench.toml, suites
-and the run's bench.log markers."""
+"""Helpers shared by the runner tests.
+
+A throwaway git repo, a bench.toml, suites and the run's bench.log markers.
+"""
 
 import contextlib
 import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, Self
+
+import pytest
+
+from wisebench.lab import bench_test
 
 
-def isolate_home(env, home):
+def isolate_home(env: pytest.MonkeyPatch, home: Path) -> None:
     """Make `home` the HOME every process of the test sees, mise's included.
 
     Args:
-        env (pytest.MonkeyPatch): Restores both variables at teardown.
-        home (pathlib.Path): The directory to use as HOME.
+        env: Restores both variables at teardown.
+        home: The directory to use as HOME.
     """
     env.setenv("HOME", str(home))
     # A nested `mise exec` under another HOME strips the PATH entries the parent mise listed
@@ -22,16 +30,34 @@ def isolate_home(env, home):
     env.delenv("__MISE_DIFF", raising=False)
 
 
-def clone_root(tmp_path):
-    """The fake state folder the `bench_clone` fixture makes under `tmp_path`."""
+def clone_root(tmp_path: Path) -> Path:
+    """The fake state folder the `bench_clone` fixture makes under `tmp_path`.
+
+    Args:
+        tmp_path: The test's own temporary directory.
+
+    Returns:
+        The folder's path.
+    """
     return tmp_path / "bench"
 
 
-def git(repo, *args):
+def git(repo: Path, *args: str) -> None:
+    """Run `git <args>` in `repo`; a nonzero exit fails the test.
+
+    Args:
+        repo: The working directory.
+        *args: The arguments of `git`.
+    """
     subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
 
 
-def repo_with_one_commit(path):
+def repo_with_one_commit(path: Path) -> None:
+    """Make `path` a git repository holding one commit, `tracked.txt`.
+
+    Args:
+        path: An existing directory.
+    """
     git(path, "init", "-q")
     git(path, "config", "user.email", "bench@example.invalid")
     git(path, "config", "user.name", "bench")
@@ -40,11 +66,15 @@ def repo_with_one_commit(path):
     git(path, "commit", "-q", "-m", "first")
 
 
-def source_repo(path, subject="unpushed work"):
+def source_repo(path: Path, subject: str = "unpushed work") -> str:
     """A repo at `path` with a first commit and a tip commit `subject` that no other repo holds.
 
+    Args:
+        path: Where the repository goes; made here.
+        subject: The tip commit's subject.
+
     Returns:
-        str: The tip commit's sha.
+        The tip commit's sha.
     """
     path.mkdir(parents=True)
     repo_with_one_commit(path)
@@ -54,15 +84,29 @@ def source_repo(path, subject="unpushed work"):
     return head_sha(path)
 
 
-def head_sha(repo):
-    """The commit `repo`'s HEAD names."""
+def head_sha(repo: Path) -> str:
+    """The commit `repo`'s HEAD names.
+
+    Args:
+        repo: The repository.
+
+    Returns:
+        The sha.
+    """
     return subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
     ).stdout.strip()
 
 
-def worktrees(clone):
-    """The resolved paths of every tree `clone` has, itself included."""
+def worktrees(clone: Path) -> set[Path]:
+    """The resolved paths of every tree `clone` has, itself included.
+
+    Args:
+        clone: The clone.
+
+    Returns:
+        The paths.
+    """
     listed = subprocess.run(
         ["git", "-C", str(clone), "worktree", "list", "--porcelain"],
         check=True,
@@ -74,20 +118,38 @@ def worktrees(clone):
     }
 
 
-def has_commit(repo, sha):
-    """Whether `repo` holds the commit `sha`."""
+def has_commit(repo: Path, sha: str) -> bool:
+    """Whether `repo` holds the commit `sha`.
+
+    Args:
+        repo: The repository.
+        sha: The commit.
+
+    Returns:
+        True if it does.
+    """
     return subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo, capture_output=True).returncode == 0
 
 
 def write_bench_toml(
-    repo,
+    repo: Path,
     *,
-    precondition="true",
-    build="true",
-    bundle="true",
-    host_suite="host_suite",
-    target_suite="target_suite",
-):
+    precondition: str = "true",
+    build: str = "true",
+    bundle: str = "true",
+    host_suite: str = "host_suite",
+    target_suite: str = "target_suite",
+) -> None:
+    """Write `repo/bench.toml` with the three hooks and the two suites.
+
+    Args:
+        repo: The layer's directory.
+        precondition: The `precondition` hook's command.
+        build: The `build` hook's command.
+        bundle: The `bundle` hook's command.
+        host_suite: The host suite's directory.
+        target_suite: The target suite's directory.
+    """
     (repo / "bench.toml").write_text(f"""
 [hooks]
 precondition = "{precondition}"
@@ -100,13 +162,21 @@ target_suite = "{target_suite}"
 """)
 
 
-def settings_file():
-    """The bench's own settings file under the test's HOME."""
+def settings_file() -> Path:
+    """The bench's own settings file under the test's HOME.
+
+    Returns:
+        Its path.
+    """
     return Path.home() / ".config" / "wisebench" / "bench.toml"
 
 
-def add_settings(table):
-    """Add `table` to the settings file, unless a table of that header is there already."""
+def add_settings(table: str) -> None:
+    """Add `table` to the settings file, unless a table of that header is there already.
+
+    Args:
+        table: The TOML text of one table, its header on the first line.
+    """
     path = settings_file()
     path.parent.mkdir(parents=True, exist_ok=True)
     text = path.read_text() if path.exists() else ""
@@ -114,20 +184,40 @@ def add_settings(table):
         path.write_text(text + table)
 
 
-def run_unit_settings(unit="bench-run"):
-    """The settings `[run]` table naming `unit`."""
+def run_unit_settings(unit: str = "bench-run") -> str:
+    """The settings `[run]` table naming `unit`.
+
+    Args:
+        unit: The unit's name.
+
+    Returns:
+        The table's text.
+    """
     return f'\n[run]\nunit = "{unit}"\n'
 
 
-def write_lg_env(repo):
-    """Write a minimal, valid labgrid env file; no target named `main`."""
+def write_lg_env(repo: Path) -> str:
+    """Write a minimal, valid labgrid env file; no target named `main`.
+
+    Args:
+        repo: The directory it goes in.
+
+    Returns:
+        The file's path.
+    """
     path = repo / "env.yaml"
     path.write_text("targets: {}\n")
     return str(path)
 
 
-def write_suite(repo, name, *, passing=True):
-    """Write a suite at `repo/name` holding one test, passing or failing; rewriting replaces it."""
+def write_suite(repo: Path, name: str, *, passing: bool = True) -> None:
+    """Write a suite at `repo/name` holding one test, passing or failing; rewriting replaces it.
+
+    Args:
+        repo: The layer's directory.
+        name: The suite's directory.
+        passing: Whether its test passes.
+    """
     suite = repo / name
     suite.mkdir(parents=True, exist_ok=True)
     pyproject = repo / "pyproject.toml"
@@ -137,8 +227,15 @@ def write_suite(repo, name, *, passing=True):
     (suite / "test_one.py").write_text(f"def test_one():\n    {body}\n")
 
 
-def marker_lines(tmp_path):
-    """Return the run's `bench:` lines from bench.log, timestamp stripped."""
+def marker_lines(tmp_path: Path) -> list[str]:
+    """Return the run's `bench:` lines from bench.log, timestamp stripped.
+
+    Args:
+        tmp_path: The directory whose `records` hold the one `bench.log`.
+
+    Returns:
+        The lines.
+    """
     log_text = next((tmp_path / "records").rglob("bench.log")).read_text()
     return [re.sub(r"^bench: \S+ ", "", line) for line in log_text.splitlines() if line.startswith("bench: ")]
 
@@ -155,65 +252,120 @@ class FakePopen:
 
     _pids = iter(range(4_300_000, 5_000_000))
 
-    def __init__(self, command, outcome, timeouts=None):
-        """Script `outcome`, a `(stdout, stderr, returncode)` tuple or `TIMES_OUT`."""
+    def __init__(
+        self, command: list[str], outcome: tuple[str, str, int] | object, timeouts: list[float | None] | None = None
+    ):
+        """Script `outcome`, a `(stdout, stderr, returncode)` tuple or `TIMES_OUT`.
+
+        Args:
+            command: The argv the process was started with.
+            outcome: The scripted result.
+            timeouts: Each `communicate` call's `timeout` is appended.
+        """
         self.args = self.command = command
         self.outcome, self.timeouts = outcome, timeouts
         self.pid = next(self._pids)
         self.returncode = None
         self.expired = False
 
-    def communicate(self, input=None, timeout=None):
-        """The scripted output; the timeout asked for is recorded."""
+    def communicate(self, input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
+        """The scripted output; the timeout asked for is recorded.
+
+        Args:
+            input: Ignored.
+            timeout: Seconds the caller allows; recorded.
+
+        Returns:
+            The scripted `(stdout, stderr)`; empty once a scripted timeout was raised.
+
+        Raises:
+            subprocess.TimeoutExpired: The outcome is `TIMES_OUT` and this is the first call.
+        """
         if self.timeouts is not None:
             self.timeouts.append(timeout)
         if self.outcome is TIMES_OUT:
             if not self.expired:
                 self.expired = True
+                assert timeout is not None, "a scripted timeout expires a call that sets one"
                 raise subprocess.TimeoutExpired(self.command, timeout)
             self.returncode = -9
             return "", ""
+        assert isinstance(self.outcome, tuple), "an outcome other than TIMES_OUT is a tuple"
         stdout, stderr, self.returncode = self.outcome
         return stdout, stderr
 
-    def wait(self, timeout=None):
-        """The return code."""
+    def wait(self, timeout: float | None = None) -> int | None:
+        """The return code.
+
+        Args:
+            timeout: Ignored.
+
+        Returns:
+            The return code, None until the output was read.
+        """
         return self.returncode
 
-    def poll(self):
-        """The return code, None until the output was read."""
+    def poll(self) -> int | None:
+        """The return code, None until the output was read.
+
+        Returns:
+            The return code.
+        """
         return self.returncode
 
-    def kill(self):
+    def kill(self) -> None:
         """Nothing to kill."""
 
-    def __enter__(self):
-        """Context-manager use, as `subprocess.run` makes of Popen."""
+    def __enter__(self) -> Self:
+        """Context-manager use, as `subprocess.run` makes of Popen.
+
+        Returns:
+            This process.
+        """
         return self
 
-    def __exit__(self, *exc):
-        """Nothing to release."""
+    def __exit__(self, *exc: object) -> None:
+        """Nothing to release.
+
+        Args:
+            *exc: The exception, if any, that ended the block.
+        """
 
 
-def stub_popen(monkeypatch, answer, calls=None, kwargs_seen=None, timeouts=None):
+def stub_popen(
+    monkeypatch: pytest.MonkeyPatch,
+    answer: Callable[[list[str]], tuple[str, str, int] | object],
+    calls: list[list[str]] | None = None,
+    kwargs_seen: list[dict[str, Any]] | None = None,
+    timeouts: list[float | None] | None = None,
+) -> list[tuple[int, int]]:
     """Replace `subprocess.Popen` with `FakePopen`s scripted by `answer`.
 
     `os.killpg` is replaced by a recorder too, so no test can signal a real process group.
 
     Args:
-        monkeypatch (pytest.MonkeyPatch): Restores both at teardown.
-        answer (callable): Called with the command; returns `(stdout, stderr, returncode)` or
-            `TIMES_OUT`, or fails the test for a command it does not expect.
-        calls (list | None): Each command is appended.
-        kwargs_seen (list | None): Each Popen call's keyword arguments are appended.
-        timeouts (list | None): The `timeout` of each `communicate` call is appended.
+        monkeypatch: Restores both at teardown.
+        answer: Called with the command; returns `(stdout, stderr, returncode)` or `TIMES_OUT`, or
+            fails the test for a command it does not expect.
+        calls: Each command is appended.
+        kwargs_seen: Each Popen call's keyword arguments are appended.
+        timeouts: The `timeout` of each `communicate` call is appended.
 
     Returns:
-        list: The `(pgid, signal)` of each `os.killpg` call.
+        The `(pgid, signal)` of each `os.killpg` call.
     """
-    killed = []
+    killed: list[tuple[int, int]] = []
 
-    def popen(command, **kwargs):
+    def popen(command: list[str], **kwargs: Any) -> FakePopen:
+        """The `FakePopen` the `answer` scripts for `command`.
+
+        Args:
+            command: The argv.
+            **kwargs: The keyword arguments `Popen` was called with.
+
+        Returns:
+            The scripted process.
+        """
         if calls is not None:
             calls.append(command)
         if kwargs_seen is not None:
@@ -225,42 +377,69 @@ def stub_popen(monkeypatch, answer, calls=None, kwargs_seen=None, timeouts=None)
     return killed
 
 
-def stop_argv(unit):
-    """The argv that stops `unit`'s timer."""
+def stop_argv(unit: str) -> list[str]:
+    """The argv that stops `unit`'s timer.
+
+    Args:
+        unit: The unit's name.
+
+    Returns:
+        The argv.
+    """
     return ["systemctl", "--user", "stop", f"{unit}.timer"]
 
 
-def start_argv(unit):
-    """The argv that starts `unit`'s timer."""
+def start_argv(unit: str) -> list[str]:
+    """The argv that starts `unit`'s timer.
+
+    Args:
+        unit: The unit's name.
+
+    Returns:
+        The argv.
+    """
     return ["systemctl", "--user", "start", f"{unit}.timer"]
 
 
-def hold(phase):
-    """A `holding` that holds nothing: the place is the test's, as a job's would be."""
+def hold(phase: str) -> contextlib.AbstractContextManager[None]:
+    """A `holding` that holds nothing: the place is the test's, as a job's would be.
+
+    Args:
+        phase: `builder` or `board`, as the run names what it holds.
+
+    Returns:
+        A context that does nothing.
+    """
     return contextlib.nullcontext()
 
 
-def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, runs_environment_method=False, **options):
+def a_job(
+    checkout: Path,
+    ref: str = "HEAD",
+    set_name: str | None = None,
+    *,
+    sha: str | None = None,
+    runs_environment_method: bool = False,
+    **options: Any,
+) -> bench_test.BenchTest:
     """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
     Both trees exist, so the job makes none; its clone is a path nothing lives at.
 
     Args:
-        checkout (pathlib.Path): The board's checkout, and the builder's tree.
-        ref (str): The ref the record shows.
-        set_name (str | None): The replay set.
-        sha (str | None): The commit; None takes `checkout`'s HEAD.
-        runs_environment_method (bool): Whether the job's own `_environment` method runs. By
+        checkout: The board's checkout, and the builder's tree.
+        ref: The ref the record shows.
+        set_name: The replay set.
+        sha: The commit; None takes `checkout`'s HEAD.
+        runs_environment_method: Whether the job's own `_environment` method runs. By
             default it is replaced by a stand-in returning the test's own interpreter, as the
             lock-less repositories the unit tests make cannot be synced. When it runs, whether
             anything is really synced or probed depends on what answers the subprocess calls.
         **options: `skip_build`, `kind` or `pr`, as the job passes them.
 
     Returns:
-        wisebench.lab.bench_test.BenchTest: The run; its records go in `checkout/records`.
+        The run; its records go in `checkout/records`.
     """
-    from wisebench.lab import bench_test
-
     sha = sha or head_sha(checkout)
     job = bench_test.BenchTest(
         checkout,
