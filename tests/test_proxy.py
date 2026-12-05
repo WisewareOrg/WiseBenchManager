@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 import socket
 import subprocess
 import sys
@@ -465,22 +464,20 @@ def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(
     assert server.killed() == [_BOTH_METHODS_URL]
 
 
-def test_start_runs_the_trees_own_mitmdump_never_one_found_on_path(har, tmp_path, monkeypatch):
-    """An unpinned `mitmdump` earlier on PATH is ignored; the source tree's locked one runs."""
-    path_bin = tmp_path / "path-bin"
-    path_bin.mkdir()
-    impostor = path_bin / "mitmdump"
-    impostor.write_text("#!/bin/sh\nexit 1\n")
-    impostor.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{path_bin}{os.pathsep}{os.environ['PATH']}")
+def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(
+    har, tmp_path, monkeypatch
+):
+    """With no mitmdump on PATH, `start` raises the OSError that says where to declare it."""
+    empty_bin = tmp_path / "empty-bin"
+    empty_bin.mkdir()
+    monkeypatch.setenv("PATH", str(empty_bin))
 
     server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    try:
-        assert _fetch(server.port, _HIT_URL).read() == _HIT_BODY
-    finally:
-        server.stop()
-    assert server.served() == {("GET", _HIT_URL): 1}
+    with pytest.raises(OSError) as raised:
+        server.start()
+    assert (
+        str(raised.value) == "mitmdump is not on PATH: declare mitmproxy in the project's mise.toml"
+    )
 
 
 def test_the_runner_and_its_plugin_import_without_mitmproxy():
