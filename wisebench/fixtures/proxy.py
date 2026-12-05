@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 import socket
 import subprocess
 from pathlib import Path
@@ -17,10 +18,11 @@ class Proxy:
     """One mitmdump process replaying one recorded HAR, on a loopback port it picks itself.
 
     Holds the subprocess, the port it is listening on, and the log and flow files mitmdump
-    writes to; starts mitmdump and waits for it to accept connections. mitmdump, and the
-    `flows.py` that reads flows back with mitmproxy's own `FlowReader`, run from the package's
-    source-tree `tools/mitmproxy` environment. `served` and `killed` report what mitmdump did
-    from that read-back, and work both while mitmdump is running and after `stop`.
+    writes to; starts mitmdump and waits for it to accept connections. mitmdump is the one on
+    `PATH`, which the project's mise environment supplies; `flows.py`, which reads flows back
+    with mitmproxy's own `FlowReader`, runs with the interpreter beside it. `served` and
+    `killed` report what mitmdump did from that read-back, and work both while mitmdump is running
+    and after `stop`.
     """
 
     def __init__(self, har, log_path, flows_path):
@@ -50,14 +52,14 @@ class Proxy:
         track whether a failed `start` left a process running.
 
         Raises:
-            OSError: mitmdump exited before it started listening, or never accepted a
-                connection within the wait bound.
+            OSError: mitmdump is not on `PATH`, or it exited before it started listening, or
+                never accepted a connection within the wait bound.
         """
+        mitmdump = _mitmdump()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.bind(("127.0.0.1", 0))
             self._port = sock.getsockname()[1]
 
-        mitmdump = str(_tools() / ".venv" / "bin" / "mitmdump")
         with open(self.log_path, "w") as log:
             self._process = subprocess.Popen(
                 [
@@ -169,13 +171,20 @@ class Proxy:
                     pass
 
 
-def _tools():
-    """The mitmproxy environment in this package's own source tree: `<tree>/tools/mitmproxy`."""
-    return Path(__file__).resolve().parents[2] / "tools" / "mitmproxy"
+def _mitmdump():
+    """The `mitmdump` on `PATH`.
+
+    Raises:
+        OSError: There is none.
+    """
+    found = shutil.which("mitmdump")
+    if found is None:
+        raise OSError("mitmdump is not on PATH: declare mitmproxy in the project's mise.toml")
+    return found
 
 
 def _flows(path, growing=False):
-    """Read a flow file or HAR file with `tools/mitmproxy/flows.py`, in mitmproxy's environment.
+    """Read a flow file or HAR file with `flows.py`, in the interpreter beside `mitmdump`.
 
     Args:
         path (str | os.PathLike): The file to read.
@@ -190,8 +199,8 @@ def _flows(path, growing=False):
     Raises:
         subprocess.CalledProcessError: The read failed; mitmproxy's error is on stderr.
     """
-    tools = _tools()
-    args = [str(tools / ".venv" / "bin" / "python"), "-I", str(tools / "flows.py")]
+    python = Path(_mitmdump()).resolve().parent / "python"
+    args = [str(python), "-I", str(Path(__file__).with_name("flows.py"))]
     if growing:
         args.append("--growing")
     result = subprocess.run([*args, str(path)], check=True, stdout=subprocess.PIPE, text=True)

@@ -1,0 +1,5 @@
+[tools]
+mitmproxy = "12.3.1"
+
+[settings]
+lockfile = true
