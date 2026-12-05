@@ -12,7 +12,7 @@ WiseBenchManager)
 
 ## Context
 
-ADR 0001 rev 3 puts the checks on pytest, with fixtures and a plugin from WiseBenchManager. Which
+ADR 0001 puts the checks on pytest, with fixtures and a plugin from WiseBenchManager. Which
 interpreter runs those suites, and which WiseBenchManager supplies the fixtures, is a separate
 choice: the host's, or the layer's.
 
@@ -38,6 +38,7 @@ locked environment**, with the WiseBenchManager the layer pins supplying `proxy`
   lock file ships.
 - **A layer that pins no WiseBenchManager has no `proxy` and no `bench_candidate`.** Its target
   suite exits 4 on `--bench-candidate`, a bench fault.
+- **The run-level file names the WiseBenchManager version the suite ran under.**
 
 **Premise that would reopen this:** a layer whose suites cannot run in an environment the layer
 locks itself, or a host-side step that must run under the layer's pinned code.

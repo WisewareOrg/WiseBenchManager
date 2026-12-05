@@ -2,14 +2,10 @@
 
 **Status:** accepted
 **Decided:** 2026-10-11 (the runner survey that founded this repository; built in WisewareOrg/WiseBenchManager#2 core)
-**Rev:** 3
+**Rev:** 2
 
 ## Revisions
 
-- **rev 3** — 2026-12-03 — the suites' interpreter (rev 2's consequence) and the run-level file's
-  version were reversed; the choice now lives in ADR 0007 rev 1. `Decided` stays because pytest as
-  the harness is untouched (WisewareOrg/WiseBenchManager#124 run each job under the candidate's own
-  pinned WiseBenchManager).
 - **rev 2** — 2026-11-30 — the env file handed to the target suite is the board's own
   `boards/<name>/env.yaml` (#92 run more than one bench board from one host).
 - **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 as trade studies).
@@ -52,8 +48,7 @@ only the fixtures none of them provides (`proxy`, `bench_candidate`):
   `boards/<name>/env.yaml`; the runner adds no board
   fixture of its own.
 - **pytest-reportlog's JSON-lines report is the record**, with one run-level file of the runner's
-  own beside it naming the WiseBenchManager version the suite ran under, the command line, the
-  times and the exit status.
+  own beside it naming the command line, the times and the exit status.
 - **`record_property` is how a check attaches its facts**, and pytest-reportlog writes them.
 
 ## Alternatives considered
@@ -101,8 +96,6 @@ only the fixtures none of them provides (`proxy`, `bench_candidate`):
 - **The loop's glue is ours.** Nothing surveyed closes the loop, so running the layer's hooks, the
   run-level file and the verdict post are code in this repository, each kept to a call into a
   maintained tool.
-- **The suites run in the layer's own environment**, under the WiseBenchManager the layer pins
-  (ADR 0007 rev 1).
 - **labgrid is a pinned dependency, and its env file is the board's config.** The board's identity
   lives in a labgrid file beside `bench.toml`, not in `bench.toml` itself, because labgrid's plugin
   reads its own.
