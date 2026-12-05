@@ -4,8 +4,10 @@ import functools
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from helpers import (
@@ -28,34 +30,90 @@ STARTED = datetime(2026, 11, 10, 3, 0, 0, tzinfo=UTC)
 ROOT = os.geteuid() == 0
 
 
-def log(*parts):
-    """The parts joined into one log text."""
+def log(*parts: str) -> str:
+    """The parts joined into one log text.
+
+    Args:
+        *parts: The pieces of text.
+
+    Returns:
+        The pieces, in order.
+    """
     return "".join(parts)
 
 
-def parse(text, reports=None, record=STAMP):
-    """Parse a log text and its suite reports into a `Run`."""
+def parse(text: str, reports: dict[str, list[dict[str, Any]]] | None = None, record: str = STAMP) -> runlog.Run:
+    """Parse a log text and its suite reports into a `Run`.
+
+    Args:
+        text: The log's text.
+        reports: Each suite's report lines, by suite; None for none.
+        record: The record's name.
+
+    Returns:
+        The run.
+    """
     return runlog.parse_run(record, text, reports or {})
 
 
-def suite_log(*body, stage="target_suite"):
-    """A log holding one suite stage whose body is `body`, left open."""
+def suite_log(*body: str, stage: str = "target_suite") -> str:
+    """A log holding one suite stage whose body is `body`, left open.
+
+    Args:
+        *body: The stage's output.
+        stage: The suite stage left open.
+
+    Returns:
+        The log's text.
+    """
     return log(TEST_STARTED, mark(f"stage {stage} started", 1), *body)
 
 
-def target(*body, reports=None):
-    """The target_suite stage parsed from `body`, with `reports` as its report.jsonl lines."""
+def target(*body: str, reports: list[dict[str, Any]] | None = None) -> runlog.Stage:
+    """The target_suite stage parsed from `body`, with `reports` as its report.jsonl lines.
+
+    Args:
+        *body: The stage's output.
+        reports: The `target_suite` report lines; None for none.
+
+    Returns:
+        The stage.
+    """
     run = parse(suite_log(*body), {"target_suite": reports} if reports else None)
     return stage_of(run, "target_suite")
 
 
-def queued(*ids):
-    """One `test queued` marker per node id."""
+def queued(*ids: str) -> list[str]:
+    """One `test queued` marker per node id.
+
+    Args:
+        *ids: The node ids.
+
+    Returns:
+        The markers.
+    """
     return [mark(f"test queued {i}", 1, 1) for i in ids]
 
 
-def write_record(directory, name=STAMP, text="", reports=None, raw=None):
-    """Write `directory/<name>/bench.log` (and each suite's report.jsonl); return the folder."""
+def write_record(
+    directory: Path,
+    name: str = STAMP,
+    text: str = "",
+    reports: dict[str, list[dict[str, Any]]] | None = None,
+    raw: bytes | None = None,
+) -> Path:
+    """Write `directory/<name>/bench.log` (and each suite's report.jsonl); return the folder.
+
+    Args:
+        directory: The records folder.
+        name: The run's folder name.
+        text: The log's text.
+        reports: Each suite's report lines, by suite; None for none.
+        raw: The log's bytes, which replace `text` when given.
+
+    Returns:
+        The run's folder.
+    """
     run_dir = Path(directory) / name
     run_dir.mkdir(parents=True)
     (run_dir / "bench.log").write_bytes(raw if raw is not None else text.encode())
@@ -66,8 +124,16 @@ def write_record(directory, name=STAMP, text="", reports=None, raw=None):
     return run_dir
 
 
-def secs(n, micro=0):
-    """The run's start time plus `n` seconds and `micro` microseconds."""
+def secs(n: int, micro: int = 0) -> datetime:
+    """The run's start time plus `n` seconds and `micro` microseconds.
+
+    Args:
+        n: The seconds to add.
+        micro: The microseconds to add.
+
+    Returns:
+        The moment.
+    """
     return STARTED + timedelta(seconds=n, microseconds=micro)
 
 
@@ -144,13 +210,25 @@ GRAMMAR = {
 
 
 @pytest.mark.parametrize(("text", "read", "expected"), GRAMMAR.values(), ids=GRAMMAR)
-def test_the_marker_grammar_is_read_into_the_run(text, read, expected):
+def test_the_marker_grammar_is_read_into_the_run(
+    text: str, read: Callable[[runlog.Run], object], expected: object
+) -> None:
+    """The markers of a log are read into the run's fields, stages and sections.
+
+    Args:
+        text: The log's text.
+        read: Picks what is compared from the run.
+        expected: What `read` yields.
+    """
     assert read(parse(text)) == expected
 
 
-def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse():
-    """A section runs to the next marker; lines before the first marker belong to the stage; the
-    last section keeps the summary; the id is (stage, kind, name, occurrence) and survives."""
+def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse() -> None:
+    """Sections split at markers, and their ids are stable across a re-parse.
+
+    A section runs to the next marker; lines before the first marker belong to the stage; the last section keeps the
+    summary; the id is (stage, kind, name, occurrence).
+    """
     body = [
         "collecting ...\n",
         *queued("t.py::a", "t.py::b"),
@@ -175,9 +253,12 @@ def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse():
     assert [s.id for s in target(*body, "more\n").sections] == [s.id for s in stage.sections]
 
 
-def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place():
-    """Queued tests that never started are body-less rows: before the next started test, or
-    after the last row at stage end; a setup section sits at its marker."""
+def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place() -> None:
+    """Test rows follow the queue's order, with unstarted tests emitted in place.
+
+    Queued tests that never started are body-less rows: before the next started test, or after the last row at stage
+    end; a setup section sits at its marker.
+    """
     stage = target(
         *queued(*(f"t.py::{n}" for n in "abcde")),
         mark("test started t.py::a", 1, 2),
@@ -215,7 +296,15 @@ def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place():
     ],
     ids=["open until teardown", "teardown failure", "failed beats skipped"],
 )
-def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(phases, outcome):
+def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(
+    phases: tuple[tuple[str, str], ...], outcome: str
+) -> None:
+    """A test's outcome is open until its teardown report, then the worst of its phases.
+
+    Args:
+        phases: The phase and outcome of each report.
+        outcome: The test's outcome.
+    """
     stage = target(
         *queued("t.py::a"),
         mark("test started t.py::a", 1, 2),
@@ -225,7 +314,12 @@ def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases
 
 
 @pytest.mark.parametrize("setup_outcome", ["passed", "failed"])
-def test_a_setup_sections_outcome_is_the_following_tests_setup_report(setup_outcome):
+def test_a_setup_sections_outcome_is_the_following_tests_setup_report(setup_outcome: str) -> None:
+    """A setup section's outcome is the setup report of the test that follows it.
+
+    Args:
+        setup_outcome: The following test's setup outcome.
+    """
     stage = target(
         *queued("t.py::a"),
         mark("setup fx started", 1, 2),
@@ -235,7 +329,8 @@ def test_a_setup_sections_outcome_is_the_following_tests_setup_report(setup_outc
     assert stage.sections[0].outcome == setup_outcome
 
 
-def test_a_failed_test_carries_its_crash_line_and_the_last_traceback_entrys_lines():
+def test_a_failed_test_carries_its_crash_line_and_the_last_traceback_entrys_lines() -> None:
+    """A failed test carries its crash line and the lines of the last traceback entry; a passed test carries none."""
     longrepr = {
         "reprcrash": {"path": "/w/t.py", "lineno": 12, "message": "assert 1 == 2"},
         "reprtraceback": {
@@ -263,7 +358,12 @@ def test_a_failed_test_carries_its_crash_line_and_the_last_traceback_entrys_line
     assert good.failure == ()
 
 
-def test_crlf_and_invalid_utf8_are_read_without_raising(tmp_path):
+def test_crlf_and_invalid_utf8_are_read_without_raising(tmp_path: Path) -> None:
+    """A log with CRLF line ends and an invalid UTF-8 byte reads without raising.
+
+    Args:
+        tmp_path: The records go in here.
+    """
     raw = (
         TEST_STARTED.replace("\n", "\r\n")
         + mark("stage build started", 1).replace("\n", "\r\n")
@@ -278,17 +378,30 @@ def test_crlf_and_invalid_utf8_are_read_without_raising(tmp_path):
     assert stage_of(run, "build").lines == ("out \ufffd line",)
 
 
-def test_a_last_line_without_its_newline_is_held_until_the_newline_lands(tmp_path):
+def test_a_last_line_without_its_newline_is_held_until_the_newline_lands(tmp_path: Path) -> None:
+    """A last line without its newline is not read until the newline lands.
+
+    Args:
+        tmp_path: The records go in here.
+    """
     head = log(TEST_STARTED, mark("stage build started", 1))
     run_dir = write_record(tmp_path, text=head + "half an output line")
     records = Records(tmp_path)
 
-    def build():
-        """A reader of the build stage of the log as it stands."""
+    def build() -> runlog.Stage:
+        """A reader of the build stage of the log as it stands.
+
+        Returns:
+            The stage.
+        """
         return stage_of(records.runs()[0], "build")
 
-    def append(data):
-        """Append raw bytes to the record's bench.log."""
+    def append(data: bytes) -> None:
+        """Append raw bytes to the record's bench.log.
+
+        Args:
+            data: The bytes to append.
+        """
         with open(run_dir / "bench.log", "ab") as f:
             f.write(data)
 
@@ -306,9 +419,14 @@ def test_a_last_line_without_its_newline_is_held_until_the_newline_lands(tmp_pat
     assert landed_state == "passed"
 
 
-def test_runs_are_newest_first_by_stamp_then_numeric_suffix_and_need_a_bench_log(tmp_path):
-    """`-10` sorts after `-2`; the bare stamp is suffix 1; folders without bench.log and plain
-    files are not runs."""
+def test_runs_are_newest_first_by_stamp_then_numeric_suffix_and_need_a_bench_log(tmp_path: Path) -> None:
+    """Runs are newest first by stamp, then by numeric suffix, and only a folder with a `bench.log` is a run.
+
+    `-10` sorts after `-2`; the bare stamp is suffix 1; plain files are not runs.
+
+    Args:
+        tmp_path: The records go in here.
+    """
     for name in (STAMP, f"{STAMP}-2", f"{STAMP}-10", "20261111T000000Z", "20261109T000000Z"):
         write_record(tmp_path, name, TEST_STARTED)
     (tmp_path / "20261112T000000Z" / "host_suite").mkdir(parents=True)
@@ -323,9 +441,12 @@ def test_runs_are_newest_first_by_stamp_then_numeric_suffix_and_need_a_bench_log
     ]
 
 
-def test_suite_reports_are_read_from_each_suites_report_jsonl_and_a_cut_last_line_is_ignored(
-    tmp_path,
-):
+def test_suite_reports_are_read_from_each_suites_report_jsonl_and_a_cut_last_line_is_ignored(tmp_path: Path) -> None:
+    """Each suite's `report.jsonl` is read, and a cut last line is ignored.
+
+    Args:
+        tmp_path: The records go in here.
+    """
     text = suite_log(
         *queued("t.py::a", "t.py::b"),
         mark("test started t.py::a", 1, 2),
@@ -348,7 +469,13 @@ def test_suite_reports_are_read_from_each_suites_report_jsonl_and_a_cut_last_lin
 
 
 @pytest.mark.parametrize("damage", ["removed", "unreadable"])
-def test_a_record_that_vanishes_or_cannot_be_read_drops_out_of_the_next_runs(tmp_path, damage):
+def test_a_record_that_vanishes_or_cannot_be_read_drops_out_of_the_next_runs(tmp_path: Path, damage: str) -> None:
+    """A record that vanishes or cannot be read drops out of the next read.
+
+    Args:
+        tmp_path: The records go in here.
+        damage: How the record is damaged: `removed` or `unreadable`.
+    """
     if damage == "unreadable" and ROOT:
         pytest.skip("root reads a mode-000 file")
     write_record(tmp_path, STAMP, TEST_STARTED)
@@ -366,7 +493,12 @@ def test_a_record_that_vanishes_or_cannot_be_read_drops_out_of_the_next_runs(tmp
     assert [r.record for r in records.runs()] == [STAMP]
 
 
-def test_a_same_size_rewrite_with_the_old_mtime_is_not_reread_but_a_size_change_is(tmp_path):
+def test_a_same_size_rewrite_with_the_old_mtime_is_not_reread_but_a_size_change_is(tmp_path: Path) -> None:
+    """A rewrite of the same size and mtime is not reread; a change of size is.
+
+    Args:
+        tmp_path: The records go in here.
+    """
     old = mark("run started kind=test ref=aaaa")
     new = mark("run started kind=test ref=bbbb")
     path = write_record(tmp_path, text=old) / "bench.log"
@@ -387,16 +519,26 @@ def test_a_same_size_rewrite_with_the_old_mtime_is_not_reread_but_a_size_change_
 KAS = "2026-11-10 03:10:00 - INFO     - NOTE: "
 
 
-def build(*lines, stage="build"):
-    """The build stage's progress parsed from output `lines` under `stage`."""
+def build(*lines: str, stage: str = "build") -> runlog.BuildProgress | None:
+    """The build stage's progress parsed from output `lines` under `stage`.
+
+    Args:
+        *lines: The build's output lines.
+        stage: The stage the lines are output of.
+
+    Returns:
+        The stage's build progress, or None.
+    """
     run = parse(log(TEST_STARTED, mark(f"stage {stage} started", 1), *(f"{x}\n" for x in lines)))
     return stage_of(run, stage).progress
 
 
-def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running():
-    """Last `Running task N of M` anywhere on a line; tasks Started with no later
-    Succeeded/Failed; kas-prefixed starts are host-local times, bare ones None; a recipe of
-    three or more dash fields loses the last two."""
+def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running() -> None:
+    """Build progress is the last `Running task N of M` and the tasks started and not finished.
+
+    The count may sit anywhere on a line. Kas-prefixed starts have host-local times, bare ones None. A recipe
+    of three or more dash fields loses the last two.
+    """
     progress = build(
         KAS + "Running task 5 of 10 (/layers/a.bb:do_fetch)",
         KAS + "recipe linux-yocto-6.6.1-r0: task do_compile: Started",
@@ -408,6 +550,7 @@ def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running():
         "prefix NOTE: Running task 7 of 10 (/layers/b.bb:do_compile)",
     )
 
+    assert progress is not None, "a started build has progress"
     assert (progress.done, progress.total) == (7, 10)
     assert {(t.recipe, t.task, t.started) for t in progress.tasks} == {
         ("linux-yocto", "do_compile", datetime(2026, 11, 10, 3, 10, 0).astimezone()),
@@ -418,11 +561,14 @@ def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running():
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def test_real_bitbake_excerpts_parse_into_build_progress():
-    """A kas-prefixed excerpt of a real build and a bare excerpt of a real `kas shell` bundle:
-    the count of the last `Running task`, the tasks still open, the recipe without -PV-PR, a
-    host-local start for the prefixed lines and None for the bare ones."""
+def test_real_bitbake_excerpts_parse_into_build_progress() -> None:
+    """Excerpts of a real kas build and a real `kas shell` bundle parse into build progress.
+
+    Each gives the count of the last `Running task`, the tasks still open and their recipes without
+    -PV-PR, and a host-local start for the prefixed lines and None for the bare ones.
+    """
     kas = stage_of(parse((FIXTURES / "bitbake_build.log").read_text()), "build").progress
+    assert kas is not None, "a started build has progress"
     assert (kas.done, kas.total) == (1740, 7291)
     started = datetime(2026, 11, 4, 18, 34, 18).astimezone()
     assert {(t.recipe, t.task) for t in kas.tasks} == {
@@ -435,12 +581,15 @@ def test_real_bitbake_excerpts_parse_into_build_progress():
     assert {t.recipe: t.started for t in kas.tasks}["glibc"] == started
 
     bare = build(*(FIXTURES / "bitbake_bare.log").read_text().splitlines())
+    assert bare is not None, "a started build has progress"
     assert (bare.done, bare.total) == (7307, 7308)
     assert [(t.recipe, t.task, t.started) for t in bare.tasks] == [("update-bundle", "do_deploy", None)]
 
 
-def test_a_started_build_has_progress_with_zero_counts_before_any_count_line():
+def test_a_started_build_has_progress_with_zero_counts_before_any_count_line() -> None:
+    """A started build has progress at zero counts before any count line."""
     progress = build("NOTE: recipe x-1-r0: task do_x: Started")
+    assert progress is not None, "a started build has progress"
     assert (progress.done, progress.total) == (0, 0)
     assert [(t.recipe, t.task) for t in progress.tasks] == [("x", "do_x")]
 
@@ -466,12 +615,22 @@ def test_a_started_build_has_progress_with_zero_counts_before_any_count_line():
     ],
     ids=["setscene", "task after setscene", "the last count line of either kind wins"],
 )
-def test_the_counts_are_those_of_the_last_count_line_of_either_kind(lines, expected):
+def test_the_counts_are_those_of_the_last_count_line_of_either_kind(
+    lines: list[str], expected: tuple[int, int]
+) -> None:
+    """The counts are those of the last count line, a setscene one or a task one.
+
+    Args:
+        lines: The build's output lines.
+        expected: The done and total counts.
+    """
     progress = build(*lines)
+    assert progress is not None, "a started build has progress"
     assert (progress.done, progress.total) == expected
 
 
-def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progress():
+def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progress() -> None:
+    """A build not started, skipped, or read from another stage has no progress."""
     assert stage_of(parse(log(TEST_STARTED)), "build").progress is None
     skipped = parse(log(TEST_STARTED, mark("stage build skipped", 0, 5)))
     assert stage_of(skipped, "build").progress is None
@@ -484,31 +643,58 @@ CANDIDATE_SUITE = (
 )
 
 
-def passing(path):
-    """Write a passing host suite and a passing target suite."""
+def passing(path: Path) -> None:
+    """Write a passing host suite and a passing target suite.
+
+    Args:
+        path: The project.
+    """
     write_suite(path, "host_suite")
     write_suite(path, "target_suite")
 
 
-def failing_host(path):
-    """Write a failing host suite."""
+def failing_host(path: Path) -> None:
+    """Write a failing host suite.
+
+    Args:
+        path: The project.
+    """
     write_suite(path, "host_suite", passing=False)
 
 
-def candidate_fixture(path):
-    """Write a passing host suite and a target suite whose fixture takes `bench_candidate`."""
+def candidate_fixture(path: Path) -> None:
+    """Write a passing host suite and a target suite whose fixture takes `bench_candidate`.
+
+    Args:
+        path: The project.
+    """
     write_suite(path, "host_suite")
     (path / "target_suite").mkdir()
     (path / "target_suite" / "test_one.py").write_text(CANDIDATE_SUITE)
 
 
-def states(*of_each):
-    """Map the stage names in order to the given states."""
+def states(*of_each: str) -> dict[str, str]:
+    """Map the stage names in order to the given states.
+
+    Args:
+        *of_each: The states, one per stage.
+
+    Returns:
+        The state of each stage, by name.
+    """
     return dict(zip(NAMES, of_each, strict=True))
 
 
-def one(stage, outcome="passed"):
-    """The (kind, name, outcome) rows of the one test a `write_suite` suite holds."""
+def one(stage: str, outcome: str = "passed") -> list[tuple[str, str, str]]:
+    """The (kind, name, outcome) rows of the one test a `write_suite` suite holds.
+
+    Args:
+        stage: The suite's name.
+        outcome: The test's outcome.
+
+    Returns:
+        The rows.
+    """
     return [("test", f"{stage}/test_one.py::test_one", outcome)]
 
 
@@ -566,10 +752,29 @@ REAL_RUNS = {
     ids=REAL_RUNS,
 )
 def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
-    monkeypatch, tmp_path, setup, options, expected, sections, result, raises
-):
-    """The parser reads what `BenchTest.run` wrote: stage states, result, sha, pr, sections and
-    the real report.jsonl outcome and failure lines, for each way a run can end."""
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    setup: Callable[[Path], None],
+    options: dict[str, Any],
+    expected: dict[str, str],
+    sections: dict[str, list[tuple[str, str, str]]],
+    result: str,
+    raises: type[Exception] | None,
+) -> None:
+    """The parser reads what `BenchTest.run` wrote, for each way a run can end.
+
+    That is the stage states, result, sha, PR, sections, and the real `report.jsonl` outcome and failure lines.
+
+    Args:
+        monkeypatch: Restores what the test changes at teardown.
+        tmp_path: The project goes in here.
+        setup: Writes the project's suites.
+        options: How the run is set up.
+        expected: Each stage's state.
+        sections: Each suite's section rows.
+        result: The run's result.
+        raises: What the run raises, or None.
+    """
     monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=60))
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
@@ -588,24 +793,33 @@ def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
     assert (run.kind, run.ref, run.pr, run.result) == ("run", "HEAD", 7, result)
     assert run.name == f"hand-zero-{head_sha(tmp_path)[:7]}", f"the job's name, not {run.name!r}"
     assert {s.name: s.state for s in run.stages} == expected
-    assert len(stage_of(run, "checkout").sha) == 40
+    sha = stage_of(run, "checkout").sha
+    assert sha is not None, "the checkout stage names its sha"
+    assert len(sha) == 40
     for name in ("host_suite", "target_suite"):
         found = stage_of(run, name).sections
         assert [(s.kind, s.name, s.outcome) for s in found] == sections.get(name, [])
         assert all(bool(s.failure) == (s.outcome == "failed") for s in found)
 
 
-def test_a_committed_real_host_record_parses_into_the_model():
-    """A scrubbed record of a real `bench test`: stage states, sha, build output left on the
-    stage, the setup row and the bracketed absolute nodeid of the real target suite."""
+def test_a_committed_real_host_record_parses_into_the_model() -> None:
+    """A scrubbed record of a real `bench test` parses into the model.
+
+    That is its stage states, sha, the build output left on the stage, the setup row and the bracketed
+    absolute node id of the real target suite.
+    """
     run = real_run()
 
+    assert run.ref is not None, "the record names its ref"
+    assert run.started is not None and run.ended is not None, "the record has a start and an end"
     assert (run.kind, run.ref[:7], run.pr, run.result) == ("test", "39e00d7", None, "passed")
     assert run.ended - run.started == timedelta(minutes=10, seconds=13)
     assert [(s.name, s.state) for s in run.stages] == [
         (name, "passed") for name in ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite")
     ]
-    assert len(stage_of(run, "checkout").sha) == 40
+    sha = stage_of(run, "checkout").sha
+    assert sha is not None, "the checkout stage names its sha"
+    assert len(sha) == 40
     build = stage_of(run, "build")
     assert build.sections == ()
     assert any("Tasks Summary" in line for line in build.lines)

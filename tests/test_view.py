@@ -2,9 +2,12 @@
 
 import subprocess
 import unicodedata
+from datetime import datetime
+from typing import Any
 
 import pytest
 from rich.console import Console
+from rich.text import Text
 from status_helpers import (
     NOW,
     OLDER,
@@ -21,7 +24,7 @@ from status_helpers import (
 )
 
 from wisebench.lab import bench_state
-from wisebench.tui import palette, rules, view
+from wisebench.tui import palette, rules, runlog, view
 
 LIVE = bench_state.Bench(live=True, disabled=False, timer="on")
 IDLE = bench_state.Bench(live=False, disabled=False, timer="on")
@@ -35,28 +38,69 @@ HAND_4 = job("test", "T4", "hand-zero-4444444")
 CI = job("run", "T9", "ci-zero-9999999")
 
 
-def seen(runs, bench=IDLE, now=None):
-    """One read of the disk, over `runs`."""
+def seen(runs: list[runlog.Run], bench: bench_state.Bench = IDLE, now: datetime | None = None) -> rules.Seen:
+    """One read of the disk, over `runs`.
+
+    Args:
+        runs: Every run, newest first.
+        bench: The bench's state.
+        now: When the disk was read.
+
+    Returns:
+        The read.
+    """
     return rules.Seen(runs, bench, "", now, "records")
 
 
-def failed_at(name, state="failed", record=OLDER, **bodies):
-    """A finished run whose stage `name` ended in `state`."""
+def failed_at(name: str, state: str = "failed", record: str = OLDER, **bodies: str) -> runlog.Run:
+    """A finished run whose stage `name` ended in `state`.
+
+    Args:
+        name: The stage that ended.
+        state: The state it ended in.
+        record: The run's record name.
+        **bodies: The stages' output, by stage name.
+
+    Returns:
+        The run.
+    """
     return parsed(run_log(name, state, **bodies), record=record)
 
 
-def building(*lines):
-    """A run left in its build, with the build's output."""
+def building(*lines: str) -> runlog.Run:
+    """A run left in its build, with the build's output.
+
+    Args:
+        *lines: The build's output lines.
+
+    Returns:
+        The run.
+    """
     return parsed(run_log("build", build=output(*lines)))
 
 
-def words(rows):
-    """Table rows as (key, the text of each cell)."""
+def words(rows: list[tuple[str, tuple[Text, ...]]]) -> list[tuple[str, list[str]]]:
+    """Table rows as (key, the text of each cell).
+
+    Args:
+        rows: The rows, each its key and cells.
+
+    Returns:
+        Each row's key and the stripped text of each cell.
+    """
     return [(key, [cell.plain.strip() for cell in cells]) for key, cells in rows]
 
 
-def meaning(text, needle):
-    """The meaning whose colour `needle` has in a `Text`; None for the text colour."""
+def meaning(text: Text, needle: str) -> str | None:
+    """The meaning whose colour `needle` has in a `Text`; None for the text colour.
+
+    Args:
+        text: The text.
+        needle: The part of it whose colour is read.
+
+    Returns:
+        The meaning, or the colour's name when it has none.
+    """
     style = text.get_style_at_offset(Console(), text.plain.index(needle))
     found = style.color and style.color.name
     return next((name for name, colour in palette.COLOURS.items() if colour == found), found)
@@ -71,12 +115,19 @@ def meaning(text, needle):
     ],
     ids=["C0", "a tab", "legal text"],
 )
-def test_a_control_is_shown_as_text_and_the_rest_is_unchanged(raw, shown):
+def test_a_control_is_shown_as_text_and_the_rest_is_unchanged(raw: str, shown: str) -> None:
+    """A control character is shown as text and legal text is kept.
+
+    Args:
+        raw: The text as it arrives.
+        shown: The text as drawn.
+    """
     assert palette.clean(raw) == shown, "controls become text, legal text is kept"
     assert palette.styled(raw).plain == shown, "every text drawn is cleaned"
 
 
-def test_no_character_that_a_terminal_acts_on_survives():
+def test_no_character_that_a_terminal_acts_on_survives() -> None:
+    """No control or line separator under U+3000 survives cleaning."""
     every = "".join(map(chr, range(0x3000)))
 
     left = {c for c in palette.clean(every) if unicodedata.category(c) in ("Cc", "Zl", "Zp")}
@@ -96,7 +147,13 @@ def test_no_character_that_a_terminal_acts_on_survives():
     ],
     ids=["a prefix", "a prefix inside the line", "two prefixes"],
 )
-def test_kass_prefix_is_dropped_once_at_the_start_of_a_line(raw, shown):
+def test_kass_prefix_is_dropped_once_at_the_start_of_a_line(raw: str, shown: str) -> None:
+    """The log's timestamp-and-level prefix is dropped once, and only at the start of the line.
+
+    Args:
+        raw: The line as logged.
+        shown: The line as shown.
+    """
     assert view.shown_line(raw) == shown, "only the leading prefix goes"
 
 
@@ -112,7 +169,14 @@ def test_kass_prefix_is_dropped_once_at_the_start_of_a_line(raw, shown):
         ("not-started", True, ("·", "dim")),
     ],
 )
-def test_a_state_has_a_glyph_and_a_meaning(state, running, shown):
+def test_a_state_has_a_glyph_and_a_meaning(state: str, running: bool, shown: tuple[str, str]) -> None:
+    """A stage state has a glyph and a meaning; only a run being run has a running stage.
+
+    Args:
+        state: The stage's state.
+        running: The run is live.
+        shown: The glyph and the meaning.
+    """
     assert view.tone(state, running) == shown, "only a run being run has a running stage"
 
 
@@ -141,7 +205,17 @@ def test_a_state_has_a_glyph_and_a_meaning(state, running, shown):
         "past and passed: the summary",
     ],
 )
-def test_the_stage_shown_follows_from_the_run_and_the_bench(run, newest, bench, shown):
+def test_the_stage_shown_follows_from_the_run_and_the_bench(
+    run: runlog.Run, newest: bool, bench: bench_state.Bench, shown: str | None
+) -> None:
+    """The stage shown is the one the run and the bench's state call for, or the summary.
+
+    Args:
+        run: The run.
+        newest: It is the newest run.
+        bench: The bench's state.
+        shown: The name of the stage shown, or None for the summary.
+    """
     found = rules.auto_stage(run, newest, bench)
 
     assert (found and found.name) == shown, "the stage the bench's state calls for"
@@ -161,7 +235,13 @@ def test_the_stage_shown_follows_from_the_run_and_the_bench(run, newest, bench, 
         ("x:run main", None),
     ],
 )
-def test_run_is_typed_with_a_ref_and_perhaps_a_directory(typed, run):
+def test_run_is_typed_with_a_ref_and_perhaps_a_directory(typed: str, run: tuple[str | None, str] | None) -> None:
+    """`:run` takes a ref and perhaps `-C <dir>`; anything else is not a run.
+
+    Args:
+        typed: The command line's text.
+        run: The directory and the ref, or None.
+    """
     assert rules.typed_run(typed) == run, "the directory and the ref, or nothing to run"
 
 
@@ -176,7 +256,18 @@ def test_run_is_typed_with_a_ref_and_perhaps_a_directory(typed, run):
     ],
     ids=["passed", "running", "left open", "not started", "skipped"],
 )
-def test_a_stage_row_is_its_glyph_and_name_start_and_length(local_zone, run, name, running, shown):
+def test_a_stage_row_is_its_glyph_and_name_start_and_length(
+    local_zone: None, run: runlog.Run, name: str, running: bool, shown: list[str]
+) -> None:
+    """A stage's row is its glyph and name, its start and its length; only a stage that ran has times.
+
+    Args:
+        local_zone: Pins the time zone to UTC+3.
+        run: The run.
+        name: The stage's name.
+        running: The bench is running the run.
+        shown: The text of each cell.
+    """
     cells = view.stage_cells(stage_of(run, name), running, NOW)
 
     assert [cell.plain for cell in cells] == shown, "only a stage that ran has times"
@@ -185,7 +276,8 @@ def test_a_stage_row_is_its_glyph_and_name_start_and_length(local_zone, run, nam
     )
 
 
-def test_a_builds_head_is_its_progress_and_while_it_runs_its_oldest_tasks():
+def test_a_builds_head_is_its_progress_and_while_it_runs_its_oldest_tasks() -> None:
+    """A build's head says its progress, and lists its oldest tasks only while it runs."""
     start = "2026-11-10 03:10:{:02d} - INFO     - NOTE: recipe r{}-1.0-r0: task do_compile: Started"
     tasks = ["NOTE: recipe bare-1.0-r0: task do_fetch: Started"]
     tasks += [start.format(9 - i, 9 - i) for i in range(10)]
@@ -200,7 +292,8 @@ def test_a_builds_head_is_its_progress_and_while_it_runs_its_oldest_tasks():
     assert "do_compile" not in past, "a build nobody is running has no task running"
 
 
-def test_a_build_with_no_count_yet_is_at_zero():
+def test_a_build_with_no_count_yet_is_at_zero() -> None:
+    """A build that has counted no task shows `parsing recipes 0 of 0`."""
     run = building("Loading cache...done.")
 
     head = view.head(run, stage_of(run, "build"), True, NOW)
@@ -234,19 +327,31 @@ def test_a_build_with_no_count_yet_is_at_zero():
     ],
     ids=["no setup", "an unreadable time", "an unreadable file", "the last setup not passed"],
 )
-def test_the_failure_box_says_whose_failure_it_is_why_and_where(local_zone, stopped, run, shown):
+def test_the_failure_box_says_whose_failure_it_is_why_and_where(
+    local_zone: None, stopped: str, run: runlog.Run, shown: list[str]
+) -> None:
+    """The failure box says the failure is the bench's, its reason, and the setup it stopped in.
+
+    Args:
+        local_zone: Pins the time zone to UTC+3.
+        stopped: The `DISABLED` file's text.
+        run: The newest run.
+        shown: The box's lines after its first.
+    """
     box = view.failure(stopped, run).plain.split("\n")
 
     assert box == ["bench failure, not the candidate's", *shown], "whose, why, and where"
 
 
-def test_the_count_shows_a_directorys_name_as_it_is_and_cleaned():
+def test_the_count_shows_a_directorys_name_as_it_is_and_cleaned() -> None:
+    """The records count names the directory with brackets as text and a control cleaned."""
     shown = view.count(rules.Seen([], IDLE, "", None, "a[/b]\x1b")).plain
 
     assert shown == "0 records in a[/b]^[/", "brackets are text, a control is shown as text"
 
 
-def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live():
+def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live() -> None:
+    """History has a row per run; only the newest is running, and only while the bench is live."""
     runs = [BUILDING, failed_at("host_suite"), parsed(run_log("build"), record="unfinished")]
     runs.append(parsed(run_log(kind="test", ref="feature-a", pr=None), record="by hand"))
     runs.append(failed_at("build", "error", "in error"))
@@ -264,7 +369,12 @@ def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live():
     assert idle[0][1][3:5] == ["no result", "—"], "a run the bench left is not running"
 
 
-def test_the_queue_is_the_running_run_then_the_boards_waiting_jobs_in_labgrids_order(local_zone):
+def test_the_queue_is_the_running_run_then_the_boards_waiting_jobs_in_labgrids_order(local_zone: None) -> None:
+    """The queue lists the running run, then the waiting jobs in labgrid's order.
+
+    Args:
+        local_zone: Pins the time zone to UTC+3.
+    """
     jobs = [
         job("test", "T3", "hand-zero-1111111", "1111111"),
         job("run", "T4", "ci-zero-2222222", "2222222"),
@@ -281,7 +391,8 @@ def test_the_queue_is_the_running_run_then_the_boards_waiting_jobs_in_labgrids_o
     assert [cells[0] for _, cells in idle] == ["1", "2"], "nothing running, no place taken"
 
 
-def test_a_running_run_by_hand_says_so():
+def test_a_running_run_by_hand_says_so() -> None:
+    """A running run started by hand shows `by hand` as its source."""
     (_, running), *_ = words(view.queue_rows(rules.queue(seen([BY_HAND], LIVE), [])))
 
     assert running[1:3] == ["by hand", "feature-a"], "its source and its ref"
@@ -298,7 +409,16 @@ def test_a_running_run_by_hand_says_so():
     ],
     ids=["empty", "a ci job", "a running run", "runs by hand", "a run by hand and a ci job"],
 )
-def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs(bench, jobs, place):
+def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs(
+    bench: bench_state.Bench, jobs: list[dict[str, str]], place: str
+) -> None:
+    """The preview names the commit and where the run would join, after the running and hand runs.
+
+    Args:
+        bench: The bench's state.
+        jobs: The jobs waiting.
+        place: The line saying where the run would join.
+    """
     rows = rules.queue(seen([BUILDING], bench), jobs)
     commit = {"sha": "1234567" + "0" * 33, "subject": "Fix it", "clean": True}
 
@@ -316,5 +436,11 @@ def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs
     ],
     ids=["a dirty checkout", "an unknown ref", "any other failure"],
 )
-def test_the_preview_warns_of_what_would_go_wrong(outcome, shown):
+def test_the_preview_warns_of_what_would_go_wrong(outcome: dict[str, Any] | Exception, shown: str) -> None:
+    """The preview warns of a dirty checkout, an unknown ref, or any other failure of the preview.
+
+    Args:
+        outcome: What the preview read, or what it raised.
+        shown: The warning.
+    """
     assert shown in view.preview("nope", outcome, []).plain, "the warning"
