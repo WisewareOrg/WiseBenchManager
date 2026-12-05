@@ -6,22 +6,23 @@
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Self
 
 
-def settings_path():
+def settings_path() -> Path:
     """The bench's own settings file, `~/.config/wisebench/bench.toml`.
 
     Returns:
-        pathlib.Path: Where `[state]`, `[github]` and `[run]` are read from; the file may not exist.
+        Where `[state]`, `[github]` and `[run]` are read from; the file may not exist.
     """
     return Path.home() / ".config" / "wisebench" / "bench.toml"
 
 
-def state_folder():
+def state_folder() -> Path:
     """The bench's state folder, the `[state] folder` key of the settings file, made if missing.
 
     Returns:
-        pathlib.Path: The folder, absolute, with a leading `~` expanded and no symlink resolved.
+        The folder, absolute, with a leading `~` expanded and no symlink resolved.
 
     Raises:
         ValueError: The key is unreadable (the file is missing, unreadable or not TOML, or has no
@@ -44,19 +45,18 @@ def state_folder():
     return folder
 
 
-def host_settings(settings):
+def host_settings(settings: Path) -> dict[str, Any]:
     """The bench's own settings: `[github]` and `[run]` of its settings file.
 
+    An existing file that could not be read raises `OSError`, and one that is not valid TOML raises
+    `tomllib.TOMLDecodeError`.
+
     Args:
-        settings (pathlib.Path): The bench's own settings file; see `settings_path()`.
+        settings: The bench's own settings file; see `settings_path()`.
 
     Returns:
-        dict: `github_repo`, `github_app_id`, `github_private_key`, `github_check` and `run_unit`,
+        `github_repo`, `github_app_id`, `github_private_key`, `github_check` and `run_unit`,
         each None where the file, or its table or key, is missing.
-
-    Raises:
-        OSError: An existing settings file could not be read.
-        tomllib.TOMLDecodeError: The settings file is not valid TOML.
     """
     try:
         with open(settings, "rb") as f:
@@ -77,30 +77,28 @@ def host_settings(settings):
 class Config:
     """The layer's configuration, read once from its `bench.toml`: its hooks and suites.
 
-    Args:
-        hooks (dict[str, str]): Command line for "precondition", "build" and "bundle".
-        host_suite (str): Path to the host-side pytest suite, relative to the checkout.
-        target_suite (str): Path to the target-side pytest suite, relative to the checkout.
+    Attributes:
+        hooks: Command line for "precondition", "build" and "bundle".
+        host_suite: Path to the host-side pytest suite, relative to the checkout.
+        target_suite: Path to the target-side pytest suite, relative to the checkout.
     """
 
-    hooks: dict
+    hooks: dict[str, str]
     host_suite: str
     target_suite: str
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path: Path) -> Self:
         """Read and parse the layer's `bench.toml`: its `[hooks]` and `[tests]`.
 
+        A `path` that could not be read raises `OSError`, one that is not valid TOML raises
+        `tomllib.TOMLDecodeError`, and a missing required table or key raises `KeyError`.
+
         Args:
-            path (pathlib.Path): Path to `bench.toml` in the checkout.
+            path: Path to `bench.toml` in the checkout.
 
         Returns:
-            Config: The parsed configuration.
-
-        Raises:
-            OSError: `path` could not be read.
-            tomllib.TOMLDecodeError: `path` is not valid TOML.
-            KeyError: A required table or key is missing.
+            The parsed configuration.
         """
         with open(path, "rb") as f:
             raw = tomllib.load(f)

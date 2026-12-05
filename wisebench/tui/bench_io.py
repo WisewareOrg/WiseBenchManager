@@ -5,6 +5,8 @@ Writes go through `bench_run`, `labgrid_adapter` and `bench_state` only; nothing
 
 import subprocess
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 from wisebench.lab import bench_run, bench_state, bench_test, labgrid_adapter, state
 from wisebench.tui.records import Records
@@ -14,41 +16,40 @@ from wisebench.tui.rules import Seen
 class BenchIO:
     """One board's records, its waiting jobs and its state.
 
-    Args:
-        root (pathlib.Path): The bench's state folder.
-        board (str): The board's name.
-
     Attributes:
-        board (str): The board's name.
-        directory (pathlib.Path): The board's records directory.
-        checkout (pathlib.Path): The board's checkout, where its jobs test.
-        records (Records): Its records.
-        unit (str | None): The `[run] unit` of the settings file.
+        board: The board's name.
+        directory: The board's records directory.
+        checkout: The board's checkout, where its jobs test.
+        records: Its records.
+        unit: The `[run] unit` of the settings file.
     """
 
-    def __init__(self, root, board):
+    board: str
+    directory: Path
+    checkout: Path
+    records: Records
+    unit: str | None
+
+    def __init__(self, root: Path, board: str) -> None:
         """Open the board's records.
 
         Args:
-            root (pathlib.Path): The bench's state folder.
-            board (str): The board's name.
+            root: The bench's state folder.
+            board: The board's name.
         """
         folder = state.board(root, board)
         self.root, self.board = root, board
         self.directory, self.checkout = folder / "records", folder / "checkout"
         self.records, self.unit = Records(self.directory), bench_state.read_run_unit()
 
-    def look(self):
+    def look(self) -> Seen:
         """Read the records, the board's holder and `DISABLED`.
 
         The board's run is the record with no result line whose name holds the board's place; it
-        goes first.
+        goes first. A holder that could not be read raises `LabgridError`.
 
         Returns:
-            Seen: What was read.
-
-        Raises:
-            LabgridError: The board's holder could not be read.
+            What was read.
         """
         runs = self.records.runs()
         holder = labgrid_adapter.holder(self.board)
@@ -65,48 +66,48 @@ class BenchIO:
         now = datetime.now(UTC) if bench.live else None
         return Seen(runs, bench, stopped, now, self.directory.name)
 
-    def jobs(self):
+    def jobs(self) -> list[dict[str, Any]]:
         """The jobs of the board that wait, in the builder's line or in its own.
 
         Returns:
-            list[dict]: Per job, the board's line first and then the builder's, each in the order
+            Per job, the board's line first and then the builder's, each in the order
             labgrid serves them: `kind` ("test" or "run"), `token`, `name`, `sha` (its sha7) and
             `added` (when it was reserved, ISO 8601).
         """
         own = labgrid_adapter.waiting(self.board)
-        builder = []
+        builder: list[labgrid_adapter.Waiter] = []
         for each in labgrid_adapter.waiting("build"):
             kind, sha = bench_run.parse_name(each.user)
             if bench_run.job_name(kind, self.board, sha) == each.user:
                 builder.append(each)
-        rows = []
+        rows: list[dict[str, Any]] = []
         for each in [*own, *builder]:
             kind, sha = bench_run.parse_name(each.user)
             added = datetime.fromtimestamp(each.created, UTC).isoformat()
             rows.append({"kind": kind, "token": each.token, "name": each.user, "sha": sha, "added": added})
         return rows
 
-    def preview(self, ref, source=None):
+    def preview(self, ref: str, source: str | None = None) -> dict[str, Any]:
         """What a job of `ref` would run on the board.
 
         Args:
-            ref (str): The ref.
-            source (str | None): The directory to resolve `ref` in.
+            ref: The ref.
+            source: The directory to resolve `ref` in.
 
         Returns:
-            dict: `bench_test.preview`'s `{sha, subject, clean}`.
+            `bench_test.preview`'s `{sha, subject, clean}`.
         """
         return bench_test.preview(self.checkout, ref, source)
 
-    def queue_run(self, source, ref):
+    def queue_run(self, source: str | None, ref: str) -> str:
         """Start a job on the board by hand.
 
         Args:
-            source (str | None): The directory to resolve `ref` in.
-            ref (str): The ref.
+            source: The directory to resolve `ref` in.
+            ref: The ref.
 
         Returns:
-            str: What was started, or that `ref` does not resolve.
+            What was started, or that `ref` does not resolve.
         """
         try:
             name, sha = bench_run.start_by_hand(self.root, self.board, ref, source)
@@ -114,31 +115,31 @@ class BenchIO:
             return f"{ref} does not resolve to a commit"
         return f"started {name} {sha[:7]}"
 
-    def remove(self, token, name):
+    def remove(self, token: str, name: str) -> str:
         """Cancel a waiting job's reservation.
 
         Args:
-            token (str): The reservation's token.
-            name (str): The job's labgrid name, for the message.
+            token: The reservation's token.
+            name: The job's labgrid name, for the message.
 
         Returns:
-            str: Whether it was waiting.
+            Whether it was waiting.
         """
         gone = labgrid_adapter.cancel(token)
         return f"removed waiting job {name}" if gone else f"no waiting job {name}"
 
-    def disable(self):
+    def disable(self) -> str:
         """Stop the CI timer.
 
         Returns:
-            str: What came of it.
+            What came of it.
         """
         return bench_state.stop_timer(self.unit) or "bench disabled"
 
-    def enable(self):
+    def enable(self) -> str:
         """Clear the board's `DISABLED` and start the CI timer.
 
         Returns:
-            str: What came of it.
+            What came of it.
         """
         return bench_state.enable(self.directory, self.unit) or f"{self.board} enabled"

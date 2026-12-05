@@ -17,9 +17,12 @@ import signal
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from types import FrameType
+from typing import Any, BinaryIO, NoReturn
 
 from wisebench.lab import bench_state, bench_test, labgrid_adapter, state
 from wisebench.lab.bench_test import BenchFailure, BenchTest, CandidateFailure
@@ -34,28 +37,28 @@ BUILDER_PLACE = "build"
 STOPS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGQUIT)
 
 
-def job_name(kind, board, sha):
+def job_name(kind: str, board: str, sha: str) -> str:
     """A job's labgrid name, which says what it is: `hand-prod-5585caf` or `ci-prod-5585caf`.
 
     Args:
-        kind (str): `"test"` for a job started by hand, `"run"` for a CI job.
-        board (str): The board's name.
-        sha (str): The commit the job tests.
+        kind: `"test"` for a job started by hand, `"run"` for a CI job.
+        board: The board's name.
+        sha: The commit the job tests.
 
     Returns:
-        str: The name.
+        The name.
     """
     return f"{PREFIX[kind]}-{board}-{sha[:7]}"
 
 
-def parse_name(name):
+def parse_name(name: str) -> tuple[str, str]:
     """The kind and the sha7 a job's labgrid name carries; the inverse of `job_name`.
 
     Args:
-        name (str): A labgrid user name.
+        name: A labgrid user name.
 
     Returns:
-        tuple[str, str]: `"test"` for a hand job, `"run"` for a CI job, and the name's sha7; a
+        `"test"` for a hand job, `"run"` for a CI job, and the name's sha7; a
         name that is neither, a person's, gives `"test"` and a blank sha.
     """
     prefix, _, rest = name.partition("-")
@@ -66,41 +69,42 @@ def parse_name(name):
 
 
 def launch(
-    root,
-    board,
-    machine,
-    sha,
-    ref,
-    kind,
-    pr=None,
-    set_name=None,
-    skip_build=False,
-    check_id=None,
-    pytest_args=(),
-):
+    root: Path,
+    board: str,
+    machine: str,
+    sha: str,
+    ref: str,
+    kind: str,
+    pr: int | None = None,
+    set_name: str | None = None,
+    skip_build: bool = False,
+    check_id: int | None = None,
+    pytest_args: Sequence[str] = (),
+) -> str:
     """Start a job as a detached background process and return at once.
 
     Args:
-        root (pathlib.Path): The bench's state folder.
-        board (str): The board's name.
-        machine (str): The board's `machine=` tag.
-        sha (str): The commit to build and test.
-        ref (str): The name the record shows for the commit.
-        kind (str): `"test"` for a job started by hand, `"run"` for a CI job.
-        pr (int | None): The PR a CI job's merge-queue entry names.
-        set_name (str | None): The replay set name.
-        skip_build (bool): Test the board as it is, with no build.
-        check_id (int | None): The check run a CI job completes.
-        pytest_args (Sequence[str]): Arguments for the target suite.
+        root: The bench's state folder.
+        board: The board's name.
+        machine: The board's `machine=` tag.
+        sha: The commit to build and test.
+        ref: The name the record shows for the commit.
+        kind: `"test"` for a job started by hand, `"run"` for a CI job.
+        pr: The PR a CI job's merge-queue entry names.
+        set_name: The replay set name.
+        skip_build: Test the board as it is, with no build.
+        check_id: The check run a CI job completes.
+        pytest_args: Arguments for the target suite.
 
     Returns:
-        str: The job's labgrid name.
+        The job's labgrid name.
 
     Raises:
         ValueError: The settings file has no `[run] unit`, which a job stops on a bench fault.
     """
     if bench_state.read_run_unit() is None:
         raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
+    assert __spec__ is not None, "a job is started from an imported module"
     job = {
         "root": str(root),
         "board": board,
@@ -124,29 +128,37 @@ def launch(
     return job_name(kind, board, sha)
 
 
-def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False, pytest_args=()):
+def start_by_hand(
+    root: Path,
+    board: str,
+    ref: str,
+    source: str | None = None,
+    set_name: str | None = None,
+    skip_build: bool = False,
+    pytest_args: Sequence[str] = (),
+) -> tuple[str, str]:
     """Start a job of `ref` on a board, as `bench test` and the watch view's `:run` do.
 
+    A `ref` that does not resolve to a commit raises `subprocess.CalledProcessError`; making the
+    clone, fetching `origin`, or fetching the commit from `source` failing or timing out raises
+    `BenchFailure`; a settings file with no `[run] unit` raises `ValueError`.
+
     Args:
-        root (pathlib.Path): The bench's state folder.
-        board (str): The board's name.
-        ref (str): The git ref, as typed.
-        source (str | None): A directory to resolve `ref` in, as typed; its commit is fetched into
+        root: The bench's state folder.
+        board: The board's name.
+        ref: The git ref, as typed.
+        source: A directory to resolve `ref` in, as typed; its commit is fetched into
             the clone. Without it, `origin` is fetched into the clone and `ref` is resolved there.
-        set_name (str | None): The replay set name.
-        skip_build (bool): Test the board as it is, with no build.
-        pytest_args (Sequence[str]): Arguments for the target suite.
+        set_name: The replay set name.
+        skip_build: Test the board as it is, with no build.
+        pytest_args: Arguments for the target suite.
 
     Returns:
-        tuple[str, str]: The job's labgrid name and the full commit.
+        The job's labgrid name and the full commit.
 
     Raises:
         RuntimeError: The board is closed (no `env.yaml`, or `DISABLED`), labgrid has no place of
             that name, or the place has no `machine` tag.
-        subprocess.CalledProcessError: `ref` does not resolve to a commit there.
-        BenchFailure: Making the clone, fetching `origin`, or fetching the commit from `source`
-            failed or timed out.
-        ValueError: The settings file has no `[run] unit`.
     """
     folder = state.board(root, board)
     if reason := bench_state.closed(folder):
@@ -175,28 +187,29 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
     return name, sha
 
 
-def tick(root):
+def tick(root: Path) -> None:
     """The CI tick: a job for every CI board and every built merge-queue entry without its check.
 
     Reads the merge queue once, then fetches `origin` into the clone once, making the clone first
     if it is missing. A CI board is a labgrid place tagged `ci=yes`; one with no
     `env.yaml`, or with `DISABLED`, is skipped; one with no `machine` tag is an error. The entries
     go in GitHub's order and the boards in name order. A board takes at most one entry per tick,
-    the first without its type's check on the commit.
+    the first without its type's check on the commit. A settings file with no complete `[github]`
+    table, a failure to make the clone or fetch `origin` (`BenchFailure`), and whatever the read of
+    labgrid or GitHub raises, propagate.
 
     Args:
-        root (pathlib.Path): The bench's state folder.
+        root: The bench's state folder.
 
     Raises:
-        ValueError: The settings file has no `[run] unit`, or no complete `[github]` table.
-        BenchFailure: Making the clone or fetching `origin` failed.
-        Exception: Whatever the read of labgrid or GitHub raised.
+        ValueError: The settings file has no `[run] unit`.
+        RuntimeError: A CI board's place has no `machine` tag.
     """
     settings = host_settings(settings_path())
     if settings["run_unit"] is None:
         raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
     tags = labgrid_adapter.tags()
-    machines = {}
+    machines: dict[str, str] = {}
     for name, place in sorted(tags.items()):
         if place.get("ci") == "yes" and not bench_state.closed(state.board(root, name)):
             if "machine" not in place:
@@ -218,7 +231,7 @@ def tick(root):
     clone = state.clone(root)
     bench_test.make_clone(clone, settings["github_repo"])
     bench_test.fetch_origin(clone)
-    started = set()
+    started: set[str] = set()
     for entry in entries:
         sha = entry["sha"]
         if sha is None:
@@ -231,7 +244,7 @@ def tick(root):
             started.add(board)
 
 
-def _load_bench_env():
+def _load_bench_env() -> None:
     """Read `~/.config/wisebench/bench.env` into `os.environ`, its values over the caller's.
 
     Blank lines and `#` lines are skipped; every other line splits at its first `=`, and one pair
@@ -254,35 +267,49 @@ def _load_bench_env():
         os.environ[key.strip()] = value
 
 
-def _raising(exception):
-    """A signal handler that raises `exception`."""
+def _raising(exception: BaseException) -> Callable[[int, FrameType | None], NoReturn]:
+    """A signal handler that raises `exception`.
 
-    def handler(signum, frame):
+    Args:
+        exception: What the handler raises.
+
+    Returns:
+        The handler.
+    """
+
+    def handler(signum: int, frame: FrameType | None) -> NoReturn:
+        """Raise the exception `_raising` was given.
+
+        Args:
+            signum: The signal's number.
+            frame: The interrupted frame.
+
+        Raises:
+            exception: The exception `_raising` was given.
+        """
         raise exception
 
     return handler
 
 
 @contextmanager
-def hold(root, place, prio, on_wait=None):
+def hold(root: Path, place: str, prio: float, on_wait: Callable[[], None] | None = None) -> Generator[None]:
     """Wait in `place`'s line at `prio` and hold it, with the holder's record written.
 
     Whoever takes a place through the bench writes its process id to `<root>/holds/<place>` before
     anything runs under the hold, and the record is removed before the place is released. labgrid
     has no reentrant hold, so the record is how a command run under a hold is known to be under it.
+    A reservation cancelled, or a coordinator that went away, while waiting raises `Cancelled`.
 
     Args:
-        root (pathlib.Path): The bench's state folder.
-        place (str): The place's name.
-        prio (float): The reservation's priority.
-        on_wait (Callable[[], None] | None): Called once when the place is taken by another;
+        root: The bench's state folder.
+        place: The place's name.
+        prio: The reservation's priority.
+        on_wait: Called once when the place is taken by another;
             see `labgrid_adapter.line`.
 
     Yields:
         None: While the place is held and recorded.
-
-    Raises:
-        Cancelled: The reservation was cancelled, or the coordinator went away, while waiting.
     """
     record = state.hold_record(root, place)
     with labgrid_adapter.line(place, prio, on_wait):
@@ -294,7 +321,7 @@ def hold(root, place, prio, on_wait=None):
             record.unlink(missing_ok=True)
 
 
-def exec_command(root, place, command):
+def exec_command(root: Path, place: str, command: list[str]) -> int:
     """Run `command` holding `place`, in the place's tree at the caller's commit: `bench exec`.
 
     A process whose ancestor holds `place` through the bench is replaced by the command, in the
@@ -303,19 +330,21 @@ def exec_command(root, place, command):
     and the place is reserved at priority 0 and held until the command ends, with the tree made if
     missing and checked out at that commit. Before the command starts, `SIGTERM`, `SIGHUP`, `SIGINT`
     and `SIGQUIT` cancel; while it runs, `SIGTERM` and `SIGHUP` are passed on to it and `SIGINT` and
-    `SIGQUIT` are left to it.
+    `SIGQUIT` are left to it. Anything that ends exec before the command starts raises, with the
+    place released.
 
     Args:
-        root (pathlib.Path): The bench's state folder.
-        place (str): `"build"`, or a board with an `env.yaml`.
-        command (list[str]): The command and its arguments.
+        root: The bench's state folder.
+        place: `"build"`, or a board with an `env.yaml`.
+        command: The command and its arguments.
 
     Returns:
-        int: The command's status, 128+N if signal N ended it. A release that fails after the
+        The command's status, 128+N if signal N ended it. A release that fails after the
         command ends prints one `BENCH ERROR` line and still returns it.
 
     Raises:
-        Exception: Anything that ends exec before the command starts, with the place released.
+        RuntimeError: `place` is neither the builder nor a board with an `env.yaml`, or `command` is
+            empty.
     """
     if not _open_place(root, place):
         raise RuntimeError(f"{place} is neither {BUILDER_PLACE} nor a board with an env.yaml")
@@ -328,15 +357,30 @@ def exec_command(root, place, command):
         return _hold_and_run(root, place, tree, command)
 
 
-def _open_place(root, place):
-    """Whether exec takes `place`: the builder, or a board whose folder holds an `env.yaml`."""
+def _open_place(root: Path, place: str) -> bool:
+    """Whether exec takes `place`: the builder, or a board whose folder holds an `env.yaml`.
+
+    Args:
+        root: The bench's state folder.
+        place: The place's name.
+
+    Returns:
+        True if exec takes it.
+    """
     return place == BUILDER_PLACE or place in state.boards(root)
 
 
-def _held_by_an_ancestor(root, place):
+def _held_by_an_ancestor(root: Path, place: str) -> bool:
     """Whether `place`'s hold record names a process this one descends from.
 
     A missing record, or one that is not a process id, is no record.
+
+    Args:
+        root: The bench's state folder.
+        place: The place's name.
+
+    Returns:
+        True if an ancestor holds it.
     """
     try:
         holder = int(state.hold_record(root, place).read_text())
@@ -345,8 +389,12 @@ def _held_by_an_ancestor(root, place):
     return holder in _ancestors()
 
 
-def _ancestors():
-    """The process ids above this process, its parent first, from `/proc/<pid>/stat`."""
+def _ancestors() -> Iterator[int]:
+    """The process ids above this process, its parent first, from `/proc/<pid>/stat`.
+
+    Yields:
+        int: One ancestor's process id.
+    """
     pid = os.getppid()
     while pid > 0:
         yield pid
@@ -357,14 +405,15 @@ def _ancestors():
         pid = int(stat.rpartition(")")[2].split()[1])
 
 
-def _pass_through(tree, command):
+def _pass_through(tree: Path, command: list[str]) -> NoReturn:
     """Replace this process with `command` in `tree`, already checked out by its holder.
 
     It does not return. The signals Python ignores at start-up go back to their defaults, as `Popen`
-    sets them.
+    sets them. A command that cannot be started, as when there is no such file, raises `OSError`.
 
-    Raises:
-        OSError: The command cannot be started, as when there is no such file.
+    Args:
+        tree: The place's tree.
+        command: The command and its arguments.
     """
     os.chdir(tree)
     for name in ("SIGPIPE", "SIGXFZ", "SIGXFSZ"):
@@ -373,11 +422,25 @@ def _pass_through(tree, command):
     os.execvp(command[0], command)
 
 
-def _hold_and_run(root, place, tree, command):
+def _hold_and_run(root: Path, place: str, tree: Path, command: list[str]) -> int:
     """Fetch the caller's commit, then hold `place` and run `command` in `tree` at it.
 
     `STOPS` cancel until the command starts. The handlers `_run` then installs stay through the
     release, and the ones saved on entry are restored only after it.
+
+    Args:
+        root: The bench's state folder.
+        place: The place's name.
+        tree: The place's tree.
+        command: The command and its arguments.
+
+    Returns:
+        The command's status, 128+N if signal N ended it.
+
+    Raises:
+        RuntimeError: `HEAD` does not resolve to a commit in the caller's directory, labgrid has no
+            such place, or the board has no `env.yaml` once held.
+        LabgridError: The hold failed before the command had a status.
     """
     saved = {each: signal.getsignal(each) for each in STOPS}
     for each in STOPS:
@@ -397,7 +460,7 @@ def _hold_and_run(root, place, tree, command):
         if place not in labgrid_adapter.tags():
             raise RuntimeError(f"labgrid has no place {place}")
         waiting = functools.partial(print, f"waiting for {place}", file=sys.stderr)
-        status = None
+        status: int | None = None
         try:
             with hold(root, place, 0, on_wait=waiting):
                 if not _open_place(root, place):
@@ -409,14 +472,19 @@ def _hold_and_run(root, place, tree, command):
             if status is None:
                 raise
             print(f"BENCH ERROR: {place} not released, it may need --kick: {exc}", file=sys.stderr)
+        assert status is not None, "a command that ran left a status"
         return status
     finally:
         for each, handler in saved.items():
             signal.signal(each, handler)
 
 
-def _git_quietly(step, *args):
+def _git_quietly(step: Callable[..., Any], *args: object) -> None:
     """Run `step(*args, output)` with git's output in a file of its own; a git failure as its line.
+
+    Args:
+        step: The git step, taking the file its output goes to last.
+        *args: The step's arguments before that file.
 
     Raises:
         BenchFailure: Git failed; the message is `git <command>: <git's first line>`.
@@ -431,16 +499,30 @@ def _git_quietly(step, *args):
             raise BenchFailure(f"git {exc.cmd[1]}: {reason}") from exc
 
 
-def _run(tree, command):
+def _run(tree: Path, command: list[str]) -> int:
     """Run `command` in `tree` as a plain child; its status, 128+N if signal N ended it.
 
     `SIGTERM` and `SIGHUP` are passed on to the command, those that arrive while it is being
     started once it exists. The handlers it installs for `STOPS` stay installed when it returns,
     through the release: `_hold_and_run` restores the saved ones.
-    """
-    child, early = None, []
 
-    def forward(signum, frame):
+    Args:
+        tree: The tree to run in.
+        command: The command and its arguments.
+
+    Returns:
+        The command's status, 128+N if signal N ended it.
+    """
+    child: subprocess.Popen[bytes] | None = None
+    early: list[int] = []
+
+    def forward(signum: int, frame: FrameType | None) -> None:
+        """Pass a signal on to the command, or hold it until the command exists.
+
+        Args:
+            signum: The signal's number.
+            frame: The interrupted frame.
+        """
         if child is None:
             early.append(signum)
         else:
@@ -457,29 +539,47 @@ def _run(tree, command):
     return 128 - returncode if returncode < 0 else returncode
 
 
-def _nothing(signum, frame):
-    """A signal handler that does nothing, leaving the signal to the command, which also got it."""
+def _nothing(signum: int, frame: FrameType | None) -> None:
+    """A signal handler that does nothing, leaving the signal to the command, which also got it.
+
+    Args:
+        signum: The signal's number.
+        frame: The interrupted frame.
+    """
 
 
 class Job:
-    """One job: the builder's line unless its image is kept, then its board's.
+    """One job: the builder's line unless its image is kept, then its board's."""
 
-    Args:
-        root (str): The bench's state folder.
-        board (str): The board's name.
-        machine (str): The board's `machine=` tag.
-        sha (str): The commit to build and test.
-        ref (str): The name the record shows for the commit.
-        kind (str): `"test"` for a job started by hand, `"run"` for a CI job.
-        pr (int | None): The PR a CI job's merge-queue entry names.
-        set_name (str | None): The replay set name.
-        skip_build (bool): Test the board as it is, with no build.
-        check_id (int | None): The check run a CI job completes.
-        pytest_args (list[str]): Arguments for the target suite.
-    """
+    def __init__(
+        self,
+        root: str | Path,
+        board: str,
+        machine: str,
+        sha: str,
+        ref: str,
+        kind: str,
+        pr: int | None,
+        set_name: str | None,
+        skip_build: bool,
+        check_id: int | None,
+        pytest_args: list[str],
+    ) -> None:
+        """Bind one job to the commit it tests and the board it tests it on.
 
-    def __init__(self, root, board, machine, sha, ref, kind, pr, set_name, skip_build, check_id, pytest_args):
-        """Bind one job to the commit it tests and the board it tests it on."""
+        Args:
+            root: The bench's state folder.
+            board: The board's name.
+            machine: The board's `machine=` tag.
+            sha: The commit to build and test.
+            ref: The name the record shows for the commit.
+            kind: `"test"` for a job started by hand, `"run"` for a CI job.
+            pr: The PR a CI job's merge-queue entry names.
+            set_name: The replay set name.
+            skip_build: Test the board as it is, with no build.
+            check_id: The check run a CI job completes.
+            pytest_args: Arguments for the target suite.
+        """
         self.root = Path(root)
         self.board, self.machine, self.sha, self.ref = board, machine, sha, ref
         self.kind, self.pr, self.set_name = kind, pr, set_name
@@ -487,11 +587,15 @@ class Job:
         self.name = job_name(kind, board, sha)
         self.folder = state.board(self.root, board)
 
-    def run(self):
+    def run(self) -> None:
         """Run the job; a bench fault writes the board's `DISABLED`, stops the timer and re-raises.
 
         A cancelled job, a candidate's failure and a job that reached a closed board end
         normally.
+
+        Raises:
+            Exception: The bench fault that ended the run, after the board is disabled and the timer
+                stopped.
         """
         os.environ["LG_USERNAME"] = self.name
         signal.signal(signal.SIGTERM, _raising(Cancelled("terminated while waiting")))
@@ -533,14 +637,18 @@ class Job:
                 print(f"bench run: {failure}", file=sys.stderr)
             raise
 
-    def _begin(self, log):
-        """Point this process's output at the record, then read `bench.env`."""
+    def _begin(self, log: BinaryIO) -> None:
+        """Point this process's output at the record, then read `bench.env`.
+
+        Args:
+            log: The record's log file.
+        """
         os.dup2(log.fileno(), 1)
         os.dup2(log.fileno(), 2)
         _load_bench_env()
 
     @contextmanager
-    def _holding(self, phase):
+    def _holding(self, phase: str) -> Generator[None]:
         """Wait in the line of the builder or the board, and hold it; at most `HOLD_LIMIT` seconds.
 
         A fault writes the board's `DISABLED` before the place is released, so the job behind
@@ -549,10 +657,15 @@ class Job:
         the job waits, it is a cancel.
 
         Args:
-            phase (str): `"builder"` or `"board"`.
+            phase: `"builder"` or `"board"`.
+
+        Yields:
+            None: While the place is held.
 
         Raises:
             Cancelled: The reservation was cancelled, or the board is closed when the job gets it.
+            CandidateFailure: What the body raised, as it raised it.
+            Exception: Any other fault of the body, after the board is disabled.
         """
         place = BUILDER_PLACE if phase == "builder" else self.board
         with hold(self.root, place, PRIORITY[self.kind]):
@@ -572,20 +685,24 @@ class Job:
                 signal.alarm(0)
                 signal.signal(signal.SIGTERM, waiting)
 
-    def _disable(self, exc):
-        """Write the board's `DISABLED` with the fault's first line, unless it is there."""
+    def _disable(self, exc: Exception) -> None:
+        """Write the board's `DISABLED` with the fault's first line, unless it is there.
+
+        Args:
+            exc: The fault.
+        """
         disabled = self.folder / "records" / bench_state.DISABLED
         disabled.parent.mkdir(parents=True, exist_ok=True)
         reason = str(exc).splitlines()[0] if str(exc) else ""
         with contextlib.suppress(FileExistsError), disabled.open("x") as marker:
             marker.write(f"{datetime.now(UTC).isoformat()}\n{reason}\n")
 
-    def _post(self, failure, run_dir):
+    def _post(self, failure: CandidateFailure | None, run_dir: Path) -> None:
         """Complete the check run with the verdict: success without a failure, else failure.
 
         Args:
-            failure (CandidateFailure | None): What failed the candidate; None if it passed.
-            run_dir (pathlib.Path): The run's folder, whose path under the state folder is posted.
+            failure: What failed the candidate; None if it passed.
+            run_dir: The run's folder, whose path under the state folder is posted.
         """
         settings = host_settings(settings_path())
         check = Check(
@@ -596,17 +713,18 @@ class Job:
             self.machine,
         )
         summary = f"boards/{self.board}/records/{run_dir.name}"
+        assert self.check_id is not None, "a CI job carries the check run it completes"
         if failure is None:
             check.complete(self.check_id, "success", "PASS", summary)
         else:
             check.complete(self.check_id, "failure", str(failure).splitlines()[0], summary)
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
     """Run the job `argv[0]` describes: the JSON of `Job`'s arguments.
 
     Args:
-        argv (list[str] | None): The arguments, defaulting to `sys.argv[1:]`.
+        argv: The arguments, defaulting to `sys.argv[1:]`.
     """
     argv = sys.argv[1:] if argv is None else argv
     Job(**json.loads(argv[0])).run()

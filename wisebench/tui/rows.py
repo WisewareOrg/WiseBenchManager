@@ -1,5 +1,8 @@
 """`Rows`: the table Run, Queue and History draw their rows in."""
 
+from typing import Any
+
+from rich.text import Text
 from textual.binding import Binding
 from textual.coordinate import Coordinate
 from textual.reactive import var
@@ -11,19 +14,19 @@ class Rows(DataTable):
 
     See ADR 0006 rev 1.
 
-    Args:
-        *columns (str): The column headings.
-        **kwargs: For `DataTable`.
+    Attributes:
+        BINDINGS: Home and End scroll to the top and the bottom.
+        rows_shown: The rows shown, each its key and its cells; setting it updates the table.
     """
 
     BINDINGS = [Binding("home", "scroll_top", "top"), Binding("end", "scroll_bottom", "bottom")]
-    rows_shown = var(list, init=False)
+    rows_shown: var[list[tuple[str, tuple[Text, ...]]]] = var(list, init=False)
 
-    def __init__(self, *columns, **kwargs):
+    def __init__(self, *columns: str, **kwargs: Any) -> None:
         """An empty table.
 
         Args:
-            *columns (str): The column headings.
+            *columns: The column headings.
             **kwargs: For `DataTable`.
         """
         super().__init__(
@@ -36,16 +39,18 @@ class Rows(DataTable):
         self.add_columns(*columns)
 
     @property
-    def key(self):
-        """Str | None: The selected row's key."""
+    def key(self) -> str | None:
+        """The selected row's key."""
         return self.rows_shown[self.cursor_row][0] if self.rows_shown else None
 
-    def watch_rows_shown(self, old, new):
+    def watch_rows_shown(
+        self, old: list[tuple[str, tuple[Text, ...]]], new: list[tuple[str, tuple[Text, ...]]]
+    ) -> None:
         """Update the cells that changed, or fill the table when its rows did.
 
         Args:
-            old (list[tuple]): The rows before, as (key, cells).
-            new (list[tuple]): The rows.
+            old: The rows before, as (key, cells).
+            new: The rows.
         """
         if [key for key, _ in old] == [key for key, _ in new]:
             for i, ((_, before), (_, cells)) in enumerate(zip(old, new, strict=True)):

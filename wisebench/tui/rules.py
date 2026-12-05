@@ -6,10 +6,10 @@ Plain values in and out; `view` words them.
 import re
 from collections import Counter
 from datetime import datetime
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from wisebench.lab.bench_state import DASH, Bench
-from wisebench.tui.runlog import Section
+from wisebench.tui.runlog import Run, Section, Stage
 
 _RUN_PROMPT = re.compile(r":run\s+(.*)")
 
@@ -17,28 +17,28 @@ _RUN_PROMPT = re.compile(r":run\s+(.*)")
 class Seen(NamedTuple):
     """One read of the disk.
 
-    Args:
-        runs (list[Run]): Every run, newest first.
-        bench (Bench): The bench's state.
-        stopped (str): The `DISABLED` file's text; blank while the bench is not disabled.
-        now (datetime | None): When it was read, while a run is live; nothing else shows the time.
-        directory_name (str): The records directory's name.
+    Attributes:
+        runs: Every run, newest first.
+        bench: The bench's state.
+        stopped: The `DISABLED` file's text; blank while the bench is not disabled.
+        now: When it was read, while a run is live; nothing else shows the time.
+        directory_name: The records directory's name.
     """
 
-    runs: list
+    runs: list[Run]
     bench: Bench
     stopped: str
     now: datetime | None
     directory_name: str
 
     @property
-    def newest(self):
-        """Run | None: The newest run."""
+    def newest(self) -> Run | None:
+        """The newest run."""
         return self.runs[0] if self.runs else None
 
     @property
-    def running(self):
-        """Run | None: The run the bench is executing."""
+    def running(self) -> Run | None:
+        """The run the bench is executing."""
         return self.newest if self.bench.live else None
 
 
@@ -48,13 +48,13 @@ NOTHING = Seen([], Bench(False, False, DASH), "", None, "")
 class Waiting(NamedTuple):
     """One row of the queue.
 
-    Args:
-        key (str): `running`, or a waiting job's reservation token.
-        by_hand (bool): It was started by hand.
-        label (str): What it runs; blank for a waiting job, whose reservation carries no ref.
-        sha (str): Its commit's sha7; blank for a reservation that names none.
-        added (datetime | None): When the job was reserved.
-        stage (str): The running run's open stage.
+    Attributes:
+        key: `running`, or a waiting job's reservation token.
+        by_hand: It was started by hand.
+        label: What it runs; blank for a waiting job, whose reservation carries no ref.
+        sha: Its commit's sha7; blank for a reservation that names none.
+        added: When the job was reserved.
+        stage: The running run's open stage.
     """
 
     key: str
@@ -65,17 +65,18 @@ class Waiting(NamedTuple):
     stage: str = ""
 
 
-def queue(seen, entries):
+def queue(seen: Seen, entries: list[dict[str, Any]]) -> list[Waiting]:
     """The queue: the running run, then the jobs waiting in labgrid's line.
 
     Args:
-        seen (Seen): The read: the running run, if any.
-        entries (list[dict]): `BenchIO.jobs()`.
+        seen: The read: the running run, if any.
+        entries: `BenchIO.jobs()`.
 
     Returns:
-        list[Waiting]: The rows.
+        The rows.
     """
-    rows, run = [], seen.running
+    rows: list[Waiting] = []
+    run = seen.running
     if run:
         opened = next((s.name for s in run.stages if s.state == "open"), "")
         rows.append(Waiting("running", run.kind == "test", what(run), sha(run)[:7], None, opened))
@@ -85,43 +86,43 @@ def queue(seen, entries):
     return rows
 
 
-def what(run):
+def what(run: Run) -> str:
     """What a run tested: `PR #n`, else its ref.
 
     Args:
-        run (Run): The run.
+        run: The run.
 
     Returns:
-        str: The label.
+        The label.
     """
     return f"PR #{run.pr}" if run.pr is not None else run.ref or ""
 
 
-def sha(run):
+def sha(run: Run) -> str:
     """The commit the run checked out; blank before it has.
 
     Args:
-        run (Run): The run.
+        run: The run.
 
     Returns:
-        str: The sha.
+        The sha.
     """
     return next((s.sha for s in run.stages if s.name == "checkout"), None) or ""
 
 
-def auto_stage(run, newest, bench):
+def auto_stage(run: Run, newest: bool, bench: Bench) -> Stage | None:
     """The stage shown when the operator has not chosen one; None is the run's summary.
 
     The open stage of the newest run while the bench runs it; the summary of the newest run while
     the bench is idle; else the first stage that failed, errored or was left open.
 
     Args:
-        run (Run): The run shown.
-        newest (bool): It is the newest run.
-        bench (Bench): The bench's state.
+        run: The run shown.
+        newest: It is the newest run.
+        bench: The bench's state.
 
     Returns:
-        Stage | None: The stage, or None for the summary.
+        The stage, or None for the summary.
     """
     if newest and bench.live:
         return next((s for s in run.stages if s.state == "open"), None)
@@ -130,26 +131,26 @@ def auto_stage(run, newest, bench):
     return next((s for s in run.stages if s.state in ("failed", "error", "open")), None)
 
 
-def counts(stage):
+def counts(stage: Stage) -> Counter[str]:
     """A suite's test counts.
 
     Args:
-        stage (Stage): The suite stage.
+        stage: The suite stage.
 
     Returns:
-        Counter: How many of its tests have each outcome.
+        How many of its tests have each outcome.
     """
     return Counter(s.outcome for s in stage.sections if s.kind == "test")
 
 
-def typed_run(text):
+def typed_run(text: str) -> tuple[str | None, str] | None:
     """The directory and the ref typed after `:run `.
 
     Args:
-        text (str): The command line's text.
+        text: The command line's text.
 
     Returns:
-        tuple[str | None, str] | None: The directory (no spaces in it) after `-C` and the ref, with
+        The directory (no spaces in it) after `-C` and the ref, with
         None as the directory when the ref is not `-C <dir> <ref>`; None when the text is not
         `:run <ref>`.
     """
@@ -158,20 +159,20 @@ def typed_run(text):
     if not ref:
         return None
     with_directory = re.fullmatch(r"-C\s+(\S+)\s+(\S.*)", ref)
-    return with_directory.groups() if with_directory else (None, ref)
+    return (with_directory[1], with_directory[2]) if with_directory else (None, ref)
 
 
-def outline(stage):
+def outline(stage: Stage) -> list[tuple[Section, datetime | None]]:
     """A suite's sections as its tree shows them, with when each ended.
 
     A suite's own output, when it has any, comes first, as a section that failed when the stage
     errored; a section ends when the next started one starts, the last when the stage does.
 
     Args:
-        stage (Stage): The suite.
+        stage: The suite.
 
     Returns:
-        list[tuple[Section, datetime | None]]: Each section and its end.
+        Each section and its end.
     """
     rows, end = [], stage.ended
     for section in reversed(stage.sections):
@@ -185,14 +186,14 @@ def outline(stage):
     return rows[::-1]
 
 
-def landing(sections):
+def landing(sections: list[Section]) -> int:
     """Where a suite's cursor lands: its first failed section, else its open one, else its first.
 
     Args:
-        sections (list[Section]): The suite's sections as `outline` gives them.
+        sections: The suite's sections as `outline` gives them.
 
     Returns:
-        int: The place.
+        The place.
     """
     rank = {"failed": 0, "open": 1}
     return min(range(len(sections)), key=lambda i: rank.get(sections[i].outcome, 2))

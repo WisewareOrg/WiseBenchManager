@@ -10,8 +10,10 @@ import asyncio
 import contextlib
 import os
 import threading
+from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Any, cast
 
 import grpc
 from labgrid.remote.client import ClientSession, ServerError
@@ -21,8 +23,8 @@ from labgrid.util.proxy import proxymanager
 
 POLL_EVERY = 1.0
 _OPENING = threading.Lock()
-_loop = None
-_session = None
+_loop: asyncio.AbstractEventLoop | None = None
+_session: ClientSession | None = None
 
 
 class LabgridError(Exception):
@@ -37,12 +39,12 @@ class Cancelled(Exception):
 class Place:
     """A place as the coordinator lists it.
 
-    Args:
-        tags (dict[str, str]): Its tags.
-        holder (str | None): Its holder's name, `<host>/<user>`; None when it is free.
+    Attributes:
+        tags: Its tags.
+        holder: Its holder's name, `<host>/<user>`; None when it is free.
     """
 
-    tags: dict
+    tags: dict[str, str]
     holder: str | None
 
 
@@ -50,10 +52,10 @@ class Place:
 class Waiter:
     """A reservation waiting for a place.
 
-    Args:
-        token (str): The reservation's token.
-        user (str): The user part of its owner.
-        created (float): When it was made, as a Unix time.
+    Attributes:
+        token: The reservation's token.
+        user: The user part of its owner.
+        created: When it was made, as a Unix time.
     """
 
     token: str
@@ -61,19 +63,24 @@ class Waiter:
     created: float
 
 
-def _address():
-    """The coordinator's address."""
+def _address() -> str:
+    """The coordinator's address.
+
+    Returns:
+        `LG_COORDINATOR`, or its default.
+    """
     return os.environ.get("LG_COORDINATOR", "127.0.0.1:20408")
 
 
-def _open():
+def _open() -> ClientSession:
     """The process's one session, started on a thread of its own; a new one if its stream ended.
 
     The coordinator tells every connection of a process apart by one peer, so a process has one
-    session, kept open: a read is then one round trip, not a new connection.
+    session, kept open: a read is then one round trip, not a new connection. A coordinator that
+    could not be reached raises `labgrid.remote.client.ServerError`.
 
-    Raises:
-        labgrid.remote.client.ServerError: The coordinator could not be reached.
+    Returns:
+        The open session.
     """
     global _loop, _session
     with _OPENING:
@@ -83,23 +90,40 @@ def _open():
             _loop = asyncio.new_event_loop()
             threading.Thread(target=_loop.run_forever, daemon=True).start()
 
-        async def start():
-            session = ClientSession(proxymanager.get_grpc_address(_address(), default_port=20408), _loop)
+        loop = _loop
+
+        async def start() -> ClientSession:
+            """Start a session on the process's loop.
+
+            Returns:
+                The started session.
+            """
+            connect = cast(Callable[[str, asyncio.AbstractEventLoop], ClientSession], ClientSession)
+            session = connect(proxymanager.get_grpc_address(_address(), default_port=20408), loop)
             await session.start()
             return session
 
-        _session = asyncio.run_coroutine_threadsafe(start(), _loop).result()
+        _session = asyncio.run_coroutine_threadsafe(start(), loop).result()
         return _session
 
 
-def _call(operation, *args):
+def _call[T](operation: Callable[..., Coroutine[Any, Any, T]], *args: object) -> T:
     """Run `operation(session, *args)` on the session's loop; its result.
+
+    Args:
+        operation: The coroutine function to run, taking the session first.
+        *args: The arguments after the session.
+
+    Returns:
+        What `operation` returned.
 
     Raises:
         LabgridError: The coordinator could not be reached, or refused the call.
+        BaseException: Whatever interrupted the wait for the result, after the call is cancelled.
     """
     try:
         session = _open()
+        assert _loop is not None, "_open starts the loop"
         future = asyncio.run_coroutine_threadsafe(operation(session, *args), _loop)
         try:
             return future.result()
@@ -110,32 +134,61 @@ def _call(operation, *args):
         raise LabgridError(str(exc)) from exc
 
 
-def _user(owner):
-    """The user part of an owner, `<host>/<user>`."""
+def _user(owner: str) -> str:
+    """The user part of an owner, `<host>/<user>`.
+
+    Args:
+        owner: The owner's name, `<host>/<user>`.
+
+    Returns:
+        The user part.
+    """
     return owner.split("/", 1)[1]
 
 
-async def _reservations(session):
-    """Every reservation the coordinator holds."""
+async def _reservations(session: ClientSession) -> list[Reservation]:
+    """Every reservation the coordinator holds.
+
+    Args:
+        session: The open session.
+
+    Returns:
+        The reservations.
+    """
     response = await session.stub.GetReservations(pb.GetReservationsRequest())
     return [Reservation.from_pb2(each) for each in response.reservations]
 
 
-async def _reserve(session, place, prio):
-    """Reserve `place` at `prio`; the reservation's token."""
+async def _reserve(session: ClientSession, place: str, prio: float) -> str:
+    """Reserve `place` at `prio`; the reservation's token.
+
+    Args:
+        session: The open session.
+        place: The place's name.
+        prio: The reservation's priority.
+
+    Returns:
+        The reservation's token.
+    """
     filters = {"main": pb.Reservation.Filter(filter={"name": place})}
     response = await session.stub.CreateReservation(pb.CreateReservationRequest(filters=filters, prio=prio))
     return response.reservation.token
 
 
-async def _wait(session, token, on_wait=None):
+async def _wait(session: ClientSession, token: str, on_wait: Callable[[], None] | None = None) -> None:
     """Poll the reservation until it is no longer waiting.
 
     `on_wait` is called once, on the first poll that comes back waiting.
 
+    Args:
+        session: The open session.
+        token: The reservation's token.
+        on_wait: Called once, on the first poll that comes back waiting.
+
     Raises:
         Cancelled: The reservation does not exist, or the coordinator went away.
         RuntimeError: The reservation ended as anything but allocated.
+        grpc.aio.AioRpcError: A poll failed with any status other than the two `Cancelled` covers.
     """
     while True:
         try:
@@ -157,18 +210,39 @@ async def _wait(session, token, on_wait=None):
         await asyncio.sleep(POLL_EVERY)
 
 
-async def _acquire(session, place):
-    """Acquire `place` as this session's owner."""
+async def _acquire(session: ClientSession, place: str) -> None:
+    """Acquire `place` as this session's owner.
+
+    Args:
+        session: The open session.
+        place: The place's name.
+    """
     await session.stub.AcquirePlace(pb.AcquirePlaceRequest(placename=place))
 
 
-async def _release(session, place):
-    """Release `place`."""
+async def _release(session: ClientSession, place: str) -> None:
+    """Release `place`.
+
+    Args:
+        session: The open session.
+        place: The place's name.
+    """
     await session.stub.ReleasePlace(pb.ReleasePlaceRequest(placename=place))
 
 
-async def _cancel(session, token):
-    """Cancel a reservation; whether it was there."""
+async def _cancel(session: ClientSession, token: str) -> bool:
+    """Cancel a reservation; whether it was there.
+
+    Args:
+        session: The open session.
+        token: The reservation's token.
+
+    Returns:
+        Whether it was there.
+
+    Raises:
+        grpc.aio.AioRpcError: The cancel failed with any status other than `FAILED_PRECONDITION`.
+    """
     try:
         await session.stub.CancelReservation(pb.CancelReservationRequest(token=token))
     except grpc.aio.AioRpcError as exc:
@@ -178,27 +252,33 @@ async def _cancel(session, token):
     return True
 
 
-async def _places(session):
-    """Every place's name, tags and holder, as this session last heard them from the coordinator."""
+async def _places(session: ClientSession) -> dict[str, Place]:
+    """Every place's name, tags and holder, as this session last heard them from the coordinator.
+
+    Args:
+        session: The open session.
+
+    Returns:
+        Each place by its name.
+    """
     return {name: Place(dict(place.tags), place.acquired) for name, place in session.places.items()}
 
 
 @contextmanager
-def line(place, prio, on_wait=None):
+def line(place: str, prio: float, on_wait: Callable[[], None] | None = None) -> Generator[None]:
     """Wait in `place`'s line at `prio`, hold the place, and release it and cancel on the way out.
 
+    A reservation cancelled, or a coordinator that went away, while waiting raises `Cancelled`.
+
     Args:
-        place (str): The place's name.
-        prio (float): The reservation's priority; labgrid serves the highest first.
-        on_wait (Callable[[], None] | None): Called once, on the first poll that finds the place
+        place: The place's name.
+        prio: The reservation's priority; labgrid serves the highest first.
+        on_wait: Called once, on the first poll that finds the place
             taken. It runs on the adapter's loop thread and must not call back into the adapter:
             `holder()` from there deadlocks.
 
     Yields:
         None: While the place is held.
-
-    Raises:
-        Cancelled: The reservation was cancelled, or the coordinator went away, while waiting.
     """
     token = _call(_reserve, place, prio)
     try:
@@ -213,36 +293,36 @@ def line(place, prio, on_wait=None):
             _call(_cancel, token)
 
 
-def tags():
+def tags() -> dict[str, dict[str, str]]:
     """The tags of every place.
 
     Returns:
-        dict[str, dict[str, str]]: Place name to its tags.
+        Place name to its tags.
     """
     return {name: place.tags for name, place in _call(_places).items()}
 
 
-def holder(place):
+def holder(place: str) -> str | None:
     """The user holding `place`.
 
     Args:
-        place (str): The place's name.
+        place: The place's name.
 
     Returns:
-        str | None: The user part of the holder's name; None when the place is free.
+        The user part of the holder's name; None when the place is free.
     """
     owner = _call(_places)[place].holder
     return _user(owner) if owner else None
 
 
-def waiting(place):
+def waiting(place: str) -> list[Waiter]:
     """The reservations waiting for `place`, in the order labgrid serves them.
 
     Args:
-        place (str): The place's name.
+        place: The place's name.
 
     Returns:
-        list[Waiter]: Highest priority first, then oldest.
+        Highest priority first, then oldest.
     """
     waits = [
         each
@@ -254,13 +334,13 @@ def waiting(place):
     return [Waiter(each.token, _user(each.owner), each.created) for each in waits]
 
 
-def cancel(token):
+def cancel(token: str) -> bool:
     """Cancel a reservation by its token.
 
     Args:
-        token (str): The reservation's token.
+        token: The reservation's token.
 
     Returns:
-        bool: Whether it was there.
+        Whether it was there.
     """
     return _call(_cancel, token)

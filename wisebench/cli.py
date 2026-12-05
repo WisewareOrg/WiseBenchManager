@@ -12,11 +12,11 @@ from wisebench.lab.config import state_folder
 from wisebench.tui import status
 
 
-def build_parser():
+def build_parser() -> argparse.ArgumentParser:
     """The `bench` command line's argparse parser.
 
     Returns:
-        argparse.ArgumentParser: The parser, with one subparser per subcommand.
+        The parser, with one subparser per subcommand.
     """
     parser = argparse.ArgumentParser(prog="bench")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -34,20 +34,19 @@ def build_parser():
     return parser
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     """Parse arguments and run one `bench test`, `bench run`, `bench exec` or `bench status`.
 
+    Arguments argparse rejects, or `--help`, raise `SystemExit`.
+
     Args:
-        argv (list[str] | None): Arguments to parse, defaulting to `sys.argv[1:]`.
+        argv: Arguments to parse, defaulting to `sys.argv[1:]`.
 
     Returns:
-        int: 0 a job started (or, for `run`, the tick finished), 2 a ref that is not a commit, a
+        0 a job started (or, for `run`, the tick finished), 2 a ref that is not a commit, a
         board that is closed, a state folder that is not usable, or the bench's own failure; for
         `exec`, the command's status (128+N if signal N ended it), or 2 if exec ended before the
         command started; for `status`, the watch loop's exit code.
-
-    Raises:
-        SystemExit: argparse rejected the arguments, or printed `--help`.
     """
     argv = sys.argv[1:] if argv is None else argv
     if "--" in argv:

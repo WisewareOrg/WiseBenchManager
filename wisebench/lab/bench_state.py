@@ -7,6 +7,7 @@ import subprocess
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from wisebench.lab.config import settings_path
 
@@ -18,10 +19,10 @@ DISABLED = "DISABLED"
 class Bench:
     """What the bench itself is doing.
 
-    Args:
-        live (bool): The newest run is executing.
-        disabled (bool): `DISABLED` exists in the records directory.
-        timer (str): "on", "off" or "—".
+    Attributes:
+        live: The newest run is executing.
+        disabled: `DISABLED` exists in the records directory.
+        timer: "on", "off" or "—".
     """
 
     live: bool
@@ -29,27 +30,49 @@ class Bench:
     timer: str
 
 
-def is_live(run, users):
+class _Run(Protocol):
+    """What `lab` reads of a run: its result line and its labgrid name."""
+
+    @property
+    def result(self) -> str | None:
+        """The run's result, None without a `run <result>` line.
+
+        Returns:
+            The result.
+        """
+        ...
+
+    @property
+    def name(self) -> str | None:
+        """The job's labgrid name, None for a record without one.
+
+        Returns:
+            The name.
+        """
+        ...
+
+
+def is_live(run: _Run, users: set[str]) -> bool:
     """Whether `run` is executing: it has no result line and its name holds the board's place.
 
     Args:
-        run (Run): The run.
-        users (set[str]): The users holding the board's place; at most one.
+        run: The run.
+        users: The users holding the board's place; at most one.
 
     Returns:
-        bool: True if the run is live.
+        True if the run is live.
     """
     return run.result is None and run.name in users
 
 
-def timer_state(run_unit):
+def timer_state(run_unit: str) -> str:
     """The run timer's state from `systemctl --user is-active`.
 
     Args:
-        run_unit (str): The systemd unit base name.
+        run_unit: The systemd unit base name.
 
     Returns:
-        str: "on" (exit 0), "off" (exit 3), or "—" for any other exit or a failed call.
+        "on" (exit 0), "off" (exit 3), or "—" for any other exit or a failed call.
     """
     try:
         done = _systemctl_run("is-active", run_unit)
@@ -58,26 +81,34 @@ def timer_state(run_unit):
     return {0: "on", 3: "off"}.get(done.returncode, DASH)
 
 
-def _systemctl_run(verb, run_unit):
+def _systemctl_run(verb: str, run_unit: str | None) -> subprocess.CompletedProcess[str]:
     """The `CompletedProcess` of `systemctl --user <verb> <run_unit>.timer`, text captured.
 
-    Raises:
-        OSError: `systemctl` could not be started.
-        subprocess.SubprocessError: The call timed out after 1 s.
+    A `systemctl` that could not be started raises `OSError`, and a call that timed out after 1 s
+    raises `subprocess.SubprocessError`.
+
+    Args:
+        verb: The `systemctl` verb.
+        run_unit: The systemd unit base name. None, from a settings file with no `[run] unit`, names `None.timer`,
+            which systemctl refuses, so the failure text is returned.
+
+    Returns:
+        The finished call.
     """
     argv = ["systemctl", "--user", verb, f"{run_unit}.timer"]
     return subprocess.run(argv, capture_output=True, text=True, timeout=1)
 
 
-def _change_timer(verb, run_unit):
+def _change_timer(verb: str, run_unit: str | None) -> str | None:
     """Stop or start the run timer: None on success, else a message-ready failure text.
 
     Args:
-        verb (str): "stop" or "start".
-        run_unit (str): The systemd unit base name.
+        verb: "stop" or "start".
+        run_unit: The systemd unit base name. None, from a settings file with no `[run] unit`, names `None.timer`,
+            which systemctl refuses, so the failure text is returned.
 
     Returns:
-        str | None: None on exit 0, else `systemctl failed: <detail>` -- stderr, else the exit
+        None on exit 0, else `systemctl failed: <detail>` -- stderr, else the exit
             code, else the exception's text. Never raises.
     """
     try:
@@ -89,27 +120,29 @@ def _change_timer(verb, run_unit):
     return f"systemctl failed: {done.stderr.strip() or f'exit {done.returncode}'}"
 
 
-def stop_timer(run_unit):
+def stop_timer(run_unit: str | None) -> str | None:
     """Stop the run timer; a run in progress is the `.service` and is left alone.
 
     Args:
-        run_unit (str): The systemd unit base name.
+        run_unit: The systemd unit base name. None, from a settings file with no `[run] unit`, names `None.timer`,
+            which systemctl refuses, so the failure text is returned.
 
     Returns:
-        str | None: None on success, else a message-ready failure text.
+        None on success, else a message-ready failure text.
     """
     return _change_timer("stop", run_unit)
 
 
-def enable(directory, run_unit):
+def enable(directory: Path, run_unit: str | None) -> str | None:
     """Remove `DISABLED` (absent is fine), then start the run timer.
 
     Args:
-        directory (pathlib.Path): The records directory `DISABLED` sits in.
-        run_unit (str): The systemd unit base name.
+        directory: The records directory `DISABLED` sits in.
+        run_unit: The systemd unit base name. None, from a settings file with no `[run] unit`, names `None.timer`,
+            which systemctl refuses, so the failure text is returned.
 
     Returns:
-        str | None: None on success, else a message-ready failure text; the timer is not
+        None on success, else a message-ready failure text; the timer is not
             started when `DISABLED` cannot be removed.
     """
     try:
@@ -119,11 +152,11 @@ def enable(directory, run_unit):
     return _change_timer("start", run_unit)
 
 
-def read_run_unit():
+def read_run_unit() -> str | None:
     """The `[run] unit` of the bench's settings file, or None when it is absent or does not load.
 
     Returns:
-        str | None: The unit base name.
+        The unit base name.
     """
     try:
         with open(settings_path(), "rb") as f:
@@ -132,18 +165,18 @@ def read_run_unit():
         return None
 
 
-def read_bench(directory, newest, run_unit, users):
+def read_bench(directory: Path, newest: _Run | None, run_unit: str | None, users: set[str]) -> Bench:
     """Read whether the newest run is live, whether DISABLED exists, and the timer's state.
 
     Args:
-        directory (pathlib.Path): The board's records directory; DISABLED is checked for presence
+        directory: The board's records directory; DISABLED is checked for presence
             only.
-        newest (Run | None): The board's run: the live one when there is one, else the newest.
-        run_unit (str | None): The systemd unit base name; None gives the timer "—".
-        users (set[str]): The users holding the board's place.
+        newest: The board's run: the live one when there is one, else the newest.
+        run_unit: The systemd unit base name; None gives the timer "—".
+        users: The users holding the board's place.
 
     Returns:
-        Bench: The bench's state.
+        The bench's state.
     """
     return Bench(
         live=newest is not None and is_live(newest, users),
@@ -152,14 +185,14 @@ def read_bench(directory, newest, run_unit, users):
     )
 
 
-def closed(board):
+def closed(board: Path) -> str | None:
     """Why a board is closed, if it is: its `env.yaml` is out, or its `DISABLED` is there.
 
     Args:
-        board (pathlib.Path): The board's folder.
+        board: The board's folder.
 
     Returns:
-        str | None: The reason, ready for a message; None when the board is open.
+        The reason, ready for a message; None when the board is open.
     """
     if not (board / "env.yaml").exists():
         return f"{board.name} has no env.yaml"

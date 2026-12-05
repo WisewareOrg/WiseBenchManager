@@ -2,9 +2,11 @@
 
 import hashlib
 import json
+import os
 import shutil
 import socket
 import subprocess
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,8 @@ from tenacity import Retrying, stop_after_delay, wait_fixed
 
 _LISTEN_TIMEOUT = 10
 _LISTEN_INTERVAL = 0.1
+_RUN_DIR = pytest.StashKey[Path | None]()
+_PROXY_COUNT = pytest.StashKey[int]()
 
 
 class Proxy:
@@ -25,13 +29,15 @@ class Proxy:
     and after `stop`.
     """
 
-    def __init__(self, har, log_path, flows_path):
+    def __init__(
+        self, har: str | os.PathLike[str], log_path: str | os.PathLike[str], flows_path: str | os.PathLike[str]
+    ) -> None:
         """Bind one Proxy to a recording, a log file and a flow file.
 
         Args:
-            har (str | os.PathLike): Path to the HAR file `mitmdump --server-replay` reads.
-            log_path (str | os.PathLike): Path to write mitmdump's combined stdout and stderr to.
-            flows_path (str | os.PathLike): Path mitmdump saves every flow it handles to, with
+            har: Path to the HAR file `mitmdump --server-replay` reads.
+            log_path: Path to write mitmdump's combined stdout and stderr to.
+            flows_path: Path mitmdump saves every flow it handles to, with
                 `--save-stream-file`. `served` and `killed` read it back.
         """
         self.har = har
@@ -41,19 +47,20 @@ class Proxy:
         self._port = None
 
     @property
-    def port(self):
-        """int: The loopback port mitmdump is listening on, set once `start` has run."""
+    def port(self) -> int | None:
+        """The loopback port mitmdump is listening on, set once `start` has run."""
         return self._port
 
-    def start(self):
+    def start(self) -> None:
         """Pick a free loopback port, start mitmdump on it, and wait until it is listening.
 
         Kills mitmdump before raising if it never started listening, so a caller never has to
-        track whether a failed `start` left a process running.
+        track whether a failed `start` left a process running. A missing mitmdump raises `OSError`,
+        as `_mitmdump` does.
 
         Raises:
-            OSError: mitmdump is not on `PATH`, or it exited before it started listening, or
-                never accepted a connection within the wait bound.
+            Exception: What the wait raised: `OSError` when mitmdump exited before it started
+                listening, or never accepted a connection within the wait bound.
         """
         mitmdump = _mitmdump()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -91,8 +98,9 @@ class Proxy:
             self._process.wait()
             raise
 
-    def stop(self):
+    def stop(self) -> None:
         """Terminate mitmdump."""
+        assert self._process is not None, "stop is called after start"
         self._process.terminate()
         try:
             self._process.wait(timeout=5)
@@ -100,17 +108,16 @@ class Proxy:
             self._process.kill()
             self._process.wait()
 
-    def served(self):
+    def served(self) -> dict[tuple[str, str], int]:
         """Map every request the recording holds to how many times it was replayed.
 
+        A HAR or flow file that could not be read raises `subprocess.CalledProcessError`, as `_flows` does.
+
         Returns:
-            dict[tuple[str, str], int]: Every `(method, url)` read from the HAR, mapped to the
+            Every `(method, url)` read from the HAR, mapped to the
             count of flows in the flow file with that exact `(request.method, request.url)` and
             `is_replay == "response"`. A recorded request mitmdump never served maps to 0. A
             non-HTTP flow is never counted, since it is never a replay response.
-
-        Raises:
-            subprocess.CalledProcessError: The HAR could not be read, or see `_read_flows`.
         """
         recorded = [(f["method"], f["url"]) for f in _flows(self.har)]
         counts = dict.fromkeys(recorded, 0)
@@ -121,36 +128,33 @@ class Proxy:
                     counts[key] += 1
         return counts
 
-    def killed(self):
+    def killed(self) -> list[str]:
         """List every flow mitmdump did not serve from the recording, by what it named.
 
+        A flow file that could not be read raises `subprocess.CalledProcessError`, as `_flows` does.
+
         Returns:
-            list[str]: For every flow in the flow file whose `is_replay` is not `"response"`,
+            For every flow in the flow file whose `is_replay` is not `"response"`,
             in the order mitmdump wrote them: `request.url` for an HTTP flow, or
             `tcp://<host>:<port>` from `server_conn.address` for any other flow. A flow
             mitmdump saves unanswered at shutdown counts as killed.
-
-        Raises:
-            subprocess.CalledProcessError: See `_read_flows`.
         """
         return [f["url"] for f in self._read_flows() if f["is_replay"] != "response"]
 
-    def _read_flows(self):
+    def _read_flows(self) -> list[dict]:
         """Read the complete flows in a snapshot of `flows_path`.
 
         A read error once the whole snapshot is consumed is a trailing record mitmdump is still
-        writing; the flows before it are returned.
+        writing; the flows before it are returned. A reader that failed before the end of the
+        snapshot raises `subprocess.CalledProcessError`, as `_flows` does.
 
         Returns:
-            list[dict]: The flows before any partly written trailing record, as `_flows` gives
+            The flows before any partly written trailing record, as `_flows` gives
             them.
-
-        Raises:
-            subprocess.CalledProcessError: The reader failed before the end of the snapshot.
         """
         return _flows(self.flows_path, growing=True)
 
-    def _wait_until_listening(self):
+    def _wait_until_listening(self) -> None:
         """Retry a loopback connect to `self.port` until it succeeds.
 
         Stops early if mitmdump exits or the wait bound elapses.
@@ -163,6 +167,7 @@ class Proxy:
             wait=wait_fixed(_LISTEN_INTERVAL),
             reraise=True,
         ):
+            assert self._process is not None, "mitmdump is started before the wait"
             if self._process.poll() is not None:
                 raise OSError(f"mitmdump exited {self._process.returncode}")
             with attempt:
@@ -171,8 +176,11 @@ class Proxy:
                     pass
 
 
-def _mitmdump():
+def _mitmdump() -> str:
     """The `mitmdump` on `PATH`.
+
+    Returns:
+        The path of the `mitmdump` found.
 
     Raises:
         OSError: There is none.
@@ -183,24 +191,22 @@ def _mitmdump():
     return found
 
 
-def _flows(path, growing=False):
+def _flows(path: str | os.PathLike[str], growing: bool = False) -> list[dict]:
     """Read a flow file or HAR file with `flows.py`, in the interpreter beside `mitmdump`.
 
     That needs the project's mise environment on `PATH`, not mise's shims: a shim resolves to the
     mise binary, and the `python` beside it lacks mitmproxy.
+    A failed read raises `subprocess.CalledProcessError`, with mitmproxy's error on stderr.
 
     Args:
-        path (str | os.PathLike): The file to read.
-        growing (bool): The file is one mitmdump may still be writing, so a partly written
+        path: The file to read.
+        growing: The file is one mitmdump may still be writing, so a partly written
             trailing record is tolerated.
 
     Returns:
-        list[dict]: One `{"method", "url", "is_replay"}` per flow, in file order. `url` is
+        One `{"method", "url", "is_replay"}` per flow, in file order. `url` is
         `request.url` for an HTTP flow and `tcp://<host>:<port>` for any other, whose
         `method` is None.
-
-    Raises:
-        subprocess.CalledProcessError: The read failed; mitmproxy's error is on stderr.
     """
     python = Path(_mitmdump()).resolve().parent / "python"
     args = [str(python), "-I", str(Path(__file__).with_name("flows.py"))]
@@ -211,7 +217,11 @@ def _flows(path, growing=False):
 
 
 @pytest.fixture
-def proxy(request, record_property, tmp_path_factory):
+def proxy(
+    request: pytest.FixtureRequest,
+    record_property: Callable[[str, object], None],
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[Proxy]:
     """Start mitmdump replaying `request.param`'s HAR file, and yield the `Proxy`.
 
     `request.param` is the recording's path; a test or its conftest supplies it with
@@ -229,18 +239,18 @@ def proxy(request, record_property, tmp_path_factory):
     itself.
 
     Args:
-        request (pytest.FixtureRequest): Supplies the recording path as `request.param`.
+        request: Supplies the recording path as `request.param`.
         record_property: pytest's built-in fixture this fixture records the recording's sha256
             and the served and killed counts through.
-        tmp_path_factory (pytest.TempPathFactory): Supplies the files' folder outside a job.
+        tmp_path_factory: Supplies the files' folder outside a job.
 
     Yields:
         Proxy: The running proxy, whose `port`, `served()` and `killed()` a test reads.
     """
     har = request.param
-    run_dir = request.config._wisebench_run_dir or tmp_path_factory.mktemp("proxy")
-    count = getattr(request.session, "_wisebench_proxy_count", 0)
-    request.session._wisebench_proxy_count = count + 1
+    run_dir = request.config.stash[_RUN_DIR] or tmp_path_factory.mktemp("proxy")
+    count = request.session.stash.get(_PROXY_COUNT, 0)
+    request.session.stash[_PROXY_COUNT] = count + 1
     log_path = run_dir / f"proxy-{request.node.originalname}-{count}.log"
     flows_path = run_dir / f"proxy-{request.node.originalname}-{count}.flows"
 

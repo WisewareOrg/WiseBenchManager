@@ -4,21 +4,37 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Any
 
-from wisebench.tui.runlog import parse_run
+from wisebench.tui.runlog import Run, parse_run
 
 _NAME_RE = re.compile(r"^(?P<stamp>.+?)(?:-(?P<suffix>\d+))?$")
 _SUITES = ("host_suite", "target_suite")
 
 
-def _order(name):
-    """Sort key putting `<stamp>-10` after `<stamp>-2`; the bare stamp is suffix 1."""
+def _order(name: str) -> tuple[str, int]:
+    """Sort key putting `<stamp>-10` after `<stamp>-2`; the bare stamp is suffix 1.
+
+    Args:
+        name: A record folder's name.
+
+    Returns:
+        The stamp and the suffix.
+    """
     match = _NAME_RE.match(name)
+    assert match is not None, "the pattern matches any non-empty name"
     return match["stamp"], int(match["suffix"] or 1)
 
 
-def _mtime_and_size(path):
-    """(mtime_ns, size) of `path`, or None when it does not exist."""
+def _mtime_and_size(path: Path) -> tuple[int, int] | None:
+    """(mtime_ns, size) of `path`, or None when it does not exist.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its modification time in nanoseconds and its size, or None.
+    """
     try:
         info = path.stat()
     except FileNotFoundError:
@@ -26,8 +42,15 @@ def _mtime_and_size(path):
     return info.st_mtime_ns, info.st_size
 
 
-def _reports(path):
-    """The JSON lines of a `report.jsonl`; a line that does not parse (a cut one) is skipped."""
+def _reports(path: Path) -> list[Any]:
+    """The JSON lines of a `report.jsonl`; a line that does not parse (a cut one) is skipped.
+
+    Args:
+        path: The `report.jsonl`.
+
+    Returns:
+        The parsed lines.
+    """
     out = []
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
@@ -38,24 +61,24 @@ def _reports(path):
 
 
 class Records:
-    """The runs under a records directory, re-parsed only when a file's (mtime, size) changed.
+    """The runs under a records directory, re-parsed only when a file's (mtime, size) changed."""
 
-    Args:
-        directory (pathlib.Path): The records directory.
-    """
+    def __init__(self, directory: str | Path) -> None:
+        """An empty cache over `directory`.
 
-    def __init__(self, directory):
-        """An empty cache over `directory`."""
+        Args:
+            directory: The records directory.
+        """
         self.directory = Path(directory)
         self._cache = {}
 
-    def runs(self):
+    def runs(self) -> list[Run]:
         """Every run folder holding a `bench.log` that has a `run started` line, newest first.
 
         A folder that vanishes or cannot be read is left out.
 
         Returns:
-            list[Run]: The runs, newest first.
+            The runs, newest first.
         """
         try:
             names = [e.name for e in os.scandir(self.directory) if e.is_dir()]
@@ -74,8 +97,15 @@ class Records:
         self._cache = {name: self._cache[name] for name in seen}
         return runs
 
-    def _run(self, name):
-        """The run in folder `name` from the cache or a parse; None without a `bench.log`."""
+    def _run(self, name: str) -> Run | None:
+        """The run in folder `name` from the cache or a parse; None without a `bench.log`.
+
+        Args:
+            name: The record folder's name.
+
+        Returns:
+            The run, or None.
+        """
         folder = self.directory / name
         paths = [folder / "bench.log", *(folder / suite / "report.jsonl" for suite in _SUITES)]
         signature = tuple(_mtime_and_size(path) for path in paths)
