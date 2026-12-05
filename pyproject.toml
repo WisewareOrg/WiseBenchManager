@@ -35,7 +35,7 @@ cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true 
 [dependency-groups]
 dev = [
     "pexpect>=4.9.0",
-    "ruff>=0.17.0",
+    "check-python",
 ]
 
 [tool.pytest.ini_options]
@@ -46,10 +46,10 @@ addopts = "-p no:wisebench -p no:labgrid -p pytester"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "D"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "D", "D417"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D"]
+[tool.uv.sources]
+check-python = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-python", rev = "24422e305e5f07a982d4a67660b2454f94b7814c" }

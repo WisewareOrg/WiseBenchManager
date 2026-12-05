@@ -23,6 +23,30 @@ jobs:
           version: 2026.12.0
           add_shims_to_path: false
       - run: uv sync --frozen
-      - run: uv run ruff check
-      - run: uv run ruff format --check
       - run: uv run pytest
+
+  check-python:
+    name: check-python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # hatch-vcs derives the version from the tags
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.0
+          add_shims_to_path: false
+      - run: uv sync --frozen
+        env:
+          UV_PYTHON: "3.13"
+      # ty resolves mitmproxy, a mise tool absent from .venv, through a .pth naming the site-packages of
+      # the interpreter beside mise's mitmdump, the one proxy.py runs flows.py with.
+      - name: Point ty at mitmproxy's site-packages
+        shell: bash
+        run: |
+          mitmproxy_python="$(dirname "$(readlink -f "$(mise which mitmdump)")")/python"
+          purelib='import sysconfig; print(sysconfig.get_path("purelib"))'
+          "$mitmproxy_python" -c "$purelib" > "$(.venv/bin/python -c "$purelib")/mitmproxy.pth"
+      - uses: WisewareOrg/wise-ci/check-python@24422e305e5f07a982d4a67660b2454f94b7814c

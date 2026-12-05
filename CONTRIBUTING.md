@@ -28,6 +28,13 @@ holds them, in the template there; an ADR with no rejected alternative is not an
 **Python, one language, written to be read.** Small classes with one job each; a `just` recipe or a
 shell line is glue only. Python is read here; shell is not.
 
+**Python is held to the org standard.** The `check-python` and `check-python-floor` jobs run wise-ci's
+checks. To run them locally, after `mise install` and `uv sync --frozen`, run the `.pth` step from the
+`check-python` job in `.github/workflows/ci.yml` (again after any mitmproxy bump, or ty silently reports
+`wisebench/fixtures/flows.py`'s imports as unresolved), then `uv run --locked check-python`. The step exists
+because ty cannot see a mise-installed interpreter's site-packages without a path hint, and `check-python`
+takes none.
+
 **Well-supported tools before code of ours.** Every piece names what covers it, in the decisions
 index. A bespoke piece is written only with a sentence saying why no maintained tool fits, and that
 sentence has to hold up under review.

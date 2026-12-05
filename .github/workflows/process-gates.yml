@@ -1,9 +1,9 @@
 name: process-gates
 
 # Satisfies the `process-gates` ruleset's required-status-check contexts (`check-branch`,
-# `pr-title`, `repo-floor`) from WisewareOrg/.github's repository-floor.yml (PROC-011). Each job is
-# top-level and named for its context, so GitHub reports it bare. `edited` re-runs `pr-title` when
-# the title changes.
+# `pr-title`, `repo-floor`, `check-python-floor`) from WisewareOrg/.github's repository-floor.yml
+# (PROC-011). Each job is top-level and named for its context, so GitHub reports it bare. `edited`
+# re-runs `pr-title` when the title changes.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   # Every job's `name:` equals its id, which is also the required-status-check context the
-  # `process-gates` ruleset names. None checks out: each action carries what it runs.
+  # `process-gates` ruleset names. `check-python-floor` checks out because it reads the tracked files;
+  # the other actions carry what they run.
   check-branch:
     name: check-branch
     runs-on: ubuntu-latest
@@ -41,3 +42,14 @@ jobs:
       contents: read
     steps:
       - uses: WisewareOrg/wise-ci/repo-floor@717dc590a1fedab05817ec9eeccb13a3337ee6ee
+
+  check-python-floor:
+    name: check-python-floor
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: WisewareOrg/wise-ci/check-python-floor@24422e305e5f07a982d4a67660b2454f94b7814c
