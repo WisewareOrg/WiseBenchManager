@@ -1,7 +1,4 @@
-"""`bench test --board <name> -C <dir> <ref>`: the ref resolves in `<dir>`, and its commit is fetched.
-
-The commit is fetched into the project clone.
-"""
+"""`bench test --board <name> -C <dir> <ref>`: the ref resolves in `<dir>`; its commit is fetched into the clone."""
 
 import contextlib
 import subprocess

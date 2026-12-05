@@ -811,7 +811,8 @@ def test_a_committed_real_host_record_parses_into_the_model() -> None:
     run = real_run()
 
     assert run.ref is not None, "the record names its ref"
-    assert run.started is not None and run.ended is not None, "the record has a start and an end"
+    assert run.started is not None, "the record has a start"
+    assert run.ended is not None, "the record has an end"
     assert (run.kind, run.ref[:7], run.pr, run.result) == ("test", "39e00d7", None, "passed")
     assert run.ended - run.started == timedelta(minutes=10, seconds=13)
     assert [(s.name, s.state) for s in run.stages] == [

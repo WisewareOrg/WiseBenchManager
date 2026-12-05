@@ -229,9 +229,6 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
         A second call in one test resets the same mocks and serves `jobs`.
 
-        Returns:
-            types.SimpleNamespace: The mocks, as `jobs`, `preview` and `start`.
-
         Args:
             jobs: What the stubbed `BenchIO.jobs` returns.
 
