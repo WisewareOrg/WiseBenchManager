@@ -287,8 +287,6 @@ git clone https://github.com/WisewareOrg/WiseBenchManager.git
 git -C WiseBenchManager checkout <tag>
 uv sync --project WiseBenchManager --frozen
 ln -s "$PWD/WiseBenchManager/.venv/bin/bench" ~/.local/bin/bench
-uv sync --project WiseBenchManager/tools/mitmproxy --frozen
-ln -s "$PWD/WiseBenchManager/tools/mitmproxy/.venv/bin/mitmdump" ~/.local/bin/mitmdump
 ```
 
 Name the state folder with `[state] folder` in `~/.config/wisebench/bench.toml` ("What a layer
@@ -352,14 +350,13 @@ and `LG_BENCH_ADDRESS` are not read.
 
 `uv sync --frozen` installs exactly the versions in `uv.lock`. The package's version is derived from
 the checked-out tag by hatch-vcs when uv builds it; `run.json` carries that version.
-Checking out another tag takes both syncs again, after the checkout: without the `tools/mitmproxy` one
-a suite that uses `proxy` is a bench fault, or replays with the `mitmdump` of the tag before it.
+Checking out another tag takes the sync again, after the checkout.
 
-mitmproxy has its own locked environment, the uv project `tools/mitmproxy/`, so that its pins never
-set the runner's; the second link puts its `mitmdump` on `PATH`. The `proxy` fixture runs that
-`mitmdump`, and reads the HAR and the flow file back with `tools/mitmproxy/flows.py` in the same
-environment. No maintained tool prints a flow file's replay marks outside mitmproxy: its `hardump`
-output carries no `is_replay`, holds HTTP flows only and is written at shutdown, and an addon of
+mitmproxy is a mise tool, locked by the project's `mise.toml` and `mise.lock`, so that its pins
+never set the runner's; mise puts its `mitmdump` on `PATH`. The `proxy` fixture runs that
+`mitmdump`, and reads the HAR and the flow file back with `wisebench/fixtures/flows.py` in the
+interpreter beside it. No maintained tool prints a flow file's replay marks outside mitmproxy: its
+`hardump` output carries no `is_replay`, holds HTTP flows only and is written at shutdown, and an addon of
 ours inside mitmproxy is what ADR 0002 rev 1 rejects; so `flows.py` runs mitmproxy's own
 `FlowReader` and prints one JSON line per flow.
 
@@ -477,10 +474,11 @@ progress, so remove its PR from the merge queue and queue it again.
 Replay recordings are made by hand, the only time a proxy reaches a real upstream:
 
 ```sh
-<this clone>/tools/mitmproxy/.venv/bin/mitmdump --listen-host 127.0.0.1 --listen-port <port> --set hardump=<path>.har
+mise exec -- mitmdump --listen-host 127.0.0.1 --listen-port <port> --set hardump=<path>.har
 ```
 
-Point a client at the running `mitmdump` as its HTTP(S) proxy and exercise whatever the set
+Run it in any tree that declares mitmproxy; mise installs it as that tree's lock says. Point a
+client at the running `mitmdump` as its HTTP(S) proxy and exercise whatever the set
 should hold; what a recording keeps or drops is decided then, by whoever is recording, not by
 this runner. mitmproxy generates its own CA at `~/.mitmproxy/mitmproxy-ca-cert.pem` on first
 start; installing that CA on the board, so the board trusts the certificates the `proxy`
