@@ -186,6 +186,9 @@ def _mitmdump():
 def _flows(path, growing=False):
     """Read a flow file or HAR file with `flows.py`, in the interpreter beside `mitmdump`.
 
+    That needs the project's mise environment on `PATH`, not mise's shims: a shim resolves to the
+    mise binary, and the `python` beside it lacks mitmproxy.
+
     Args:
         path (str | os.PathLike): The file to read.
         growing (bool): The file is one mitmdump may still be writing, so a partly written

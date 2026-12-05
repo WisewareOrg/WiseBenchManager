@@ -148,6 +148,14 @@ def _run_step(*args, **kwargs):
             raise
 
 
+def _candidate_env(env):
+    """Return `env` without `PYTHONPATH`, as the candidate's environment commands get it.
+
+    A path on it would precede the locked environment's own packages.
+    """
+    return {name: value for name, value in env.items() if name != "PYTHONPATH"}
+
+
 def _group_alive(process):
     """Whether any process of the step's group is left; the step itself is reaped."""
     process.poll()
@@ -541,7 +549,7 @@ class BenchTest:
         Raises:
             CandidateFailure: The sync or the probe exited nonzero.
         """
-        env = {name: value for name, value in env.items() if name != "PYTHONPATH"}
+        env = _candidate_env(env)
         python = str(tree / ".venv" / "bin" / "python")
         self._sync(log, tree, env)
         self._probe(log, tree, env, python)
@@ -702,7 +710,7 @@ class BenchTest:
             *extra_args,
         ]
         suite_env = {
-            **{name: value for name, value in env.items() if name != "PYTHONPATH"},
+            **_candidate_env(env),
             "PYTHONUNBUFFERED": "1",
             BENCH_RECORD_DIR: str((run_dir / stage).resolve()),
         }

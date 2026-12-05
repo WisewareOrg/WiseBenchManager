@@ -111,7 +111,8 @@ only the fixtures none of them provides (`proxy`, `bench_candidate`):
   maintained tool.
 - **The suites run in the layer's own environment.** A layer's test helpers import what its own
   lock file ships, so a layer brings its own test packages and its own pytest; a layer that pins
-  no WiseBenchManager has no `proxy` and no `bench_candidate`.
+  no WiseBenchManager has no `proxy` and no `bench_candidate`, and its target suite exits 4 on
+  `--bench-candidate`, a bench fault.
 - **labgrid is a pinned dependency, and its env file is the board's config.** The board's identity
   lives in a labgrid file beside `bench.toml`, not in `bench.toml` itself, because labgrid's plugin
   reads its own.
