@@ -42,7 +42,10 @@ around. What it is held to:
 
 ## Decision
 
-**pytest is the harness, run in the layer's own locked environment.** Both suites are pytest, and setup and teardown are fixtures. The runner, on the host, runs the job; the suites run under the interpreter of the layer's own locked environment, with the WiseBenchManager the layer pins supplying `proxy`, `bench_candidate` and the plugin. Three
+**pytest is the harness, run in the layer's own locked environment.** Both suites are pytest,
+and setup and teardown are fixtures. The runner, on the host, runs the job; the suites run under
+the interpreter of the layer's own locked environment, with the WiseBenchManager the layer pins
+supplying `proxy`, `bench_candidate` and the plugin. Three
 maintained pieces carry the board, the record and a check's facts, and the runner's own plugin adds
 only the fixtures none of them provides (`proxy`, `bench_candidate`):
 
@@ -84,7 +87,7 @@ only the fixtures none of them provides (`proxy`, `bench_candidate`):
   too. Rejected: a
   buildbot master and workers with a heavily customised config, its verdicts go to buildbot's UI,
   and its record is buildbot's log store.
-- **Suites under the runner's interpreter** (the previous choice). Rejected: a layer cannot bring
+- **Suites under the runner's interpreter** (rev 2 and earlier). Rejected: a layer cannot bring
   its own test packages, which cost meta-wisekiosk a hand-kept package directory, and a bump of the
   fixtures is not tested by the version it bumps to.
 - **The whole job under the layer's pin.** Rejected: the host holds the places, writes `DISABLED`
