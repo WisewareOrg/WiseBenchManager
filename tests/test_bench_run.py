@@ -185,10 +185,6 @@ class TestAJob:
         self.start()
         self.bench.jobs_after_waiting()
         assert self.suite_versions() == ["9.9.9"], "the first job imports the tag it pins"
-        for suite in ("host_suite", "target_suite"):
-            (step,) = self.steps(suite)
-            applied = step.env.get("TOY_MISE")
-            assert applied == "applied", f"{suite} saw TOY_MISE={applied!r}, not the mise.toml's"
         kept = self.bench.board("prod") / "checkout" / ".venv" / "kept"
         kept.write_text("")
         bumped = self.layer.bump_pin("move the pin")
@@ -198,6 +194,12 @@ class TestAJob:
 
         assert self.suite_versions() == ["9.9.9", "9.9.10"], "the bump is the version imported"
         assert kept.exists(), "the second job syncs the first job's environment, not a new one"
+        for suite in ("host_suite", "target_suite"):
+            for step in self.steps(suite):
+                applied = step.env.get("TOY_MISE")
+                assert applied == "applied", (
+                    f"{suite} at {step.head[:7]} saw TOY_MISE={applied!r}, not the mise.toml's"
+                )
 
     def test_each_step_runs_in_its_own_tree_in_order(self):
         self.start()
