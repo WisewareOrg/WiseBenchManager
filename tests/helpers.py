@@ -5,6 +5,7 @@ import contextlib
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -237,7 +238,7 @@ def hold(phase):
     return contextlib.nullcontext()
 
 
-def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
+def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, real_environment=False, **options):
     """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
     Both trees exist, so the job makes none; its clone is a path nothing lives at.
@@ -247,6 +248,9 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
         ref (str): The ref the record shows.
         set_name (str | None): The replay set.
         sha (str | None): The commit; None takes `checkout`'s HEAD.
+        real_environment (bool): Whether the job syncs and probes the candidate's environment for
+            real. By default `_environment` is a stand-in that returns the test's own interpreter,
+            as the lock-less repositories the unit tests make cannot be synced.
         **options: `skip_build`, `kind` or `pr`, as the job passes them.
 
     Returns:
@@ -255,7 +259,7 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
     from wisebench.lab import bench_test
 
     sha = sha or head_sha(checkout)
-    return bench_test.BenchTest(
+    job = bench_test.BenchTest(
         checkout,
         ref,
         set_name,
@@ -269,3 +273,6 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
         sha=sha,
         **options,
     )
+    if not real_environment:
+        job._environment = lambda *args, **kwargs: sys.executable
+    return job
