@@ -19,7 +19,7 @@ from functools import partial
 from unittest import mock
 
 import pytest
-from bench_host import MACHINE, BenchHost, ToyLayer, until
+from bench_host import MACHINE, BenchHost, LayerMock, until
 from helpers import (
     add_settings,
     repo_with_one_commit,
@@ -311,19 +311,19 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return [call for call in self.systemctl.calls if "is-active" not in call]
 
 
-class ToyWatchCase(WatchCase):
-    """A `WatchCase` whose test also starts jobs or makes a clone from a toy layer."""
+class LayerMockWatchCase(WatchCase):
+    """A `WatchCase` whose test also starts jobs or makes a clone from a layer mock."""
 
     @pytest.fixture(autouse=True)
-    def _toy(self, toy_world):
-        self.world = toy_world
+    def _layer_mock(self, wisebenchmanager_mock):
+        self.world = wisebenchmanager_mock
 
     def give_the_bench_a_clone(self):
-        """Make the project clone `:run` resolves a ref in, from a toy layer."""
+        """Make the project clone `:run` resolves a ref in, from a layer mock."""
         scratch = self.clone.root.parent / "host"
         scratch.mkdir()
         host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.world)
-        host.add_clone(ToyLayer(scratch / "layer", self.world))
+        host.add_clone(LayerMock(scratch / "layer", self.world))
 
 
 class TestRun(WatchCase):
@@ -622,7 +622,7 @@ class TestHistory(WatchCase):
             assert (self.tab, *self.run_shown) == ("run", STAMP, []), "the newest is unnamed"
 
 
-class TestQueue(ToyWatchCase):
+class TestQueue(LayerMockWatchCase):
     async def test_the_queue_lists_the_jobs_waiting_in_the_boards_line(self):
         self.coordinator.hold(BOARD)
         self.wait_in_line("ci-zero-2222222", prio=-2)
@@ -735,7 +735,7 @@ class TestQueue(ToyWatchCase):
             assert at == ["4444444", "4444444", "4444444", "2222222"], "its job, else the first"
 
 
-class TestRunCommand(ToyWatchCase):
+class TestRunCommand(LayerMockWatchCase):
     async def test_run_starts_a_job_on_the_shown_board_from_here_or_a_directory(self):
         io = self.stub_io()
 
@@ -1142,7 +1142,7 @@ class TestReads(WatchCase):
         return found
 
 
-class TestKeys(ToyWatchCase):
+class TestKeys(LayerMockWatchCase):
     async def test_vim_keys_move_a_list_as_the_named_keys_do(self):
         for i in range(60):
             self.record(run_log(), f"202611{i:02d}T030715Z")

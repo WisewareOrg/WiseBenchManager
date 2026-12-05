@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from bench_host import Coordinator, ToyWorld
+from bench_host import Coordinator, WiseBenchManagerMock
 from helpers import clone_root, isolate_home
 
 import wisebench
@@ -24,8 +24,11 @@ def _isolated_home(monkeypatch, tmp_path):
 
 
 @pytest.fixture(scope="session")
-def toy_world(tmp_path_factory):
-    """What every toy layer pins, made once per session: the session's only network phase.
+def wisebenchmanager_mock(tmp_path_factory):
+    """A mock of WiseBenchManager's repo and releases, for the layer mock to pin.
+
+    Made once per session: the session's only network phase. A scratch git repo of the `wisebench`
+    package, tagged v9.9.9 and v9.9.10, with a filled uv cache.
 
     The world is made under its own HOME, as session fixtures run before `_isolated_home`.
 
@@ -33,13 +36,13 @@ def toy_world(tmp_path_factory):
         tmp_path_factory (pytest.TempPathFactory): Makes the world's directory.
 
     Returns:
-        bench_host.ToyWorld: The session's world.
+        bench_host.WiseBenchManagerMock: The session's world.
     """
-    root = tmp_path_factory.mktemp("toy-world")
+    root = tmp_path_factory.mktemp("wisebenchmanager-mock")
     (root / "home").mkdir()
     with pytest.MonkeyPatch.context() as env:
         isolate_home(env, root / "home")
-        return ToyWorld(root)
+        return WiseBenchManagerMock(root)
 
 
 @pytest.fixture(autouse=True)
