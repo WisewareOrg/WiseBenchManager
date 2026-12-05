@@ -186,6 +186,7 @@ class TestDirectionPatterns:
 
     def test_a_git_exit_other_than_0_or_1_fails(self, tmp_path):
         repo = scratch_repo(tmp_path, LAB.layer, "import os")
+        unparsable = Direction(LAB.layer, ("(",))
 
         with pytest.raises(AssertionError, match="exited 128"):
-            repo.git("grep", "-nE", "-e", "(", "--", LAB.layer, ok=(0, 1))
+            repo.hits(unparsable)
