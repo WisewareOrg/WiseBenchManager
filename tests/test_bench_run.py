@@ -6,6 +6,7 @@ reservations and holders; labgrid's scheduling is labgrid's to test, not ours.
 """
 
 import contextlib
+import json
 import os
 import re
 import signal
@@ -172,6 +173,27 @@ class TestAJob:
         assert [each.step for each in self.layer.steps()] == BOARD_STEPS, (
             f"only the board's steps run ({needs_no_build}): {self.layer.steps()}"
         )
+
+    def suite_versions(self):
+        """The `wisebench` version each job's target suite imported, oldest job first."""
+        return [
+            json.loads((log.parent / "target_suite" / "run.json").read_text())["version"]
+            for log in self.bench.records("prod")
+        ]
+
+    def test_each_job_runs_its_suites_under_the_wisebench_its_commit_pins(self):
+        self.start()
+        self.bench.jobs_after_waiting()
+        assert self.suite_versions() == ["9.9.9"], "the first job imports the tag it pins"
+        kept = self.bench.board("prod") / "checkout" / ".venv" / "kept"
+        kept.write_text("")
+        bumped = self.layer.bump_pin("move the pin")
+
+        self.launch_after_the_queue_fetch(bumped)
+        self.bench.jobs_after_waiting()
+
+        assert self.suite_versions() == ["9.9.9", "9.9.10"], "the bump is the version imported"
+        assert kept.exists(), "the second job syncs the first job's environment, not a new one"
 
     def test_each_step_runs_in_its_own_tree_in_order(self):
         self.start()

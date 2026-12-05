@@ -7,6 +7,7 @@ installed `bench` command against a copy of the package outside the state folder
 detached job it starts runs the code under test.
 """
 
+import atexit
 import contextlib
 import functools
 import inspect
@@ -17,6 +18,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +36,7 @@ import wisebench
 from wisebench.lab import bench_run, check
 
 BIN = Path(sys.executable).parent
+_USER_HOME = Path(os.environ.get("HOME", ""))
 MACHINE = "raspberrypi0-wifi"
 GITHUB_REPO = "acme/layer"
 
@@ -199,6 +202,85 @@ class Coordinator:
         self.client("cancel-reservation", token)
 
 
+_TOY_PYPROJECT = """[project]
+name = "layer"
+version = "0"
+requires-python = ">=3.13"
+
+[dependency-groups]
+dev = ["wisebench", "pytest"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+wisebench = {{ git = "{url}", tag = "{tag}" }}
+"""
+
+
+def _toy_uv(*args, cwd, offline, cache):
+    """Run `mise exec -- uv <args>` in `cwd` from the user's own home, against `cache`."""
+    env = {**os.environ, "HOME": str(_USER_HOME), "UV_CACHE_DIR": str(cache)}
+    if offline:
+        env["UV_OFFLINE"] = "1"
+    subprocess.run(
+        ["mise", "exec", "--", "uv", *args], cwd=cwd, env=env, check=True, capture_output=True
+    )
+
+
+class ToyWorld:
+    """What every toy layer pins, made once per test session: the session's only network phase.
+
+    A scratch WiseBenchManager repository holds the package under test, tagged `v9.9.9` and,
+    on a later commit, `v9.9.10`. A template project depends on it by tag; `uv lock` and one
+    `uv sync --locked` there read PyPI once and fill `cache` with every wheel and the build
+    environment, so each toy layer's job syncs `UV_OFFLINE=1` from it. The `v9.9.10` lock is made
+    offline from that cache.
+
+    Attributes:
+        cache (pathlib.Path): The uv cache the jobs read.
+        wisebench (pathlib.Path): The scratch WiseBenchManager repository.
+    """
+
+    def __init__(self):
+        root = Path(tempfile.mkdtemp(prefix="wisebench-toy-"))
+        atexit.register(shutil.rmtree, root, True)
+        self.cache = root / "uv-cache"
+        self.wisebench = root / "wisebench"
+        package = Path(wisebench.__spec__.origin).parent
+        self.wisebench.mkdir()
+        shutil.copytree(
+            package,
+            self.wisebench / "wisebench",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        shutil.copy(package.parent / "pyproject.toml", self.wisebench / "pyproject.toml")
+        repo_with_one_commit(self.wisebench)
+        git(self.wisebench, "add", "-A")
+        git(self.wisebench, "commit", "-q", "-m", "the package under test")
+        git(self.wisebench, "tag", "v9.9.9")
+        (self.wisebench / "bump.txt").write_text("bump\n")
+        git(self.wisebench, "add", "bump.txt")
+        git(self.wisebench, "commit", "-q", "-m", "a bump")
+        git(self.wisebench, "tag", "v9.9.10")
+        self.pyprojects, self.locks = {}, {}
+        for tag, offline in (("v9.9.9", False), ("v9.9.10", True)):
+            template = root / f"template-{tag}"
+            template.mkdir()
+            self.pyprojects[tag] = _TOY_PYPROJECT.format(url=f"file://{self.wisebench}", tag=tag)
+            (template / "pyproject.toml").write_text(self.pyprojects[tag])
+            _toy_uv("lock", cwd=template, offline=offline, cache=self.cache)
+            if not offline:
+                _toy_uv("sync", "--locked", cwd=template, offline=False, cache=self.cache)
+            self.locks[tag] = (template / "uv.lock").read_text()
+
+
+@functools.cache
+def toy_world():
+    """The session's `ToyWorld`, made on first use."""
+    return ToyWorld()
+
+
 class ToyLayer:
     """A layer repository whose hooks and suites log each step and do what a control file says.
 
@@ -210,7 +292,9 @@ class ToyLayer:
     (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
     starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
     `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle
-    hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`.
+    hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`. The layer is a locked uv project whose
+    `dev` group pins `wisebench` by `tag = "v9.9.9"` from the session's `ToyWorld`; `bump_pin`
+    commits the pin at `v9.9.10`.
 
     Args:
         directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
@@ -241,7 +325,10 @@ class ToyLayer:
             'host_suite = "host_suite"\n'
             'target_suite = "target_suite"\n'
         )
-        (self.origin / "pyproject.toml").write_text('[project]\nname = "layer"\nversion = "0"\n')
+        world = toy_world()
+        (self.origin / "pyproject.toml").write_text(world.pyprojects["v9.9.9"])
+        (self.origin / "uv.lock").write_text(world.locks["v9.9.9"])
+        (self.origin / ".gitignore").write_text(".venv/\n")
         for suite in ("host_suite", "target_suite"):
             (self.origin / suite).mkdir()
             (self.origin / suite / f"test_{suite}.py").write_text(_SUITE.format(step=suite))
@@ -254,6 +341,15 @@ class ToyLayer:
         with (self.origin / "commits.txt").open("a") as commits:
             commits.write(f"{subject}\n")
         git(self.origin, "add", "commits.txt")
+        git(self.origin, "commit", "-q", "-m", subject)
+        return head_sha(self.origin)
+
+    def bump_pin(self, subject):
+        """Commit the pin moved to `tag = "v9.9.10"`, with its lock, as `subject`; its sha."""
+        world = toy_world()
+        (self.origin / "pyproject.toml").write_text(world.pyprojects["v9.9.10"])
+        (self.origin / "uv.lock").write_text(world.locks["v9.9.10"])
+        git(self.origin, "add", "pyproject.toml", "uv.lock")
         git(self.origin, "commit", "-q", "-m", subject)
         return head_sha(self.origin)
 
@@ -403,7 +499,9 @@ class BenchHost:
 
     A copy of the package under test, kept apart from the state folder, is found first through
     `PYTHONPATH`, so a job the bench starts in the background runs it. `systemctl` on the bench's
-    `PATH` is a stub logging its arguments, so no job reaches the host's timers. Every process
+    `PATH` is a stub logging its arguments, so no job reaches the host's timers. Jobs sync the
+    toy layer's environment offline from the session's uv cache, and find mise's own data in the
+    user's home, which the test's isolated `HOME` hides. Every process
     the bench starts carries a marker in its environment; `jobs()` finds them by it. All three
     are set in this process's environment, so a job the bench starts from inside the test
     process, as a tick does, carries them too.
@@ -437,6 +535,15 @@ class BenchHost:
         monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(copy), str(job_process)]))
         monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
+        monkeypatch.setenv("UV_CACHE_DIR", str(toy_world().cache))
+        monkeypatch.setenv("UV_OFFLINE", "1")
+        for variable, where in (
+            ("MISE_DATA_DIR", ".local/share/mise"),
+            ("MISE_CONFIG_DIR", ".config/mise"),
+            ("MISE_STATE_DIR", ".local/state/mise"),
+            ("MISE_CACHE_DIR", ".cache/mise"),
+        ):
+            monkeypatch.setenv(variable, str(_USER_HOME / where))
 
     def board(self, name):
         """The folder of board `name`."""
