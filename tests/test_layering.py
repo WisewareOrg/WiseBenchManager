@@ -31,19 +31,19 @@ class Direction:
     """One forbidden import direction.
 
     Attributes:
-        layer (str): The tracked path whose files must not import the forbidden layers.
-        forbidden (tuple[str, ...]): The `wisebench` subpackages `layer` must not import.
+        layer: The tracked path whose files must not import the forbidden layers.
+        forbidden: The `wisebench` subpackages `layer` must not import.
     """
 
     layer: str
     forbidden: tuple[str, ...]
 
     @property
-    def pattern(self):
+    def pattern(self) -> str:
         """The extended regex matching an import of any forbidden subpackage.
 
         Returns:
-            str: Matches `import wisebench.X`, `from wisebench.X ...` and `from wisebench import X`.
+            A pattern that matches `import wisebench.X`, `from wisebench.X ...` and `from wisebench import X`.
         """
         names = "|".join(self.forbidden)
         space = "[[:space:]]"
@@ -59,52 +59,52 @@ DIRECTIONS = (
 class Repo:
     """A working tree, read through git so ignored and untracked files are out of scope."""
 
-    def __init__(self, root):
+    def __init__(self, root: Path) -> None:
         """Remember the repository root.
 
         Args:
-            root (pathlib.Path): The working tree to ask.
+            root: The working tree to ask.
         """
         self.root = root
 
-    def git(self, *args, ok):
+    def git(self, *args: str, ok: tuple[int, ...]) -> list[str]:
         """Run git and return its output lines; any other exit status fails the test.
 
         Args:
-            *args (str): The git arguments.
-            ok (tuple[int, ...]): The exit statuses that mean an answer.
+            *args: The git arguments.
+            ok: The exit statuses that mean an answer.
 
         Returns:
-            list[str]: The output lines.
+            The output lines.
         """
         run = subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True, check=False)
         assert run.returncode in ok, f"git {' '.join(args)} exited {run.returncode}: {run.stderr}"
         return run.stdout.splitlines()
 
-    def hits(self, direction):
+    def hits(self, direction: Direction) -> list[str]:
         """List the `path:line:text` hits of the direction's `git grep` over the tracked tree.
 
         Args:
-            direction (Direction): The direction to check.
+            direction: The direction to check.
 
         Returns:
-            list[str]: The violating lines; empty when the direction holds.
+            The violating lines; empty when the direction holds.
         """
         tracked = self.git("ls-files", "--", direction.layer, ok=(0,))
         assert tracked, f"no tracked file under {direction.layer}; a rename would read as clean"
         return self.git("grep", "-nE", "-e", direction.pattern, "--", direction.layer, ok=(0, 1))
 
 
-def scratch_repo(tmp_path, layer, source):
+def scratch_repo(tmp_path: Path, layer: str, source: str) -> Repo:
     """Make a repository tracking one file under `layer`.
 
     Args:
-        tmp_path (pathlib.Path): An empty directory.
-        layer (str): The tracked directory the file goes under.
-        source (str): The file's text.
+        tmp_path: An empty directory.
+        layer: The tracked directory the file goes under.
+        source: The file's text.
 
     Returns:
-        Repo: The scratch repository.
+        The scratch repository.
     """
     repo = Repo(tmp_path)
     repo.git("init", "-q", ok=(0,))
@@ -145,7 +145,12 @@ class TestLayering:
     """Dependencies run `tui` -> `lab` -> `fixtures`; `fixtures` imports no other layer."""
 
     @pytest.mark.parametrize("direction", DIRECTIONS, ids=lambda direction: direction.layer)
-    def test_tracked_tree_holds_the_direction(self, direction):
+    def test_tracked_tree_holds_the_direction(self, direction: Direction) -> None:
+        """`git grep` over the real tracked tree finds no import of a layer above `direction.layer`.
+
+        Args:
+            direction: The direction checked.
+        """
         hits = Repo(ROOT).hits(direction)
 
         assert hits == [], f"{direction.layer} imports a layer above it: {hits}"
@@ -155,7 +160,14 @@ class TestDirectionPatterns:
     """The shipped patterns, run on scratch repositories, see violations and only those."""
 
     @pytest.mark.parametrize(("direction", "source"), VIOLATIONS)
-    def test_a_violating_spelling_has_a_hit(self, tmp_path, direction, source):
+    def test_a_violating_spelling_has_a_hit(self, tmp_path: Path, direction: Direction, source: str) -> None:
+        """A scratch repository tracking one file with the spelling gets exactly one hit.
+
+        Args:
+            tmp_path: The test's own temporary directory.
+            direction: The direction the file violates.
+            source: The violating line.
+        """
         repo = scratch_repo(tmp_path, direction.layer, source)
 
         hits = repo.hits(direction)
@@ -163,24 +175,46 @@ class TestDirectionPatterns:
         assert len(hits) == 1, f"`{source}` under {direction.layer} was not caught: {hits}"
 
     @pytest.mark.parametrize(("direction", "source"), VALID)
-    def test_a_valid_spelling_has_no_hit(self, tmp_path, direction, source):
+    def test_a_valid_spelling_has_no_hit(self, tmp_path: Path, direction: Direction, source: str) -> None:
+        """A scratch repository tracking one file with the spelling gets no hit.
+
+        Args:
+            tmp_path: The test's own temporary directory.
+            direction: The direction the file is checked against.
+            source: The line that must not be flagged.
+        """
         repo = scratch_repo(tmp_path, direction.layer, source)
 
         hits = repo.hits(direction)
 
         assert hits == [], f"`{source}` under {direction.layer} was wrongly flagged: {hits}"
 
-    def test_a_directory_that_is_not_a_repository_fails(self, tmp_path):
+    def test_a_directory_that_is_not_a_repository_fails(self, tmp_path: Path) -> None:
+        """`git ls-files` outside a repository exits 128, which fails the test rather than reading as clean.
+
+        Args:
+            tmp_path: The test's own temporary directory, not a repository.
+        """
         with pytest.raises(AssertionError, match="exited 128"):
             Repo(tmp_path).hits(LAB)
 
-    def test_a_pathspec_matching_no_tracked_file_fails(self, tmp_path):
+    def test_a_pathspec_matching_no_tracked_file_fails(self, tmp_path: Path) -> None:
+        """A repository with no tracked file under the layer fails, so a renamed layer cannot read as clean.
+
+        Args:
+            tmp_path: The test's own temporary directory.
+        """
         repo = scratch_repo(tmp_path, "wisebench/elsewhere", "import os")
 
         with pytest.raises(AssertionError, match="no tracked file under wisebench/lab"):
             repo.hits(LAB)
 
-    def test_a_git_exit_other_than_0_or_1_fails(self, tmp_path):
+    def test_a_git_exit_other_than_0_or_1_fails(self, tmp_path: Path) -> None:
+        """A pattern git cannot parse exits 128, which fails the test.
+
+        Args:
+            tmp_path: The test's own temporary directory.
+        """
         repo = scratch_repo(tmp_path, LAB.layer, "import os")
         unparsable = Direction(LAB.layer, ("(",))
 
