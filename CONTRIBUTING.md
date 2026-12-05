@@ -14,6 +14,9 @@ WiseKiosk in this tree is a defect.
 handed a checkout and a `bench.toml` at run time; that file and the suites in it are the whole
 contract.
 
+**Dependencies run one way.** `tui` imports `lab`, `lab` imports `fixtures`, and `fixtures` imports
+nothing else from `wisebench`; `tests/test_layering.py` holds each direction in CI.
+
 ## Before you build anything
 
 **A design decision is an ADR before it is code.** [`docs/decisions/`](docs/decisions/README.md)
