@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, NoReturn, cast
+from typing import Any, NoReturn
 from unittest.mock import create_autospec
 
 import pytest
@@ -100,7 +100,7 @@ def test_init_raises_valueerror_naming_a_none_argument(
         missing: The argument the message must name.
     """
     with pytest.raises(ValueError, match=f"\\[github\\] {missing} is required"):
-        check.Check(cast(Any, repo), cast(Any, app_id), cast(Any, private_key), cast(Any, check_name), "m")
+        check.Check(repo, app_id, private_key, check_name, "m")
 
 
 @pytest.mark.parametrize(

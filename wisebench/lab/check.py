@@ -34,7 +34,14 @@ class Check:
     objects it returns, never re-exposing them.
     """
 
-    def __init__(self, repo: str, app_id: int, private_key: str | os.PathLike[str], check: str, machine: str) -> None:
+    def __init__(
+        self,
+        repo: str | None,
+        app_id: int | None,
+        private_key: str | os.PathLike[str] | None,
+        check: str | None,
+        machine: str,
+    ) -> None:
         """Bind one Check to a repository, a GitHub App and the check run's name.
 
         A `private_key` that could not be read raises `OSError`, and empty contents of it raise
@@ -53,14 +60,14 @@ class Check:
                 table was absent from the settings file), or `repo` is not exactly one
                 "/"-separated owner and name.
         """
-        for name, value in (
-            ("repo", repo),
-            ("app_id", app_id),
-            ("private_key", private_key),
-            ("check", check),
-        ):
-            if value is None:
-                raise ValueError(f"[github] {name} is required")
+        if repo is None:
+            raise ValueError("[github] repo is required")
+        if app_id is None:
+            raise ValueError("[github] app_id is required")
+        if private_key is None:
+            raise ValueError("[github] private_key is required")
+        if check is None:
+            raise ValueError("[github] check is required")
         self._owner, self._name = repo.split("/")
         self._check = f"{check} ({machine})"
         with Path(private_key).expanduser().open() as f:
