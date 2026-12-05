@@ -6,8 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from bench_host import Coordinator
-from helpers import clone_root
+from bench_host import Coordinator, ToyWorld
+from helpers import clone_root, isolate_home
 
 import wisebench
 
@@ -20,7 +20,26 @@ def _isolated_home(monkeypatch, tmp_path):
         monkeypatch (pytest.MonkeyPatch): Restores the real HOME at teardown.
         tmp_path (pathlib.Path): The test's own temporary directory.
     """
-    monkeypatch.setenv("HOME", str(tmp_path))
+    isolate_home(monkeypatch, tmp_path)
+
+
+@pytest.fixture(scope="session")
+def toy_world(tmp_path_factory):
+    """What every toy layer pins, made once per session: the session's only network phase.
+
+    The world is made under its own HOME, as session fixtures run before `_isolated_home`.
+
+    Args:
+        tmp_path_factory (pytest.TempPathFactory): Makes the world's directory.
+
+    Returns:
+        bench_host.ToyWorld: The session's world.
+    """
+    root = tmp_path_factory.mktemp("toy-world")
+    (root / "home").mkdir()
+    with pytest.MonkeyPatch.context() as env:
+        isolate_home(env, root / "home")
+        return ToyWorld(root)
 
 
 @pytest.fixture(autouse=True)

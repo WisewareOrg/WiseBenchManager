@@ -118,14 +118,14 @@ class Exec:
 
 class TestBenchExec:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, toy_world):
         self.coordinator, self.tmp = coordinator, tmp_path
         self.root, self.elsewhere = bench_clone.root, bench_clone.elsewhere
         self.bench_env = bench_clone.bench_env
         coordinator.create_place("build")
         coordinator.create_place(BOARD, machine=MACHINE)
-        self.layer = ToyLayer(tmp_path / "layer")
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.layer = ToyLayer(tmp_path / "layer", toy_world)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, toy_world)
         self.bench.open_board(BOARD)
         self.bench.serve_origin_as_github(self.layer)
         add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\n')

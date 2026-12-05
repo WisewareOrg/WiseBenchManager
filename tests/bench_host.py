@@ -7,7 +7,6 @@ installed `bench` command against a copy of the package outside the state folder
 detached job it starts runs the code under test.
 """
 
-import atexit
 import contextlib
 import functools
 import inspect
@@ -18,7 +17,6 @@ import signal
 import socket
 import subprocess
 import sys
-import tempfile
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,7 +34,6 @@ import wisebench
 from wisebench.lab import bench_run, check
 
 BIN = Path(sys.executable).parent
-_USER_HOME = Path(os.environ.get("HOME", ""))
 MACHINE = "raspberrypi0-wifi"
 GITHUB_REPO = "acme/layer"
 
@@ -219,8 +216,8 @@ wisebench = {{ git = "{url}", tag = "{tag}" }}
 
 
 def _toy_uv(*args, cwd, offline, cache):
-    """Run `mise exec -- uv <args>` in `cwd` from the user's own home, against `cache`."""
-    env = {**os.environ, "HOME": str(_USER_HOME), "UV_CACHE_DIR": str(cache)}
+    """Run `mise exec -- uv <args>` in `cwd`, against `cache`."""
+    env = {**os.environ, "UV_CACHE_DIR": str(cache)}
     if offline:
         env["UV_OFFLINE"] = "1"
     subprocess.run(
@@ -237,14 +234,15 @@ class ToyWorld:
     environment, so each toy layer's job syncs `UV_OFFLINE=1` from it. The `v9.9.10` lock is made
     offline from that cache.
 
+    Args:
+        root (pathlib.Path): An empty directory the world is made in.
+
     Attributes:
         cache (pathlib.Path): The uv cache the jobs read.
         wisebench (pathlib.Path): The scratch WiseBenchManager repository.
     """
 
-    def __init__(self):
-        root = Path(tempfile.mkdtemp(prefix="wisebench-toy-"))
-        atexit.register(shutil.rmtree, root, True)
+    def __init__(self, root):
         self.cache = root / "uv-cache"
         self.wisebench = root / "wisebench"
         package = Path(wisebench.__spec__.origin).parent
@@ -275,12 +273,6 @@ class ToyWorld:
             self.locks[tag] = (template / "uv.lock").read_text()
 
 
-@functools.cache
-def toy_world():
-    """The session's `ToyWorld`, made on first use."""
-    return ToyWorld()
-
-
 class ToyLayer:
     """A layer repository whose hooks and suites log each step and do what a control file says.
 
@@ -298,13 +290,15 @@ class ToyLayer:
 
     Args:
         directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
+        world (ToyWorld): The session's, which holds the pin the layer commits.
 
     Attributes:
         origin (pathlib.Path): The repository.
         sha (str): Its first commit with the toy's hooks and suites.
     """
 
-    def __init__(self, directory):
+    def __init__(self, directory, world):
+        self.world = world
         self.origin = directory / "origin"
         self.log = directory / "steps.jsonl"
         self.control = directory / "control.json"
@@ -325,7 +319,7 @@ class ToyLayer:
             'host_suite = "host_suite"\n'
             'target_suite = "target_suite"\n'
         )
-        world = toy_world()
+        (self.origin / "mise.toml").write_text('[env]\nTOY_MISE = "applied"\n')
         (self.origin / "pyproject.toml").write_text(world.pyprojects["v9.9.9"])
         (self.origin / "uv.lock").write_text(world.locks["v9.9.9"])
         (self.origin / ".gitignore").write_text(".venv/\n")
@@ -346,9 +340,8 @@ class ToyLayer:
 
     def bump_pin(self, subject):
         """Commit the pin moved to `tag = "v9.9.10"`, with its lock, as `subject`; its sha."""
-        world = toy_world()
-        (self.origin / "pyproject.toml").write_text(world.pyprojects["v9.9.10"])
-        (self.origin / "uv.lock").write_text(world.locks["v9.9.10"])
+        (self.origin / "pyproject.toml").write_text(self.world.pyprojects["v9.9.10"])
+        (self.origin / "uv.lock").write_text(self.world.locks["v9.9.10"])
         git(self.origin, "add", "pyproject.toml", "uv.lock")
         git(self.origin, "commit", "-q", "-m", subject)
         return head_sha(self.origin)
@@ -400,7 +393,8 @@ class Step:
         step (str): `precondition`, `build`, `bundle`, `host_suite` or `target_suite`.
         cwd (str): The directory it ran in.
         head (str): The commit checked out there.
-        env (dict[str, str]): The `BENCH_*` variables it saw.
+        env (dict[str, str]): The `BENCH_*` variables it saw, and `TOY_MISE` if the layer's
+            `mise.toml` applied.
         args (list[str]): A suite's pytest arguments; empty for a hook.
         time (float): When it ran, in seconds since the epoch.
     """
@@ -430,7 +424,10 @@ def record(step, args=()):
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True
     ).stdout.strip()
-    env = {{key: value for key, value in os.environ.items() if key.startswith("BENCH_")}}
+    seen = ("TOY_MISE",)
+    env = {{
+        key: value for key, value in os.environ.items() if key.startswith("BENCH_") or key in seen
+    }}
     with LOG.open("a") as log:
         line = {{
             "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
@@ -500,8 +497,7 @@ class BenchHost:
     A copy of the package under test, kept apart from the state folder, is found first through
     `PYTHONPATH`, so a job the bench starts in the background runs it. `systemctl` on the bench's
     `PATH` is a stub logging its arguments, so no job reaches the host's timers. Jobs sync the
-    toy layer's environment offline from the session's uv cache, and find mise's own data in the
-    user's home, which the test's isolated `HOME` hides. Every process
+    toy layer's environment offline from the session's uv cache. Every process
     the bench starts carries a marker in its environment; `jobs()` finds them by it. All three
     are set in this process's environment, so a job the bench starts from inside the test
     process, as a tick does, carries them too.
@@ -511,9 +507,10 @@ class BenchHost:
         scratch (pathlib.Path): A directory outside the state folder for the stubs, their logs and
             the package copy.
         monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
+        world (ToyWorld): The session's, whose uv cache the jobs read.
     """
 
-    def __init__(self, root, scratch, monkeypatch):
+    def __init__(self, root, scratch, monkeypatch, world):
         self.root = root
         name, value = "WISEBENCH_TEST_JOB", uuid.uuid4().hex
         self.marker = f"{name}={value}"
@@ -535,15 +532,8 @@ class BenchHost:
         monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(copy), str(job_process)]))
         monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
-        monkeypatch.setenv("UV_CACHE_DIR", str(toy_world().cache))
+        monkeypatch.setenv("UV_CACHE_DIR", str(world.cache))
         monkeypatch.setenv("UV_OFFLINE", "1")
-        for variable, where in (
-            ("MISE_DATA_DIR", ".local/share/mise"),
-            ("MISE_CONFIG_DIR", ".config/mise"),
-            ("MISE_STATE_DIR", ".local/state/mise"),
-            ("MISE_CACHE_DIR", ".cache/mise"),
-        ):
-            monkeypatch.setenv(variable, str(_USER_HOME / where))
 
     def board(self, name):
         """The folder of board `name`."""

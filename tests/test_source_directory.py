@@ -13,7 +13,7 @@ from wisebench.lab import bench_test
 
 
 @pytest.fixture
-def bench(bench_clone, coordinator, tmp_path, monkeypatch):
+def bench(bench_clone, coordinator, tmp_path, monkeypatch, toy_world):
     """A bench with the builder held by someone else and one board, `prod`.
 
     Returns:
@@ -22,8 +22,8 @@ def bench(bench_clone, coordinator, tmp_path, monkeypatch):
     coordinator.create_place("build")
     coordinator.create_place("prod", machine=MACHINE)
     coordinator.hold("build")
-    layer = ToyLayer(tmp_path / "layer")
-    host = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+    layer = ToyLayer(tmp_path / "layer", toy_world)
+    host = BenchHost(bench_clone.root, tmp_path, monkeypatch, toy_world)
     host.add_builder(layer)
     host.add_board("prod", layer)
     host.layer = layer

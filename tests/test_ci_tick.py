@@ -21,16 +21,16 @@ ZERO, THREE = "raspberrypi0-wifi", "raspberrypi3"
 
 class TestTheCiTick:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, capsys):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, toy_world, capsys):
         self.coordinator, self.root = coordinator, bench_clone.root
         self.tmp, self.capsys = tmp_path, capsys
         coordinator.create_place("build")
         coordinator.create_place("zero", machine=ZERO, ci="yes")
         coordinator.create_place("three", machine=THREE, ci="yes")
         coordinator.create_place("prod", machine=ZERO)
-        self.layer = ToyLayer(tmp_path / "layer")
+        self.layer = ToyLayer(tmp_path / "layer", toy_world)
         self.first, self.second = self.layer.commit("first entry"), self.layer.commit("second")
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, toy_world)
         self.bench.add_builder(self.layer)
         for board in ("zero", "three", "prod"):
             self.bench.add_board(board, self.layer)
@@ -272,13 +272,13 @@ class TestATickOnAHostWithNoTrees:
     """A host that holds only its configuration: no clone, no builder, no board checkout."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, capsys):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, toy_world, capsys):
         self.coordinator, self.root, self.capsys = coordinator, bench_clone.root, capsys
         coordinator.create_place("zero", machine=ZERO, ci="yes")
         coordinator.hold("zero")
-        self.layer = ToyLayer(tmp_path / "layer")
+        self.layer = ToyLayer(tmp_path / "layer", toy_world)
         self.sha = self.layer.sha
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, toy_world)
         self.bench.open_board("zero")
         self.bench.serve_origin_as_github(self.layer)
         self.bench.image(self.sha, ZERO).mkdir(parents=True)
