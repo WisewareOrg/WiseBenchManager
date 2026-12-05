@@ -39,9 +39,10 @@ one named exception: it installs nothing and runs the target suite against the b
 record says so explicitly, and such a run is never evidence for a review or an investigation, which
 need a build. Do not add another bypass, for any reason, including "the build takes a while".
 
-**Outcomes are two things only.** A failing hook or test is the candidate's and is posted. An error
-in a fixture or the precondition is the bench's: DISABLED, timer stopped, nothing posted. Never
-invent a third class, and never post on the bench's failure.
+**Outcomes are two things only.** A failing hook or test, or a candidate environment that will not
+sync or whose pytest will not start, is the candidate's and is posted. An error in a fixture or the
+precondition is the bench's: DISABLED, timer stopped, nothing posted. Never invent a third class,
+and never post on the bench's failure.
 
 ## Tickets, branches, and titles
 
