@@ -39,12 +39,13 @@ on whose it was.
 
 | # | Rev | Decided | Decision |
 |---|---|---|---|
-| [0001](0001-implement-the-runner-on-pytest.md) | 3 | 2026-12-03 | Implement the runner on pytest, with labgrid's pytest plugin for the board and pytest-reportlog for the record |
+| [0001](0001-implement-the-runner-on-pytest.md) | 3 | 2026-10-11 | Implement the runner on pytest, with labgrid's pytest plugin for the board and pytest-reportlog for the record |
 | [0002](0002-replay-with-mitmproxy.md) | 1 | 2026-10-15 | Replay recorded traffic with mitmproxy's own server replay, a miss failing the test |
 | [0003](0003-trigger-from-a-systemd-timer.md) | 3 | 2026-11-30 | Start the CI tick, `bench run`, from one systemd user timer, not a CI runner |
 | [0004](0004-the-layer-installs-the-candidate.md) | 1 | 2026-10-13 | Install the candidate from the layer's own fixture; the runner owns no device procedure |
 | [0005](0005-labgrid-is-the-only-queue.md) | 4 | 2026-12-04 | labgrid is the only queue; a job is a process waiting in its lines |
 | [0006](0006-build-the-watch-view-on-textuals-own-widgets.md) | 1 | 2026-11-25 | Build the watch view on Textual's own widgets, keys and reactive model; the code here holds the bench's rules, words, layout and colours |
+| [0007](0007-run-the-suites-in-the-layers-own-locked-environment.md) | 1 | 2026-12-03 | Run the suites in the layer's own locked environment, under the WiseBenchManager the layer pins |
 
 ## Revisions
 

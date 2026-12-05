@@ -1,14 +1,15 @@
 # 0001 — Implement the runner on pytest, with labgrid's pytest plugin for the board and pytest-reportlog for the record
 
 **Status:** accepted
-**Decided:** 2026-12-03 (the runner survey that founded this repository, built in WisewareOrg/WiseBenchManager#2 core; rev 3 moved the suites into the layer's own environment, WisewareOrg/WiseBenchManager#124)
+**Decided:** 2026-10-11 (the runner survey that founded this repository; built in WisewareOrg/WiseBenchManager#2 core)
 **Rev:** 3
 
 ## Revisions
 
-- **rev 3** — 2026-12-03 — the suites run in the layer's own locked environment, under the
-  WiseBenchManager the layer pins, not under the runner's interpreter; the run-level file names that
-  version (WisewareOrg/WiseBenchManager#124 run each job under the candidate's own pinned WiseBenchManager).
+- **rev 3** — 2026-12-03 — two statements corrected, the decision unchanged: the suites run in the
+  layer's own environment (ADR 0007 rev 1), and the run-level file names the WiseBenchManager
+  version the suite ran under (WisewareOrg/WiseBenchManager#124 run each job under the candidate's
+  own pinned WiseBenchManager).
 - **rev 2** — 2026-11-30 — the env file handed to the target suite is the board's own
   `boards/<name>/env.yaml` (#92 run more than one bench board from one host).
 - **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 as trade studies).
@@ -42,10 +43,7 @@ around. What it is held to:
 
 ## Decision
 
-**pytest is the harness, run in the layer's own locked environment.** Both suites are pytest,
-and setup and teardown are fixtures. The runner, on the host, runs the job; the suites run under
-the interpreter of the layer's own locked environment, with the WiseBenchManager the layer pins
-supplying `proxy`, `bench_candidate` and the plugin. Three
+**pytest is the harness.** Both suites are pytest, and setup and teardown are fixtures. Three
 maintained pieces carry the board, the record and a check's facts, and the runner's own plugin adds
 only the fixtures none of them provides (`proxy`, `bench_candidate`):
 
@@ -54,7 +52,8 @@ only the fixtures none of them provides (`proxy`, `bench_candidate`):
   `boards/<name>/env.yaml`; the runner adds no board
   fixture of its own.
 - **pytest-reportlog's JSON-lines report is the record**, with one run-level file of the runner's
-  own beside it naming the WiseBenchManager version the suite ran under, the command line, the times and the exit status.
+  own beside it naming the WiseBenchManager version the suite ran under, the command line, the
+  times and the exit status.
 - **`record_property` is how a check attaches its facts**, and pytest-reportlog writes them.
 
 ## Alternatives considered
@@ -87,13 +86,6 @@ only the fixtures none of them provides (`proxy`, `bench_candidate`):
   too. Rejected: a
   buildbot master and workers with a heavily customised config, its verdicts go to buildbot's UI,
   and its record is buildbot's log store.
-- **Suites under the runner's interpreter** (rev 2 and earlier). Rejected: a layer cannot bring
-  its own test packages, which cost meta-wisekiosk a hand-kept package directory, and a bump of the
-  fixtures is not tested by the version it bumps to.
-- **The whole job under the layer's pin.** Rejected: the host holds the places, writes `DISABLED`
-  and posts with its own key, and moving that under code the candidate chooses needs either an
-  environment built before any hold or a cross-version command line between the host and the pinned
-  job.
 - **Avocado.** A maintained, generic runner whose remote spawner runs tests over ssh — a real
   competitor to pytest as the harness. Rejected: labgrid ships its board integration as a pytest
   plugin, and `record_property` and pytest-reportlog are pytest's, so under Avocado the glue between
@@ -109,10 +101,8 @@ only the fixtures none of them provides (`proxy`, `bench_candidate`):
 - **The loop's glue is ours.** Nothing surveyed closes the loop, so running the layer's hooks, the
   run-level file and the verdict post are code in this repository, each kept to a call into a
   maintained tool.
-- **The suites run in the layer's own environment.** A layer's test helpers import what its own
-  lock file ships, so a layer brings its own test packages and its own pytest; a layer that pins
-  no WiseBenchManager has no `proxy` and no `bench_candidate`, and its target suite exits 4 on
-  `--bench-candidate`, a bench fault.
+- **The suites run in the layer's own environment**, under the WiseBenchManager the layer pins
+  (ADR 0007 rev 1).
 - **labgrid is a pinned dependency, and its env file is the board's config.** The board's identity
   lives in a labgrid file beside `bench.toml`, not in `bench.toml` itself, because labgrid's plugin
   reads its own.
