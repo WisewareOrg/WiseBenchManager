@@ -222,8 +222,8 @@ pytest directories, run with the interpreter of the tree's own locked environmen
 made by `uv sync --locked` and kept between jobs) under `mise exec`, with the hooks' environment
 minus `PYTHONPATH`, so a layer's test helpers import whatever its own lock ships. The checkout's own
 `pyproject.toml` `addopts` never reach that run. A layer pins WiseBenchManager in its dev
-dependencies, as a uv git source of this repository with `tag = "vX.Y.Z"`, which is where `proxy`, `bench_candidate` and the plugin come from, and declares
-mitmproxy in its own `mise.toml`, which puts `mitmdump` on `PATH` for the `proxy` fixture and for
+dependencies, as a uv git source of this repository with `tag = "vX.Y.Z"`, which is where `proxy`, `bench_candidate` and the plugin come
+from, and declares mitmproxy in its own `mise.toml`, which puts `mitmdump` on `PATH` for the `proxy` fixture and for
 recording.
 
 The host's `bench` runs every job, by hand or from the tick. A project's pinned `bench` is its
@@ -464,7 +464,8 @@ per board whatever the records say.
 ### Installing `bench run`
 
 The unit runs the `bench` link "Running it" makes. In this clone, rename both
-`deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and `<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
+`deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and `<unit>.timer`
+if the settings file's `[run] unit` is not `bench-run`. Create
 `~/.config/wisebench/bench.toml` with `[state]`, `[github]` and `[run]` (see "What a layer provides"). Write
 `~/.config/wisebench/bench.env` with whatever the layer's own steps read, which every job reads
 itself. Link and start the units straight from this checkout: `systemctl --user enable
