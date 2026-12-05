@@ -191,7 +191,7 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
-    bench = a_job(tmp_path, sha="deadbeef", syncs_environment=True)
+    bench = a_job(tmp_path, sha="deadbeef", runs_environment_method=True)
 
     bench.run("env.yaml", ["-k", "x"], holding=hold)
 
@@ -245,7 +245,7 @@ def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, t
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
 
-    a_job(tmp_path, sha="deadbeef", syncs_environment=True).run("env.yaml", [], holding=hold)
+    a_job(tmp_path, sha="deadbeef", runs_environment_method=True).run("env.yaml", [], holding=hold)
 
     run_dir = next((tmp_path / "records").rglob("bench.log")).parent.resolve()
     precondition, _build, _bundle, host, _board_precondition, target = _steps(calls)
@@ -259,7 +259,7 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
     monkeypatch.chdir(tmp_path)
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
-    bench = a_job(tmp_path, sha="deadbeef", skip_build=True, syncs_environment=True)
+    bench = a_job(tmp_path, sha="deadbeef", skip_build=True, runs_environment_method=True)
 
     bench.run("env.yaml", ["-k", "x"], holding=hold)
 
@@ -423,7 +423,7 @@ class TestCandidateEnvironment:
         """
         calls = _stub_subprocess(self.monkeypatch)
         write_bench_toml(self.tmp_path)
-        a_job(self.tmp_path, sha="deadbeef", syncs_environment=True).run(
+        a_job(self.tmp_path, sha="deadbeef", runs_environment_method=True).run(
             "env.yaml", [], holding=hold
         )
         return calls
@@ -498,7 +498,7 @@ class TestCandidateEnvironment:
         sha = _locked_project(self.tmp_path, "0.1")
 
         failure, posted = self.run_posting(
-            a_job(self.tmp_path, sha=sha, syncs_environment=True), write_lg_env(self.tmp_path)
+            a_job(self.tmp_path, sha=sha, runs_environment_method=True), write_lg_env(self.tmp_path)
         )
 
         lines = self.log_lines()
@@ -520,7 +520,9 @@ class TestCandidateEnvironment:
         self.monkeypatch.setattr(bench_test.BenchTest, "_sync", lambda *args, **kwargs: None)
         _venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=False)
 
-        failure, posted = self.run_posting(a_job(self.tmp_path, syncs_environment=True), lg_env)
+        failure, posted = self.run_posting(
+            a_job(self.tmp_path, runs_environment_method=True), lg_env
+        )
 
         lines = self.log_lines()
         assert failure is not None, "a plugin that will not import did not fail the checkout"
@@ -542,7 +544,7 @@ class TestCandidateEnvironment:
         _venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=True)
         posted = []
 
-        a_job(self.tmp_path, syncs_environment=True).run(
+        a_job(self.tmp_path, runs_environment_method=True).run(
             lg_env, [], holding=hold, post=lambda failure, run_dir: posted.append(failure)
         )
 
@@ -565,7 +567,7 @@ class TestCandidateEnvironment:
         posted = []
 
         with pytest.raises(OSError):
-            a_job(self.tmp_path, syncs_environment=True).run(
+            a_job(self.tmp_path, runs_environment_method=True).run(
                 lg_env, [], holding=hold, post=lambda failure, run_dir: posted.append(failure)
             )
 

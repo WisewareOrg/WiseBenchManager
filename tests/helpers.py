@@ -238,7 +238,9 @@ def hold(phase):
     return contextlib.nullcontext()
 
 
-def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, syncs_environment=False, **options):
+def a_job(
+    checkout, ref="HEAD", set_name=None, *, sha=None, runs_environment_method=False, **options
+):
     """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
     Both trees exist, so the job makes none; its clone is a path nothing lives at.
@@ -248,9 +250,10 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, syncs_environment=Fa
         ref (str): The ref the record shows.
         set_name (str | None): The replay set.
         sha (str | None): The commit; None takes `checkout`'s HEAD.
-        syncs_environment (bool): Whether the job syncs and probes the candidate's environment for
-            real. By default `_environment` is a stand-in that returns the test's own interpreter,
-            as the lock-less repositories the unit tests make cannot be synced.
+        runs_environment_method (bool): Whether the job's own `_environment` method runs. By
+            default it is replaced by a stand-in returning the test's own interpreter, as the
+            lock-less repositories the unit tests make cannot be synced. When it runs, whether
+            anything is really synced or probed depends on what answers the subprocess calls.
         **options: `skip_build`, `kind` or `pr`, as the job passes them.
 
     Returns:
@@ -273,6 +276,6 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, syncs_environment=Fa
         sha=sha,
         **options,
     )
-    if not syncs_environment:
+    if not runs_environment_method:
         job._environment = lambda *args, **kwargs: sys.executable
     return job
