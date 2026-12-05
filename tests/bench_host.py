@@ -240,6 +240,8 @@ class ToyWorld:
     Attributes:
         cache (pathlib.Path): The uv cache the jobs read.
         wisebench (pathlib.Path): The scratch WiseBenchManager repository.
+        pyprojects (dict[str, str]): Each tag's `pyproject.toml` text, which `ToyLayer` commits.
+        locks (dict[str, str]): Each tag's `uv.lock` text, which `ToyLayer` commits.
     """
 
     def __init__(self, root):
@@ -295,6 +297,7 @@ class ToyLayer:
     Attributes:
         origin (pathlib.Path): The repository.
         sha (str): Its first commit with the toy's hooks and suites.
+        world (ToyWorld): The session's, whose pins the layer commits.
     """
 
     def __init__(self, directory, world):
