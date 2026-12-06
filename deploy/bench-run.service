@@ -3,6 +3,6 @@ Description=bench run: the CI tick, one job per CI board per merge-queue entry t
 
 [Service]
 Type=oneshot
-ExecStart=/path/to/the/venv/bin/bench run
+ExecStart=%h/.local/bin/bench run
 KillMode=process
 TimeoutStartSec=5min

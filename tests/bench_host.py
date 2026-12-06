@@ -1,7 +1,7 @@
-"""A bench host for whole jobs: a real labgrid coordinator, a toy layer, the bench's state folder.
+"""A bench host for whole jobs: a real labgrid coordinator, a layer mock, the bench's state folder.
 
 Nothing labgrid-shaped is faked. The coordinator is labgrid's own, on a free local port, read and
-driven through `labgrid-client` as the owner would. The toy layer is a git repository whose hooks
+driven through `labgrid-client` as the owner would. The layer mock is a git repository whose hooks
 and suites append one JSON line per step to a log outside every tree. The bench runs as its
 installed `bench` command against a copy of the package outside the state folder, so the
 detached job it starts runs the code under test.
@@ -199,7 +199,59 @@ class Coordinator:
         self.client("cancel-reservation", token)
 
 
-class ToyLayer:
+_LAYER_MOCK_PYPROJECT = """[project]
+name = "layer"
+version = "0"
+requires-python = ">=3.13"
+
+[dependency-groups]
+dev = ["wisebench", "pytest"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+wisebench = {{ path = "{checkout}" }}
+"""
+
+
+class LayerProject:
+    """The locked uv project every layer mock commits, with the uv cache its jobs sync from.
+
+    Made once per test session: the session's only network phase. The project pins `wisebench`
+    from this checkout as a non-editable uv path source, with pytest in its `dev` group. `uv lock`
+    and one `uv sync --locked` read PyPI once and fill `cache` with every wheel and the build
+    environment, so each job syncs `UV_OFFLINE=1` from it.
+
+    Args:
+        root (pathlib.Path): An empty directory the project is made in.
+
+    Attributes:
+        cache (pathlib.Path): The uv cache the jobs read.
+        pyproject (str): The `pyproject.toml` text, which `LayerMock` commits.
+        lock (str): The `uv.lock` text, which `LayerMock` commits.
+    """
+
+    def __init__(self, root):
+        self.cache = root / "uv-cache"
+        template = root / "template"
+        template.mkdir()
+        checkout = Path(wisebench.__spec__.origin).parent.parent
+        self.pyproject = _LAYER_MOCK_PYPROJECT.format(checkout=checkout)
+        (template / "pyproject.toml").write_text(self.pyproject)
+        env = {**os.environ, "UV_CACHE_DIR": str(self.cache)}
+        for args in (("lock",), ("sync", "--locked")):
+            subprocess.run(
+                ["mise", "exec", "--", "uv", *args],
+                cwd=template,
+                env=env,
+                check=True,
+                capture_output=True,
+            )
+        self.lock = (template / "uv.lock").read_text()
+
+
+class LayerMock:
     """A layer repository whose hooks and suites log each step and do what a control file says.
 
     Every step appends `{step, cwd, head, env, args}` to `log`: `env` holds the `BENCH_*`
@@ -210,17 +262,19 @@ class ToyLayer:
     (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
     starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
     `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle
-    hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`.
+    hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`. The layer is a locked uv project whose
+    `dev` group pins `wisebench` from the checkout under test.
 
     Args:
         directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
+        project (LayerProject): The session's locked project, which the layer commits.
 
     Attributes:
         origin (pathlib.Path): The repository.
-        sha (str): Its first commit with the toy's hooks and suites.
+        sha (str): Its first commit with the layer mock's hooks and suites.
     """
 
-    def __init__(self, directory):
+    def __init__(self, directory, project):
         self.origin = directory / "origin"
         self.log = directory / "steps.jsonl"
         self.control = directory / "control.json"
@@ -241,12 +295,15 @@ class ToyLayer:
             'host_suite = "host_suite"\n'
             'target_suite = "target_suite"\n'
         )
-        (self.origin / "pyproject.toml").write_text('[project]\nname = "layer"\nversion = "0"\n')
+        (self.origin / "mise.toml").write_text('[env]\nLAYER_MOCK_MISE = "applied"\n')
+        (self.origin / "pyproject.toml").write_text(project.pyproject)
+        (self.origin / "uv.lock").write_text(project.lock)
+        (self.origin / ".gitignore").write_text(".venv/\n")
         for suite in ("host_suite", "target_suite"):
             (self.origin / suite).mkdir()
             (self.origin / suite / f"test_{suite}.py").write_text(_SUITE.format(step=suite))
         git(self.origin, "add", ".")
-        git(self.origin, "commit", "-q", "-m", "toy layer")
+        git(self.origin, "commit", "-q", "-m", "layer mock")
         self.sha = head_sha(self.origin)
 
     def commit(self, subject):
@@ -298,15 +355,17 @@ class ToyLayer:
 
 @dataclass(frozen=True)
 class Step:
-    """One logged step of the toy layer.
+    """One logged step of the layer mock.
 
     Args:
         step (str): `precondition`, `build`, `bundle`, `host_suite` or `target_suite`.
         cwd (str): The directory it ran in.
         head (str): The commit checked out there.
-        env (dict[str, str]): The `BENCH_*` variables it saw.
+        env (dict[str, str]): The `BENCH_*` variables it saw, and `LAYER_MOCK_MISE` if the layer's
+            `mise.toml` applied.
         args (list[str]): A suite's pytest arguments; empty for a hook.
         time (float): When it ran, in seconds since the epoch.
+        module (str): For a suite, the file the `wisebench` pytest plugin was imported from.
     """
 
     step: str
@@ -315,9 +374,10 @@ class Step:
     env: dict
     args: list
     time: float
+    module: str = ""
 
 
-_STEP = '''"""Log one step of the toy layer, and do what the control file says."""
+_STEP = '''"""Log one step of the layer mock, and do what the control file says."""
 import json
 import os
 import signal
@@ -330,15 +390,18 @@ LOG = Path({log!r})
 CONTROL = Path({control!r})
 
 
-def record(step, args=()):
+def record(step, args=(), module=""):
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True
     ).stdout.strip()
-    env = {{key: value for key, value in os.environ.items() if key.startswith("BENCH_")}}
+    seen = ("LAYER_MOCK_MISE",)
+    env = {{
+        key: value for key, value in os.environ.items() if key.startswith("BENCH_") or key in seen
+    }}
     with LOG.open("a") as log:
         line = {{
             "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
-            "time": time.time(),
+            "time": time.time(), "module": module,
         }}
         log.write(json.dumps(line) + "\\n")
     outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
@@ -386,14 +449,18 @@ from pathlib import Path
 
 import pytest
 
+import wisebench.fixtures.plugin
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from step import record
 
 
 def test_{step}(request):
-    outcome = record("{step}", request.config.invocation_params.args)
+    outcome = record(
+        "{step}", request.config.invocation_params.args, wisebench.fixtures.plugin.__file__
+    )
     if outcome == "fault":
-        pytest.exit("toy fault", returncode=3)
+        pytest.exit("mock fault", returncode=3)
     assert outcome == "pass"
 """
 
@@ -403,7 +470,8 @@ class BenchHost:
 
     A copy of the package under test, kept apart from the state folder, is found first through
     `PYTHONPATH`, so a job the bench starts in the background runs it. `systemctl` on the bench's
-    `PATH` is a stub logging its arguments, so no job reaches the host's timers. Every process
+    `PATH` is a stub logging its arguments, so no job reaches the host's timers. Jobs sync the
+    layer mock's environment offline from the session's uv cache. Every process
     the bench starts carries a marker in its environment; `jobs()` finds them by it. All three
     are set in this process's environment, so a job the bench starts from inside the test
     process, as a tick does, carries them too.
@@ -413,9 +481,10 @@ class BenchHost:
         scratch (pathlib.Path): A directory outside the state folder for the stubs, their logs and
             the package copy.
         monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
+        project (LayerProject): The session's, whose uv cache the jobs read.
     """
 
-    def __init__(self, root, scratch, monkeypatch):
+    def __init__(self, root, scratch, monkeypatch, project):
         self.root = root
         name, value = "WISEBENCH_TEST_JOB", uuid.uuid4().hex
         self.marker = f"{name}={value}"
@@ -437,6 +506,8 @@ class BenchHost:
         monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(copy), str(job_process)]))
         monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
+        monkeypatch.setenv("UV_CACHE_DIR", str(project.cache))
+        monkeypatch.setenv("UV_OFFLINE", "1")
 
     def board(self, name):
         """The folder of board `name`."""

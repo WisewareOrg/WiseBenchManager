@@ -117,6 +117,12 @@ One that overruns is ended as a bench fault. A job that ends while a step runs s
 first: `SIGTERM` to the step's processes, `SIGKILL` after 5 minutes. Only then does it release its
 place.
 
+In each phase's checkout, after the commit is checked out and `bench.toml` is read, the job runs
+`uv sync --locked` in the tree under `mise exec`, then `pytest --help` of the tree's own `.venv`
+under `mise exec`, which loads every plugin, with the hooks' environment minus `PYTHONPATH`; a
+nonzero exit of either is the candidate's failure, posted with the stage `checkout` failed. A `mise`
+that will not start is the bench's.
+
 A failing hook or test is the candidate's failure and, for a CI job, is posted. An error in a
 fixture or the precondition is the bench's failure: the board's `DISABLED` marker is written, the
 timer is stopped, nothing is posted. pytest's own setup/call distinction is what tells the two
@@ -211,12 +217,20 @@ worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `
 `bench.log`; its exit status is pass or fail.
 The builder phase's steps also get `BENCH_HOLDS_BUILD=1`: the job already holds `build`, so a layer's
 build script that reserves it itself takes nothing. The target suite's own builds do not get it, and
-wait in the builder's line at the job's priority like any other build. The suites are ordinary pytest directories, run under the runner's own interpreter, so a
-layer's test helpers may import only labgrid, pytest, pytest-reportlog, tenacity, the standard
-library and whatever the layer's own `pythonpath` adds. The checkout's own `pyproject.toml`
-`addopts` never reach that run. mitmproxy is not among them, yet the `proxy` fixture and `mitmdump`
-serve the layer the same way: the fixture runs `mitmdump` from mitmproxy's own environment, and
-`mitmdump` is on `PATH` for recording (see "Running it").
+wait in the builder's line at the job's priority like any other build. The suites are ordinary
+pytest directories, run with the interpreter of the tree's own locked environment (`<tree>/.venv`,
+made by `uv sync --locked` and kept between jobs) under `mise exec`, with the hooks' environment
+minus `PYTHONPATH`, so a layer's test helpers import whatever its own lock ships. The checkout's own
+`pyproject.toml` `addopts` never reach that run. A layer pins WiseBenchManager in its dev
+dependencies, as a uv git source of this repository with `tag = "vX.Y.Z"`, which is where `proxy`,
+`bench_candidate` and the plugin come from, and declares mitmproxy in its own `mise.toml`, which
+puts `mitmdump` on `PATH` for the `proxy` fixture and for recording. A layer that pins none has no
+`bench_candidate`, so its target suite exits 4 on `--bench-candidate`, a bench fault.
+
+The host's `bench` runs every job, by hand or from the tick. A project's pinned `bench` is its
+recipes' CLI (`bench exec`), not a second runner. A release is a git tag `vX.Y.Z`, which Renovate
+moves a project's `tag =` pin to. Within a major version the state folder's format and labgrid's
+version stay compatible; nothing checks this. An install holds the `wisebench` package only.
 
 The board comes from labgrid's own pytest plugin and env file — a target named `main`, a
 `NetworkService` resource with the address templated from the environment, an `SSHDriver` — pointed
@@ -266,7 +280,8 @@ test ends and names no fixture, and pytest's own output has neither timestamps n
 maintained tool writes these markers, so the plugin does.
 
 Each suite's `run.json` is written at session end, so a run that fails halfway still leaves
-everything up to that point: the runner's own version (`importlib.metadata.version("wisebench")`), the pytest command
+everything up to that point: the version of the WiseBenchManager the suite ran under, the layer's pin
+(`importlib.metadata.version("wisebench")`), the pytest command
 line, the start and end times, and the exit status. The plugin reads whichever of a set of
 `BENCH_*` variables the runner set are present and writes each into `run.json` under its own
 field name: `test_commit` from `BENCH_SHA`, `set` from `BENCH_SET`, `skip_build` from
@@ -282,13 +297,16 @@ teardown it attaches `served_count` and `killed_count` through `record_property`
 
 ## Running it
 
+The host needs mise on `bench.env`'s `PATH`, besides uv and git: every job runs `uv sync --locked`
+and its suites under `mise exec`, which installs the tools the tree's `mise.toml` declares.
+
 ```sh
 git clone https://github.com/WisewareOrg/WiseBenchManager.git
 git -C WiseBenchManager checkout <tag>
 uv sync --project WiseBenchManager --frozen
 ln -s "$PWD/WiseBenchManager/.venv/bin/bench" ~/.local/bin/bench
-uv sync --project WiseBenchManager/tools/mitmproxy --frozen
-ln -s "$PWD/WiseBenchManager/tools/mitmproxy/.venv/bin/mitmdump" ~/.local/bin/mitmdump
+ln -s "$PWD/WiseBenchManager/.venv/bin/labgrid-coordinator" ~/.local/bin/labgrid-coordinator
+ln -s "$PWD/WiseBenchManager/.venv/bin/labgrid-exporter" ~/.local/bin/labgrid-exporter
 ```
 
 Name the state folder with `[state] folder` in `~/.config/wisebench/bench.toml` ("What a layer
@@ -309,9 +327,9 @@ caller's; the file is `KEY=value` lines, blank lines and `#` comments.
 
 labgrid is the queue (ADR 0005 rev 4). `labgrid-coordinator` and `labgrid-exporter` run as systemd
 user units with `Restart=always`, from `deploy/labgrid-coordinator.service` and
-`deploy/labgrid-exporter.service`; edit their `ExecStart` as `bench-run.service`'s, and put each
-board's address in the exporter's config. The bench finds the coordinator at `LG_COORDINATOR`,
-default `127.0.0.1:20408`, as labgrid's own client does. The coordinator has no authentication, so
+`deploy/labgrid-exporter.service`, which run the links "Running it" makes in `~/.local/bin`; put each
+board's address in the exporter's config, `~/.config/wisebench/exporter.yaml`. The bench finds the
+coordinator at `LG_COORDINATOR`, default `127.0.0.1:20408`, as labgrid's own client does. The coordinator has no authentication, so
 its unit listens on loopback only and keeps its `places.yaml` in
 `~/.local/state/labgrid-coordinator`; another machine reaches it through an ssh forward,
 `ssh -L 20408:127.0.0.1:20408 <bench host>`. A restart of the coordinator drops every hold and
@@ -352,14 +370,13 @@ and `LG_BENCH_ADDRESS` are not read.
 
 `uv sync --frozen` installs exactly the versions in `uv.lock`. The package's version is derived from
 the checked-out tag by hatch-vcs when uv builds it; `run.json` carries that version.
-Checking out another tag takes both syncs again, after the checkout: without the `tools/mitmproxy` one
-a suite that uses `proxy` is a bench fault, or replays with the `mitmdump` of the tag before it.
+Checking out another tag takes the sync again, after the checkout.
 
-mitmproxy has its own locked environment, the uv project `tools/mitmproxy/`, so that its pins never
-set the runner's; the second link puts its `mitmdump` on `PATH`. The `proxy` fixture runs that
-`mitmdump`, and reads the HAR and the flow file back with `tools/mitmproxy/flows.py` in the same
-environment. No maintained tool prints a flow file's replay marks outside mitmproxy: its `hardump`
-output carries no `is_replay`, holds HTTP flows only and is written at shutdown, and an addon of
+mitmproxy is a mise tool, locked by the project's `mise.toml` and `mise.lock`, so that its pins
+never set the runner's; mise puts its `mitmdump` on `PATH`. The `proxy` fixture runs that
+`mitmdump`, and reads the HAR and the flow file back with `wisebench/fixtures/flows.py` in the
+interpreter beside it. No maintained tool prints a flow file's replay marks outside mitmproxy: its
+`hardump` output carries no `is_replay`, holds HTTP flows only and is written at shutdown, and an addon of
 ours inside mitmproxy is what ADR 0002 rev 1 rejects; so `flows.py` runs mitmproxy's own
 `FlowReader` and prints one JSON line per flow.
 
@@ -447,9 +464,9 @@ per board whatever the records say.
 
 ### Installing `bench run`
 
-In this clone, edit `deploy/bench-run.service`'s `ExecStart` (this clone's own `.venv/bin/bench`);
-rename both `deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and
-`<unit>.timer` if the settings file's `[run] unit` is not `bench-run`. Create
+The unit runs the `bench` link "Running it" makes. In this clone, rename both
+`deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and `<unit>.timer`
+if the settings file's `[run] unit` is not `bench-run`. Create
 `~/.config/wisebench/bench.toml` with `[state]`, `[github]` and `[run]` (see "What a layer provides"). Write
 `~/.config/wisebench/bench.env` with whatever the layer's own steps read, which every job reads
 itself. Link and start the units straight from this checkout: `systemctl --user enable
@@ -477,10 +494,11 @@ progress, so remove its PR from the merge queue and queue it again.
 Replay recordings are made by hand, the only time a proxy reaches a real upstream:
 
 ```sh
-<this clone>/tools/mitmproxy/.venv/bin/mitmdump --listen-host 127.0.0.1 --listen-port <port> --set hardump=<path>.har
+mise exec -- mitmdump --listen-host 127.0.0.1 --listen-port <port> --set hardump=<path>.har
 ```
 
-Point a client at the running `mitmdump` as its HTTP(S) proxy and exercise whatever the set
+Run it in any tree that declares mitmproxy; mise installs it as that tree's lock says. Point a
+client at the running `mitmdump` as its HTTP(S) proxy and exercise whatever the set
 should hold; what a recording keeps or drops is decided then, by whoever is recording, not by
 this runner. mitmproxy generates its own CA at `~/.mitmproxy/mitmproxy-ca-cert.pem` on first
 start; installing that CA on the board, so the board trusts the certificates the `proxy`

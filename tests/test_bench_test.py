@@ -6,9 +6,11 @@ import contextlib
 import functools
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import sysconfig
 import tempfile
 from pathlib import Path
 
@@ -154,9 +156,31 @@ def _is_git(call):
     return isinstance(call[0], list) and call[0][:1] == ["git"]
 
 
+def _is_sync(call):
+    """Whether a recorded call is the candidate environment's `uv sync`."""
+    return isinstance(call[0], list) and call[0][:4] == ["mise", "exec", "--", "uv"]
+
+
+def _is_probe(call):
+    """Whether a recorded call is the start probe: the candidate's `pytest --help`."""
+    command = call[0]
+    return (
+        isinstance(command, list)
+        and command[:3] == ["mise", "exec", "--"]
+        and (command[-1] == "--help")
+    )
+
+
 def _steps(calls):
-    """The recorded hook and suite calls, without the git ones."""
-    return [call for call in calls if not _is_git(call)]
+    """The recorded hook and suite calls, without the git ones and the environment's."""
+    return [
+        call for call in calls if not _is_git(call) and not _is_sync(call) and not _is_probe(call)
+    ]
+
+
+def _suite_command(tree, suite):
+    """The first words of a suite's command: pytest in the tree's own environment, under mise."""
+    return ["mise", "exec", "--", str(tree / ".venv" / "bin" / "python"), "-m", "pytest", suite]
 
 
 def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
@@ -165,7 +189,7 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
-    bench = a_job(tmp_path, sha="deadbeef")
+    bench = a_job(tmp_path, sha="deadbeef", runs_environment_method=True)
 
     bench.run("env.yaml", ["-k", "x"], holding=hold)
 
@@ -182,10 +206,10 @@ def test_the_happy_path_calls_everything_in_order(monkeypatch, tmp_path):
     assert bundle[0] == "true"
     host_command, host_env = host
     target_command, target_env = target
-    assert host_command[:4] == [sys.executable, "-m", "pytest", "host_suite"]
+    assert host_command[:7] == _suite_command(tmp_path, "host_suite")
     assert "--lg-env" not in host_command
     assert "-k" not in host_command
-    assert target_command[:4] == [sys.executable, "-m", "pytest", "target_suite"]
+    assert target_command[:7] == _suite_command(tmp_path, "target_suite")
     assert target_command[target_command.index("--lg-env") + 1] == "env.yaml"
     assert target_command[target_command.index("--bench-candidate") + 1] == "deadbeef"
     assert target_command[-2:] == ["-k", "x"]
@@ -219,7 +243,7 @@ def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(monkeypatch, t
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
 
-    a_job(tmp_path, sha="deadbeef").run("env.yaml", [], holding=hold)
+    a_job(tmp_path, sha="deadbeef", runs_environment_method=True).run("env.yaml", [], holding=hold)
 
     run_dir = next((tmp_path / "records").rglob("bench.log")).parent.resolve()
     precondition, _build, _bundle, host, _board_precondition, target = _steps(calls)
@@ -233,14 +257,14 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
     monkeypatch.chdir(tmp_path)
     calls = _stub_subprocess(monkeypatch)
     write_bench_toml(tmp_path)
-    bench = a_job(tmp_path, sha="deadbeef", skip_build=True)
+    bench = a_job(tmp_path, sha="deadbeef", skip_build=True, runs_environment_method=True)
 
     bench.run("env.yaml", ["-k", "x"], holding=hold)
 
     precondition, target = _steps(calls)
     target_command, target_env = target
     assert precondition[0] == "true"
-    assert target_command[:4] == [sys.executable, "-m", "pytest", "target_suite"]
+    assert target_command[:7] == _suite_command(tmp_path, "target_suite")
     assert "--bench-candidate" not in target_command
     assert target_command[target_command.index("--lg-env") + 1] == "env.yaml"
     assert target_command[-2:] == ["-k", "x"]
@@ -263,7 +287,9 @@ def test_a_real_pytest_subprocess_clears_addopts(tmp_path, monkeypatch):
     write_suite(tmp_path, "suite", passing=True)
     bench = a_job(tmp_path, sha="deadbeef")
     with open(tmp_path / "bench.log", "ab+") as log:
-        bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log)
+        bench._run_suite(
+            "suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log, python=sys.executable
+        )
 
 
 def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monkeypatch):
@@ -276,7 +302,13 @@ def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monk
         pytest.raises(bench_test.BenchFailure, match="pytest exited"),
     ):
         bench._run_suite(
-            "suite_stage", tmp_path / "run", "suite", {**os.environ}, ["--no-such-flag"], log
+            "suite_stage",
+            tmp_path / "run",
+            "suite",
+            {**os.environ},
+            ["--no-such-flag"],
+            log,
+            python=sys.executable,
         )
 
 
@@ -298,7 +330,248 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
         open(tmp_path / "bench.log", "w") as log,
         pytest.raises(bench_test.BenchFailure, match="pytest exited"),
     ):
-        bench._run_suite("suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log)
+        bench._run_suite(
+            "suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log, python=sys.executable
+        )
+
+
+_SYNC = ["mise", "exec", "--", "uv", "sync", "--locked"]
+
+
+def _probe(tree):
+    """The start probe's command for `tree`: its own pytest's `--help`, with the plugins loaded."""
+    return [
+        "mise",
+        "exec",
+        "--",
+        str(tree / ".venv" / "bin" / "python"),
+        "-m",
+        "pytest",
+        "--rootdir",
+        str(tree),
+        "-o",
+        "addopts=",
+        "--help",
+    ]
+
+
+def _locked_project(path, version):
+    """Commit a dependency-free project at `path`, locked offline, then `version` edited.
+
+    Returns:
+        str: The commit with the edit, whose lock is stale.
+    """
+    repo_with_one_commit(path)
+    pyproject = path / "pyproject.toml"
+    template = '[project]\nname = "mock"\nversion = "{}"\nrequires-python = ">=3.10"\n'
+    pyproject.write_text(template.format(version))
+    subprocess.run(
+        ["mise", "exec", "--", "uv", "lock"],
+        cwd=path,
+        env={**os.environ, "UV_OFFLINE": "1"},
+        check=True,
+        capture_output=True,
+    )
+    write_bench_toml(path)
+    pyproject.write_text(template.format(f"{version}.1"))
+    git(path, "add", "-A")
+    git(path, "commit", "-q", "-m", "a lock that is stale")
+    return head_sha(path)
+
+
+def _venv_with_plugin(tree, plugin_dir, *, importable):
+    """Make `tree/.venv` see this interpreter's packages, plus a `pytest11` plugin.
+
+    The plugin is the scratch entry point `brokenp`; its module imports, or raises `ImportError`.
+    """
+    subprocess.run(
+        [sys.executable, "-m", "venv", "--without-pip", str(tree / ".venv")],
+        check=True,
+        capture_output=True,
+    )
+    dist = plugin_dir / "brokenp-1.0.dist-info"
+    dist.mkdir(parents=True)
+    (dist / "METADATA").write_text("Metadata-Version: 2.1\nName: brokenp\nVersion: 1.0\n")
+    (dist / "entry_points.txt").write_text("[pytest11]\nbrokenp = brokenp\n")
+    (plugin_dir / "brokenp.py").write_text(
+        "" if importable else 'raise ImportError("the plugin would not import")\n'
+    )
+    site_packages = next((tree / ".venv").glob("lib/python*/site-packages"))
+    host = sysconfig.get_paths()["purelib"]
+    (site_packages / "scratch.pth").write_text(
+        f'import site; site.addsitedir("{host}")\n{plugin_dir}\n'
+    )
+
+
+class TestCandidateEnvironment:
+    """The candidate's environment: synced and probed under `mise exec` before any precondition."""
+
+    @pytest.fixture(autouse=True)
+    def setup(self, monkeypatch, tmp_path):
+        """Work in `tmp_path`, which is the checkout the jobs run in."""
+        self.monkeypatch = monkeypatch
+        self.tmp_path = tmp_path
+        monkeypatch.chdir(tmp_path)
+
+    def run_stubbed_job(self):
+        """Run a job whose subprocesses are recorded, not run; two phases, both hooks passing.
+
+        Returns:
+            list: The calls, each `(command, env)`, in the order made.
+        """
+        calls = _stub_subprocess(self.monkeypatch)
+        write_bench_toml(self.tmp_path)
+        a_job(self.tmp_path, sha="deadbeef", runs_environment_method=True).run(
+            "env.yaml", [], holding=hold
+        )
+        return calls
+
+    def log_lines(self):
+        """The lines of the run's `bench.log`."""
+        return next((self.tmp_path / "records").rglob("bench.log")).read_text().splitlines()
+
+    def run_posting(self, job, lg_env):
+        """Run `job`, collecting what it posts.
+
+        Returns:
+            tuple[bench_test.CandidateFailure | None, list]: The failure `run` raised, or None; and
+                what `post` was called with.
+        """
+        posted = []
+        failure = None
+        try:
+            job.run(lg_env, [], holding=hold, post=lambda failure, run_dir: posted.append(failure))
+        except bench_test.CandidateFailure as raised:
+            failure = raised
+        return failure, posted
+
+    def test_each_phase_syncs_then_probes_before_its_precondition(self):
+        """Each phase's checkout runs `uv sync --locked`, then `pytest --help`, via `mise exec`."""
+        calls = self.run_stubbed_job()
+
+        syncs = [call for call in calls if _is_sync(call)]
+        probes = [call for call in calls if _is_probe(call)]
+        assert [call[0] for call in syncs] == [_SYNC, _SYNC], "each phase syncs once, exactly so"
+        assert [call[0] for call in probes] == [_probe(self.tmp_path)] * 2, (
+            "each phase probes once, with the candidate's own pytest"
+        )
+        precondition, _build, _bundle, _host, board_precondition, _target = _steps(calls)
+        checkouts = [i for i, call in enumerate(calls) if call[0][:2] == ["git", "checkout"]]
+        for phase, hook in enumerate((precondition, board_precondition)):
+            checkout = checkouts[phase]
+            sync = calls.index(syncs[phase])
+            probe = calls.index(probes[phase])
+            hook_at = calls.index(hook)
+            assert checkout < sync, (
+                f"phase {phase}: the sync ran at {sync}, before checkout {checkout}"
+            )
+            assert sync < probe, f"phase {phase}: the probe ran at {probe}, before the sync {sync}"
+            assert probe < hook_at, (
+                f"phase {phase}: the precondition ran at {hook_at}, before the probe {probe}"
+            )
+
+    def test_the_probe_and_the_suites_run_without_the_host_pythonpath(self):
+        """`PYTHONPATH` set for a hook reaches neither the probe nor either suite."""
+        self.monkeypatch.setenv("PYTHONPATH", "/the/hosts/package/copy")
+
+        calls = self.run_stubbed_job()
+
+        precondition, _build, _bundle, host, _board_precondition, target = _steps(calls)
+        probes = [call for call in calls if _is_probe(call)]
+        assert precondition[1]["PYTHONPATH"] == "/the/hosts/package/copy", (
+            "the precondition hook keeps the host's PYTHONPATH, so the strip below is measured"
+        )
+        assert len(probes) == 2, f"expected a probe per phase, found {len(probes)}"
+        for probe in probes:
+            assert "PYTHONPATH" not in probe[1], "the probe ran with the host's PYTHONPATH"
+        assert "PYTHONPATH" not in host[1], "the host suite ran with the host's PYTHONPATH"
+        assert "PYTHONPATH" not in target[1], "the target suite ran with the host's PYTHONPATH"
+
+    def test_a_lock_the_project_has_moved_past_fails_the_checkout_and_is_posted(self):
+        """Real uv refuses a stale lock: `stage checkout failed`, posted, naming the sync."""
+        self.monkeypatch.setenv("UV_OFFLINE", "1")
+        sha = _locked_project(self.tmp_path, "0.1")
+
+        failure, posted = self.run_posting(
+            a_job(self.tmp_path, sha=sha, runs_environment_method=True), write_lg_env(self.tmp_path)
+        )
+
+        lines = self.log_lines()
+        assert failure is not None, "a stale lock did not fail the checkout"
+        assert posted == [failure], f"the failure was not posted exactly once: {posted}"
+        assert "sync" in str(failure), f"the failure does not name the sync: {failure}"
+        assert any(" stage checkout failed" in line for line in lines), (
+            "checkout was not logged failed"
+        )
+        assert not any("stage precondition started" in line for line in lines), (
+            "the precondition started after a failed checkout"
+        )
+        assert any("needs to be updated" in line for line in lines), (
+            "the sync's own output is not in bench.log"
+        )
+
+    def test_a_plugin_that_will_not_import_fails_the_probe_and_is_posted(self, lg_env):
+        """Real pytest exits 3 on a `pytest11` plugin that will not import: checkout fails."""
+        self.monkeypatch.setattr(bench_test.BenchTest, "_sync", lambda *args, **kwargs: None)
+        _venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=False)
+
+        failure, posted = self.run_posting(
+            a_job(self.tmp_path, runs_environment_method=True), lg_env
+        )
+
+        lines = self.log_lines()
+        assert failure is not None, "a plugin that will not import did not fail the checkout"
+        assert posted == [failure], f"the failure was not posted exactly once: {posted}"
+        assert "pytest" in str(failure), f"the failure does not name pytest: {failure}"
+        assert any(" stage checkout failed" in line for line in lines), (
+            "checkout was not logged failed"
+        )
+        assert not any("stage precondition started" in line for line in lines), (
+            "the precondition started after a failed checkout"
+        )
+        assert any("the plugin would not import" in line for line in lines), (
+            "the probe's stderr is not in bench.log"
+        )
+
+    def test_the_probe_passes_when_the_plugin_imports(self, lg_env):
+        """The same environment, its plugin importing, gets past checkout and runs both suites."""
+        self.monkeypatch.setattr(bench_test.BenchTest, "_sync", lambda *args, **kwargs: None)
+        _venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=True)
+        posted = []
+
+        a_job(self.tmp_path, runs_environment_method=True).run(
+            lg_env, [], holding=hold, post=lambda failure, run_dir: posted.append(failure)
+        )
+
+        lines = self.log_lines()
+        assert posted == [None], f"a healthy environment was posted as a failure: {posted}"
+        assert not any(" stage checkout failed" in line for line in lines), "checkout failed"
+        assert any(line.endswith("stage target_suite passed") for line in lines), (
+            "the target suite did not run to a pass"
+        )
+        assert not any(line.startswith("usage:") for line in lines), (
+            "the probe's stdout, pytest's `--help`, reached bench.log"
+        )
+
+    def test_a_missing_mise_is_a_bench_fault_not_a_candidate_failure(self, lg_env):
+        """With no `mise` on PATH the checkout errors as the bench's own fault, posting nothing."""
+        only_git = self.tmp_path / "only-git"
+        only_git.mkdir()
+        (only_git / "git").symlink_to(shutil.which("git"))
+        self.monkeypatch.setenv("PATH", str(only_git))
+        posted = []
+
+        with pytest.raises(OSError):
+            a_job(self.tmp_path, runs_environment_method=True).run(
+                lg_env, [], holding=hold, post=lambda failure, run_dir: posted.append(failure)
+            )
+
+        lines = self.log_lines()
+        assert posted == [], f"a bench fault was posted as a candidate failure: {posted}"
+        assert any(" stage checkout error" in line for line in lines), (
+            "checkout was not logged an error"
+        )
+        assert re.fullmatch(r"bench: \S+ run error", lines[-1]), f"the last line is {lines[-1]!r}"
 
 
 def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_path, capsys):

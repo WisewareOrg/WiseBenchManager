@@ -5,7 +5,21 @@ import contextlib
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+
+def isolate_home(env, home):
+    """Make `home` the HOME every process of the test sees, mise's included.
+
+    Args:
+        env (pytest.MonkeyPatch): Restores both variables at teardown.
+        home (pathlib.Path): The directory to use as HOME.
+    """
+    env.setenv("HOME", str(home))
+    # A nested `mise exec` under another HOME strips the PATH entries the parent mise listed
+    # there, uv among them; without the parent's diff it strips nothing.
+    env.delenv("__MISE_DIFF", raising=False)
 
 
 def clone_root(tmp_path):
@@ -237,7 +251,9 @@ def hold(phase):
     return contextlib.nullcontext()
 
 
-def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
+def a_job(
+    checkout, ref="HEAD", set_name=None, *, sha=None, runs_environment_method=False, **options
+):
     """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
     Both trees exist, so the job makes none; its clone is a path nothing lives at.
@@ -247,6 +263,10 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
         ref (str): The ref the record shows.
         set_name (str | None): The replay set.
         sha (str | None): The commit; None takes `checkout`'s HEAD.
+        runs_environment_method (bool): Whether the job's own `_environment` method runs. By
+            default it is replaced by a stand-in returning the test's own interpreter, as the
+            lock-less repositories the unit tests make cannot be synced. When it runs, whether
+            anything is really synced or probed depends on what answers the subprocess calls.
         **options: `skip_build`, `kind` or `pr`, as the job passes them.
 
     Returns:
@@ -255,7 +275,7 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
     from wisebench.lab import bench_test
 
     sha = sha or head_sha(checkout)
-    return bench_test.BenchTest(
+    job = bench_test.BenchTest(
         checkout,
         ref,
         set_name,
@@ -269,3 +289,6 @@ def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, **options):
         sha=sha,
         **options,
     )
+    if not runs_environment_method:
+        job._environment = lambda *args, **kwargs: sys.executable
+    return job

@@ -1,6 +1,6 @@
 """`bench exec <place> -- <command>`: a command run holding a place, against a real coordinator.
 
-Exec runs as the installed `bench` command, from a developer's working copy of a toy layer whose
+Exec runs as the installed `bench` command, from a developer's working copy of a layer mock whose
 `HEAD` is a commit `origin` does not have. It holds `build` or a board's place for the command's
 whole life, in that place's tree at the caller's commit; a process the holder started passes
 straight through. These tests read labgrid's own reservations and holders, and the state folder's
@@ -15,7 +15,7 @@ import signal
 import subprocess
 
 import pytest
-from bench_host import BIN, GITHUB_REPO, MACHINE, BenchHost, ToyLayer, eventually
+from bench_host import BIN, GITHUB_REPO, MACHINE, BenchHost, LayerMock, eventually
 from helpers import add_settings, git, head_sha, run_unit_settings
 
 BOARD = "zero"
@@ -118,14 +118,14 @@ class Exec:
 
 class TestBenchExec:
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch):
+    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
         self.coordinator, self.tmp = coordinator, tmp_path
         self.root, self.elsewhere = bench_clone.root, bench_clone.elsewhere
         self.bench_env = bench_clone.bench_env
         coordinator.create_place("build")
         coordinator.create_place(BOARD, machine=MACHINE)
-        self.layer = ToyLayer(tmp_path / "layer")
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch)
+        self.layer = LayerMock(tmp_path / "layer", layer_project)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         self.bench.open_board(BOARD)
         self.bench.serve_origin_as_github(self.layer)
         add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\n')
