@@ -219,10 +219,14 @@ class TestAJob:
             f"the image holds the file bench.toml names, and nothing else: {suite.image}"
         )
 
-    def test_a_kept_folder_lacking_the_named_file_is_removed_and_the_commit_is_built_again(self):
+    @pytest.mark.parametrize("held", [[], ["other"]], ids=["empty", "another file"])
+    def test_a_kept_folder_lacking_the_named_file_is_removed_and_the_commit_is_built_again(
+        self, held
+    ):
         folder = self.bench.image(self.sha)
         folder.mkdir(parents=True)
-        (folder / "other").touch()
+        for name in held:
+            (folder / name).touch()
 
         self.start()
         self.bench.jobs_after_waiting()
@@ -231,19 +235,15 @@ class TestAJob:
         (suite,) = self.steps("target_suite")
         assert suite.image == ["candidate.raucb"], f"the folder now holds the build: {suite.image}"
 
-    def test_a_layer_whose_bundle_hook_does_not_make_the_named_file_fails_as_the_candidate(
-        self,
-    ):
+    def test_a_bundle_hook_that_leaves_the_named_file_out_fails_as_the_candidate(self):
         sha = self.layer.set_hook("bundle", f"{sys.executable} tools/step.py bundle", "no image")
 
         self.launch_after_the_queue_fetch(sha)
         self.bench.jobs_after_waiting()
 
         text = self.record_of(sha)
-        assert (
-            "stage bundle failed reason=the image file 'candidate.raucb' is not a file in the tree"
-            in text
-        ), text
+        reason = "the image file 'candidate.raucb' is not a file in the tree"
+        assert f"stage bundle failed reason={reason}" in text, f"the bundle stage fails: {text}"
         assert text.rstrip().endswith("run failed"), f"the candidate's failure: {text}"
         assert not self.bench.image(sha).exists(), "nothing is kept"
         assert not self.bench.disabled("prod").exists(), "it is not a bench fault"

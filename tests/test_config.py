@@ -6,6 +6,17 @@ from helpers import settings_file
 
 from wisebench.lab import config
 
+_WITHOUT_IMAGE = """
+[hooks]
+precondition = "true"
+build = "true"
+bundle = "true"
+
+[tests]
+host_suite = "h"
+target_suite = "t"
+"""
+
 
 def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
     """Config.load reads the hooks and suites from the layer's file."""
@@ -197,24 +208,15 @@ class TestStateFolder:
         assert missing.is_dir(), f"the folder and its parents are made: {missing}"
 
 
-_WITHOUT_IMAGE = """
-[hooks]
-precondition = "true"
-build = "true"
-bundle = "true"
-
-[tests]
-host_suite = "h"
-target_suite = "t"
-"""
-
-
-def test_config_parse_raises_keyerror_without_an_image_table_or_its_files():
+@pytest.mark.parametrize(
+    ("image_table", "missing"),
+    [("", "image"), ("[image]\n", "files")],
+    ids=["no [image]", "no files"],
+)
+def test_config_parse_raises_keyerror_without_an_image_table_or_its_files(image_table, missing):
     """A `bench.toml` with no `[image]`, or no `files` in it, is rejected as a missing table is."""
-    with pytest.raises(KeyError, match="image"):
-        config.Config.parse(_WITHOUT_IMAGE)
-    with pytest.raises(KeyError, match="files"):
-        config.Config.parse(_WITHOUT_IMAGE + "[image]\n")
+    with pytest.raises(KeyError, match=missing):
+        config.Config.parse(_WITHOUT_IMAGE + image_table)
 
 
 @pytest.mark.parametrize("files", ["[]", '[""]', "[1]", '"a.raucb"', '["a", ""]'])
