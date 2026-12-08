@@ -1,11 +1,15 @@
 # 0005 — labgrid is the only queue; a job is a process waiting in its lines
 
 **Status:** accepted
-**Decided:** 2026-12-04 (WisewareOrg/WiseBenchManager #102 bench exec)
-**Rev:** 4
+**Decided:** 2026-12-08 (WisewareOrg/WiseBenchManager#127 the bench caches every build itself)
+**Rev:** 5
 
 ## Revisions
 
+- **rev 5** — 2026-12-08 — decision item 2: the kept image is the files the layer's `bench.toml`
+  names, copied by the bench from the builder's tree, and an image skips the builder only when it
+  holds every one of them; an incomplete folder is removed and rebuilt, and the layer is never
+  handed where it is kept (#127 the bench caches every build itself).
 - **rev 4** — 2026-12-04 — decision item 2's per-place working tree is used by whoever holds the
   place, a job or `bench exec`, and a reservation in the Queue tab carries its owner's name
   (#102 bench exec).
@@ -44,9 +48,14 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
    its internals: wait in a place's line, hold it, release it and cancel the reservation; read tags,
    holders and waiters. A job is named for what it is, and the name is its labgrid user.
 2. **A job holds the builder for its build, bundle and host suite, and its board only for the
-   target suite.** An image that exists, or `--skip-build`, skips the builder. Each place has its
+   target suite.** An image that is kept, or `--skip-build`, skips the builder. Each place has its
    own working tree, used only by whoever holds that place (a job or `bench exec`), and finished
-   images are kept by commit and machine: reuse and an audit trail.
+   images are kept by commit and machine: reuse and an audit trail. **The kept image is the files
+   the layer's `bench.toml` names in `[image]`**, relative to the builder's tree, as a CI archive
+   step names its artefacts. After `bundle` the bench copies them into the image's folder and
+   hands that folder to the target suite; the layer does not learn where images are kept. The
+   image is kept only when every named file is in it, so an empty or partial folder is removed
+   under the builder's hold and the commit built again.
 3. **A job holds a place for at most six hours at a time,** and waiting in a line is not counted.
    Overrunning is the bench's fault, as a timeout was before.
 4. **Cancelling a job is cancelling its reservation.** The waiting process sees it and exits. A
@@ -78,6 +87,12 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
   built for routers.
 - **One checkout per board shared by build and tests.** Rejected: a board's jobs then wait for each
   other's builds. A worktree or build folder per job is rejected for the cost of a cold build each.
+- **The layer writes the image into a folder the bench names.** Rejected: the layer then knows the
+  bench's state layout, and a layer that writes nothing there leaves an empty folder that reads as
+  a kept image, which skipped every later build of the commit.
+- **The bench finds the image itself, by globbing the tree or by the files a hook changed.**
+  Rejected: which file is the image is application knowledge, and a rebuild that finds the work
+  already done changes nothing, so a changed-file rule keeps a folder with no image in it.
 - **Deleting an image after use.** Rejected: it loses reuse and the audit trail.
 - **A labgrid hold as the access switch, or labgrid's `allow`.** Rejected: a hold is lost on every
   coordinator restart and `allow` is runtime only. Permission guards in the agent's tooling are rejected too: the

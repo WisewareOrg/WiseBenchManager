@@ -85,7 +85,8 @@ reserving nothing and printing nothing. An exec from any other process reserves 
 even one started in the held tree.
 
 A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
-job whose image is kept, at `images/<commit>/<machine>/`, does not build it again. A built job's
+job whose image is kept, at `images/<commit>/<machine>/`, holding every file the layer's `[image]`
+names, does not build it again. A built job's
 target suite gets that commit as the `bench_candidate` fixture's value; a layer's own fixture
 installs it on the board, and the first target-suite test asserts the booted board's `/etc/buildinfo`
 names that commit. A `--skip-build` job skips the build, `bundle` and the host suite, and its
@@ -101,8 +102,9 @@ A job is one process that holds the builder, then its board. Both phases write o
 board's `records/`.
 
 1. Unless its image is kept or it is `--skip-build`, it waits for the builder. Holding it, in
-   `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks, which write the
-   image to `BENCH_IMAGE_DIR`, and the `host_suite`: pytest on the pipeline host against the built
+   `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks; after `bundle` it
+   copies the files `[image]` names into the image's folder, and a named file that is missing makes
+   the job fail. It then runs the `host_suite`: pytest on the pipeline host against the built
    artefacts, before anything is installed. It then releases the builder.
 2. It waits for its board. Holding it, in `boards/<name>/checkout/` it runs the `precondition` hook
    again, then the `target_suite`: pytest against the board, with the board's own `env.yaml`, the
@@ -130,7 +132,8 @@ apart: a fixture erroring during setup or teardown is never read as the candidat
 
 ## What a layer provides
 
-The runner reads `bench.toml` from the tree a job runs in, and only its `[hooks]` and `[tests]`; a
+The runner reads `bench.toml` from the tree a job runs in, and only its `[hooks]`, `[tests]` and
+`[image]`; a
 `[github]` or `[run]` table in it is ignored. Board identity is never in it — see "Running it".
 
 ```toml
@@ -144,7 +147,20 @@ bundle       = "just bundle"
 [tests]
 host_suite   = "tests/host_suite"
 target_suite = "tests/target_suite"
+
+[image]
+files        = ["build/tmp-{machine}/deploy/images/{machine}/update-bundle-{machine}.raucb"]
 ```
+
+`[image] files` names what a build makes, as a CI archive step names its artefacts, and nothing
+else about where the bench keeps it. Each path is relative to the builder's tree, with `{machine}`
+replaced by the board's machine. After `bundle` the bench copies each file, following symlinks, into
+`images/<commit>/<machine>/` under its basename, and hands that folder to the target suite as
+`BENCH_IMAGE_DIR`. A path that is absolute or leaves the tree, a name that is not a file in the
+tree, and two names with one basename each fail the job as the candidate's failure, and nothing is
+kept. A `bench.toml` with no `[image]` or no `files` is a bench error, as a missing `[hooks]` is;
+so is `files` empty or holding anything but non-empty strings. A kept folder that lacks one of the
+named basenames is removed, and the commit is built again.
 
 The bench's own settings, `[state]`, `[github]` and `[run]`, are read from `~/.config/wisebench/bench.toml`,
 a file `bench` never writes:
@@ -211,10 +227,10 @@ A one-time, by-hand step, before `[github]` can be filled in:
    `~/.config/wisebench/bench.toml`.
 
 A hook is a command run with the tree it runs in, the `builder/` or the board's `checkout/`
-worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_IMAGE_DIR`
-(`images/<commit>/<machine>/`), `BENCH_MACHINE` (the board's `machine=` tag) and `BENCH_PRIORITY`
-(the job's labgrid priority, -1 or -2) in its environment, output appended to that job's
-`bench.log`; its exit status is pass or fail.
+worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_MACHINE` (the
+board's `machine=` tag) and `BENCH_PRIORITY` (the job's labgrid priority, -1 or -2) in its
+environment, with `BENCH_IMAGE_DIR` (`images/<commit>/<machine>/`) in the board phase's only,
+output appended to that job's `bench.log`; its exit status is pass or fail.
 The builder phase's steps also get `BENCH_HOLDS_BUILD=1`: the job already holds `build`, so a layer's
 build script that reserves it itself takes nothing. The target suite's own builds do not get it, and
 wait in the builder's line at the job's priority like any other build. The suites are ordinary
@@ -325,7 +341,7 @@ caller's; the file is `KEY=value` lines, blank lines and `#` comments.
 
 ### More than one board
 
-labgrid is the queue (ADR 0005 rev 4). `labgrid-coordinator` and `labgrid-exporter` run as systemd
+labgrid is the queue (ADR 0005 rev 5). `labgrid-coordinator` and `labgrid-exporter` run as systemd
 user units with `Restart=always`, from `deploy/labgrid-coordinator.service` and
 `deploy/labgrid-exporter.service`, which run the links "Running it" makes in `~/.local/bin`; put each
 board's address in the exporter's config, `~/.config/wisebench/exporter.yaml`. The bench finds the
