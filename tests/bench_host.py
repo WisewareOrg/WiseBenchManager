@@ -262,8 +262,9 @@ class LayerMock:
     (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
     starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
     `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle
-    hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`. The layer is a locked uv project whose
-    `dev` group pins `wisebench` from the checkout under test.
+    hook writes `candidate.raucb` into its own working directory and knows nothing of where the
+    bench keeps images; a step logs what `BENCH_IMAGE_DIR` held when it ran. The layer is a locked
+    uv project whose `dev` group pins `wisebench` from the checkout under test.
 
     Args:
         directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
@@ -290,10 +291,12 @@ class LayerMock:
             "[hooks]\n"
             f'precondition = "{hook} precondition"\n'
             f'build = "{hook} build"\n'
-            f'bundle = "{hook} bundle && touch \\"$BENCH_IMAGE_DIR/candidate.raucb\\""\n'
+            f'bundle = "{hook} bundle && touch candidate.raucb"\n'
             "[tests]\n"
             'host_suite = "host_suite"\n'
             'target_suite = "target_suite"\n'
+            "[image]\n"
+            'files = ["candidate.raucb"]\n'
         )
         (self.origin / "mise.toml").write_text('[env]\nLAYER_MOCK_MISE = "applied"\n')
         (self.origin / "pyproject.toml").write_text(project.pyproject)
@@ -366,6 +369,8 @@ class Step:
         args (list[str]): A suite's pytest arguments; empty for a hook.
         time (float): When it ran, in seconds since the epoch.
         module (str): For a suite, the file the `wisebench` pytest plugin was imported from.
+        image (list[str] | None): The paths of the files under `BENCH_IMAGE_DIR` when it ran,
+            relative to it; None when the step was not given one.
     """
 
     step: str
@@ -375,6 +380,7 @@ class Step:
     args: list
     time: float
     module: str = ""
+    image: list | None = None
 
 
 _STEP = '''"""Log one step of the layer mock, and do what the control file says."""
@@ -398,10 +404,14 @@ def record(step, args=(), module=""):
     env = {{
         key: value for key, value in os.environ.items() if key.startswith("BENCH_") or key in seen
     }}
+    image = os.environ.get("BENCH_IMAGE_DIR")
+    kept = None if image is None else sorted(
+        str(path.relative_to(image)) for path in Path(image).rglob("*") if not path.is_dir()
+    )
     with LOG.open("a") as log:
         line = {{
             "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
-            "time": time.time(), "module": module,
+            "time": time.time(), "module": module, "image": kept,
         }}
         log.write(json.dumps(line) + "\\n")
     outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
@@ -569,6 +579,12 @@ class BenchHost:
     def image(self, sha, machine=MACHINE):
         """The folder a finished image of `sha` for `machine` is kept in."""
         return self.root / "images" / sha / machine
+
+    def keep_image(self, sha, machine=MACHINE):
+        """Make the kept image of `sha` for `machine`, with the file the layer mock names."""
+        folder = self.image(sha, machine)
+        folder.mkdir(parents=True)
+        (folder / "candidate.raucb").touch()
 
     def records(self, board):
         """Every run's `bench.log` in board `board`'s records."""

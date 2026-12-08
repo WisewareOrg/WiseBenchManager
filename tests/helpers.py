@@ -94,6 +94,7 @@ def write_bench_toml(
     bundle="true",
     host_suite="host_suite",
     target_suite="target_suite",
+    image="bench.toml",
 ):
     (repo / "bench.toml").write_text(f"""
 [hooks]
@@ -104,6 +105,9 @@ bundle = "{bundle}"
 [tests]
 host_suite = "{host_suite}"
 target_suite = "{target_suite}"
+
+[image]
+files = ["{image}"]
 """)
 
 

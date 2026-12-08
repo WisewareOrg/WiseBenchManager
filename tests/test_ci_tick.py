@@ -37,7 +37,7 @@ class TestTheCiTick:
             coordinator.hold(board)
         for sha in (self.first, self.second):
             for machine in (ZERO, THREE):
-                self.bench.image(sha, machine).mkdir(parents=True)
+                self.bench.keep_image(sha, machine)
         key = tmp_path / "app.pem"
         key.write_text("not-a-real-key")
         add_settings(
@@ -238,7 +238,7 @@ class TestTheCiTick:
     def test_the_tick_fetches_origin_into_the_clone_before_it_starts_a_check(self):
         pushed_since = self.layer.commit("pushed after the clone")
         for machine in (ZERO, THREE):
-            self.bench.image(pushed_since, machine).mkdir(parents=True)
+            self.bench.keep_image(pushed_since, machine)
         self.github.entries = [{"pr": 4, "title": "pushed since", "sha": pushed_since}]
 
         ticked = cli.main(["run"])
@@ -281,7 +281,7 @@ class TestATickOnAHostWithNoTrees:
         self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         self.bench.open_board("zero")
         self.bench.serve_origin_as_github(self.layer)
-        self.bench.image(self.sha, ZERO).mkdir(parents=True)
+        self.bench.keep_image(self.sha, ZERO)
         key = tmp_path / "app.pem"
         key.write_text("not-a-real-key")
         add_settings(

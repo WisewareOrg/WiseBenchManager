@@ -19,6 +19,9 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
         [tests]
         host_suite = "tests/host_suite"
         target_suite = "tests/target_suite"
+
+        [image]
+        files = ["build/{machine}/bundle.raucb", "build/manifest"]
         """
     )
 
@@ -27,6 +30,7 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
     assert loaded.hooks == {"precondition": "true", "build": "just build", "bundle": "just bundle"}
     assert loaded.host_suite == "tests/host_suite"
     assert loaded.target_suite == "tests/target_suite"
+    assert loaded.image_files == ("build/{machine}/bundle.raucb", "build/manifest")
 
 
 def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
@@ -191,3 +195,30 @@ class TestStateFolder:
 
         assert found == missing, f"state_folder() is {found}, not {missing}"
         assert missing.is_dir(), f"the folder and its parents are made: {missing}"
+
+
+_WITHOUT_IMAGE = """
+[hooks]
+precondition = "true"
+build = "true"
+bundle = "true"
+
+[tests]
+host_suite = "h"
+target_suite = "t"
+"""
+
+
+def test_config_parse_raises_keyerror_without_an_image_table_or_its_files():
+    """A `bench.toml` with no `[image]`, or no `files` in it, is rejected as a missing table is."""
+    with pytest.raises(KeyError, match="image"):
+        config.Config.parse(_WITHOUT_IMAGE)
+    with pytest.raises(KeyError, match="files"):
+        config.Config.parse(_WITHOUT_IMAGE + "[image]\n")
+
+
+@pytest.mark.parametrize("files", ["[]", '[""]', "[1]", '"a.raucb"', '["a", ""]'])
+def test_config_parse_raises_valueerror_naming_the_files_when_they_are_invalid(files):
+    """An empty `files`, or an entry that is not a non-empty string, names `[image] files`."""
+    with pytest.raises(ValueError, match=r"\[image\] files"):
+        config.Config.parse(_WITHOUT_IMAGE + f"[image]\nfiles = {files}\n")

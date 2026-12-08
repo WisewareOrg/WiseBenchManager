@@ -166,6 +166,55 @@ def _group_alive(process):
     return True
 
 
+def _named_files(files, machine):
+    """Each of the layer's `[image] files` with `{machine}` replaced by the board's machine."""
+    return [name.replace("{machine}", machine) for name in files]
+
+
+def holds_every_file(folder, files, machine):
+    """Whether `folder` holds a file of the basename of each of the layer's named image files.
+
+    Args:
+        folder (pathlib.Path): The kept folder; it may not exist.
+        files (Sequence[str]): The layer's `[image] files`, as written.
+        machine (str): The board's machine, for `{machine}`.
+
+    Returns:
+        bool: True when every named basename is a file in `folder`.
+    """
+    return all((folder / Path(name).name).is_file() for name in _named_files(files, machine))
+
+
+def keep_files(tree, files, machine, folder):
+    """Copy each of the layer's named image files from `tree` into `folder`, keeping its basename.
+
+    The copies are made with `shutil.copy2`, following symlinks.
+
+    Args:
+        tree (pathlib.Path): The builder's tree; each name is relative to it.
+        files (Sequence[str]): The layer's `[image] files`, as written.
+        machine (str): The board's machine, for `{machine}`.
+        folder (pathlib.Path): Where the copies go.
+
+    Raises:
+        CandidateFailure: A name is absolute or leaves the tree, names no file, names a
+            directory, or shares its basename with another; nothing is copied then.
+    """
+    sources = {}
+    for name in _named_files(files, machine):
+        relative = os.path.normpath(name)
+        if os.path.isabs(name) or relative == ".." or relative.startswith(".." + os.sep):
+            raise CandidateFailure(f"the image file {name!r} is outside the tree")
+        source = tree / relative
+        if not source.is_file():
+            raise CandidateFailure(f"the image file {name!r} is not a file in the tree")
+        if source.name in sources:
+            raise CandidateFailure(f"two image files share the name {source.name!r}")
+        sources[source.name] = source
+    for basename, source in sources.items():
+        shutil.copy2(source, folder / basename)
+
+
 def _source_dir(source):
     """The directory `source` names: `~` expanded, made absolute against the working directory.
 
@@ -345,8 +394,8 @@ class BenchTest:
             clone (pathlib.Path): The project's clone; a tree that does not exist is made as its
                 worktree when its phase begins.
             image_dir (pathlib.Path): Where the finished image is kept, `BENCH_IMAGE_DIR` for the
-                target suite. When it exists the build is not run again; the target suite still
-                gets the commit.
+                target suite. When it holds every file the layer names the build is not run
+                again; the target suite still gets the commit.
             machine (str): The board's `machine=` tag, `BENCH_MACHINE`.
             priority (float): The job's labgrid priority, `BENCH_PRIORITY`.
             name (str): The job's labgrid name, on the run-started line as `name=<name>`.
@@ -375,16 +424,16 @@ class BenchTest:
     def run(self, lg_env, pytest_args, holding, post=None, begin=None):
         """Check out the ref, run the hooks, then run both suites, logging every stage.
 
-        Every hook and suite inherits `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_IMAGE_DIR`,
-        `BENCH_MACHINE` and `BENCH_PRIORITY`, and `BENCH_SKIP_BUILD` when skipping the build; the
-        builder phase's steps also get `BENCH_HOLDS_BUILD`, and each suite gets `BENCH_RECORD_DIR`
-        and `PYTHONUNBUFFERED` (see `_run_suite`). Unless skipping the build, or the image is kept,
-        including by a job that finished it while this one waited for the builder, the builder
-        phase runs in `builder`: `precondition`, `build`, `bundle` and the host suite. The board
-        phase then runs in `checkout`: `precondition` and the target suite, which gets the commit as
-        `--bench-candidate` unless the build was skipped. Every hook's and suite's output, and a
-        `bench:` marker line per stage, land in `<result_dir>/<stamp>/bench.log`; nothing prints
-        to the terminal.
+        Every hook and suite inherits `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_MACHINE` and
+        `BENCH_PRIORITY`, the board phase's also `BENCH_IMAGE_DIR`, and `BENCH_SKIP_BUILD` when
+        skipping the build; the builder phase's steps also get `BENCH_HOLDS_BUILD`, and each suite
+        gets `BENCH_RECORD_DIR` and `PYTHONUNBUFFERED` (see `_run_suite`). Unless skipping the
+        build, or the image is kept, including by a job that finished it while this one waited for
+        the builder, the builder phase runs in `builder`: `precondition`, `build`, `bundle` and the
+        host suite. The board phase then runs in `checkout`: `precondition` and the target suite,
+        which gets the commit as `--bench-candidate` unless the build was skipped. Every hook's
+        and suite's output, and a `bench:` marker line per stage, land in
+        `<result_dir>/<stamp>/bench.log`; nothing prints to the terminal.
 
         Args:
             lg_env (str): Path to the labgrid env file (`--lg-env`).
@@ -419,7 +468,7 @@ class BenchTest:
                 self._mark(log, f"run started kind={self.kind} ref={self.ref}{pr}{name}")
                 if begin is not None:
                     begin(log)
-                builds = not self.skip_build and not self.image_dir.exists()
+                builds = not self.skip_build and not self._kept()
                 if builds:
                     try:
                         with holding("builder"):
@@ -449,26 +498,45 @@ class BenchTest:
     def _build(self, log, run_dir):
         """Build in the builder's tree, holding the builder, unless the image is there by now.
 
-        The image is made in `<image folder>.partial` and renamed only when the host suite has
-        passed, so no folder that reads as a kept image is ever left half made.
+        The image is the files the layer's `bench.toml` names, copied from the builder's tree after
+        the `bundle` hook into `<image folder>.partial` and renamed only when the host suite has
+        passed, so no folder that reads as a kept image is ever left half made. A kept folder that
+        lacks a named file is removed first.
 
         Returns:
             bool: Whether it built; False when another job finished the image while this one waited.
         """
-        if self.image_dir.exists():
+        if self._kept():
             return False
+        shutil.rmtree(self.image_dir, ignore_errors=True)
         partial = self.image_dir.with_name(f"{self.image_dir.name}.partial")
         shutil.rmtree(partial, ignore_errors=True)
         partial.mkdir(parents=True)
-        _, config, env, python = self._prepare(log, self.builder, partial, holds_build=True)
+        _, config, env, python = self._prepare(log, self.builder, None, holds_build=True)
         with self._stage(log, "build"):
             self._run_hook(config.hooks["build"], env, self.builder, "build", log)
         with self._stage(log, "bundle"):
             self._run_hook(config.hooks["bundle"], env, self.builder, "bundle", log)
+            keep_files(self.builder, config.image_files, self.machine, partial)
         with self._stage(log, "host_suite"):
             self._run_suite("host_suite", run_dir, config.host_suite, env, [], log, python)
         partial.rename(self.image_dir)
         return True
+
+    def _kept(self):
+        """Whether the kept folder holds every file the commit's `bench.toml` names.
+
+        A folder that is missing or empty is not kept, and the commit's `bench.toml` is not read.
+
+        Raises:
+            subprocess.CalledProcessError: The clone has no `bench.toml` at the commit.
+            KeyError: The `bench.toml` lacks a required table or key.
+            ValueError: Its `[image] files` is invalid.
+        """
+        if not self.image_dir.is_dir() or not any(self.image_dir.iterdir()):
+            return False
+        config = Config.parse(_git(["show", f"{self.sha}:bench.toml"], self.clone))
+        return holds_every_file(self.image_dir, config.image_files, self.machine)
 
     def _test_on_board(self, log, run_dir, lg_env, pytest_args, built):
         """Run `precondition` and the target suite in the board's checkout, holding the board.
@@ -502,7 +570,8 @@ class BenchTest:
         Args:
             log (BinaryIO): The run's bench.log.
             tree (pathlib.Path): The builder or the board's checkout.
-            image_dir (pathlib.Path): `BENCH_IMAGE_DIR` for the steps run in `tree`.
+            image_dir (pathlib.Path | None): `BENCH_IMAGE_DIR` for the steps run in `tree`; None
+                leaves it out of their environment.
             holds_build (bool): The steps run holding the builder: `BENCH_HOLDS_BUILD=1`.
 
         Returns:
@@ -515,10 +584,11 @@ class BenchTest:
             BENCH_SHA: self.sha,
             BENCH_TREE: str(tree),
             BENCH_SET: self.set_name,
-            BENCH_IMAGE_DIR: str(image_dir),
             BENCH_MACHINE: self.machine,
             BENCH_PRIORITY: str(self.priority),
         }
+        if image_dir is not None:
+            env[BENCH_IMAGE_DIR] = str(image_dir)
         if self.skip_build:
             env[BENCH_SKIP_BUILD] = "true"
         if holds_build:

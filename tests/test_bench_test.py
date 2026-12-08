@@ -1177,3 +1177,71 @@ def _real_run_spy(monkeypatch):
 
     monkeypatch.setattr(subprocess, "Popen", spy)
     return seen
+
+
+def test_keep_files_copies_each_named_file_by_its_basename_following_symlinks(tmp_path):
+    """`{machine}` is replaced, a symlink is followed, and each file lands by its basename."""
+    tree, kept = tmp_path / "tree", tmp_path / "kept"
+    (tree / "out" / "board").mkdir(parents=True)
+    (tree / "out" / "board" / "real.bin").write_text("bundle\n")
+    (tree / "out" / "board" / "link.bin").symlink_to("real.bin")
+    (tree / "manifest").write_text("manifest\n")
+    kept.mkdir()
+
+    bench_test.keep_files(tree, ["out/{machine}/link.bin", "manifest"], "board", kept)
+
+    assert sorted(p.name for p in kept.iterdir()) == ["link.bin", "manifest"]
+    assert not (kept / "link.bin").is_symlink(), "the copy is the file, not the link"
+    assert (kept / "link.bin").read_text() == "bundle\n"
+
+
+@pytest.mark.parametrize(
+    ("names", "reason"),
+    [
+        (["absent"], "is not a file"),
+        (["a-directory"], "is not a file"),
+        (["/etc/hostname"], "outside the tree"),
+        (["../outside"], "outside the tree"),
+        (["a-directory/../../outside"], "outside the tree"),
+        (["one/same", "two/same"], "share the name"),
+    ],
+)
+def test_keep_files_fails_as_the_candidates_and_copies_nothing(tmp_path, names, reason):
+    """A missing file, a directory, a path out of the tree or two names of one basename."""
+    tree, kept = tmp_path / "tree", tmp_path / "kept"
+    for folder in ("a-directory", "one", "two"):
+        (tree / folder).mkdir(parents=True)
+    (tree / "one" / "same").touch()
+    (tree / "two" / "same").touch()
+    (tmp_path / "outside").touch()
+    kept.mkdir()
+
+    with pytest.raises(bench_test.CandidateFailure, match=reason):
+        bench_test.keep_files(tree, ["one/same", *names], "board", kept)
+
+    assert list(kept.iterdir()) == [], "nothing is copied"
+
+
+def test_a_name_with_a_symlinked_directory_in_it_may_leave_the_tree_through_the_link(tmp_path):
+    """A path is outside the tree by its text, not by where a symlink in it leads."""
+    tree, kept, elsewhere = tmp_path / "tree", tmp_path / "kept", tmp_path / "link-target"
+    tree.mkdir()
+    elsewhere.mkdir()
+    (elsewhere / "bundle").write_text("b\n")
+    (tree / "build").symlink_to(elsewhere)
+    kept.mkdir()
+
+    bench_test.keep_files(tree, ["build/bundle"], "board", kept)
+
+    assert (kept / "bundle").read_text() == "b\n"
+
+
+def test_holds_every_file_looks_for_each_named_basename_in_the_folder(tmp_path):
+    """Complete only when every name's basename is a file there; a missing folder holds none."""
+    folder = tmp_path / "kept"
+    folder.mkdir()
+    (folder / "a").touch()
+
+    assert not bench_test.holds_every_file(tmp_path / "absent", ["a"], "board")
+    assert bench_test.holds_every_file(folder, ["x/{machine}/a"], "board")
+    assert not bench_test.holds_every_file(folder, ["x/a", "x/b"], "board")
