@@ -1299,3 +1299,36 @@ def test_a_kept_folder_of_a_commit_whose_bench_toml_lacks_image_ends_as_an_unpos
     assert posted == [], "nothing is posted"
     assert log.rstrip().endswith("run error"), f"the run ends as a bench error: {log[-200:]}"
     assert "stage build" not in log, "no build ran"
+
+
+def test_a_name_ending_in_dot_dot_is_kept_and_looked_for_under_one_basename(tmp_path):
+    """`keep_files` and `holds_every_file` read the basename from the normalised name, so a kept
+    folder is complete after the copy."""
+    tree, kept = tmp_path / "tree", tmp_path / "kept"
+    (tree / "a" / "b").mkdir(parents=True)
+    kept.mkdir()
+
+    with pytest.raises(bench_test.CandidateFailure, match="not a file"):
+        bench_test.keep_files(tree, ["a/b/.."], "board", kept)
+    (kept / "a").touch()
+
+    assert bench_test.holds_every_file(kept, ["a/b/.."], "board"), (
+        "the name `a/b/..` is the basename `a`, as `keep_files` reads it"
+    )
+
+
+def test_a_kept_folder_that_cannot_be_removed_raises_where_it_happens(monkeypatch, tmp_path):
+    """An image path that is a file cannot be removed as a folder; the job errors at the removal,
+    not later at the rename after a build."""
+    monkeypatch.chdir(tmp_path)
+    repo_with_one_commit(tmp_path)
+    write_bench_toml(tmp_path)
+    bench = a_job(tmp_path)
+    bench.image_dir.parent.mkdir(parents=True)
+    bench.image_dir.write_text("not a folder\n")
+
+    with pytest.raises(NotADirectoryError):
+        bench.run("env.yaml", [], holding=hold)
+
+    log = next((tmp_path / "records").rglob("bench.log")).read_text()
+    assert "stage build" not in log, "nothing was built after the failed removal"

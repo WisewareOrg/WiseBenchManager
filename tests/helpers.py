@@ -96,6 +96,7 @@ def write_bench_toml(
     target_suite="target_suite",
     image="bench.toml",
 ):
+    """Write `repo`'s bench.toml; `image` names `bench.toml` itself, a file every tree holds."""
     (repo / "bench.toml").write_text(f"""
 [hooks]
 precondition = "{precondition}"

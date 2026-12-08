@@ -167,8 +167,13 @@ def _group_alive(process):
 
 
 def _named_files(files, machine):
-    """Each of the layer's `[image] files` with `{machine}` replaced by the board's machine."""
-    return [name.replace("{machine}", machine) for name in files]
+    """Each of the layer's `[image] files` with `{machine}` replaced by the board's machine.
+
+    Absolute names are returned as they are, relative ones normalised, so that the basename a name
+    is kept under is read from one place.
+    """
+    named = (name.replace("{machine}", machine) for name in files)
+    return [name if os.path.isabs(name) else os.path.normpath(name) for name in named]
 
 
 def holds_every_file(folder, files, machine):
@@ -202,10 +207,9 @@ def keep_files(tree, files, machine, folder):
     """
     sources = {}
     for name in _named_files(files, machine):
-        relative = os.path.normpath(name)
-        if os.path.isabs(name) or relative == ".." or relative.startswith(".." + os.sep):
+        if os.path.isabs(name) or name == ".." or name.startswith(".." + os.sep):
             raise CandidateFailure(f"the image file {name!r} is outside the tree")
-        source = tree / relative
+        source = tree / name
         if not source.is_file():
             raise CandidateFailure(f"the image file {name!r} is not a file in the tree")
         if source.name in sources:
@@ -508,11 +512,12 @@ class BenchTest:
         """
         if self._kept():
             return False
-        shutil.rmtree(self.image_dir, ignore_errors=True)
         partial = self.image_dir.with_name(f"{self.image_dir.name}.partial")
-        shutil.rmtree(partial, ignore_errors=True)
+        for stale in (self.image_dir, partial):
+            if stale.exists():
+                shutil.rmtree(stale)
         partial.mkdir(parents=True)
-        _, config, env, python = self._prepare(log, self.builder, None, holds_build=True)
+        _, config, env, python = self._prepare(log, self.builder, image_dir=None, holds_build=True)
         with self._stage(log, "build"):
             self._run_hook(config.hooks["build"], env, self.builder, "build", log)
         with self._stage(log, "bundle"):
