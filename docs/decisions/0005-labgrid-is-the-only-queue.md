@@ -46,7 +46,7 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 2. **A job holds the builder for its build, bundle and host suite, and its board only for the
    target suite.** An image that exists, or `--skip-build`, skips the builder. Each place has its
    own working tree, used only by whoever holds that place (a job or `bench exec`), and finished
-   images are kept by commit and machine: reuse and an audit trail (ADR 0008 rev 1).
+   images are kept by commit and machine: reuse and an audit trail.
 3. **A job holds a place for at most six hours at a time,** and waiting in a line is not counted.
    Overrunning is the bench's fault, as a timeout was before.
 4. **Cancelling a job is cancelling its reservation.** The waiting process sees it and exits. A

@@ -46,7 +46,6 @@ on whose it was.
 | [0005](0005-labgrid-is-the-only-queue.md) | 4 | 2026-12-04 | labgrid is the only queue; a job is a process waiting in its lines |
 | [0006](0006-build-the-watch-view-on-textuals-own-widgets.md) | 1 | 2026-11-25 | Build the watch view on Textual's own widgets, keys and reactive model; the code here holds the bench's rules, words, layout and colours |
 | [0007](0007-run-the-suites-in-the-layers-own-locked-environment.md) | 1 | 2026-12-03 | Run the suites in the layer's own locked environment, under the WiseBenchManager the layer pins |
-| [0008](0008-a-layers-bench-toml-names-its-artifact.md) | 1 | 2026-12-08 | A layer's bench.toml names its artifact; the bench keeps it |
 
 ## Revisions
 

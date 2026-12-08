@@ -151,15 +151,16 @@ target_suite = "tests/target_suite"
 files        = ["build/tmp-{machine}/deploy/images/{machine}/update-bundle-{machine}.raucb"]
 ```
 
-`[image] files` names what a build makes, and nothing else about where the bench keeps it (ADR
-0008 rev 1). Each path is relative to the builder's tree, with `{machine}` replaced by the board's machine. After `bundle` the bench copies each file, following symlinks, into
-`images/<commit>/<machine>/` under its basename, and hands that folder to the target suite as
-`BENCH_IMAGE_DIR`. A path that is absolute or leaves the tree, a name that is not a file in the
-tree, and two names with one basename each fail the job as the candidate's failure, and nothing is
-kept. A `bench.toml` with no `[image]` or no `files` is a bench error, as a missing `[hooks]` is;
-so is `files` empty or holding anything but non-empty strings. This applies to every job,
-`--skip-build` included: a commit without `[image]` ends the job as a bench error, writes `DISABLED`
-and stops the timer. An empty kept folder is removed, and the commit is built again.
+`[image] files` names what a build makes, and nothing else about where the bench keeps it. Each
+path is relative to the builder's tree, with `{machine}` replaced by the board's machine. After
+`bundle` the bench copies each file, following symlinks, into `images/<commit>/<machine>/` under its
+basename, and hands that folder to the target suite as `BENCH_IMAGE_DIR`. A path that is absolute or
+leaves the tree, a name that is not a file in the tree, and two names with one basename each fail
+the job as the candidate's failure, and nothing is kept. A `bench.toml` with no `[image]` or no
+`files` is a bench error, as a missing `[hooks]` is; so is `files` empty or holding anything but
+non-empty strings. This applies to every job, `--skip-build` included: a commit without `[image]`
+ends the job as a bench error, writes `DISABLED` and stops the timer. An empty kept folder is
+removed, and the commit is built again.
 
 The bench's own settings, `[state]`, `[github]` and `[run]`, are read from `~/.config/wisebench/bench.toml`,
 a file `bench` never writes:
