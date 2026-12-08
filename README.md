@@ -152,8 +152,7 @@ target_suite = "tests/target_suite"
 files        = ["build/tmp-{machine}/deploy/images/{machine}/update-bundle-{machine}.raucb"]
 ```
 
-`[image] files` names what a build makes, as a CI archive step names its artefacts, and nothing
-else about where the bench keeps it. Each path is relative to the builder's tree, with `{machine}`
+`[image] files` names what a build makes, and nothing else about where the bench keeps it. Each path is relative to the builder's tree, with `{machine}`
 replaced by the board's machine. After `bundle` the bench copies each file, following symlinks, into
 `images/<commit>/<machine>/` under its basename, and hands that folder to the target suite as
 `BENCH_IMAGE_DIR`. A path that is absolute or leaves the tree, a name that is not a file in the

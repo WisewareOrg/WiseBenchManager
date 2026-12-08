@@ -8,8 +8,7 @@
 
 - **rev 5** — 2026-12-08 — decision item 2: the kept image is the files the layer's `bench.toml`
   names, copied by the bench from the builder's tree, and an image skips the builder only when it
-  holds every one of them; an incomplete folder is removed and rebuilt, and the layer is never
-  handed where it is kept (#127 the bench caches every build itself).
+  holds every one of them; the layer is never handed where it is kept (#127 the bench caches every build itself).
 - **rev 4** — 2026-12-04 — decision item 2's per-place working tree is used by whoever holds the
   place, a job or `bench exec`, and a reservation in the Queue tab carries its owner's name
   (#102 bench exec).
@@ -53,9 +52,8 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
    images are kept by commit and machine: reuse and an audit trail. **The kept image is the files
    the layer's `bench.toml` names in `[image]`**, relative to the builder's tree, as a CI archive
    step names its artefacts. After `bundle` the bench copies them into the image's folder and
-   hands that folder to the target suite; the layer does not learn where images are kept. The
-   image is kept only when every named file is in it, so an empty or partial folder is removed
-   under the builder's hold and the commit built again.
+   hands that folder to the target suite; the layer does not learn where images are kept. An
+   image skips the builder only when every named file is in it.
 3. **A job holds a place for at most six hours at a time,** and waiting in a line is not counted.
    Overrunning is the bench's fault, as a timeout was before.
 4. **Cancelling a job is cancelling its reservation.** The waiting process sees it and exits. A
