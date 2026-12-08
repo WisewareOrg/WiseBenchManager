@@ -24,7 +24,7 @@
 The merge queue's head is gated by a run on each type of physical board, from the build host
 beside them. Something has to notice that the queue has an entry, start a job for each board type
 and get the verdict back to GitHub. A run queued by hand for an investigation goes through labgrid
-like any other job (ADR 0005 rev 5).
+like any other job (ADR 0005 rev 4).
 
 GitHub has a mechanism built for exactly this, and it is the obvious answer: a self-hosted Actions
 runner listening for `merge_group`. It would select the entry, serialise jobs and report status
@@ -33,7 +33,7 @@ host. What the choice is held to:
 
 - Organisation policy forbids a long-lived registered CI runner on the build host.
 - A maintained tool before code of our own, for the trigger.
-- A hand job and a CI job never share a board; labgrid keeps that (ADR 0005 rev 5).
+- A hand job and a CI job never share a board; labgrid keeps that (ADR 0005 rev 4).
 
 ## Decision
 

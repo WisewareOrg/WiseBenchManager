@@ -151,8 +151,8 @@ target_suite = "tests/target_suite"
 files        = ["build/tmp-{machine}/deploy/images/{machine}/update-bundle-{machine}.raucb"]
 ```
 
-`[image] files` names what a build makes, and nothing else about where the bench keeps it. Each
-path is relative to the builder's tree, with `{machine}` replaced by the board's machine. After `bundle` the bench copies each file, following symlinks, into
+`[image] files` names what a build makes, and nothing else about where the bench keeps it (ADR
+0008 rev 1). Each path is relative to the builder's tree, with `{machine}` replaced by the board's machine. After `bundle` the bench copies each file, following symlinks, into
 `images/<commit>/<machine>/` under its basename, and hands that folder to the target suite as
 `BENCH_IMAGE_DIR`. A path that is absolute or leaves the tree, a name that is not a file in the
 tree, and two names with one basename each fail the job as the candidate's failure, and nothing is
@@ -340,7 +340,7 @@ caller's; the file is `KEY=value` lines, blank lines and `#` comments.
 
 ### More than one board
 
-labgrid is the queue (ADR 0005 rev 5). `labgrid-coordinator` and `labgrid-exporter` run as systemd
+labgrid is the queue (ADR 0005 rev 4). `labgrid-coordinator` and `labgrid-exporter` run as systemd
 user units with `Restart=always`, from `deploy/labgrid-coordinator.service` and
 `deploy/labgrid-exporter.service`, which run the links "Running it" makes in `~/.local/bin`; put each
 board's address in the exporter's config, `~/.config/wisebench/exporter.yaml`. The bench finds the
