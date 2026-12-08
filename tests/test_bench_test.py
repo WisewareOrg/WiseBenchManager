@@ -1226,7 +1226,8 @@ def test_keep_files_fails_as_the_candidates_and_copies_nothing(tmp_path, names, 
 
 
 def test_a_symlinked_directory_in_a_name_may_lead_out_of_the_tree(tmp_path):
-    """A path is outside the tree by its text, not by where a symlink in it leads."""
+    """A build directory may be a symlink to another disk, so containment is lexical: a path is
+    outside the tree by its text, not by where a symlink in it leads."""
     tree, kept, elsewhere = tmp_path / "tree", tmp_path / "kept", tmp_path / "link-target"
     tree.mkdir()
     elsewhere.mkdir()
