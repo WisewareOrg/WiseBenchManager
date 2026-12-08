@@ -159,12 +159,20 @@ class TestAJob:
         assert self.reservation_for_now("build") is None, "the job no longer waits for the builder"
 
     @pytest.mark.parametrize(
-        ("needs_no_build", "options"),
-        [("its image is kept", ()), ("--skip-build", ("--skip-build",))],
+        ("needs_no_build", "kept", "options"),
+        [
+            ("its image is kept", "candidate.raucb", ()),
+            ("its image folder holds any file", "other", ()),
+            ("--skip-build", None, ("--skip-build",)),
+        ],
     )
-    def test_a_job_that_needs_no_build_never_waits_for_the_builder(self, needs_no_build, options):
-        if not options:
-            self.keep_image()
+    def test_a_job_that_needs_no_build_never_waits_for_the_builder(
+        self, needs_no_build, kept, options
+    ):
+        if kept:
+            folder = self.bench.image(self.sha)
+            folder.mkdir(parents=True)
+            (folder / kept).touch()
         self.coordinator.hold("build")
 
         self.start(*options)

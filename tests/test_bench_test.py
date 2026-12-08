@@ -1185,12 +1185,14 @@ def test_keep_files_copies_each_named_file_by_its_basename_following_symlinks(tm
     (tree / "out" / "board").mkdir(parents=True)
     (tree / "out" / "board" / "real.bin").write_text("bundle\n")
     (tree / "out" / "board" / "link.bin").symlink_to("real.bin")
-    (tree / "manifest").write_text("manifest\n")
+    (tree / "out" / "board" / "bundle-board.raucb").write_text("manifest\n")
     kept.mkdir()
 
-    bench_test.keep_files(tree, ["out/{machine}/link.bin", "manifest"], "board", kept)
+    bench_test.keep_files(
+        tree, ["out/{machine}/link.bin", "out/board/bundle-{machine}.raucb"], "board", kept
+    )
 
-    assert sorted(p.name for p in kept.iterdir()) == ["link.bin", "manifest"], (
+    assert sorted(p.name for p in kept.iterdir()) == ["bundle-board.raucb", "link.bin"], (
         "each named file lands by its basename, and nothing else"
     )
     assert not (kept / "link.bin").is_symlink(), "the copy is the file, not the link"
