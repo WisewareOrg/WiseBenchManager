@@ -132,8 +132,8 @@ apart: a fixture erroring during setup or teardown is never read as the candidat
 ## What a layer provides
 
 The runner reads `bench.toml` from the tree a job runs in, and only its `[hooks]`, `[tests]` and
-`[image]`; a
-`[github]` or `[run]` table in it is ignored. Board identity is never in it — see "Running it".
+`[image]`; a `[github]` or `[run]` table in it is ignored. Board identity is never in it — see
+"Running it".
 
 ```toml
 schema = 1
