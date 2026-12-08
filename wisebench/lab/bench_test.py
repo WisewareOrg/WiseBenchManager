@@ -167,27 +167,11 @@ def _group_alive(process):
 
 
 def _named_files(files, machine):
-    """Each of the layer's `[image] files` with `{machine}` replaced by the board's machine.
+    """Each of the layer's `[image] files`, `{machine}` replaced by the board's machine, normalised.
 
-    Absolute names are returned as they are, relative ones normalised, so that the basename a name
-    is kept under is read from one place.
+    The basename a name is kept under is read from the normalised name.
     """
-    named = (name.replace("{machine}", machine) for name in files)
-    return [name if os.path.isabs(name) else os.path.normpath(name) for name in named]
-
-
-def holds_every_file(folder, files, machine):
-    """Whether `folder` holds a file of the basename of each of the layer's named image files.
-
-    Args:
-        folder (pathlib.Path): The kept folder; it may not exist.
-        files (Sequence[str]): The layer's `[image] files`, as written.
-        machine (str): The board's machine, for `{machine}`.
-
-    Returns:
-        bool: True when every named basename is a file in `folder`.
-    """
-    return all((folder / Path(name).name).is_file() for name in _named_files(files, machine))
+    return [os.path.normpath(name.replace("{machine}", machine)) for name in files]
 
 
 def keep_files(tree, files, machine, folder):
@@ -398,7 +382,7 @@ class BenchTest:
             clone (pathlib.Path): The project's clone; a tree that does not exist is made as its
                 worktree when its phase begins.
             image_dir (pathlib.Path): Where the finished image is kept, `BENCH_IMAGE_DIR` for the
-                target suite. When it holds every file the layer names the build is not run
+                target suite. When it holds a file the build is not run
                 again; the target suite still gets the commit.
             machine (str): The board's `machine=` tag, `BENCH_MACHINE`.
             priority (float): The job's labgrid priority, `BENCH_PRIORITY`.
@@ -504,8 +488,8 @@ class BenchTest:
 
         The image is the files the layer's `bench.toml` names, copied from the builder's tree after
         the `bundle` hook into `<image folder>.partial` and renamed only when the host suite has
-        passed, so no folder that reads as a kept image is ever left half made. A kept folder that
-        lacks a named file is removed first.
+        passed, so no folder that reads as a kept image is ever left half made. An empty kept folder
+        is removed first.
 
         Returns:
             bool: Whether it built; False when another job finished the image while this one waited.
@@ -529,19 +513,8 @@ class BenchTest:
         return True
 
     def _kept(self):
-        """Whether the kept folder holds every file the commit's `bench.toml` names.
-
-        A folder that is missing or empty is not kept, and the commit's `bench.toml` is not read.
-
-        Raises:
-            subprocess.CalledProcessError: The clone has no `bench.toml` at the commit.
-            KeyError: The `bench.toml` lacks a required table or key.
-            ValueError: Its `[image] files` is invalid.
-        """
-        if not self.image_dir.is_dir() or not any(self.image_dir.iterdir()):
-            return False
-        config = Config.parse(_git(["show", f"{self.sha}:bench.toml"], self.clone))
-        return holds_every_file(self.image_dir, config.image_files, self.machine)
+        """Whether the kept folder holds anything; a missing or empty folder is not a kept image."""
+        return self.image_dir.is_dir() and any(self.image_dir.iterdir())
 
     def _test_on_board(self, log, run_dir, lg_env, pytest_args, built):
         """Run `precondition` and the target suite in the board's checkout, holding the board.

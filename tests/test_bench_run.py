@@ -219,19 +219,13 @@ class TestAJob:
             f"the image holds the file bench.toml names, and nothing else: {suite.image}"
         )
 
-    @pytest.mark.parametrize("held", [[], ["other"]], ids=["empty", "another file"])
-    def test_a_kept_folder_lacking_the_named_file_is_removed_and_the_commit_is_built_again(
-        self, held
-    ):
-        folder = self.bench.image(self.sha)
-        folder.mkdir(parents=True)
-        for name in held:
-            (folder / name).touch()
+    def test_an_empty_kept_folder_is_removed_and_the_commit_is_built_again(self):
+        self.bench.image(self.sha).mkdir(parents=True)
 
         self.start()
         self.bench.jobs_after_waiting()
 
-        assert len(self.steps("build")) == 1, "the builder ran for the folder lacking the file"
+        assert len(self.steps("build")) == 1, "the builder ran for the empty folder"
         (suite,) = self.steps("target_suite")
         assert suite.image == ["candidate.raucb"], f"the folder now holds the build: {suite.image}"
 

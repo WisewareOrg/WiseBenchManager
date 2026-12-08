@@ -1240,81 +1240,27 @@ def test_a_symlinked_directory_in_a_name_may_lead_out_of_the_tree(tmp_path):
     assert (kept / "bundle").read_text() == "b\n", "the file behind the link is copied"
 
 
-@pytest.mark.parametrize(
-    ("present", "names", "complete"),
-    [
-        ([], ["x/a"], False),
-        (["a"], ["x/a"], True),
-        (["a"], ["x/a", "x/b"], False),
-        (["bundle-board.raucb"], ["out/bundle-{machine}.raucb"], True),
-        (["bundle-other.raucb"], ["out/bundle-{machine}.raucb"], False),
-    ],
-    ids=["empty", "one named file", "one of two", "this machine's file", "another machine's file"],
-)
-def test_holds_every_file_looks_for_each_named_basename_in_the_folder(
-    tmp_path, present, names, complete
-):
-    """Complete only when every name's basename, `{machine}` replaced, is a file in the folder."""
-    folder = tmp_path / "kept"
-    folder.mkdir()
-    for name in present:
-        (folder / name).touch()
-
-    found = bench_test.holds_every_file(folder, names, "board")
-
-    assert found is complete, f"{names} in a folder holding {present}: {found}"
-
-
-def test_holds_every_file_is_false_for_a_folder_that_does_not_exist(tmp_path):
-    """A missing folder holds none of the files."""
-    assert not bench_test.holds_every_file(tmp_path / "absent", ["a"], "board"), (
-        "a missing folder is not a kept image"
-    )
-
-
-def test_a_kept_folder_of_a_commit_whose_bench_toml_lacks_image_ends_as_an_unposted_error(
+def test_a_commit_whose_bench_toml_lacks_image_ends_as_an_unposted_bench_error(
     monkeypatch, tmp_path
 ):
-    """The skip check reads the commit's `bench.toml`: one with no `[image]` raises KeyError, so
-    the run ends as `run error`, posts nothing and runs no build."""
+    """The `[image]` table is required of every commit: without it the load in the checkout stage
+    raises KeyError, so the run ends as `run error`, posts nothing and runs no build."""
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     (tmp_path / "bench.toml").write_text(
         '[hooks]\nprecondition = "true"\nbuild = "true"\nbundle = "true"\n'
         '[tests]\nhost_suite = "host_suite"\ntarget_suite = "target_suite"\n'
     )
-    git(tmp_path, "add", "bench.toml")
-    git(tmp_path, "commit", "-q", "-m", "no image table")
-    sha = head_sha(tmp_path)
-    bench = a_job(tmp_path, sha=sha)
-    bench.clone = tmp_path
-    bench.image_dir.mkdir(parents=True)
-    (bench.image_dir / "kept").touch()
     posted = []
 
     with pytest.raises(KeyError, match="image"):
-        bench.run("env.yaml", [], holding=hold, post=lambda *args: posted.append(args))
+        a_job(tmp_path).run("env.yaml", [], holding=hold, post=lambda *args: posted.append(args))
 
     log = next((tmp_path / "records").rglob("bench.log")).read_text()
     assert posted == [], "nothing is posted"
+    assert "stage checkout error reason='image'" in log, f"the log names the missing table: {log}"
     assert log.rstrip().endswith("run error"), f"the run ends as a bench error: {log[-200:]}"
     assert "stage build" not in log, "no build ran"
-
-
-def test_a_name_ending_in_dot_dot_is_kept_and_looked_for_under_one_basename(tmp_path):
-    """`keep_files` and `holds_every_file` read the basename from the normalised name, so a kept
-    folder is complete after the copy."""
-    tree, kept = tmp_path / "tree", tmp_path / "kept"
-    (tree / "a" / "b").mkdir(parents=True)
-    kept.mkdir()
-
-    with pytest.raises(bench_test.CandidateFailure, match="not a file"):
-        bench_test.keep_files(tree, ["a/b/.."], "board", kept)
-    (kept / "a").touch()
-
-    assert bench_test.holds_every_file(kept, ["a/b/.."], "board"), (
-        "the name `a/b/..` is the basename `a`, as `keep_files` reads it"
-    )
 
 
 def test_a_kept_folder_that_cannot_be_removed_raises_where_it_happens(monkeypatch, tmp_path):

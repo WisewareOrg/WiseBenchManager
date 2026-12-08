@@ -7,8 +7,9 @@
 ## Revisions
 
 - **rev 5** — 2026-12-08 — decision item 2: the kept image is the files the layer's `bench.toml`
-  names, copied by the bench from the builder's tree, and an image skips the builder only when it
-  holds every one of them; the layer's hooks are never told where it is kept (#127 the bench caches every build itself).
+  names, copied by the bench from the builder's tree, and an image skips the builder only when its
+  folder is not empty; the layer's hooks are never told where it is kept (#127 the bench caches
+  every build itself).
 - **rev 4** — 2026-12-04 — decision item 2's per-place working tree is used by whoever holds the
   place, a job or `bench exec`, and a reservation in the Queue tab carries its owner's name
   (#102 bench exec).
@@ -54,7 +55,7 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
    step names its artefacts. After `bundle` the bench copies them into the image's folder and
    hands that folder to the target suite; the layer's build and hooks do not learn where images
    are kept. An
-   image skips the builder only when every named file is in it.
+   image skips the builder only when its folder is not empty.
 3. **A job holds a place for at most six hours at a time,** and waiting in a line is not counted.
    Overrunning is the bench's fault, as a timeout was before.
 4. **Cancelling a job is cancelling its reservation.** The waiting process sees it and exits. A
@@ -92,6 +93,10 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 - **The bench finds the image itself, by globbing the tree or by the files a hook changed.**
   Rejected: which file is the image is application knowledge, and a rebuild that finds the work
   already done changes nothing, so a changed-file rule keeps a folder with no image in it.
+- **Re-read the commit's `bench.toml` and require every named file in the kept folder.** Rejected:
+  the bench writes a kept folder whole, every name checked before the copy and the rename atomic,
+  so the check guards a state that cannot occur, and it is a second reading of the names that has
+  to agree with the first.
 - **Deleting an image after use.** Rejected: it loses reuse and the audit trail.
 - **A labgrid hold as the access switch, or labgrid's `allow`.** Rejected: a hold is lost on every
   coordinator restart and `allow` is runtime only. Permission guards in the agent's tooling are rejected too: the

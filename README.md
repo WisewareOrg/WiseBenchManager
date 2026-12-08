@@ -85,8 +85,7 @@ reserving nothing and printing nothing. An exec from any other process reserves 
 even one started in the held tree.
 
 A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
-job whose image is kept, at `images/<commit>/<machine>/`, holding every file the layer's `[image]`
-names, does not build it again. A built job's
+job whose image is kept, at `images/<commit>/<machine>/`, holding a file, does not build it again. A built job's
 target suite gets that commit as the `bench_candidate` fixture's value; a layer's own fixture
 installs it on the board, and the first target-suite test asserts the booted board's `/etc/buildinfo`
 names that commit. A `--skip-build` job skips the build, `bundle` and the host suite, and its
@@ -152,14 +151,15 @@ target_suite = "tests/target_suite"
 files        = ["build/tmp-{machine}/deploy/images/{machine}/update-bundle-{machine}.raucb"]
 ```
 
-`[image] files` names what a build makes, and nothing else about where the bench keeps it. Each path is relative to the builder's tree, with `{machine}`
-replaced by the board's machine. After `bundle` the bench copies each file, following symlinks, into
+`[image] files` names what a build makes, and nothing else about where the bench keeps it. Each
+path is relative to the builder's tree, with `{machine}` replaced by the board's machine. After `bundle` the bench copies each file, following symlinks, into
 `images/<commit>/<machine>/` under its basename, and hands that folder to the target suite as
 `BENCH_IMAGE_DIR`. A path that is absolute or leaves the tree, a name that is not a file in the
 tree, and two names with one basename each fail the job as the candidate's failure, and nothing is
 kept. A `bench.toml` with no `[image]` or no `files` is a bench error, as a missing `[hooks]` is;
-so is `files` empty or holding anything but non-empty strings. A kept folder that lacks one of the
-named basenames is removed, and the commit is built again.
+so is `files` empty or holding anything but non-empty strings. This applies to every job,
+`--skip-build` included: a commit without `[image]` ends the job as a bench error, writes `DISABLED`
+and stops the timer. An empty kept folder is removed, and the commit is built again.
 
 The bench's own settings, `[state]`, `[github]` and `[run]`, are read from `~/.config/wisebench/bench.toml`,
 a file `bench` never writes:
