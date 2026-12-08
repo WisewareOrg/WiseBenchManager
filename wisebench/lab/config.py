@@ -109,24 +109,7 @@ class Config:
             ValueError: `[image] files` is empty, or an entry is not a non-empty string.
         """
         with open(path, "rb") as f:
-            return cls.parse(f.read().decode())
-
-    @classmethod
-    def parse(cls, text):
-        """Parse the text of a layer's `bench.toml`.
-
-        Args:
-            text (str): The file's contents.
-
-        Returns:
-            Config: The parsed configuration.
-
-        Raises:
-            tomllib.TOMLDecodeError: `text` is not valid TOML.
-            KeyError: A required table or key is missing.
-            ValueError: `[image] files` is empty, or an entry is not a non-empty string.
-        """
-        raw = tomllib.loads(text)
+            raw = tomllib.load(f)
         hooks, tests = raw["hooks"], raw["tests"]
         host_suite, target_suite = tests["host_suite"], tests["target_suite"]
         files = raw["image"]["files"]

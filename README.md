@@ -85,8 +85,8 @@ reserving nothing and printing nothing. An exec from any other process reserves 
 even one started in the held tree.
 
 A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
-job whose image is kept, at `images/<commit>/<machine>/`, holding a file, does not build it again. A built job's
-target suite gets that commit as the `bench_candidate` fixture's value; a layer's own fixture
+job whose image folder, `images/<commit>/<machine>/`, is not empty does not build it again. A
+built job's target suite gets that commit as the `bench_candidate` fixture's value; a layer's own fixture
 installs it on the board, and the first target-suite test asserts the booted board's `/etc/buildinfo`
 names that commit. A `--skip-build` job skips the build, `bundle` and the host suite, and its
 target suite gets `bench_candidate` `None` instead and runs against the board as it already is; its

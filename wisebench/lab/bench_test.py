@@ -382,8 +382,8 @@ class BenchTest:
             clone (pathlib.Path): The project's clone; a tree that does not exist is made as its
                 worktree when its phase begins.
             image_dir (pathlib.Path): Where the finished image is kept, `BENCH_IMAGE_DIR` for the
-                target suite. When it holds a file the build is not run
-                again; the target suite still gets the commit.
+                target suite. When it is not empty the build is not run again; the target
+                suite still gets the commit.
             machine (str): The board's `machine=` tag, `BENCH_MACHINE`.
             priority (float): The job's labgrid priority, `BENCH_PRIORITY`.
             name (str): The job's labgrid name, on the run-started line as `name=<name>`.
@@ -513,7 +513,7 @@ class BenchTest:
         return True
 
     def _kept(self):
-        """Whether the kept folder holds anything; a missing or empty folder is not a kept image."""
+        """Whether the kept folder is not empty; a missing or empty folder is not a kept image."""
         return self.image_dir.is_dir() and any(self.image_dir.iterdir())
 
     def _test_on_board(self, log, run_dir, lg_env, pytest_args, built):

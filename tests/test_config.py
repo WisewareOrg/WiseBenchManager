@@ -18,6 +18,12 @@ target_suite = "t"
 """
 
 
+def _load(directory, text):
+    """`Config.load` of a `bench.toml` holding `text`."""
+    (directory / "bench.toml").write_text(text)
+    return config.Config.load(directory / "bench.toml")
+
+
 def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
     """Config.load reads the hooks and suites from the layer's file."""
     (tmp_path / "bench.toml").write_text(
@@ -213,14 +219,16 @@ class TestStateFolder:
     [("", "image"), ("[image]\n", "files")],
     ids=["no [image]", "no files"],
 )
-def test_config_parse_raises_keyerror_without_an_image_table_or_its_files(image_table, missing):
+def test_config_load_raises_keyerror_without_an_image_table_or_its_files(
+    tmp_path, image_table, missing
+):
     """A `bench.toml` with no `[image]`, or no `files` in it, is rejected as a missing table is."""
     with pytest.raises(KeyError, match=missing):
-        config.Config.parse(_WITHOUT_IMAGE + image_table)
+        _load(tmp_path, _WITHOUT_IMAGE + image_table)
 
 
 @pytest.mark.parametrize("files", ["[]", '[""]', "[1]", '"a.raucb"', '["a", ""]'])
-def test_config_parse_raises_valueerror_naming_the_files_when_they_are_invalid(files):
+def test_config_load_raises_valueerror_naming_the_files_when_they_are_invalid(tmp_path, files):
     """An empty `files`, or an entry that is not a non-empty string, names `[image] files`."""
     with pytest.raises(ValueError, match=r"\[image\] files"):
-        config.Config.parse(_WITHOUT_IMAGE + f"[image]\nfiles = {files}\n")
+        _load(tmp_path, _WITHOUT_IMAGE + f"[image]\nfiles = {files}\n")
