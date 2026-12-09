@@ -247,7 +247,7 @@ class TestAJob:
         self.bench.jobs_after_waiting()
 
         text = self.record_of(sha)
-        reason = f"the tree holds no .raucb file named for {MACHINE}"
+        reason = f"the tree publishes no .raucb file in deploy/images/{MACHINE}"
         assert f"stage bundle failed reason={reason}" in text, f"the bundle stage fails: {text}"
         assert text.rstrip().endswith("run failed"), f"the candidate's failure: {text}"
         assert not self.bench.image(sha).exists(), "nothing is kept"

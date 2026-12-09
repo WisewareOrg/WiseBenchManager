@@ -102,9 +102,9 @@ board's `records/`.
 
 1. Unless its image is kept or it is `--skip-build`, it waits for the builder. Holding it, in
    `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks; after `bundle`
-   it keeps the RAUC bundles the tree holds for the board's machine as the image, and the job fails
-   if there are none. It then runs the `host_suite`: pytest on the pipeline host against the built
-   artefacts, before anything is installed. It then releases the builder.
+   it keeps the RAUC bundle the tree published for the board's machine as the image, and the job
+   fails if there is not exactly one. It then runs the `host_suite`: pytest on the pipeline host
+   against the built artefacts, before anything is installed. It then releases the builder.
 2. It waits for its board. Holding it, in `boards/<name>/checkout/` it runs the `precondition` hook
    again, then the `target_suite`: pytest against the board, with the board's own `env.yaml`, the
    built commit as the `bench_candidate` fixture's value and the image in `BENCH_IMAGE_DIR`. A layer's
@@ -147,12 +147,14 @@ host_suite   = "tests/host_suite"
 target_suite = "tests/target_suite"
 ```
 
-The image is not named in `bench.toml`. After the `bundle` hook the bench walks the builder's tree
-for files whose names end in `.raucb` and contain the board's machine, and copies them into
-`images/<commit>/<machine>/`, which the target suite is handed as `BENCH_IMAGE_DIR`. The walk skips
-`.git` and symlinked directories. Files of one content are kept once, under the shortest name; two files of different content with one
-name, or no file at all, fail the job as the candidate's failure, and nothing is kept. An empty
-kept folder is removed, and the commit is built again.
+The image is not named in `bench.toml`. WiseBenchManager is a Yocto and RAUC runner, so it knows
+where Yocto publishes a build's images. After the `bundle` hook the bench walks the builder's tree,
+skipping `.git` and symlinked directories, for `*.raucb` files in a `deploy/images/<machine>`
+directory, and copies the bundle into `images/<commit>/<machine>/`, which the target suite is
+handed as `BENCH_IMAGE_DIR`. Copies elsewhere, such as a work directory's, are not looked at: they
+can be another commit's. Files of one content are kept once, under the shortest name. No bundle, or
+bundles of more than one content, fail the job as the candidate's failure, and nothing is kept. An
+empty kept folder is removed, and the commit is built again.
 
 The bench's own settings, `[state]`, `[github]` and `[run]`, are read from `~/.config/wisebench/bench.toml`,
 a file `bench` never writes:

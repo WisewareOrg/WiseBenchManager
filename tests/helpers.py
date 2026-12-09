@@ -111,8 +111,10 @@ target_suite = "{target_suite}"
 
 
 def leave_bundle(tree, machine=MACHINE):
-    """Leave in `tree` the bundle a build for `machine` makes."""
-    (tree / f"bundle-{machine}.raucb").touch()
+    """Leave in `tree` the bundle a build for `machine` publishes."""
+    published = tree / "build" / "tmp" / "deploy" / "images" / machine
+    published.mkdir(parents=True, exist_ok=True)
+    (published / f"update-bundle-{machine}.raucb").touch()
 
 
 def settings_file():

@@ -180,39 +180,42 @@ def _sha256(path):
 
 
 def keep_bundles(tree, machine, folder):
-    """Copy the `*.raucb` files of `tree` named for `machine` into `folder`, once per content.
+    """Copy the RAUC bundle `tree` published for `machine` into `folder`, once per content.
 
-    A file matches when its basename ends in `.raucb` and contains `machine`. The walk does not
-    enter a `.git` directory or a symlinked directory. Files of one content are copied once, under
-    the shortest basename (the first in sorted order among equals), following symlinks.
+    A bundle is a `*.raucb` file in a `deploy/images/<machine>` directory anywhere under `tree`,
+    where Yocto publishes a build's images; copies elsewhere, such as a work directory's, may be of
+    another commit. The walk does not enter a `.git` directory or a symlinked directory. Files of
+    one content are copied once, under the shortest basename (the first in sorted order among
+    equals), following symlinks.
 
     Args:
         tree (pathlib.Path): The builder's tree.
         machine (str): The board's machine.
-        folder (pathlib.Path): Where the copies go.
+        folder (pathlib.Path): Where the copy goes.
 
     Raises:
-        CandidateFailure: No file matches, or two files of different content share a basename;
-            nothing is copied then.
+        CandidateFailure: No bundle is published, or bundles of different content are; nothing is
+            copied then.
     """
     by_content = {}
     for directory, subdirectories, names in os.walk(tree):
         subdirectories[:] = [name for name in subdirectories if name != _PRUNED_NAME]
+        if Path(directory).parts[-3:] != ("deploy", "images", machine):
+            continue
         for name in names:
-            if name.endswith(".raucb") and machine in name:
+            if name.endswith(".raucb"):
                 path = Path(directory, name)
                 if path.is_file():
                     by_content.setdefault(_sha256(path), []).append(path)
     if not by_content:
-        raise CandidateFailure(f"the tree holds no .raucb file named for {machine}")
-    chosen = {}
-    for paths in by_content.values():
-        best = min(paths, key=lambda path: (len(path.name), path.name))
-        if best.name in chosen:
-            raise CandidateFailure(f"two bundles of different content share the name {best.name!r}")
-        chosen[best.name] = best
-    for name, source in chosen.items():
-        shutil.copy2(source, folder / name)
+        raise CandidateFailure(f"the tree publishes no .raucb file in deploy/images/{machine}")
+    if len(by_content) > 1:
+        raise CandidateFailure(
+            f"the tree publishes {len(by_content)} different bundles for {machine}"
+        )
+    (paths,) = by_content.values()
+    best = min(paths, key=lambda path: (len(path.name), path.name))
+    shutil.copy2(best, folder / best.name)
 
 
 def _source_dir(source):
@@ -498,7 +501,7 @@ class BenchTest:
     def _build(self, log, run_dir):
         """Build in the builder's tree, holding the builder, unless the image is there by now.
 
-        The image is the `*.raucb` files of the builder's tree named for the machine, copied after
+        The image is the RAUC bundle the builder's tree published for the machine, copied after
         the `bundle` hook (`keep_bundles`) into `<image folder>.partial` and renamed only when the
         host suite has passed, so no folder that reads as a kept image is ever left half made. An
         empty kept folder is removed first.

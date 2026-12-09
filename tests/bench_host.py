@@ -260,10 +260,11 @@ class LayerMock:
     then sleeps), `killed` (a suite's test kills the job with `SIGKILL`, then passes), `hang`
     (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
     starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
-    `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle
-    hook writes `update-bundle-<machine>.raucb` into its own working directory and knows nothing of
-    where the bench keeps images; a step logs what `BENCH_IMAGE_DIR` held when it ran. The layer is
-    a locked uv project whose `dev` group pins `wisebench` from the checkout under test.
+    `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle hook
+    publishes `update-bundle-<machine>.raucb` under `build/deploy/images/<machine>` in its own
+    working directory and knows nothing of where the bench keeps images; a step logs what
+    `BENCH_IMAGE_DIR` held when it ran. The layer is a locked uv project whose `dev` group pins
+    `wisebench` from the checkout under test.
 
     Args:
         directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
@@ -286,11 +287,12 @@ class LayerMock:
             _STEP.format(log=str(self.log), control=str(self.control), job=bench_run.__name__)
         )
         hook = f"{sys.executable} tools/step.py"
+        published, bundle = f"build/deploy/images/{MACHINE}", f"update-bundle-{MACHINE}.raucb"
         (self.origin / "bench.toml").write_text(
             "[hooks]\n"
             f'precondition = "{hook} precondition"\n'
             f'build = "{hook} build"\n'
-            f'bundle = "{hook} bundle && touch update-bundle-{MACHINE}.raucb"\n'
+            f'bundle = "{hook} bundle && mkdir -p {published} && touch {published}/{bundle}"\n'
             "[tests]\n"
             'host_suite = "host_suite"\n'
             'target_suite = "target_suite"\n'
