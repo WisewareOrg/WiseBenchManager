@@ -88,9 +88,9 @@ A job builds the commit resolved when it was started, and refuses a dirty tree w
 job whose image folder, `images/<commit>/<machine>/`, is not empty does not build it again. A
 built job's target suite gets that commit as the `bench_candidate` fixture's value; a layer's own
 fixture installs it on the board, and the first target-suite test asserts the booted board's
-`/etc/buildinfo` names that commit. A `--skip-build` job skips the build, `bundle` and the host suite, and its
-target suite gets `bench_candidate` `None` instead and runs against the board as it already is; its
-record carries an explicit `skip_build` field, and such a run is never evidence for a review or an
+`/etc/buildinfo` names that commit. A `--skip-build` job skips the build, `bundle` and the host
+suite, and its target suite gets `bench_candidate` `None` instead and runs against the board as it
+already is; its record carries an explicit `skip_build` field, and such a run is never evidence for a review or an
 investigation, both of which need a build. A CI job never skips the build. Arguments after `--`
 reach pytest unchanged; the record lists the tests that ran, whatever a layer's own tests recorded
 against them, and the exact command line.
@@ -101,8 +101,8 @@ A job is one process that holds the builder, then its board. Both phases write o
 board's `records/`.
 
 1. Unless its image is kept or it is `--skip-build`, it waits for the builder. Holding it, in
-   `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks; after `bundle` it
-   keeps the RAUC bundles the tree holds for the board's machine as the image, and the job fails
+   `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks; after `bundle`
+   it keeps the RAUC bundles the tree holds for the board's machine as the image, and the job fails
    if there are none. It then runs the `host_suite`: pytest on the pipeline host against the built
    artefacts, before anything is installed. It then releases the builder.
 2. It waits for its board. Holding it, in `boards/<name>/checkout/` it runs the `precondition` hook
