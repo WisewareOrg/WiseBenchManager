@@ -180,13 +180,13 @@ def _sha256(path):
 
 
 def keep_bundles(tree, machine, folder):
-    """Copy the RAUC bundle `tree` published for `machine` into `folder`, once per content.
+    """Copy the one RAUC bundle `tree` published for `machine` into `folder`.
 
     A bundle is a `*.raucb` file in a `deploy/images/<machine>` directory anywhere under `tree`,
     where Yocto publishes a build's images; copies elsewhere, such as a work directory's, may be of
-    another commit. The walk does not enter a `.git` directory or a symlinked directory. Files of
-    one content are copied once, under the shortest basename (the first in sorted order among
-    equals), following symlinks.
+    another commit. The walk does not enter a `.git` directory or a symlinked directory. Several
+    names of one content are one bundle, copied following symlinks under the shortest basename (the
+    first in sorted order among equals).
 
     Args:
         tree (pathlib.Path): The builder's tree.
