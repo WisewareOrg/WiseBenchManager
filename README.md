@@ -90,9 +90,9 @@ built job's target suite gets that commit as the `bench_candidate` fixture's val
 fixture installs it on the board, and the first target-suite test asserts the booted board's
 `/etc/buildinfo` names that commit. A `--skip-build` job skips the build, `bundle` and the host
 suite, and its target suite gets `bench_candidate` `None` instead and runs against the board as it
-already is; its record carries an explicit `skip_build` field, and such a run is never evidence for a review or an
-investigation, both of which need a build. A CI job never skips the build. Arguments after `--`
-reach pytest unchanged; the record lists the tests that ran, whatever a layer's own tests recorded
+already is; its record carries an explicit `skip_build` field, and such a run is never evidence
+for a review or an investigation, both of which need a build. A CI job never skips the build.
+Arguments after `--` reach pytest unchanged; the record lists the tests that ran, whatever a layer's own tests recorded
 against them, and the exact command line.
 
 ## The job
