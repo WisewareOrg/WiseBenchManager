@@ -262,9 +262,9 @@ class LayerMock:
     (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
     starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
     `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle
-    hook writes `candidate.raucb` into its own working directory and knows nothing of where the
-    bench keeps images; a step logs what `BENCH_IMAGE_DIR` held when it ran. The layer is a locked
-    uv project whose `dev` group pins `wisebench` from the checkout under test.
+    hook writes `update-bundle-<machine>.raucb` into its own working directory and knows nothing of
+    where the bench keeps images; a step logs what `BENCH_IMAGE_DIR` held when it ran. The layer is
+    a locked uv project whose `dev` group pins `wisebench` from the checkout under test.
 
     Args:
         directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
@@ -291,12 +291,10 @@ class LayerMock:
             "[hooks]\n"
             f'precondition = "{hook} precondition"\n'
             f'build = "{hook} build"\n'
-            f'bundle = "{hook} bundle && touch candidate.raucb"\n'
+            f'bundle = "{hook} bundle && touch update-bundle-{MACHINE}.raucb"\n'
             "[tests]\n"
             'host_suite = "host_suite"\n'
             'target_suite = "target_suite"\n'
-            "[image]\n"
-            'files = ["candidate.raucb"]\n'
         )
         (self.origin / "mise.toml").write_text('[env]\nLAYER_MOCK_MISE = "applied"\n')
         (self.origin / "pyproject.toml").write_text(project.pyproject)
@@ -584,7 +582,7 @@ class BenchHost:
         """Make the kept image of `sha` for `machine`, with the file the layer mock names."""
         folder = self.image(sha, machine)
         folder.mkdir(parents=True)
-        (folder / "candidate.raucb").touch()
+        (folder / f"update-bundle-{machine}.raucb").touch()
 
     def records(self, board):
         """Every run's `bench.log` in board `board`'s records."""

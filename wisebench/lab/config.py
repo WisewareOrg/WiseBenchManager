@@ -83,18 +83,15 @@ class Config:
         hooks (dict[str, str]): Command line for "precondition", "build" and "bundle".
         host_suite (str): Path to the host-side pytest suite, relative to the checkout.
         target_suite (str): Path to the target-side pytest suite, relative to the checkout.
-        image_files (tuple[str, ...]): The files that make the image, relative to the builder's
-            tree, `{machine}` unexpanded.
     """
 
     hooks: dict
     host_suite: str
     target_suite: str
-    image_files: tuple
 
     @classmethod
     def load(cls, path):
-        """Read and parse the layer's `bench.toml`: its `[hooks]`, `[tests]` and `[image]`.
+        """Read and parse the layer's `bench.toml`: its `[hooks]` and `[tests]`.
 
         Args:
             path (pathlib.Path): Path to `bench.toml` in the checkout.
@@ -106,24 +103,11 @@ class Config:
             OSError: `path` could not be read.
             tomllib.TOMLDecodeError: `path` is not valid TOML.
             KeyError: A required table or key is missing.
-            ValueError: `[image] files` is empty, or an entry is not a non-empty string.
         """
         with open(path, "rb") as f:
             raw = tomllib.load(f)
-        hooks, tests = raw["hooks"], raw["tests"]
-        host_suite, target_suite = tests["host_suite"], tests["target_suite"]
-        files = raw["image"]["files"]
-        if (
-            not isinstance(files, list)
-            or not files
-            or not all(isinstance(name, str) and name for name in files)
-        ):
-            raise ValueError(
-                f"[image] files must be a non-empty list of non-empty strings: {files!r}"
-            )
         return cls(
-            hooks=hooks,
-            host_suite=host_suite,
-            target_suite=target_suite,
-            image_files=tuple(files),
+            hooks=raw["hooks"],
+            host_suite=raw["tests"]["host_suite"],
+            target_suite=raw["tests"]["target_suite"],
         )

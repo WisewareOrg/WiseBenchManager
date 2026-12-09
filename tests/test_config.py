@@ -6,23 +6,6 @@ from helpers import settings_file
 
 from wisebench.lab import config
 
-_WITHOUT_IMAGE = """
-[hooks]
-precondition = "true"
-build = "true"
-bundle = "true"
-
-[tests]
-host_suite = "h"
-target_suite = "t"
-"""
-
-
-def _load(directory, text):
-    """`Config.load` of a `bench.toml` holding `text`."""
-    (directory / "bench.toml").write_text(text)
-    return config.Config.load(directory / "bench.toml")
-
 
 def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
     """Config.load reads the hooks and suites from the layer's file."""
@@ -36,9 +19,6 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
         [tests]
         host_suite = "tests/host_suite"
         target_suite = "tests/target_suite"
-
-        [image]
-        files = ["build/{machine}/bundle.raucb", "build/manifest"]
         """
     )
 
@@ -47,7 +27,6 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
     assert loaded.hooks == {"precondition": "true", "build": "just build", "bundle": "just bundle"}
     assert loaded.host_suite == "tests/host_suite"
     assert loaded.target_suite == "tests/target_suite"
-    assert loaded.image_files == ("build/{machine}/bundle.raucb", "build/manifest")
 
 
 def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
@@ -212,23 +191,3 @@ class TestStateFolder:
 
         assert found == missing, f"state_folder() is {found}, not {missing}"
         assert missing.is_dir(), f"the folder and its parents are made: {missing}"
-
-
-@pytest.mark.parametrize(
-    ("image_table", "missing"),
-    [("", "image"), ("[image]\n", "files")],
-    ids=["no [image]", "no files"],
-)
-def test_config_load_raises_keyerror_without_an_image_table_or_its_files(
-    tmp_path, image_table, missing
-):
-    """A `bench.toml` with no `[image]`, or no `files` in it, is rejected as a missing table is."""
-    with pytest.raises(KeyError, match=missing):
-        _load(tmp_path, _WITHOUT_IMAGE + image_table)
-
-
-@pytest.mark.parametrize("files", ["[]", '[""]', "[1]", '"a.raucb"', '["a", ""]'])
-def test_config_load_raises_valueerror_naming_the_files_when_they_are_invalid(tmp_path, files):
-    """An empty `files`, or an entry that is not a non-empty string, names `[image] files`."""
-    with pytest.raises(ValueError, match=r"\[image\] files"):
-        _load(tmp_path, _WITHOUT_IMAGE + f"[image]\nfiles = {files}\n")

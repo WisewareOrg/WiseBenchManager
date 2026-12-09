@@ -8,7 +8,9 @@ The human contributor entry point: how a change gets merged. **What WiseBenchMan
 **No application knowledge, ever.** No unit name, path on the board, page state, probe, replay set
 or config key of any consumer appears in this code. If a change needs one, it belongs in the
 consumer's `conftest.py` or tests, built on the fixtures here. A name from meta-wisekiosk or
-WiseKiosk in this tree is a defect.
+WiseKiosk in this tree is a defect. The one exception: the bench recognises its artifact as a RAUC
+bundle, a `*.raucb` file named for the board's machine, per the owner's ruling on WiseBenchManager#127
+(2026-12-08).
 
 **No reference to a consumer.** No pin, import, URL or path to a layer repository. The runner is
 handed a checkout and a `bench.toml` at run time; that file and the suites in it are the whole

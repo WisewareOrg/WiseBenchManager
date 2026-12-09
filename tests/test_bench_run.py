@@ -161,7 +161,7 @@ class TestAJob:
     @pytest.mark.parametrize(
         ("needs_no_build", "kept", "options"),
         [
-            ("its image is kept", "candidate.raucb", ()),
+            ("its image is kept", f"update-bundle-{MACHINE}.raucb", ()),
             ("its image folder holds any file", "other", ()),
             ("--skip-build", None, ("--skip-build",)),
         ],
@@ -218,13 +218,48 @@ class TestAJob:
         heads = {each.head for each in self.layer.steps()}
         assert heads == {self.sha}, f"every step runs at {self.sha}, not the trees' {later}"
 
-    def test_the_file_the_layer_names_is_kept_in_the_image_folder_by_its_basename(self):
+    def test_the_bundle_the_tree_holds_for_the_machine_is_kept_in_the_image_folder(self):
         self.start()
         self.bench.jobs_after_waiting()
 
         (suite,) = self.steps("target_suite")
-        assert suite.image == ["candidate.raucb"], (
-            f"the image holds the file bench.toml names, and nothing else: {suite.image}"
+        assert suite.image == [f"update-bundle-{MACHINE}.raucb"], (
+            f"the image holds the bundle the layer's hook left in its tree, and nothing else: "
+            f"{suite.image}"
+        )
+
+    def test_rauc_files_without_the_machine_in_their_name_are_not_kept(self):
+        hook = f"{sys.executable} tools/step.py bundle"
+        sha = self.layer.set_hook(
+            "bundle",
+            f"{hook} && touch update-bundle-{MACHINE}.raucb fixture-good.raucb "
+            f"update-bundle-other-machine.raucb",
+            "bundle and fixtures",
+        )
+
+        self.launch_after_the_queue_fetch(sha)
+        self.bench.jobs_after_waiting()
+
+        (suite,) = [each for each in self.steps("target_suite") if each.head == sha]
+        assert suite.image == [f"update-bundle-{MACHINE}.raucb"], (
+            f"only the bundle named for {MACHINE} is kept: {suite.image}"
+        )
+
+    def test_one_bundle_under_two_names_is_kept_once(self):
+        hook = f"{sys.executable} tools/step.py bundle"
+        sha = self.layer.set_hook(
+            "bundle",
+            f"{hook} && echo bundle > update-bundle-{MACHINE}-20261208.raucb "
+            f"&& cp update-bundle-{MACHINE}-20261208.raucb update-bundle-{MACHINE}.raucb",
+            "one bundle twice",
+        )
+
+        self.launch_after_the_queue_fetch(sha)
+        self.bench.jobs_after_waiting()
+
+        (suite,) = [each for each in self.steps("target_suite") if each.head == sha]
+        assert suite.image == [f"update-bundle-{MACHINE}.raucb"], (
+            f"the shorter name keeps the one bundle: {suite.image}"
         )
 
     def test_an_empty_kept_folder_is_removed_and_the_commit_is_built_again(self):
@@ -235,16 +270,18 @@ class TestAJob:
 
         assert len(self.steps("build")) == 1, "the builder ran for the empty folder"
         (suite,) = self.steps("target_suite")
-        assert suite.image == ["candidate.raucb"], f"the folder now holds the build: {suite.image}"
+        assert suite.image == [f"update-bundle-{MACHINE}.raucb"], (
+            f"the folder now holds the build: {suite.image}"
+        )
 
-    def test_a_bundle_hook_that_leaves_the_named_file_out_fails_as_the_candidate(self):
+    def test_a_bundle_hook_that_leaves_no_bundle_fails_as_the_candidate(self):
         sha = self.layer.set_hook("bundle", f"{sys.executable} tools/step.py bundle", "no image")
 
         self.launch_after_the_queue_fetch(sha)
         self.bench.jobs_after_waiting()
 
         text = self.record_of(sha)
-        reason = "the image file 'candidate.raucb' is not a file in the tree"
+        reason = f"the tree holds no .raucb file named for {MACHINE}"
         assert f"stage bundle failed reason={reason}" in text, f"the bundle stage fails: {text}"
         assert text.rstrip().endswith("run failed"), f"the candidate's failure: {text}"
         assert not self.bench.image(sha).exists(), "nothing is kept"

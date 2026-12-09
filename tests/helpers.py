@@ -94,9 +94,9 @@ def write_bench_toml(
     bundle="true",
     host_suite="host_suite",
     target_suite="target_suite",
-    image="bench.toml",
 ):
-    """Write `repo`'s bench.toml; `image` names `bench.toml` itself, a file every tree holds."""
+    """Write `repo`'s bench.toml, and the bundle a build of `raspberrypi0-wifi` leaves there."""
+    (repo / "bundle-raspberrypi0-wifi.raucb").touch()
     (repo / "bench.toml").write_text(f"""
 [hooks]
 precondition = "{precondition}"
@@ -106,9 +106,6 @@ bundle = "{bundle}"
 [tests]
 host_suite = "{host_suite}"
 target_suite = "{target_suite}"
-
-[image]
-files = ["{image}"]
 """)
 
 

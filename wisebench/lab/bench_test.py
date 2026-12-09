@@ -1,6 +1,7 @@
 """BenchTest: one run of a ref, started by `bench test` or by the CI tick, in one `run()`."""
 
 import contextlib
+import hashlib
 import os
 import shutil
 import signal
@@ -166,41 +167,61 @@ def _group_alive(process):
     return True
 
 
-def _named_files(files, machine):
-    """Each of the layer's `[image] files`, `{machine}` replaced by the board's machine, normalised.
-
-    The basename a name is kept under is read from the normalised name.
-    """
-    return [os.path.normpath(name.replace("{machine}", machine)) for name in files]
+_PRUNED_NAME = ".git"
+_PRUNED_VARIABLES = ("SSTATE_DIR", "DL_DIR")
 
 
-def keep_files(tree, files, machine, folder):
-    """Copy each of the layer's named image files from `tree` into `folder`, keeping its basename.
+def _sha256(path):
+    """The SHA-256 of a file's content, as hex."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
 
-    The copies are made with `shutil.copy2`, following symlinks.
+
+def keep_bundles(tree, machine, env, folder):
+    """Copy the `*.raucb` files of `tree` named for `machine` into `folder`, once per content.
+
+    A file matches when its basename ends in `.raucb` and contains `machine`. The walk does not
+    enter a `.git` directory, a symlinked directory, or a directory that the `SSTATE_DIR` or
+    `DL_DIR` of `env` names (a relative value is taken against `tree`). Files of one content are
+    copied once, under the shortest basename (the first in sorted order among equals), following
+    symlinks.
 
     Args:
-        tree (pathlib.Path): The builder's tree; each name is relative to it.
-        files (Sequence[str]): The layer's `[image] files`, as written.
-        machine (str): The board's machine, for `{machine}`.
+        tree (pathlib.Path): The builder's tree.
+        machine (str): The board's machine.
+        env (Mapping[str, str]): The environment of the job's hooks.
         folder (pathlib.Path): Where the copies go.
 
     Raises:
-        CandidateFailure: A name is absolute or leaves the tree, names no file, names a
-            directory, or shares its basename with another; nothing is copied then.
+        CandidateFailure: No file matches, or two files of different content share a basename;
+            nothing is copied then.
     """
-    sources = {}
-    for name in _named_files(files, machine):
-        if os.path.isabs(name) or name == ".." or name.startswith(".." + os.sep):
-            raise CandidateFailure(f"the image file {name!r} is outside the tree")
-        source = tree / name
-        if not source.is_file():
-            raise CandidateFailure(f"the image file {name!r} is not a file in the tree")
-        if source.name in sources:
-            raise CandidateFailure(f"two image files share the name {source.name!r}")
-        sources[source.name] = source
-    for basename, source in sources.items():
-        shutil.copy2(source, folder / basename)
+    caches = {os.path.realpath(tree / env[name]) for name in _PRUNED_VARIABLES if env.get(name)}
+    by_content = {}
+    for directory, subdirectories, names in os.walk(tree):
+        subdirectories[:] = [
+            name
+            for name in subdirectories
+            if name != _PRUNED_NAME
+            and os.path.realpath(os.path.join(directory, name)) not in caches
+        ]
+        for name in names:
+            path = Path(directory, name)
+            if name.endswith(".raucb") and machine in name and path.is_file():
+                by_content.setdefault(_sha256(path), []).append(path)
+    if not by_content:
+        raise CandidateFailure(f"the tree holds no .raucb file named for {machine}")
+    chosen = {}
+    for paths in by_content.values():
+        best = min(paths, key=lambda path: (len(path.name), path.name))
+        if best.name in chosen:
+            raise CandidateFailure(f"two bundles of different content share the name {best.name!r}")
+        chosen[best.name] = best
+    for name, source in chosen.items():
+        shutil.copy2(source, folder / name)
 
 
 def _source_dir(source):
@@ -486,10 +507,10 @@ class BenchTest:
     def _build(self, log, run_dir):
         """Build in the builder's tree, holding the builder, unless the image is there by now.
 
-        The image is the files the layer's `bench.toml` names, copied from the builder's tree after
-        the `bundle` hook into `<image folder>.partial` and renamed only when the host suite has
-        passed, so no folder that reads as a kept image is ever left half made. An empty kept folder
-        is removed first.
+        The image is the `*.raucb` files of the builder's tree named for the machine, copied after
+        the `bundle` hook (`keep_bundles`) into `<image folder>.partial` and renamed only when the
+        host suite has passed, so no folder that reads as a kept image is ever left half made. An
+        empty kept folder is removed first.
 
         Returns:
             bool: Whether it built; False when another job finished the image while this one waited.
@@ -506,7 +527,7 @@ class BenchTest:
             self._run_hook(config.hooks["build"], env, self.builder, "build", log)
         with self._stage(log, "bundle"):
             self._run_hook(config.hooks["bundle"], env, self.builder, "bundle", log)
-            keep_files(self.builder, config.image_files, self.machine, partial)
+            keep_bundles(self.builder, self.machine, env, partial)
         with self._stage(log, "host_suite"):
             self._run_suite("host_suite", run_dir, config.host_suite, env, [], log, python)
         partial.rename(self.image_dir)
