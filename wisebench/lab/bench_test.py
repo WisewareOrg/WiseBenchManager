@@ -13,6 +13,7 @@ from pathlib import Path
 
 from wisebench.fixtures.plugin import (
     BENCH_CANDIDATE_OPTION,
+    BENCH_IMAGE_OPTION,
     BENCH_RECORD_DIR,
     BENCH_SET,
     BENCH_SHA,
@@ -26,7 +27,6 @@ from wisebench.lab.labgrid_adapter import Cancelled
 
 _NETWORK_TIMEOUT = 30
 STOP_WAIT = 300
-BENCH_IMAGE_DIR = "BENCH_IMAGE_DIR"
 BENCH_MACHINE = "BENCH_MACHINE"
 BENCH_PRIORITY = "BENCH_PRIORITY"
 BENCH_HOLDS_BUILD = "BENCH_HOLDS_BUILD"
@@ -184,9 +184,8 @@ def keep_bundles(tree, machine, folder):
 
     A bundle is a `*.raucb` file in a `deploy/images/<machine>` directory anywhere under `tree`,
     where Yocto publishes a build's images; copies elsewhere, such as a work directory's, may be of
-    another commit. The walk does not enter a `.git` directory or a symlinked directory. Several
-    names of one content are one bundle, copied following symlinks under the shortest basename (the
-    first in sorted order among equals).
+    another commit. The walk does not enter a `.git` directory. Several names of one content are
+    one bundle, copied following symlinks under one of its names.
 
     Args:
         tree (pathlib.Path): The builder's tree.
@@ -213,9 +212,8 @@ def keep_bundles(tree, machine, folder):
         raise CandidateFailure(
             f"the tree publishes {len(by_content)} different bundles for {machine}"
         )
-    (paths,) = by_content.values()
-    best = min(paths, key=lambda path: (len(path.name), path.name))
-    shutil.copy2(best, folder / best.name)
+    ((path, *_),) = by_content.values()
+    shutil.copy2(path, folder / path.name)
 
 
 def _source_dir(source):
@@ -396,9 +394,9 @@ class BenchTest:
             builder (pathlib.Path): The tree the builder phase runs in, with `BENCH_HOLDS_BUILD=1`.
             clone (pathlib.Path): The project's clone; a tree that does not exist is made as its
                 worktree when its phase begins.
-            image_dir (pathlib.Path): Where the finished image is kept, `BENCH_IMAGE_DIR` for the
-                target suite. When it is not empty the build is not run again; the target
-                suite still gets the commit.
+            image_dir (pathlib.Path): Where the finished image is kept, holding the one image file
+                the target suite gets as `--bench-image`. When it is not empty the build is not run
+                again; the target suite still gets the commit.
             machine (str): The board's `machine=` tag, `BENCH_MACHINE`.
             priority (float): The job's labgrid priority, `BENCH_PRIORITY`.
             name (str): The job's labgrid name, on the run-started line as `name=<name>`.
@@ -428,14 +426,14 @@ class BenchTest:
         """Check out the ref, run the hooks, then run both suites, logging every stage.
 
         Every hook and suite inherits `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_MACHINE` and
-        `BENCH_PRIORITY`, the board phase's also `BENCH_IMAGE_DIR`, and `BENCH_SKIP_BUILD` when
-        skipping the build; the builder phase's steps also get `BENCH_HOLDS_BUILD`, and each suite
-        gets `BENCH_RECORD_DIR` and `PYTHONUNBUFFERED` (see `_run_suite`). Unless skipping the
-        build, or the image is kept, including by a job that finished it while this one waited for
-        the builder, the builder phase runs in `builder`: `precondition`, `build`, `bundle` and the
-        host suite. The board phase then runs in `checkout`: `precondition` and the target suite,
-        which gets the commit as `--bench-candidate` unless the build was skipped. Every hook's
-        and suite's output, and a `bench:` marker line per stage, land in
+        `BENCH_PRIORITY`, and `BENCH_SKIP_BUILD` when skipping the build; the builder phase's steps
+        also get `BENCH_HOLDS_BUILD`, and each suite gets `BENCH_RECORD_DIR` and `PYTHONUNBUFFERED`
+        (see `_run_suite`). Unless skipping the build, or the image is kept, including by a job
+        that finished it while this one waited for the builder, the builder phase runs in
+        `builder`: `precondition`, `build`, `bundle` and the host suite. The board phase then runs
+        in `checkout`: `precondition` and the target suite, which gets the commit as
+        `--bench-candidate` and the kept image file as `--bench-image` unless the build was
+        skipped. Every hook's and suite's output, and a `bench:` marker line per stage, land in
         `<result_dir>/<stamp>/bench.log`; nothing prints to the terminal.
 
         Args:
@@ -516,7 +514,7 @@ class BenchTest:
             if stale.exists():
                 shutil.rmtree(stale)
         partial.mkdir(parents=True)
-        _, config, env, python = self._prepare(log, self.builder, image_dir=None, holds_build=True)
+        _, config, env, python = self._prepare(log, self.builder, holds_build=True)
         with self._stage(log, "build"):
             self._run_hook(config.hooks["build"], env, self.builder, "build", log)
         with self._stage(log, "bundle"):
@@ -531,6 +529,15 @@ class BenchTest:
         """Whether the kept folder is not empty; a missing or empty folder is not a kept image."""
         return self.image_dir.is_dir() and any(self.image_dir.iterdir())
 
+    def _kept_file(self):
+        """The one file of the kept folder, the image the target suite is given.
+
+        Raises:
+            ValueError: The folder does not hold exactly one entry.
+        """
+        (image,) = self.image_dir.iterdir()
+        return image
+
     def _test_on_board(self, log, run_dir, lg_env, pytest_args, built):
         """Run `precondition` and the target suite in the board's checkout, holding the board.
 
@@ -541,20 +548,22 @@ class BenchTest:
             pytest_args (list[str]): Arguments for the target suite.
             built (bool): The builder phase ran; otherwise its stages are marked skipped.
         """
-        commit, config, env, python = self._prepare(
-            log, self.checkout, self.image_dir, holds_build=False
-        )
+        commit, config, env, python = self._prepare(log, self.checkout, holds_build=False)
         if not built:
             for stage in ("build", "bundle", "host_suite"):
                 self._mark(log, f"stage {stage} skipped")
-        candidate_args = [] if self.skip_build else [BENCH_CANDIDATE_OPTION, commit]
+        candidate_args = (
+            []
+            if self.skip_build
+            else [BENCH_CANDIDATE_OPTION, commit, BENCH_IMAGE_OPTION, str(self._kept_file())]
+        )
         target_args = ["--lg-env", lg_env, *candidate_args, *pytest_args]
         with self._stage(log, "target_suite"):
             self._run_suite(
                 "target_suite", run_dir, config.target_suite, env, target_args, log, python
             )
 
-    def _prepare(self, log, tree, image_dir, holds_build):
+    def _prepare(self, log, tree, holds_build):
         """Make `tree` if missing, check out the commit in it, load the layer's configuration there.
 
         Then make the tree's own environment (`_environment`), and run the layer's `precondition`
@@ -563,8 +572,6 @@ class BenchTest:
         Args:
             log (BinaryIO): The run's bench.log.
             tree (pathlib.Path): The builder or the board's checkout.
-            image_dir (pathlib.Path | None): `BENCH_IMAGE_DIR` for the steps run in `tree`; None
-                leaves it out of their environment.
             holds_build (bool): The steps run holding the builder: `BENCH_HOLDS_BUILD=1`.
 
         Returns:
@@ -580,8 +587,6 @@ class BenchTest:
             BENCH_MACHINE: self.machine,
             BENCH_PRIORITY: str(self.priority),
         }
-        if image_dir is not None:
-            env[BENCH_IMAGE_DIR] = str(image_dir)
         if self.skip_build:
             env[BENCH_SKIP_BUILD] = "true"
         if holds_build:

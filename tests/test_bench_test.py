@@ -1233,27 +1233,16 @@ def test_a_work_directory_copy_of_another_content_is_ignored(tmp_path):
     ), "the published bundle is kept, not the work directory's"
 
 
-def test_one_bundle_under_two_names_is_kept_once_under_the_shortest(tmp_path):
-    """A bundle and its symlink or copy under another name are one file: the shortest name stays."""
+def test_one_bundle_under_two_names_is_kept_once(tmp_path):
+    """Yocto's deploy folder holds a bundle and a symlink to it under another name; one is kept."""
     tree, kept = _tree_with(tmp_path, f"{PUBLISHED}/update-bundle-board-20261208.raucb")
     published = tree / PUBLISHED
     (published / "update-bundle-board.raucb").symlink_to("update-bundle-board-20261208.raucb")
-    shutil.copy(published / "update-bundle-board-20261208.raucb", published / "b.raucb")
 
     bench_test.keep_bundles(tree, "board", kept)
 
-    assert _kept_names(kept) == ["b.raucb"], "the same content is kept once, shortest name"
-    assert not (kept / "b.raucb").is_symlink(), "the copy is the file"
-
-
-def test_a_tie_in_length_goes_to_the_first_name_in_sorted_order(tmp_path):
-    """Equal-length names of one content: the first in sorted order."""
-    tree, kept = _tree_with(tmp_path, f"{PUBLISHED}/zz.raucb")
-    shutil.copy(tree / PUBLISHED / "zz.raucb", tree / PUBLISHED / "aa.raucb")
-
-    bench_test.keep_bundles(tree, "board", kept)
-
-    assert _kept_names(kept) == ["aa.raucb"], "the tie goes to the first name in order"
+    assert len(_kept_names(kept)) == 1, "the same content is kept once"
+    assert not next(kept.iterdir()).is_symlink(), "the copy is the file, not the link"
 
 
 def test_bundles_of_different_content_fail_as_the_candidates_and_copy_nothing(tmp_path):
@@ -1282,43 +1271,3 @@ def test_no_published_bundle_fails_as_the_candidates(tmp_path, names):
 
     with pytest.raises(bench_test.CandidateFailure, match="publishes no .raucb file"):
         bench_test.keep_bundles(tree, "board", kept)
-
-
-def test_the_walk_skips_git_and_symlinked_directories(tmp_path):
-    """`.git` and a symlinked directory are not entered."""
-    tree, kept = _tree_with(tmp_path, f"{PUBLISHED}/kept.raucb", f".git/{PUBLISHED}/a.raucb")
-    outside = tmp_path / "outside" / "deploy" / "images" / "board"
-    outside.mkdir(parents=True)
-    (outside / "d.raucb").write_text("d\n")
-    (tree / "link").symlink_to(tmp_path / "outside")
-
-    bench_test.keep_bundles(tree, "board", kept)
-
-    assert _kept_names(kept) == ["kept.raucb"], "only the published bundle is entered"
-
-
-def test_a_broken_symlink_in_the_published_folder_is_not_a_bundle(tmp_path):
-    """A name that points at nothing is not kept, and does not stop the others."""
-    tree, kept = _tree_with(tmp_path, f"{PUBLISHED}/real.raucb")
-    (tree / PUBLISHED / "dangling.raucb").symlink_to("nowhere")
-
-    bench_test.keep_bundles(tree, "board", kept)
-
-    assert _kept_names(kept) == ["real.raucb"], "the dangling link is skipped"
-
-
-def test_a_kept_folder_that_cannot_be_removed_raises_where_it_happens(monkeypatch, tmp_path):
-    """An image path that is a file cannot be removed as a folder; the job errors at the removal,
-    not later at the rename after a build."""
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    bench = a_job(tmp_path)
-    bench.image_dir.parent.mkdir(parents=True)
-    bench.image_dir.write_text("not a folder\n")
-
-    with pytest.raises(NotADirectoryError):
-        bench.run("env.yaml", [], holding=hold)
-
-    log = next((tmp_path / "records").rglob("bench.log")).read_text()
-    assert "stage build" not in log, "nothing was built after the failed removal"

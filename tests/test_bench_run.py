@@ -223,10 +223,14 @@ class TestAJob:
         self.bench.jobs_after_waiting()
 
         (suite,) = self.steps("target_suite")
-        assert suite.image == [f"update-bundle-{MACHINE}.raucb"], (
-            f"the image holds the bundle the layer's hook left in its tree, and nothing else: "
-            f"{suite.image}"
+        bundle = self.bench.image(self.sha) / f"update-bundle-{MACHINE}.raucb"
+        assert list(bundle.parent.iterdir()) == [bundle], (
+            "the image folder holds the bundle the layer's hook left in its tree, and nothing else"
         )
+        assert suite.args[suite.args.index("--bench-image") + 1] == str(bundle), (
+            f"the target suite is given the kept bundle as --bench-image: {suite.args}"
+        )
+        assert suite.image == str(bundle), f"its bench_image fixture is the kept bundle: {suite}"
 
     def test_an_empty_kept_folder_is_removed_and_the_commit_is_built_again(self):
         self.bench.image(self.sha).mkdir(parents=True)
@@ -236,9 +240,8 @@ class TestAJob:
 
         assert len(self.steps("build")) == 1, "the builder ran for the empty folder"
         (suite,) = self.steps("target_suite")
-        assert suite.image == [f"update-bundle-{MACHINE}.raucb"], (
-            f"the folder now holds the build: {suite.image}"
-        )
+        bundle = self.bench.image(self.sha) / f"update-bundle-{MACHINE}.raucb"
+        assert suite.image == str(bundle), f"the folder now holds the build: {suite.image}"
 
     def test_a_bundle_hook_that_leaves_no_bundle_fails_as_the_candidate(self):
         sha = self.layer.set_hook("bundle", f"{sys.executable} tools/step.py bundle", "no image")
@@ -271,10 +274,10 @@ class TestAJob:
                 f"{hook.step} gets the board's machine {MACHINE}: {hook.env}"
             )
             assert "BENCH_IMAGE_DIR" not in hook.env, (
-                f"{hook.step} is not told where images are kept: {hook.env}"
+                f"{hook.step} is not given an image folder: {hook.env}"
             )
 
-    def test_the_target_suite_gets_the_boards_env_image_machine_and_priority(self):
+    def test_the_target_suite_gets_the_boards_env_machine_and_priority(self):
         self.start()
         self.bench.jobs_after_waiting()
 
@@ -283,8 +286,8 @@ class TestAJob:
         assert lg_env == str(self.bench.board("prod") / "env.yaml"), (
             f"the target suite takes the board's env from boards/prod/env.yaml, not {lg_env}"
         )
-        assert suite.env.get("BENCH_IMAGE_DIR") == str(self.bench.image(self.sha)), (
-            f"the target suite installs from images/<commit>/<machine>/: {suite.env}"
+        assert "BENCH_IMAGE_DIR" not in suite.env, (
+            f"the image reaches the target suite as a fixture, not the environment: {suite.env}"
         )
         assert suite.env.get("BENCH_MACHINE") == MACHINE, (
             f"the target suite gets the board's machine {MACHINE}: {suite.env}"

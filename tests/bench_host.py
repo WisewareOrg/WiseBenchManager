@@ -262,8 +262,8 @@ class LayerMock:
     starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
     `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle hook
     publishes `update-bundle-<machine>.raucb` under `build/deploy/images/<machine>` in its own
-    working directory and knows nothing of where the bench keeps images; a step logs what
-    `BENCH_IMAGE_DIR` held when it ran. The layer is a locked uv project whose `dev` group pins
+    working directory and knows nothing of where the bench keeps images; a suite logs its
+    `bench_image` fixture. The layer is a locked uv project whose `dev` group pins
     `wisebench` from the checkout under test.
 
     Args:
@@ -368,8 +368,8 @@ class Step:
         args (list[str]): A suite's pytest arguments; empty for a hook.
         time (float): When it ran, in seconds since the epoch.
         module (str): For a suite, the file the `wisebench` pytest plugin was imported from.
-        image (list[str] | None): The paths of the files under `BENCH_IMAGE_DIR` when it ran,
-            relative to it; None when the step was not given one.
+        image (str | None): The suite's `bench_image` fixture, the image file it was given; None
+            when it was given none, and for a hook.
     """
 
     step: str
@@ -379,7 +379,7 @@ class Step:
     args: list
     time: float
     module: str = ""
-    image: list | None = None
+    image: str | None = None
 
 
 _STEP = '''"""Log one step of the layer mock, and do what the control file says."""
@@ -395,7 +395,7 @@ LOG = Path({log!r})
 CONTROL = Path({control!r})
 
 
-def record(step, args=(), module=""):
+def record(step, args=(), module="", image=None):
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True
     ).stdout.strip()
@@ -403,14 +403,11 @@ def record(step, args=(), module=""):
     env = {{
         key: value for key, value in os.environ.items() if key.startswith("BENCH_") or key in seen
     }}
-    image = os.environ.get("BENCH_IMAGE_DIR")
-    kept = None if image is None else sorted(
-        str(path.relative_to(image)) for path in Path(image).rglob("*") if not path.is_dir()
-    )
     with LOG.open("a") as log:
         line = {{
             "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
-            "time": time.time(), "module": module, "image": kept,
+            "time": time.time(), "module": module,
+            "image": None if image is None else str(image),
         }}
         log.write(json.dumps(line) + "\\n")
     outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
@@ -464,9 +461,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from step import record
 
 
-def test_{step}(request):
+def test_{step}(request, bench_image):
     outcome = record(
-        "{step}", request.config.invocation_params.args, wisebench.fixtures.plugin.__file__
+        "{step}",
+        request.config.invocation_params.args,
+        wisebench.fixtures.plugin.__file__,
+        bench_image,
     )
     if outcome == "fault":
         pytest.exit("mock fault", returncode=3)

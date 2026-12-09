@@ -133,6 +133,28 @@ def test_bench_candidate_reads_the_command_line_option(pytester, monkeypatch):
     result.assert_outcomes(passed=1)
 
 
+def test_bench_image_defaults_to_none(pytester, monkeypatch):
+    """bench_image is None without --bench-image."""
+    pytester.makepyfile("""
+        def test_image_is_none(bench_image):
+            assert bench_image is None
+    """)
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=1)
+
+
+def test_bench_image_reads_the_command_line_option_as_a_path(pytester, monkeypatch):
+    """bench_image is a pathlib.Path of --bench-image's value."""
+    pytester.makepyfile("""
+        from pathlib import Path
+
+        def test_image_is_the_kept_file(bench_image):
+            assert bench_image == Path("/kept/update-bundle.raucb")
+    """)
+    result = pytester.runpytest("--bench-image", "/kept/update-bundle.raucb")
+    result.assert_outcomes(passed=1)
+
+
 def test_a_run_outside_a_job_writes_no_record_and_prints_no_bench_line(
     pytester, monkeypatch, bench_clone
 ):

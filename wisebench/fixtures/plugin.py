@@ -1,4 +1,4 @@
-"""pytest plugin: the `bench_candidate` and `proxy` fixtures, the record and run.json.
+"""pytest plugin: the `bench_candidate`, `bench_image` and `proxy` fixtures, record and run.json.
 
 With `BENCH_RECORD_DIR` set, each run writes `report.jsonl` and `run.json` directly into it;
 without it, a run writes no record. With it set the plugin also
@@ -33,6 +33,7 @@ BENCH_SET = "BENCH_SET"
 BENCH_SKIP_BUILD = "BENCH_SKIP_BUILD"
 
 BENCH_CANDIDATE_OPTION = "--bench-candidate"
+BENCH_IMAGE_OPTION = "--bench-image"
 
 # run.json field name -> environment variable name.
 BENCH_FIELDS = {
@@ -73,12 +74,13 @@ def _run_dir():
 
 
 def pytest_addoption(parser):
-    """Registers the --bench-candidate command-line option.
+    """Registers the --bench-candidate and --bench-image command-line options.
 
     Args:
         parser (pytest.Parser): pytest's own command-line parser.
     """
     parser.addoption(BENCH_CANDIDATE_OPTION, default=None)
+    parser.addoption(BENCH_IMAGE_OPTION, default=None)
 
 
 @pytest.fixture(scope="session")
@@ -94,6 +96,22 @@ def bench_candidate(request):
         str | None: The commit this run built from, or `None` outside a built run.
     """
     return request.config.getoption(BENCH_CANDIDATE_OPTION)
+
+
+@pytest.fixture(scope="session")
+def bench_image(request):
+    """The image file this run built, or `None` without one.
+
+    A layer's own session fixture reads this to install the image on the board.
+
+    Args:
+        request (pytest.FixtureRequest): The requesting test's fixture request.
+
+    Returns:
+        pathlib.Path | None: The kept image file, or `None` outside a built run.
+    """
+    value = request.config.getoption(BENCH_IMAGE_OPTION)
+    return None if value is None else Path(value)
 
 
 @pytest.hookimpl(tryfirst=True)
