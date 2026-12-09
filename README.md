@@ -89,11 +89,11 @@ job whose image folder, `images/<commit>/<machine>/`, is not empty does not buil
 built job's target suite gets that commit as the `bench_candidate` fixture's value; a layer's own
 fixture installs it on the board, and the first target-suite test asserts the booted board's
 `/etc/buildinfo` names that commit. A `--skip-build` job skips the build, `bundle` and the host
-suite, and its target suite gets `bench_candidate` `None` instead and runs against the board as it
-already is; its record carries an explicit `skip_build` field, and such a run is never evidence
-for a review or an investigation, both of which need a build. A CI job never skips the build.
-Arguments after `--` reach pytest unchanged; the record lists the tests that ran, whatever a
-layer's own tests recorded against them, and the exact command line.
+suite, and its target suite gets `bench_candidate` and `bench_image` `None` instead and runs
+against the board as it already is; its record carries an explicit `skip_build` field, and such a
+run is never evidence for a review or an investigation, both of which need a build. A CI job never
+skips the build. Arguments after `--` reach pytest unchanged; the record lists the tests that ran,
+whatever a layer's own tests recorded against them, and the exact command line.
 
 ## The job
 
@@ -245,8 +245,8 @@ runner does add:
 | Fixture | Gives |
 |---|---|
 | `proxy(har)` | mitmproxy serving that HAR file on a forwarded loopback port, yielded as a `Proxy` whose `port`, `served()` and `killed()` a test reads; a miss kills the connection, is listed by `killed()`, and never ends the session; the file's hash and the served and killed counts go into the record |
-| `bench_image` | the image file this run built, kept in `images/<commit>/<machine>/`, as a `pathlib.Path` session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that image on the board. |
 | `bench_candidate` | the commit this run built, as a session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that commit on the board through the layer's own update procedure. |
+| `bench_image` | the image file this run built, kept in `images/<commit>/<machine>/`, as a `pathlib.Path` session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that image on the board. |
 
 Everything that names the application under test — its units, its paths on the board, its page state, its
 replay sets — lives in the layer's own `conftest.py` and tests, built on labgrid's fixtures and the
