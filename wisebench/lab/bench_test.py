@@ -205,14 +205,14 @@ def keep_bundles(tree, machine, folder):
             if name.endswith(".raucb"):
                 path = Path(directory, name)
                 if path.is_file():
-                    by_content.setdefault(_sha256(path), []).append(path)
+                    by_content.setdefault(_sha256(path), path)
     if not by_content:
         raise CandidateFailure(f"the tree publishes no .raucb file in deploy/images/{machine}")
     if len(by_content) > 1:
         raise CandidateFailure(
             f"the tree publishes {len(by_content)} different bundles for {machine}"
         )
-    ((path, *_),) = by_content.values()
+    (path,) = by_content.values()
     shutil.copy2(path, folder / path.name)
 
 

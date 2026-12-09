@@ -100,7 +100,7 @@ def bench_candidate(request):
 
 @pytest.fixture(scope="session")
 def bench_image(request):
-    """The image file this run built, or `None` without one.
+    """The kept image of the commit under test, or `None` without one.
 
     A layer's own session fixture reads this to install the image on the board.
 

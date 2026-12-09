@@ -580,7 +580,7 @@ class BenchHost:
         return self.root / "images" / sha / machine
 
     def keep_image(self, sha, machine=MACHINE):
-        """Make the kept image of `sha` for `machine`, with the file the layer mock names."""
+        """Make the kept image of `sha` for `machine`, with the bundle the layer mock publishes."""
         folder = self.image(sha, machine)
         folder.mkdir(parents=True)
         (folder / f"update-bundle-{machine}.raucb").touch()

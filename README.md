@@ -246,7 +246,7 @@ runner does add:
 |---|---|
 | `proxy(har)` | mitmproxy serving that HAR file on a forwarded loopback port, yielded as a `Proxy` whose `port`, `served()` and `killed()` a test reads; a miss kills the connection, is listed by `killed()`, and never ends the session; the file's hash and the served and killed counts go into the record |
 | `bench_candidate` | the commit this run built, as a session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that commit on the board through the layer's own update procedure. |
-| `bench_image` | the image file this run built, kept in `images/<commit>/<machine>/`, as a `pathlib.Path` session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that image on the board. |
+| `bench_image` | the kept image of the commit under test, in `images/<commit>/<machine>/`, as a `pathlib.Path` session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that image on the board. |
 
 Everything that names the application under test — its units, its paths on the board, its page state, its
 replay sets — lives in the layer's own `conftest.py` and tests, built on labgrid's fixtures and the
