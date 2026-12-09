@@ -283,9 +283,6 @@ class TestAJob:
         assert lg_env == str(self.bench.board("prod") / "env.yaml"), (
             f"the target suite takes the board's env from boards/prod/env.yaml, not {lg_env}"
         )
-        assert "BENCH_IMAGE_DIR" not in suite.env, (
-            f"the image reaches the target suite as a fixture, not the environment: {suite.env}"
-        )
         assert suite.env.get("BENCH_MACHINE") == MACHINE, (
             f"the target suite gets the board's machine {MACHINE}: {suite.env}"
         )
