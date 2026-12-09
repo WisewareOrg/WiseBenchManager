@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+MACHINE = "raspberrypi0-wifi"
+
 
 def isolate_home(env, home):
     """Make `home` the HOME every process of the test sees, mise's included.
@@ -95,6 +97,7 @@ def write_bench_toml(
     host_suite="host_suite",
     target_suite="target_suite",
 ):
+    """Write `repo`'s bench.toml."""
     (repo / "bench.toml").write_text(f"""
 [hooks]
 precondition = "{precondition}"
@@ -105,6 +108,13 @@ bundle = "{bundle}"
 host_suite = "{host_suite}"
 target_suite = "{target_suite}"
 """)
+
+
+def leave_bundle(tree, machine=MACHINE):
+    """Leave in `tree` the bundle a build for `machine` publishes."""
+    published = tree / "build" / "tmp" / "deploy" / "images" / machine
+    published.mkdir(parents=True, exist_ok=True)
+    (published / f"update-bundle-{machine}.raucb").touch()
 
 
 def settings_file():
@@ -256,7 +266,8 @@ def a_job(
 ):
     """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
 
-    Both trees exist, so the job makes none; its clone is a path nothing lives at.
+    Both trees exist, so the job makes none; its clone is a path nothing lives at. A bundle for
+    its machine is left in the tree, as a build leaves it.
 
     Args:
         checkout (pathlib.Path): The board's checkout, and the builder's tree.
@@ -274,6 +285,7 @@ def a_job(
     """
     from wisebench.lab import bench_test
 
+    leave_bundle(checkout)
     sha = sha or head_sha(checkout)
     job = bench_test.BenchTest(
         checkout,
@@ -282,8 +294,8 @@ def a_job(
         result_dir=checkout / "records",
         builder=checkout,
         clone=checkout / "no-clone",
-        image_dir=checkout / "images" / sha / "raspberrypi0-wifi",
-        machine="raspberrypi0-wifi",
+        image_dir=checkout / "images" / sha / MACHINE,
+        machine=MACHINE,
         priority=-1,
         name=f"hand-zero-{sha[:7]}",
         sha=sha,

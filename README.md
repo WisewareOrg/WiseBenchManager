@@ -1,6 +1,6 @@
 # WiseBenchManager
 
-A generic pytest hardware-in-the-loop runner for over-the-air updated boards. It takes a git ref of a
+A pytest hardware-in-the-loop runner for Yocto-built, RAUC-updated boards. It takes a git ref of a
 Yocto layer through build and test to a verdict, and it knows nothing about the application the board
 runs — installing a candidate on the board is the layer's own job, through its own fixture. Design
 decisions are in [`docs/decisions/`](docs/decisions/README.md).
@@ -85,15 +85,15 @@ reserving nothing and printing nothing. An exec from any other process reserves 
 even one started in the held tree.
 
 A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
-job whose image is kept, at `images/<commit>/<machine>/`, does not build it again. A built job's
-target suite gets that commit as the `bench_candidate` fixture's value; a layer's own fixture
-installs it on the board, and the first target-suite test asserts the booted board's `/etc/buildinfo`
-names that commit. A `--skip-build` job skips the build, `bundle` and the host suite, and its
-target suite gets `bench_candidate` `None` instead and runs against the board as it already is; its
-record carries an explicit `skip_build` field, and such a run is never evidence for a review or an
-investigation, both of which need a build. A CI job never skips the build. Arguments after `--`
-reach pytest unchanged; the record lists the tests that ran, whatever a layer's own tests recorded
-against them, and the exact command line.
+job whose image folder, `images/<commit>/<machine>/`, is not empty does not build it again. A
+built job's target suite gets that commit as the `bench_candidate` fixture's value; a layer's own
+fixture installs it on the board, and the first target-suite test asserts the booted board's
+`/etc/buildinfo` names that commit. A `--skip-build` job skips the build, `bundle` and the host
+suite, and its target suite gets `bench_candidate` and `bench_image` `None` instead and runs
+against the board as it already is; its record carries an explicit `skip_build` field, and such a
+run is never evidence for a review or an investigation, both of which need a build. A CI job never
+skips the build. Arguments after `--` reach pytest unchanged; the record lists the tests that ran,
+whatever a layer's own tests recorded against them, and the exact command line.
 
 ## The job
 
@@ -101,14 +101,19 @@ A job is one process that holds the builder, then its board. Both phases write o
 board's `records/`.
 
 1. Unless its image is kept or it is `--skip-build`, it waits for the builder. Holding it, in
-   `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks, which write the
-   image to `BENCH_IMAGE_DIR`, and the `host_suite`: pytest on the pipeline host against the built
-   artefacts, before anything is installed. It then releases the builder.
+   `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks. It then keeps
+   the bundle in the builder's `deploy/images/<machine>/` directory, wherever that is under the
+   tree, in `images/<commit>/<machine>/`: copies of one content are kept once, and none, or more
+   than one content, fails the job as the candidate's failure with nothing kept. A kept folder that
+   is empty is removed and the commit is built again. It then runs the `host_suite`: pytest on the
+   pipeline host against the built artefacts, before anything is installed. It then releases the
+   builder.
 2. It waits for its board. Holding it, in `boards/<name>/checkout/` it runs the `precondition` hook
    again, then the `target_suite`: pytest against the board, with the board's own `env.yaml`, the
-   built commit as the `bench_candidate` fixture's value and the image in `BENCH_IMAGE_DIR`. A layer's
-   own session fixture reads the fixture and installs that commit on the board, through the layer's
-   own update procedure, before any test in the suite runs. It then releases the board.
+   built commit as the `bench_candidate` fixture's value and the kept image file as the
+   `bench_image` fixture's. A layer's own session fixture reads them and installs that commit on the
+   board, through the layer's own update procedure, before any test in the suite runs. It then
+   releases the board.
 3. Verdict. For a CI job, it completes the check run the tick started, with the verdict and the
    record's path, `boards/<name>/records/<stamp>`; for a job started by hand, the record alone.
 
@@ -211,10 +216,9 @@ A one-time, by-hand step, before `[github]` can be filled in:
    `~/.config/wisebench/bench.toml`.
 
 A hook is a command run with the tree it runs in, the `builder/` or the board's `checkout/`
-worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_IMAGE_DIR`
-(`images/<commit>/<machine>/`), `BENCH_MACHINE` (the board's `machine=` tag) and `BENCH_PRIORITY`
-(the job's labgrid priority, -1 or -2) in its environment, output appended to that job's
-`bench.log`; its exit status is pass or fail.
+worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_MACHINE` (the
+board's `machine=` tag) and `BENCH_PRIORITY` (the job's labgrid priority, -1 or -2) in its
+environment, output appended to that job's `bench.log`; its exit status is pass or fail.
 The builder phase's steps also get `BENCH_HOLDS_BUILD=1`: the job already holds `build`, so a layer's
 build script that reserves it itself takes nothing. The target suite's own builds do not get it, and
 wait in the builder's line at the job's priority like any other build. The suites are ordinary
@@ -223,9 +227,10 @@ made by `uv sync --locked` and kept between jobs) under `mise exec`, with the ho
 minus `PYTHONPATH`, so a layer's test helpers import whatever its own lock ships. The checkout's own
 `pyproject.toml` `addopts` never reach that run. A layer pins WiseBenchManager in its dev
 dependencies, as a uv git source of this repository with `tag = "vX.Y.Z"`, which is where `proxy`,
-`bench_candidate` and the plugin come from, and declares mitmproxy in its own `mise.toml`, which
-puts `mitmdump` on `PATH` for the `proxy` fixture and for recording. A layer that pins none has no
-`bench_candidate`, so its target suite exits 4 on `--bench-candidate`, a bench fault.
+`bench_candidate`, `bench_image` and the plugin come from, and declares mitmproxy in its own
+`mise.toml`, which puts `mitmdump` on `PATH` for the `proxy` fixture and for recording. A layer
+that pins none has no `bench_candidate` or `bench_image`, so its target suite exits 4 on
+`--bench-candidate`, a bench fault.
 
 The host's `bench` runs every job, by hand or from the tick. A project's pinned `bench` is its
 recipes' CLI (`bench exec`), not a second runner. A release is a git tag `vX.Y.Z`, which Renovate
@@ -241,6 +246,7 @@ runner does add:
 |---|---|
 | `proxy(har)` | mitmproxy serving that HAR file on a forwarded loopback port, yielded as a `Proxy` whose `port`, `served()` and `killed()` a test reads; a miss kills the connection, is listed by `killed()`, and never ends the session; the file's hash and the served and killed counts go into the record |
 | `bench_candidate` | the commit this run built, as a session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that commit on the board through the layer's own update procedure. |
+| `bench_image` | the kept image of the commit under test, in `images/<commit>/<machine>/`, as a `pathlib.Path` session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that image on the board. |
 
 Everything that names the application under test — its units, its paths on the board, its page state, its
 replay sets — lives in the layer's own `conftest.py` and tests, built on labgrid's fixtures and the

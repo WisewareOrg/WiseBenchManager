@@ -25,7 +25,7 @@ class TestTheTick:
         bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         bench.add_builder(layer)
         bench.add_board("zero", layer)
-        bench.image(layer.sha).mkdir(parents=True)
+        bench.keep_image(layer.sha)
         key = tmp_path / "app.pem"
         key.write_text("not-a-real-key")
         add_settings(

@@ -21,7 +21,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from helpers import git, head_sha, repo_with_one_commit, worktrees
+from helpers import MACHINE, git, head_sha, repo_with_one_commit, worktrees
 from tenacity import (
     Retrying,
     retry_if_exception_type,
@@ -34,7 +34,6 @@ import wisebench
 from wisebench.lab import bench_run, check
 
 BIN = Path(sys.executable).parent
-MACHINE = "raspberrypi0-wifi"
 GITHUB_REPO = "acme/layer"
 
 
@@ -261,9 +260,11 @@ class LayerMock:
     then sleeps), `killed` (a suite's test kills the job with `SIGKILL`, then passes), `hang`
     (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
     starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
-    `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle
-    hook writes `candidate.raucb` into `BENCH_IMAGE_DIR`. The layer is a locked uv project whose
-    `dev` group pins `wisebench` from the checkout under test.
+    `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle hook
+    publishes `update-bundle-<machine>.raucb` under `build/deploy/images/<machine>` in its own
+    working directory and knows nothing of where the bench keeps images; a suite logs its
+    `bench_image` fixture. The layer is a locked uv project whose `dev` group pins
+    `wisebench` from the checkout under test.
 
     Args:
         directory (pathlib.Path): Where the repository, `origin`, and the log and control files go.
@@ -286,11 +287,12 @@ class LayerMock:
             _STEP.format(log=str(self.log), control=str(self.control), job=bench_run.__name__)
         )
         hook = f"{sys.executable} tools/step.py"
+        published, bundle = f"build/deploy/images/{MACHINE}", f"update-bundle-{MACHINE}.raucb"
         (self.origin / "bench.toml").write_text(
             "[hooks]\n"
             f'precondition = "{hook} precondition"\n'
             f'build = "{hook} build"\n'
-            f'bundle = "{hook} bundle && touch \\"$BENCH_IMAGE_DIR/candidate.raucb\\""\n'
+            f'bundle = "{hook} bundle && mkdir -p {published} && touch {published}/{bundle}"\n'
             "[tests]\n"
             'host_suite = "host_suite"\n'
             'target_suite = "target_suite"\n'
@@ -366,6 +368,8 @@ class Step:
         args (list[str]): A suite's pytest arguments; empty for a hook.
         time (float): When it ran, in seconds since the epoch.
         module (str): For a suite, the file the `wisebench` pytest plugin was imported from.
+        image (str | None): The suite's `bench_image` fixture, the image file it was given; None
+            when it was given none, and for a hook.
     """
 
     step: str
@@ -375,6 +379,7 @@ class Step:
     args: list
     time: float
     module: str = ""
+    image: str | None = None
 
 
 _STEP = '''"""Log one step of the layer mock, and do what the control file says."""
@@ -390,7 +395,7 @@ LOG = Path({log!r})
 CONTROL = Path({control!r})
 
 
-def record(step, args=(), module=""):
+def record(step, args=(), module="", image=None):
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True
     ).stdout.strip()
@@ -402,6 +407,7 @@ def record(step, args=(), module=""):
         line = {{
             "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
             "time": time.time(), "module": module,
+            "image": None if image is None else str(image),
         }}
         log.write(json.dumps(line) + "\\n")
     outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
@@ -455,9 +461,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from step import record
 
 
-def test_{step}(request):
+def test_{step}(request, bench_image):
     outcome = record(
-        "{step}", request.config.invocation_params.args, wisebench.fixtures.plugin.__file__
+        "{step}",
+        request.config.invocation_params.args,
+        wisebench.fixtures.plugin.__file__,
+        bench_image,
     )
     if outcome == "fault":
         pytest.exit("mock fault", returncode=3)
@@ -569,6 +578,12 @@ class BenchHost:
     def image(self, sha, machine=MACHINE):
         """The folder a finished image of `sha` for `machine` is kept in."""
         return self.root / "images" / sha / machine
+
+    def keep_image(self, sha, machine=MACHINE):
+        """Make the kept image of `sha` for `machine`, with the bundle the layer mock publishes."""
+        folder = self.image(sha, machine)
+        folder.mkdir(parents=True)
+        (folder / f"update-bundle-{machine}.raucb").touch()
 
     def records(self, board):
         """Every run's `bench.log` in board `board`'s records."""

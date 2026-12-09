@@ -1177,3 +1177,97 @@ def _real_run_spy(monkeypatch):
 
     monkeypatch.setattr(subprocess, "Popen", spy)
     return seen
+
+
+def _tree_with(tmp_path, *names):
+    """A tree under `tmp_path` holding each of `names` as a file whose content is its own name, and
+    an empty folder to keep them in."""
+    tree, kept = tmp_path / "tree", tmp_path / "kept"
+    tree.mkdir()
+    for name in names:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        (tree / name).write_text(f"{name}\n")
+    kept.mkdir()
+    return tree, kept
+
+
+def _kept_names(kept):
+    return sorted(p.name for p in kept.iterdir())
+
+
+PUBLISHED = "build/tmp/deploy/images/board"
+
+
+def test_keep_bundles_keeps_the_bundle_published_for_the_machine(tmp_path):
+    """Only a `*.raucb` in `deploy/images/<machine>` is kept: not a RAUC fixture file, another
+    machine's folder, a file of another type in the folder, or a bundle one level down."""
+    tree, kept = _tree_with(
+        tmp_path,
+        f"{PUBLISHED}/update-bundle-board.raucb",
+        "tests/fixtures/rauc/update-bundle-board.raucb",
+        f"{PUBLISHED}/update-bundle-board.manifest",
+        "build/tmp/deploy/images/other/update-bundle-other.raucb",
+        f"{PUBLISHED}/sub/nested-board.raucb",
+    )
+
+    bench_test.keep_bundles(tree, "board", kept)
+
+    assert _kept_names(kept) == ["update-bundle-board.raucb"], (
+        "the one bundle published for the machine is kept, by its basename"
+    )
+
+
+def test_a_work_directory_copy_of_another_content_is_ignored(tmp_path):
+    """A work directory holds a bundle under the same name from another commit's build; only the
+    published folder counts."""
+    work = "build/tmp/work/board/update-bundle/1.0/deploy-update-bundle"
+    tree, kept = _tree_with(
+        tmp_path, f"{PUBLISHED}/update-bundle-board.raucb", f"{work}/update-bundle-board.raucb"
+    )
+    (tree / work / "update-bundle-board.raucb").write_text("older commit\n")
+
+    bench_test.keep_bundles(tree, "board", kept)
+
+    assert (kept / "update-bundle-board.raucb").read_text() == (
+        f"{PUBLISHED}/update-bundle-board.raucb\n"
+    ), "the published bundle is kept, not the work directory's"
+
+
+def test_one_bundle_under_two_names_is_kept_once(tmp_path):
+    """Yocto's deploy folder holds a bundle and a symlink to it under another name; one is kept."""
+    tree, kept = _tree_with(tmp_path, f"{PUBLISHED}/update-bundle-board-20261208.raucb")
+    published = tree / PUBLISHED
+    (published / "update-bundle-board.raucb").symlink_to("update-bundle-board-20261208.raucb")
+
+    bench_test.keep_bundles(tree, "board", kept)
+
+    assert len(_kept_names(kept)) == 1, "the same content is kept once"
+    assert not next(kept.iterdir()).is_symlink(), "the copy is the file, not the link"
+
+
+def test_bundles_of_different_content_fail_as_the_candidates_and_copy_nothing(tmp_path):
+    """The layer installs one bundle; two contents published for the machine fail the job."""
+    tree, kept = _tree_with(tmp_path, f"{PUBLISHED}/one.raucb", f"{PUBLISHED}/two.raucb")
+
+    with pytest.raises(bench_test.CandidateFailure, match="2 different bundles for board"):
+        bench_test.keep_bundles(tree, "board", kept)
+
+    assert _kept_names(kept) == [], "nothing is copied"
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        [],
+        ["tests/good-bundle.raucb"],
+        ["build/tmp/deploy/images/other/update-bundle-other.raucb"],
+        [f"{PUBLISHED}/update-bundle-board.txt"],
+    ],
+    ids=["empty tree", "fixture outside deploy/images", "another machine", "not a bundle"],
+)
+def test_no_published_bundle_fails_as_the_candidates(tmp_path, names):
+    """Zero matches is the candidate's failure."""
+    tree, kept = _tree_with(tmp_path, *names)
+
+    with pytest.raises(bench_test.CandidateFailure, match="publishes no .raucb file"):
+        bench_test.keep_bundles(tree, "board", kept)

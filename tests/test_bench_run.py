@@ -9,6 +9,7 @@ import contextlib
 import os
 import re
 import signal
+import sys
 import threading
 import time
 from datetime import datetime
@@ -91,9 +92,9 @@ class TestAJob:
         """The reason line of the board's `DISABLED`."""
         return self.bench.disabled("prod").read_text().splitlines()[1]
 
-    def keep_image(self):
-        """Make the kept image folder of the layer's commit for the board's machine."""
-        self.bench.image(self.sha).mkdir(parents=True)
+    def keep_image(self, sha=None):
+        """Make the kept image folder of a commit, the layer's by default."""
+        self.bench.keep_image(sha or self.sha)
 
     def reservation_for(self, place):
         """Wait for a reservation whose filter names `place`; it, or None."""
@@ -158,12 +159,20 @@ class TestAJob:
         assert self.reservation_for_now("build") is None, "the job no longer waits for the builder"
 
     @pytest.mark.parametrize(
-        ("needs_no_build", "options"),
-        [("its image is kept", ()), ("--skip-build", ("--skip-build",))],
+        ("needs_no_build", "kept", "options"),
+        [
+            ("its image is kept", f"update-bundle-{MACHINE}.raucb", ()),
+            ("its image folder holds any file", "other", ()),
+            ("--skip-build", None, ("--skip-build",)),
+        ],
     )
-    def test_a_job_that_needs_no_build_never_waits_for_the_builder(self, needs_no_build, options):
-        if not options:
-            self.keep_image()
+    def test_a_job_that_needs_no_build_never_waits_for_the_builder(
+        self, needs_no_build, kept, options
+    ):
+        if kept:
+            folder = self.bench.image(self.sha)
+            folder.mkdir(parents=True)
+            (folder / kept).touch()
         self.coordinator.hold("build")
 
         self.start(*options)
@@ -209,12 +218,43 @@ class TestAJob:
         heads = {each.head for each in self.layer.steps()}
         assert heads == {self.sha}, f"every step runs at {self.sha}, not the trees' {later}"
 
-    def test_the_bundle_is_kept_in_the_image_folder_of_the_commit_and_machine(self):
+    def test_the_bundle_the_tree_holds_for_the_machine_is_kept_in_the_image_folder(self):
         self.start()
         self.bench.jobs_after_waiting()
 
-        bundle = self.bench.image(self.sha) / "candidate.raucb"
-        assert bundle.exists(), f"what the bundle hook wrote to BENCH_IMAGE_DIR is kept: {bundle}"
+        (suite,) = self.steps("target_suite")
+        bundle = self.bench.image(self.sha) / f"update-bundle-{MACHINE}.raucb"
+        assert list(bundle.parent.iterdir()) == [bundle], (
+            "the image folder holds the bundle the layer's hook left in its tree, and nothing else"
+        )
+        assert suite.args[suite.args.index("--bench-image") + 1] == str(bundle), (
+            f"the target suite is given the kept bundle as --bench-image: {suite.args}"
+        )
+        assert suite.image == str(bundle), f"its bench_image fixture is the kept bundle: {suite}"
+
+    def test_an_empty_kept_folder_is_removed_and_the_commit_is_built_again(self):
+        self.bench.image(self.sha).mkdir(parents=True)
+
+        self.start()
+        self.bench.jobs_after_waiting()
+
+        assert len(self.steps("build")) == 1, "the builder ran for the empty folder"
+        (suite,) = self.steps("target_suite")
+        bundle = self.bench.image(self.sha) / f"update-bundle-{MACHINE}.raucb"
+        assert suite.image == str(bundle), f"the folder now holds the build: {suite.image}"
+
+    def test_a_bundle_hook_that_leaves_no_bundle_fails_as_the_candidate(self):
+        sha = self.layer.set_hook("bundle", f"{sys.executable} tools/step.py bundle", "no image")
+
+        self.launch_after_the_queue_fetch(sha)
+        self.bench.jobs_after_waiting()
+
+        text = self.record_of(sha)
+        reason = f"the tree publishes no .raucb file in deploy/images/{MACHINE}"
+        assert f"stage bundle failed reason={reason}" in text, f"the bundle stage fails: {text}"
+        assert text.rstrip().endswith("run failed"), f"the candidate's failure: {text}"
+        assert not self.bench.image(sha).exists(), "nothing is kept"
+        assert not self.bench.disabled("prod").exists(), "it is not a bench fault"
 
     def test_the_build_and_bundle_hooks_run_holding_the_builder_at_hand_priority(self):
         self.start()
@@ -234,7 +274,7 @@ class TestAJob:
                 f"{hook.step} gets the board's machine {MACHINE}: {hook.env}"
             )
 
-    def test_the_target_suite_gets_the_boards_env_image_machine_and_priority(self):
+    def test_the_target_suite_gets_the_boards_env_machine_and_priority(self):
         self.start()
         self.bench.jobs_after_waiting()
 
@@ -242,9 +282,6 @@ class TestAJob:
         lg_env = suite.args[suite.args.index("--lg-env") + 1]
         assert lg_env == str(self.bench.board("prod") / "env.yaml"), (
             f"the target suite takes the board's env from boards/prod/env.yaml, not {lg_env}"
-        )
-        assert suite.env.get("BENCH_IMAGE_DIR") == str(self.bench.image(self.sha)), (
-            f"the target suite installs from images/<commit>/<machine>/: {suite.env}"
         )
         assert suite.env.get("BENCH_MACHINE") == MACHINE, (
             f"the target suite gets the board's machine {MACHINE}: {suite.env}"
@@ -401,7 +438,7 @@ class TestAJob:
         for tree in (self.builder, self.checkout):
             git(tree, "fetch", "-q", "origin")
         for sha in (self.sha, second):
-            self.bench.image(sha).mkdir(parents=True)
+            self.keep_image(sha)
         self.coordinator.hold("prod")
         if fault == "in its target suite":
             self.layer.make(target_suite="fault")
