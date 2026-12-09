@@ -150,8 +150,7 @@ target_suite = "tests/target_suite"
 The image is not named in `bench.toml`. After the `bundle` hook the bench walks the builder's tree
 for files whose names end in `.raucb` and contain the board's machine, and copies them into
 `images/<commit>/<machine>/`, which the target suite is handed as `BENCH_IMAGE_DIR`. The walk skips
-`.git`, a symlinked directory, and the directories the job's `SSTATE_DIR` and `DL_DIR` name. Files
-of one content are kept once, under the shortest name; two files of different content with one
+`.git` and symlinked directories. Files of one content are kept once, under the shortest name; two files of different content with one
 name, or no file at all, fail the job as the candidate's failure, and nothing is kept. An empty
 kept folder is removed, and the commit is built again.
 

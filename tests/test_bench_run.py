@@ -228,40 +228,6 @@ class TestAJob:
             f"{suite.image}"
         )
 
-    def test_rauc_files_without_the_machine_in_their_name_are_not_kept(self):
-        hook = f"{sys.executable} tools/step.py bundle"
-        sha = self.layer.set_hook(
-            "bundle",
-            f"{hook} && touch update-bundle-{MACHINE}.raucb fixture-good.raucb "
-            f"update-bundle-other-machine.raucb",
-            "bundle and fixtures",
-        )
-
-        self.launch_after_the_queue_fetch(sha)
-        self.bench.jobs_after_waiting()
-
-        (suite,) = [each for each in self.steps("target_suite") if each.head == sha]
-        assert suite.image == [f"update-bundle-{MACHINE}.raucb"], (
-            f"only the bundle named for {MACHINE} is kept: {suite.image}"
-        )
-
-    def test_one_bundle_under_two_names_is_kept_once(self):
-        hook = f"{sys.executable} tools/step.py bundle"
-        sha = self.layer.set_hook(
-            "bundle",
-            f"{hook} && echo bundle > update-bundle-{MACHINE}-20261208.raucb "
-            f"&& cp update-bundle-{MACHINE}-20261208.raucb update-bundle-{MACHINE}.raucb",
-            "one bundle twice",
-        )
-
-        self.launch_after_the_queue_fetch(sha)
-        self.bench.jobs_after_waiting()
-
-        (suite,) = [each for each in self.steps("target_suite") if each.head == sha]
-        assert suite.image == [f"update-bundle-{MACHINE}.raucb"], (
-            f"the shorter name keeps the one bundle: {suite.image}"
-        )
-
     def test_an_empty_kept_folder_is_removed_and_the_commit_is_built_again(self):
         self.bench.image(self.sha).mkdir(parents=True)
 

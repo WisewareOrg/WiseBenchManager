@@ -168,7 +168,6 @@ def _group_alive(process):
 
 
 _PRUNED_NAME = ".git"
-_PRUNED_VARIABLES = ("SSTATE_DIR", "DL_DIR")
 
 
 def _sha256(path):
@@ -180,34 +179,25 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def keep_bundles(tree, machine, env, folder):
+def keep_bundles(tree, machine, folder):
     """Copy the `*.raucb` files of `tree` named for `machine` into `folder`, once per content.
 
     A file matches when its basename ends in `.raucb` and contains `machine`. The walk does not
-    enter a `.git` directory, a symlinked directory, or a directory that the `SSTATE_DIR` or
-    `DL_DIR` of `env` names (a relative value is taken against `tree`). Files of one content are
-    copied once, under the shortest basename (the first in sorted order among equals), following
-    symlinks.
+    enter a `.git` directory or a symlinked directory. Files of one content are copied once, under
+    the shortest basename (the first in sorted order among equals), following symlinks.
 
     Args:
         tree (pathlib.Path): The builder's tree.
         machine (str): The board's machine.
-        env (Mapping[str, str]): The environment of the job's hooks.
         folder (pathlib.Path): Where the copies go.
 
     Raises:
         CandidateFailure: No file matches, or two files of different content share a basename;
             nothing is copied then.
     """
-    caches = {os.path.realpath(tree / env[name]) for name in _PRUNED_VARIABLES if env.get(name)}
     by_content = {}
     for directory, subdirectories, names in os.walk(tree):
-        subdirectories[:] = [
-            name
-            for name in subdirectories
-            if name != _PRUNED_NAME
-            and os.path.realpath(os.path.join(directory, name)) not in caches
-        ]
+        subdirectories[:] = [name for name in subdirectories if name != _PRUNED_NAME]
         for name in names:
             path = Path(directory, name)
             if name.endswith(".raucb") and machine in name and path.is_file():
@@ -527,7 +517,7 @@ class BenchTest:
             self._run_hook(config.hooks["build"], env, self.builder, "build", log)
         with self._stage(log, "bundle"):
             self._run_hook(config.hooks["bundle"], env, self.builder, "bundle", log)
-            keep_bundles(self.builder, self.machine, env, partial)
+            keep_bundles(self.builder, self.machine, partial)
         with self._stage(log, "host_suite"):
             self._run_suite("host_suite", run_dir, config.host_suite, env, [], log, python)
         partial.rename(self.image_dir)

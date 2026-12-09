@@ -1206,7 +1206,7 @@ def test_keep_bundles_keeps_the_raucb_files_named_for_the_machine(tmp_path):
         "build/deploy/update-bundle-other.raucb",
     )
 
-    bench_test.keep_bundles(tree, "board", {}, kept)
+    bench_test.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == ["update-bundle-board.raucb"], (
         "the one `.raucb` named for the machine is kept, by its basename"
@@ -1221,7 +1221,7 @@ def test_one_bundle_under_two_names_is_kept_once_under_the_shortest(tmp_path):
     (tree / "work").mkdir()
     shutil.copy(deployed, tree / "work" / "b-board.raucb")
 
-    bench_test.keep_bundles(tree, "board", {}, kept)
+    bench_test.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == ["b-board.raucb"], "the same content is kept once, shortest name"
     assert not (kept / "b-board.raucb").is_symlink(), "the copy is the file"
@@ -1232,7 +1232,7 @@ def test_a_tie_in_length_goes_to_the_first_name_in_sorted_order(tmp_path):
     tree, kept = _tree_with(tmp_path, "a/zz-board.raucb")
     shutil.copy(tree / "a" / "zz-board.raucb", tree / "a" / "aa-board.raucb")
 
-    bench_test.keep_bundles(tree, "board", {}, kept)
+    bench_test.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == ["aa-board.raucb"], "the tie goes to the first name in order"
 
@@ -1241,7 +1241,7 @@ def test_two_bundles_of_different_content_are_both_kept(tmp_path):
     """Different content, different names: each is kept."""
     tree, kept = _tree_with(tmp_path, "a/one-board.raucb", "a/two-board.raucb")
 
-    bench_test.keep_bundles(tree, "board", {}, kept)
+    bench_test.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == ["one-board.raucb", "two-board.raucb"], "both bundles are kept"
 
@@ -1252,7 +1252,7 @@ def test_two_bundles_of_different_content_and_one_name_fail_as_the_candidates(tm
     (tree / "b" / "x-board.raucb").write_text("different\n")
 
     with pytest.raises(bench_test.CandidateFailure, match="share the name"):
-        bench_test.keep_bundles(tree, "board", {}, kept)
+        bench_test.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == [], "nothing is copied"
 
@@ -1267,35 +1267,37 @@ def test_no_matching_bundle_fails_as_the_candidates(tmp_path, names):
     tree, kept = _tree_with(tmp_path, *names)
 
     with pytest.raises(bench_test.CandidateFailure, match="no .raucb file named for board"):
-        bench_test.keep_bundles(tree, "board", {}, kept)
+        bench_test.keep_bundles(tree, "board", kept)
 
 
-def test_the_walk_skips_git_symlinked_directories_and_the_job_caches(tmp_path):
-    """`.git`, a symlinked directory, and the directories SSTATE_DIR and DL_DIR name (absolute, or
-    relative to the tree) are not entered."""
-    tree, kept = _tree_with(
-        tmp_path,
-        "deploy/kept-board.raucb",
-        ".git/a-board.raucb",
-        "sstate/b-board.raucb",
-        "downloads/c-board.raucb",
-    )
+def test_the_walk_skips_git_and_symlinked_directories(tmp_path):
+    """`.git` and a symlinked directory are not entered."""
+    tree, kept = _tree_with(tmp_path, "deploy/kept-board.raucb", ".git/a-board.raucb")
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "d-board.raucb").write_text("d\n")
     (tree / "link").symlink_to(outside)
-    env = {"SSTATE_DIR": str(tree / "sstate"), "DL_DIR": "downloads"}
 
-    bench_test.keep_bundles(tree, "board", env, kept)
+    bench_test.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == ["kept-board.raucb"], "only the deploy bundle is entered"
 
 
+def test_a_broken_symlink_named_for_the_machine_is_not_a_bundle(tmp_path):
+    """A matching name that points at nothing is not kept, and does not stop the others."""
+    tree, kept = _tree_with(tmp_path, "deploy/real-board.raucb")
+    (tree / "deploy" / "dangling-board.raucb").symlink_to("nowhere")
+
+    bench_test.keep_bundles(tree, "board", kept)
+
+    assert _kept_names(kept) == ["real-board.raucb"], "the dangling link is skipped"
+
+
 def test_a_directory_named_sources_is_walked(tmp_path):
-    """No directory is skipped by name but `.git`."""
+    """Only `.git` is skipped by name: no directory is named for its build tool."""
     tree, kept = _tree_with(tmp_path, "sources/x-board.raucb")
 
-    bench_test.keep_bundles(tree, "board", {}, kept)
+    bench_test.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == ["x-board.raucb"], "a directory named sources is walked"
 
