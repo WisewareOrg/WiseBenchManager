@@ -1,6 +1,6 @@
 # WiseBenchManager
 
-A generic pytest hardware-in-the-loop runner for over-the-air updated boards. It takes a git ref of a
+A pytest hardware-in-the-loop runner for Yocto-built, RAUC-updated boards. It takes a git ref of a
 Yocto layer through build and test to a verdict, and it knows nothing about the application the board
 runs — installing a candidate on the board is the layer's own job, through its own fixture. Design
 decisions are in [`docs/decisions/`](docs/decisions/README.md).
@@ -92,8 +92,8 @@ fixture installs it on the board, and the first target-suite test asserts the bo
 suite, and its target suite gets `bench_candidate` `None` instead and runs against the board as it
 already is; its record carries an explicit `skip_build` field, and such a run is never evidence
 for a review or an investigation, both of which need a build. A CI job never skips the build.
-Arguments after `--` reach pytest unchanged; the record lists the tests that ran, whatever a layer's own tests recorded
-against them, and the exact command line.
+Arguments after `--` reach pytest unchanged; the record lists the tests that ran, whatever a
+layer's own tests recorded against them, and the exact command line.
 
 ## The job
 
@@ -147,14 +147,14 @@ host_suite   = "tests/host_suite"
 target_suite = "tests/target_suite"
 ```
 
-The image is not named in `bench.toml`. WiseBenchManager is a Yocto and RAUC runner, so it knows
-where Yocto publishes a build's images. After the `bundle` hook the bench walks the builder's tree,
-skipping `.git` and symlinked directories, for `*.raucb` files in a `deploy/images/<machine>`
-directory, and copies the bundle into `images/<commit>/<machine>/`, which the target suite is
-handed as `BENCH_IMAGE_DIR`. Copies elsewhere, such as a work directory's, are not looked at: they
-can be another commit's. Files of one content are kept once, under the shortest name. No bundle, or
-bundles of more than one content, fail the job as the candidate's failure, and nothing is kept. An
-empty kept folder is removed, and the commit is built again.
+The image is not named in `bench.toml`: the bench knows where Yocto publishes a build's images
+(CONTRIBUTING, "What this repository is not allowed to know"). After the `bundle` hook it walks the
+builder's tree, skipping `.git` and symlinked directories, for `*.raucb` files in a
+`deploy/images/<machine>` directory, and copies the bundle into `images/<commit>/<machine>/`, which
+the target suite is handed as `BENCH_IMAGE_DIR`. Copies elsewhere, such as a work directory's, are
+not looked at: they can be another commit's. Files of one content are kept once, under the shortest
+name. No bundle, or bundles of more than one content, fail the job as the candidate's failure, and
+nothing is kept. An empty kept folder is removed, and the commit is built again.
 
 The bench's own settings, `[state]`, `[github]` and `[run]`, are read from `~/.config/wisebench/bench.toml`,
 a file `bench` never writes:
