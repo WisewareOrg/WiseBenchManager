@@ -133,7 +133,7 @@ def test_bench_candidate_reads_the_command_line_option(pytester, monkeypatch):
     result.assert_outcomes(passed=1)
 
 
-def test_bench_image_defaults_to_none(pytester, monkeypatch):
+def test_bench_image_defaults_to_none(pytester):
     """bench_image is None without --bench-image."""
     pytester.makepyfile("""
         def test_image_is_none(bench_image):
@@ -143,7 +143,7 @@ def test_bench_image_defaults_to_none(pytester, monkeypatch):
     result.assert_outcomes(passed=1)
 
 
-def test_bench_image_reads_the_command_line_option_as_a_path(pytester, monkeypatch):
+def test_bench_image_reads_the_command_line_option_as_a_path(pytester):
     """bench_image is a pathlib.Path of --bench-image's value."""
     pytester.makepyfile("""
         from pathlib import Path

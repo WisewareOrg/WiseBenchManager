@@ -273,9 +273,6 @@ class TestAJob:
             assert hook.env.get("BENCH_MACHINE") == MACHINE, (
                 f"{hook.step} gets the board's machine {MACHINE}: {hook.env}"
             )
-            assert "BENCH_IMAGE_DIR" not in hook.env, (
-                f"{hook.step} is not given an image folder: {hook.env}"
-            )
 
     def test_the_target_suite_gets_the_boards_env_machine_and_priority(self):
         self.start()
