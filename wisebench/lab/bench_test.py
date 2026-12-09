@@ -199,9 +199,10 @@ def keep_bundles(tree, machine, folder):
     for directory, subdirectories, names in os.walk(tree):
         subdirectories[:] = [name for name in subdirectories if name != _PRUNED_NAME]
         for name in names:
-            path = Path(directory, name)
-            if name.endswith(".raucb") and machine in name and path.is_file():
-                by_content.setdefault(_sha256(path), []).append(path)
+            if name.endswith(".raucb") and machine in name:
+                path = Path(directory, name)
+                if path.is_file():
+                    by_content.setdefault(_sha256(path), []).append(path)
     if not by_content:
         raise CandidateFailure(f"the tree holds no .raucb file named for {machine}")
     chosen = {}

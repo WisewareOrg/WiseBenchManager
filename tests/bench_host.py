@@ -21,7 +21,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from helpers import git, head_sha, repo_with_one_commit, worktrees
+from helpers import MACHINE, git, head_sha, repo_with_one_commit, worktrees
 from tenacity import (
     Retrying,
     retry_if_exception_type,
@@ -34,7 +34,6 @@ import wisebench
 from wisebench.lab import bench_run, check
 
 BIN = Path(sys.executable).parent
-MACHINE = "raspberrypi0-wifi"
 GITHUB_REPO = "acme/layer"
 
 

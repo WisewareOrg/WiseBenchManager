@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+MACHINE = "raspberrypi0-wifi"
+
 
 def isolate_home(env, home):
     """Make `home` the HOME every process of the test sees, mise's included.
@@ -106,9 +108,6 @@ bundle = "{bundle}"
 host_suite = "{host_suite}"
 target_suite = "{target_suite}"
 """)
-
-
-MACHINE = "raspberrypi0-wifi"
 
 
 def leave_bundle(tree, machine=MACHINE):
