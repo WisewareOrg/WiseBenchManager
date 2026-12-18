@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
-_LISTEN_TIMEOUT = 10
+_LISTEN_TIMEOUT = 60
 _LISTEN_INTERVAL = 0.1
 
 
