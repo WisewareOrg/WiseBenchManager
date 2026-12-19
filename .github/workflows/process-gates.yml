@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: WisewareOrg/wise-ci/check-branch@67dd04260efdf66ec1104782a8975454fc8bc365
+      - uses: WisewareOrg/wise-ci/check-branch@dcf084998923dcd54738c21e0129b8dc5fd0e4b8
 
   pr-title:
     name: pr-title
@@ -32,7 +32,7 @@ jobs:
       contents: read
       pull-requests: read # reads the PR's current title from the API
     steps:
-      - uses: WisewareOrg/wise-ci/pr-title@67dd04260efdf66ec1104782a8975454fc8bc365
+      - uses: WisewareOrg/wise-ci/pr-title@dcf084998923dcd54738c21e0129b8dc5fd0e4b8
 
   repo-floor:
     name: repo-floor
@@ -40,4 +40,4 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: WisewareOrg/wise-ci/repo-floor@67dd04260efdf66ec1104782a8975454fc8bc365
+      - uses: WisewareOrg/wise-ci/repo-floor@dcf084998923dcd54738c21e0129b8dc5fd0e4b8
