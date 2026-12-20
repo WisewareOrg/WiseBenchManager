@@ -54,7 +54,7 @@ NEVER = 3600
 OFTEN = 0.02
 BOARD = "zero"
 NAME = "hand-zero-5585caf"
-QUESTION = f"Enable {BOARD}? [y/N]"
+QUESTION = "Start the timer? [y/N]"
 UNRESOLVED = subprocess.CalledProcessError(128, ["git", "rev-parse"])
 
 
@@ -868,7 +868,7 @@ class TestBenchCommands(WatchCase):
     async def test_disable_stops_the_timer_once_and_says_so(self):
         async with self.watch():
             await self.command(":disable")
-            await self.eventually(lambda: self.message == "bench disabled", "what came of it")
+            await self.eventually(lambda: self.message == "timer stopped", "what came of it")
 
             assert self.commands() == [stop_argv("bench-run")], "the timer is stopped once"
 
@@ -900,10 +900,9 @@ class TestBenchCommands(WatchCase):
             await self.command(":enable")
             asked, before = self.question, self.commands()
             await self.press("y", "enter")
-            await self.eventually(lambda: self.message == f"{BOARD} enabled", "what came of it")
+            await self.eventually(lambda: self.message == "timer started", "what came of it")
 
             assert QUESTION in asked, "it asks first"
-            assert "Starts the timer." in asked, "it says what enabling does"
             assert before == [], "nothing changes before the answer"
             assert self.commands() == [start_argv("bench-run")], "the timer is started"
 
@@ -925,7 +924,7 @@ class TestBenchCommands(WatchCase):
             asked = self.question
             await self.press("tab")
             await self.command(":disable")
-            await self.eventually(partial(self.says, "bench disabled"), "the command runs")
+            await self.eventually(partial(self.says, "timer stopped"), "the command runs")
 
             assert QUESTION in asked, "it asked"
             assert self.commands() == [stop_argv("bench-run")], "only what was typed"
@@ -955,7 +954,7 @@ class TestBenchCommands(WatchCase):
             await self.eventually(partial(self.says, "remote is down"), "the read failed")
             asked, io.jobs.side_effect = self.question, None
             await self.command("y")
-            await self.eventually(partial(self.says, f"{BOARD} enabled"), "the answer is taken")
+            await self.eventually(partial(self.says, "timer started"), "the answer is taken")
 
             assert QUESTION in asked, "the question stays"
             assert self.commands() == [start_argv("bench-run")], "the timer is started"
