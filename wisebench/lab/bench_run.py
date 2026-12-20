@@ -134,8 +134,8 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
         tuple[str, str]: The job's labgrid name and the full commit.
 
     Raises:
-        RuntimeError: The board is closed (no `env.yaml`), labgrid has no place of
-            that name, or the place has no `machine` tag.
+        RuntimeError: The board is closed (no `env.yaml`), labgrid has no place of that
+            name, or the place has no `machine` tag.
         subprocess.CalledProcessError: `ref` does not resolve to a commit there.
         BenchFailure: Making the clone, fetching `origin`, or fetching the commit from `source`
             failed or timed out.
@@ -172,9 +172,9 @@ def tick(root):
 
     Reads the merge queue once, then fetches `origin` into the clone once, making the clone first
     if it is missing. A CI board is a labgrid place tagged `ci=yes`; one with no
-    `env.yaml` is skipped; one with no `machine` tag is an error. The entries
-    go in GitHub's order and the boards in name order. A board takes at most one entry per tick,
-    the first without its type's check on the commit.
+    `env.yaml` is skipped; one with no `machine` tag is an error. The entries go in GitHub's order
+    and the boards in name order. A board takes at most one entry per tick, the first without its
+    type's check on the commit.
 
     Args:
         root (pathlib.Path): The bench's state folder.

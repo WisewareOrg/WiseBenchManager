@@ -116,7 +116,8 @@ board's `records/`.
 3. Verdict. For a CI job, it completes the check run the tick started, with the verdict and the
    record's path, `boards/<name>/records/<stamp>`; for a job started by hand, the record alone. A
    CI job that ends in a bench fault, in any phase, completes its check as failure with the same
-   record path.
+   record path. If the job cannot open its record, or the post of the fault itself fails, the check
+   stays in progress, as it does for a job killed outright.
 
 A job holds a place for at most six hours at a time; the time it waits in a line is not counted.
 One that overruns is ended as a bench fault. A job that ends while a step runs stops the step

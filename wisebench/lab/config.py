@@ -53,7 +53,7 @@ def host_settings(settings):
         settings (pathlib.Path): The bench's own settings file; see `settings_path()`.
 
     Returns:
-        dict: `github_repo`, `github_app_id`, `github_private_key`, and `github_check`,
+        dict: `github_repo`, `github_app_id`, `github_private_key` and `github_check`,
         each None where the file, or its table or key, is missing.
 
     Raises:
