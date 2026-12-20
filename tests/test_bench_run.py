@@ -505,6 +505,8 @@ class TestAJob:
         alive = self.bench.jobs_after_waiting()
 
         assert alive == [], f"both jobs end: {alive}"
+        first = self.record_of(self.sha)
+        assert re.search(r" run error$", first, re.M), f"the first job faulted: {first}"
         ran = [each.step for each in self.layer.steps() if each.head == second]
         assert ran == BOARD_STEPS, f"the second job runs its board steps: {ran}"
         record = self.record_of(second)
