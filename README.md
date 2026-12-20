@@ -301,6 +301,36 @@ stderr to `proxy-<test>-<n>.log` beside that suite's `report.jsonl`, one file pe
 the flow file `served()` and `killed()` read back at `proxy-<test>-<n>.flows` beside it. At
 teardown it attaches `served_count` and `killed_count` through `record_property`.
 
+## Design rules
+
+How to take part is the [organization contributing guide](https://github.com/WisewareOrg/.github/blob/main/CONTRIBUTING.md).
+
+**No application knowledge, ever.** No unit name, path on the board, page state, probe, replay set
+or config key of any consumer appears in this code. If a change needs one, it belongs in the
+consumer's `conftest.py` or tests, built on the fixtures here. A name from meta-wisekiosk or
+WiseKiosk in this tree is a defect.
+
+**No reference to a consumer.** No pin, import, URL or path to a layer repository. The runner is
+handed a checkout and a `bench.toml` at run time; that file and the suites in it are the whole
+contract.
+
+**Dependencies run one way.** `tui` imports `lab`, `lab` imports `fixtures`, and `fixtures` imports
+nothing else from `wisebench`; `tests/test_layering.py` holds each direction in CI.
+
+**Python, one language, written to be read.** Small classes with one job each; a `just` recipe or a
+shell line is glue only. Python is read here; shell is not.
+
+**Provenance is structural where the runner controls it, checked where it does not.** A build is
+never swapped for an artefact from outside (ADR 0004 rev 1). `bench test <ref> --skip-build` is the
+one named exception: it installs nothing and runs the target suite against the board as it is, its
+record says so explicitly, and such a run is never evidence for a review or an investigation, which
+need a build. Do not add another bypass, for any reason, including "the build takes a while".
+
+**Outcomes are two things only.** A failing hook or test, or a candidate environment that will not
+sync or whose pytest will not start, is the candidate's and is posted. An error in a fixture or the
+precondition is the bench's: DISABLED, timer stopped, nothing posted. Never invent a third class,
+and never post on the bench's failure.
+
 ## Running it
 
 The host needs mise on `bench.env`'s `PATH`, besides uv and git: every job runs `uv sync --locked`
