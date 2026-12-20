@@ -43,6 +43,14 @@ def test_stop_timer_returns_the_failure_text_and_does_not_raise(systemctl, answe
     assert bench_state.stop_timer("bench-run") == text
 
 
+def test_enable_starts_the_timer_unit_with_the_query_timeout_and_returns_none(systemctl):
+    assert bench_state.enable("bench-run") is None
+
+    ((argv, kwargs),) = systemctl.invocations
+    assert argv == start_argv("bench-run"), f"the timer unit is started: {argv}"
+    assert kwargs["timeout"] == 1, f"the call has the query timeout: {kwargs}"
+
+
 def test_enable_removes_disabled_then_starts_the_timer_unit(systemctl, tmp_path):
     (tmp_path / "DISABLED").write_text("2026-11-13T00:00:00+00:00\nboom\n")
 
@@ -172,6 +180,44 @@ def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, syst
 
     first_launch = bench_state.read_bench(directory, None, "bench-run", users)
     assert first_launch == bench_state.Bench(live=False, disabled=True, timer="on")
+
+
+@pytest.mark.parametrize(
+    ("newest", "answer", "live", "timer"),
+    [
+        (live_run(), dict(returncode=0), True, "on"),
+        (None, dict(returncode=3), False, "off"),
+    ],
+    ids=["live with the timer on", "idle with the timer off"],
+)
+def test_read_bench_gives_liveness_and_the_timer(systemctl, newest, answer, live, timer):
+    systemctl.answer("is-active", **answer)
+
+    read = bench_state.read_bench(newest, "bench-run", {NAME})
+
+    assert (read.live, read.timer) == (live, timer), f"the bench's liveness and timer: {read}"
+
+
+@pytest.mark.parametrize(
+    ("env_yaml", "stale", "reason"),
+    [
+        (True, False, None),
+        (True, True, None),
+        (False, False, "prod has no env.yaml"),
+    ],
+    ids=["env.yaml present", "env.yaml present beside a stale DISABLED", "env.yaml absent"],
+)
+def test_a_board_is_closed_only_by_a_missing_env_yaml(tmp_path, env_yaml, stale, reason):
+    board = tmp_path / "prod"
+    (board / "records").mkdir(parents=True)
+    if env_yaml:
+        (board / "env.yaml").write_text("targets: {}\n")
+    if stale:
+        (board / "records" / "DISABLED").write_text("2026-11-13T00:00:00+00:00\nboom\n")
+
+    closed = bench_state.closed(board)
+
+    assert closed == reason, f"the board is closed for {reason!r}, not {closed!r}"
 
 
 class TestTheLiveRunOnABoard:

@@ -29,8 +29,8 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
     assert loaded.target_suite == "tests/target_suite"
 
 
-def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
-    """`[github]` and `[run]` come from the settings file."""
+def test_host_settings_reads_the_github_table_from_the_settings_file():
+    """`[github]` comes from the settings file; `[run]` is not read."""
     settings_file().parent.mkdir(parents=True, exist_ok=True)
     settings_file().write_text(
         """
@@ -50,7 +50,6 @@ def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
         "github_app_id": 1,
         "github_private_key": "/outside/the/tree/app.pem",
         "github_check": "bench",
-        "run_unit": "bench-run",
     }
 
 

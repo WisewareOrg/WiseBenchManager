@@ -147,6 +147,22 @@ def test_the_stage_shown_follows_from_the_run_and_the_bench(run, newest, bench, 
     assert (found and found.name) == shown, "the stage the bench's state calls for"
 
 
+def test_a_newest_idle_run_shows_its_summary():
+    idle = bench_state.Bench(live=False, timer="on")
+
+    found = rules.auto_stage(failed_at("precondition", "error"), True, idle)
+
+    assert found is None, f"an idle bench's newest run shows its summary, not {found!r}"
+
+
+def test_run_title_says_last_run_whenever_the_bench_is_idle():
+    idle = bench_state.Bench(live=False, timer="on")
+
+    title = view.run_title(PASSED, True, idle).plain
+
+    assert title.startswith("last run"), f"an idle bench's title says last run: {title!r}"
+
+
 @pytest.mark.parametrize(
     ("typed", "run"),
     [

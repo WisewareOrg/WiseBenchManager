@@ -428,6 +428,54 @@ class TestAJob:
             f"a hand job completes no check: {github.completed_in_jobs()}"
         )
 
+    @pytest.mark.parametrize(("outcome", "last_step"), REACHED[4:5], ids=ENDING_IDS[4:5])
+    def test_no_ending_writes_a_file_beside_its_record_or_touches_the_timer(
+        self, outcome, last_step
+    ):
+        self.layer.make(**outcome)
+
+        self.start()
+        self.bench.jobs_after_waiting()
+        assert self.steps(last_step), f"the job reached {last_step}"
+
+        records = self.bench.board("prod") / "records"
+        runs = [each.parent.name for each in self.bench.records("prod")]
+        assert sorted(each.name for each in records.iterdir()) == runs, (
+            f"records/ holds only the run folders {runs}: {sorted(records.iterdir())}"
+        )
+        assert self.bench.systemctl_calls() == [], "the timer is never touched"
+        assert (self.bench.board("prod") / "env.yaml").exists(), "no ending touches the gate"
+
+    @pytest.mark.parametrize(
+        ("outcome", "fault"),
+        [({"target_suite": "fault"}, True), ({"target_suite": "fail"}, False)],
+        ids=["a bench fault", "a candidate's failure"],
+    )
+    def test_a_bench_fault_ends_the_log_with_its_traceback_and_a_candidates_failure_does_not(
+        self, outcome, fault
+    ):
+        self.layer.make(**outcome)
+
+        self.start()
+        self.bench.jobs_after_waiting()
+
+        (record,) = self.bench.records("prod")
+        tail = record.read_text().split(" run ")[-1]
+        assert ("Traceback" in tail) == fault, f"a traceback ends the log iff a fault: {tail!r}"
+        assert ("BenchFailure" in tail) == fault, f"the fault's type is named iff a fault: {tail!r}"
+
+    def test_bench_test_starts_its_job_without_a_run_unit(self):
+        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
+        assert "[run]" not in settings_file().read_text(), "the settings have no [run] table"
+        self.keep_image()
+        self.coordinator.hold("prod")
+
+        started = self.start()
+        waiting = self.reservation_for("prod")
+
+        assert started.returncode == 0, f"bench test exits 0 with no [run] unit: {started}"
+        assert waiting is not None, "the job waits in its board's line"
+
     @pytest.mark.parametrize(("place", "never_ran"), [("build", "build"), ("prod", "target_suite")])
     def test_cancelling_a_waiting_jobs_reservation_ends_the_job(self, place, never_ran):
         if place == "prod":
@@ -512,6 +560,31 @@ class TestAJob:
         assert self.disabled_reason() == reason, f"DISABLED gives the first job's fault {reason!r}"
         stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
         assert stops == 1, f"bench-run.timer is stopped once, by the first job: {stops}"
+        assert self.coordinator.holder("prod") is None, "prod is released"
+        assert self.coordinator.reservations() == [], "no reservation is left"
+
+    def test_a_job_waiting_behind_a_faulting_job_runs_normally(self):
+        second = self.layer.commit("second")
+        for tree in (self.builder, self.checkout):
+            git(tree, "fetch", "-q", "origin")
+        for sha in (self.sha, second):
+            self.keep_image(sha)
+        self.coordinator.hold("prod")
+        self.github_answers_after_a_pause("GitHub is down")
+        self.launch_ci(self.sha)
+        assert self.reservation_for("prod") is not None, "the first job waits for prod"
+        self.launch_ci(second)
+        both = self.coordinator.reservations_once(lambda found: len(found) == 2)
+        assert len(both) == 2, f"both jobs wait for prod: {both}"
+
+        self.coordinator.release("prod")
+        alive = self.bench.jobs_after_waiting()
+
+        assert alive == [], f"both jobs end: {alive}"
+        ran = [each.step for each in self.layer.steps() if each.head == second]
+        assert ran == BOARD_STEPS, f"the second job runs its board steps: {ran}"
+        record = self.record_of(second)
+        assert "stage target_suite passed" in record, f"the second job's suite ran: {record}"
         assert self.coordinator.holder("prod") is None, "prod is released"
         assert self.coordinator.reservations() == [], "no reservation is left"
 

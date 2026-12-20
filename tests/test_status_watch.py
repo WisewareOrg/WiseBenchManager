@@ -931,6 +931,7 @@ class TestBenchCommands(WatchCase):
             await self.eventually(lambda: self.message == f"{BOARD} enabled", "what came of it")
 
             assert QUESTION in asked, "it asks first"
+            assert "Starts the timer." in asked, "it says what enabling does"
             assert before == (True, []), "nothing changes before the answer"
             assert self.commands() == [start_argv("bench-run")], "the timer is started"
             assert not self.disabled.exists(), "DISABLED is removed"
