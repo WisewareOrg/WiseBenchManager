@@ -59,16 +59,6 @@ class TestTheTick:
         err = self.capsys.readouterr().err
         assert err.startswith("BENCH ERROR: precondition exited 9"), f"it says why: {err!r}"
 
-    def test_main_run_returns_2_when_the_settings_have_no_run_table(self):
-        """main returns 2 for bench run when the bench's settings have no [run] table."""
-        self.github.entries = [{"pr": 1, "title": "t", "sha": self.sha}]
-
-        ticked = cli.main(["run"])
-
-        assert ticked == 2, f"a tick with no [run] unit exits 2, not {ticked}"
-        err = self.capsys.readouterr().err
-        assert "[run] unit" in err, f"it names the missing [run] unit: {err!r}"
-
 
 @pytest.fixture
 def watched(monkeypatch):

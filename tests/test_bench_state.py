@@ -51,42 +51,11 @@ def test_enable_starts_the_timer_unit_with_the_query_timeout_and_returns_none(sy
     assert kwargs["timeout"] == 1, f"the call has the query timeout: {kwargs}"
 
 
-def test_enable_removes_disabled_then_starts_the_timer_unit(systemctl, tmp_path):
-    (tmp_path / "DISABLED").write_text("2026-11-13T00:00:00+00:00\nboom\n")
-
-    assert bench_state.enable(tmp_path, "bench-run") is None
-
-    assert not (tmp_path / "DISABLED").exists()
-    ((argv, kwargs),) = systemctl.invocations
-    assert argv == start_argv("bench-run")
-    assert kwargs["timeout"] == 1
-
-
-def test_enable_without_a_disabled_file_still_starts_the_timer(systemctl, tmp_path):
-    assert bench_state.enable(tmp_path, "bench-run") is None
-
-    assert systemctl.calls == [start_argv("bench-run")]
-
-
 @pytest.mark.parametrize(("answer", "text"), FAILURES)
-def test_enable_returns_the_start_failure_text_and_does_not_raise(
-    systemctl, tmp_path, answer, text
-):
+def test_enable_returns_the_start_failure_text_and_does_not_raise(systemctl, answer, text):
     systemctl.answer("start", **answer)
 
-    assert bench_state.enable(tmp_path, "bench-run") == text
-
-
-def test_enable_that_cannot_remove_disabled_says_so_and_does_not_start_the_timer(
-    systemctl, tmp_path
-):
-    (tmp_path / "DISABLED").mkdir()
-    with pytest.raises(OSError) as refused:
-        (tmp_path / "DISABLED").unlink()
-
-    assert bench_state.enable(tmp_path, "bench-run") == f"cannot remove DISABLED: {refused.value}"
-
-    assert systemctl.calls == []
+    assert bench_state.enable("bench-run") == text
 
 
 NAME = "ci-zero-5585caf"
@@ -159,27 +128,6 @@ def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, u
         settings_file().write_text(settings)
 
     assert bench_state.read_run_unit() == unit
-
-
-def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, systemctl):
-    """disabled = DISABLED exists (content unread); live = is_live of the newest run; timer =
-    timer_state(run_unit), the dash for a None unit; no newest run is not live."""
-    directory = tmp_path / "records"
-    directory.mkdir()
-    users = {NAME}
-    systemctl.answer("is-active", returncode=0)
-    newest = live_run()
-
-    quiet = bench_state.read_bench(directory, newest, "bench-run", users)
-    assert quiet == bench_state.Bench(live=True, disabled=False, timer="on")
-
-    (directory / "DISABLED").write_bytes(b"\xff\xfe not text")
-    disabled = bench_state.read_bench(directory, newest, None, users)
-    assert disabled == bench_state.Bench(live=True, disabled=True, timer="—")
-    assert len(systemctl.calls) == 1
-
-    first_launch = bench_state.read_bench(directory, None, "bench-run", users)
-    assert first_launch == bench_state.Bench(live=False, disabled=True, timer="on")
 
 
 @pytest.mark.parametrize(

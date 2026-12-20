@@ -55,7 +55,6 @@ OFTEN = 0.02
 BOARD = "zero"
 NAME = "hand-zero-5585caf"
 QUESTION = f"Enable {BOARD}? [y/N]"
-STOPPED = "2026-11-10T03:15:00+00:00\nthe board is gone\n"
 UNRESOLVED = subprocess.CalledProcessError(128, ["git", "rev-parse"])
 
 
@@ -408,28 +407,6 @@ class TestRun(WatchCase):
             assert held == 0, "scrolled up, it holds still"
             assert self.log.scroll_y == at_end + 2, "G follows the log as it grows"
 
-    async def test_the_failure_box_shows_for_the_newest_run_of_a_disabled_bench_only(self):
-        self.record(run_log("bundle", "error"))
-        self.record(run_log("bundle", "failed"), OLDER)
-        (self.records / "DISABLED").write_text(STOPPED)
-
-        async with self.watch():
-            newest = self.shown("#failure")
-            await self.press("[")
-
-            assert "the board is gone" in newest, "the reason it stopped"
-            assert OLDER in self.shown("#title"), "a past run shows"
-            assert self.shown("#failure") == "", "a past run is not the bench's fault"
-
-    async def test_a_disabled_marker_that_cannot_be_read_still_shows_the_bench_stopped(self):
-        self.record(run_log("bundle", "error"))
-        (self.records / "DISABLED").mkdir()
-
-        async with self.watch():
-            await self.eventually(lambda: self.shown("#failure") != "", "the failure box")
-
-            assert "the board is gone" not in self.shown("#failure"), "no reason was read"
-
 
 class TestSuite(WatchCase):
     def suite(self, *body, results=()):
@@ -480,10 +457,11 @@ class TestSuite(WatchCase):
                 own = output("collected 1 item")
                 body = own + queued("a") + started_log("a", 26, "x")
                 text = run_log("target_suite", state, target_suite=body)
-                self.record(text, target_suite=reports("a"))
-                (self.records / "DISABLED").write_text(STOPPED)
+                self.record(run_log())
+                self.record(text, OLDER, target_suite=reports("a"))
 
                 async with self.watch():
+                    await self.press("3", "j", "enter")
                     name, is_open, _ = self.tests[0]
 
                     assert (name, is_open) == ("output", opened), "why the stage errored"
@@ -887,11 +865,6 @@ class TestRemoveCommand(WatchCase):
 
 
 class TestBenchCommands(WatchCase):
-    def setUp(self):
-        """A disabled bench."""
-        self.disabled = self.records / "DISABLED"
-        self.disabled.write_text(STOPPED)
-
     async def test_disable_stops_the_timer_once_and_says_so(self):
         async with self.watch():
             await self.command(":disable")
@@ -909,7 +882,6 @@ class TestBenchCommands(WatchCase):
                         partial(self.says, f"unknown command {text}"), "the command is refused"
                     )
                     assert self.commands() == [], "the timer is left alone"
-                    assert self.disabled.exists(), "DISABLED is left in place"
 
     async def test_a_failure_to_stop_or_start_the_timer_is_shown(self):
         async with self.watch():
@@ -926,15 +898,14 @@ class TestBenchCommands(WatchCase):
     async def test_enable_asks_and_y_enables(self):
         async with self.watch():
             await self.command(":enable")
-            asked, before = self.question, (self.disabled.exists(), self.commands())
+            asked, before = self.question, self.commands()
             await self.press("y", "enter")
             await self.eventually(lambda: self.message == f"{BOARD} enabled", "what came of it")
 
             assert QUESTION in asked, "it asks first"
             assert "Starts the timer." in asked, "it says what enabling does"
-            assert before == (True, []), "nothing changes before the answer"
+            assert before == [], "nothing changes before the answer"
             assert self.commands() == [start_argv("bench-run")], "the timer is started"
-            assert not self.disabled.exists(), "DISABLED is removed"
 
     async def test_any_other_answer_changes_nothing(self):
         async with self.watch():
@@ -947,7 +918,6 @@ class TestBenchCommands(WatchCase):
 
                     assert QUESTION in asked, "it asked"
                     assert self.commands() == [], "the timer is left alone"
-                    assert self.disabled.exists(), "DISABLED stays"
 
     async def test_a_command_line_opened_after_the_question_was_left_is_a_plain_one(self):
         async with self.watch():
@@ -972,7 +942,6 @@ class TestBenchCommands(WatchCase):
             await self.pilot.pause(0.1)
 
             assert self.systemctl.calls == [], "systemctl is not called"
-            assert self.disabled.exists(), "DISABLED stays"
 
     async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
         io = self.stub_io()
@@ -1043,20 +1012,6 @@ class TestBoards(WatchCase):
 
             assert alpha == ["alpha-run"], f"alpha's records only: {alpha}"
 
-    async def test_enable_asks_for_the_shown_board_and_clears_only_its_disabled(self):
-        for records in (self.alpha, self.records):
-            (records / "DISABLED").write_text(STOPPED)
-
-        async with self.watch():
-            await self.command(":enable")
-            asked = self.question
-            await self.press("y", "enter")
-            await self.eventually(lambda: self.message == "alpha enabled", "what came of it")
-
-            assert "Enable alpha? [y/N]" in asked, f"it names the shown board: {asked!r}"
-            assert not (self.alpha / "DISABLED").exists(), "alpha's DISABLED is removed"
-            assert (self.records / "DISABLED").exists(), "zero's DISABLED stays"
-
     async def test_run_starts_the_job_on_the_shown_board(self):
         io = self.stub_io()
 
@@ -1105,7 +1060,6 @@ class TestReads(WatchCase):
             target_suite=reports("a"),
         )
         self.record(run_log(), OLDER)
-        (self.records / "DISABLED").write_text(STOPPED)
         processes = []
         self.monkeypatch.setattr(subprocess, "Popen", lambda argv, **kw: processes.append(argv))
         before = self.snapshot()

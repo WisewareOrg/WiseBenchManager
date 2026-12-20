@@ -589,10 +589,6 @@ class BenchHost:
         """Every run's `bench.log` in board `board`'s records."""
         return sorted((self.board(board) / "records").glob("*/bench.log"))
 
-    def disabled(self, board):
-        """Board `board`'s `DISABLED` file."""
-        return self.board(board) / "records" / "DISABLED"
-
     def hold_record(self, place):
         """The text of `place`'s hold record, `<state>/holds/<place>`; None when there is none."""
         record = self.root / "holds" / place
@@ -601,12 +597,6 @@ class BenchHost:
     def hold_records(self):
         """The places whose hold record is in `<state>/holds/`, sorted."""
         return sorted(path.name for path in (self.root / "holds").glob("*"))
-
-    def make_systemctl_fail(self):
-        """Make every `systemctl` call a job makes log its arguments and exit 1."""
-        self.systemctl.write_text(
-            f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\necho "no $1" >&2\nexit 1\n'
-        )
 
     def systemctl_calls(self):
         """The arguments of every `systemctl` call a job made, one string each."""
