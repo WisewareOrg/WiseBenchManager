@@ -22,23 +22,15 @@ from wisebench.lab import bench_run, bench_test
 
 BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
 BOARD_STEPS = ["precondition", "target_suite"]
-ENDINGS = [
-    ({}, "target_suite", False),
-    ({"build": "fail"}, "build", False),
-    ({"target_suite": "fail"}, "target_suite", False),
-    ({"host_suite": "fault"}, "host_suite", True),
-    ({"target_suite": "fault"}, "target_suite", True),
-    ({"target_suite": "overrun"}, "target_suite", True),
-]
-ENDING_IDS = [
-    "passed",
-    "build failed",
-    "target suite failed",
-    "fault building",
-    "fault testing",
-    "overran",
-]
-REACHED = [(outcome, last_step) for outcome, last_step, _ in ENDINGS]
+ENDINGS = {
+    "passed": ({}, "target_suite"),
+    "build failed": ({"build": "fail"}, "build"),
+    "target suite failed": ({"target_suite": "fail"}, "target_suite"),
+    "fault building": ({"host_suite": "fault"}, "host_suite"),
+    "fault testing": ({"target_suite": "fault"}, "target_suite"),
+    "overran": ({"target_suite": "overrun"}, "target_suite"),
+}
+FAULTS = ("fault testing", "overran")
 
 
 class TestAJob:
@@ -78,14 +70,20 @@ class TestAJob:
         """Start a CI job on `prod` at `sha`, as the tick does, completing check 7."""
         return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "run", check_id=7)
 
-    def github_answers_after_a_pause(self, fails):
-        """Fake GitHub in the jobs: each `complete` waits 2 s, long enough for a waiter to take a
-        board released early, then raises `fails`."""
+    def github_in_the_jobs(self, pause=0, fails=None):
+        """Fake GitHub in the jobs, as `GitHub.serve_jobs` describes; the fake."""
         add_settings(
             '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
             'check = "bench"\n'
         )
-        GitHub(self.monkeypatch).serve_jobs(self.tmp, pause=2, fails=fails)
+        github = GitHub(self.monkeypatch)
+        github.serve_jobs(self.tmp, pause=pause, fails=fails)
+        return github
+
+    def github_answers_after_a_pause(self, fails):
+        """Fake GitHub in the jobs: each `complete` waits 2 s, long enough for a waiter to take a
+        board released early, then raises `fails`."""
+        self.github_in_the_jobs(pause=2, fails=fails)
 
     def keep_image(self, sha=None):
         """Make the kept image folder of a commit, the layer's by default."""
@@ -324,7 +322,7 @@ class TestAJob:
             f"the job's record in boards/prod/records/ ends with its result: {record}"
         )
 
-    @pytest.mark.parametrize(("outcome", "last_step"), REACHED, ids=ENDING_IDS)
+    @pytest.mark.parametrize(("outcome", "last_step"), ENDINGS.values(), ids=ENDINGS)
     def test_a_job_ends_holding_nothing_and_reserving_nothing(self, outcome, last_step):
         self.layer.make(**outcome)
 
@@ -353,16 +351,13 @@ class TestAJob:
 
         assert record == f"{pids[0]}\n", f"prod's record is the job's pid {pids[0]}: {record!r}"
 
-    @pytest.mark.parametrize(("outcome", "last_step"), REACHED[4:], ids=ENDING_IDS[4:])
+    @pytest.mark.parametrize(
+        ("outcome", "last_step"), [ENDINGS[each] for each in FAULTS], ids=FAULTS
+    )
     def test_a_ci_jobs_bench_fault_completes_its_check_as_failure_titled_bench_fault(
         self, outcome, last_step
     ):
-        add_settings(
-            '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
-            'check = "bench"\n'
-        )
-        github = GitHub(self.monkeypatch)
-        github.serve_jobs(self.tmp)
+        github = self.github_in_the_jobs()
         self.layer.make(**outcome)
 
         self.launch_ci(self.sha)
@@ -382,12 +377,7 @@ class TestAJob:
         ], f"check 7 is completed as a bench fault: {github.completed_in_jobs()}"
 
     def test_a_hand_jobs_bench_fault_completes_no_check(self):
-        add_settings(
-            '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
-            'check = "bench"\n'
-        )
-        github = GitHub(self.monkeypatch)
-        github.serve_jobs(self.tmp)
+        github = self.github_in_the_jobs()
         self.layer.make(target_suite="fault")
 
         self.start()
@@ -399,10 +389,8 @@ class TestAJob:
             f"a hand job completes no check: {github.completed_in_jobs()}"
         )
 
-    @pytest.mark.parametrize(("outcome", "last_step"), REACHED[4:5], ids=ENDING_IDS[4:5])
-    def test_no_ending_writes_a_file_beside_its_record_or_touches_the_timer(
-        self, outcome, last_step
-    ):
+    def test_no_fault_writes_a_file_beside_its_record_or_touches_the_timer(self):
+        outcome, last_step = ENDINGS["fault testing"]
         self.layer.make(**outcome)
 
         self.start()

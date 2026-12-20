@@ -131,19 +131,21 @@ def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, u
 
 
 @pytest.mark.parametrize(
-    ("newest", "answer", "live", "timer"),
+    ("newest", "unit", "answer", "live", "timer"),
     [
-        (live_run(), dict(returncode=0), True, "on"),
-        (None, dict(returncode=3), False, "off"),
+        (live_run(), "bench-run", dict(returncode=0), True, "on"),
+        (None, "bench-run", dict(returncode=3), False, "off"),
+        (live_run(), None, dict(returncode=0), True, "—"),
     ],
-    ids=["live with the timer on", "idle with the timer off"],
+    ids=["live with the timer on", "idle with the timer off", "no run unit: no timer"],
 )
-def test_read_bench_gives_liveness_and_the_timer(systemctl, newest, answer, live, timer):
+def test_read_bench_gives_liveness_and_the_timer(systemctl, newest, unit, answer, live, timer):
     systemctl.answer("is-active", **answer)
 
-    read = bench_state.read_bench(newest, "bench-run", {NAME})
+    read = bench_state.read_bench(newest, unit, {NAME})
 
-    assert (read.live, read.timer) == (live, timer), f"the bench's liveness and timer: {read}"
+    assert read.live == live, f"the bench is live only while its run holds the board: {read}"
+    assert read.timer == timer, f"the timer is its state, or the dash with no unit: {read}"
 
 
 @pytest.mark.parametrize(

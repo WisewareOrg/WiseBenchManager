@@ -894,11 +894,15 @@ class TestAFaultPost:
         """The run's `bench:` lines, timestamps stripped."""
         return marker_lines(self.tmp_path)
 
-    def test_a_hand_jobs_bench_fault_posts_nothing(self):
+    def run_a_fault(self, holding, post, **options):
+        """Run a job whose precondition faults; the `BenchFailure` it raised."""
         write_bench_toml(self.tmp_path, precondition="exit 9")
+        with pytest.raises(bench_test.BenchFailure, match="precondition exited 9") as raised:
+            a_job(self.tmp_path, **options).run(self.lg_env, [], holding=holding, post=post)
+        return raised.value
 
-        with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
-            a_job(self.tmp_path).run(self.lg_env, [], holding=hold, post=None)
+    def test_a_hand_jobs_bench_fault_posts_nothing(self):
+        self.run_a_fault(hold, None)
 
         lines = self.marker_lines()
         assert not any(line.startswith("stage posted") for line in lines), (
@@ -907,16 +911,11 @@ class TestAFaultPost:
         assert lines[-1] == "run error", f"the record ends with run error: {lines}"
 
     def test_a_ci_jobs_bench_fault_is_posted_with_the_fault_and_the_run_folder(self):
-        write_bench_toml(self.tmp_path, precondition="exit 9")
-
-        with pytest.raises(bench_test.BenchFailure, match="precondition exited 9") as raised:
-            a_job(self.tmp_path).run(
-                self.lg_env, [], holding=self.recorder.holding, post=self.recorder.post
-            )
+        fault = self.run_a_fault(self.recorder.holding, self.recorder.post)
 
         posted = self.recorder.posted
         assert len(posted) == 1, f"the fault is posted once: {posted}"
-        assert posted[0].outcome is raised.value, f"post is given the fault: {posted[0].outcome!r}"
+        assert posted[0].outcome is fault, f"post is given the fault: {posted[0].outcome!r}"
         assert posted[0].run_dir.parent == self.tmp_path / "records", (
             f"post is given the run's own folder: {posted[0].run_dir}"
         )
@@ -927,11 +926,7 @@ class TestAFaultPost:
         ], f"the fault is posted in a posted stage before run error: {self.marker_lines()}"
 
     def test_a_fault_is_posted_after_the_place_is_released(self):
-        write_bench_toml(self.tmp_path, precondition="exit 9")
-        job = a_job(self.tmp_path, skip_build=True)
-
-        with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
-            job.run(self.lg_env, [], holding=self.recorder.holding, post=self.recorder.post)
+        self.run_a_fault(self.recorder.holding, self.recorder.post, skip_build=True)
 
         assert self.recorder.events == ["released", "posted"], (
             f"a fault raised while the board is held is posted after its release: "

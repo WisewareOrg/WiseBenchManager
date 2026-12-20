@@ -138,12 +138,17 @@ def test_the_stage_shown_follows_from_the_run_and_the_bench(run, newest, bench, 
     assert (found and found.name) == shown, "the stage the bench's state calls for"
 
 
-def test_run_title_says_last_run_whenever_the_bench_is_idle():
-    idle = bench_state.Bench(live=False, timer="on")
+@pytest.mark.parametrize(
+    ("live", "says_last_run"), [(False, True), (True, False)], ids=["idle", "live"]
+)
+def test_run_title_says_last_run_whenever_the_bench_is_idle(live, says_last_run):
+    bench = bench_state.Bench(live=live, timer="on")
 
-    title = view.run_title(PASSED, True, idle).plain
+    title = view.run_title(PASSED, True, bench).plain
 
-    assert title.startswith("last run"), f"an idle bench's title says last run: {title!r}"
+    assert title.startswith("last run") == says_last_run, (
+        f"the title says last run iff the bench is idle: {title!r}"
+    )
 
 
 @pytest.mark.parametrize(
