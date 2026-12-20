@@ -585,8 +585,12 @@ class Job:
     def _post(self, failure, run_dir):
         """Complete the check run with the verdict: success without a failure, else failure.
 
+        The failure is titled with the candidate's first line, or `bench fault` for any other
+        exception.
+
         Args:
-            failure (CandidateFailure | None): What failed the candidate; None if it passed.
+            failure (Exception | None): The exception that ended the run: a `CandidateFailure`, or
+                any other exception for a bench fault; None if it passed.
             run_dir (pathlib.Path): The run's folder, whose path under the state folder is posted.
         """
         settings = host_settings(settings_path())
@@ -600,8 +604,10 @@ class Job:
         summary = f"boards/{self.board}/records/{run_dir.name}"
         if failure is None:
             check.complete(self.check_id, "success", "PASS", summary)
-        else:
+        elif isinstance(failure, CandidateFailure):
             check.complete(self.check_id, "failure", str(failure).splitlines()[0], summary)
+        else:
+            check.complete(self.check_id, "failure", "bench fault", summary)
 
 
 def main(argv=None):
