@@ -18,8 +18,8 @@ it checks to make it testable.
 
 Replay then raises a question of its own: **what happens when the board asks for something the
 recording does not hold.** A miss is either evidence about the candidate or a gap in the recording,
-and the runner has exactly two outcomes — a failure is the candidate's and is posted, or the bench's
-and is not. What it is held to:
+and the runner has exactly two outcomes — a failure is the candidate's or the bench's. What it is
+held to:
 
 - A maintained tool before code of our own.
 - Replay never dials a real upstream, and a request outside the recording is visible to the check.

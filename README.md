@@ -27,19 +27,18 @@ directory it is started in: one state folder, a record history per board. `bench
 ref to a commit in the project clone (`<state>/clone/`), starts the job as a plain detached
 background process, and prints `started <name> <sha>`: the job's labgrid name, which is what labgrid
 lists and what a cancel names, and the commit it will build. It exits 2 and starts nothing for a ref
-that does not resolve to a commit, for a board whose `env.yaml` is out or that is `DISABLED`, for a
-settings file with no `[run] unit`, when the project clone or the fetch fails, or when labgrid
-cannot be reached. A job started by hand posts nothing, and its record reads `kind=test`.
+that does not resolve to a commit, for a board whose `env.yaml` is out, when the project clone or
+the fetch fails, or when labgrid cannot be reached. A job started by hand posts nothing, and its
+record reads `kind=test`.
 
 A job waits in labgrid's lines, which are the queue: first the builder, the place `build`, then its
 board. A job started by hand waits at priority -1 and a CI job at -2, behind a person or an agent at
 a prompt, whose priority is labgrid's default 0. What waits is labgrid's reservation list
 (`labgrid-client reservations`), and cancelling a job is cancelling its reservation; the waiting
 process sees that and ends without running more. A reboot or a coordinator restart drops the jobs
-that were waiting, without disabling their boards. A CI job lost this way leaves its check in
-progress. The tick does not start that entry again for that type. The PR waits in the merge queue
-until the queue's status-check timeout removes it, or until it is removed by hand and queued again.
-Jobs already waiting for a `DISABLED` board end without running.
+that were waiting. A CI job lost this way leaves its check in progress. The tick does not start that
+entry again for that type. The PR waits in the merge queue until the queue's status-check timeout
+removes it, or until it is removed by hand and queued again.
 
 A job's commit is fetched once, when the job is queued, and no phase fetches. `bench test` makes the
 project clone if it is missing, runs `git fetch origin` in it and resolves the ref there; the CI
@@ -59,8 +58,8 @@ time, objects only, so an unpushed commit runs and uncommitted edits do not; not
 checkout is the same project. It then waits in the place's line at priority 0, wherever it is called
 from, saying once on stderr that it waits when it has to. Holding the place, it makes the place's
 tree if it is missing, the `builder/` or the board's `checkout/`, checks the commit out there,
-refusing a dirty tree as a job does, and runs the command there. `DISABLED` never refuses an exec,
-and an exec writes no `DISABLED` and no run record, and posts nothing.
+refusing a dirty tree as a job does, and runs the command there. An exec writes no run record and
+posts nothing.
 
 Before the command starts, exec exits 2 with one `BENCH ERROR` line and runs nothing. It reserves
 nothing for a place that is neither `build` nor a board with an `env.yaml`, for no command after
@@ -115,7 +114,9 @@ board's `records/`.
    board, through the layer's own update procedure, before any test in the suite runs. It then
    releases the board.
 3. Verdict. For a CI job, it completes the check run the tick started, with the verdict and the
-   record's path, `boards/<name>/records/<stamp>`; for a job started by hand, the record alone.
+   record's path, `boards/<name>/records/<stamp>`; for a job started by hand, the record alone. A
+   CI job that ends in a bench fault, in any phase, completes its check as failure, titled
+   `bench fault`, with the same record path.
 
 A job holds a place for at most six hours at a time; the time it waits in a line is not counted.
 One that overruns is ended as a bench fault. A job that ends while a step runs stops the step
@@ -129,9 +130,10 @@ nonzero exit of either is the candidate's failure, posted with the stage `checko
 that will not start is the bench's.
 
 A failing hook or test is the candidate's failure and, for a CI job, is posted. An error in a
-fixture or the precondition is the bench's failure: the board's `DISABLED` marker is written, the
-timer is stopped, nothing is posted. pytest's own setup/call distinction is what tells the two
-apart: a fixture erroring during setup or teardown is never read as the candidate's test failing.
+fixture or the precondition is the bench's failure: the job ends there and, for a CI job, its check
+fails titled `bench fault`; no board is closed and no timer stops. pytest's own setup/call
+distinction is what tells the two apart: a fixture erroring during setup or teardown is never read
+as the candidate's test failing.
 
 ## What a layer provides
 
@@ -165,7 +167,7 @@ private_key = "/path/outside/the/tree/app.pem"
 check       = "bench"
 
 [run]
-unit        = "bench-run"  # a job stops bench-run.timer on the bench's own failure
+unit        = "bench-run"
 ```
 
 `[state] folder` is required and has no default: it names the folder holding the bench's state, an
@@ -173,8 +175,8 @@ absolute path or one starting with `~`. With the key missing or relative, every 
 except `--help` exits 2, naming the key and the settings file. The bench makes the folder, parents
 included, when it is missing. Under it: `clone/`, the project's one clone, and its worktrees
 `builder/` and `boards/<name>/checkout/`, which the bench makes; `boards/<name>/` also holds
-`env.yaml`, written by hand, and `records/` with `DISABLED`; `images/`; and `holds/`, one file per
-place held through the bench, named for the place and holding the holder's process id.
+`env.yaml`, written by hand, and `records/`; `images/`; and `holds/`, one file per place held
+through the bench, named for the place and holding the holder's process id.
 
 `[github]` names the GitHub App `bench run` posts a verdict through: `repo` the layer's
 own repository, `app_id` the App's id, `private_key` a filesystem path to the App's PEM-encoded
@@ -328,8 +330,8 @@ need a build. Do not add another bypass, for any reason, including "the build ta
 
 **Outcomes are two things only.** A failing hook or test, or a candidate environment that will not
 sync or whose pytest will not start, is the candidate's and is posted. An error in a fixture or the
-precondition is the bench's: DISABLED, timer stopped, nothing posted. Never invent a third class,
-and never post on the bench's failure.
+precondition is the bench's: it ends its own job and nothing else, and a CI job's check fails titled
+`bench fault`. Never invent a third class.
 
 ## Running it
 
@@ -384,7 +386,7 @@ Everything about a board is in labgrid and in its folder:
 
 A board's folder holds `env.yaml` (labgrid's env file, naming the place), `checkout/` (the board's
 worktree of the project clone, for whoever holds the board, made by the bench) and `records/` (its
-runs and `DISABLED`).
+runs).
 
 ```sh
 labgrid-client -p build create
@@ -396,8 +398,7 @@ cp prod-env.yaml <state>/boards/prod/env.yaml
 **Access.** `boards/<name>/env.yaml` existing is what opens a board: with no file there is nothing to
 point at, `bench test --board <name>` exits 2, the tick skips the board and the watch view does not
 show it. No command of `bench` writes or removes the file. The gate is cooperative: plain `ssh` from
-another machine stays outside it. A `DISABLED` file never decides access; it marks a bench fault,
-and `:enable` in the watch removes it.
+another machine stays outside it.
 
 **Moving a one-board bench** takes `records/` to `boards/<name>/records`, with the timer stopped and
 no run in progress; the bench makes the project clone and the trees. `queue.db` and `lock` are not
@@ -441,13 +442,13 @@ this repository.
 
 The runner is cloned on the pipeline host and run from its clone at a tag; the record names the tag.
 `bench run` is started by one systemd user timer and returns once it has started its jobs (ADR 0003
-rev 3). It reads the first 50 entries of GitHub's GraphQL merge queue as the bench's GitHub App
+rev 4). It reads the first 50 entries of GitHub's GraphQL merge queue as the bench's GitHub App
 (`Check.merge_queue`) once, then fetches `origin` into the project clone once, before it starts any
 check. For each CI board, in name order, it takes the first entry GitHub has built, in GitHub's
 order, whose commit lacks that type's check (`Check.posted`), posts the check in progress
-(`Check.start`) and starts a job; the next entry is the next tick's. A CI board with no `env.yaml`,
-or with `DISABLED`, is skipped, which is no error. A tick that itself fails, a failed fetch
-included, exits 2, writes no `DISABLED` and stops no timer; the next tick tries again.
+(`Check.start`) and starts a job; the next entry is the next tick's. A CI board with no `env.yaml`
+is skipped, which is no error. A tick that itself fails, a failed fetch included, exits 2; the next
+tick tries again.
 
 `bench status --watch` is the view of all of it, run from any directory. It is a Textual app
 (ADR 0006 rev 1) over one board at a time, shown in an outlined box at the left of the bottom bar,
@@ -479,17 +480,17 @@ the ref as you type, and `Enter` starts a job on the shown board, as `bench test
 Queue cancels the reservation of the job that was selected when the command line opened.
 `:disable` stops the CI timer, `bench-run.timer`, which the bottom bar's `timer on` or `timer off`
 reports; a job in progress finishes. `:enable` asks `Enable <name>?` first, and `y` then `Enter`
-removes the shown board's `DISABLED` and starts the timer; any other answer leaves the bench as it
-is. `:q` quits. Without a terminal the view prints a
+starts the timer; any other answer leaves the bench as it is. `:q` quits. Without a terminal the
+view prints a
 `BENCH ERROR` line and exits 2.
 
 On a timer, off the screen's thread, it reads the shown board's `records/*/bench.log`, each suite's
-`report.jsonl`, `records/DISABLED`, the holder of the board's place from labgrid, and the CI
-timer's state from `systemctl --user`; the settings file's `[run] unit` is read when it starts.
+`report.jsonl`, the holder of the board's place from labgrid, and the CI timer's state from
+`systemctl --user`; the settings file's `[run] unit` is read when it starts.
 While Queue shows, it reads the board's reservations on a slower timer, and again after a change.
 It takes no lock and runs no git itself. It reaches labgrid only through `labgrid_adapter.py`,
-the same entry point as `bench test`; beside that, only `:enable` writes a file (it removes
-`DISABLED`), and only `:disable` and `:enable` change the timer. Control characters in anything read are shown as text,
+the same entry point as `bench test`; beside that, it writes no file, and only `:disable` and
+`:enable` change the timer. Control characters in anything read are shown as text,
 and mouse reporting stays off.
 
 No maintained viewer reads the runner's markers or joins them to pytest-reportlog's outcomes, so the
@@ -513,19 +514,17 @@ is deliberate, so a job outlives the tick: the journal's "remains running after 
 expected. `TimeoutStartSec` bounds one tick, not a job. `systemctl --user stop <unit>.service` stops
 only a tick; jobs already started are not touched. To stop jobs, cancel the job's reservation
 (`:remove` in the watch). `systemctl --user kill -s TERM --kill-whom=all <unit>.service` ends each job it
-started. One that holds a place releases it as a bench fault: `DISABLED` on its board, and the timer
-stopped. One that waits ends as a cancel. Jobs started by `bench test` or `:run` are not in that
-unit and are not reached.
+started. One that holds a place releases it as a bench fault, and a CI job's check fails. One that
+waits ends as a cancel. Jobs started by `bench test` or `:run` are not in that unit and are not
+reached.
 A job killed with `SIGKILL`, or by the OOM killer, cannot release: its places stay held under its
 name and every later job for them waits. Free one with `labgrid-client -p <place> release --kick`. The user manager must outlive the login
 session, so `loginctl enable-linger` is a prerequisite.
 
-A job that hits its own failure writes its board's `DISABLED` beside that board's records and
-stops the timer, which stops CI for every board. Clearing it is not something `bench run` does
-itself: read `DISABLED`, then `:enable` in `bench status --watch`, or by hand remove it and run
-`systemctl --user start <unit>.timer`. The job that faulted is not started again; start it again
-after clearing `DISABLED`. A hand job is started again with `bench test`; a CI job's check stays in
-progress, so remove its PR from the merge queue and queue it again.
+A job that hits its own failure ends there: a CI job's check fails titled `bench fault` and the
+merge queue drops the entry, and the next job runs as usual. `bench run` never starts that entry
+again: queuing the PR again, by Renovate or by hand, is the retry. A hand job is started again with
+`bench test`.
 
 Replay recordings are made by hand, the only time a proxy reaches a real upstream:
 
