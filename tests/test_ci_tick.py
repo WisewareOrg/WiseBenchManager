@@ -171,8 +171,13 @@ class TestTheCiTick:
                 "failure",
                 "target_suite failed",
             ),
+            (
+                OSError("cannot read /home/example/.config/wisebench/bench.env: refused"),
+                "failure",
+                "bench fault",
+            ),
         ],
-        ids=["passed", "failed"],
+        ids=["passed", "failed", "bench fault"],
     )
     def test_a_ci_jobs_verdict_completes_its_check(self, failure, conclusion, title):
         job = bench_run.Job(

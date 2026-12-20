@@ -12,6 +12,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,7 @@ from helpers import (
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
 from wisebench.lab import bench_test
+from wisebench.lab.labgrid_adapter import Cancelled
 
 
 def test_a_dirty_tree_raises_runtime_error(monkeypatch, tmp_path):
@@ -836,38 +838,140 @@ def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(
     assert first_queued < setup_at < started_at
 
 
-def test_a_post_that_raises_ends_the_log_with_posted_error_then_run_error_and_propagates(
-    lg_env, tmp_path
-):
-    """A raising `post` logs `stage posted error`, then `run error` last, and propagates."""
+@dataclass
+class Posted:
+    """One call to the recorder's `post`: what it was told and the folder it was given."""
 
-    def post(outcome, run_dir):
-        raise OSError("github unreachable")
-
-    with pytest.raises(OSError, match="github unreachable"):
-        a_job(tmp_path).run(lg_env, [], holding=hold, post=post)
-
-    lines = marker_lines(tmp_path)
-    assert lines[-3] == "stage posted started"
-    assert lines[-2].startswith("stage posted error")
-    assert lines[-1] == "run error"
+    outcome: BaseException | None
+    run_dir: Path
 
 
-def test_a_bench_failure_is_never_posted_and_ends_the_log_with_run_error(monkeypatch, tmp_path):
-    """A failing precondition never calls post, writes no `stage posted`, and ends `run error`."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path, precondition="exit 9")
-    post, calls = _recording_post(tmp_path)
+class PostRecorder:
+    """The `post` and `holding` a run is given, both appending to one `events` list.
 
-    with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
-        a_job(tmp_path).run("env.yaml", [], holding=hold, post=post)
+    Attributes:
+        events (list[str]): `released` when a held phase ends, `posted` at each post, in order.
+        posted (list[Posted]): Each post, in order.
+        failures (list[OSError]): What the posts raised, in order; empty unless `raises` is set.
+        raises (bool): Whether every post raises `OSError("post failed <n>")`.
+    """
 
-    assert calls == []
-    lines = marker_lines(tmp_path)
-    assert not any(line.startswith("stage posted") for line in lines)
-    assert lines[-1] == "run error"
+    def __init__(self):
+        """Start with nothing recorded and posts that succeed."""
+        self.events, self.posted, self.failures, self.raises = [], [], [], False
+
+    def post(self, outcome, run_dir):
+        """Record the call, then raise if `raises` is set."""
+        self.events.append("posted")
+        self.posted.append(Posted(outcome, run_dir))
+        if self.raises:
+            self.failures.append(OSError(f"post failed {len(self.posted)}"))
+            raise self.failures[-1]
+
+    @contextlib.contextmanager
+    def holding(self, phase):
+        """Hold nothing; note the release when the phase's body ends."""
+        try:
+            yield
+        finally:
+            self.events.append("released")
+
+
+@contextlib.contextmanager
+def cancelled(phase):
+    """A `holding` whose wait is cancelled."""
+    raise Cancelled(f"{phase} cancelled while waiting")
+    yield
+
+
+class TestAFaultPost:
+    @pytest.fixture(autouse=True)
+    def _setup(self, lg_env, tmp_path):
+        self.lg_env, self.tmp_path = lg_env, tmp_path
+        self.recorder = PostRecorder()
+
+    def marker_lines(self):
+        """The run's `bench:` lines, timestamps stripped."""
+        return marker_lines(self.tmp_path)
+
+    def test_a_hand_jobs_bench_fault_posts_nothing(self):
+        write_bench_toml(self.tmp_path, precondition="exit 9")
+
+        with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
+            a_job(self.tmp_path).run(self.lg_env, [], holding=hold, post=None)
+
+        lines = self.marker_lines()
+        assert not any(line.startswith("stage posted") for line in lines), (
+            f"a run with no post callable writes no posted stage: {lines}"
+        )
+        assert lines[-1] == "run error", f"the record ends with run error: {lines}"
+
+    def test_a_ci_jobs_bench_fault_is_posted_with_the_fault_and_the_run_folder(self):
+        write_bench_toml(self.tmp_path, precondition="exit 9")
+
+        with pytest.raises(bench_test.BenchFailure, match="precondition exited 9") as raised:
+            a_job(self.tmp_path).run(
+                self.lg_env, [], holding=self.recorder.holding, post=self.recorder.post
+            )
+
+        posted = self.recorder.posted
+        assert len(posted) == 1, f"the fault is posted once: {posted}"
+        assert posted[0].outcome is raised.value, f"post is given the fault: {posted[0].outcome!r}"
+        assert posted[0].run_dir.parent == self.tmp_path / "records", (
+            f"post is given the run's own folder: {posted[0].run_dir}"
+        )
+        assert self.marker_lines()[-3:] == [
+            "stage posted started",
+            "stage posted passed",
+            "run error",
+        ], f"the fault is posted in a posted stage before run error: {self.marker_lines()}"
+
+    def test_a_fault_is_posted_after_the_place_is_released(self):
+        write_bench_toml(self.tmp_path, precondition="exit 9")
+        job = a_job(self.tmp_path, skip_build=True)
+
+        with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
+            job.run(self.lg_env, [], holding=self.recorder.holding, post=self.recorder.post)
+
+        assert self.recorder.events == ["released", "posted"], (
+            f"a fault raised while the board is held is posted after its release: "
+            f"{self.recorder.events}"
+        )
+
+    def test_a_verdict_post_that_raises_is_followed_by_the_fault_post(self):
+        self.recorder.raises = True
+
+        with pytest.raises(OSError, match="post failed 1") as raised:
+            a_job(self.tmp_path).run(
+                self.lg_env, [], holding=self.recorder.holding, post=self.recorder.post
+            )
+
+        posted = self.recorder.posted
+        assert [each.outcome for each in posted] == [None, self.recorder.failures[0]], (
+            f"the verdict is posted, then the fault it raised: {posted}"
+        )
+        assert raised.value is self.recorder.failures[0], (
+            f"the fault that propagates is the verdict post's, not the fault post's: "
+            f"{raised.value!r}"
+        )
+        lines = self.marker_lines()
+        assert [line.split(" reason=")[0] for line in lines[-5:]] == [
+            "stage posted started",
+            "stage posted error",
+            "stage posted started",
+            "stage posted error",
+            "run error",
+        ], f"each post gets its own posted stage, then run error: {lines}"
+
+    def test_a_cancel_posts_nothing_and_writes_no_result_line(self):
+        with pytest.raises(Cancelled):
+            a_job(self.tmp_path).run(self.lg_env, [], holding=cancelled, post=self.recorder.post)
+
+        assert self.recorder.posted == [], f"a cancel posts nothing: {self.recorder.posted}"
+        lines = self.marker_lines()
+        assert not any(re.fullmatch(r"run (passed|failed|error)", line) for line in lines), (
+            f"a cancel writes no result line: {lines}"
+        )
 
 
 class TestGit:

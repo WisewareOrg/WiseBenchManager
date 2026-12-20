@@ -382,6 +382,52 @@ class TestAJob:
         stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
         assert stops == (1 if fault else 0), f"bench-run.timer stopped {stops} times"
 
+    @pytest.mark.parametrize(("outcome", "last_step"), REACHED[4:], ids=ENDING_IDS[4:])
+    def test_a_ci_jobs_bench_fault_completes_its_check_as_failure_titled_bench_fault(
+        self, outcome, last_step
+    ):
+        add_settings(
+            '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
+            'check = "bench"\n'
+        )
+        github = GitHub(self.monkeypatch)
+        github.serve_jobs(self.tmp)
+        self.layer.make(**outcome)
+
+        self.launch_ci(self.sha)
+        alive = self.bench.jobs_after_waiting()
+        assert self.steps(last_step), f"the job reached {last_step}"
+
+        assert alive == [], f"the job ends: {alive}"
+        (record,) = self.bench.records("prod")
+        assert github.completed_in_jobs() == [
+            (
+                f"bench ({MACHINE})",
+                7,
+                "failure",
+                "bench fault",
+                f"boards/prod/records/{record.parent.name}",
+            )
+        ], f"check 7 is completed as a bench fault: {github.completed_in_jobs()}"
+
+    def test_a_hand_jobs_bench_fault_completes_no_check(self):
+        add_settings(
+            '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
+            'check = "bench"\n'
+        )
+        github = GitHub(self.monkeypatch)
+        github.serve_jobs(self.tmp)
+        self.layer.make(target_suite="fault")
+
+        self.start()
+        alive = self.bench.jobs_after_waiting()
+        assert self.steps("target_suite"), "the job reached target_suite"
+
+        assert alive == [], f"the job ends: {alive}"
+        assert github.completed_in_jobs() == [], (
+            f"a hand job completes no check: {github.completed_in_jobs()}"
+        )
+
     @pytest.mark.parametrize(("place", "never_ran"), [("build", "build"), ("prod", "target_suite")])
     def test_cancelling_a_waiting_jobs_reservation_ends_the_job(self, place, never_ran):
         if place == "prod":
