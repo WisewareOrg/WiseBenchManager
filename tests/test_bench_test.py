@@ -556,20 +556,20 @@ class TestCandidateEnvironment:
         )
 
     def test_a_missing_mise_is_a_bench_fault_not_a_candidate_failure(self, lg_env):
-        """With no `mise` on PATH the checkout errors as the bench's own fault, posting nothing."""
+        """With no `mise` on PATH the checkout errors as the bench's own fault, posted as itself."""
         only_git = self.tmp_path / "only-git"
         only_git.mkdir()
         (only_git / "git").symlink_to(shutil.which("git"))
         self.monkeypatch.setenv("PATH", str(only_git))
         posted = []
 
-        with pytest.raises(OSError):
+        with pytest.raises(OSError) as raised:
             a_job(self.tmp_path, runs_environment_method=True).run(
                 lg_env, [], holding=hold, post=lambda failure, run_dir: posted.append(failure)
             )
 
         lines = self.log_lines()
-        assert posted == [], f"a bench fault was posted as a candidate failure: {posted}"
+        assert posted == [raised.value], f"the bench fault is posted as the fault itself: {posted}"
         assert any(" stage checkout error" in line for line in lines), (
             "checkout was not logged an error"
         )
