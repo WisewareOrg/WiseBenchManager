@@ -71,11 +71,12 @@ host. What the choice is held to:
   leaves a run in progress (the `.service`) alone.
 - **A bench fault stops the timer and closes its board (`DISABLED`)** until cleared by hand, so a
   broken bench does not fail every CI job it starts. Rejected: one board's fault stopped CI for every
-  board. Of 45 bench faults recorded between 2026-12-01 and 2026-12-19, 34 were cleared by hand, a
-  median of 9 minutes after, and the stop fixed none of them; about a third had deterministic
-  causes, many of them the candidate's or the layer's, misread as the bench's.
+  board. Of the 45 bench faults in the bench host's records on 2026-12-20 (WisewareOrg/WiseBenchManager
+  #58 a bench fault fails its check and moves on, Evidence), 34 were cleared by hand, a median of 9
+  minutes after, and the stop fixed none of them; about 15 to 20 had deterministic causes, many of
+  them the candidate's or the layer's, misread as the bench's.
 - **The bench starts a faulted entry again itself.** Rejected: the tick's only claim is the posted
-  check, so a retry needs a second claim; an estimated 15 to 20 of the 45 would have failed again at
+  check, so a retry needs a second claim; about 15 to 20 of those 45 would have failed again at
   once; and the re-queue already retries, on a fresh merge group.
 - **Leave a faulted CI job's check in progress.** Rejected: the entry holds its place until the
   queue's 6 h status-check timeout.
@@ -91,8 +92,8 @@ host. What the choice is held to:
 - **Entry selection is our code**, a GraphQL read kept behind one class, where an Actions runner would
   have done it for free.
 - **Only a hand stops the timer.** A board broken for good fails the check of every CI job that
-  reaches it until someone stops the timer with `:disable`, and a fault on one board no longer stops
-  CI for the others.
+  reaches it until someone stops the timer with `:disable`, and a fault on one board stops
+  CI for no other.
 - **A hand stop does not persist.** A user-manager restart or a reboot re-arms the timer.
 - **The user manager must outlive the login session** for a job to survive the tick, so
   `loginctl enable-linger` is a prerequisite.

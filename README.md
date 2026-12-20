@@ -115,8 +115,8 @@ board's `records/`.
    releases the board.
 3. Verdict. For a CI job, it completes the check run the tick started, with the verdict and the
    record's path, `boards/<name>/records/<stamp>`; for a job started by hand, the record alone. A
-   CI job that ends in a bench fault, in any phase, completes its check as failure, titled
-   `bench fault`, with the same record path.
+   CI job that ends in a bench fault, in any phase, completes its check as failure with the same
+   record path.
 
 A job holds a place for at most six hours at a time; the time it waits in a line is not counted.
 One that overruns is ended as a bench fault. A job that ends while a step runs stops the step
@@ -330,8 +330,8 @@ need a build. Do not add another bypass, for any reason, including "the build ta
 
 **Outcomes are two things only.** A failing hook or test, or a candidate environment that will not
 sync or whose pytest will not start, is the candidate's and is posted. An error in a fixture or the
-precondition is the bench's: it ends its own job and nothing else, and a CI job's check fails titled
-`bench fault`. Never invent a third class.
+precondition is the bench's: it ends its own job and nothing else, and a CI job's check fails, as "The job" says.
+Never invent a third class.
 
 ## Running it
 
@@ -481,8 +481,7 @@ Queue cancels the reservation of the job that was selected when the command line
 `:disable` stops the CI timer, `bench-run.timer`, which the bottom bar's `timer on` or `timer off`
 reports; a job in progress finishes. `:enable` asks `Enable <name>?` first, and `y` then `Enter`
 starts the timer; any other answer leaves the bench as it is. `:q` quits. Without a terminal the
-view prints a
-`BENCH ERROR` line and exits 2.
+view prints a `BENCH ERROR` line and exits 2.
 
 On a timer, off the screen's thread, it reads the shown board's `records/*/bench.log`, each suite's
 `report.jsonl`, the holder of the board's place from labgrid, and the CI timer's state from
@@ -521,7 +520,7 @@ A job killed with `SIGKILL`, or by the OOM killer, cannot release: its places st
 name and every later job for them waits. Free one with `labgrid-client -p <place> release --kick`. The user manager must outlive the login
 session, so `loginctl enable-linger` is a prerequisite.
 
-A job that hits its own failure ends there: a CI job's check fails titled `bench fault` and the
+A job that hits its own failure ends there: a CI job's check fails and the
 merge queue drops the entry, and the next job runs as usual. `bench run` never starts that entry
 again: queuing the PR again, by Renovate or by hand, is the retry. A hand job is started again with
 `bench test`.

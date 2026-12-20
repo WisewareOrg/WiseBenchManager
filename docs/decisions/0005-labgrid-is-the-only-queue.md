@@ -96,10 +96,10 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
   every job behind it waits until `labgrid-client -p <place> release --kick`, or a coordinator
   restart, frees them.
 - **A cancelled job leaves its record with no result line.**
-- **A CI job that ends without a verdict** (a cancel, a closed board, a coordinator restart, a
-  reboot) leaves its check in progress. The tick does not start that entry again for that type. The
-  PR leaves the merge queue at the queue's status-check timeout, or when it is removed and queued
-  again.
+- **A CI job that ends without a verdict and without a fault** (a cancel, a closed board, a job
+  that was waiting when the coordinator restarted or the host went down) leaves its check in
+  progress. The tick does not start that entry again for that type. The PR leaves the merge queue at
+  the queue's status-check timeout, or when it is removed and queued again.
 - **The Queue tab lists labgrid's reservations of the builder and of the board whose name is the
   board's,** which carry their owner's name and creation time and no ref or pull request title.
 - **A job's labgrid name is not unique:** two hand jobs of one commit on one board share it.
