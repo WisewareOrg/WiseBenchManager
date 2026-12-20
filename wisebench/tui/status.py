@@ -33,7 +33,7 @@ from wisebench.tui.history_view import HistoryView
 from wisebench.tui.queue_view import QueueView
 from wisebench.tui.run_view import RunView, StagePane
 
-ENABLE = "Clears DISABLED and starts the timer; the next run checks the board first."
+ENABLE = "Starts the timer."
 
 VIM = {
     "j": "down",

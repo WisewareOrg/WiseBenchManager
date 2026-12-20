@@ -5,7 +5,6 @@ widgets.
 """
 
 import re
-from datetime import datetime
 
 from rich.style import Style
 from rich.text import Text
@@ -154,7 +153,7 @@ def run_title(run, newest, bench):
     if not newest:
         ended = f"  ended {clock(run.ended)}" if run.ended else ""
         parts += [("  ",), (*result(run, False), True), (ended, "dim")]
-    elif not bench.live and not bench.disabled:
+    elif not bench.live:
         parts.insert(0, ("last run  ", "dim"))
     return palette.line(*parts)
 
@@ -301,74 +300,23 @@ def build_progress(stage, name, meaning, live, now):
     return rows
 
 
-def failure(stopped, run):
-    """The box a disabled bench shows.
-
-    Args:
-        stopped (str): The `DISABLED` file's text: its UTC time, then its reason.
-        run (Run): The newest run.
-
-    Returns:
-        Text: Whose failure it is, the reason, and the setup it stopped in and when.
-    """
-    stamp, _, reason = stopped.partition("\n")
-    setups = [
-        each.name
-        for stage in run.stages
-        for each in stage.sections
-        if each.kind == "setup" and each.outcome in ("failed", "open")
-    ]
-    where = f"in setup {setups[-1]}; " if setups else ""
-    return Text("\n").join(
-        [
-            palette.line(("bench failure, not the candidate's", "failed", True)),
-            palette.line((reason.strip(),)),
-            palette.line((f"{where}from the DISABLED file, {since(stamp)}", "dim")),
-        ]
-    )
-
-
-def since(stamp):
-    """The `DISABLED` file's time as shown.
-
-    Args:
-        stamp (str): Its first line.
-
-    Returns:
-        str: The local time, or a dash when it does not parse.
-    """
-    try:
-        return clock(datetime.fromisoformat(stamp.strip()))
-    except ValueError:
-        return DASH
-
-
 def state_line(seen):
     """The status bar.
 
     Args:
-        seen (Seen): The read: the bench's state, the `DISABLED` text and the newest run.
+        seen (Seen): The read: the bench's state.
 
     Returns:
-        Text: The state's badge, the timer, and since when the bench is disabled.
+        Text: The state's badge and the timer.
     """
-    bench, run = seen.bench, seen.newest
+    bench = seen.bench
     word, meaning = ("RUNNING", "running") if bench.live else ("IDLE", "rule")
-    if bench.disabled and not bench.live:
-        word, meaning = "DISABLED", "failed"
     badge = Text(
         f" {word} ",
         Style(color=palette.COLOURS["ground"], bgcolor=palette.COLOURS[meaning], bold=True),
     )
     timer = {"on": "passed", "off": "failed"}.get(bench.timer, "dim")
-    text = Text.assemble(badge, palette.line(("  timer ", "dim"), (bench.timer, timer)))
-    if bench.disabled and run:
-        unposted = any(s.name == "posted" and s.state != "passed" for s in run.stages)
-        since_when = since(seen.stopped.partition("\n")[0])
-        text += palette.line(
-            ("  since ", "dim"), (since_when + (", nothing posted" if unposted else ""),)
-        )
-    return text
+    return Text.assemble(badge, palette.line(("  timer ", "dim"), (bench.timer, timer)))
 
 
 def history_rows(seen):

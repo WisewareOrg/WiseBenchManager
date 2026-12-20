@@ -1,17 +1,15 @@
 """Bench state: whether a run is executing, whether a board is closed, the timer's state.
 
-It also changes the timer and `DISABLED`: `stop_timer` and `enable`.
+It also stops and starts the timer: `stop_timer` and `enable`.
 """
 
 import subprocess
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
 
 from wisebench.lab.config import settings_path
 
 DASH = "—"
-DISABLED = "DISABLED"
 
 
 @dataclass(frozen=True)
@@ -20,12 +18,10 @@ class Bench:
 
     Args:
         live (bool): The newest run is executing.
-        disabled (bool): `DISABLED` exists in the records directory.
         timer (str): "on", "off" or "—".
     """
 
     live: bool
-    disabled: bool
     timer: str
 
 
@@ -101,21 +97,15 @@ def stop_timer(run_unit):
     return _change_timer("stop", run_unit)
 
 
-def enable(directory, run_unit):
-    """Remove `DISABLED` (absent is fine), then start the run timer.
+def enable(run_unit):
+    """Start the run timer.
 
     Args:
-        directory (pathlib.Path): The records directory `DISABLED` sits in.
         run_unit (str): The systemd unit base name.
 
     Returns:
-        str | None: None on success, else a message-ready failure text; the timer is not
-            started when `DISABLED` cannot be removed.
+        str | None: None on success, else a message-ready failure text.
     """
-    try:
-        (Path(directory) / DISABLED).unlink(missing_ok=True)
-    except OSError as exc:
-        return f"cannot remove DISABLED: {exc}"
     return _change_timer("start", run_unit)
 
 
@@ -132,12 +122,10 @@ def read_run_unit():
         return None
 
 
-def read_bench(directory, newest, run_unit, users):
-    """Read whether the newest run is live, whether DISABLED exists, and the timer's state.
+def read_bench(newest, run_unit, users):
+    """Read whether the newest run is live and the timer's state.
 
     Args:
-        directory (pathlib.Path): The board's records directory; DISABLED is checked for presence
-            only.
         newest (Run | None): The board's run: the live one when there is one, else the newest.
         run_unit (str | None): The systemd unit base name; None gives the timer "—".
         users (set[str]): The users holding the board's place.
@@ -147,13 +135,12 @@ def read_bench(directory, newest, run_unit, users):
     """
     return Bench(
         live=newest is not None and is_live(newest, users),
-        disabled=(Path(directory) / DISABLED).exists(),
         timer=DASH if run_unit is None else timer_state(run_unit),
     )
 
 
 def closed(board):
-    """Why a board is closed, if it is: its `env.yaml` is out, or its `DISABLED` is there.
+    """Why a board is closed, if it is: its `env.yaml` is out.
 
     Args:
         board (pathlib.Path): The board's folder.
@@ -163,6 +150,4 @@ def closed(board):
     """
     if not (board / "env.yaml").exists():
         return f"{board.name} has no env.yaml"
-    if (board / "records" / DISABLED).exists():
-        return f"{board.name} is DISABLED"
     return None

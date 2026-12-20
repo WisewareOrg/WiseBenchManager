@@ -20,14 +20,12 @@ class Seen(NamedTuple):
     Args:
         runs (list[Run]): Every run, newest first.
         bench (Bench): The bench's state.
-        stopped (str): The `DISABLED` file's text; blank while the bench is not disabled.
         now (datetime | None): When it was read, while a run is live; nothing else shows the time.
         directory_name (str): The records directory's name.
     """
 
     runs: list
     bench: Bench
-    stopped: str
     now: datetime | None
     directory_name: str
 
@@ -42,7 +40,7 @@ class Seen(NamedTuple):
         return self.newest if self.bench.live else None
 
 
-NOTHING = Seen([], Bench(False, False, DASH), "", None, "")
+NOTHING = Seen([], Bench(False, DASH), None, "")
 
 
 class Waiting(NamedTuple):
@@ -125,7 +123,7 @@ def auto_stage(run, newest, bench):
     """
     if newest and bench.live:
         return next((s for s in run.stages if s.state == "open"), None)
-    if newest and not bench.disabled:
+    if newest:
         return None
     return next((s for s in run.stages if s.state in ("failed", "error", "open")), None)
 

@@ -160,12 +160,11 @@ class StagePane(Vertical):
         self.match = -1
 
     def compose(self):
-        """Lay out the failure box, the lines over the output, the output and its hint.
+        """Lay out the lines over the output, the output and its hint.
 
         Yields:
             textual.widget.Widget: The widgets.
         """
-        yield Static(id="failure")
         yield Static(id="head")
         yield Log(id="log")
         yield Tests("", id="tests")
@@ -178,7 +177,7 @@ class StagePane(Vertical):
         return tests if tests.display else self.query_one(Log)
 
     def show(self, seen, run, stage):
-        """Show a stage: the failure box, the lines over it, and its output.
+        """Show a stage: the lines over it, and its output.
 
         Args:
             seen (Seen): The read.
@@ -186,10 +185,7 @@ class StagePane(Vertical):
             stage (Stage | None): The stage shown; None for the run's summary.
         """
         running, suite = run is seen.running, bool(stage and stage.sections)
-        failure, head = self.query_one("#failure"), self.query_one("#head")
-        failure.display = seen.bench.disabled and run is seen.newest
-        if failure.display:
-            failure.update(view.failure(seen.stopped, run))
+        head = self.query_one("#head")
         head.set_class(suite, "suite")
         head.set_class(stage is None, "none")
         head.update(view.head(run, stage, running, seen.now))
