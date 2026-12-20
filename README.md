@@ -170,6 +170,10 @@ check       = "bench"
 unit        = "bench-run"
 ```
 
+`[run] unit` names the CI timer's systemd user unit, `bench-run` for `bench-run.timer`. Only
+`bench status --watch` reads it; a job and a tick start without it. Without it the watch shows `—`
+for the timer, and `:disable` and `:enable` answer `no [run] unit in the bench's settings file`.
+
 `[state] folder` is required and has no default: it names the folder holding the bench's state, an
 absolute path or one starting with `~`. With the key missing or relative, every `bench` command
 except `--help` exits 2, naming the key and the settings file. The bench makes the folder, parents
