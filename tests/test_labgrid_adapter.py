@@ -57,3 +57,27 @@ class TestTheWaitingNotice:
             pass
 
         assert self.notices == 0, f"a free place is taken with no notice, not {self.notices}"
+
+
+class TestClose:
+    """`close()` ends the process's session; the next call opens another."""
+
+    @pytest.fixture(autouse=True)
+    def _session(self, coordinator):
+        self.coordinator = coordinator
+        coordinator.create_place(PLACE)
+        labgrid_adapter.waiting(PLACE)
+
+    def test_a_coordinator_stops_at_once_once_the_session_is_closed(self):
+        labgrid_adapter.close()
+
+        took = self.coordinator.terminate()
+
+        assert took < 1, f"the coordinator stops at once with no session open, not in {took:.1f} s"
+
+    def test_a_call_after_close_opens_a_session_and_answers(self):
+        labgrid_adapter.close()
+
+        waiting = labgrid_adapter.waiting(PLACE)
+
+        assert waiting == [], f"a new session reads the free place's line: {waiting}"

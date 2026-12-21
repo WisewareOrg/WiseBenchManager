@@ -17,6 +17,7 @@ import signal
 import socket
 import subprocess
 import sys
+import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +32,7 @@ from tenacity import (
 )
 
 import wisebench
-from wisebench.lab import bench_run, check
+from wisebench.lab import bench_run, check, labgrid_adapter
 
 BIN = Path(sys.executable).parent
 GITHUB_REPO = "acme/layer"
@@ -112,12 +113,25 @@ class Coordinator:
                         assert running.answers(), f"the coordinator at {running.address} answers"
                 yield running
             finally:
-                process.terminate()
-                try:
-                    process.wait(5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+                labgrid_adapter.close()
+                took = running.terminate()
+            assert took < 1, (
+                f"the coordinator took {took:.1f} s to stop: a client still holds a session"
+            )
+
+    def terminate(self):
+        """Stop the coordinator as its owner does, with SIGTERM; the seconds it took to exit.
+
+        The coordinator waits up to 5 s for an open session to end; past 10 s it is killed.
+        """
+        since = time.monotonic()
+        self.process.terminate()
+        try:
+            self.process.wait(10)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        return time.monotonic() - since
 
     def stop(self):
         """Stop the coordinator, as a crash would."""
@@ -403,6 +417,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 import time
 from pathlib import Path
 

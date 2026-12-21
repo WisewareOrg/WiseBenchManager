@@ -94,6 +94,21 @@ def _open():
         return _session
 
 
+def close():
+    """End the process's session, if it has one; the next call opens another."""
+    global _session
+    with _OPENING:
+        session, _session = _session, None
+        if session is None:
+            return
+
+        async def end():
+            await session.stop()
+            await session.close()
+
+        asyncio.run_coroutine_threadsafe(end(), _loop).result()
+
+
 def _call(operation, *args):
     """Run `operation(session, *args)` on the session's loop; its result.
 
