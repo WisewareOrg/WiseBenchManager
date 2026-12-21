@@ -220,7 +220,8 @@ class LayerProject:
     Made once per test session: the session's only network phase. The project pins `wisebench`
     from this checkout as a non-editable uv path source, with pytest in its `dev` group. `uv lock`
     and one `uv sync --locked` read PyPI once and fill `cache` with every wheel and the build
-    environment, so each job syncs `UV_OFFLINE=1` from it.
+    environment, so each job syncs `UV_OFFLINE=1` from it. That environment must be built on the
+    interpreter running the tests, or the session fails here.
 
     Args:
         root (pathlib.Path): An empty directory the project is made in.
@@ -248,6 +249,20 @@ class LayerProject:
                 capture_output=True,
             )
         self.lock = (template / "uv.lock").read_text()
+        built_on = _venv_home(template / ".venv")
+        assert built_on == Path(sys.base_prefix) / "bin", (
+            f"the layer's environment is built on {built_on}, not the interpreter running the "
+            f"tests, {sys.base_prefix}: a test's HOME hid the one uv would pick"
+        )
+
+
+def _venv_home(venv):
+    """The directory of the interpreter `venv` was built on, from its `pyvenv.cfg`."""
+    for line in (venv / "pyvenv.cfg").read_text().splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == "home":
+            return Path(value.strip())
+    raise RuntimeError(f"{venv}/pyvenv.cfg names no home")
 
 
 class LayerMock:
