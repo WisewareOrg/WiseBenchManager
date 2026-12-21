@@ -41,7 +41,7 @@ from status_helpers import (
     started_log,
 )
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_delay, wait_fixed
-from textual import events
+from textual import constants, events
 from textual.drivers.linux_driver import LinuxDriver
 from textual.drivers.web_driver import WebDriver
 from textual.widget import Widget
@@ -1371,6 +1371,25 @@ def test_without_a_terminal_or_textuals_web_driver_it_says_so_returns_2_and_does
     assert code == (0 if started else 2), "the exit code"
     assert capsys.readouterr().err == said, "the error line"
     assert app.return_value.run.call_count == started, "it starts on a terminal or served"
+
+
+def test_where_textual_selects_its_web_driver_the_watch_starts_without_a_terminal(
+    monkeypatch, capsys, bench_clone
+):
+    board = bench_clone.root / "boards" / BOARD
+    board.mkdir(parents=True)
+    (board / "env.yaml").write_text("targets: {}\n")
+    monkeypatch.setattr(constants, "DRIVER", "textual.drivers.web_driver:WebDriver")
+    run = mock.Mock()
+    monkeypatch.setattr(status.Watch, "run", run)
+    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: False))
+    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: False))
+
+    code = status.watch(bench_clone.root)
+
+    assert code == 0, "the exit code"
+    assert capsys.readouterr().err == "", "no error line"
+    assert run.call_count == 1, "it starts served"
 
 
 def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(
