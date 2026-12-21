@@ -25,6 +25,7 @@ from helpers import (
     has_commit,
     head_sha,
     hold,
+    leave_bundle,
     repo_with_one_commit,
     source_repo,
     worktrees,
@@ -139,57 +140,6 @@ def test_a_dirty_tree_raises_runtime_error(monkeypatch, tmp_path):
     bench = a_job(tmp_path)
     with pytest.raises(RuntimeError, match=r"tree is dirty: \["):
         bench.run("env.yaml", [], holding=hold)
-
-
-def test_a_failing_precondition_hook_is_a_bench_failure(monkeypatch, tmp_path):
-    """A failing precondition hook is a bench failure, and bench.log's last line is the error."""
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path, precondition="exit 9")
-    bench = a_job(tmp_path)
-    with pytest.raises(candidate.BenchFailure, match="precondition exited 9"):
-        bench.run("env.yaml", [], holding=hold)
-
-    lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
-    assert lines[-1].endswith("run error")
-
-
-def test_a_failing_build_hook_is_a_candidate_failure(monkeypatch, tmp_path):
-    """A failing build hook is a candidate failure, marked failed in bench.log."""
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path, build="exit 3")
-    bench = a_job(tmp_path)
-    with pytest.raises(candidate.CandidateFailure, match="build exited 3"):
-        bench.run("env.yaml", [], holding=hold)
-
-    lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
-    assert any(line.endswith("stage build failed reason=build exited 3") for line in lines)
-    assert re.fullmatch(r"bench: \S+ run failed", lines[-1])
-
-
-def test_a_failing_host_suite_is_a_candidate_failure(monkeypatch, tmp_path):
-    """A failing host_suite is a candidate failure."""
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=False)
-    bench = a_job(tmp_path)
-    with pytest.raises(candidate.CandidateFailure, match="host_suite failed"):
-        bench.run("env.yaml", [], holding=hold)
-
-
-def test_a_failing_target_suite_is_a_candidate_failure(monkeypatch, tmp_path):
-    """A failing target_suite is a candidate failure."""
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path)
-    write_suite(tmp_path, "host_suite", passing=True)
-    write_suite(tmp_path, "target_suite", passing=False)
-    lg_env = write_lg_env(tmp_path)
-    bench = a_job(tmp_path)
-    with pytest.raises(candidate.CandidateFailure, match="target_suite failed"):
-        bench.run(lg_env, [], holding=hold)
 
 
 @pytest.fixture
@@ -451,30 +401,6 @@ def _probe(tree):
     ]
 
 
-def _locked_project(path, version):
-    """Commit a dependency-free project at `path`, locked offline, then `version` edited.
-
-    Returns:
-        str: The commit with the edit, whose lock is stale.
-    """
-    repo_with_one_commit(path)
-    pyproject = path / "pyproject.toml"
-    template = '[project]\nname = "mock"\nversion = "{}"\nrequires-python = ">=3.10"\n'
-    pyproject.write_text(template.format(version))
-    subprocess.run(
-        ["mise", "exec", "--", "uv", "lock"],
-        cwd=path,
-        env={**os.environ, "UV_OFFLINE": "1"},
-        check=True,
-        capture_output=True,
-    )
-    write_bench_toml(path)
-    pyproject.write_text(template.format(f"{version}.1"))
-    git(path, "add", "-A")
-    git(path, "commit", "-q", "-m", "a lock that is stale")
-    return head_sha(path)
-
-
 def _venv_with_plugin(tree, plugin_dir, *, importable):
     """Make `tree/.venv` see this interpreter's packages, plus a `pytest11` plugin.
 
@@ -499,28 +425,39 @@ def _venv_with_plugin(tree, plugin_dir, *, importable):
     )
 
 
-class TestCandidateEnvironment:
-    """The candidate's environment: synced and probed under `mise exec` before any precondition."""
+class StubbedRunCase:
+    """Jobs in `tmp_path`, the working directory and the checkout they run in."""
 
     @pytest.fixture(autouse=True)
-    def setup(self, monkeypatch, tmp_path):
-        """Work in `tmp_path`, which is the checkout the jobs run in."""
-        self.monkeypatch = monkeypatch
-        self.tmp_path = tmp_path
+    def _in_the_checkout(self, monkeypatch, tmp_path):
         monkeypatch.chdir(tmp_path)
+        self.monkeypatch, self.tmp_path = monkeypatch, tmp_path
+
+    def stubbed_job(self, hooks=None, **options):
+        """A job of commit `deadbeef` whose every subprocess is recorded in `calls`, not run, and
+        passes.
+
+        Args:
+            hooks (dict[str, str] | None): The commands of `bench.toml`'s hooks; `true` by default.
+            **options: As `a_job` takes them.
+        """
+        self.calls = _stub_subprocess(self.monkeypatch)
+        write_bench_toml(self.tmp_path, **(hooks or {}))
+        return a_job(self.tmp_path, sha="deadbeef", **options)
+
+    def run_stubbed(self, job, holding=hold):
+        """Run `job` with the board's env file `<tmp_path>/env.yaml`."""
+        job.run(str(self.tmp_path / "env.yaml"), [], holding=holding)
+
+
+class TestCandidateEnvironment(StubbedRunCase):
+    """README "The job" and ADR 0007: The candidate's environment: synced and probed under `mise
+    exec` before any precondition."""
 
     def run_stubbed_job(self):
-        """Run a job whose subprocesses are recorded, not run; two phases, both hooks passing.
-
-        Returns:
-            list: The calls, each `(command, env)`, in the order made.
-        """
-        calls = _stub_subprocess(self.monkeypatch)
-        write_bench_toml(self.tmp_path)
-        a_job(self.tmp_path, sha="deadbeef", runs_environment_method=True).run(
-            "env.yaml", [], holding=hold
-        )
-        return calls
+        """Run a stubbed job whose own environment method runs; the calls, `(command, env)` each."""
+        self.run_stubbed(self.stubbed_job(runs_environment_method=True))
+        return self.calls
 
     def log_lines(self):
         """The lines of the run's `bench.log`."""
@@ -582,29 +519,6 @@ class TestCandidateEnvironment:
             assert "PYTHONPATH" not in probe[1], "the probe ran with the host's PYTHONPATH"
         assert "PYTHONPATH" not in host[1], "the host suite ran with the host's PYTHONPATH"
         assert "PYTHONPATH" not in target[1], "the target suite ran with the host's PYTHONPATH"
-
-    def test_a_lock_the_project_has_moved_past_fails_the_checkout_and_is_posted(self):
-        """Real uv refuses a stale lock: `stage checkout failed`, posted, naming the sync."""
-        self.monkeypatch.setenv("UV_OFFLINE", "1")
-        sha = _locked_project(self.tmp_path, "0.1")
-
-        failure, posted = self.run_posting(
-            a_job(self.tmp_path, sha=sha, runs_environment_method=True), write_lg_env(self.tmp_path)
-        )
-
-        lines = self.log_lines()
-        assert failure is not None, "a stale lock did not fail the checkout"
-        assert posted == [failure], f"the failure was not posted exactly once: {posted}"
-        assert "sync" in str(failure), f"the failure does not name the sync: {failure}"
-        assert any(" stage checkout failed" in line for line in lines), (
-            "checkout was not logged failed"
-        )
-        assert not any("stage precondition started" in line for line in lines), (
-            "the precondition started after a failed checkout"
-        )
-        assert any("needs to be updated" in line for line in lines), (
-            "the sync's own output is not in bench.log"
-        )
 
     def test_a_plugin_that_will_not_import_fails_the_probe_and_is_posted(self, lg_env):
         """Real pytest exits 3 on a `pytest11` plugin that will not import: checkout fails."""
@@ -984,6 +898,9 @@ def cancelled(phase):
 
 
 class TestAFaultPost:
+    """README "The job": a CI job's bench fault is posted, after its place is released, in a posted
+    stage before `run error`; a hand job's and a cancel post nothing."""
+
     @pytest.fixture(autouse=True)
     def _setup(self, lg_env, tmp_path):
         self.lg_env, self.tmp_path = lg_env, tmp_path
@@ -1068,14 +985,14 @@ class TestAFaultPost:
         )
 
 
-BUNDLE = f"update-bundle-{MACHINE}.raucb"
+BUILT = "the bundle the build leaves"
 STEPS = ("precondition", "build", "bundle", "host_suite", "board precondition", "target_suite")
 BUILDER = ["the precondition", "the build", "the bundle", "host_suite"]
 BOARD = ["the precondition", "target_suite"]
 
 
-class TestTheBuilderPhase:
-    """README "The job", step 1 and the hook environment of "What a layer provides": the builder is
+class TestTheBuilderPhase(StubbedRunCase):
+    """README "The job" and the hook environment of "What a layer provides": the builder is
     held only while no image is kept, the build is kept once, and each phase's steps get their own
     environment.
 
@@ -1083,22 +1000,21 @@ class TestTheBuilderPhase:
     """
 
     @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
-        self.tmp_path = tmp_path
-        self.calls = _stub_subprocess(monkeypatch)
-        write_bench_toml(
-            tmp_path, precondition="the precondition", build="the build", bundle="the bundle"
-        )
+    def _setup(self, _in_the_checkout):
+        hooks = {"precondition": "the precondition", "build": "the build", "bundle": "the bundle"}
+        self.job = self.stubbed_job(hooks, set_name="replay")
         self.recorder = PostRecorder()
-        self.job = a_job(tmp_path, "HEAD", "replay", sha="deadbeef")
         self.image = self.job.image_dir
         self.partial = self.image.with_name(f"{self.image.name}.partial")
+        self.bundle = leave_bundle(self.tmp_path).name
 
     def run(self, holding=None):
-        """Run the job with the board's env file `<tmp_path>/env.yaml`, the recorder's holds by
-        default."""
-        self.job.run(str(self.tmp_path / "env.yaml"), [], holding=holding or self.recorder.holding)
+        """Run the job, the recorder's holds by default."""
+        self.run_stubbed(self.job, holding or self.recorder.holding)
+
+    def named(self, names):
+        """`names`, with `BUILT` as the name of the bundle the build leaves."""
+        return [self.bundle if name == BUILT else name for name in names]
 
     def ran(self):
         """Each hook's command and each suite's path, in the order they ran."""
@@ -1117,11 +1033,11 @@ class TestTheBuilderPhase:
     @pytest.mark.parametrize(
         ("before", "holds_the_builder", "steps", "kept"),
         [
-            pytest.param({"image": [BUNDLE]}, False, BOARD, [BUNDLE], id="kept with a bundle"),
+            pytest.param({"image": [BUILT]}, False, BOARD, [BUILT], id="kept with a bundle"),
             pytest.param({"image": ["other"]}, False, BOARD, ["other"], id="holds any file"),
-            pytest.param({"image": []}, True, BUILDER + BOARD, [BUNDLE], id="empty"),
+            pytest.param({"image": []}, True, BUILDER + BOARD, [BUILT], id="empty"),
             pytest.param(
-                {"partial": ["planted"]}, True, BUILDER + BOARD, [BUNDLE], id="a stale .partial"
+                {"partial": ["planted"]}, True, BUILDER + BOARD, [BUILT], id="a stale .partial"
             ),
         ],
     )
@@ -1131,7 +1047,7 @@ class TestTheBuilderPhase:
         for folder, names in before.items():
             path = {"image": self.image, "partial": self.partial}[folder]
             path.mkdir(parents=True)
-            for name in names:
+            for name in self.named(names):
                 (path / name).write_text(f"{folder} before the job\n")
 
         self.run()
@@ -1139,6 +1055,7 @@ class TestTheBuilderPhase:
         held = "hold builder" in self.recorder.phases
         assert held is holds_the_builder, f"the builder is held: {self.recorder.phases}"
         assert self.ran() == steps, f"the steps that ran are {steps}: {self.ran()}"
+        kept = self.named(kept)
         assert self.files_in(self.image) == kept, f"the image folder holds {kept}"
         assert not self.partial.exists(), f"no partial image is left: {self.files_in(self.partial)}"
 
@@ -1147,7 +1064,7 @@ class TestTheBuilderPhase:
         def another_job_keeps_the_image_while_this_one_waits(phase):
             if phase == "builder":
                 self.image.mkdir(parents=True)
-                (self.image / BUNDLE).touch()
+                (self.image / self.bundle).touch()
             with self.recorder.holding(phase):
                 yield
 
@@ -1179,7 +1096,10 @@ class TestTheBuilderPhase:
             pytest.param(
                 ("target_suite",),
                 {"BENCH_HOLDS_BUILD": None, "BENCH_MACHINE": MACHINE, "BENCH_SET": "replay"},
-                {"--lg-env": "env.yaml", "--bench-image": f"images/deadbeef/{MACHINE}/{BUNDLE}"},
+                {
+                    "--lg-env": lambda case: case.tmp_path / "env.yaml",
+                    "--bench-image": lambda case: case.image / case.bundle,
+                },
                 id="the target suite",
             ),
         ],
@@ -1196,10 +1116,11 @@ class TestTheBuilderPhase:
                 )
             priority = env.get("BENCH_PRIORITY")
             assert float(priority) == -1, f"{name} gets the job's priority -1, not {priority!r}"
-            for flag, path in options.items():
+            for flag, path_of in options.items():
+                path = path_of(self)
                 assert flag in command, f"{name} is given {flag}: {command}"
                 given = command[command.index(flag) + 1]
-                assert given == str(self.tmp_path / path), f"{name} gets {flag} {path}: {command}"
+                assert given == str(path), f"{name} gets {flag} {path}: {command}"
 
 
 def _a_faulting_host_suite(tree):
@@ -1211,96 +1132,149 @@ def _a_faulting_host_suite(tree):
     )
 
 
-@pytest.mark.parametrize(
-    ("breaks", "raised", "reason"),
-    [
-        pytest.param(
-            lambda tree: write_bench_toml(tree, build="exit 3"),
-            candidate.CandidateFailure,
-            "build exited 3",
-            id="build fails",
-        ),
-        pytest.param(
-            lambda tree: write_suite(tree, "host_suite", passing=False),
-            candidate.CandidateFailure,
-            "host_suite failed",
-            id="host suite fails",
-        ),
-        pytest.param(
-            _a_faulting_host_suite,
-            candidate.BenchFailure,
-            "host_suite pytest exited 3",
-            id="host suite faults",
-        ),
-    ],
-)
-def test_no_image_is_kept_unless_the_host_suite_passes(lg_env, tmp_path, breaks, raised, reason):
-    """README "The job", step 1: a build is kept only once its host suite has passed."""
-    breaks(tmp_path)
-    job = a_job(tmp_path)
+class TestAFailingRun:
+    """README "The job": a failing hook or test is the candidate's failure, an error in the
+    precondition or in pytest itself the bench's; the stage and the run are recorded as such, and an
+    image is kept only once its host suite has passed.
 
-    with pytest.raises(raised, match=reason):
-        job.run(lg_env, [], holding=hold)
+    Each row breaks one step of a layer checkout whose steps otherwise pass.
+    """
 
-    assert not job.image_dir.exists(), f"nothing is kept: {list(job.image_dir.parent.iterdir())}"
+    @pytest.fixture(autouse=True)
+    def _setup(self, lg_env, tmp_path):
+        self.lg_env, self.tmp_path = lg_env, tmp_path
+
+    @pytest.mark.parametrize(
+        ("breaks", "raised", "stage", "reason", "result", "kept"),
+        [
+            pytest.param(
+                lambda tree: write_bench_toml(tree, precondition="exit 9"),
+                candidate.BenchFailure,
+                "stage precondition error",
+                "precondition exited 9",
+                "run error",
+                False,
+                id="precondition fails",
+            ),
+            pytest.param(
+                lambda tree: write_bench_toml(tree, build="exit 3"),
+                candidate.CandidateFailure,
+                "stage build failed",
+                "build exited 3",
+                "run failed",
+                False,
+                id="build fails",
+            ),
+            pytest.param(
+                lambda tree: write_suite(tree, "host_suite", passing=False),
+                candidate.CandidateFailure,
+                "stage host_suite failed",
+                "host_suite failed",
+                "run failed",
+                False,
+                id="host suite fails",
+            ),
+            pytest.param(
+                _a_faulting_host_suite,
+                candidate.BenchFailure,
+                "stage host_suite error",
+                "host_suite pytest exited 3",
+                "run error",
+                False,
+                id="host suite faults",
+            ),
+            pytest.param(
+                lambda tree: write_suite(tree, "target_suite", passing=False),
+                candidate.CandidateFailure,
+                "stage target_suite failed",
+                "target_suite failed",
+                "run failed",
+                True,
+                id="target suite fails",
+            ),
+        ],
+    )
+    def test_a_failure_is_raised_and_recorded_and_no_image_is_kept_before_the_host_suite_passes(
+        self, breaks, raised, stage, reason, result, kept
+    ):
+        breaks(self.tmp_path)
+        job = a_job(self.tmp_path)
+
+        with pytest.raises(raised) as failure:
+            job.run(self.lg_env, [], holding=hold)
+
+        lines = marker_lines(self.tmp_path)
+        assert str(failure.value) == reason, f"the failure is {reason!r}: {failure.value}"
+        assert f"{stage} reason={reason}" in lines, f"the stage is recorded {stage}: {lines}"
+        assert lines[-1] == result, f"the record ends {result}: {lines}"
+        assert job.image_dir.exists() is kept, (
+            f"an image is kept: {kept}; {list(job.image_dir.parent.parent.rglob('*'))}"
+        )
 
 
 class Overran(Exception):
     """What ends a step's wait when its job overruns, as `SIGALRM`'s handler does in a job."""
 
 
-def test_an_overrunning_steps_whole_group_gets_sigterm_and_is_gone_before_run_step_returns(
-    monkeypatch, tmp_path
-):
+class TestAnOverrunningStep:
     """README "The job": a job that ends while a step runs stops the step first, `SIGTERM` to the
     step's processes, before it releases its place.
-
-    The step is a real `sh` that starts a child in its process group; the child traps `TERM`,
-    notes it, and takes half a second to exit. The step's wait ends in `Overran` once the child
-    has set its trap. The group is given ten seconds to empty, not five minutes, so a defect fails
-    the test promptly.
     """
-    events, ready = tmp_path / "child.log", tmp_path / "child.pid"
-    child = (
-        f"trap 'echo term >> {events}; sleep 0.5; echo exit >> {events}; exit 0' TERM; "
-        f"echo $$ > {ready}.new; mv {ready}.new {ready}; while :; do sleep 0.1; done"
-    )
 
-    class OverrunningPopen(subprocess.Popen):
-        """A `Popen` whose first wait ends in `Overran` once the child is ready."""
+    @pytest.fixture(autouse=True)
+    def _setup(self, monkeypatch, tmp_path):
+        self.monkeypatch, self.tmp_path = monkeypatch, tmp_path
 
-        overran = False
+    def test_its_whole_group_gets_sigterm_and_is_gone_before_run_step_returns(self):
+        """The step is a real `sh` that starts a child in its process group; the child traps `TERM`,
+        notes it, and takes half a second to exit. The step's wait ends in `Overran` once the child
+        has set its trap. The group is given ten seconds to empty, not five minutes, so a defect
+        fails the test promptly.
+        """
+        events, ready = self.tmp_path / "child.log", self.tmp_path / "child.pid"
+        child = (
+            f"trap 'echo term >> {events}; sleep 0.5; echo exit >> {events}; exit 0' TERM; "
+            f"echo $$ > {ready}.new; mv {ready}.new {ready}; while :; do sleep 0.1; done"
+        )
 
-        def wait(self, timeout=None):
-            if not OverrunningPopen.overran:
-                OverrunningPopen.overran = True
-                for attempt in Retrying(
-                    stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True
-                ):
-                    with attempt:
-                        assert ready.exists(), "the child has set its trap"
-                raise Overran
-            return super().wait(timeout)
+        class OverrunningPopen(subprocess.Popen):
+            """A `Popen` whose first wait ends in `Overran` once the child is ready."""
 
-    monkeypatch.setattr(subprocess, "Popen", OverrunningPopen)
-    monkeypatch.setattr(candidate, "STOP_WAIT", 10)
-    try:
-        with pytest.raises(Overran):
-            candidate._run_step(f"sh -c {shlex.quote(child)} & wait", shell=True, cwd=tmp_path)
-        noted = events.read_text().split() if events.exists() else []
-        pid = int(ready.read_text())
-    finally:
-        if ready.exists():
-            with contextlib.suppress(ProcessLookupError, ValueError):
-                os.kill(int(ready.read_text()), signal.SIGKILL)
+            overran = False
 
-    assert "term" in noted, f"the child, in the step's group, got SIGTERM: {noted}"
-    assert "exit" in noted, f"the child had exited when the step returned: {noted}"
-    assert not _alive(pid), f"no process of the step's group is left: {pid}"
+            def wait(self, timeout=None):
+                if not OverrunningPopen.overran:
+                    OverrunningPopen.overran = True
+                    for attempt in Retrying(
+                        stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True
+                    ):
+                        with attempt:
+                            assert ready.exists(), "the child has set its trap"
+                    raise Overran
+                return super().wait(timeout)
+
+        self.monkeypatch.setattr(subprocess, "Popen", OverrunningPopen)
+        self.monkeypatch.setattr(candidate, "STOP_WAIT", 10)
+        try:
+            with pytest.raises(Overran):
+                candidate._run_step(
+                    f"sh -c {shlex.quote(child)} & wait", shell=True, cwd=self.tmp_path
+                )
+            noted = events.read_text().split() if events.exists() else []
+            pid = int(ready.read_text())
+        finally:
+            if ready.exists():
+                with contextlib.suppress(ProcessLookupError, ValueError):
+                    os.kill(int(ready.read_text()), signal.SIGKILL)
+
+        assert "term" in noted, f"the child, in the step's group, got SIGTERM: {noted}"
+        assert "exit" in noted, f"the child had exited when the step returned: {noted}"
+        assert not _alive(pid), f"no process of the step's group is left: {pid}"
 
 
 class TestGit:
-    """The git helpers `bench test`, the view and the job share: resolve, preview, fetch."""
+    """README "Commands", `bench test` and `bench exec`: The git helpers `bench test`, the view and
+    the job share: resolve, preview, fetch."""
 
     @pytest.fixture(autouse=True)
     def _repo(self, tmp_path):
@@ -1525,7 +1499,8 @@ class TestGit:
 
 
 class TestTheTreeFunctions:
-    """`make_worktree` and `checkout_commit`: the one path a job and `bench exec` share.
+    """README "Running it": `make_worktree` and `checkout_commit`: the one path a job and `bench
+    exec` share.
 
     `make_worktree` makes a place's tree as a detached worktree of the project's clone when it is
     missing; `checkout_commit` refuses a tree whose tracked files changed, then checks the commit

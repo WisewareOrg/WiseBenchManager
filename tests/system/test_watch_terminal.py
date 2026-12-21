@@ -30,6 +30,9 @@ def hostile(label):
 
 
 class TestTerminal:
+    """README "More than one board", `bench status --watch`, and ADR 0006: the view as a child
+    process on a real terminal, through its exit."""
+
     @pytest.fixture(autouse=True)
     def _terminal(self, bench_clone, tmp_path, coordinator):
         self.clone, self.began = bench_clone, tmp_path / "began"
@@ -78,6 +81,7 @@ class TestTerminal:
 
     @pytest.mark.parametrize("keys", ["q", "\x03"], ids=["q", "Ctrl-C"])
     def test_quitting_exits_0_and_the_mouse_is_never_reported(self, keys):
+        """(ii) the bytes the view writes to a real terminal, and the exit status of its process."""
         child = self.watch()
         child.send(keys)
         status = self.exit_status(child)
@@ -88,6 +92,7 @@ class TestTerminal:
         assert not [m for m in (1000, 1002, 1003, 1006) if b"?%dh" % m in written], "no mouse mode"
 
     def test_a_crash_exits_1_with_its_traceback(self):
+        """(ii) the exit status and traceback of the view's process when it crashes."""
         child = self.start("bench_io.Records.runs = lambda self: 1 / 0")
         status = self.exit_status(child)
 
@@ -95,6 +100,7 @@ class TestTerminal:
         assert b"ZeroDivisionError" in self.output.getvalue(), "what went wrong"
 
     def test_text_from_outside_never_drives_the_terminal(self):
+        """(ii) the bytes a real terminal receives when records hold control sequences."""
         self.record(STAMP, run_log("build", "error", build=output(hostile("log"))))
         self.record(
             f"2025{hostile('record')}",
@@ -129,6 +135,7 @@ class TestTerminal:
         assert "\x9b".encode() not in written, "no C1 control reaches the terminal"
 
     def test_quitting_does_not_wait_for_a_read(self):
+        """(ii) the view's process ends while a read is still blocked in it."""
         child = self.watch(
             "def entries(self):\n"
             f"    Path({str(self.began)!r}).touch()\n"

@@ -12,9 +12,12 @@ README section or ADR it verifies.
 
 Repository-wide gates (`test_layering.py`, `test_packaging.py`) sit at the top of `tests/`.
 
+A unit test file is named after its module, `<module>_test.py`, so the two sort side by side; a
+contract, view or system test file is `test_<what it covers>.py` in its tier's folder.
+
 A system case's docstring says which of (i)–(iii) it is there for.
 
-**Rows.** Cases that take the same path with different data are one equivalence class and keep one
+**Cases.** Cases that take the same path with different data are one equivalence class and keep one
 representative (ISO/IEC/IEEE 29119-4 §5.2.1); cases that differ in data and in path are one
 parametrized table. The tiers follow DO-178C's levels of requirements-based testing (6.4.3: unit is
 low-level testing; contract, view and system are software integration testing) with normal-range and

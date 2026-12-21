@@ -47,15 +47,19 @@ class TestTheJobsOfABoard:
     """README "Commands", `bench status --watch`: what waits for the board, in its line or in the
     builder's (ADR 0005 rev 4: labgrid is the queue)."""
 
-    def test_the_boards_own_line_comes_first_then_its_jobs_waiting_for_the_builder(
-        self, bench_clone, monkeypatch
-    ):
-        labgrid = install(monkeypatch)
-        labgrid.reserve("build", "hand-zero-1111111", -1)
-        labgrid.reserve("build", "hand-alpha-2222222", -1)
-        labgrid.reserve("zero", "ci-zero-3333333", -2)
+    @pytest.fixture(autouse=True)
+    def _places(self, bench_clone, monkeypatch):
+        self.labgrid = install(monkeypatch)
+        for place in ("build", "zero", "alpha"):
+            self.labgrid.create_place(place)
+        self.root = bench_clone.root
 
-        jobs = bench_io.BenchIO(bench_clone.root, "zero").jobs()
+    def test_the_boards_own_line_comes_first_then_its_jobs_waiting_for_the_builder(self):
+        self.labgrid.reserve("build", "hand-zero-1111111", -1)
+        self.labgrid.reserve("build", "hand-alpha-2222222", -1)
+        self.labgrid.reserve("zero", "ci-zero-3333333", -2)
+
+        jobs = bench_io.BenchIO(self.root, "zero").jobs()
 
         names = [each["name"] for each in jobs]
         assert names == ["ci-zero-3333333", "hand-zero-1111111"], (

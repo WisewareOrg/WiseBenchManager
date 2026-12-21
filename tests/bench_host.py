@@ -22,7 +22,8 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from helpers import MACHINE, git, head_sha, repo_with_one_commit, worktrees
+import pytest
+from helpers import MACHINE, add_settings, git, head_sha, repo_with_one_commit, worktrees
 from tenacity import (
     Retrying,
     retry_if_exception_type,
@@ -36,6 +37,7 @@ from wisebench.lab import bench_run, check, labgrid_adapter
 
 BIN = Path(sys.executable).parent
 GITHUB_REPO = "acme/layer"
+LAYER_MOCK = Path(__file__).parent / "layer_mock"
 
 
 def eventually(seconds=30):
@@ -232,14 +234,71 @@ wisebench = {{ path = "{checkout}" }}
 """
 
 
+def serve_as_github(origin):
+    """Make `origin` the project's repository on GitHub, `GITHUB_REPO`, as the settings name it.
+
+    The bench clones `git@github.com:<repo>.git`; git's own `url.insteadOf`, set in the test's
+    HOME, sends that URL to `origin`.
+    """
+    gitconfig = Path.home() / ".gitconfig"
+    gitconfig.write_text(f'[url "{origin}"]\n\tinsteadOf = git@github.com:{GITHUB_REPO}.git\n')
+    add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\n')
+
+
+def github_app(directory):
+    """Name a GitHub App in the settings: `GITHUB_REPO`, app 7, check `bench`, a key file in
+    `directory`.
+
+    The key is no key; `GitHub` fakes every call that would read it.
+    """
+    key = directory / "app.pem"
+    key.write_text("not-a-real-key")
+    add_settings(
+        f'[github]\nrepo = "{GITHUB_REPO}"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
+    )
+
+
+class HostCase:
+    """A bench host on a real coordinator, its builder's place made, a layer mock and the bench;
+    every job the bench started is killed when the test ends.
+
+    A subclass's own autouse fixture takes `_host` and adds its boards and settings.
+
+    Attributes:
+        coordinator (Coordinator): The worker's coordinator.
+        root (pathlib.Path): The bench's state folder.
+        bench_env (pathlib.Path): The owner's `bench.env`.
+        tmp (pathlib.Path): The test's own temporary directory.
+        monkeypatch (pytest.MonkeyPatch): The test's.
+        layer (LayerMock): The layer.
+        bench (BenchHost): The bench.
+        cleanup (contextlib.ExitStack): Closed when the test ends, after `bench.kill_jobs`'s turn.
+    """
+
+    @pytest.fixture
+    def _host(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
+        self.coordinator, self.root, self.bench_env = (
+            coordinator,
+            bench_clone.root,
+            bench_clone.bench_env,
+        )
+        self.tmp, self.monkeypatch = tmp_path, monkeypatch
+        coordinator.create_place("build")
+        self.layer = LayerMock(tmp_path / "layer", layer_project)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
+        with contextlib.ExitStack() as self.cleanup:
+            self.cleanup.callback(self.bench.kill_jobs)
+            yield
+
+
 class LayerProject:
     """The locked uv project every layer mock commits, with the uv cache its jobs sync from.
 
-    Made once per test session: the session's only network phase. The project pins `wisebench`
-    from this checkout as a non-editable uv path source, with pytest in its `dev` group. `uv lock`
-    and one `uv sync --locked` read PyPI once and fill `cache` with every wheel and the build
-    environment, so each job syncs `UV_OFFLINE=1` from it. That environment must be built on the
-    interpreter running the tests, or the session fails here.
+    Made once per pytest session, which under xdist is once per worker: each worker's only network
+    phase. The project pins `wisebench` from this checkout as a non-editable uv path source, with
+    pytest in its `dev` group. `uv lock` and one `uv sync --locked` read PyPI once and fill `cache`
+    with every wheel and the build environment, so each job syncs `UV_OFFLINE=1` from it. That
+    environment must be built on the interpreter running the tests, or the session fails here.
 
     Args:
         root (pathlib.Path): An empty directory the project is made in.
@@ -280,15 +339,13 @@ class LayerMock:
 
     Every step appends `{step, cwd, head, env, args}` to `log`: `env` holds the `BENCH_*`
     variables it saw, `args` the pytest arguments of a suite. `control` maps a step to `fail`
-    (a hook exits 1, a suite's test fails), `fault` (a suite's pytest exits 3) or `overrun` (a
+    (a hook exits 1, a suite's test fails), `fault` (a suite's pytest exits 3), `overrun` (a
     suite's test sends the job, its pytest's parent, the `SIGALRM` a hold past its limit gets,
-    then sleeps), `killed` (a suite's test kills the job with `SIGKILL`, then passes), `hang`
-    (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
-    starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
-    `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle hook
-    publishes `update-bundle-<machine>.raucb` under `build/deploy/images/<machine>` in its own
+    then sleeps) or `hang` (a suite's test sleeps a minute); every other step passes. The bundle
+    hook publishes `update-bundle-<machine>.raucb` under `build/deploy/images/<machine>` in its own
     working directory and knows nothing of where the bench keeps images; a suite logs its
-    `bench_image` fixture. The layer is a locked uv project whose `dev` group pins
+    `bench_image` fixture. The hooks run `layer_mock/step.py`; each suite is `layer_mock/suite.py`.
+    The layer is a locked uv project whose `dev` group pins
     `wisebench` from the checkout under test.
 
     Args:
@@ -308,8 +365,9 @@ class LayerMock:
         repo_with_one_commit(self.origin)
         tools = self.origin / "tools"
         tools.mkdir()
-        (tools / "step.py").write_text(
-            _STEP.format(log=str(self.log), control=str(self.control), job=bench_run.__name__)
+        shutil.copy(LAYER_MOCK / "step.py", tools / "step.py")
+        (tools / "layer_mock.json").write_text(
+            json.dumps({"log": str(self.log), "control": str(self.control)})
         )
         hook = f"{sys.executable} tools/step.py"
         published, bundle = f"build/deploy/images/{MACHINE}", f"update-bundle-{MACHINE}.raucb"
@@ -328,7 +386,7 @@ class LayerMock:
         (self.origin / ".gitignore").write_text(".venv/\n")
         for suite in ("host_suite", "target_suite"):
             (self.origin / suite).mkdir()
-            (self.origin / suite / f"test_{suite}.py").write_text(_SUITE.format(step=suite))
+            shutil.copy(LAYER_MOCK / "suite.py", self.origin / suite / f"test_{suite}.py")
         git(self.origin, "add", ".")
         git(self.origin, "commit", "-q", "-m", "layer mock")
         self.sha = head_sha(self.origin)
@@ -365,14 +423,6 @@ class LayerMock:
         """Make the named steps `fail` or `fault` in every run from here on."""
         self.control.write_text(json.dumps(outcomes))
 
-    def child_events(self):
-        """The `(event, time)` lines the `overrun with a child` step's child logged."""
-        log = self.log.with_name("child.log")
-        if not log.exists():
-            return []
-        lines = [line.split() for line in log.read_text().splitlines()]
-        return [(event, float(when)) for event, when in lines]
-
     def steps(self):
         """Every step logged so far, in order, as `Step`s."""
         if not self.log.exists():
@@ -405,101 +455,6 @@ class Step:
     time: float
     module: str = ""
     image: str | None = None
-
-
-_STEP = '''"""Log one step of the layer mock, and do what the control file says."""
-import json
-import os
-import re
-
-import signal
-import subprocess
-import sys
-import time
-import time
-from pathlib import Path
-
-LOG = Path({log!r})
-CONTROL = Path({control!r})
-
-
-def record(step, args=(), module="", image=None):
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], capture_output=True, text=True
-    ).stdout.strip()
-    seen = ("LAYER_MOCK_MISE",)
-    env = {{
-        key: value for key, value in os.environ.items() if key.startswith("BENCH_") or key in seen
-    }}
-    with LOG.open("a") as log:
-        line = {{
-            "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
-            "time": time.time(), "module": module,
-            "image": None if image is None else str(image),
-        }}
-        log.write(json.dumps(line) + "\\n")
-    outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
-    if outcome == "overrun":
-        os.kill(os.getppid(), signal.SIGALRM)
-        time.sleep(60)
-    if outcome == "killed":
-        os.kill(os.getppid(), signal.SIGKILL)
-    if outcome == "hang":
-        time.sleep(60)
-    if outcome == "overrun with a child":
-        outcome = "pass"
-        once = LOG.with_name("overran")
-        if not once.exists():
-            once.touch()
-            subprocess.Popen(["sh", "-c", CHILD.format(log=LOG.with_name("child.log"))])
-            time.sleep(0.5)
-            os.kill(job(), signal.SIGALRM)
-            time.sleep(60)
-    return outcome
-
-
-CHILD = (
-    "trap 'echo term $(date +%s.%N) >> {{log}}; sleep 1; echo exit $(date +%s.%N) >> {{log}}; "
-    "exit 0' TERM; while :; do sleep 0.1; done"
-)
-
-
-def job():
-    """The pid of the job above this step: the nearest ancestor running the job module."""
-    pid = os.getppid()
-    while pid > 1:
-        if b"{job}" in Path(f"/proc/{{pid}}/cmdline").read_bytes():
-            return pid
-        pid = int(Path(f"/proc/{{pid}}/stat").read_text().rsplit(")", 1)[1].split()[1])
-    raise RuntimeError("no job above this step")
-
-
-if __name__ == "__main__":
-    sys.exit(0 if record(sys.argv[1]) == "pass" else 1)
-'''
-
-_SUITE = """import sys
-from pathlib import Path
-
-import pytest
-
-import wisebench.fixtures.plugin
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from step import record
-
-
-def test_{step}(request, bench_image):
-    outcome = record(
-        "{step}",
-        request.config.invocation_params.args,
-        wisebench.fixtures.plugin.__file__,
-        bench_image,
-    )
-    if outcome == "fault":
-        pytest.exit("mock fault", returncode=3)
-    assert outcome == "pass"
-"""
 
 
 class BenchHost:
@@ -590,15 +545,6 @@ class BenchHost:
             capture_output=True,
         )
 
-    def serve_origin_as_github(self, layer, repo=GITHUB_REPO):
-        """Make git read the ssh URL of `repo` on GitHub from `layer`'s origin.
-
-        The bench clones `git@github.com:<repo>.git`; git's own `url.insteadOf`, set in the test's
-        HOME, sends that URL to the local origin.
-        """
-        gitconfig = Path.home() / ".gitconfig"
-        gitconfig.write_text(f'[url "{layer.origin}"]\n\tinsteadOf = git@github.com:{repo}.git\n')
-
     def worktrees(self):
         """The paths of every tree the clone has, itself included, as `git worktree list` says."""
         return worktrees(self.clone)
@@ -670,18 +616,6 @@ class BenchHost:
                 continue
             if bench_run.__name__.encode() in argv:
                 found.append(pid)
-        return found
-
-    def job_arguments(self):
-        """The arguments of each live job, decoded from the JSON its command line carries."""
-        found = []
-        for pid in self.jobs():
-            try:
-                argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:-1]
-            except OSError:
-                continue
-            if bench_run.__name__.encode() in argv:
-                found.append(json.loads(argv[-1]))
         return found
 
     def kill_jobs(self):

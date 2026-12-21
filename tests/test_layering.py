@@ -57,7 +57,7 @@ DIRECTIONS = (
 )
 
 
-TESTS = ":(exclude)*_test.py"
+NOT_UNIT_TESTS = ":(exclude)*_test.py"
 
 
 class Repo:
@@ -99,7 +99,7 @@ class Repo:
         tracked = self.git("ls-files", "--", direction.layer, ok=(0,))
         assert tracked, f"no tracked file under {direction.layer}; a rename would read as clean"
         return self.git(
-            "grep", "-nE", "-e", direction.pattern, "--", direction.layer, TESTS, ok=(0, 1)
+            "grep", "-nE", "-e", direction.pattern, "--", direction.layer, NOT_UNIT_TESTS, ok=(0, 1)
         )
 
 
@@ -153,7 +153,8 @@ VALID = [
 
 
 class TestLayering:
-    """Dependencies run `tui` -> `lab` -> `fixtures`; `fixtures` imports no other layer."""
+    """README "Design rules": Dependencies run `tui` -> `lab` -> `fixtures`; `fixtures` imports no
+    other layer."""
 
     @pytest.mark.parametrize("direction", DIRECTIONS, ids=lambda direction: direction.layer)
     def test_tracked_tree_holds_the_direction(self, direction):
@@ -163,7 +164,8 @@ class TestLayering:
 
 
 class TestDirectionPatterns:
-    """The shipped patterns, run on scratch repositories, see violations and only those."""
+    """README "Design rules": The shipped patterns, run on scratch repositories, see violations and
+    only those."""
 
     @pytest.mark.parametrize(("direction", "source"), VIOLATIONS)
     def test_a_violating_spelling_has_a_hit(self, tmp_path, direction, source):

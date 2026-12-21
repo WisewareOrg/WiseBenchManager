@@ -91,7 +91,8 @@ def test_config_load_raises_keyerror_on_a_missing_target_suite(tmp_path):
 
 
 class TestStateFolder:
-    """`state_folder()`: the `[state] folder` key of the bench's settings file."""
+    """README "What a layer provides", `[state] folder`: `state_folder()`: the `[state] folder` key
+    of the bench's settings file."""
 
     @pytest.fixture(autouse=True)
     def _settings(self, bench_clone, tmp_path):

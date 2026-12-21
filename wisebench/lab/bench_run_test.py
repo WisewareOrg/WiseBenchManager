@@ -7,6 +7,7 @@ repositories of the test's own. No job is started: `bench_run.launch` is a recor
 import contextlib
 import inspect
 import os
+import re
 import signal
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -14,16 +15,16 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-from bench_host import GITHUB_REPO, GitHub
+from bench_host import GITHUB_REPO, GitHub, github_app, serve_as_github
 from helpers import (
     MACHINE,
-    add_settings,
     git,
     has_commit,
     head_sha,
     repo_with_one_commit,
     settings_file,
     source_repo,
+    touching,
     worktrees,
 )
 from labgrid_stand_in import install
@@ -38,15 +39,10 @@ ZERO, THREE = MACHINE, "raspberrypi3"
 SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGALRM)
 
 
-def touching(path):
-    """A command that creates `path`."""
-    return ["touch", str(path)]
-
-
 class BenchRunCase:
     """The test's own state folder and HOME, labgrid's stand-in, and `launch` recorded.
 
-    The signal handlers and `LG_USERNAME` a job or an exec sets are put back when the test ends.
+    The signal handlers a job or an exec sets are put back when the test ends.
     """
 
     @pytest.fixture(autouse=True)
@@ -56,7 +52,6 @@ class BenchRunCase:
         self.labgrid = install(monkeypatch)
         self.launch = mock.create_autospec(LAUNCH, return_value="launched")
         monkeypatch.setattr(bench_run, "launch", self.launch)
-        monkeypatch.delenv("LG_USERNAME", raising=False)
         saved = {each: signal.getsignal(each) for each in SIGNALS}
         with contextlib.ExitStack() as self.cleanup:
             for each, handler in saved.items():
@@ -82,10 +77,7 @@ class BenchRunCase:
         self.origin_repo = self.tmp / "origin"
         self.origin_repo.mkdir()
         repo_with_one_commit(self.origin_repo)
-        (Path.home() / ".gitconfig").write_text(
-            f'[url "{self.origin_repo}"]\n\tinsteadOf = git@github.com:{GITHUB_REPO}.git\n'
-        )
-        add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\n')
+        serve_as_github(self.origin_repo)
         return head_sha(self.origin_repo)
 
     def commit_on_origin(self, subject):
@@ -169,17 +161,13 @@ class TestBenchEnv(BenchRunCase):
 
 
 class TestPost(BenchRunCase):
-    """README "The job", step 3: a CI job completes its check with the verdict and record path."""
+    """README "The job": a CI job completes its check with the verdict and record path."""
 
     RUN_DIR = Path("/anywhere/20261130T000000Z")
 
     @pytest.fixture(autouse=True)
     def _github(self):
-        key = self.tmp / "app.pem"
-        key.write_text("not-a-real-key")
-        add_settings(
-            f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
-        )
+        github_app(self.tmp)
         self.github = GitHub(self.monkeypatch)
         self.job = bench_run.Job(
             str(self.root), "zero", ZERO, SHA, SHA, "run", 1, None, False, 42, []
@@ -323,7 +311,8 @@ class TestHeldByAnAncestor(BenchRunCase):
 
 
 class TestTheHoldLimit(BenchRunCase):
-    """README "The job": a job holds a place for at most six hours; its wait is not counted."""
+    """README "The job", the limit on how long a job holds a place: the alarm is set once the place
+    is held, never while the job waits in its line, and cleared before the place is released."""
 
     @pytest.fixture(autouse=True)
     def _job(self):
@@ -406,58 +395,50 @@ class TestStartByHand(BenchRunCase):
         self.sha = self.origin()
 
     def labgrid_is_down(self):
+        """Labgrid is down; the ref, and the refusal as a pattern, labgrid's own error."""
         self.board("prod")
         self.labgrid.stop()
-        return self.sha
+        return self.sha, re.escape("the coordinator is down")
 
     def the_place_has_no_machine_tag(self):
         self.board("prod", machine=None)
-        return self.sha
+        return self.sha, re.escape("labgrid has no place prod with a machine tag")
 
     def the_board_is_closed(self):
         self.board("prod", closed=True)
-        return self.sha
+        return self.sha, re.escape("prod has no env.yaml")
 
     def the_ref_is_not_a_commit(self):
+        """The ref names no commit; the refusal is git's failed command, naming the ref."""
         self.board("prod")
-        return "no-such-ref"
+        return "no-such-ref", r"Command .*no-such-ref.* returned non-zero exit status \d+\."
 
     def the_clone_cannot_be_made(self):
+        """No clone can be made; the refusal names git's command and gives its first line."""
         self.board("prod")
         self.cannot_clone()
-        return self.sha
+        return self.sha, r"git clone: \S.*"
 
     @pytest.mark.parametrize(
-        ("refusal", "raised", "says"),
+        ("refusal", "raised"),
         [
-            pytest.param(labgrid_is_down, LabgridError, "", id="labgrid cannot be reached"),
+            pytest.param(labgrid_is_down, LabgridError, id="labgrid cannot be reached"),
+            pytest.param(the_place_has_no_machine_tag, RuntimeError, id="no machine tag"),
+            pytest.param(the_board_is_closed, RuntimeError, id="the board is closed"),
             pytest.param(
-                the_place_has_no_machine_tag, RuntimeError, "", id="the place has no machine tag"
+                the_ref_is_not_a_commit, subprocess.CalledProcessError, id="the ref is not a commit"
             ),
-            pytest.param(
-                the_board_is_closed, RuntimeError, "prod has no env.yaml", id="the board is closed"
-            ),
-            pytest.param(
-                the_ref_is_not_a_commit,
-                subprocess.CalledProcessError,
-                "",
-                id="the ref is not a commit",
-            ),
-            pytest.param(
-                the_clone_cannot_be_made, BenchFailure, "git clone: ", id="no clone can be made"
-            ),
+            pytest.param(the_clone_cannot_be_made, BenchFailure, id="no clone can be made"),
         ],
     )
-    def test_a_job_that_cannot_be_started_is_refused_and_nothing_is_launched(
-        self, refusal, raised, says
-    ):
-        ref = refusal(self)
+    def test_a_job_that_cannot_be_started_is_refused_and_nothing_is_launched(self, refusal, raised):
+        ref, says = refusal(self)
 
         with pytest.raises(raised) as refused:
             bench_run.start_by_hand(self.root, "prod", ref)
 
         said = str(refused.value)
-        assert said.startswith(says), f"the refusal says {says!r}: {said!r}"
+        assert re.fullmatch(says, said), f"the refusal says {says!r}: {said!r}"
         assert self.launched() == [], f"no job is launched: {self.launched()}"
 
     def test_the_set_skip_build_and_pytest_arguments_given_reach_launch(self):
@@ -513,12 +494,7 @@ class TestTick(BenchRunCase):
 
     @pytest.fixture(autouse=True)
     def _merge_queue(self):
-        key = self.tmp / "app.pem"
-        key.write_text("not-a-real-key")
-        add_settings(
-            f'[github]\nrepo = "{GITHUB_REPO}"\napp_id = 7\nprivate_key = "{key}"\n'
-            'check = "bench"\n'
-        )
+        github_app(self.tmp)
         self.origin()
         self.first, self.second = (self.commit_on_origin(each) for each in ("first", "second"))
         self.board("zero", ZERO, ci="yes")
@@ -665,46 +641,48 @@ class TestExec(BenchRunCase):
         self.ran = self.tmp / "ran"
 
     def neither_build_nor_a_board(self):
+        """A place, the command, and the refusal as a pattern."""
         self.labgrid.create_place("nowhere")
-        return "nowhere", touching(self.ran)
+        refusal = "nowhere is neither build nor a board with an env.yaml"
+        return "nowhere", touching(self.ran), re.escape(refusal)
 
     def no_command(self):
-        return "build", []
+        return "build", [], re.escape("no command after --")
 
     def a_caller_outside_any_checkout(self):
         self.monkeypatch.chdir(self.elsewhere)
-        return "build", touching(self.ran)
+        refusal = f"HEAD does not resolve to a commit in {self.elsewhere}"
+        return "build", touching(self.ran), re.escape(refusal)
 
     def an_unreadable_bench_env_for_build(self):
+        """The refusal names the file, then the reason it cannot be read."""
         self.bench_env.unlink()
-        return "build", touching(self.ran)
+        return "build", touching(self.ran), re.escape(f"cannot read {self.bench_env}: ") + ".+"
 
     def a_place_labgrid_does_not_have(self):
         folder = state.board(self.root, "unlisted")
         folder.mkdir(parents=True)
         (folder / "env.yaml").write_text("targets: {}\n")
-        return "unlisted", touching(self.ran)
+        return "unlisted", touching(self.ran), re.escape("labgrid has no place unlisted")
 
     @pytest.mark.parametrize(
-        ("refusal", "raised", "naming"),
+        ("refusal", "raised"),
         [
-            pytest.param(
-                neither_build_nor_a_board, RuntimeError, "", id="neither build nor a board"
-            ),
-            pytest.param(no_command, RuntimeError, "", id="no command"),
-            pytest.param(a_caller_outside_any_checkout, RuntimeError, "", id="outside a checkout"),
-            pytest.param(an_unreadable_bench_env_for_build, BenchFailure, "", id="no bench.env"),
-            pytest.param(a_place_labgrid_does_not_have, RuntimeError, "unlisted", id="unlisted"),
+            pytest.param(neither_build_nor_a_board, RuntimeError, id="neither build nor a board"),
+            pytest.param(no_command, RuntimeError, id="no command"),
+            pytest.param(a_caller_outside_any_checkout, RuntimeError, id="outside a checkout"),
+            pytest.param(an_unreadable_bench_env_for_build, BenchFailure, id="no bench.env"),
+            pytest.param(a_place_labgrid_does_not_have, RuntimeError, id="unlisted"),
         ],
     )
-    def test_a_refused_exec_runs_nothing_and_never_joins_a_line(self, refusal, raised, naming):
-        place, command = refusal(self)
+    def test_a_refused_exec_runs_nothing_and_never_joins_a_line(self, refusal, raised):
+        place, command, says = refusal(self)
 
         with pytest.raises(raised) as refused:
             bench_run.exec_command(self.root, place, command)
 
         said = str(refused.value)
-        assert naming in said, f"the refusal names {naming!r}: {said!r}"
+        assert re.fullmatch(says, said), f"the refusal says {says!r}: {said!r}"
         assert self.labgrid.entries == [], f"no place is held: {self.labgrid.entries}"
         assert self.labgrid.tokens() == [], f"nothing waits: {self.labgrid.tokens()}"
         assert not self.ran.exists(), "the command never ran"

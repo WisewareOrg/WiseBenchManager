@@ -15,7 +15,7 @@ from helpers import (
     write_lg_env,
     write_suite,
 )
-from status_helpers import NAMES, STAMP, TEST_STARTED, mark, real_run, rep, stage_of
+from status_helpers import NAMES, STAMP, TEST_STARTED, mark, queued, real_run, rep, stage_of
 
 from wisebench.lab import candidate
 from wisebench.tui import runlog
@@ -43,11 +43,6 @@ def target(*body, reports=None):
     """The target_suite stage parsed from `body`, with `reports` as its report.jsonl lines."""
     run = parse(suite_log(*body), {"target_suite": reports} if reports else None)
     return stage_of(run, "target_suite")
-
-
-def queued(*ids):
-    """One `test queued` marker per node id."""
-    return [mark(f"test queued {i}", 1, 1) for i in ids]
 
 
 def secs(n, micro=0):
@@ -137,7 +132,7 @@ def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse():
     last section keeps the summary; the id is (stage, kind, name, occurrence) and survives."""
     body = [
         "collecting ...\n",
-        *queued("t.py::a", "t.py::b"),
+        queued("t.py::a", "t.py::b", minute=1, second=1),
         "stage preamble\n",
         mark("setup fx started", 1, 2),
         "fixture output\n",
@@ -163,7 +158,7 @@ def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place():
     """Queued tests that never started are body-less rows: before the next started test, or
     after the last row at stage end; a setup section sits at its marker."""
     stage = target(
-        *queued(*(f"t.py::{n}" for n in "abcde")),
+        queued(*(f"t.py::{n}" for n in "abcde"), minute=1, second=1),
         mark("test started t.py::a", 1, 2),
         mark("setup fx started", 1, 3),
         mark("test started t.py::c", 1, 4),
@@ -201,7 +196,7 @@ def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place():
 )
 def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(phases, outcome):
     stage = target(
-        *queued("t.py::a"),
+        queued("t.py::a", minute=1, second=1),
         mark("test started t.py::a", 1, 2),
         reports=[rep("t.py::a", when, result) for when, result in phases],
     )
@@ -211,7 +206,7 @@ def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases
 @pytest.mark.parametrize("setup_outcome", ["passed", "failed"])
 def test_a_setup_sections_outcome_is_the_following_tests_setup_report(setup_outcome):
     stage = target(
-        *queued("t.py::a"),
+        queued("t.py::a", minute=1, second=1),
         mark("setup fx started", 1, 2),
         mark("test started t.py::a", 1, 3),
         reports=[rep("t.py::a", "setup", setup_outcome)],
@@ -231,7 +226,7 @@ def test_a_failed_test_carries_its_crash_line_and_the_last_traceback_entrys_line
         "sections": [],
     }
     stage = target(
-        *queued("t.py::bad", "t.py::good"),
+        queued("t.py::bad", "t.py::good", minute=1, second=1),
         mark("test started t.py::bad", 1, 2),
         mark("test started t.py::good", 1, 3),
         reports=[

@@ -21,9 +21,7 @@ def isolate_home(env, home):
     # A nested `mise exec` under another HOME strips the PATH entries the parent mise listed
     # there, uv among them; without the parent's diff it strips nothing.
     env.delenv("__MISE_DIFF", raising=False)
-    # uv finds the Pythons it installed under HOME; under another HOME it takes the first one on
-    # PATH, which may be unable to load the wheels a layer locks. Every environment a test syncs
-    # is built on the interpreter running the tests instead.
+    # Every environment a test syncs is built on the interpreter running the tests.
     version = f"python{sys.version_info.major}.{sys.version_info.minor}"
     env.setenv("UV_PYTHON", str(Path(sys.base_prefix) / "bin" / version))
 
@@ -115,10 +113,12 @@ target_suite = "{target_suite}"
 
 
 def leave_bundle(tree, machine=MACHINE):
-    """Leave in `tree` the bundle a build for `machine` publishes."""
+    """Leave in `tree` the bundle a build for `machine` publishes; its path."""
     published = tree / "build" / "tmp" / "deploy" / "images" / machine
     published.mkdir(parents=True, exist_ok=True)
-    (published / f"update-bundle-{machine}.raucb").touch()
+    bundle = published / f"update-bundle-{machine}.raucb"
+    bundle.touch()
+    return bundle
 
 
 def settings_file():
@@ -166,6 +166,11 @@ def stop_argv(unit):
 def start_argv(unit):
     """The argv that starts `unit`'s timer."""
     return ["systemctl", "--user", "start", f"{unit}.timer"]
+
+
+def touching(path):
+    """A command that creates `path`."""
+    return ["touch", str(path)]
 
 
 def hold(phase):

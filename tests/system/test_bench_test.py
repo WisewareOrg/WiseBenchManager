@@ -6,13 +6,21 @@ then waits for its board and tests in the board's checkout. These tests read lab
 reservations and holders; labgrid's scheduling is labgrid's to test, not ours.
 """
 
-import contextlib
 import os
 import re
 import signal
+from pathlib import Path
 
 import pytest
-from bench_host import GITHUB_REPO, MACHINE, BenchHost, GitHub, LayerMock, eventually, until
+from bench_host import (
+    MACHINE,
+    GitHub,
+    HostCase,
+    eventually,
+    github_app,
+    serve_as_github,
+    until,
+)
 from helpers import add_settings, git, run_unit_settings, settings_file
 
 from wisebench.lab import bench_run
@@ -21,26 +29,18 @@ BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
 BOARD_STEPS = ["precondition", "target_suite"]
 
 
-class TestAJob:
+class TestAJob(HostCase):
     """README "Commands" and "The job": a job's waits, its endings and what it leaves behind."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
-        self.coordinator = coordinator
-        coordinator.create_place("build")
-        coordinator.create_place("prod", machine=MACHINE)
-        self.tmp, self.monkeypatch = tmp_path, monkeypatch
-        self.layer = LayerMock(tmp_path / "layer", layer_project)
+    def _bench(self, _host):
+        self.coordinator.create_place("prod", machine=MACHINE)
         self.sha = self.layer.sha
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         self.bench.add_builder(self.layer)
         self.bench.add_board("prod", self.layer)
-        self.builder = str(bench_clone.root / "builder")
+        self.builder = str(self.root / "builder")
         self.checkout = str(self.bench.board("prod") / "checkout")
         add_settings(run_unit_settings())
-        with contextlib.ExitStack() as cleanup:
-            cleanup.callback(self.bench.kill_jobs)
-            yield
 
     def start(self, *options, ref=None):
         """Run `bench test --board prod <options> <ref>`; `ref` defaults to the layer's commit."""
@@ -52,10 +52,7 @@ class TestAJob:
 
     def github_in_the_jobs(self, pause=0, fails=None):
         """Fake GitHub in the jobs, as `GitHub.serve_jobs` describes; the fake."""
-        add_settings(
-            '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
-            'check = "bench"\n'
-        )
+        github_app(self.tmp)
         github = GitHub(self.monkeypatch)
         github.serve_jobs(self.tmp, pause=pause, fails=fails)
         return github
@@ -272,7 +269,7 @@ class TestAJob:
         assert waiting is not None, "the job waits in its board's line"
 
 
-class TestAnEmptyHost:
+class TestAnEmptyHost(HostCase):
     """README "Commands" and "The job": a host that holds only its configuration.
 
     The ssh URL of the project is read from git's own `url.insteadOf`, so the clone comes from the
@@ -280,19 +277,11 @@ class TestAnEmptyHost:
     """
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
-        self.coordinator, self.bench_env = coordinator, bench_clone.bench_env
-        coordinator.create_place("build")
-        coordinator.create_place("prod", machine=MACHINE)
-        self.layer = LayerMock(tmp_path / "layer", layer_project)
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
+    def _bench(self, _host):
+        self.coordinator.create_place("prod", machine=MACHINE)
         self.bench.open_board("prod")
-        self.bench.serve_origin_as_github(self.layer)
-        add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\n')
+        serve_as_github(self.layer.origin)
         add_settings(run_unit_settings())
-        with contextlib.ExitStack() as cleanup:
-            cleanup.callback(self.bench.kill_jobs)
-            yield
 
     def test_a_full_job_runs_in_trees_of_the_clone_it_makes_at_its_commit_to_a_passed_record(self):
         """(i) `bench test --set <set> <ref> -- <args>` from an empty host, run to its end."""
@@ -324,6 +313,12 @@ class TestAnEmptyHost:
             f"the target suite is given the kept bundle as --bench-image: {suite.args}"
         )
         assert suite.image == str(bundle), f"its bench_image fixture is the kept bundle: {suite}"
+        for each in self.layer.steps():
+            if each.step.endswith("_suite"):
+                own = Path(each.cwd) / ".venv"
+                assert Path(each.module).is_relative_to(own), (
+                    f"{each.step} imported wisebench from {each.module}, not from its own {own}"
+                )
         assert suite.env.get("BENCH_SET") == "replay", f"--set reaches the suite: {suite.env}"
         assert suite.args[-1] == "-x", f"arguments after -- reach the suite last: {suite.args}"
         assert suite.env.get("BENCH_FROM_FILE") == "from it", (

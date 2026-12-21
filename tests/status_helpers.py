@@ -2,7 +2,8 @@
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
+
+from helpers import FIXTURES
 
 from wisebench.lab import bench_state
 from wisebench.tui import runlog
@@ -50,9 +51,9 @@ def output(*lines):
     return "".join(f"{line}\n" for line in lines)
 
 
-def queued(*nodeids):
-    """The markers of the tests a suite will run."""
-    return "".join(mark(f"test queued {nodeid}", 25) for nodeid in nodeids)
+def queued(*nodeids, minute=25, second=0):
+    """The markers of the tests a suite will run, at 03:<minute>:<second>."""
+    return "".join(mark(f"test queued {nodeid}", minute, second) for nodeid in nodeids)
 
 
 def started_log(nodeid, minute, *lines):
@@ -134,7 +135,7 @@ def job(
     return {"kind": kind, "token": token, "name": name, "sha": sha, "added": added}
 
 
-REAL_RUN = Path(__file__).parent / "fixtures" / "real_run"
+REAL_RUN = FIXTURES / "real_run"
 
 
 def real_run():

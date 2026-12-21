@@ -1,9 +1,11 @@
 """Isolates every test's HOME and fakes the bench's state folder; a real coordinator on request."""
 
+import os
 import subprocess
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from bench_host import Coordinator, LayerProject
@@ -13,10 +15,18 @@ import wisebench
 
 
 @pytest.fixture(autouse=True)
-def _isolated_home(monkeypatch, tmp_path):
+def _environment():
+    """Put the whole process environment back when the test ends, whatever set or removed what."""
+    with mock.patch.dict(os.environ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _isolated_home(_environment, monkeypatch, tmp_path):
     """Point HOME at `tmp_path` for the duration of one test.
 
     Args:
+        _environment (None): Orders this fixture after the environment is saved.
         monkeypatch (pytest.MonkeyPatch): Restores the real HOME at teardown.
         tmp_path (pathlib.Path): The test's own temporary directory.
     """
@@ -27,8 +37,8 @@ def _isolated_home(monkeypatch, tmp_path):
 def layer_project(tmp_path_factory):
     """The locked uv project every layer mock commits, with a filled uv cache.
 
-    Made once per session: the session's only network phase. It is made under its own HOME, as
-    session fixtures run before `_isolated_home`.
+    Made once per pytest session, which under xdist is once per worker: each worker's only network
+    phase. It is made under its own HOME, as session fixtures run before `_isolated_home`.
 
     Args:
         tmp_path_factory (pytest.TempPathFactory): Makes the project's directory.

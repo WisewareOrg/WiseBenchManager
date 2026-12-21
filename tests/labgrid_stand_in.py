@@ -1,9 +1,23 @@
 """A stand-in for labgrid: what `labgrid_adapter` would answer, without a coordinator.
 
 `install` puts it in place of `labgrid_adapter.holder`, `waiting`, `cancel`, `tags` and `line`, each
-an autospec of the real function, so a call the real one would refuse fails here too. Every answer
-it gives is backed against a real coordinator in `tests/contract/test_labgrid_adapter.py`, and
-`line` raising `Cancelled` when its reservation is cancelled by the system tier's cancel case.
+an autospec of the real function, so a call the real one would refuse fails here too. Each answer is
+backed against a real coordinator, in `tests/contract/test_labgrid_adapter.py` unless named:
+
+- `holder`: None for a free place, the holder's user for a held one, `KeyError` for a place labgrid
+  does not have (`TestHolder`).
+- `tags`: every place's tags by its name (`TestTags`).
+- `waiting`: one place's waiting reservations, highest priority first, then oldest; the reservation
+  of a line that holds the place is not among them (`TestWaiting`).
+- `cancel`: whether the reservation was there (`TestCancel`).
+- `line`: `on_wait` once when the place is held as the line is joined, never when it is free
+  (`TestTheWaitingNotice`); `LabgridError` when labgrid is down as the line is joined or the place
+  is released, `Cancelled` when it goes down while the line waits, and `LabgridError` from every
+  other call while it is down (`TestWhileTheCoordinatorIsDown`); `Cancelled` when its reservation
+  is cancelled while it waits (`tests/system/test_bench_test.py`, the cancelled waiting job).
+
+A line still waiting after `PATIENCE`, and a release by someone not holding the place, fail the test
+through `pytest.fail`, which the code under test cannot catch as an `Exception`.
 """
 
 import contextlib
@@ -11,6 +25,8 @@ import getpass
 import os
 import threading
 from unittest import mock
+
+import pytest
 
 from wisebench.lab import labgrid_adapter
 from wisebench.lab.labgrid_adapter import Cancelled, LabgridError, Waiter
@@ -32,6 +48,7 @@ class Labgrid:
 
     def __init__(self):
         self.places, self.holders, self.lines, self.entries = {}, {}, [], []
+        self.acquired = set()
         self.down, self.made = False, 0
         self._changed = threading.Condition()
 
@@ -51,9 +68,15 @@ class Labgrid:
             self._changing()
 
     def holder(self, place):
-        """The user holding `place`, None when it is free."""
+        """The user holding `place`, None when it is free.
+
+        Raises:
+            KeyError: labgrid has no place `place`.
+        """
         with self._changed:
             self._answering()
+            if place not in self.places:
+                raise KeyError(place)
             return self.holders.get(place)
 
     def tags(self):
@@ -63,11 +86,13 @@ class Labgrid:
             return {name: dict(tags) for name, tags in self.places.items()}
 
     def waiting(self, place):
-        """`place`'s line of `Waiter`s, highest priority first and then oldest."""
+        """`place`'s line of `Waiter`s, highest priority first and then oldest; not one held."""
         with self._changed:
             self._answering()
             line = sorted(
-                (-prio, each.created, each) for where, prio, each in self.lines if where == place
+                (-prio, each.created, each)
+                for where, prio, each in self.lines
+                if where == place and each.token not in self.acquired
             )
             return [each for *_, each in line]
 
@@ -93,8 +118,8 @@ class Labgrid:
     def line(self, place, prio, on_wait=None):
         """Wait in `place`'s line until it is free, hold it, and release it on the way out.
 
-        The holder is this process's labgrid user, `LG_USERNAME`. `on_wait` is called once if the
-        place is held when the line is joined.
+        The holder is this process's labgrid user, `LG_USERNAME`. `on_wait` is called once, outside
+        the stand-in's lock, if the place is held when the line is joined.
 
         Raises:
             LabgridError: labgrid is down when the line is joined, or when the place is released.
@@ -103,29 +128,35 @@ class Labgrid:
         user = os.environ.get("LG_USERNAME") or getpass.getuser()
         with self._changed:
             token = self.reserve(place, user, prio)
-            try:
-                if place in self.holders and on_wait is not None:
-                    on_wait()
+            held = place in self.holders
+        try:
+            if held and on_wait is not None:
+                on_wait()
+            with self._changed:
                 settled = self._changed.wait_for(
                     lambda: self.down or not self._waits(token) or place not in self.holders,
                     PATIENCE,
                 )
-                assert settled, f"{place} was still held after {PATIENCE} s in its line"
+                if not settled:
+                    pytest.fail(f"{place} was still held after {PATIENCE} s in its line")
                 if not self._waits(token):
                     raise Cancelled(f"reservation {token} was cancelled")
                 if self.down:
                     raise Cancelled("the coordinator went away while waiting")
                 self.holders[place] = user
+                self.acquired.add(token)
                 self.entries.append(place)
                 self._changing()
-            except BaseException:
+        except BaseException:
+            with self._changed:
                 self._take_out(token)
-                raise
+            raise
         try:
             yield
         finally:
             with self._changed:
                 self._take_out(token)
+                self.acquired.discard(token)
                 self._changing()
                 self._answering()
                 self.holders.pop(place, None)
@@ -139,7 +170,8 @@ class Labgrid:
     def release(self, place, user="someone"):
         """`user`, who held `place`, releases it."""
         with self._changed:
-            assert self.holders.pop(place, None) == user, f"{user} held {place}"
+            if self.holders.pop(place, None) != user:
+                pytest.fail(f"{user} released {place}, which they did not hold")
             self._changing()
 
     def stop(self):
@@ -166,7 +198,8 @@ class Labgrid:
     def wait_for(self, holds):
         """Block until `holds()` is true, rechecked on every change; fail after `PATIENCE`."""
         with self._changed:
-            assert self._changed.wait_for(holds, PATIENCE), f"no change made {holds} true"
+            if not self._changed.wait_for(holds, PATIENCE):
+                pytest.fail(f"no change made {holds} true in {PATIENCE} s")
 
 
 def install(monkeypatch):

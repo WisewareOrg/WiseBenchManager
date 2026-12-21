@@ -5,10 +5,8 @@ Every board is held by someone else and every image is kept, so each job the tic
 its board's line, where labgrid lists it.
 """
 
-import contextlib
-
 import pytest
-from bench_host import BenchHost, GitHub, LayerMock, until
+from bench_host import GitHub, HostCase, github_app, until
 from helpers import add_settings, run_unit_settings, settings_file
 
 from wisebench import cli
@@ -16,42 +14,30 @@ from wisebench import cli
 ZERO, THREE = "raspberrypi0-wifi", "raspberrypi3"
 
 
-class TestTheCiTick:
-    """README "Commands", `bench run`, and "The job", step 3."""
+class TestTheCiTick(HostCase):
+    """README "Commands", `bench run`, and "The job"."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project, capsys):
-        self.coordinator, self.root = coordinator, bench_clone.root
-        self.tmp, self.capsys = tmp_path, capsys
-        coordinator.create_place("build")
-        coordinator.create_place("zero", machine=ZERO, ci="yes")
-        coordinator.create_place("three", machine=THREE, ci="yes")
-        coordinator.create_place("prod", machine=ZERO)
-        self.layer = LayerMock(tmp_path / "layer", layer_project)
+    def _bench(self, _host):
+        self.coordinator.create_place("zero", machine=ZERO, ci="yes")
+        self.coordinator.create_place("three", machine=THREE, ci="yes")
+        self.coordinator.create_place("prod", machine=ZERO)
         self.first, self.second = self.layer.commit("first entry"), self.layer.commit("second")
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
         self.bench.add_builder(self.layer)
         for board in ("zero", "three", "prod"):
             self.bench.add_board(board, self.layer)
-            coordinator.hold(board)
+            self.coordinator.hold(board)
         for sha in (self.first, self.second):
             for machine in (ZERO, THREE):
                 self.bench.keep_image(sha, machine)
-        key = tmp_path / "app.pem"
-        key.write_text("not-a-real-key")
-        add_settings(
-            f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
-        )
+        github_app(self.tmp)
         add_settings(run_unit_settings())
-        self.github = GitHub(monkeypatch)
+        self.github = GitHub(self.monkeypatch)
         self.github.entries = [
             {"pr": 1, "title": "first", "sha": self.first},
             {"pr": 2, "title": "second", "sha": self.second},
             {"pr": 3, "title": "not built yet", "sha": None},
         ]
-        with contextlib.ExitStack() as cleanup:
-            cleanup.callback(self.bench.kill_jobs)
-            yield
 
     def waiting(self, count):
         """Wait for `count` reservations; `(place, user, prio)` of each there then."""

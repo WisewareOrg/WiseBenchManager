@@ -15,8 +15,8 @@ import signal
 import subprocess
 
 import pytest
-from bench_host import BIN, GITHUB_REPO, MACHINE, BenchHost, LayerMock, eventually
-from helpers import add_settings, git, head_sha, run_unit_settings
+from bench_host import BIN, MACHINE, HostCase, eventually, serve_as_github
+from helpers import add_settings, git, head_sha, run_unit_settings, touching
 
 BOARD = "zero"
 SIGPIPE_BIT = 1 << (signal.SIGPIPE - 1)
@@ -24,11 +24,6 @@ SIGXFSZ_BIT = 1 << (signal.SIGXFSZ - 1)
 
 
 WHERE_AND_WHAT = "pwd -P; git rev-parse HEAD"
-
-
-def touching(path):
-    """A command that creates `path`."""
-    return ["touch", str(path)]
 
 
 def where_and_what():
@@ -110,31 +105,20 @@ class Exec:
         self.process.wait()
 
 
-class TestBenchExec:
+class TestBenchExec(HostCase):
     """README "Commands", `bench exec`."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
-        self.coordinator, self.tmp = coordinator, tmp_path
-        self.root = bench_clone.root
-        self.bench_env = bench_clone.bench_env
-        coordinator.create_place("build")
-        coordinator.create_place(BOARD, machine=MACHINE)
-        self.layer = LayerMock(tmp_path / "layer", layer_project)
-        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
+    def _bench(self, _host):
+        self.coordinator.create_place(BOARD, machine=MACHINE)
         self.bench.open_board(BOARD)
-        self.bench.serve_origin_as_github(self.layer)
-        add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\n')
-        self.caller = tmp_path / "work"
+        serve_as_github(self.layer.origin)
+        self.caller = self.tmp / "work"
         self.layer.clone_to(self.caller)
         self.unpushed = self.commit_in_the_callers_copy("work in progress")
         self.trees = {"build": self.root / "builder", BOARD: self.bench.board(BOARD) / "checkout"}
-        self.ran = tmp_path / "ran"
+        self.ran = self.tmp / "ran"
         self.numbers = itertools.count(1)
-        with contextlib.ExitStack() as cleanup:
-            self.cleanup = cleanup
-            cleanup.callback(self.bench.kill_jobs)
-            yield
 
     def commit_in_the_callers_copy(self, subject):
         """Commit a change in the caller's working copy only, never pushed; its sha."""
@@ -401,10 +385,12 @@ class TestBenchExec:
         self.assert_nothing_left()
 
     def test_exec_inside_exec_of_the_same_place_runs_at_once_with_default_pipe_signals(self):
-        """(ii) a pass-through: the process replaced, its signal dispositions reset."""
+        """(ii) a pass-through: the process replaced, its signal dispositions reset, and no labgrid
+        session opened, as the inner exec has no coordinator it could reach."""
         command = ["sh", "-c", f"{WHERE_AND_WHAT}; cat /proc/self/status"]
+        inner = ["env", "LG_COORDINATOR=127.0.0.1:1", str(BIN / "bench"), "exec", "build", "--"]
 
-        ran = self.run("exec", "build", "--", str(BIN / "bench"), "exec", "build", "--", *command)
+        ran = self.run("exec", "build", "--", *inner, *command)
 
         assert ran.returncode == 0, f"the inner exec passes through: {ran.stderr()!r}"
         assert ran.stderr() == "", f"neither exec prints anything: {ran.stderr()!r}"

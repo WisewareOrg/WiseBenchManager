@@ -46,24 +46,27 @@ class TestTheTestCommand:
     """README "Commands", `bench test`: each option reaches the start of the job; a ref that does
     not resolve is refused."""
 
-    def test_each_option_reaches_the_start_and_the_started_line_is_printed(
-        self, bench_clone, monkeypatch, capsys
-    ):
-        sha = "5585caf" + "0" * 33
-        start = mock.create_autospec(bench_run.start_by_hand, return_value=("hand-b-5585caf", sha))
-        monkeypatch.setattr(bench_run, "start_by_hand", start)
+    SHA = "5585caf" + "0" * 33
+
+    @pytest.fixture(autouse=True)
+    def _start(self, bench_clone, monkeypatch, capsys):
+        """`start_by_hand` recorded, starting `hand-b-5585caf` at `SHA`."""
+        self.root, self.capsys = bench_clone.root, capsys
+        self.start = mock.create_autospec(
+            bench_run.start_by_hand, return_value=("hand-b-5585caf", self.SHA)
+        )
+        monkeypatch.setattr(bench_run, "start_by_hand", self.start)
+
+    def test_each_option_reaches_the_start_and_the_started_line_is_printed(self):
         argv = ["test", "--board", "b", "-C", "d", "--set", "s", "--skip-build", "ref", "--", "a"]
 
         exited = cli.main(argv)
 
         assert exited == 0, f"bench test exits 0 having started the job, not {exited}"
-        given = (
-            inspect.signature(bench_run.start_by_hand)
-            .bind(*start.call_args.args, **start.call_args.kwargs)
-            .arguments
-        )
+        call = self.start.call_args
+        given = inspect.signature(bench_run.start_by_hand).bind(*call.args, **call.kwargs).arguments
         assert given == {
-            "root": bench_clone.root,
+            "root": self.root,
             "board": "b",
             "ref": "ref",
             "source": "d",
@@ -71,20 +74,16 @@ class TestTheTestCommand:
             "skip_build": True,
             "pytest_args": ["a"],
         }, f"each option reaches the start of the job: {given}"
-        out = capsys.readouterr().out
-        assert out == f"started hand-b-5585caf {sha}\n", f"the started line: {out!r}"
+        out = self.capsys.readouterr().out
+        assert out == f"started hand-b-5585caf {self.SHA}\n", f"the started line: {out!r}"
 
-    def test_a_ref_that_does_not_resolve_exits_2_saying_so(self, bench_clone, monkeypatch, capsys):
-        start = mock.create_autospec(
-            bench_run.start_by_hand,
-            side_effect=subprocess.CalledProcessError(128, ["git", "rev-parse"]),
-        )
-        monkeypatch.setattr(bench_run, "start_by_hand", start)
+    def test_a_ref_that_does_not_resolve_exits_2_saying_so(self):
+        self.start.side_effect = subprocess.CalledProcessError(128, ["git", "rev-parse"])
 
         exited = cli.main(["test", "--board", "b", "no-such-ref"])
 
         assert exited == 2, f"bench test refuses with exit 2, not {exited}"
-        captured = capsys.readouterr()
+        captured = self.capsys.readouterr()
         assert captured.err == "BENCH ERROR: no-such-ref does not resolve to a commit\n", (
             f"the refusal names the ref: {captured.err!r}"
         )
@@ -150,7 +149,8 @@ def test_the_argv_table_covers_every_subcommand_of_the_parser():
 
 
 class TestTheStateFolderKey:
-    """`main` reads the `[state] folder` key after argparse and before any subcommand starts."""
+    """README "What a layer provides", `[state] folder`: `main` reads the `[state] folder` key after
+    argparse and before any subcommand starts."""
 
     @pytest.fixture(autouse=True)
     def _cli(self, watched, capsys):
