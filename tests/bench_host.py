@@ -12,9 +12,9 @@ import functools
 import inspect
 import json
 import os
+import re
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import time
@@ -93,24 +93,29 @@ class Coordinator:
     @classmethod
     @contextlib.contextmanager
     def started(cls, directory):
-        """Start a coordinator in `directory` on a free port; stop it on exit."""
+        """Start a coordinator in `directory` on a port it binds itself; stop it on exit.
+
+        It is ready once it prints the address it listens on.
+        """
         directory.mkdir(parents=True)
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
-        running = cls(f"127.0.0.1:{port}")
-        with (directory / "coordinator.log").open("w") as log:
+        log_path = directory / "coordinator.log"
+        with log_path.open("w") as log:
             process = subprocess.Popen(
-                [BIN / "labgrid-coordinator", "-l", running.address],
+                [BIN / "labgrid-coordinator", "-l", "127.0.0.1:0"],
                 cwd=directory,
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
+            running = cls(None)
             running.process = process
             try:
-                for attempt in eventually(20):
-                    with attempt:
-                        assert running.answers(), f"the coordinator at {running.address} answers"
+                listening = until(
+                    lambda: re.search(r"^listening on (\S+)$", log_path.read_text(), re.M),
+                    bool,
+                    20,
+                )
+                assert listening, f"the coordinator says where it listens: {log_path.read_text()}"
+                running.address = listening[1]
                 yield running
             finally:
                 labgrid_adapter.close()
@@ -144,14 +149,6 @@ class Coordinator:
         return subprocess.run(
             [BIN / "labgrid-client", *args], env=env, capture_output=True, text=True, check=True
         ).stdout
-
-    def answers(self):
-        """Whether the coordinator answers a `places` call."""
-        try:
-            self.client("places")
-        except subprocess.CalledProcessError:
-            return False
-        return True
 
     def create_place(self, name, **tags):
         """Create a place, tagged as given, as the owner does with `create` and `set-tags`."""
@@ -414,6 +411,8 @@ class Step:
 _STEP = '''"""Log one step of the layer mock, and do what the control file says."""
 import json
 import os
+import re
+
 import signal
 import subprocess
 import sys
