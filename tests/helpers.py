@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 MACHINE = "raspberrypi0-wifi"
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def isolate_home(env, home):

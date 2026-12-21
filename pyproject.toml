@@ -39,9 +39,14 @@ dev = [
     "ruff>=0.17.0",
 ]
 
+[tool.hatch.build.targets.wheel]
+exclude = ["*_test.py"]
+
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-p no:wisebench -p no:labgrid -p pytester -n auto --dist worksteal"
+testpaths = ["wisebench", "tests"]
+python_files = ["*_test.py", "test_*.py"]
+pythonpath = ["tests"]
+addopts = "-p no:wisebench -p no:labgrid -p pytester -n auto --dist worksteal --import-mode=importlib"
 
 [tool.ruff]
 line-length = 100
@@ -54,3 +59,5 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D"]
+"**/*_test.py" = ["D"]
+"conftest.py" = ["D"]

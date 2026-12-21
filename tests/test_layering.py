@@ -1,6 +1,7 @@
 """The dependency direction `tui` -> `lab` -> `fixtures`, held by one `git grep` per direction.
 
-`lab` imports nothing from `tui`; `fixtures` imports nothing from `lab`, `tui` or `cli`. The
+`lab` imports nothing from `tui`; `fixtures` imports nothing from `lab`, `tui` or `cli`. A unit test
+beside a module (`*_test.py`) is not part of its layer and may import any. The
 directions are written once, here, and the tests that check the real tree and the tests that check
 scratch repositories both run these patterns, so the shipped patterns are what is tested.
 
@@ -56,6 +57,9 @@ DIRECTIONS = (
 )
 
 
+TESTS = ":(exclude)*_test.py"
+
+
 class Repo:
     """A working tree, read through git so ignored and untracked files are out of scope."""
 
@@ -94,16 +98,19 @@ class Repo:
         """
         tracked = self.git("ls-files", "--", direction.layer, ok=(0,))
         assert tracked, f"no tracked file under {direction.layer}; a rename would read as clean"
-        return self.git("grep", "-nE", "-e", direction.pattern, "--", direction.layer, ok=(0, 1))
+        return self.git(
+            "grep", "-nE", "-e", direction.pattern, "--", direction.layer, TESTS, ok=(0, 1)
+        )
 
 
-def scratch_repo(tmp_path, layer, source):
+def scratch_repo(tmp_path, layer, source, name="module.py"):
     """Make a repository tracking one file under `layer`.
 
     Args:
         tmp_path (pathlib.Path): An empty directory.
         layer (str): The tracked directory the file goes under.
         source (str): The file's text.
+        name (str): The file's name.
 
     Returns:
         Repo: The scratch repository.
@@ -111,7 +118,7 @@ def scratch_repo(tmp_path, layer, source):
     repo = Repo(tmp_path)
     repo.git("init", "-q", ok=(0,))
     (tmp_path / layer).mkdir(parents=True)
-    (tmp_path / layer / "module.py").write_text(source + "\n")
+    (tmp_path / layer / name).write_text(source + "\n")
     repo.git("add", "-A", ok=(0,))
     return repo
 
@@ -173,6 +180,13 @@ class TestDirectionPatterns:
         hits = repo.hits(direction)
 
         assert hits == [], f"`{source}` under {direction.layer} was wrongly flagged: {hits}"
+
+    def test_a_unit_test_beside_a_module_may_import_any_layer(self, tmp_path):
+        repo = scratch_repo(tmp_path, LAB.layer, "from wisebench.tui import app", "module_test.py")
+
+        hits = repo.hits(LAB)
+
+        assert hits == [], f"a `*_test.py` arranges with any layer and is not flagged: {hits}"
 
     def test_a_directory_that_is_not_a_repository_fails(self, tmp_path):
         with pytest.raises(AssertionError, match="exited 128"):

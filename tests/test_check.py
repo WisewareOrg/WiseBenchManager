@@ -1,7 +1,6 @@
 """`Check`: a check run per board type, started then completed, through PyGithub's app auth."""
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import create_autospec
 
@@ -9,10 +8,9 @@ import pytest
 from github import Auth, CheckRun, Commit, Github, GithubIntegration, Repository
 from github.Installation import Installation
 from github.Requester import Requester
+from helpers import FIXTURES
 
 from wisebench.lab import check
-
-FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture

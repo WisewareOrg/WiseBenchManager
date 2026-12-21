@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from helpers import (
+    FIXTURES,
     a_job,
     head_sha,
     hold,
@@ -415,9 +416,6 @@ def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running():
         ("linux-yocto", "do_compile", datetime(2026, 11, 10, 3, 10, 0).astimezone()),
         ("base-files", "do_install", None),
     }
-
-
-FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def test_real_bitbake_excerpts_parse_into_build_progress():
