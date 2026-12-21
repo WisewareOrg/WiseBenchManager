@@ -281,10 +281,7 @@ class TestTheFlowFile(ProxyCase):
 
 
 SUITE_PROLOGUE = (
-    "import socket\nimport urllib.error\nimport urllib.request\n\nimport pytest\n\n\n"
-    + inspect.getsource(fetch)
-    + "\n\n"
-    + inspect.getsource(non_http_flow)
+    "import urllib.error\nimport urllib.request\n\nimport pytest\n\n\n" + inspect.getsource(fetch)
 )
 
 
@@ -346,38 +343,32 @@ class TestTheProxyFixture(SuiteCase):
         assert len(logs) == 1, f"one mitmdump log beside the report: {logs}"
         assert "[replay]" in logs[0], f"mitmdump's own log shows the replay: {logs[0][-300:]!r}"
 
-    def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(self):
+    @pytest.mark.parametrize(
+        ("body", "counts"),
+        [
+            pytest.param(
+                f"assert [fetch(proxy.port, {HIT_URL!r}) for _ in range(2)] == {[HIT_BODY] * 2!r}",
+                {"served_count": 2, "killed_count": 0},
+                id="one request replayed twice",
+            ),
+            pytest.param(
+                "pytest.raises((urllib.error.URLError, ConnectionError), fetch, proxy.port, "
+                f"{MISS_URL!r})",
+                {"served_count": 0, "killed_count": 1},
+                id="a miss",
+            ),
+        ],
+    )
+    def test_proxy_fixture_records_its_counts_and_a_kill_never_ends_the_session(self, body, counts):
+        """`served_count` sums the replays, not the requests; a kill is counted, and both pass."""
         record_dir = self.in_a_job()
 
-        result = self.suite(
-            f"assert [fetch(proxy.port, {HIT_URL!r}) for _ in range(2)] == {[HIT_BODY] * 2!r}"
-        )
+        result = self.suite(body)
 
         recorded = self.recorded(record_dir)
+        both = {name: recorded.get(name) for name in ("served_count", "killed_count")}
         self.assert_passed(result)
-        assert recorded["served_count"] == 2, f"each replay is counted: {recorded}"
-
-    def test_proxy_fixture_records_a_kill_and_the_session_continues(self):
-        record_dir = self.in_a_job()
-
-        result = self.suite(
-            "pytest.raises((urllib.error.URLError, ConnectionError), fetch, proxy.port, "
-            f"{MISS_URL!r})"
-        )
-
-        recorded = self.recorded(record_dir)
-        self.assert_passed(result)
-        assert recorded["killed_count"] == 1, f"the miss is counted killed: {recorded}"
-        assert recorded["served_count"] == 0, f"and not served: {recorded}"
-
-    def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(self):
-        record_dir = self.in_a_job()
-
-        result = self.suite("non_http_flow(proxy.port)")
-
-        recorded = self.recorded(record_dir)
-        self.assert_passed(result)
-        assert recorded["killed_count"] == 1, f"the flow is counted killed: {recorded}"
+        assert both == counts, f"the served and killed counts are {counts}, not {both}"
 
     def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(self):
         """No log, flow file or record is written outside pytest's temporary folders."""

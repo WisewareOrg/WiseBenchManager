@@ -170,10 +170,6 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         """Reserve the board as `user`, a job waiting in its line; the reservation's token."""
         return self.labgrid.reserve(BOARD, user, prio)
 
-    def waiting_tokens(self):
-        """The tokens of every reservation labgrid holds."""
-        return self.labgrid.tokens()
-
     def waiting_users(self):
         """The users waiting in the board's line, first in line first."""
         return [waiter.user for waiter in self.labgrid.waiting(BOARD)]
@@ -616,11 +612,10 @@ class TestSearch(WatchCase):
             await self.command("/NOTE")
             found = self.message
             await self.command("/2026")
+            missed = self.message
 
             assert found == "", f"the drawn part matches: {found!r}"
-            assert self.message == "no match for 2026", (
-                f"kas's stamp is not drawn: {self.message!r}"
-            )
+            assert missed == "no match for 2026", f"kas's stamp is not drawn: {missed!r}"
 
     async def test_search_opens_the_test_a_match_is_in_and_goes_to_its_line(self):
         body = queued("a", "b") + started_log("a", 26, "boot one", "x", "boot two")
@@ -865,11 +860,10 @@ class TestRunCommand(WatchCase):
                 "why nothing starts",
             )
             box = str(self.app.query_one("#bottom").children[0].render()).strip()
+            waiting = self.labgrid.tokens()
 
             assert box == BOARD, f"the board stays shown until b or B: {box}"
-            assert self.waiting_tokens() == [], (
-                f"nothing waits in labgrid: {self.waiting_tokens()!r}"
-            )
+            assert waiting == [], f"nothing waits in labgrid: {waiting!r}"
 
     async def test_typing_run_shows_the_queue_and_what_the_ref_would_queue(self):
         async with self.watch():
@@ -926,10 +920,10 @@ class TestRemoveCommand(WatchCase):
     def _two_jobs(self, _bench):
         """`FIRST` then `SECOND` wait for the board, held under the runs' name.
 
-        `first` is `FIRST`'s reservation token, for the test that cancels it outside the view.
+        `first_token` is `FIRST`'s reservation, for the test that cancels it outside the view.
         """
         self.labgrid.hold(BOARD, user=NAME)
-        self.first = self.wait_in_line(FIRST)
+        self.first_token = self.wait_in_line(FIRST)
         self.wait_in_line(SECOND)
         self.periods(queue=OFTEN)
 
@@ -952,17 +946,16 @@ class TestRemoveCommand(WatchCase):
                 lambda value: f"removed waiting job {SECOND}" in value,
                 "what went",
             )
+            waiting = self.waiting_users()
 
-            assert self.waiting_users() == [FIRST], (
-                f"only the selected job's reservation: {self.waiting_users()!r}"
-            )
+            assert waiting == [FIRST], f"only the selected job's reservation: {waiting!r}"
 
     async def test_remove_means_the_row_selected_when_the_line_opened(self):
         async with self.watch():
             await self.press("2")
             await self.selected("1111111")
             await self.press(*":remove")
-            self.labgrid.cancel(self.first)
+            self.labgrid.cancel(self.first_token)
             await self.selected("2222222")
             await self.press("enter")
             await self.assert_eventually(
@@ -970,10 +963,9 @@ class TestRemoveCommand(WatchCase):
                 lambda value: f"no waiting job {FIRST}" in value,
                 "it had gone",
             )
+            waiting = self.waiting_users()
 
-            assert self.waiting_users() == [SECOND], (
-                f"the row in its place stays: {self.waiting_users()!r}"
-            )
+            assert waiting == [SECOND], f"the row in its place stays: {waiting!r}"
 
     async def test_remove_on_the_running_run_removes_nothing(self):
         self.record(run_log("build"))
@@ -988,11 +980,11 @@ class TestRemoveCommand(WatchCase):
                 lambda: self.row_of("#queue-rows"), lambda value: value == "running", "on it"
             )
             await self.command(":remove")
+            said = self.message
+            waiting = self.waiting_users()
 
-            assert "only a waiting job can be removed" in self.message, f"why not: {self.message!r}"
-            assert self.waiting_users() == [FIRST, SECOND], (
-                f"nothing is removed: {self.waiting_users()!r}"
-            )
+            assert "only a waiting job can be removed" in said, f"why not: {said!r}"
+            assert waiting == [FIRST, SECOND], f"nothing is removed: {waiting!r}"
 
     async def test_remove_with_the_line_opened_on_another_tab_removes_nothing(self):
         async with self.watch():
@@ -1001,14 +993,14 @@ class TestRemoveCommand(WatchCase):
             await self.press("1", *":run ")
             on_queue = self.tab
             await self.press(*["backspace"] * 4, *"remove", "enter")
+            said = self.message
+            waiting = self.waiting_users()
 
             assert on_queue == "queue", (
                 f"the Queue shows, its cursor on a waiting row: {on_queue!r}"
             )
-            assert "only a waiting job can be removed" in self.message, f"why not: {self.message!r}"
-            assert self.waiting_users() == [FIRST, SECOND], (
-                f"nothing is removed: {self.waiting_users()!r}"
-            )
+            assert "only a waiting job can be removed" in said, f"why not: {said!r}"
+            assert waiting == [FIRST, SECOND], f"nothing is removed: {waiting!r}"
 
 
 class TestBenchCommands(WatchCase):

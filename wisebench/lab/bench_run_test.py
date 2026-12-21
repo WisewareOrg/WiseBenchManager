@@ -567,9 +567,8 @@ class TestTick(BenchRunCase):
     def _merge_queue(self):
         github_app(self.tmp)
         self.origin()
-        self.first, self.second = (
-            commit_work(self.origin_repo, each) for each in ("first", "second")
-        )
+        self.first = commit_work(self.origin_repo, "first")
+        self.second = commit_work(self.origin_repo, "second")
         self.board("zero", MACHINE, ci="yes")
         self.board("three", OTHER_MACHINE, ci="yes")
         self.board("prod", MACHINE)

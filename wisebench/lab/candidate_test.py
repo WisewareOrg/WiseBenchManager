@@ -632,8 +632,8 @@ class TestTheRecord(CheckoutCase):
 
         told = (self.tmp_path / "bench_sha.txt").read_text()
         assert told == pinned, f"the hooks are told BENCH_SHA={pinned}, not {told}"
-        second = self.tmp_path / "work.txt"
-        assert not second.exists(), f"the tree is at the pinned commit, without {second}"
+        work_file = self.tmp_path / "work.txt"
+        assert not work_file.exists(), f"the tree is at the pinned commit, without {work_file}"
         markers = self.record.markers()
         expected = f"run started kind=test ref=HEAD name={self.name(pinned)}"
         assert markers[0] == expected, f"the ref as typed, the pinned name: {markers[0]!r}"
