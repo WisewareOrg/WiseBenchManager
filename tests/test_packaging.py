@@ -24,7 +24,9 @@ class TestTheWheel:
             text=True,
         )
         assert build.returncode == 0, f"the wheel builds: {build.stderr}"
-        (self.wheel,) = (tmp_path / "dist").glob("*.whl")
+        wheels = list((tmp_path / "dist").glob("*.whl"))
+        assert len(wheels) == 1, f"one wheel is built: {wheels}"
+        (self.wheel,) = wheels
 
     def test_the_wheel_holds_the_package_and_no_test_file(self):
         names = zipfile.ZipFile(self.wheel).namelist()

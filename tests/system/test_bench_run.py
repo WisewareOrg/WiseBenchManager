@@ -7,11 +7,9 @@ its board's line, where labgrid lists it.
 
 import pytest
 from bench_host import GitHub, HostCase, github_app, until
-from helpers import add_settings, run_unit_settings, settings_file
+from helpers import MACHINE, OTHER_MACHINE, add_settings, run_unit_settings, settings_file
 
 from wisebench import cli
-
-ZERO, THREE = "raspberrypi0-wifi", "raspberrypi3"
 
 
 class TestTheCiTick(HostCase):
@@ -19,16 +17,16 @@ class TestTheCiTick(HostCase):
 
     @pytest.fixture(autouse=True)
     def _bench(self, _host):
-        self.coordinator.create_place("zero", machine=ZERO, ci="yes")
-        self.coordinator.create_place("three", machine=THREE, ci="yes")
-        self.coordinator.create_place("prod", machine=ZERO)
+        self.coordinator.create_place("zero", machine=MACHINE, ci="yes")
+        self.coordinator.create_place("three", machine=OTHER_MACHINE, ci="yes")
+        self.coordinator.create_place("prod", machine=MACHINE)
         self.first, self.second = self.layer.commit("first entry"), self.layer.commit("second")
         self.bench.add_builder(self.layer)
         for board in ("zero", "three", "prod"):
             self.bench.add_board(board, self.layer)
             self.coordinator.hold(board)
         for sha in (self.first, self.second):
-            for machine in (ZERO, THREE):
+            for machine in (MACHINE, OTHER_MACHINE):
                 self.bench.keep_image(sha, machine)
         github_app(self.tmp)
         add_settings(run_unit_settings())
@@ -64,7 +62,8 @@ class TestTheCiTick(HostCase):
     def test_a_tick_runs_without_a_run_unit(self):
         """(i) `bench run` on a host whose settings have no `[run]` table."""
         settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
-        assert "[run]" not in settings_file().read_text(), "the settings have no [run] table"
+        settings = settings_file().read_text()
+        assert "[run]" not in settings, f"the settings have no [run] table: {settings!r}"
 
         ticked = cli.main(["run"])
         waiting = self.waiting(2)
@@ -83,9 +82,11 @@ class TestTheCiTick(HostCase):
         cli.main(["run"])
         completed = until(self.github.completed_in_jobs, bool, 60)
 
-        check_id = self.github.started.index((self.first, f"bench ({ZERO})")) + 1
-        (record,) = self.bench.records("zero")
+        check_id = self.github.started.index((self.first, f"bench ({MACHINE})")) + 1
+        records = self.bench.records("zero")
+        assert len(records) == 1, f"zero's job leaves one record: {records}"
+        (record,) = records
         summary = f"boards/zero/records/{record.parent.name}"
-        assert completed == [(f"bench ({ZERO})", check_id, "success", "PASS", summary)], (
+        assert completed == [(f"bench ({MACHINE})", check_id, "success", "PASS", summary)], (
             f"zero's job completes its type's check {check_id} with its verdict: {completed}"
         )

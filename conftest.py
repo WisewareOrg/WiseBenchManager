@@ -16,8 +16,12 @@ import wisebench
 
 @pytest.fixture(autouse=True)
 def _environment():
-    """Put the whole process environment back when the test ends, whatever set or removed what."""
-    with mock.patch.dict(os.environ):
+    """Put the whole process environment back when the test ends, whatever set or removed what.
+
+    A pytest a test starts runs its tests in file order: the suites a stand-in job runs with this
+    interpreter would otherwise load `pytest-randomly` from it.
+    """
+    with mock.patch.dict(os.environ, PYTEST_ADDOPTS="-p no:randomly"):
         yield
 
 
@@ -91,22 +95,6 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         elsewhere=elsewhere,
         bench_env=bench_env,
     )
-
-
-@pytest.fixture
-def job_record_dir(monkeypatch, tmp_path):
-    """Run as the job process does: `BENCH_RECORD_DIR` names a fresh folder, which is returned.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
-        tmp_path (pathlib.Path): The record folder is made under it.
-
-    Returns:
-        pathlib.Path: The record folder, not yet created.
-    """
-    record_dir = tmp_path / "record"
-    monkeypatch.setenv("BENCH_RECORD_DIR", str(record_dir))
-    return record_dir
 
 
 ALLOWED_VERBS = ("is-active", "stop", "start")

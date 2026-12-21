@@ -246,10 +246,9 @@ def serve_as_github(origin):
 
 
 def github_app(directory):
-    """Name a GitHub App in the settings: `GITHUB_REPO`, app 7, check `bench`, a key file in
-    `directory`.
+    """Name a GitHub App in the settings: `GITHUB_REPO`, app 7, check `bench`.
 
-    The key is no key; `GitHub` fakes every call that would read it.
+    Its key is a file in `directory` holding no key; `GitHub` fakes every call that would read it.
     """
     key = directory / "app.pem"
     key.write_text("not-a-real-key")
@@ -259,8 +258,9 @@ def github_app(directory):
 
 
 class HostCase:
-    """A bench host on a real coordinator, its builder's place made, a layer mock and the bench;
-    every job the bench started is killed when the test ends.
+    """A bench host on a real coordinator, with the builder's place, a layer mock and the bench.
+
+    Every job the bench started is killed when the test ends.
 
     A subclass's own autouse fixture takes `_host` and adds its boards and settings.
 
@@ -289,6 +289,16 @@ class HostCase:
         with contextlib.ExitStack() as self.cleanup:
             self.cleanup.callback(self.bench.kill_jobs)
             yield
+
+    def assert_nothing_left(self, board):
+        """Assert no reservation waits, neither `build` nor `board` is held, and no hold record."""
+        left = self.coordinator.reservations()
+        assert left == [], f"no reservation is left: {left}"
+        for place in ("build", board):
+            holder = self.coordinator.holder(place)
+            assert holder is None, f"{place} is released, not held by {holder}"
+        held = self.bench.hold_records()
+        assert held == [], f"no hold record is left: {held}"
 
 
 class LayerProject:
@@ -423,11 +433,12 @@ class LayerMock:
         """Make the named steps `fail` or `fault` in every run from here on."""
         self.control.write_text(json.dumps(outcomes))
 
-    def steps(self):
-        """Every step logged so far, in order, as `Step`s."""
+    def steps(self, name=None):
+        """Every step logged so far, or only those called `name`, in order, as `Step`s."""
         if not self.log.exists():
             return []
-        return [Step(**json.loads(line)) for line in self.log.read_text().splitlines()]
+        logged = [Step(**json.loads(line)) for line in self.log.read_text().splitlines()]
+        return [each for each in logged if name in (None, each.step)]
 
 
 @dataclass(frozen=True)

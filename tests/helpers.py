@@ -1,5 +1,6 @@
-"""Helpers shared by the tests of every tier: a throwaway git repo, a bench.toml, suites, the
-host's settings and a job's `Candidate`.
+"""Helpers shared by the tests of every tier.
+
+A throwaway git repo, a bench.toml, suites, the host's settings and a job's `Candidate`.
 """
 
 import contextlib
@@ -8,6 +9,8 @@ import sys
 from pathlib import Path
 
 MACHINE = "raspberrypi0-wifi"
+OTHER_MACHINE = "raspberrypi3"
+A_SHA = "5585caf" + "0" * 33
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -53,10 +56,17 @@ def source_repo(path, subject="unpushed work"):
     """
     path.mkdir(parents=True)
     repo_with_one_commit(path)
-    (path / "unpushed.txt").write_text(f"{subject}\n")
-    git(path, "add", "unpushed.txt")
-    git(path, "commit", "-q", "-m", subject)
-    return head_sha(path)
+    return commit_work(path, subject)
+
+
+def commit_work(repo, subject="work in progress"):
+    """Commit `subject` to `work.txt` in `repo` alone, as its owner does; the commit's sha."""
+    git(repo, "config", "user.email", "bench@example.invalid")
+    git(repo, "config", "user.name", "bench")
+    (repo / "work.txt").write_text(f"{subject}\n")
+    git(repo, "add", "work.txt")
+    git(repo, "commit", "-q", "-m", subject)
+    return head_sha(repo)
 
 
 def head_sha(repo):

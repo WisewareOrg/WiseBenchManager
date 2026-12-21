@@ -1,5 +1,6 @@
-"""`Config.load` reads the layer's `bench.toml`; `host_settings` the host's own file;
-`state_folder` its state key.
+"""`config`: `Config.load` reads the layer's `bench.toml`, `host_settings` the host's own file.
+
+`state_folder` reads the host file's state key.
 """
 
 import pytest
@@ -7,94 +8,98 @@ from helpers import settings_file
 
 from wisebench.lab import config
 
+LAYER = """
+[hooks]
+precondition = "true"
+build = "just build"
+bundle = "just bundle"
 
-def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
-    """Config.load reads the hooks and suites from the layer's file."""
-    (tmp_path / "bench.toml").write_text(
-        """
-        [hooks]
-        precondition = "true"
-        build = "just build"
-        bundle = "just bundle"
-
-        [tests]
-        host_suite = "tests/host_suite"
-        target_suite = "tests/target_suite"
-        """
-    )
-
-    loaded = config.Config.load(tmp_path / "bench.toml")
-
-    assert loaded.hooks == {"precondition": "true", "build": "just build", "bundle": "just bundle"}
-    assert loaded.host_suite == "tests/host_suite"
-    assert loaded.target_suite == "tests/target_suite"
+[tests]
+host_suite = "tests/host_suite"
+target_suite = "tests/target_suite"
+"""
 
 
-def test_host_settings_reads_the_github_table_from_the_settings_file():
-    """`[github]` comes from the settings file; `[run]` is not read."""
-    settings_file().parent.mkdir(parents=True, exist_ok=True)
-    settings_file().write_text(
-        """
-        [github]
-        repo = "acme/layer"
-        app_id = 1
-        private_key = "/outside/the/tree/app.pem"
-        check = "bench"
+class TestTheLayersConfig:
+    """README "What a layer provides": the layer's `bench.toml` names its hooks and suites."""
 
-        [run]
-        unit = "bench-run"
-        """
-    )
+    @pytest.fixture(autouse=True)
+    def _setup(self, tmp_path):
+        self.file = tmp_path / "bench.toml"
 
-    assert config.host_settings(settings_file()) == {
-        "github_repo": "acme/layer",
-        "github_app_id": 1,
-        "github_private_key": "/outside/the/tree/app.pem",
-        "github_check": "bench",
-    }
+    def test_config_load_reads_the_hooks_and_suites_from_the_layer(self):
+        self.file.write_text(LAYER)
 
+        loaded = config.Config.load(self.file)
 
-def test_host_settings_leaves_every_field_none_when_the_settings_file_has_none():
-    """Every field is None when the settings file is absent, or holds no `[github]`."""
-    nones = dict.fromkeys(["github_repo", "github_app_id", "github_private_key", "github_check"])
-    absent = config.host_settings(settings_file())
-    settings_file().parent.mkdir(parents=True, exist_ok=True)
-    settings_file().write_text("[other]\nkey = 1\n")
+        hooks = {"precondition": "true", "build": "just build", "bundle": "just bundle"}
+        assert loaded.hooks == hooks, f"the hooks are {hooks}, not {loaded.hooks}"
+        assert loaded.host_suite == "tests/host_suite", f"the host suite: {loaded.host_suite}"
+        assert loaded.target_suite == "tests/target_suite", (
+            f"the target suite: {loaded.target_suite}"
+        )
 
-    empty = config.host_settings(settings_file())
+    def test_config_load_raises_keyerror_on_a_missing_table(self):
+        self.file.write_text('[hooks]\nprecondition = "true"\n')
 
-    assert absent == nones, f"no settings file: {absent}"
-    assert empty == nones, f"no tables: {empty}"
+        with pytest.raises(KeyError):
+            config.Config.load(self.file)
+
+    def test_config_load_raises_keyerror_on_a_missing_target_suite(self):
+        self.file.write_text(LAYER.replace('target_suite = "tests/target_suite"\n', ""))
+
+        with pytest.raises(KeyError, match="target_suite"):
+            config.Config.load(self.file)
 
 
-def test_config_load_raises_keyerror_on_a_missing_table(tmp_path):
-    """Config.load raises KeyError when a required table is missing."""
-    (tmp_path / "bench.toml").write_text('[hooks]\nprecondition = "true"\n')
-    with pytest.raises(KeyError):
-        config.Config.load(tmp_path / "bench.toml")
+class TestHostSettings:
+    """README "What a layer provides": the host's settings file holds `[github]`."""
 
+    @pytest.fixture(autouse=True)
+    def _setup(self):
+        self.file = settings_file()
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        self.file.unlink(missing_ok=True)
 
-def test_config_load_raises_keyerror_on_a_missing_target_suite(tmp_path):
-    """Config.load raises KeyError when [tests] target_suite is missing."""
-    (tmp_path / "bench.toml").write_text(
-        """
-        [hooks]
-        precondition = "true"
-        build = "just build"
-        bundle = "just bundle"
+    def test_host_settings_reads_the_github_table_from_the_settings_file(self):
+        """`[github]` comes from the settings file; `[run]` is not read."""
+        self.file.write_text(
+            """
+            [github]
+            repo = "acme/layer"
+            app_id = 1
+            private_key = "/outside/the/tree/app.pem"
+            check = "bench"
 
-        [tests]
-        host_suite = "tests/host_suite"
-        """
-    )
-    with pytest.raises(KeyError, match="target_suite"):
-        config.Config.load(tmp_path / "bench.toml")
+            [run]
+            unit = "bench-run"
+            """
+        )
+
+        read = config.host_settings(self.file)
+
+        assert read == {
+            "github_repo": "acme/layer",
+            "github_app_id": 1,
+            "github_private_key": "/outside/the/tree/app.pem",
+            "github_check": "bench",
+        }, f"the [github] table, and nothing of [run]: {read}"
+
+    @pytest.mark.parametrize("text", [None, "[other]\nkey = 1\n"], ids=["no file", "no tables"])
+    def test_host_settings_leaves_every_field_none_when_the_settings_file_has_none(self, text):
+        if text is not None:
+            self.file.write_text(text)
+
+        read = config.host_settings(self.file)
+
+        nones = dict.fromkeys(
+            ["github_repo", "github_app_id", "github_private_key", "github_check"]
+        )
+        assert read == nones, f"every field is None: {read}"
 
 
 class TestStateFolder:
-    """README "What a layer provides", `[state] folder`: `state_folder()`: the `[state] folder` key
-    of the bench's settings file.
-    """
+    """README "What a layer provides": `state_folder()` reads the settings' `[state] folder`."""
 
     @pytest.fixture(autouse=True)
     def _settings(self, bench_clone, tmp_path):

@@ -99,8 +99,9 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         self.periods(read=NEVER, queue=NEVER)
 
     def add_board(self, name, access=True):
-        """Make board `name`: its place in labgrid, its checkout, its records and, with `access`,
-        env.yaml.
+        """Make board `name`; its records' folder.
+
+        Its place in labgrid, its checkout, its records and, with `access`, env.yaml.
         """
         self.labgrid.create_place(name, machine=MACHINE)
         board = self.clone.root / "boards" / name
@@ -198,13 +199,21 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         self.app = status.Watch(self.clone.root)
         async with self.app.run_test(size=SIZE) as self.pilot:
             count = len(list(self.records.glob("*/bench.log")))
-            await self.eventually(lambda: self.records_read == count, "the records are read")
+            await self.eventually(
+                lambda: self.records_read, lambda value: value == count, "the records are read"
+            )
             await self.pilot.pause()
             yield
             self.app.workers.cancel_all()
 
-    async def eventually(self, holds, meaning):
-        """Wait for what a worker brings about, and assert it."""
+    async def eventually(self, read, holds, meaning):
+        """Wait until what `read` returns `holds`, as a worker brings it about; fail naming it.
+
+        Args:
+            read (Callable[[], object]): Reads the value the view shows.
+            holds (Callable[[object], bool]): Whether that value is the one waited for.
+            meaning (str): What is waited for; the failure says it, then the last value read.
+        """
         async for attempt in AsyncRetrying(
             stop=stop_after_delay(10),
             wait=wait_fixed(0.02),
@@ -213,7 +222,8 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         ):
             with attempt:
                 await self.pilot.pause()
-                assert holds(), meaning
+                value = read()
+                assert holds(value), f"{meaning}: {value!r}"
 
     @property
     def records_read(self):
@@ -309,10 +319,6 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         """What the command line asks; blank while it is closed or holds text."""
         return self.app.query_one(Input).placeholder if self.typed == "" else ""
 
-    def says(self, text):
-        """Whether the message holds `text`."""
-        return text in self.message
-
     def commands(self):
         """The `systemctl` calls that change the timer."""
         return [call for call in self.systemctl.calls if "is-active" not in call]
@@ -334,9 +340,10 @@ class LayerMockWatchCase(WatchCase):
 
 
 class TestRun(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: Run shows the run's
-    title, stages and the selected stage's log, follows the board's run, and keeps what was read
-    when a labgrid read fails.
+    """README "More than one board" and ADR 0006, `bench status --watch`: the Run tab.
+
+    Run shows the run's title, stages and the selected stage's log, follows the board's run, and
+    keeps what was read when a labgrid read fails.
     """
 
     async def test_a_live_run_shows_its_title_stages_output_and_state(self):
@@ -344,10 +351,14 @@ class TestRun(WatchCase):
         self.live()
 
         async with self.watch():
-            assert "PR #31" in self.shown("#title"), "the run's title"
-            assert self.keys_of("#stages") == list(NAMES), "every stage of the run"
-            assert list(self.log.lines) == ["hello"], "the open stage's output"
-            assert "RUNNING" in self.shown("#state"), "the bench's state"
+            assert "PR #31" in self.shown("#title"), f"the run's title: {self.shown('#title')!r}"
+            assert self.keys_of("#stages") == list(NAMES), (
+                f"every stage of the run: {self.keys_of('#stages')!r}"
+            )
+            assert list(self.log.lines) == ["hello"], (
+                f"the open stage's output: {list(self.log.lines)!r}"
+            )
+            assert "RUNNING" in self.shown("#state"), f"the bench's state: {self.shown('#state')!r}"
 
     async def test_a_failed_labgrid_read_keeps_what_was_read_and_says_why(self):
         self.periods(read=OFTEN)
@@ -355,11 +366,17 @@ class TestRun(WatchCase):
         self.live()
 
         async with self.watch():
-            await self.eventually(lambda: "RUNNING" in self.shown("#state"), "the run is live")
+            await self.eventually(
+                lambda: self.shown("#state"), lambda value: "RUNNING" in value, "the run is live"
+            )
             self.labgrid.stop()
-            await self.eventually(lambda: self.message != "", "the failed read is said")
+            await self.eventually(
+                lambda: self.message, lambda value: value != "", "the failed read is said"
+            )
 
-            assert "RUNNING" in self.shown("#state"), "an unread holder is not taken as none"
+            assert "RUNNING" in self.shown("#state"), (
+                f"an unread holder is not taken as none: {self.shown('#state')!r}"
+            )
 
     async def test_the_stage_shown_follows_the_run_until_one_is_picked_and_1_goes_back(self):
         self.record(run_log("build"))
@@ -377,9 +394,11 @@ class TestRun(WatchCase):
             picked = self.stage
             await self.press("1")
 
-            assert followed == ["build", "bundle", "host_suite"], "it follows with nothing picked"
-            assert picked == "bundle", "a picked stage stays"
-            assert self.stage == "target_suite", "1 goes back to the stage running"
+            assert followed == ["build", "bundle", "host_suite"], (
+                f"it follows with nothing picked: {followed!r}"
+            )
+            assert picked == "bundle", f"a picked stage stays: {picked!r}"
+            assert self.stage == "target_suite", f"1 goes back to the stage running: {self.stage!r}"
 
     async def test_output_appears_once_in_order_one_row_a_line(self):
         self.record(run_log("build", build=output("a", "b")))
@@ -390,7 +409,9 @@ class TestRun(WatchCase):
             await self.read()
 
             rows = [line.strip() for line in self.log.lines]
-            assert rows == ["a", "b", "", "x<2028>y", "c"], "each line once, blank lines included"
+            assert rows == ["a", "b", "", "x<2028>y", "c"], (
+                f"each line once, blank lines included: {rows!r}"
+            )
 
     async def test_another_stage_replaces_the_lines(self):
         self.record(run_log("build", precondition=output("p"), build=output("a", "b")))
@@ -399,7 +420,7 @@ class TestRun(WatchCase):
         async with self.watch():
             await self.press("k")
 
-            assert list(self.log.lines) == ["p"], "only the stage shown"
+            assert list(self.log.lines) == ["p"], f"only the stage shown: {list(self.log.lines)!r}"
 
     async def test_the_log_follows_at_its_end_only(self):
         lines = [f"line {i}" for i in range(100)]
@@ -416,14 +437,18 @@ class TestRun(WatchCase):
             self.record(run_log("build", build=output(*lines, "more", "and more")))
             await self.read()
 
-            assert at_end > 0, "the log is longer than its pane"
-            assert held == 0, "scrolled up, it holds still"
-            assert self.log.scroll_y == at_end + 2, "G follows the log as it grows"
+            assert at_end > 0, f"the log is longer than its pane: {at_end!r}"
+            assert held == 0, f"scrolled up, it holds still: {held!r}"
+            assert self.log.scroll_y == at_end + 2, (
+                f"G follows the log as it grows: {self.log.scroll_y!r}, expected {at_end + 2!r}"
+            )
 
 
 class TestSuite(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: a suite stage lists its
-    tests, open when running or failed, with the suite's own output and each test's lines.
+    """README "More than one board" and ADR 0006, `bench status --watch`: a suite stage's tests.
+
+    A suite stage lists its tests, open when running or failed, with the suite's own output and
+    each test's lines.
     """
 
     def suite(self, *body, results=()):
@@ -442,8 +467,12 @@ class TestSuite(WatchCase):
             await self.read()
             after = {name: opened for name, opened, _ in self.tests}
 
-            assert before == {"a": False, "b": True, "c": True, "d": False}, "running and failed"
-            assert after == {"a": False, "b": True, "c": False, "d": False}, "c passed and closed"
+            assert before == {"a": False, "b": True, "c": True, "d": False}, (
+                f"running and failed: {before!r}"
+            )
+            assert after == {"a": False, "b": True, "c": False, "d": False}, (
+                f"c passed and closed: {after!r}"
+            )
 
     async def test_the_cursor_lands_on_the_first_failed_else_the_running_else_the_first(self):
         body = queued("a", "b", "c") + started_log("a", 26, "x")
@@ -465,8 +494,12 @@ class TestSuite(WatchCase):
             self.suite(body, output("y"))
             await self.read()
 
-            assert landed == ["a", "b", "b", "a"], "running, the next running, failed, the first"
-            assert self.test_row == "c", "with the focus in the tests, the cursor is the operator's"
+            assert landed == ["a", "b", "b", "a"], (
+                f"running, the next running, failed, the first: {landed!r}"
+            )
+            assert self.test_row == "c", (
+                f"with the focus in the tests, the cursor is the operator's: {self.test_row!r}"
+            )
 
     async def test_a_suites_own_output_is_the_first_row_open_when_the_stage_errored(self):
         for state, opened in (("error", True), ("failed", False)):
@@ -481,8 +514,10 @@ class TestSuite(WatchCase):
                     await self.press("3", "j", "enter")
                     name, is_open, _ = self.tests[0]
 
-                    assert (name, is_open) == ("output", opened), "why the stage errored"
-                    assert self.tests[1][0] == "a", "the tests follow"
+                    assert (name, is_open) == ("output", opened), (
+                        f"why the stage errored: {(name, is_open)!r}"
+                    )
+                    assert self.tests[1][0] == "a", f"the tests follow: {self.tests[1][0]!r}"
 
     async def test_a_fold_is_the_operators_and_a_test_opens_on_all_its_output(self):
         body = queued("a", "b") + started_log("a", 26, "passed") + started_log("b", 27, "one")
@@ -497,10 +532,12 @@ class TestSuite(WatchCase):
             after_read = [opened for _, opened, _ in self.tests]
             await self.press("G", "space")
 
-            assert left == [True, False], "the passed test opened, the running one folded"
-            assert after_read == [True, False], "both stay as they were left"
+            assert left == [True, False], (
+                f"the passed test opened, the running one folded: {left!r}"
+            )
+            assert after_read == [True, False], f"both stay as they were left: {after_read!r}"
             assert self.tests == [("a", True, ["passed"]), ("b", True, ["one", "two"])], (
-                "opened on all of its output"
+                f"opened on all of its output: {self.tests!r}"
             )
 
     async def test_output_then_failure_lines_show_once_in_order_as_either_grows(self):
@@ -516,12 +553,15 @@ class TestSuite(WatchCase):
                 )
                 await self.read()
 
-                assert self.tests[0][2] == [*lines, "t.py:3: boom"], "output, then the failure"
+                assert self.tests[0][2] == [*lines, "t.py:3: boom"], (
+                    f"output, then the failure: {self.tests[0][2]!r}"
+                )
 
 
 class TestSearch(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: `/` and `n` search the
-    log shown, opening the test a match is in.
+    """README "More than one board" and ADR 0006, `bench status --watch`: `/` and `n` search.
+
+    `/` and `n` search the log shown, opening the test a match is in.
     """
 
     def on_screen(self, row):
@@ -540,7 +580,9 @@ class TestSearch(WatchCase):
             await self.press("n")
             second = self.on_screen(20), self.on_screen(150)
 
-            assert (first, second) == ((True, False), (False, True)), "a match, then the next"
+            assert (first, second) == ((True, False), (False, True)), (
+                f"a match, then the next: {(first, second)!r}"
+            )
 
     async def test_search_matches_what_is_drawn_and_says_when_nothing_does(self):
         self.record(run_log("build", build=output("2026-11-10 03:10:00 - INFO     - NOTE: first")))
@@ -551,8 +593,10 @@ class TestSearch(WatchCase):
             found = self.message
             await self.command("/2026")
 
-            assert found == "", "the drawn part matches"
-            assert self.message == "no match for 2026", "kas's stamp is not drawn"
+            assert found == "", f"the drawn part matches: {found!r}"
+            assert self.message == "no match for 2026", (
+                f"kas's stamp is not drawn: {self.message!r}"
+            )
 
     async def test_search_opens_the_test_a_match_is_in_and_goes_to_its_line(self):
         body = queued("a", "b") + started_log("a", 26, "boot one", "x", "boot two")
@@ -570,13 +614,16 @@ class TestSearch(WatchCase):
                 await self.press("n")
                 found.append(self.test_row)
 
-            assert (folded, opened) == (False, True), "the match's test opens"
-            assert found == ["boot one", "boot two", "boot three"], "each in turn"
+            assert (folded, opened) == (False, True), (
+                f"the match's test opens: {(folded, opened)!r}"
+            )
+            assert found == ["boot one", "boot two", "boot three"], f"each in turn: {found!r}"
 
 
 class TestHistory(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: History lists every run
-    of the board on disk, and `Enter` shows one.
+    """README "More than one board" and ADR 0006, `bench status --watch`: the History tab.
+
+    History lists every run of the board on disk, and `Enter` shows one.
     """
 
     @property
@@ -605,8 +652,8 @@ class TestHistory(WatchCase):
             await self.read()
             await self.press("3")
 
-            assert live == "running", "it was running"
-            assert self.result_shown == "passed", "it ended"
+            assert live == "running", f"it was running: {live!r}"
+            assert self.result_shown == "passed", f"it ended: {self.result_shown!r}"
 
     @property
     def result_shown(self):
@@ -621,13 +668,19 @@ class TestHistory(WatchCase):
             past = self.tab, *self.run_shown
             await self.press("3", "g", "enter")
 
-            assert past == ("run", OLDER, [OLDER]), "the run under the cursor, named on its tab"
-            assert (self.tab, *self.run_shown) == ("run", STAMP, []), "the newest is unnamed"
+            assert past == ("run", OLDER, [OLDER]), (
+                f"the run under the cursor, named on its tab: {past!r}"
+            )
+            assert (self.tab, *self.run_shown) == ("run", STAMP, []), (
+                f"the newest is unnamed: {(self.tab, *self.run_shown)!r}"
+            )
 
 
 class TestQueue(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: Queue lists the board's
-    waiting jobs from labgrid's reservation list, read on entering and each period.
+    """README "More than one board" and ADR 0006, `bench status --watch`: the Queue tab.
+
+    Queue lists the board's waiting jobs from labgrid's reservation list, read on entering and
+    each period.
     """
 
     async def test_the_queue_lists_the_jobs_waiting_in_the_boards_line(self):
@@ -638,7 +691,9 @@ class TestQueue(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 3, "the queue")
+            await self.eventually(
+                lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "the queue"
+            )
 
             rows = [cells for _, cells in self.table("#queue-rows")]
             assert [row[1:4] for row in rows] == [
@@ -653,16 +708,22 @@ class TestQueue(WatchCase):
         async with self.watch():
             unread = io.jobs.call_count
             await self.press("2")
-            await self.eventually(lambda: io.jobs.call_count == 1, "read on entering")
+            await self.eventually(
+                lambda: io.jobs.call_count, lambda value: value == 1, "read on entering"
+            )
             self.periods(queue=OFTEN)
             await self.press("1", "2")
-            await self.eventually(lambda: io.jobs.call_count > 4, "read each period")
+            await self.eventually(
+                lambda: io.jobs.call_count, lambda value: value > 4, "read each period"
+            )
             await self.press("1")
             left = io.jobs.call_count
             await asyncio.sleep(20 * OFTEN)
 
-            assert unread == 0, "not read before it shows"
-            assert io.jobs.call_count == left, "not read while it does not show"
+            assert unread == 0, f"not read before it shows: {unread!r}"
+            assert io.jobs.call_count == left, (
+                f"not read while it does not show: {io.jobs.call_count!r}, expected {left!r}"
+            )
 
     async def test_a_failed_read_says_why_keeps_the_rows_and_the_next_recovers(self):
         io = self.stub_io([job(token="T3", sha="3333333")])
@@ -670,18 +731,20 @@ class TestQueue(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(lambda: self.shas_shown() == ["3333333"], "a read")
+            await self.eventually(
+                lambda: self.shas_shown(), lambda value: value == ["3333333"], "a read"
+            )
             io.jobs.side_effect = RuntimeError("labgrid is down")
-            await self.eventually(lambda: self.message == "labgrid is down", "why it failed")
+            await self.eventually(
+                lambda: self.message, lambda value: value == "labgrid is down", "why it failed"
+            )
             kept = self.shas_shown()
             io.jobs.side_effect = [[job(token="T4", sha="4444444")]] * 1000
-            await self.eventually(lambda: self.shas_shown() == ["4444444"], "the next")
+            await self.eventually(
+                lambda: self.shas_shown(), lambda value: value == ["4444444"], "the next"
+            )
 
-            assert kept == ["3333333"], "the rows there were"
-
-    def shows(self, count):
-        """Whether the Queue has `count` rows."""
-        return len(self.shas_shown()) == count
+            assert kept == ["3333333"], f"the rows there were: {kept!r}"
 
     def shas_shown(self):
         """The sha cell of each Queue row."""
@@ -700,7 +763,9 @@ class TestQueue(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(lambda: len(self.shas_shown()) == 3, "a read")
+            await self.eventually(
+                lambda: len(self.shas_shown()), lambda value: value == 3, "a read"
+            )
             await self.press("j")
             at = [self.sha_at_cursor()]
             for jobs in (
@@ -709,16 +774,22 @@ class TestQueue(WatchCase):
                 waiting("2222222", "3333333"),
             ):
                 io.jobs.return_value = jobs
-                await self.eventually(partial(self.shows, len(jobs)), "a read")
+                await self.eventually(
+                    self.shas_shown, lambda value, jobs=jobs: len(value) == len(jobs), "a read"
+                )
                 await self.pilot.pause()
                 at.append(self.sha_at_cursor())
 
-            assert at == ["4444444", "4444444", "4444444", "2222222"], "its job, else the first"
+            assert at == ["4444444", "4444444", "4444444", "2222222"], (
+                f"its job, else the first: {at!r}"
+            )
 
 
 class TestRunCommand(LayerMockWatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: `:run [-C <dir>] <ref>`
-    previews the ref and starts a job on the shown board, as `bench test` does.
+    """README "More than one board" and ADR 0006, `bench status --watch`: `:run`.
+
+    `:run [-C <dir>] <ref>` previews the ref and starts a job on the shown board, as `bench
+    test` does.
     """
 
     async def test_run_starts_a_job_on_the_shown_board_from_here_or_a_directory(self):
@@ -728,10 +799,15 @@ class TestRunCommand(LayerMockWatchCase):
             for typed in ("HEAD", "-C src HEAD"):
                 await self.command(f":run {typed}")
                 said = f"started {NAME} 5555555"
-                await self.eventually(partial(self.says, said), "the job's name and commit")
+                await self.eventually(
+                    lambda: self.message,
+                    lambda value, said=said: said in value,
+                    "the job's name and commit",
+                )
 
-            assert self.started(io.start) == [(BOARD, "HEAD", None), (BOARD, "HEAD", "src")], (
-                "a job each on the shown board, the ref resolved here or in the directory"
+            started = self.started(io.start)
+            assert started == [(BOARD, "HEAD", None), (BOARD, "HEAD", "src")], (
+                f"a job each on the shown board, the ref resolved here or in -C's: {started}"
             )
 
     async def test_a_job_that_cannot_be_started_is_said(self):
@@ -740,7 +816,9 @@ class TestRunCommand(LayerMockWatchCase):
 
         async with self.watch():
             await self.command(":run HEAD")
-            await self.eventually(lambda: "labgrid is down" in self.message, "why it failed")
+            await self.eventually(
+                lambda: self.message, lambda value: "labgrid is down" in value, "why it failed"
+            )
 
     async def test_a_ref_that_does_not_resolve_starts_nothing_and_says_so(self):
         self.give_the_bench_a_clone()
@@ -749,7 +827,9 @@ class TestRunCommand(LayerMockWatchCase):
         async with self.watch():
             await self.command(":run nosuch")
             await self.eventually(
-                lambda: self.message == "nosuch does not resolve to a commit", "why not"
+                lambda: self.message,
+                lambda value: value == "nosuch does not resolve to a commit",
+                "why not",
             )
 
             assert launch.call_args_list == [], f"no job is launched: {launch.call_args_list}"
@@ -759,12 +839,16 @@ class TestRunCommand(LayerMockWatchCase):
             (self.records.parent / "env.yaml").unlink()
             await self.command(":run HEAD")
             await self.eventually(
-                partial(self.says, f"{BOARD} has no env.yaml"), "why nothing starts"
+                lambda: self.message,
+                lambda value: f"{BOARD} has no env.yaml" in value,
+                "why nothing starts",
             )
             box = str(self.app.query_one("#bottom").children[0].render()).strip()
 
             assert box == BOARD, f"the board stays shown until b or B: {box}"
-            assert self.waiting_tokens() == [], "nothing waits in labgrid"
+            assert self.waiting_tokens() == [], (
+                f"nothing waits in labgrid: {self.waiting_tokens()!r}"
+            )
 
     async def test_typing_run_shows_the_queue_and_what_the_ref_would_queue(self):
         async with self.watch():
@@ -772,41 +856,50 @@ class TestRunCommand(LayerMockWatchCase):
             before = self.tab
             await self.press(*" HEAD")
             await self.eventually(
-                lambda: '"first", clean tree' in self.shown("#preview"), "the commit's subject"
+                lambda: self.shown("#preview"),
+                lambda value: '"first", clean tree' in value,
+                "the commit's subject",
             )
 
-            assert (before, self.tab) == ("run", "queue"), "the Queue shows once a ref is typed"
+            assert (before, self.tab) == ("run", "queue"), (
+                f"the Queue shows once a ref is typed: {(before, self.tab)!r}"
+            )
 
     async def test_the_preview_is_of_the_newest_ref_and_goes_with_the_command_line(self):
         io = self.stub_io()
         slow, last = Held(UNRESOLVED), Held(UNRESOLVED)
         answers = {"a": slow, "ab": lambda: {"sha": "5" * 40, "subject": "of ab", "clean": True}}
         answers["abc"] = last
-        io.preview.side_effect = lambda bench, ref, source=None: answers[ref]()
+        io.preview.side_effect = lambda _bench, ref, _source=None: answers[ref]()
 
         async with self.watch():
             await self.press(*":run a")
-            await self.eventually(slow.started.is_set, "the first preview began")
+            await self.eventually(slow.started.is_set, bool, "the first preview began")
             await self.press("b")
-            await self.eventually(lambda: "of ab" in self.shown("#preview"), "the newest ref's")
+            await self.eventually(
+                lambda: self.shown("#preview"), lambda value: "of ab" in value, "the newest ref's"
+            )
             slow.released.set()
-            await self.eventually(lambda: slow.returned, "the older one answered last")
+            await self.eventually(lambda: slow.returned, bool, "the older one answered last")
             await self.pilot.pause(0.1)
             newest = self.shown("#preview")
             await self.press("c")
-            await self.eventually(last.started.is_set, "another began")
+            await self.eventually(last.started.is_set, bool, "another began")
             await self.press("escape")
             last.released.set()
-            await self.eventually(lambda: last.returned, "and answered after Esc")
+            await self.eventually(lambda: last.returned, bool, "and answered after Esc")
             await self.pilot.pause(0.1)
 
-            assert "of ab" in newest, "an older ref's answer is not shown"
-            assert self.shown("#preview") == "", "no preview without the command line"
+            assert "of ab" in newest, f"an older ref's answer is not shown: {newest!r}"
+            assert self.shown("#preview") == "", (
+                f"no preview without the command line: {self.shown('#preview')!r}"
+            )
 
 
 class TestRemoveCommand(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: `:remove` cancels the
-    reservation of the job selected when the command line opened.
+    """README "More than one board" and ADR 0006, `bench status --watch`: `:remove`.
+
+    `:remove` cancels the reservation of the job selected when the command line opened.
     """
 
     FIRST, SECOND = "hand-zero-1111111", "hand-zero-2222222"
@@ -821,7 +914,8 @@ class TestRemoveCommand(WatchCase):
     async def selected(self, sha):
         """Wait for the cursor to be on the Queue row of `sha`."""
         await self.eventually(
-            lambda: dict(self.table("#queue-rows"))[self.row_of("#queue-rows")][3] == sha,
+            lambda: dict(self.table("#queue-rows"))[self.row_of("#queue-rows")][3],
+            lambda value: value == sha,
             f"the cursor is on {sha}",
         )
 
@@ -832,10 +926,14 @@ class TestRemoveCommand(WatchCase):
             await self.press("j")
             await self.command(":remove")
             await self.eventually(
-                partial(self.says, f"removed waiting job {self.SECOND}"), "what went"
+                lambda: self.message,
+                lambda value: f"removed waiting job {self.SECOND}" in value,
+                "what went",
             )
 
-            assert self.waiting_tokens() == [self.first], "only the selected job's reservation"
+            assert self.waiting_tokens() == [self.first], (
+                f"only the selected job's reservation: {self.waiting_tokens()!r}"
+            )
 
     async def test_remove_means_the_row_selected_when_the_line_opened(self):
         async with self.watch():
@@ -846,23 +944,33 @@ class TestRemoveCommand(WatchCase):
             await self.selected("2222222")
             await self.press("enter")
             await self.eventually(
-                lambda: f"no waiting job {self.FIRST}" in self.message, "it had gone"
+                lambda: self.message,
+                lambda value: f"no waiting job {self.FIRST}" in value,
+                "it had gone",
             )
 
-            assert self.waiting_tokens() == [self.second], "the row in its place stays"
+            assert self.waiting_tokens() == [self.second], (
+                f"the row in its place stays: {self.waiting_tokens()!r}"
+            )
 
     async def test_remove_on_the_running_run_removes_nothing(self):
         self.record(run_log("build"))
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 3, "the queue")
+            await self.eventually(
+                lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "the queue"
+            )
             await self.press("g")
-            await self.eventually(lambda: self.row_of("#queue-rows") == "running", "on it")
+            await self.eventually(
+                lambda: self.row_of("#queue-rows"), lambda value: value == "running", "on it"
+            )
             await self.command(":remove")
 
-            assert "only a waiting job can be removed" in self.message, "why not"
-            assert self.waiting_tokens() == [self.first, self.second], "nothing is removed"
+            assert "only a waiting job can be removed" in self.message, f"why not: {self.message!r}"
+            assert self.waiting_tokens() == [self.first, self.second], (
+                f"nothing is removed: {self.waiting_tokens()!r}"
+            )
 
     async def test_remove_with_the_line_opened_on_another_tab_removes_nothing(self):
         async with self.watch():
@@ -872,22 +980,31 @@ class TestRemoveCommand(WatchCase):
             on_queue = self.tab
             await self.press(*["backspace"] * 4, *"remove", "enter")
 
-            assert on_queue == "queue", "the Queue shows, its cursor on a waiting row"
-            assert "only a waiting job can be removed" in self.message, "why not"
-            assert self.waiting_tokens() == [self.first, self.second], "nothing is removed"
+            assert on_queue == "queue", (
+                f"the Queue shows, its cursor on a waiting row: {on_queue!r}"
+            )
+            assert "only a waiting job can be removed" in self.message, f"why not: {self.message!r}"
+            assert self.waiting_tokens() == [self.first, self.second], (
+                f"nothing is removed: {self.waiting_tokens()!r}"
+            )
 
 
 class TestBenchCommands(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: `:disable` stops the CI
-    timer, `:enable` asks first, and any other command changes nothing.
+    """README "More than one board" and ADR 0006, `bench status --watch`: the timer.
+
+    `:disable` stops the CI timer, `:enable` asks first, and any other command changes nothing.
     """
 
     async def test_disable_stops_the_timer_once_and_says_so(self):
         async with self.watch():
             await self.command(":disable")
-            await self.eventually(lambda: self.message == "timer stopped", "what came of it")
+            await self.eventually(
+                lambda: self.message, lambda value: value == "timer stopped", "what came of it"
+            )
 
-            assert self.commands() == [stop_argv("bench-run")], "the timer is stopped once"
+            assert self.commands() == [stop_argv("bench-run")], (
+                f"the timer is stopped once: {self.commands()!r}"
+            )
 
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
         async with self.watch():
@@ -896,9 +1013,11 @@ class TestBenchCommands(WatchCase):
                     await self.command(text)
 
                     await self.eventually(
-                        partial(self.says, f"unknown command {text}"), "the command is refused"
+                        lambda: self.message,
+                        lambda value, said=f"unknown command {text}": said in value,
+                        "the command is refused",
                     )
-                    assert self.commands() == [], "the timer is left alone"
+                    assert self.commands() == [], f"the timer is left alone: {self.commands()!r}"
 
     async def test_a_failure_to_stop_or_start_the_timer_is_shown(self):
         async with self.watch():
@@ -909,7 +1028,9 @@ class TestBenchCommands(WatchCase):
                         await self.command(each)
 
                     await self.eventually(
-                        partial(self.says, f"systemctl failed: no {verb}"), "why not"
+                        lambda: self.message,
+                        lambda value, said=f"systemctl failed: no {verb}": said in value,
+                        "why not",
                     )
 
     async def test_enable_asks_and_y_enables(self):
@@ -917,11 +1038,15 @@ class TestBenchCommands(WatchCase):
             await self.command(":enable")
             asked, before = self.question, self.commands()
             await self.press("y", "enter")
-            await self.eventually(lambda: self.message == "timer started", "what came of it")
+            await self.eventually(
+                lambda: self.message, lambda value: value == "timer started", "what came of it"
+            )
 
-            assert QUESTION in asked, "it asks first"
-            assert before == [], "nothing changes before the answer"
-            assert self.commands() == [start_argv("bench-run")], "the timer is started"
+            assert QUESTION in asked, f"it asks first: {asked!r}"
+            assert before == [], f"nothing changes before the answer: {before!r}"
+            assert self.commands() == [start_argv("bench-run")], (
+                f"the timer is started: {self.commands()!r}"
+            )
 
     async def test_any_other_answer_changes_nothing(self):
         async with self.watch():
@@ -932,8 +1057,8 @@ class TestBenchCommands(WatchCase):
                     await self.press(*keys)
                     await self.pilot.pause(0.1)
 
-                    assert QUESTION in asked, "it asked"
-                    assert self.commands() == [], "the timer is left alone"
+                    assert QUESTION in asked, f"it asked: {asked!r}"
+                    assert self.commands() == [], f"the timer is left alone: {self.commands()!r}"
 
     async def test_a_command_line_opened_after_the_question_was_left_is_a_plain_one(self):
         async with self.watch():
@@ -941,10 +1066,14 @@ class TestBenchCommands(WatchCase):
             asked = self.question
             await self.press("tab")
             await self.command(":disable")
-            await self.eventually(partial(self.says, "timer stopped"), "the command runs")
+            await self.eventually(
+                lambda: self.message, lambda value: "timer stopped" in value, "the command runs"
+            )
 
-            assert QUESTION in asked, "it asked"
-            assert self.commands() == [stop_argv("bench-run")], "only what was typed"
+            assert QUESTION in asked, f"it asked: {asked!r}"
+            assert self.commands() == [stop_argv("bench-run")], (
+                f"only what was typed: {self.commands()!r}"
+            )
 
     async def test_without_a_run_unit_both_say_so_and_change_nothing(self):
         settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
@@ -953,11 +1082,11 @@ class TestBenchCommands(WatchCase):
                 with self.subTest(command):
                     await self.command(command)
 
-                    assert "no [run] unit" in self.message, "why not"
-                    assert self.question == "", "it asks nothing"
+                    assert "no [run] unit" in self.message, f"why not: {self.message!r}"
+                    assert self.question == "", f"it asks nothing: {self.question!r}"
             await self.pilot.pause(0.1)
 
-            assert self.systemctl.calls == [], "systemctl is not called"
+            assert self.systemctl.calls == [], f"systemctl is not called: {self.systemctl.calls!r}"
 
     async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
         io = self.stub_io()
@@ -965,21 +1094,28 @@ class TestBenchCommands(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(held.started.is_set, "a read began")
+            await self.eventually(held.started.is_set, bool, "a read began")
             await self.command(":enable")
             held.released.set()
-            await self.eventually(partial(self.says, "remote is down"), "the read failed")
+            await self.eventually(
+                lambda: self.message, lambda value: "remote is down" in value, "the read failed"
+            )
             asked, io.jobs.side_effect = self.question, None
             await self.command("y")
-            await self.eventually(partial(self.says, "timer started"), "the answer is taken")
+            await self.eventually(
+                lambda: self.message, lambda value: "timer started" in value, "the answer is taken"
+            )
 
-            assert QUESTION in asked, "the question stays"
-            assert self.commands() == [start_argv("bench-run")], "the timer is started"
+            assert QUESTION in asked, f"the question stays: {asked!r}"
+            assert self.commands() == [start_argv("bench-run")], (
+                f"the timer is started: {self.commands()!r}"
+            )
 
 
 class TestBoards(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: One board at a time: `b`
-    / `B` switch, and only boards whose env.yaml is in are shown.
+    """README "More than one board" and ADR 0006, `bench status --watch`: one board at a time.
+
+    One board at a time: `b` / `B` switch, and only boards whose env.yaml is in are shown.
     """
 
     def setUp(self):
@@ -1008,8 +1144,12 @@ class TestBoards(WatchCase):
             )
 
             assert box == ("alpha", True), f"the shown board's name, outlined: {box}"
-            assert state_after_box == 1, "the state badge follows the board's box"
-            assert "alpha-run" in self.shown("#title"), "alpha's run shows"
+            assert state_after_box == 1, (
+                f"the state badge follows the board's box: {state_after_box!r}"
+            )
+            assert "alpha-run" in self.shown("#title"), (
+                f"alpha's run shows: {self.shown('#title')!r}"
+            )
 
     async def test_b_shows_the_next_open_board_and_capital_b_the_previous(self):
         async with self.watch():
@@ -1026,7 +1166,9 @@ class TestBoards(WatchCase):
             await self.press("3")
             alpha = self.history_whats
             await self.press("b", "3")
-            await self.eventually(lambda: self.history_whats == ["PR #31"], "zero's records")
+            await self.eventually(
+                lambda: self.history_whats, lambda value: value == ["PR #31"], "zero's records"
+            )
 
             assert alpha == ["alpha-run"], f"alpha's records only: {alpha}"
 
@@ -1036,14 +1178,17 @@ class TestBoards(WatchCase):
         async with self.watch():
             await self.press("b")
             await self.command(":run HEAD")
-            await self.eventually(lambda: io.start.called, "a job is started")
+            await self.eventually(lambda: io.start.called, bool, "a job is started")
 
-            assert self.started(io.start) == [("zero", "HEAD", None)], "on zero, the board shown"
+            assert self.started(io.start) == [("zero", "HEAD", None)], (
+                f"on zero, the board shown: {self.started(io.start)!r}"
+            )
 
 
 class TestReads(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: reads never block the
-    keys, and looking around writes nothing.
+    """README "More than one board" and ADR 0006, `bench status --watch`: reads never block.
+
+    Reads never block the keys, and looking around writes nothing.
     """
 
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
@@ -1067,13 +1212,13 @@ class TestReads(WatchCase):
             else:
                 getattr(io, name).side_effect = held
             await self.press(*keys)
-            await self.eventually(held.started.is_set, "the call began")
+            await self.eventually(held.started.is_set, bool, "the call began")
             await self.press("3")
             tab, returned = self.tab, held.returned
             held.released.set()
 
-            assert tab == "history", "the key took effect"
-            assert not returned, "before the call returned"
+            assert tab == "history", f"the key took effect: {tab!r}"
+            assert not returned, f"before the call returned: {returned!r}"
 
     async def test_looking_around_and_cancelling_every_command_writes_nothing(self):
         io = self.stub_io([job()])
@@ -1083,13 +1228,15 @@ class TestReads(WatchCase):
         )
         self.record(run_log(), OLDER)
         processes = []
-        self.monkeypatch.setattr(subprocess, "Popen", lambda argv, **kw: processes.append(argv))
+        self.monkeypatch.setattr(subprocess, "Popen", lambda argv, **_: processes.append(argv))
         before = self.snapshot()
 
         async with self.watch():
             await self.press("[", "]", "enter", "space", "space", *"/boot", "enter", "n")
             await self.press("3", "j", "enter", "1", "?", "?", "2")
-            await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 1, "the queue")
+            await self.eventually(
+                lambda: len(self.keys_of("#queue-rows")), lambda value: value == 1, "the queue"
+            )
             typed = []
             for command in (":run main", ":remove", ":disable", ":enable"):
                 await self.press(*command)
@@ -1101,13 +1248,19 @@ class TestReads(WatchCase):
             await self.read()
             await self.pilot.pause(0.1)
 
-        assert typed == [":run main", ":remove", ":disable", ":enable"], "each was typed"
-        assert QUESTION in asked, "the question was asked"
-        assert self.snapshot() == before, "no byte and no mtime changes"
-        assert processes == [], "no process is started"
-        assert self.commands() == [], "systemctl is only asked whether the timer is active"
+        assert typed == [":run main", ":remove", ":disable", ":enable"], (
+            f"each was typed: {typed!r}"
+        )
+        assert QUESTION in asked, f"the question was asked: {asked!r}"
+        assert self.snapshot() == before, (
+            f"no byte and no mtime changes: {self.snapshot()!r}, expected {before!r}"
+        )
+        assert processes == [], f"no process is started: {processes!r}"
+        assert self.commands() == [], (
+            f"systemctl is only asked whether the timer is active: {self.commands()!r}"
+        )
         called = {name for name in ("jobs", "preview", "start") if getattr(io, name).called}
-        assert called == {"jobs", "preview"}, "the jobs are only read; none is started"
+        assert called == {"jobs", "preview"}, f"the jobs are only read; none is started: {called!r}"
 
     def snapshot(self):
         """Every entry of the clone and the records: kind, mtime and bytes."""
@@ -1120,8 +1273,9 @@ class TestReads(WatchCase):
 
 
 class TestKeys(LayerMockWatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: the key table, keys that
-    arrive together acting as if typed one by one.
+    """README "More than one board" and ADR 0006, `bench status --watch`: the key table.
+
+    The key table, keys that arrive together acting as if typed one by one.
     """
 
     async def test_vim_keys_move_a_list_as_the_named_keys_do(self):
@@ -1142,7 +1296,9 @@ class TestKeys(LayerMockWatchCase):
                     by_vim, by_key = await self.from_row_30(vim), await self.from_row_30(key)
 
                     assert by_vim == by_key != 30, f"{vim} moves as {key} does"
-                    assert end in (None, by_key), "to the first or last row"
+                    assert end in (None, by_key), (
+                        f"to the first or last row: {(None, by_key)!r}, expected {end!r}"
+                    )
 
     async def test_keys_that_arrive_together_act_in_the_order_typed(self):
         for name in (STAMP, OLDER, OLDEST):
@@ -1152,9 +1308,11 @@ class TestKeys(LayerMockWatchCase):
             await self.press("3")
             for key, character in (("j", "j"), ("enter", "\r")):
                 self.app.post_message(events.Key(key, character))
-            await self.eventually(lambda: self.tab == "run", "Enter opened a run")
+            await self.eventually(
+                lambda: self.tab, lambda value: value == "run", "Enter opened a run"
+            )
 
-            assert OLDER in self.shown("#title"), "the one j moved to"
+            assert OLDER in self.shown("#title"), f"the one j moved to: {self.shown('#title')!r}"
 
     async def test_keys_typed_after_a_colon_in_one_burst_are_text(self):
         async with self.watch():
@@ -1168,9 +1326,13 @@ class TestKeys(LayerMockWatchCase):
                 ("n", "n"),
             ):
                 self.app.post_message(events.Key(key, character))
-            await self.eventually(lambda: self.typed == ":run 1n", "the whole burst is text")
+            await self.eventually(
+                lambda: self.typed, lambda value: value == ":run 1n", "the whole burst is text"
+            )
 
-            assert self.tab == "queue", "`:run ` showed the Queue, and the `1` did not take it back"
+            assert self.tab == "queue", (
+                f"`:run ` showed the Queue, and the `1` did not take it back: {self.tab!r}"
+            )
 
     async def test_keys_that_arrive_in_one_burst_act_as_if_typed_one_by_one(self):
         for name in (STAMP, OLDER, OLDEST):
@@ -1180,48 +1342,59 @@ class TestKeys(LayerMockWatchCase):
         first, _, third = (self.wait_in_line(f"hand-zero-{n}{n}{n}{n}{n}{n}{n}") for n in (1, 2, 3))
         self.periods(queue=OFTEN)
         names = {":": "colon", "/": "slash", " ": "space", "\r": "enter", "\b": "backspace"}
-        for label, before, burst, outcome in (
+        for label, before, burst, read, holds in (
             (
                 "a key after a vim key",
                 "",
                 ["3", "down", "\r"],
-                lambda: OLDER in self.shown("#title"),
+                lambda: self.shown("#title"),
+                lambda value: OLDER in value,
             ),
             (
                 "an edit before Enter",
                 "",
                 [*":run ab", "\b", "c", "\r"],
-                lambda: self.says("ac does not resolve"),
+                lambda: self.message,
+                lambda value: "ac does not resolve" in value,
             ),
             (
                 "a search, then n",
                 "",
                 [*"/ab", "\r", "n"],
-                lambda: self.says("no match for ab") and self.typed is None,
+                lambda: (self.message, self.typed),
+                lambda value: "no match for ab" in value[0] and value[1] is None,
             ),
             (
                 "a vim key after Esc",
                 "2",
                 [*":x", "escape", "j"],
-                lambda: dict(self.table("#queue-rows"))[self.row_of("#queue-rows")][3] == "2222222",
+                lambda: dict(self.table("#queue-rows"))[self.row_of("#queue-rows")][3],
+                lambda value: value == "2222222",
             ),
             (
                 "a command after a vim key",
                 "2",
                 ["j", *":remove", "\r"],
-                lambda: self.waiting_tokens() == [first, third],
+                self.waiting_tokens,
+                lambda value: value == [first, third],
             ),
         ):
             with self.subTest(label):
                 async with self.watch():
                     if before:
                         await self.press(before)
-                        await self.eventually(lambda: self.tab == "queue", "the Queue shows")
-                        await self.eventually(lambda: len(self.keys_of("#queue-rows")) == 3, "rows")
+                        await self.eventually(
+                            lambda: self.tab, lambda value: value == "queue", "the Queue shows"
+                        )
+                        await self.eventually(
+                            lambda: len(self.keys_of("#queue-rows")),
+                            lambda value: value == 3,
+                            "rows",
+                        )
                     for key in burst:
                         character = key if len(key) == 1 else None
                         self.app.post_message(events.Key(names.get(key, key), character))
-                    await self.eventually(outcome, f"{label}: the keys acted in order")
+                    await self.eventually(read, holds, f"{label}: the keys acted in order")
 
     async def from_row_30(self, key):
         """The row a key moves History's cursor to from row 30."""
@@ -1236,14 +1409,14 @@ class TestKeys(LayerMockWatchCase):
                 with self.subTest(key):
                     await self.press(key)
 
-                    assert self.typed == ":", "the line is open on a colon"
+                    assert self.typed == ":", f"the line is open on a colon: {self.typed!r}"
                     await self.press("escape")
             await self.press("?")
             panels = [len(self.app.screen.query(HelpPanel))]
             await self.press("?")
             panels.append(len(self.app.screen.query(HelpPanel)))
 
-            assert panels == [1, 0], "the keys panel, shown then hidden"
+            assert panels == [1, 0], f"the keys panel, shown then hidden: {panels!r}"
 
     async def test_in_the_command_line_a_key_is_text_and_esc_gives_the_list_focus(self):
         async with self.watch():
@@ -1251,23 +1424,26 @@ class TestKeys(LayerMockWatchCase):
             typed, tab = self.typed, self.tab
             await self.press("escape")
 
-            assert (typed, tab) == (":q1j?", "run"), "no key acts"
-            assert self.typed is None, "Esc closes the line"
-            assert self.app.focused.id == "stages", "the view's list has focus"
+            assert (typed, tab) == (":q1j?", "run"), f"no key acts: {(typed, tab)!r}"
+            assert self.typed is None, f"Esc closes the line: {self.typed!r}"
+            assert self.app.focused.id == "stages", (
+                f"the view's list has focus: {self.app.focused.id!r}"
+            )
 
     async def test_colon_q_ends_the_view(self):
         async with self.watch():
             running = self.app.is_running
             await self.pilot.press(*":q", "enter")
-            await self.eventually(lambda: not self.app.is_running, "it ends")
+            await self.eventually(lambda: self.app.is_running, lambda value: not value, "it ends")
 
-            assert running, "it was running"
-            assert not self.app.return_code, "and that is no failure"
+            assert running, f"it was running: {running!r}"
+            assert not self.app.return_code, f"and that is no failure: {self.app.return_code!r}"
 
 
 class TestCost(WatchCase):
-    """README "More than one board", `bench status --watch`, and ADR 0006: a key's and a read's work
-    is bounded by what is drawn, not by the record's size.
+    """README "More than one board" and ADR 0006, `bench status --watch`: bounded work.
+
+    A key's and a read's work is bounded by what is drawn, not by the record's size.
     """
 
     BOUND = 0.5
@@ -1322,8 +1498,8 @@ class TestCost(WatchCase):
             opened = self.tests[0][1:]
             costs["unfold"] = await self.key("space", "space")
 
-            assert rows == 601, "every record is in History"
-            assert opened == (True, lines), "the first test opened"
+            assert rows == 601, f"every record is in History: {rows!r}"
+            assert opened == (True, lines), f"the first test opened: {opened!r}"
             self.assert_within(costs)
 
     async def test_a_live_reads_work_is_not_that_of_every_record_and_line(self):
@@ -1342,9 +1518,13 @@ class TestCost(WatchCase):
             ):
                 await self.read()
 
-            assert (before, self.log.line_count) == (12_000, 12_001), "the new line shows"
-            assert shown.call_count == 1, "only the new line is handled"
-            assert 0 < cells.call_count < 500, "not a cell per record, with History hidden"
+            assert (before, self.log.line_count) == (12_000, 12_001), (
+                f"the new line shows: {(before, self.log.line_count)!r}"
+            )
+            assert shown.call_count == 1, f"only the new line is handled: {shown.call_count!r}"
+            assert 0 < cells.call_count < 500, (
+                f"not a cell per record, with History hidden: {cells.call_count!r}"
+            )
 
     async def test_a_long_tests_work_is_the_rows_drawn_and_the_lines_added(self):
         lines = [f"line {i}" for i in range(12_000)]
@@ -1365,75 +1545,100 @@ class TestCost(WatchCase):
             await self.read()
             after = [leaf.id for leaf in tree.root.children[0].children]
 
-            assert (folded, cursor, opened) == (False, "a", True), "the test was opened"
-            assert len(rows) == 12_000, "with all of its lines"
-            assert 0 < drawn.call_count <= 3 * tree.size.height, "only rows drawn are styled"
-            assert len(after) == 12_001, "a new line is one row"
-            assert after[:-1] == rows, "the rows before it are the same rows"
+            assert (folded, cursor, opened) == (False, "a", True), (
+                f"the test was opened: {(folded, cursor, opened)!r}"
+            )
+            assert len(rows) == 12_000, f"with all of its lines: {len(rows)!r}"
+            assert 0 < drawn.call_count <= 3 * tree.size.height, (
+                f"only drawn rows are styled: {drawn.call_count}, at most {3 * tree.size.height}"
+            )
+            assert len(after) == 12_001, f"a new line is one row: {len(after)!r}"
+            assert after[:-1] == rows, (
+                f"the rows before it are the same rows: {after[:-1]!r}, expected {rows!r}"
+            )
 
 
-@pytest.mark.parametrize(
-    ("stdin", "stdout", "driver", "started"),
-    [
-        (False, True, LinuxDriver, 0),
-        (True, False, LinuxDriver, 0),
-        (True, True, LinuxDriver, 1),
-        (False, False, WebDriver, 1),
-    ],
-)
-def test_without_a_terminal_or_textuals_web_driver_it_says_so_returns_2_and_does_not_start(
-    monkeypatch, capsys, bench_clone, stdin, stdout, driver, started
-):
-    board = bench_clone.root / "boards" / BOARD
-    board.mkdir(parents=True)
-    (board / "env.yaml").write_text("targets: {}\n")
-    app = mock.create_autospec(status.Watch)
-    app.return_value.return_code = None
-    app.return_value.driver_class = driver
-    monkeypatch.setattr(status, "Watch", app)
-    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: stdin))
-    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: stdout))
+class TestStarting:
+    """README "More than one board" and ADR 0006, `bench status --watch`: where the view starts.
 
-    code = status.watch(bench_clone.root)
+    It needs a terminal, or Textual's web driver, and a board whose env.yaml is in; otherwise it
+    says why and returns 2.
+    """
 
-    said = "" if started else "BENCH ERROR: bench status --watch needs a terminal\n"
-    assert code == (0 if started else 2), "the exit code"
-    assert capsys.readouterr().err == said, "the error line"
-    assert app.return_value.run.call_count == started, "it starts on a terminal or served"
+    @pytest.fixture(autouse=True)
+    def _setup(self, monkeypatch, capsys, bench_clone):
+        self.monkeypatch, self.capsys, self.root = monkeypatch, capsys, bench_clone.root
+        self.board = bench_clone.root / "boards" / BOARD
+        self.board.mkdir(parents=True)
 
+    def open_board(self):
+        """Put the board's env.yaml in."""
+        (self.board / "env.yaml").write_text("targets: {}\n")
 
-def test_where_textual_selects_its_web_driver_the_watch_starts_without_a_terminal(
-    monkeypatch, capsys, bench_clone
-):
-    board = bench_clone.root / "boards" / BOARD
-    board.mkdir(parents=True)
-    (board / "env.yaml").write_text("targets: {}\n")
-    monkeypatch.setattr(constants, "DRIVER", "textual.drivers.web_driver:WebDriver")
-    run = mock.Mock()
-    monkeypatch.setattr(status.Watch, "run", run)
-    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: False))
-    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: False))
+    def on_a_terminal(self, stdin, stdout):
+        """Make stdin and stdout answer `isatty` with these."""
+        self.monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: stdin))
+        self.monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: stdout))
 
-    code = status.watch(bench_clone.root)
+    def app(self, driver=LinuxDriver):
+        """Replace `status.Watch` by an autospec whose app selects `driver`; the autospec."""
+        app = mock.create_autospec(status.Watch)
+        app.return_value.return_code = None
+        app.return_value.driver_class = driver
+        self.monkeypatch.setattr(status, "Watch", app)
+        return app
 
-    assert code == 0, "the exit code"
-    assert capsys.readouterr().err == "", "no error line"
-    assert run.call_count == 1, "it starts served"
+    @pytest.mark.parametrize(
+        ("stdin", "stdout", "driver", "started"),
+        [
+            (False, True, LinuxDriver, 0),
+            (True, False, LinuxDriver, 0),
+            (True, True, LinuxDriver, 1),
+            (False, False, WebDriver, 1),
+        ],
+    )
+    def test_without_a_terminal_or_textuals_web_driver_it_says_so_returns_2_and_does_not_start(
+        self, stdin, stdout, driver, started
+    ):
+        self.open_board()
+        app = self.app(driver)
+        self.on_a_terminal(stdin, stdout)
 
+        code = status.watch(self.root)
 
-@pytest.mark.parametrize("tty", [True, False], ids=["on a terminal", "without a terminal"])
-def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(
-    monkeypatch, capsys, bench_clone, tty
-):
-    (bench_clone.root / "boards" / BOARD).mkdir(parents=True)
-    app = mock.create_autospec(status.Watch)
-    monkeypatch.setattr(status, "Watch", app)
-    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: tty))
-    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: tty))
+        said = self.capsys.readouterr().err
+        expected = "" if started else "BENCH ERROR: bench status --watch needs a terminal\n"
+        runs = app.return_value.run.call_count
+        assert code == (0 if started else 2), f"the exit code: {code}"
+        assert said == expected, f"the error line is {expected!r}, not {said!r}"
+        assert runs == started, f"it starts on a terminal or served: {runs} runs, not {started}"
 
-    code = status.watch(bench_clone.root)
+    def test_where_textual_selects_its_web_driver_the_watch_starts_without_a_terminal(self):
+        self.open_board()
+        self.monkeypatch.setattr(constants, "DRIVER", "textual.drivers.web_driver:WebDriver")
+        run = mock.Mock()
+        self.monkeypatch.setattr(status.Watch, "run", run)
+        self.on_a_terminal(False, False)
 
-    assert code == 2, "the exit code"
-    assert capsys.readouterr().err == "BENCH ERROR: no board has an env.yaml\n", "the error line"
-    assert app.call_count == 0, "the app is not built"
-    assert app.return_value.run.call_count == 0, "the app does not start"
+        code = status.watch(self.root)
+
+        said = self.capsys.readouterr().err
+        assert code == 0, f"the exit code: {code}"
+        assert said == "", f"no error line: {said!r}"
+        assert run.call_count == 1, f"it starts served: {run.call_count} runs"
+
+    @pytest.mark.parametrize("tty", [True, False], ids=["on a terminal", "without a terminal"])
+    def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(self, tty):
+        app = self.app()
+        self.on_a_terminal(tty, tty)
+
+        code = status.watch(self.root)
+
+        said = self.capsys.readouterr().err
+        expected = "BENCH ERROR: no board has an env.yaml\n"
+        assert code == 2, f"the exit code: {code}"
+        assert said == expected, f"the error line is {expected!r}, not {said!r}"
+        assert app.call_count == 0, f"the app is not built: {app.call_count} builds"
+        assert app.return_value.run.call_count == 0, (
+            f"the app does not start: {app.return_value.run.call_count} runs"
+        )

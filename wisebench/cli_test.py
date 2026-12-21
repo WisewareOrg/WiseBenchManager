@@ -1,6 +1,4 @@
-"""`main`: `bench test`'s options, the exit-code mapping of the CI tick and of `bench status`, and
-the state folder every subcommand needs.
-"""
+"""`main`: each subcommand's arguments and exit code, and the state folder every one needs."""
 
 import argparse
 import inspect
@@ -8,32 +6,57 @@ import subprocess
 from unittest import mock
 
 import pytest
-from helpers import settings_file
+from helpers import A_SHA, settings_file
 
 from wisebench import cli
 from wisebench.lab import bench_run, candidate
+from wisebench.tui import status
+
+ARGV_BY_SUBCOMMAND = {
+    "test": ["test", "HEAD", "--board", "bench"],
+    "run": ["run"],
+    "status": ["status", "--watch"],
+    "exec": ["exec", "build", "--", "true"],
+}
+SUBCOMMANDS = next(
+    action
+    for action in cli.build_parser()._actions
+    if isinstance(action, argparse._SubParsersAction)
+).choices
+ARGV = {name: ARGV_BY_SUBCOMMAND[name] for name in SUBCOMMANDS}
+BAD_STATE_SETTINGS = {
+    "no key": "",
+    "relative path": '[state]\nfolder = "relative/state"\n',
+}
 
 
-class TestTheTick:
+class CliCase:
+    """The test's own state folder, `LG_ENV` unset, and `status.watch` recorded, returning 7."""
+
+    @pytest.fixture(autouse=True)
+    def _cli(self, bench_clone, monkeypatch, capsys):
+        self.root, self.monkeypatch, self.capsys = bench_clone.root, monkeypatch, capsys
+        monkeypatch.delenv("LG_ENV", raising=False)
+        self.watch = mock.create_autospec(status.watch, return_value=7)
+        monkeypatch.setattr(status, "watch", self.watch)
+
+
+class TestTheTick(CliCase):
     """README "Commands", `bench run`: the tick's exit code; the tick itself is a recorder."""
 
     @pytest.fixture(autouse=True)
-    def _tick(self, bench_clone, monkeypatch, capsys):
-        self.root, self.capsys = bench_clone.root, capsys
+    def _tick(self, _cli):
         self.tick = mock.create_autospec(bench_run.tick, return_value=None)
-        monkeypatch.setattr(bench_run, "tick", self.tick)
+        self.monkeypatch.setattr(bench_run, "tick", self.tick)
 
-    def test_main_run_returns_0_on_a_clean_cycle(self):
-        """Main returns 0 on a clean bench run cycle."""
+    def test_a_clean_cycle_exits_0(self):
         ticked = cli.main(["run"])
 
         assert ticked == 0, f"a clean tick exits 0, not {ticked}"
-        assert self.tick.call_args_list == [mock.call(self.root)], (
-            f"one tick of the state folder: {self.tick.call_args_list}"
-        )
+        calls = self.tick.call_args_list
+        assert calls == [mock.call(self.root)], f"one tick of the state folder: {calls}"
 
-    def test_main_run_returns_2_on_any_exception(self):
-        """Main returns 2 when a bench run cycle raises, naming why."""
+    def test_a_cycle_that_raises_exits_2_saying_why(self):
         self.tick.side_effect = candidate.BenchFailure("precondition exited 9")
 
         ticked = cli.main(["run"])
@@ -43,21 +66,18 @@ class TestTheTick:
         assert err.startswith("BENCH ERROR: precondition exited 9"), f"it says why: {err!r}"
 
 
-class TestTheTestCommand:
-    """README "Commands", `bench test`: each option reaches the start of the job; a ref that does
-    not resolve is refused.
+class TestTheTestCommand(CliCase):
+    """README "Commands", `bench test`: each option reaches the start of the job.
+
+    A ref that does not resolve is refused.
     """
 
-    SHA = "5585caf" + "0" * 33
-
     @pytest.fixture(autouse=True)
-    def _start(self, bench_clone, monkeypatch, capsys):
-        """`start_by_hand` recorded, starting `hand-b-5585caf` at `SHA`."""
-        self.root, self.capsys = bench_clone.root, capsys
+    def _start(self, _cli):
         self.start = mock.create_autospec(
-            bench_run.start_by_hand, return_value=("hand-b-5585caf", self.SHA)
+            bench_run.start_by_hand, return_value=("hand-b-5585caf", A_SHA)
         )
-        monkeypatch.setattr(bench_run, "start_by_hand", self.start)
+        self.monkeypatch.setattr(bench_run, "start_by_hand", self.start)
 
     def test_each_option_reaches_the_start_and_the_started_line_is_printed(self):
         argv = ["test", "--board", "b", "-C", "d", "--set", "s", "--skip-build", "ref", "--", "a"]
@@ -77,7 +97,7 @@ class TestTheTestCommand:
             "pytest_args": ["a"],
         }, f"each option reaches the start of the job: {given}"
         out = self.capsys.readouterr().out
-        assert out == f"started hand-b-5585caf {self.SHA}\n", f"the started line: {out!r}"
+        assert out == f"started hand-b-5585caf {A_SHA}\n", f"the started line: {out!r}"
 
     def test_a_ref_that_does_not_resolve_exits_2_saying_so(self):
         self.start.side_effect = subprocess.CalledProcessError(128, ["git", "rev-parse"])
@@ -92,79 +112,41 @@ class TestTheTestCommand:
         assert captured.out == "", f"nothing is said started: {captured.out!r}"
 
 
-@pytest.fixture
-def watched(monkeypatch):
-    """Record `status.watch`'s calls, return 7 from it, and unset `LG_ENV`."""
-    from wisebench.tui import status
+class TestTheStatusCommand(CliCase):
+    """README "Commands", `bench status --watch`: the watch of the state folder, and only it."""
 
-    calls = []
+    def test_watch_watches_the_state_folder_without_lg_env_and_exits_with_its_code(self):
+        exited = cli.main(["status", "--watch"])
 
-    def fake(*args, **kwargs):
-        calls.append((args, kwargs))
-        return 7
+        assert exited == 7, f"bench status --watch exits with the watch's 7, not {exited}"
+        calls = self.watch.call_args_list
+        assert calls == [mock.call(self.root)], f"one watch of the state folder: {calls}"
 
-    monkeypatch.delenv("LG_ENV", raising=False)
-    monkeypatch.setattr(status, "watch", fake)
-    return calls
+    def test_status_without_watch_is_an_argument_error_naming_watch(self):
+        with pytest.raises(SystemExit) as raised:
+            cli.main(["status"])
 
-
-def test_main_status_watch_reaches_the_watch_loop_without_lg_env(watched, bench_clone):
-    """`bench status --watch` skips `LG_ENV`, watches the state folder and returns its code."""
-    assert cli.main(["status", "--watch"]) == 7
-    assert watched == [((bench_clone.root,), {})]
-
-
-def test_main_status_without_watch_exits_2_asking_for_it(watched, capsys):
-    """`bench status` alone is an argument error that names `--watch`."""
-    with pytest.raises(SystemExit) as raised:
-        cli.main(["status"])
-    assert raised.value.code == 2
-    err = capsys.readouterr().err
-    assert "--watch" in err
-    assert "invalid choice" not in err
-    assert watched == []
+        assert raised.value.code == 2, f"an argument error exits 2, not {raised.value.code}"
+        err = self.capsys.readouterr().err
+        assert "--watch" in err, f"it names --watch: {err!r}"
+        assert "invalid choice" not in err, f"it is not an unknown subcommand: {err!r}"
+        assert self.watch.call_args_list == [], (
+            f"the watch loop never started: {self.watch.call_args_list}"
+        )
 
 
-ARGV_BY_SUBCOMMAND = {
-    "test": ["test", "HEAD", "--board", "bench"],
-    "run": ["run"],
-    "status": ["status", "--watch"],
-    "exec": ["exec", "build", "--", "true"],
-}
+class TestTheStateFolderKey(CliCase):
+    """README "What a layer provides", `[state] folder`: read after argparse, before any start.
 
-BAD_STATE_SETTINGS = {
-    "no key": "",
-    "relative path": '[state]\nfolder = "relative/state"\n',
-}
-
-
-def test_the_argv_table_covers_every_subcommand_of_the_parser():
-    """A new subcommand fails here until the table below it covers it."""
-    parser = cli.build_parser()
-    subcommands = next(
-        action for action in parser._actions if isinstance(action, argparse._SubParsersAction)
-    ).choices
-
-    assert set(subcommands) == set(ARGV_BY_SUBCOMMAND), (
-        f"parser subcommands {sorted(subcommands)}, argv table {sorted(ARGV_BY_SUBCOMMAND)}"
-    )
-
-
-class TestTheStateFolderKey:
-    """README "What a layer provides", `[state] folder`: `main` reads the `[state] folder` key after
-    argparse and before any subcommand starts.
+    Every subcommand of the parser is in `ARGV`; one missing from `ARGV_BY_SUBCOMMAND` stops
+    collection with a `KeyError`.
     """
 
-    @pytest.fixture(autouse=True)
-    def _cli(self, watched, capsys):
-        self.watched, self.capsys = watched, capsys
-
     @pytest.mark.parametrize("settings", BAD_STATE_SETTINGS.values(), ids=BAD_STATE_SETTINGS.keys())
-    @pytest.mark.parametrize("argv", ARGV_BY_SUBCOMMAND.values(), ids=ARGV_BY_SUBCOMMAND.keys())
+    @pytest.mark.parametrize("argv", ARGV.values(), ids=ARGV.keys())
     def test_every_subcommand_exits_2_naming_the_key_and_file_when_the_folder_is_unusable(
         self, argv, settings
     ):
-        """The state folder key is absent or relative: exit 2, nothing started."""
         settings_file().write_text(settings)
 
         exited = cli.main(argv)
@@ -174,11 +156,12 @@ class TestTheStateFolderKey:
         assert err.startswith("BENCH ERROR:"), f"stderr starts with BENCH ERROR: {err!r}"
         assert "[state] folder" in err, f"it names the key: {err!r}"
         assert str(settings_file()) in err, f"it names the settings file: {err!r}"
-        assert self.watched == [], "the watch loop never started"
+        assert self.watch.call_args_list == [], (
+            f"the watch loop never started: {self.watch.call_args_list}"
+        )
 
-    @pytest.mark.parametrize("argv", ARGV_BY_SUBCOMMAND.values(), ids=ARGV_BY_SUBCOMMAND.keys())
+    @pytest.mark.parametrize("argv", ARGV.values(), ids=ARGV.keys())
     def test_every_subcommand_exits_2_when_there_is_no_settings_file(self, argv):
-        """No settings file at all is the same refusal."""
         settings_file().unlink()
 
         exited = cli.main(argv)
@@ -189,20 +172,19 @@ class TestTheStateFolderKey:
         assert str(settings_file()) in err, f"it names the settings file: {err!r}"
 
     def test_help_exits_0_without_the_key(self):
-        """Argparse runs before the key is read, so `--help` needs no settings."""
         settings_file().write_text("")
 
         with pytest.raises(SystemExit) as raised:
             cli.main(["--help"])
 
-        assert raised.value.code == 0
+        assert raised.value.code == 0, f"--help exits 0, not {raised.value.code}"
 
     def test_an_argument_error_exits_2_through_argparse_without_the_key(self):
-        """A usage error is argparse's, not a `BENCH ERROR`, whether or not the key is set."""
         settings_file().write_text("")
 
         with pytest.raises(SystemExit) as raised:
             cli.main(["status"])
 
-        assert raised.value.code == 2
-        assert "BENCH ERROR" not in self.capsys.readouterr().err
+        assert raised.value.code == 2, f"argparse exits 2, not {raised.value.code}"
+        err = self.capsys.readouterr().err
+        assert "BENCH ERROR" not in err, f"the usage error is argparse's: {err!r}"

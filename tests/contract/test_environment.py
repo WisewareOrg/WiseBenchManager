@@ -1,5 +1,6 @@
-"""The candidate's environment against uv and mise: `Candidate.run` makes each tree's own locked
-environment, and runs the suites from it.
+"""The candidate's environment against uv and mise.
+
+`Candidate.run` makes each tree's own locked environment, and runs the suites from it.
 """
 
 import os
@@ -14,8 +15,9 @@ from wisebench.lab import candidate
 
 
 class TestTheTreesOwnEnvironment:
-    """README "What a layer provides" and "The job" and ADR 0007: each tree's environment is made by
-    real `uv sync --locked` under `mise exec`, offline.
+    """README "What a layer provides" and "The job" and ADR 0007: the tree's own environment.
+
+    Each tree's environment is made by real `uv sync --locked` under `mise exec`, offline.
     """
 
     @pytest.fixture(autouse=True)
@@ -26,13 +28,12 @@ class TestTheTreesOwnEnvironment:
         monkeypatch.chdir(tmp_path)
         self.project, self.tmp_path = layer_project, tmp_path
 
-    def log_lines(self):
-        """The lines of the run's `bench.log`."""
-        return next((self.tmp_path / "records").rglob("bench.log")).read_text().splitlines()
+    def log_text(self):
+        """The text of the run's `bench.log`."""
+        return next((self.tmp_path / "records").rglob("bench.log")).read_text()
 
     def test_each_suite_imports_wisebench_from_the_trees_own_venv_with_its_mise_toml_applied(self):
-        """The suites run with the interpreter of the tree's own `.venv` under `mise exec`, which
-        applies the tree's `mise.toml`.
+        """The suites run on the tree's own `.venv` under `mise exec`, with its `mise.toml`.
 
         The tree is a layer mock whose lock pins this checkout's `wisebench`. Each suite logs where
         it imported the plugin from and what it saw of the `mise.toml`.
@@ -67,18 +68,12 @@ class TestTheTreesOwnEnvironment:
                 post=lambda failure, run_dir: posted.append(failure),
             )
 
-        lines = self.log_lines()
+        log = self.log_text()
         assert posted == [raised.value], f"the failure was not posted exactly once: {posted}"
         assert "sync" in str(raised.value), f"the failure does not name the sync: {raised.value}"
-        assert any(" stage checkout failed" in line for line in lines), (
-            "checkout was not logged failed"
-        )
-        assert not any("stage precondition started" in line for line in lines), (
-            "the precondition started after a failed checkout"
-        )
-        assert any("needs to be updated" in line for line in lines), (
-            "the sync's own output is not in bench.log"
-        )
+        assert " stage checkout failed" in log, f"checkout is logged failed: {log}"
+        assert "stage precondition started" not in log, f"no precondition after it: {log}"
+        assert "needs to be updated" in log, f"the sync's own output is in bench.log: {log}"
 
     def locked_project(self, version):
         """Commit a dependency-free project in `tmp_path`, locked, then `version` edited.

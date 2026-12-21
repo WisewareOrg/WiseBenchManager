@@ -16,7 +16,7 @@ import subprocess
 
 import pytest
 from bench_host import BIN, MACHINE, HostCase, eventually, serve_as_github
-from helpers import add_settings, git, head_sha, run_unit_settings, touching
+from helpers import add_settings, commit_work, git, run_unit_settings, touching
 
 BOARD = "zero"
 SIGPIPE_BIT = 1 << (signal.SIGPIPE - 1)
@@ -115,19 +115,10 @@ class TestBenchExec(HostCase):
         serve_as_github(self.layer.origin)
         self.caller = self.tmp / "work"
         self.layer.clone_to(self.caller)
-        self.unpushed = self.commit_in_the_callers_copy("work in progress")
+        self.unpushed = commit_work(self.caller)
         self.trees = {"build": self.root / "builder", BOARD: self.bench.board(BOARD) / "checkout"}
         self.ran = self.tmp / "ran"
         self.numbers = itertools.count(1)
-
-    def commit_in_the_callers_copy(self, subject):
-        """Commit a change in the caller's working copy only, never pushed; its sha."""
-        git(self.caller, "config", "user.email", "bench@example.invalid")
-        git(self.caller, "config", "user.name", "bench")
-        (self.caller / "work.txt").write_text(f"{subject}\n")
-        git(self.caller, "add", "work.txt")
-        git(self.caller, "commit", "-q", "-m", subject)
-        return head_sha(self.caller)
 
     def start(self, *argv, cwd=None, stdin=None, env=None):
         """Start `bench <argv>` from the caller's working copy, or `cwd`; it keeps running."""
@@ -150,18 +141,11 @@ class TestBenchExec(HostCase):
         )
         return next((each for each in found if each.filters.get("name") == place), None)
 
-    def assert_nothing_left(self):
-        """Assert no place is held, no reservation waits and no hold record is left."""
-        assert self.coordinator.reservations() == [], "no reservation is left"
-        assert self.coordinator.holder("build") is None, "the builder is released"
-        assert self.coordinator.holder(BOARD) is None, f"{BOARD} is released"
-        assert self.bench.hold_records() == [], (
-            f"no hold record is left: {self.bench.hold_records()}"
-        )
-
     def term_as_forked(self, command):
-        """An environment in which exec sends itself SIGTERM as `command` is forked, before its
-        `Popen` returns (tests/job_process/sitecustomize.py); and the file the seam touches.
+        """An environment in which exec sends itself SIGTERM as `command` is forked.
+
+        The signal comes before `Popen` returns (tests/job_process/sitecustomize.py). Returns the
+        environment and the file the seam touches.
         """
         fired = self.tmp / "term-as-forked"
         seam = json.dumps({"argv": command, "fired": str(fired)})
@@ -173,7 +157,7 @@ class TestBenchExec(HostCase):
 
         assert refused.returncode == 2, f"exec refuses with exit 2: {refused.stderr()!r}"
         assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)
 
     # Waiting in the place's line.
 
@@ -185,7 +169,7 @@ class TestBenchExec(HostCase):
         reservation = self.reservation_for(BOARD)
         for attempt in eventually():
             with attempt:
-                assert waiting.stderr(), "exec says it is waiting"
+                assert waiting.stderr(), f"exec says it is waiting: {waiting.stderr()!r}"
         notice = waiting.stderr()
         ran_while_held = self.ran.exists()
 
@@ -197,10 +181,10 @@ class TestBenchExec(HostCase):
             f"exec ignores the inherited BENCH_PRIORITY, reserving at 0: {reservation.prio}"
         )
         assert BOARD in notice, f"the notice names the place: {notice!r}"
-        assert not ran_while_held, "the command waits for the place"
+        assert not ran_while_held, f"the command waits for the place: ran={ran_while_held}"
         assert returncode == 0, f"exec ends with the command's status: {waiting.stderr()!r}"
-        assert self.ran.exists(), "the command runs once the place is free"
-        self.assert_nothing_left()
+        assert self.ran.exists(), f"the command runs once the place is free: no {self.ran}"
+        self.assert_nothing_left(BOARD)
 
     # The place's tree, at the caller's commit.
 
@@ -219,7 +203,7 @@ class TestBenchExec(HostCase):
         assert tree.resolve() in self.bench.worktrees(), (
             f"{tree} is made as a worktree of the clone"
         )
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)
 
     # The command's input, output and status.
 
@@ -232,7 +216,7 @@ class TestBenchExec(HostCase):
 
         assert ran.returncode == 0, f"exec ends with the command's status: {ran.stderr()!r}"
         assert ran.stdout() == "fed on stdin\n", f"stdout is the command's only: {ran.stdout()!r}"
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)
 
     # Signals.
 
@@ -248,8 +232,8 @@ class TestBenchExec(HostCase):
 
         assert returncode == 2, f"exec sent SIGTERM while waiting exits 2: {returncode}"
         assert len(waiting.bench_errors()) == 1, f"one BENCH ERROR line: {waiting.stderr()!r}"
-        assert not self.ran.exists(), "the command never ran"
-        self.assert_nothing_left()
+        assert not self.ran.exists(), f"the command never ran: {self.ran} exists"
+        self.assert_nothing_left(BOARD)
 
     def test_sigterm_while_the_command_runs_reaches_it_and_the_place_is_held_until_it_ends(self):
         """(ii) a signal to exec while its command runs."""
@@ -263,19 +247,22 @@ class TestBenchExec(HostCase):
         running = self.start("exec", "build", "--", *command)
         for attempt in eventually():
             with attempt:
-                assert go.with_name("go.started").exists(), "the command runs"
+                started = go.with_name("go.started")
+                assert started.exists(), f"the command runs: no {started}"
 
         os.kill(running.pid, signal.SIGTERM)
         for attempt in eventually():
             with attempt:
-                assert got.exists(), "the command receives the SIGTERM sent to exec"
+                assert got.exists(), f"the command receives the SIGTERM sent to exec: no {got}"
         held_while_it_ran = self.coordinator.holder("build")
         go.touch()
         returncode = running.returncode_within()
 
-        assert held_while_it_ran is not None, "the place stays held while the command runs on"
+        assert held_while_it_ran is not None, (
+            f"the place stays held while the command runs on, not held by {held_while_it_ran}"
+        )
         assert returncode == 9, f"exec exits with the command's own status: {returncode}"
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)
 
     def test_a_sigterm_as_the_command_starts_reaches_it_and_exec_takes_its_status(self):
         """(ii) a signal to exec as its command is forked."""
@@ -284,12 +271,13 @@ class TestBenchExec(HostCase):
 
         ran = self.run("exec", "build", "--", *command, env=env)
 
-        assert fired.exists(), "the SIGTERM reached exec as the command was forked"
+        assert fired.exists(), f"the SIGTERM reached exec as the command was forked: no {fired}"
         assert ran.returncode == 128 + signal.SIGTERM, (
             f"exec exits with the command's status, dead of the TERM: {ran.returncode}"
         )
-        assert not ran.session_left_running(), "the command is not left running after exec ends"
-        self.assert_nothing_left()
+        left_running = ran.session_left_running()
+        assert not left_running, f"the command is not left running after exec ends: {left_running}"
+        self.assert_nothing_left(BOARD)
 
     def test_a_sigterm_as_a_command_that_cannot_start_is_forked_leaves_the_refusal(self):
         """(ii) a signal to exec as a command that cannot start is forked."""
@@ -298,10 +286,10 @@ class TestBenchExec(HostCase):
 
         refused = self.run("exec", "build", "--", *command, env=env)
 
-        assert fired.exists(), "the SIGTERM reached exec as the command was forked"
+        assert fired.exists(), f"the SIGTERM reached exec as the command was forked: no {fired}"
         assert refused.returncode == 2, f"the refusal stands, exit 2: {refused.returncode}"
         assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)
 
     def test_sigint_to_the_foreground_group_ends_the_command_and_exec_exits_130(self):
         """(ii) a terminal's Ctrl-C to exec's process group."""
@@ -310,7 +298,7 @@ class TestBenchExec(HostCase):
         running = self.start("exec", "build", "--", *command)
         for attempt in eventually():
             with attempt:
-                assert started.exists(), "the command runs"
+                assert started.exists(), f"the command runs: no {started}"
 
         os.killpg(running.pid, signal.SIGINT)
         returncode = running.returncode_within(30)
@@ -318,7 +306,7 @@ class TestBenchExec(HostCase):
         assert returncode == 128 + signal.SIGINT, (
             f"exec exits 128+2 as the command died: {returncode}"
         )
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)
 
     # The command's environment.
 
@@ -332,8 +320,8 @@ class TestBenchExec(HostCase):
         assert ran.returncode == 0, (
             f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
         )
-        assert self.ran.exists(), "the command ran"
-        self.assert_nothing_left()
+        assert self.ran.exists(), f"the command ran: no {self.ran}"
+        self.assert_nothing_left(BOARD)
 
     @pytest.mark.parametrize("place", ["build", BOARD])
     def test_the_command_gets_the_callers_environment_and_build_also_gets_bench_env(self, place):
@@ -359,7 +347,7 @@ class TestBenchExec(HostCase):
         assert added == {}, f"exec adds no variable for {place}: {added}"
         assert removed == [], f"exec removes no variable for {place}: {removed}"
         assert changed == {}, f"(seen, expected) of each variable changed for {place}: {changed}"
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)
 
     # Passing straight through.
 
@@ -383,11 +371,12 @@ class TestBenchExec(HostCase):
             f"the nested command runs in the builder at the job's commit: {out.read_text()!r}"
         )
         assert err.read_text() == "", f"a pass-through prints nothing: {err.read_text()!r}"
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)
 
     def test_exec_inside_exec_of_the_same_place_runs_at_once_with_default_pipe_signals(self):
-        """(ii) a pass-through: the process replaced, its signal dispositions reset, and no labgrid
-        session opened, as the inner exec has no coordinator it could reach.
+        """(ii) a pass-through: the process replaced, its signal dispositions reset.
+
+        No labgrid session is opened: the inner exec has no coordinator it could reach.
         """
         command = ["sh", "-c", f"{WHERE_AND_WHAT}; cat /proc/self/status"]
         inner = ["env", "LG_COORDINATOR=127.0.0.1:1", str(BIN / "bench"), "exec", "build", "--"]
@@ -399,7 +388,9 @@ class TestBenchExec(HostCase):
         lines = ran.stdout().splitlines()
         expected = [str(self.trees["build"].resolve()), self.unpushed]
         assert lines[:2] == expected, f"it runs in the held tree at its commit: {lines[:2]}"
-        (ignored,) = [line.split()[1] for line in lines if line.startswith("SigIgn:")]
+        ignores = [line.split()[1] for line in lines if line.startswith("SigIgn:")]
+        assert len(ignores) == 1, f"the status has one SigIgn line: {ignores}"
+        (ignored,) = ignores
         assert not int(ignored, 16) & SIGPIPE_BIT, f"SIGPIPE is not ignored: SigIgn {ignored}"
         assert not int(ignored, 16) & SIGXFSZ_BIT, f"SIGXFSZ is not ignored: SigIgn {ignored}"
-        self.assert_nothing_left()
+        self.assert_nothing_left(BOARD)

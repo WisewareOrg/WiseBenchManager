@@ -122,126 +122,152 @@ GRAMMAR = {
 }
 
 
-@pytest.mark.parametrize(("text", "read", "expected"), GRAMMAR.values(), ids=GRAMMAR)
-def test_the_marker_grammar_is_read_into_the_run(text, read, expected):
-    assert read(parse(text)) == expected
+class TestTheMarkerGrammar:
+    """README "The record": `bench.log`'s marker lines and the suites' reports, read into a run."""
 
+    @pytest.mark.parametrize(("text", "read", "expected"), GRAMMAR.values(), ids=GRAMMAR)
+    def test_the_marker_grammar_is_read_into_the_run(self, text, read, expected):
+        found = read(parse(text))
 
-def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse():
-    """A section runs to the next marker; lines before the first marker belong to the stage; the
-    last section keeps the summary; the id is (stage, kind, name, occurrence) and survives.
-    """
-    body = [
-        "collecting ...\n",
-        queued("t.py::a", "t.py::b", minute=1, second=1),
-        "stage preamble\n",
-        mark("setup fx started", 1, 2),
-        "fixture output\n",
-        mark("test started t.py::a", 1, 3),
-        "a output\n",
-        mark("test started t.py::a", 1, 4),
-        mark("test started t.py::b", 1, 5),
-        "=== 2 passed in 1.0s ===\n",
-    ]
-    stage = target(*body)
+        assert found == expected, f"read {found}, not {expected}"
 
-    assert stage.lines == ("collecting ...", "stage preamble")
-    assert [(s.id[1:], s.lines) for s in stage.sections] == [
-        (("setup", "fx", 0), ("fixture output",)),
-        (("test", "t.py::a", 0), ("a output",)),
-        (("test", "t.py::a", 1), ()),
-        (("test", "t.py::b", 0), ("=== 2 passed in 1.0s ===",)),
-    ]
-    assert [s.id for s in target(*body, "more\n").sections] == [s.id for s in stage.sections]
+    def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse(self):
+        """A section runs to the next marker; lines before the first marker belong to the stage.
 
+        The last section keeps the summary; the id is (stage, kind, name, occurrence) and survives
+        a re-parse of the grown log.
+        """
+        body = [
+            "collecting ...\n",
+            queued("t.py::a", "t.py::b", minute=1, second=1),
+            "stage preamble\n",
+            mark("setup fx started", 1, 2),
+            "fixture output\n",
+            mark("test started t.py::a", 1, 3),
+            "a output\n",
+            mark("test started t.py::a", 1, 4),
+            mark("test started t.py::b", 1, 5),
+            "=== 2 passed in 1.0s ===\n",
+        ]
 
-def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place():
-    """Queued tests that never started are body-less rows: before the next started test, or
-    after the last row at stage end; a setup section sits at its marker.
-    """
-    stage = target(
-        queued(*(f"t.py::{n}" for n in "abcde"), minute=1, second=1),
-        mark("test started t.py::a", 1, 2),
-        mark("setup fx started", 1, 3),
-        mark("test started t.py::c", 1, 4),
-        reports=[
-            rep("t.py::a", "call", "passed"),
-            rep("t.py::a", "teardown", "passed"),
-            rep("t.py::b", "setup", "skipped"),
-            rep("t.py::b", "teardown", "passed"),
-            rep("t.py::c", "call", "failed"),
-            rep("t.py::c", "teardown", "passed"),
-            rep("t.py::d", "setup", "failed"),
-            rep("t.py::d", "teardown", "passed"),
+        stage = target(*body)
+        grown = target(*body, "more\n")
+
+        sections = [(s.id[1:], s.lines) for s in stage.sections]
+        ids, grown_ids = [s.id for s in stage.sections], [s.id for s in grown.sections]
+        assert stage.lines == ("collecting ...", "stage preamble"), (
+            f"the lines before the first marker are the stage's: {stage.lines}"
+        )
+        assert sections == [
+            (("setup", "fx", 0), ("fixture output",)),
+            (("test", "t.py::a", 0), ("a output",)),
+            (("test", "t.py::a", 1), ()),
+            (("test", "t.py::b", 0), ("=== 2 passed in 1.0s ===",)),
+        ], f"a section per marker, holding the lines to the next: {sections}"
+        assert grown_ids == ids, f"the ids survive a re-parse: {grown_ids}, not {ids}"
+
+    def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place(self):
+        """Queued tests that never started are body-less rows.
+
+        Each sits before the next started test, or after the last row at stage end; a setup
+        section sits at its marker.
+        """
+        stage = target(
+            queued(*(f"t.py::{n}" for n in "abcde"), minute=1, second=1),
+            mark("test started t.py::a", 1, 2),
+            mark("setup fx started", 1, 3),
+            mark("test started t.py::c", 1, 4),
+            reports=[
+                rep("t.py::a", "call", "passed"),
+                rep("t.py::a", "teardown", "passed"),
+                rep("t.py::b", "setup", "skipped"),
+                rep("t.py::b", "teardown", "passed"),
+                rep("t.py::c", "call", "failed"),
+                rep("t.py::c", "teardown", "passed"),
+                rep("t.py::d", "setup", "failed"),
+                rep("t.py::d", "teardown", "passed"),
+            ],
+        )
+
+        names = [s.name for s in stage.sections]
+        outcomes = [(s.name, s.outcome) for s in stage.sections if s.kind == "test"]
+        last = stage.sections[-1]
+        assert names == ["t.py::a", "fx", *(f"t.py::{n}" for n in "bcde")], (
+            f"rows in queue order, the setup at its marker: {names}"
+        )
+        assert outcomes == [
+            ("t.py::a", "passed"),
+            ("t.py::b", "skipped"),
+            ("t.py::c", "failed"),
+            ("t.py::d", "failed"),
+            ("t.py::e", "not-started"),
+        ], f"each test's outcome from its reports: {outcomes}"
+        assert last.started is None, f"a test that never started has no start: {last.started}"
+
+    @pytest.mark.parametrize(
+        ("phases", "outcome"),
+        [
+            ((("setup", "passed"), ("call", "passed")), "open"),
+            ((("setup", "passed"), ("call", "passed"), ("teardown", "failed")), "failed"),
+            ((("setup", "skipped"), ("call", "failed"), ("teardown", "passed")), "failed"),
         ],
+        ids=["open until teardown", "teardown failure", "failed beats skipped"],
     )
+    def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(
+        self, phases, outcome
+    ):
+        stage = target(
+            queued("t.py::a", minute=1, second=1),
+            mark("test started t.py::a", 1, 2),
+            reports=[rep("t.py::a", when, result) for when, result in phases],
+        )
 
-    assert [s.name for s in stage.sections] == ["t.py::a", "fx", *(f"t.py::{n}" for n in "bcde")]
-    assert [(s.name, s.outcome) for s in stage.sections if s.kind == "test"] == [
-        ("t.py::a", "passed"),
-        ("t.py::b", "skipped"),
-        ("t.py::c", "failed"),
-        ("t.py::d", "failed"),
-        ("t.py::e", "not-started"),
-    ]
-    assert stage.sections[-1].started is None
+        found = stage.sections[0].outcome
+        assert found == outcome, f"phases {phases} make the test {outcome}, not {found}"
 
+    @pytest.mark.parametrize("setup_outcome", ["passed", "failed"])
+    def test_a_setup_sections_outcome_is_the_following_tests_setup_report(self, setup_outcome):
+        stage = target(
+            queued("t.py::a", minute=1, second=1),
+            mark("setup fx started", 1, 2),
+            mark("test started t.py::a", 1, 3),
+            reports=[rep("t.py::a", "setup", setup_outcome)],
+        )
 
-@pytest.mark.parametrize(
-    ("phases", "outcome"),
-    [
-        ((("setup", "passed"), ("call", "passed")), "open"),
-        ((("setup", "passed"), ("call", "passed"), ("teardown", "failed")), "failed"),
-        ((("setup", "skipped"), ("call", "failed"), ("teardown", "passed")), "failed"),
-    ],
-    ids=["open until teardown", "teardown failure", "failed beats skipped"],
-)
-def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(phases, outcome):
-    stage = target(
-        queued("t.py::a", minute=1, second=1),
-        mark("test started t.py::a", 1, 2),
-        reports=[rep("t.py::a", when, result) for when, result in phases],
-    )
-    assert stage.sections[0].outcome == outcome
+        found = stage.sections[0].outcome
+        assert found == setup_outcome, f"the setup is {setup_outcome}, as reported, not {found}"
 
+    def test_a_failed_test_carries_its_crash_line_and_the_last_traceback_entrys_lines(self):
+        longrepr = {
+            "reprcrash": {"path": "/w/t.py", "lineno": 12, "message": "assert 1 == 2"},
+            "reprtraceback": {
+                "reprentries": [
+                    {"type": "ReprEntry", "data": {"lines": ["first entry"]}},
+                    {
+                        "type": "ReprEntry",
+                        "data": {"lines": ["    def f():", ">   assert 1 == 2"]},
+                    },
+                ]
+            },
+            "sections": [],
+        }
 
-@pytest.mark.parametrize("setup_outcome", ["passed", "failed"])
-def test_a_setup_sections_outcome_is_the_following_tests_setup_report(setup_outcome):
-    stage = target(
-        queued("t.py::a", minute=1, second=1),
-        mark("setup fx started", 1, 2),
-        mark("test started t.py::a", 1, 3),
-        reports=[rep("t.py::a", "setup", setup_outcome)],
-    )
-    assert stage.sections[0].outcome == setup_outcome
+        stage = target(
+            queued("t.py::bad", "t.py::good", minute=1, second=1),
+            mark("test started t.py::bad", 1, 2),
+            mark("test started t.py::good", 1, 3),
+            reports=[
+                rep("t.py::bad", "call", "failed", longrepr),
+                rep("t.py::bad", "teardown", "passed"),
+                rep("t.py::good", "call", "passed"),
+                rep("t.py::good", "teardown", "passed"),
+            ],
+        )
 
-
-def test_a_failed_test_carries_its_crash_line_and_the_last_traceback_entrys_lines():
-    longrepr = {
-        "reprcrash": {"path": "/w/t.py", "lineno": 12, "message": "assert 1 == 2"},
-        "reprtraceback": {
-            "reprentries": [
-                {"type": "ReprEntry", "data": {"lines": ["first entry"]}},
-                {"type": "ReprEntry", "data": {"lines": ["    def f():", ">   assert 1 == 2"]}},
-            ]
-        },
-        "sections": [],
-    }
-    stage = target(
-        queued("t.py::bad", "t.py::good", minute=1, second=1),
-        mark("test started t.py::bad", 1, 2),
-        mark("test started t.py::good", 1, 3),
-        reports=[
-            rep("t.py::bad", "call", "failed", longrepr),
-            rep("t.py::bad", "teardown", "passed"),
-            rep("t.py::good", "call", "passed"),
-            rep("t.py::good", "teardown", "passed"),
-        ],
-    )
-
-    bad, good = stage.sections
-    assert bad.failure == ("/w/t.py:12: assert 1 == 2", "    def f():", ">   assert 1 == 2")
-    assert good.failure == ()
+        bad, good = stage.sections
+        expected = ("/w/t.py:12: assert 1 == 2", "    def f():", ">   assert 1 == 2")
+        assert bad.failure == expected, f"the crash line, then the last entry: {bad.failure}"
+        assert good.failure == (), f"a passed test carries no failure: {good.failure}"
 
 
 KAS = "2026-11-10 03:10:00 - INFO     - NOTE: "
@@ -253,90 +279,122 @@ def build(*lines, stage="build"):
     return stage_of(run, stage).progress
 
 
-def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running():
-    """Last `Running task N of M` anywhere on a line; tasks Started with no later
-    Succeeded/Failed; kas-prefixed starts are host-local times, bare ones None; a recipe of
-    three or more dash fields loses the last two.
-    """
-    progress = build(
-        KAS + "Running task 5 of 10 (/layers/a.bb:do_fetch)",
-        KAS + "recipe linux-yocto-6.6.1-r0: task do_compile: Started",
-        KAS + "recipe zlib-1.3-r0: task do_compile: Started",
-        "NOTE: recipe base-files: task do_install: Started",
-        "NOTE: recipe zlib-1.3-r0: task do_compile: Succeeded",
-        "NOTE: recipe gcc-13-r0: task do_compile: Started",
-        "NOTE: recipe gcc-13-r0: task do_compile: Failed",
-        "prefix NOTE: Running task 7 of 10 (/layers/b.bb:do_compile)",
+class TestBuildProgress:
+    """README "Running it", the watch view: a build is headed by bitbake's task progress."""
+
+    def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running(self):
+        """The last `Running task N of M` anywhere on a line, and the tasks still running.
+
+        A task runs once Started until a later Succeeded or Failed. Kas-prefixed starts are
+        host-local times, bare ones None; a recipe of three or more dash fields loses the last two.
+        """
+        progress = build(
+            KAS + "Running task 5 of 10 (/layers/a.bb:do_fetch)",
+            KAS + "recipe linux-yocto-6.6.1-r0: task do_compile: Started",
+            KAS + "recipe zlib-1.3-r0: task do_compile: Started",
+            "NOTE: recipe base-files: task do_install: Started",
+            "NOTE: recipe zlib-1.3-r0: task do_compile: Succeeded",
+            "NOTE: recipe gcc-13-r0: task do_compile: Started",
+            "NOTE: recipe gcc-13-r0: task do_compile: Failed",
+            "prefix NOTE: Running task 7 of 10 (/layers/b.bb:do_compile)",
+        )
+
+        counted = (progress.done, progress.total)
+        running = {(t.recipe, t.task, t.started) for t in progress.tasks}
+        assert counted == (7, 10), f"the last count line's: {counted}"
+        assert running == {
+            ("linux-yocto", "do_compile", datetime(2026, 11, 10, 3, 10, 0).astimezone()),
+            ("base-files", "do_install", None),
+        }, f"the tasks started and not ended: {running}"
+
+    def test_real_bitbake_excerpts_parse_into_build_progress(self):
+        """A kas-prefixed excerpt of a real build and a bare excerpt of a real `kas shell` bundle.
+
+        The count of the last `Running task`, the tasks still open, the recipe without -PV-PR, a
+        host-local start for the prefixed lines and None for the bare ones.
+        """
+        kas = stage_of(parse((FIXTURES / "bitbake_build.log").read_text()), "build").progress
+        bare = build(*(FIXTURES / "bitbake_bare.log").read_text().splitlines())
+
+        kas_count = (kas.done, kas.total)
+        kas_tasks = {(t.recipe, t.task) for t in kas.tasks}
+        glibc = {t.recipe: t.started for t in kas.tasks}["glibc"]
+        bare_count = (bare.done, bare.total)
+        bare_tasks = [(t.recipe, t.task, t.started) for t in bare.tasks]
+        assert kas_count == (1740, 7291), f"the kas excerpt's last count: {kas_count}"
+        assert kas_tasks == {
+            ("glibc", "do_create_spdx"),
+            ("python3", "do_compile"),
+            ("shadow", "do_compile"),
+            ("gcc-runtime", "do_package"),
+            ("libice", "do_compile"),
+        }, f"the kas excerpt's open tasks: {kas_tasks}"
+        assert glibc == datetime(2026, 11, 4, 18, 34, 18).astimezone(), (
+            f"a kas start is host-local: {glibc}"
+        )
+        assert bare_count == (7307, 7308), f"the bare excerpt's last count: {bare_count}"
+        assert bare_tasks == [("update-bundle", "do_deploy", None)], (
+            f"the bare excerpt's open task, with no start: {bare_tasks}"
+        )
+
+    def test_a_started_build_has_progress_with_zero_counts_before_any_count_line(self):
+        progress = build("NOTE: recipe x-1-r0: task do_x: Started")
+
+        counted = (progress.done, progress.total)
+        running = [(t.recipe, t.task) for t in progress.tasks]
+        assert counted == (0, 0), f"nothing counted yet: {counted}"
+        assert running == [("x", "do_x")], f"its started task: {running}"
+
+    @pytest.mark.parametrize(
+        ("lines", "expected"),
+        [
+            (
+                ["NOTE: Running setscene task 3600 of 3615 (/l/a.bb:do_fetch_setscene)"],
+                (3600, 3615),
+            ),
+            (
+                [
+                    "NOTE: Running setscene task 3600 of 3615 (/l/a.bb:do_fetch_setscene)",
+                    "NOTE: Running task 7 of 10 (/l/b.bb:do_compile)",
+                ],
+                (7, 10),
+            ),
+            (
+                [
+                    "NOTE: Running task 7 of 10 (/l/b.bb:do_compile)",
+                    "NOTE: Running setscene task 3600 of 3615 (/l/a.bb:do_fetch_setscene)",
+                ],
+                (3600, 3615),
+            ),
+        ],
+        ids=["setscene", "task after setscene", "the last count line of either kind wins"],
     )
+    def test_the_counts_are_those_of_the_last_count_line_of_either_kind(self, lines, expected):
+        progress = build(*lines)
 
-    assert (progress.done, progress.total) == (7, 10)
-    assert {(t.recipe, t.task, t.started) for t in progress.tasks} == {
-        ("linux-yocto", "do_compile", datetime(2026, 11, 10, 3, 10, 0).astimezone()),
-        ("base-files", "do_install", None),
-    }
+        counted = (progress.done, progress.total)
+        assert counted == expected, f"the last count line's {expected}, not {counted}"
 
+    @pytest.mark.parametrize(
+        ("text", "stage"),
+        [
+            (TEST_STARTED, "build"),
+            (TEST_STARTED + mark("stage build skipped", 0, 5), "build"),
+            (
+                TEST_STARTED
+                + mark("stage precondition started", 1)
+                + "NOTE: Running task 1 of 2 (/l/a.bb:do_x)\n",
+                "precondition",
+            ),
+        ],
+        ids=["not started", "skipped", "a count outside the build stage"],
+    )
+    def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progress(
+        self, text, stage
+    ):
+        progress = stage_of(parse(text), stage).progress
 
-def test_real_bitbake_excerpts_parse_into_build_progress():
-    """A kas-prefixed excerpt of a real build and a bare excerpt of a real `kas shell` bundle:
-    the count of the last `Running task`, the tasks still open, the recipe without -PV-PR, a
-    host-local start for the prefixed lines and None for the bare ones.
-    """
-    kas = stage_of(parse((FIXTURES / "bitbake_build.log").read_text()), "build").progress
-    assert (kas.done, kas.total) == (1740, 7291)
-    started = datetime(2026, 11, 4, 18, 34, 18).astimezone()
-    assert {(t.recipe, t.task) for t in kas.tasks} == {
-        ("glibc", "do_create_spdx"),
-        ("python3", "do_compile"),
-        ("shadow", "do_compile"),
-        ("gcc-runtime", "do_package"),
-        ("libice", "do_compile"),
-    }
-    assert {t.recipe: t.started for t in kas.tasks}["glibc"] == started
-
-    bare = build(*(FIXTURES / "bitbake_bare.log").read_text().splitlines())
-    assert (bare.done, bare.total) == (7307, 7308)
-    assert [(t.recipe, t.task, t.started) for t in bare.tasks] == [
-        ("update-bundle", "do_deploy", None)
-    ]
-
-
-def test_a_started_build_has_progress_with_zero_counts_before_any_count_line():
-    progress = build("NOTE: recipe x-1-r0: task do_x: Started")
-    assert (progress.done, progress.total) == (0, 0)
-    assert [(t.recipe, t.task) for t in progress.tasks] == [("x", "do_x")]
-
-
-@pytest.mark.parametrize(
-    ("lines", "expected"),
-    [
-        (["NOTE: Running setscene task 3600 of 3615 (/l/a.bb:do_fetch_setscene)"], (3600, 3615)),
-        (
-            [
-                "NOTE: Running setscene task 3600 of 3615 (/l/a.bb:do_fetch_setscene)",
-                "NOTE: Running task 7 of 10 (/l/b.bb:do_compile)",
-            ],
-            (7, 10),
-        ),
-        (
-            [
-                "NOTE: Running task 7 of 10 (/l/b.bb:do_compile)",
-                "NOTE: Running setscene task 3600 of 3615 (/l/a.bb:do_fetch_setscene)",
-            ],
-            (3600, 3615),
-        ),
-    ],
-    ids=["setscene", "task after setscene", "the last count line of either kind wins"],
-)
-def test_the_counts_are_those_of_the_last_count_line_of_either_kind(lines, expected):
-    progress = build(*lines)
-    assert (progress.done, progress.total) == expected
-
-
-def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progress():
-    assert stage_of(parse(log(TEST_STARTED)), "build").progress is None
-    skipped = parse(log(TEST_STARTED, mark("stage build skipped", 0, 5)))
-    assert stage_of(skipped, "build").progress is None
-    assert build("NOTE: Running task 1 of 2 (/l/a.bb:do_x)", stage="precondition") is None
+        assert progress is None, f"{stage} has no progress: {progress}"
 
 
 CANDIDATE_SUITE = (
@@ -421,64 +479,90 @@ REAL_RUNS = {
 }
 
 
-@pytest.mark.parametrize(
-    ("setup", "options", "expected", "sections", "result", "raises"),
-    REAL_RUNS.values(),
-    ids=REAL_RUNS,
-)
-def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
-    monkeypatch, tmp_path, setup, options, expected, sections, result, raises
-):
-    """The parser reads what `Candidate.run` wrote: stage states, result, sha, pr, sections and
-    the real report.jsonl outcome and failure lines, for each way a run can end.
-    """
-    monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60))
-    monkeypatch.chdir(tmp_path)
-    repo_with_one_commit(tmp_path)
-    write_bench_toml(tmp_path, precondition=options.get("precondition", "true"))
-    setup(tmp_path)
-    runner = a_job(tmp_path, skip_build=options.get("skip_build", False), kind="run", pr=7)
-    post = None if options.get("post") is False else (lambda failure, run_dir: None)
-    try:
-        runner.run(write_lg_env(tmp_path), [], holding=hold, post=post)
-        raised = None
-    except Exception as exc:
-        raised = exc
+class TestWhatARealRunWrote:
+    """README "The record": the parser reads what `Candidate.run` writes, and a real record."""
 
-    assert type(raised) is (raises or type(None))
-    (run,) = Records(tmp_path / "records").runs()
-    assert (run.kind, run.ref, run.pr, run.result) == ("run", "HEAD", 7, result)
-    assert run.name == f"hand-zero-{head_sha(tmp_path)[:7]}", f"the job's name, not {run.name!r}"
-    assert {s.name: s.state for s in run.stages} == expected
-    assert len(stage_of(run, "checkout").sha) == 40
-    for name in ("host_suite", "target_suite"):
-        found = stage_of(run, name).sections
-        assert [(s.kind, s.name, s.outcome) for s in found] == sections.get(name, [])
-        assert all(bool(s.failure) == (s.outcome == "failed") for s in found)
+    @pytest.fixture(autouse=True)
+    def _setup(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(
+            candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60)
+        )
+        monkeypatch.chdir(tmp_path)
+        repo_with_one_commit(tmp_path)
+        self.tree = tmp_path
 
+    def run_a_job(self, setup, options):
+        """Run a CI job of PR 7 in the tree, `setup` writing its suites; what it raised, or None."""
+        write_bench_toml(self.tree, precondition=options.get("precondition", "true"))
+        setup(self.tree)
+        job = a_job(self.tree, skip_build=options.get("skip_build", False), kind="run", pr=7)
+        post = None if options.get("post") is False else (lambda failure, run_dir: None)
+        try:
+            job.run(write_lg_env(self.tree), [], holding=hold, post=post)
+        except Exception as raised:
+            return raised
+        return None
 
-def test_a_committed_real_host_record_parses_into_the_model():
-    """A scrubbed record of a real `bench test`: stage states, sha, build output left on the
-    stage, the setup row and the bracketed absolute nodeid of the real target suite.
-    """
-    run = real_run()
-
-    assert (run.kind, run.ref[:7], run.pr, run.result) == ("test", "39e00d7", None, "passed")
-    assert run.ended - run.started == timedelta(minutes=10, seconds=13)
-    assert [(s.name, s.state) for s in run.stages] == [
-        (name, "passed")
-        for name in ("checkout", "precondition", "build", "bundle", "host_suite", "target_suite")
-    ]
-    assert len(stage_of(run, "checkout").sha) == 40
-    build = stage_of(run, "build")
-    assert build.sections == ()
-    assert any("Tasks Summary" in line for line in build.lines)
-    assert [(s.kind, s.outcome) for s in stage_of(run, "host_suite").sections] == [
-        ("test", "passed")
-    ] * 2
-    target = stage_of(run, "target_suite").sections
-    assert [(s.kind, s.outcome) for s in target] == [("setup", "passed")] + [("test", "passed")] * 4
-    assert target[0].name == "install_candidate"
-    assert target[-1].name.endswith(
-        "test_instance_reaches_out[/srv/bench/tests/replay/sets/cards4-live/flows.har]"
+    @pytest.mark.parametrize(
+        ("setup", "options", "expected", "sections", "result", "raises"),
+        REAL_RUNS.values(),
+        ids=REAL_RUNS,
     )
+    def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
+        self, setup, options, expected, sections, result, raises
+    ):
+        """Each way a run can end reads back as the run model.
+
+        Stage states, result, sha, pr, sections and the real report.jsonl outcomes and failures.
+        """
+        raised = self.run_a_job(setup, options)
+
+        (run,) = Records(self.tree / "records").runs()
+        started = (run.kind, run.ref, run.pr)
+        states = {s.name: s.state for s in run.stages}
+        sha = stage_of(run, "checkout").sha
+        assert type(raised) is (raises or type(None)), f"the run raised {raised!r}"
+        assert started == ("run", "HEAD", 7), f"the started line's kind, ref and pr: {started}"
+        assert run.result == result, f"the run's result is {result}, not {run.result}"
+        assert run.name == f"hand-zero-{head_sha(self.tree)[:7]}", f"the job's name: {run.name!r}"
+        assert states == expected, f"each stage's state: {states}"
+        assert len(sha or "") == 40, f"checkout's line carries the commit: {sha!r}"
+        for name in ("host_suite", "target_suite"):
+            found = stage_of(run, name).sections
+            rows = [(s.kind, s.name, s.outcome) for s in found]
+            failures = [(s.name, s.outcome, bool(s.failure)) for s in found]
+            assert rows == sections.get(name, []), f"{name}'s rows: {rows}"
+            assert all(failed == (outcome == "failed") for _, outcome, failed in failures), (
+                f"{name}: only a failed test carries a failure: {failures}"
+            )
+
+    def test_a_committed_real_host_record_parses_into_the_model(self):
+        """A scrubbed record of a real `bench test` reads back as the run model.
+
+        Stage states, sha, build output left on the stage, the setup row and the bracketed
+        absolute nodeid of the real target suite.
+        """
+        run = real_run()
+
+        started = (run.kind, run.ref[:7], run.pr)
+        took = run.ended - run.started
+        states = [(s.name, s.state) for s in run.stages]
+        build = stage_of(run, "build")
+        host = [(s.kind, s.outcome) for s in stage_of(run, "host_suite").sections]
+        target_rows = stage_of(run, "target_suite").sections
+        target_ = [(s.kind, s.outcome) for s in target_rows]
+        assert started == ("test", "39e00d7", None), f"kind, ref and pr: {started}"
+        assert run.result == "passed", f"the result: {run.result}"
+        assert took == timedelta(minutes=10, seconds=13), f"it took {took}"
+        assert states == [(name, "passed") for name in NAMES[:-1]], f"every stage passed: {states}"
+        assert len(stage_of(run, "checkout").sha) == 40, "checkout's line carries the commit"
+        assert build.sections == (), f"a build has no sections: {build.sections}"
+        assert any("Tasks Summary" in line for line in build.lines), "the build's output is kept"
+        assert host == [("test", "passed")] * 2, f"the host suite's rows: {host}"
+        assert target_ == [("setup", "passed")] + [("test", "passed")] * 4, (
+            f"the target suite's rows: {target_}"
+        )
+        assert target_rows[0].name == "install_candidate", f"the setup: {target_rows[0].name}"
+        assert target_rows[-1].name.endswith(
+            "test_instance_reaches_out[/srv/bench/tests/replay/sets/cards4-live/flows.har]"
+        ), f"the bracketed absolute nodeid is kept whole: {target_rows[-1].name}"

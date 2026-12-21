@@ -61,11 +61,6 @@ def started_log(nodeid, minute, *lines):
     return mark(f"test started {nodeid}", minute) + output(*lines)
 
 
-def setup_log(name, minute, *lines):
-    """A setup's marker and its output."""
-    return mark(f"setup {name} started", minute) + output(*lines)
-
-
 def run_log(until=None, state="open", kind="run", ref="main", pr=31, name=None, **bodies):
     """A run's log: every stage passed up to `until`, which is left in `state`.
 
@@ -139,8 +134,9 @@ REAL_RUN = FIXTURES / "real_run"
 
 
 def real_run():
-    """The committed, scrubbed record of a host `bench test` (kind=test, every stage passed)
-    parsed with `runlog.parse_run`.
+    """The committed, scrubbed record of a host `bench test`, parsed with `runlog.parse_run`.
+
+    It is of kind=test, and every stage passed.
     """
     suite_reports = {
         suite_name: [

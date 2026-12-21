@@ -18,9 +18,9 @@ POLLED_EVERY = 0.05
 
 
 class TestTheWaitingNotice:
-    """ADR 0005, labgrid is the only queue: `line(place, prio, on_wait)` calls `on_wait` once, on
-    the first poll that comes back waiting.
+    """ADR 0005, labgrid is the only queue: `line` notices a wait once.
 
+    `line(place, prio, on_wait)` calls `on_wait` once, on the first poll that comes back waiting.
     The poll interval is shortened, so a place held for `HELD_FOR` seconds is polled about
     `HELD_FOR / POLLED_EVERY` times before it is free.
     """
@@ -65,8 +65,9 @@ class TestTheWaitingNotice:
 
 
 class TestClose:
-    """ADR 0005, labgrid is the only queue: `close()` ends the process's session; the next call
-    opens another.
+    """ADR 0005, labgrid is the only queue: `close()` ends the process's session.
+
+    The next call opens another.
     """
 
     @pytest.fixture(autouse=True)
@@ -84,9 +85,10 @@ class TestClose:
         assert took < grace, f"the coordinator stops inside its {grace} s grace, not {took:.1f} s"
 
     def test_a_coordinator_waits_its_grace_for_a_session_still_open(self):
-        """`Coordinator.GRACE` is labgrid's own: a coordinator asked to stop waits that long for an
-        open session and then stops by itself, so `Coordinator.started` fails a test that leaves
-        one open.
+        """`Coordinator.GRACE` is labgrid's own wait for an open session.
+
+        A coordinator asked to stop waits that long for an open session and then stops by itself,
+        so `Coordinator.started` fails a test that leaves one open.
         """
         took = self.coordinator.terminate()
 
@@ -105,8 +107,10 @@ class TestClose:
 
 
 class TestHolder:
-    """ADR 0005, labgrid is the only queue: `holder(place)` is the user part of the holder's
-    `<host>/<user>`, None for a free place, and `KeyError` for a place labgrid does not have.
+    """ADR 0005, labgrid is the only queue: `holder(place)` is the user holding a place.
+
+    The user part of the holder's `<host>/<user>`, None for a free place, and `KeyError` for a
+    place labgrid does not have.
     """
 
     @pytest.fixture(autouse=True)
@@ -133,8 +137,9 @@ class TestHolder:
 
 
 class TestTags:
-    """ADR 0005, labgrid is the only queue: `tags()` is every place's tags by its name; an untagged
-    place's are empty.
+    """ADR 0005, labgrid is the only queue: `tags()` is every place's tags by its name.
+
+    An untagged place's are empty.
     """
 
     @pytest.fixture(autouse=True)
@@ -172,12 +177,15 @@ class ReservingCase:
 
 
 class TestWaiting(ReservingCase):
-    """ADR 0005, labgrid is the only queue: `waiting(place)` lists that place's waiting and
-    allocated reservations in serving order.
+    """ADR 0005, labgrid is the only queue: `waiting(place)` is that place's line.
+
+    Its waiting and allocated reservations, in serving order.
     """
 
     def test_a_place_with_no_reservation_has_an_empty_line(self):
-        assert labgrid_adapter.waiting(PLACE) == [], "nothing waits for the place"
+        line = labgrid_adapter.waiting(PLACE)
+
+        assert line == [], f"nothing waits for the place: {line}"
 
     def test_it_lists_only_that_places_reservations_highest_priority_first_then_oldest(self):
         older = self.reserve(PLACE, "older", prio=0)
@@ -192,7 +200,8 @@ class TestWaiting(ReservingCase):
             (older, "older"),
             (newer, "newer"),
         ], f"this place's line only, by priority and then age: {line}"
-        assert line[1].created < line[2].created, "each carries when it was made, Unix time"
+        made = [each.created for each in line]
+        assert made[1] < made[2], f"each carries when it was made, Unix time: {made}"
 
     def test_an_allocated_reservation_is_still_in_the_line(self):
         self.coordinator.release(PLACE)
@@ -220,8 +229,8 @@ class TestCancel(ReservingCase):
 
         cancelled = labgrid_adapter.cancel(token)
 
-        assert cancelled is True, "a reservation that was there answers True"
         left = [each.token for each in self.coordinator.reservations()]
+        assert cancelled is True, f"a reservation that was there answers True, not {cancelled}"
         assert left == [], f"and it is gone: {left}"
 
     def test_a_reservation_already_gone_answers_false(self):
@@ -230,13 +239,14 @@ class TestCancel(ReservingCase):
 
         cancelled = labgrid_adapter.cancel(token)
 
-        assert cancelled is False, "a reservation already gone answers False"
+        assert cancelled is False, f"a reservation already gone answers False, not {cancelled}"
 
 
 class TestWhileTheCoordinatorIsDown(ReservingCase):
-    """ADR 0005, labgrid is the only queue: a call made once the coordinator has stopped raises
-    `LabgridError`, not a labgrid error, entering a line included; a wait it stops raises
-    `Cancelled`.
+    """ADR 0005, labgrid is the only queue: a stopped coordinator is `LabgridError`.
+
+    A call made once the coordinator has stopped raises `LabgridError`, not a labgrid error,
+    entering a line included; a wait it stops raises `Cancelled`.
     """
 
     @pytest.mark.parametrize(

@@ -6,10 +6,10 @@ import json
 import os
 import sys
 import time
-from pathlib import Path
 
 import pexpect
 import pytest
+from bench_host import until
 from status_helpers import (
     STAMP,
     job,
@@ -19,7 +19,6 @@ from status_helpers import (
     run_log,
     started_log,
 )
-from tenacity import retry, stop_after_delay, wait_fixed
 
 ENTERED = b"\x1b[?1049h"
 
@@ -30,8 +29,9 @@ def hostile(label):
 
 
 class TestTerminal:
-    """README "More than one board", `bench status --watch`, and ADR 0006: the view as a child
-    process on a real terminal, through its exit.
+    """README "More than one board", `bench status --watch`, and ADR 0006: the view's process.
+
+    The view runs as a child process on a real terminal, through its exit.
     """
 
     @pytest.fixture(autouse=True)
@@ -88,17 +88,19 @@ class TestTerminal:
         status = self.exit_status(child)
 
         written = self.output.getvalue()
-        assert status == 0, "quitting is not a failure"
-        assert ENTERED in written, "the view took the terminal"
-        assert not [m for m in (1000, 1002, 1003, 1006) if b"?%dh" % m in written], "no mouse mode"
+        assert status == 0, f"quitting is not a failure: exit status {status}"
+        assert ENTERED in written, f"the view took the terminal: {written!r}"
+        modes = [mode for mode in (1000, 1002, 1003, 1006) if b"?%dh" % mode in written]
+        assert modes == [], f"no mouse mode is turned on: {modes}"
 
     def test_a_crash_exits_1_with_its_traceback(self):
         """(ii) the exit status and traceback of the view's process when it crashes."""
         child = self.start("bench_io.Records.runs = lambda self: 1 / 0")
         status = self.exit_status(child)
 
-        assert status == 1, "a crash is a failure"
-        assert b"ZeroDivisionError" in self.output.getvalue(), "what went wrong"
+        written = self.output.getvalue()
+        assert status == 1, f"a crash exits 1, not {status}"
+        assert b"ZeroDivisionError" in written, f"the traceback says what went wrong: {written!r}"
 
     def test_text_from_outside_never_drives_the_terminal(self):
         """(ii) the bytes a real terminal receives when records hold control sequences."""
@@ -118,6 +120,8 @@ class TestTerminal:
         jobs = [job(sha=hostile("title"))]
 
         child = self.watch(f"bench_io.BenchIO.jobs = lambda self: {jobs!r}")
+        child.expect_exact(STAMP.encode())
+
         for keys, labels in (
             ("\x1b[B\x1b[B\r", ("log",)),
             ("2", ("title",)),
@@ -132,8 +136,8 @@ class TestTerminal:
 
         written = self.output.getvalue()
         for label in ("log", "title", "ref", "record", "test"):
-            assert f"\x1b]0;{label}".encode() not in written, f"the {label} is shown as text"
-        assert "\x9b".encode() not in written, "no C1 control reaches the terminal"
+            assert f"\x1b]0;{label}".encode() not in written, f"the {label} is text: {written!r}"
+        assert "\x9b".encode() not in written, f"no C1 control reaches the terminal: {written!r}"
 
     def test_quitting_does_not_wait_for_a_read(self):
         """(ii) the view's process ends while a read is still blocked in it."""
@@ -144,15 +148,13 @@ class TestTerminal:
             "bench_io.BenchIO.jobs = entries"
         )
         child.send("2")
-        self.wait_for(self.began)
+        reading = until(self.began.exists, bool, 20)
+        assert reading, f"the read began: no {self.began}"
+
         start = time.monotonic()
         child.send("q")
         status = self.exit_status(child)
+        took = time.monotonic() - start
 
-        assert status == 0, "quitting is not a failure"
-        assert time.monotonic() - start < 3, "the read had 8 s to go"
-
-    @retry(stop=stop_after_delay(20), wait=wait_fixed(0.05), reraise=True)
-    def wait_for(self, path):
-        """Wait for a file the child makes."""
-        assert Path(path).exists(), f"{path} was made"
+        assert status == 0, f"quitting is not a failure: exit status {status}"
+        assert took < 3, f"quitting took {took:.1f} s, under 3 s, with the read 8 s from done"

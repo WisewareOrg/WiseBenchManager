@@ -28,7 +28,8 @@ is asserted in that one case.
 
 **Shared plumbing.** `conftest.py` at the repository root isolates every test's HOME and state folder.
 `tests/helpers.py`, `bench_host.py`, `status_helpers.py` and `labgrid_stand_in.py` import from every
-tier. A helper with one consumer lives beside that consumer. Test data is in `tests/fixtures/`, found
+tier; `tests/contract/pytester_suite.py` is the contract tier's own, for the suites the plugin and
+proxy tests run. A helper with one consumer lives beside that consumer. Test data is in `tests/fixtures/`, found
 through `helpers.FIXTURES`.
 
 Every tier runs on every pull request, in parallel (`-n auto`; `-n0` runs serially).

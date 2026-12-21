@@ -1,6 +1,8 @@
-"""`Proxy`: replays a recorded HAR with mitmdump, and the `proxy` fixture around it."""
+"""`Proxy` against a real mitmdump replaying a recorded HAR, and the `proxy` fixture around it."""
 
+import contextlib
 import hashlib
+import inspect
 import json
 import socket
 import subprocess
@@ -11,25 +13,27 @@ import urllib.request
 from datetime import UTC, datetime
 
 import pytest
+from contract.pytester_suite import SuiteCase
 
 from wisebench.fixtures import proxy
 
-_HIT_URL = "http://example.invalid/hello"
-_HIT_BODY = b"hello-body"
-_MISS_URL = "http://example.invalid/missing"
+HIT_URL = "http://example.invalid/hello"
+HIT_BODY = "hello-body"
+MISS_URL = "http://example.invalid/missing"
 
-_HTTPS_HIT_URL = "https://wisebench-proxy-test.invalid/hello"
-_HTTPS_HIT_BODY = "hello-from-replay"
-_HTTPS_MISS_URL = "https://wisebench-proxy-test.invalid/missing"
+HTTPS_HIT_URL = "https://wisebench-proxy-test.invalid/hello"
+HTTPS_HIT_BODY = "hello-from-replay"
+HTTPS_MISS_URL = "https://wisebench-proxy-test.invalid/missing"
 
-_TCP_GARBAGE = b"not-http-or-tls\n"
+BOTH_METHODS_URL = "http://example.invalid/submit"
+GET_RESPONSE = "from-get"
+POST_RESPONSE = "from-post"
 
-_BOTH_METHODS_URL = "http://example.invalid/submit"
-_GET_RESPONSE = "from-get"
-_POST_RESPONSE = "from-post"
+REFUSED = (urllib.error.URLError, ConnectionError)
 
 
-def _har_entry(url, body, method="GET", request_body=None):
+def har_entry(url, body, method="GET", request_body=None):
+    """One HAR entry: `method` of `url`, with `request_body` if given, answered 200 `body`."""
     request = {"method": method, "url": url, "httpVersion": "HTTP/1.1", "headers": []}
     if request_body is not None:
         request["postData"] = {"text": request_body}
@@ -46,160 +50,220 @@ def _har_entry(url, body, method="GET", request_body=None):
     }
 
 
-@pytest.fixture
-def har(tmp_path):
-    path = tmp_path / "recording.har"
-    entry = _har_entry(_HIT_URL, _HIT_BODY.decode())
-    path.write_text(json.dumps({"log": {"version": "1.2", "entries": [entry]}}))
-    return path
+HIT = [har_entry(HIT_URL, HIT_BODY)]
+GET_AND_POST = [
+    har_entry(BOTH_METHODS_URL, GET_RESPONSE),
+    har_entry(BOTH_METHODS_URL, POST_RESPONSE, method="POST", request_body="field=value"),
+]
 
 
-@pytest.fixture
-def https_har(tmp_path):
-    path = tmp_path / "https_recording.har"
-    entry = _har_entry(_HTTPS_HIT_URL, _HTTPS_HIT_BODY)
-    path.write_text(json.dumps({"log": {"version": "1.2", "entries": [entry]}}))
-    return path
+def fetch(port, url):
+    """The body of `url` (a URL or a `Request`), fetched through the proxy on `port`, as text."""
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({"http": f"http://127.0.0.1:{port}"})
+    )
+    return opener.open(url, timeout=5).read().decode()
 
 
-@pytest.fixture
-def get_and_post_har(tmp_path):
-    """One URL recorded twice: as a GET with one response and as a POST with another."""
-    path = tmp_path / "get_and_post_recording.har"
-    entries = [
-        _har_entry(_BOTH_METHODS_URL, _GET_RESPONSE),
-        _har_entry(_BOTH_METHODS_URL, _POST_RESPONSE, method="POST", request_body="field=value"),
-    ]
+def non_http_flow(port):
+    """Tunnel bytes that are neither HTTP nor TLS through the proxy on `port`; their destination.
+
+    A loopback listener takes the tunnel's far end, so the flow completes and is saved.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.settimeout(5)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        target = f"127.0.0.1:{listener.getsockname()[1]}"
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+            client.sendall(f"CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n".encode())
+            reply = client.recv(4096)
+            assert b"200" in reply, f"the proxy opens the tunnel: {reply!r}"
+            client.sendall(b"not-http-or-tls\n")
+            accepted, _ = listener.accept()
+            with accepted:
+                accepted.settimeout(5)
+                accepted.recv(4096)
+    return f"tcp://{target}"
+
+
+def write_har(path, entries):
+    """Write a HAR file of `entries` at `path`; the path."""
     path.write_text(json.dumps({"log": {"version": "1.2", "entries": entries}}))
     return path
 
 
-def _fetch(port, url):
-    opener = urllib.request.build_opener(
-        urllib.request.ProxyHandler({"http": f"http://127.0.0.1:{port}"})
-    )
-    return opener.open(url, timeout=5)
+class ProxyCase:
+    """A folder for recordings, logs and flow files; every proxy started is stopped at teardown."""
 
+    @pytest.fixture(autouse=True)
+    def _setup(self, tmp_path, monkeypatch):
+        self.folder = tmp_path
+        self.monkeypatch = monkeypatch
+        self.log = tmp_path / "proxy.log"
+        self.flows = tmp_path / "proxy.flows"
+        with contextlib.ExitStack() as cleanup:
+            self.cleanup = cleanup
+            yield
 
-def _recorded_hit_then_miss(har, tmp_path):
-    """A real flow file from mitmdump: one replayed hit, then one killed miss, in that order."""
-    flows_path = tmp_path / "recorded.flows"
-    server = proxy.Proxy(har, tmp_path / "recorded.log", flows_path)
-    server.start()
-    try:
-        assert _fetch(server.port, _HIT_URL).read() == _HIT_BODY
-        with pytest.raises((urllib.error.URLError, ConnectionError)):
-            _fetch(server.port, _MISS_URL)
-    finally:
-        server.stop()
-    return flows_path.read_bytes()
+    def recording(self, entries, name="recording.har"):
+        """A HAR file of `entries` in the folder."""
+        return write_har(self.folder / name, entries)
 
-
-def _end_of_first_record(data):
-    """The offset just past the first tnetstring record (`<length>:<payload><type>`)."""
-    length, _, _ = data.partition(b":")
-    return len(length) + 1 + int(length) + 1
-
-
-def test_start_serves_the_recorded_response(har, tmp_path):
-    server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    try:
-        assert _fetch(server.port, _HIT_URL).read() == _HIT_BODY
-        assert server.served() == {("GET", _HIT_URL): 1}
-        assert server.killed() == []
-    finally:
-        server.stop()
-
-
-def test_a_recorded_request_replays_every_time_it_is_repeated(har, tmp_path):
-    server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    try:
-        assert _fetch(server.port, _HIT_URL).read() == _HIT_BODY
-        assert _fetch(server.port, _HIT_URL).read() == _HIT_BODY
-        assert server.served() == {("GET", _HIT_URL): 2}
-    finally:
-        server.stop()
-
-
-def test_killed_names_a_request_outside_the_recording(har, tmp_path):
-    """killed() lists one entry per miss, not deduplicated, named by its URL each time."""
-    server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    try:
-        with pytest.raises((urllib.error.URLError, ConnectionError)):
-            _fetch(server.port, _MISS_URL)
-        with pytest.raises((urllib.error.URLError, ConnectionError)):
-            _fetch(server.port, _MISS_URL)
-        assert server.killed() == [_MISS_URL, _MISS_URL]
-        assert server.served() == {("GET", _HIT_URL): 0}
-    finally:
-        server.stop()
-
-
-def test_https_replay_needs_no_reachable_upstream(https_har, tmp_path):
-    server = proxy.Proxy(https_har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    try:
-        hit = subprocess.run(
-            ["curl", "-s", "-k", "--proxy", f"http://127.0.0.1:{server.port}", _HTTPS_HIT_URL],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        assert hit.stdout == _HTTPS_HIT_BODY
-
-        miss = subprocess.run(
-            ["curl", "-s", "-k", "--proxy", f"http://127.0.0.1:{server.port}", _HTTPS_MISS_URL],
-            capture_output=True,
-            timeout=5,
-        )
-        assert miss.returncode != 0
-    finally:
-        server.stop()
-    assert server.killed() == [_HTTPS_MISS_URL]
-    assert server.served() == {("GET", _HTTPS_HIT_URL): 1}
-
-
-def test_killed_names_a_tcp_flow_the_proxy_could_not_classify_as_http(har, tmp_path):
-    """A non-HTTP flow is named by its destination, and served() is unaffected by it."""
-    server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    listener.settimeout(5)
-    listener.bind(("127.0.0.1", 0))
-    listener.listen(1)
-    listener_port = listener.getsockname()[1]
-    try:
-        with socket.create_connection(("127.0.0.1", server.port), timeout=5) as client:
-            client.sendall(
-                f"CONNECT 127.0.0.1:{listener_port} HTTP/1.1\r\n"
-                f"Host: 127.0.0.1:{listener_port}\r\n\r\n".encode()
-            )
-            assert b"200" in client.recv(4096)
-            client.sendall(_TCP_GARBAGE)
-            accepted, _ = listener.accept()
-            accepted.settimeout(5)
-            accepted.recv(4096)
-            accepted.close()
-    finally:
-        listener.close()
-        server.stop()
-    assert server.killed() == [f"tcp://127.0.0.1:{listener_port}"]
-    assert server.served() == {("GET", _HIT_URL): 0}
-
-
-def test_start_raises_and_logs_mitmdumps_own_error_on_an_unreadable_recording(tmp_path):
-    bad_har = tmp_path / "not_a_har_file"
-    bad_har.write_text("not a har file")
-    server = proxy.Proxy(bad_har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    with pytest.raises(OSError, match="mitmdump exited"):
+    def started(self, entries=HIT):
+        """A running `Proxy` replaying a recording of `entries`, stopped at teardown."""
+        server = proxy.Proxy(self.recording(entries), self.log, self.flows)
         server.start()
-    assert (tmp_path / "proxy.log").read_text().strip()
+        self.cleanup.callback(server.stop)
+        return server
 
 
-class _NeverListens:
+class TestTheReplay(ProxyCase):
+    """ADR 0002, replay with mitmproxy: a recorded request is served; anything else is killed.
+
+    `served()` and `killed()` read mitmdump's own flow file back.
+    """
+
+    def test_start_serves_the_recorded_response(self):
+        server = self.started()
+
+        body = fetch(server.port, HIT_URL)
+
+        served, killed = server.served(), server.killed()
+        assert body == HIT_BODY, f"the recorded body is served: {body!r}"
+        assert served == {("GET", HIT_URL): 1}, f"served once: {served}"
+        assert killed == [], f"nothing killed: {killed}"
+
+    def test_a_recorded_request_replays_every_time_it_is_repeated(self):
+        server = self.started()
+
+        bodies = [fetch(server.port, HIT_URL) for _ in range(2)]
+
+        served = server.served()
+        assert bodies == [HIT_BODY, HIT_BODY], f"each repeat is served: {bodies}"
+        assert served == {("GET", HIT_URL): 2}, f"served twice: {served}"
+
+    def test_killed_names_a_request_outside_the_recording(self):
+        server = self.started()
+
+        for _ in range(2):
+            with pytest.raises(REFUSED):
+                fetch(server.port, MISS_URL)
+
+        killed, served = server.killed(), server.served()
+        assert killed == [MISS_URL, MISS_URL], f"each miss is named by its URL: {killed}"
+        assert served == {("GET", HIT_URL): 0}, f"nothing served: {served}"
+
+    def test_https_replay_needs_no_reachable_upstream(self):
+        server = self.started([har_entry(HTTPS_HIT_URL, HTTPS_HIT_BODY)])
+        curl = ["curl", "-s", "-k", "--proxy", f"http://127.0.0.1:{server.port}"]
+
+        hit = subprocess.run([*curl, HTTPS_HIT_URL], capture_output=True, text=True, timeout=5)
+        miss = subprocess.run([*curl, HTTPS_MISS_URL], capture_output=True, timeout=5)
+        server.stop()
+
+        killed, served = server.killed(), server.served()
+        assert hit.stdout == HTTPS_HIT_BODY, f"the recorded body is served: {hit.stdout!r}"
+        assert miss.returncode != 0, f"the miss's connection is killed: curl {miss.returncode}"
+        assert killed == [HTTPS_MISS_URL], f"the miss is named: {killed}"
+        assert served == {("GET", HTTPS_HIT_URL): 1}, f"the hit is served once: {served}"
+
+    def test_killed_names_a_tcp_flow_the_proxy_could_not_classify_as_http(self):
+        server = self.started()
+
+        destination = non_http_flow(server.port)
+        server.stop()
+
+        killed, served = server.killed(), server.served()
+        assert killed == [destination], f"the flow is named by its destination: {killed}"
+        assert served == {("GET", HIT_URL): 0}, f"served() is untouched by it: {served}"
+
+    def test_a_proxy_nothing_reaches_reports_zero_for_every_recorded_request(self):
+        server = self.started()
+
+        server.stop()
+
+        served, killed = server.served(), server.killed()
+        assert served == {("GET", HIT_URL): 0}, f"every recorded request is listed, 0: {served}"
+        assert killed == [], f"nothing killed: {killed}"
+
+    def test_served_matches_on_method_and_url_together_not_on_the_url_alone(self):
+        server = self.started(GET_AND_POST)
+
+        body = fetch(server.port, BOTH_METHODS_URL)
+        server.stop()
+
+        served = server.served()
+        assert body == GET_RESPONSE, f"the GET's response: {body!r}"
+        assert served == {("GET", BOTH_METHODS_URL): 1, ("POST", BOTH_METHODS_URL): 0}, (
+            f"served once, as the GET only: {served}"
+        )
+
+    def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(self):
+        """A POST whose body is not the recorded one is killed."""
+        server = self.started(GET_AND_POST)
+        recorded = urllib.request.Request(BOTH_METHODS_URL, data=b"field=value")
+        other = urllib.request.Request(BOTH_METHODS_URL, data=b"field=other")
+
+        body = fetch(server.port, recorded)
+        with pytest.raises(REFUSED):
+            fetch(server.port, other)
+        server.stop()
+
+        served, killed = server.served(), server.killed()
+        assert body == POST_RESPONSE, f"the recorded POST's response: {body!r}"
+        assert served == {("GET", BOTH_METHODS_URL): 0, ("POST", BOTH_METHODS_URL): 1}, (
+            f"only the recorded body is served: {served}"
+        )
+        assert killed == [BOTH_METHODS_URL], f"the other body is killed: {killed}"
+
+
+class TestStarting(ProxyCase):
+    """ADR 0002, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve."""
+
+    def test_start_raises_and_logs_mitmdumps_own_error_on_an_unreadable_recording(self):
+        har = self.folder / "not_a_har_file"
+        har.write_text("not a har file")
+        server = proxy.Proxy(har, self.log, self.flows)
+
+        with pytest.raises(OSError) as raised:
+            server.start()
+
+        said = str(raised.value)
+        assert "mitmdump exited" in said, f"it says mitmdump exited: {said!r}"
+        assert self.log.read_text().strip(), "mitmdump's own error is in the log"
+
+    def test_start_kills_a_process_that_never_starts_listening(self):
+        stand_in = NeverListens()
+        self.monkeypatch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: stand_in)
+        self.monkeypatch.setattr(proxy, "_LISTEN_TIMEOUT", 0.3)
+        self.monkeypatch.setattr(proxy, "_LISTEN_INTERVAL", 0.05)
+        server = proxy.Proxy(self.recording(HIT), self.log, self.flows)
+        since = time.monotonic()
+
+        with pytest.raises(OSError):
+            server.start()
+
+        took = time.monotonic() - since
+        assert took < 2, f"it gives up at the listen bound of 0.3 s, not {took:.1f} s"
+        assert stand_in.killed, "the process is killed"
+        assert stand_in.waited, "and reaped"
+
+    def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(self):
+        empty_bin = self.folder / "empty-bin"
+        empty_bin.mkdir()
+        self.monkeypatch.setenv("PATH", str(empty_bin))
+        server = proxy.Proxy(self.recording(HIT), self.log, self.flows)
+
+        with pytest.raises(OSError) as raised:
+            server.start()
+
+        expected = "mitmdump is not on PATH: declare mitmproxy in the project's mise.toml"
+        said = str(raised.value)
+        assert said == expected, f"the error reads {said!r}, not {expected!r}"
+
+
+class NeverListens:
     """A `Popen` stand-in that never exits and never accepts a connection."""
 
     def __init__(self):
@@ -207,281 +271,187 @@ class _NeverListens:
         self.waited = False
 
     def poll(self):
+        """Still running."""
         return None
 
     def kill(self):
+        """Record the kill."""
         self.killed = True
 
-    def wait(self, timeout=None):
+    def wait(self, *_args, **_kwargs):
+        """Record the wait."""
         self.waited = True
 
 
-def test_start_kills_a_process_that_never_starts_listening(har, tmp_path, monkeypatch):
-    stand_in = _NeverListens()
-    monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: stand_in)
-    monkeypatch.setattr(proxy, "_LISTEN_TIMEOUT", 0.3)
-    monkeypatch.setattr(proxy, "_LISTEN_INTERVAL", 0.05)
+class TestTheFlowFile(ProxyCase):
+    """ADR 0002, replay with mitmproxy: the flow file mitmdump saves is read back while it grows.
 
-    server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    started = time.monotonic()
-    with pytest.raises(OSError):
-        server.start()
-    elapsed = time.monotonic() - started
-
-    assert elapsed < 2
-    assert stand_in.killed
-    assert stand_in.waited
-
-
-def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(
-    pytester, job_record_dir, har
-):
-    """The fixture yields a `Proxy`, and records the sha256, served_count and killed_count."""
-    pytester.makepyfile(f"""
-        import urllib.request
-
-        import pytest
-
-        @pytest.mark.parametrize("proxy", [{str(har)!r}], indirect=True)
-        def test_it(proxy):
-            opener = urllib.request.build_opener(
-                urllib.request.ProxyHandler({{"http": f"http://127.0.0.1:{{proxy.port}}"}})
-            )
-            assert opener.open({_HIT_URL!r}, timeout=5).read() == {_HIT_BODY!r}
-    """)
-    result = pytester.runpytest()
-    result.assert_outcomes(passed=1)
-
-    with open(har, "rb") as f:
-        expected_sha256 = hashlib.file_digest(f, "sha256").hexdigest()
-    report = (job_record_dir / "report.jsonl").read_text()
-    assert f'"recording_sha256", "{expected_sha256}"' in report
-    assert '"served_count", 1]' in report
-    assert '"killed_count", 0]' in report
-
-    proxy_logs = list(job_record_dir.glob("proxy-test_it-*.log"))
-    assert len(proxy_logs) == 1
-    assert "[replay]" in proxy_logs[0].read_text()
-
-
-def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(
-    pytester, job_record_dir, har
-):
-    """`served_count` sums every replay, not the count of distinct recorded requests."""
-    pytester.makepyfile(f"""
-        import urllib.request
-
-        import pytest
-
-        @pytest.mark.parametrize("proxy", [{str(har)!r}], indirect=True)
-        def test_it(proxy):
-            opener = urllib.request.build_opener(
-                urllib.request.ProxyHandler({{"http": f"http://127.0.0.1:{{proxy.port}}"}})
-            )
-            assert opener.open({_HIT_URL!r}, timeout=5).read() == {_HIT_BODY!r}
-            assert opener.open({_HIT_URL!r}, timeout=5).read() == {_HIT_BODY!r}
-    """)
-    result = pytester.runpytest()
-    result.assert_outcomes(passed=1)
-
-    report = (job_record_dir / "report.jsonl").read_text()
-    assert '"served_count", 2]' in report
-
-
-def test_proxy_fixture_records_a_kill_and_the_session_continues(pytester, job_record_dir, har):
-    """A kill never fails the test or ends the session; served_count counts only replays."""
-    pytester.makepyfile(f"""
-        import urllib.error
-        import urllib.request
-
-        import pytest
-
-        @pytest.mark.parametrize("proxy", [{str(har)!r}], indirect=True)
-        def test_it(proxy):
-            opener = urllib.request.build_opener(
-                urllib.request.ProxyHandler({{"http": f"http://127.0.0.1:{{proxy.port}}"}})
-            )
-            with pytest.raises((urllib.error.URLError, ConnectionError)):
-                opener.open({_MISS_URL!r}, timeout=5)
-
-        def test_another():
-            pass
-    """)
-    result = pytester.runpytest()
-    assert result.ret == 0
-    result.assert_outcomes(passed=2)
-
-    report = (job_record_dir / "report.jsonl").read_text()
-    assert '"served_count", 0]' in report
-    assert '"killed_count", 1]' in report
-
-
-def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(
-    pytester, job_record_dir, har
-):
-    """A non-HTTP flow is counted into killed_count, and the session continues past it."""
-    pytester.makepyfile(f"""
-        import socket
-
-        import pytest
-
-        @pytest.mark.parametrize("proxy", [{str(har)!r}], indirect=True)
-        def test_it(proxy):
-            listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            listener.settimeout(5)
-            listener.bind(("127.0.0.1", 0))
-            listener.listen(1)
-            listener_port = listener.getsockname()[1]
-            with socket.create_connection(("127.0.0.1", proxy.port), timeout=5) as client:
-                client.sendall(
-                    "CONNECT 127.0.0.1:{{0}} HTTP/1.1\\r\\n"
-                    "Host: 127.0.0.1:{{0}}\\r\\n\\r\\n".format(listener_port).encode()
-                )
-                assert b"200" in client.recv(4096)
-                client.sendall({_TCP_GARBAGE!r})
-                accepted, _ = listener.accept()
-                accepted.settimeout(5)
-                accepted.recv(4096)
-                accepted.close()
-            listener.close()
-
-        def test_another():
-            pass
-    """)
-    result = pytester.runpytest()
-    assert result.ret == 0
-    result.assert_outcomes(passed=2)
-
-    report = (job_record_dir / "report.jsonl").read_text()
-    assert '"killed_count", 1]' in report
-
-
-def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(
-    pytester, monkeypatch, har, bench_clone
-):
-    """With BENCH_RECORD_DIR unset the proxy replays, and no log, flow file or record is written
-    outside pytest's temporary folders.
+    A trailing record cut mid-write is tolerated; any other read failure raises.
     """
-    monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
-    pytester.makepyfile(f"""
-        import urllib.request
 
-        import pytest
-
-        @pytest.mark.parametrize("proxy", [{str(har)!r}], indirect=True)
-        def test_it(proxy):
-            opener = urllib.request.build_opener(
-                urllib.request.ProxyHandler({{"http": f"http://127.0.0.1:{{proxy.port}}"}})
-            )
-            assert opener.open({_HIT_URL!r}, timeout=5).read() == {_HIT_BODY!r}
-    """)
-
-    result = pytester.runpytest()
-
-    result.assert_outcomes(passed=1)
-    written = [
-        found
-        for folder in (bench_clone.root, pytester.path)
-        for pattern in ("report.jsonl", "run.json", "proxy-*")
-        for found in folder.rglob(pattern)
-    ]
-    assert written == [], f"a run outside a job wrote {written}; it must write no record"
-
-
-def test_proxy_fixture_exits_2_on_an_unreadable_recording(pytester, monkeypatch, tmp_path):
-    bad_har = tmp_path / "not_a_har_file"
-    bad_har.write_text("not a har file")
-    pytester.makepyfile(f"""
-        import pytest
-
-        @pytest.mark.parametrize("proxy", [{str(bad_har)!r}], indirect=True)
-        def test_it(proxy):
-            pass
-    """)
-    result = pytester.runpytest()
-    assert result.ret == 2
-    result.stdout.fnmatch_lines(["*proxy: *::test_it*mitmdump exited*"])
-
-
-def test_a_proxy_nothing_reaches_reports_zero_for_every_recorded_request(har, tmp_path):
-    """served() reports 0 for a recorded request nothing reached, and killed() stays empty."""
-    server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    server.stop()
-    assert server.served() == {("GET", _HIT_URL): 0}
-    assert server.killed() == []
-
-
-def test_a_cut_trailing_flow_record_yields_the_complete_flows_before_it(har, tmp_path):
-    """A record cut by mitmdump mid-write is tolerated; served()/killed() use what precedes it."""
-    recorded = _recorded_hit_then_miss(har, tmp_path)
-    flows_path = tmp_path / "cut.flows"
-    flows_path.write_bytes(recorded[:-5])
-
-    server = proxy.Proxy(har, tmp_path / "proxy.log", flows_path)
-    assert server.served() == {("GET", _HIT_URL): 1}
-    assert server.killed() == []
-
-
-def test_a_flow_record_corrupted_before_the_trailing_record_raises(har, tmp_path, capfd):
-    """Only a cut trailing record is tolerated; any other read failure raises, its cause shown."""
-    recorded = _recorded_hit_then_miss(har, tmp_path)
-    end = _end_of_first_record(recorded)
-    flows_path = tmp_path / "corrupted.flows"
-    flows_path.write_bytes(recorded[:end] + b"\xff" + recorded[end:])
-
-    server = proxy.Proxy(har, tmp_path / "proxy.log", flows_path)
-    with pytest.raises(subprocess.CalledProcessError):
-        server.served()
-    assert "FlowReadException" in capfd.readouterr().err
-
-
-def test_served_matches_on_method_and_url_together_not_on_the_url_alone(get_and_post_har, tmp_path):
-    """One GET of a URL recorded as both GET and POST is served once, as the GET only."""
-    server = proxy.Proxy(get_and_post_har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    try:
-        assert _fetch(server.port, _BOTH_METHODS_URL).read() == _GET_RESPONSE.encode()
-    finally:
+    @pytest.fixture(autouse=True)
+    def _recorded(self, _setup, capfd):
+        """A real flow file from mitmdump: one replayed hit, then one killed miss, in that order."""
+        self.capfd = capfd
+        server = self.started()
+        fetch(server.port, HIT_URL)
+        with pytest.raises(REFUSED):
+            fetch(server.port, MISS_URL)
         server.stop()
-    assert server.served() == {("GET", _BOTH_METHODS_URL): 1, ("POST", _BOTH_METHODS_URL): 0}
+        self.recorded = self.flows.read_bytes()
+
+    def reading(self, data):
+        """A `Proxy` over the same recording whose flow file holds `data`."""
+        flows = self.folder / "read.flows"
+        flows.write_bytes(data)
+        return proxy.Proxy(self.folder / "recording.har", self.log, flows)
+
+    def test_a_cut_trailing_flow_record_yields_the_complete_flows_before_it(self):
+        server = self.reading(self.recorded[:-5])
+
+        served, killed = server.served(), server.killed()
+
+        assert served == {("GET", HIT_URL): 1}, f"the hit before the cut record: {served}"
+        assert killed == [], f"the cut miss is not read: {killed}"
+
+    def test_a_flow_record_corrupted_before_the_trailing_record_raises(self):
+        """The cause is shown on stderr."""
+        length, _, _ = self.recorded.partition(b":")
+        end = len(length) + 1 + int(length) + 1
+        server = self.reading(self.recorded[:end] + b"\xff" + self.recorded[end:])
+
+        with pytest.raises(subprocess.CalledProcessError):
+            server.served()
+
+        err = self.capfd.readouterr().err
+        assert "FlowReadException" in err, f"mitmproxy's own error is shown: {err!r}"
 
 
-def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(
-    get_and_post_har, tmp_path
-):
-    """A POST whose body is not the recorded one is killed; only the recorded body is served."""
-    server = proxy.Proxy(get_and_post_har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    server.start()
-    try:
-        recorded = urllib.request.Request(_BOTH_METHODS_URL, data=b"field=value")
-        assert _fetch(server.port, recorded).read() == _POST_RESPONSE.encode()
-        other = urllib.request.Request(_BOTH_METHODS_URL, data=b"field=other")
-        with pytest.raises((urllib.error.URLError, ConnectionError)):
-            _fetch(server.port, other)
-    finally:
-        server.stop()
-    assert server.served() == {("GET", _BOTH_METHODS_URL): 0, ("POST", _BOTH_METHODS_URL): 1}
-    assert server.killed() == [_BOTH_METHODS_URL]
+SUITE_PROLOGUE = (
+    "import socket\nimport urllib.error\nimport urllib.request\n\nimport pytest\n\n\n"
+    + inspect.getsource(fetch)
+    + "\n\n"
+    + inspect.getsource(non_http_flow)
+)
 
 
-def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(
-    har, tmp_path, monkeypatch
-):
-    """With no mitmdump on PATH, `start` raises the OSError that says where to declare it."""
-    empty_bin = tmp_path / "empty-bin"
-    empty_bin.mkdir()
-    monkeypatch.setenv("PATH", str(empty_bin))
+class TestTheProxyFixture(SuiteCase):
+    """README "What a layer provides", the `proxy(har)` fixture, run in a layer's suite.
 
-    server = proxy.Proxy(har, tmp_path / "proxy.log", tmp_path / "proxy.flows")
-    with pytest.raises(OSError) as raised:
-        server.start()
-    expected = "mitmdump is not on PATH: declare mitmproxy in the project's mise.toml"
-    assert str(raised.value) == expected, f"the error reads {str(raised.value)!r}, not {expected!r}"
+    It yields a `Proxy`; a miss neither fails the test nor ends the session; the recording's hash
+    and the served and killed counts go into the record (README "The record").
+    """
+
+    @pytest.fixture(autouse=True)
+    def _setup(self, _suite, tmp_path):
+        self.har = write_har(tmp_path / "recording.har", HIT)
+
+    def suite(self, body, har=None):
+        """Run a suite whose `test_it` takes the proxy of `har` (the hit) and does `body`.
+
+        A second test, `test_another`, runs after it.
+        """
+        test = (
+            f"\n\n@pytest.mark.parametrize('proxy', [{str(har or self.har)!r}], indirect=True)\n"
+            f"def test_it(proxy):\n    {body}\n\n\ndef test_another():\n    pass\n"
+        )
+        return self.run(SUITE_PROLOGUE + test)
+
+    def recorded(self, record_dir):
+        """`test_it`'s properties in the record's `report.jsonl`, by name."""
+        reports = [
+            json.loads(line) for line in (record_dir / "report.jsonl").read_text().splitlines()
+        ]
+        return {
+            name: value
+            for report in reports
+            if "::test_it[" in report.get("nodeid", "")
+            for name, value in report.get("user_properties", [])
+        }
+
+    def assert_passed(self, result):
+        """Fail unless the suite exited 0 with both tests passed."""
+        outcomes = result.parseoutcomes()
+        assert result.ret == 0, f"the session exits 0, not {result.ret}"
+        assert outcomes == {"passed": 2}, f"both tests pass: {outcomes}"
+
+    def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(self):
+        record_dir = self.in_a_job()
+
+        result = self.suite(f"assert fetch(proxy.port, {HIT_URL!r}) == {HIT_BODY!r}")
+
+        with open(self.har, "rb") as f:
+            sha256 = hashlib.file_digest(f, "sha256").hexdigest()
+        recorded = self.recorded(record_dir)
+        logs = list(record_dir.glob("proxy-test_it-*.log"))
+        self.assert_passed(result)
+        assert recorded == {
+            "recording_sha256": sha256,
+            "served_count": 1,
+            "killed_count": 0,
+        }, f"the recording's hash and the counts: {recorded}"
+        assert len(logs) == 1, f"one mitmdump log beside the report: {logs}"
+        assert "[replay]" in logs[0].read_text(), "mitmdump's own log of the replay"
+
+    def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(self):
+        record_dir = self.in_a_job()
+
+        result = self.suite(
+            f"assert [fetch(proxy.port, {HIT_URL!r}) for _ in range(2)] == {[HIT_BODY] * 2!r}"
+        )
+
+        recorded = self.recorded(record_dir)
+        self.assert_passed(result)
+        assert recorded["served_count"] == 2, f"each replay is counted: {recorded}"
+
+    def test_proxy_fixture_records_a_kill_and_the_session_continues(self):
+        record_dir = self.in_a_job()
+
+        result = self.suite(
+            "pytest.raises((urllib.error.URLError, ConnectionError), fetch, proxy.port, "
+            f"{MISS_URL!r})"
+        )
+
+        recorded = self.recorded(record_dir)
+        self.assert_passed(result)
+        assert (recorded["served_count"], recorded["killed_count"]) == (0, 1), (
+            f"the miss is counted killed and not served: {recorded}"
+        )
+
+    def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(self):
+        record_dir = self.in_a_job()
+
+        result = self.suite("non_http_flow(proxy.port)")
+
+        recorded = self.recorded(record_dir)
+        self.assert_passed(result)
+        assert recorded["killed_count"] == 1, f"the flow is counted killed: {recorded}"
+
+    def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(self):
+        """No log, flow file or record is written outside pytest's temporary folders."""
+        result = self.suite(f"assert fetch(proxy.port, {HIT_URL!r}) == {HIT_BODY!r}")
+
+        written = self.written("report.jsonl", "run.json", "proxy-*")
+        self.assert_passed(result)
+        assert written == [], f"a run outside a job wrote {written}; it must write no record"
+
+    def test_proxy_fixture_exits_2_on_an_unreadable_recording(self):
+        bad = self.pytester.path / "not_a_har_file"
+        bad.write_text("not a har file")
+
+        result = self.suite("pass", har=bad)
+
+        exits = [line for line in result.outlines if "mitmdump exited" in line]
+        assert result.ret == 2, f"the session ends with exit 2, not {result.ret}"
+        assert any("proxy: " in line and "::test_it" in line for line in exits), (
+            f"the exit names the test and mitmdump's exit: {exits}"
+        )
 
 
 def test_the_runner_and_its_plugin_import_without_mitmproxy():
-    """Mitmproxy runs only as processes from its own environment; the runner never imports it."""
+    """ADR 0002, replay with mitmproxy: mitmproxy runs only as processes of its own environment."""
     blocked = "import sys; sys.modules['mitmproxy'] = None; import wisebench.fixtures.plugin"
+
     result = subprocess.run([sys.executable, "-c", blocked], capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
+
+    assert result.returncode == 0, f"the plugin imports without mitmproxy: {result.stderr}"

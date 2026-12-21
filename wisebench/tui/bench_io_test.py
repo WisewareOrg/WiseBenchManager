@@ -7,18 +7,26 @@ from status_helpers import OLDER, STAMP, run_log
 from wisebench.tui import bench_io
 
 
-class TestTheLiveRunOnABoard:
-    """README "Commands", `bench status --watch`: the board's lock decides its live run, the
-    unfinished record whose name holds the board.
+class BenchIOCase:
+    """The test's own state folder, and labgrid answering from its stand-in."""
+
+    @pytest.fixture(autouse=True)
+    def _bench_io(self, bench_clone, monkeypatch):
+        self.labgrid = install(monkeypatch)
+        self.root = bench_clone.root
+
+
+class TestTheLiveRunOnABoard(BenchIOCase):
+    """README "Commands", `bench status --watch`: the board's lock decides its live run.
+
+    The live run is the unfinished record whose name holds the board.
     """
 
     HOLDER, WAITER = "hand-prod-aaaaaaa", "hand-prod-bbbbbbb"
 
     @pytest.fixture(autouse=True)
-    def _board(self, bench_clone, monkeypatch):
-        self.labgrid = install(monkeypatch)
+    def _board(self, _bench_io):
         self.labgrid.create_place("prod")
-        self.root = bench_clone.root
         records = self.root / "boards" / "prod" / "records"
         for stamp, name in ((OLDER, self.HOLDER), (STAMP, self.WAITER)):
             (records / stamp).mkdir(parents=True)
@@ -32,7 +40,8 @@ class TestTheLiveRunOnABoard:
 
         first = seen.runs[0].record
         assert first == OLDER, f"the holder's run comes first, not {first}"
-        assert seen.bench.live is True, "the run holding the board is live"
+        live = seen.bench.live
+        assert live is True, f"the run holding the board is live, not live={live}"
 
     def test_with_the_board_free_a_waiting_jobs_newer_run_is_not_live(self):
         self.labgrid.release("prod", user=self.HOLDER)
@@ -41,20 +50,20 @@ class TestTheLiveRunOnABoard:
 
         first = seen.runs[0].record
         assert first == STAMP, f"the newest run comes first, not {first}"
-        assert seen.bench.live is False, "a job waiting for the board is not live on it"
+        live = seen.bench.live
+        assert live is False, f"a job waiting for the board is not live on it, not live={live}"
 
 
-class TestTheJobsOfABoard:
-    """README "Commands", `bench status --watch`: what waits for the board, in its line or in the
-    builder's (ADR 0005 rev 4: labgrid is the queue).
+class TestTheJobsOfABoard(BenchIOCase):
+    """README "Commands", `bench status --watch`: what waits for the board, in either line.
+
+    A job waits in its board's line or in the builder's (ADR 0005 rev 4: labgrid is the queue).
     """
 
     @pytest.fixture(autouse=True)
-    def _places(self, bench_clone, monkeypatch):
-        self.labgrid = install(monkeypatch)
+    def _places(self, _bench_io):
         for place in ("build", "zero", "alpha"):
             self.labgrid.create_place(place)
-        self.root = bench_clone.root
 
     def test_the_boards_own_line_comes_first_then_its_jobs_waiting_for_the_builder(self):
         self.labgrid.reserve("build", "hand-zero-1111111", -1)

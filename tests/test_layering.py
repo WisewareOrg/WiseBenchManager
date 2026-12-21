@@ -103,26 +103,6 @@ class Repo:
         )
 
 
-def scratch_repo(tmp_path, layer, source, name="module.py"):
-    """Make a repository tracking one file under `layer`.
-
-    Args:
-        tmp_path (pathlib.Path): An empty directory.
-        layer (str): The tracked directory the file goes under.
-        source (str): The file's text.
-        name (str): The file's name.
-
-    Returns:
-        Repo: The scratch repository.
-    """
-    repo = Repo(tmp_path)
-    repo.git("init", "-q", ok=(0,))
-    (tmp_path / layer).mkdir(parents=True)
-    (tmp_path / layer / name).write_text(source + "\n")
-    repo.git("add", "-A", ok=(0,))
-    return repo
-
-
 LAB = DIRECTIONS[0]
 FIXTURES = DIRECTIONS[1]
 
@@ -153,8 +133,9 @@ VALID = [
 
 
 class TestLayering:
-    """README "Design rules": Dependencies run `tui` -> `lab` -> `fixtures`; `fixtures` imports no
-    other layer.
+    """README "Design rules": dependencies run `tui` -> `lab` -> `fixtures`.
+
+    `fixtures` imports no other layer.
     """
 
     @pytest.mark.parametrize("direction", DIRECTIONS, ids=lambda direction: direction.layer)
@@ -165,45 +146,56 @@ class TestLayering:
 
 
 class TestDirectionPatterns:
-    """README "Design rules": The shipped patterns, run on scratch repositories, see violations and
-    only those.
-    """
+    """README "Design rules": the shipped patterns, on scratch repositories, see only violations."""
+
+    @pytest.fixture(autouse=True)
+    def _scratch(self, tmp_path):
+        self.tmp_path = tmp_path
+
+    def scratch(self, layer, source, name="module.py"):
+        """A repository tracking one file, `name`, under `layer`, holding `source`."""
+        repo = Repo(self.tmp_path)
+        repo.git("init", "-q", ok=(0,))
+        (self.tmp_path / layer).mkdir(parents=True)
+        (self.tmp_path / layer / name).write_text(source + "\n")
+        repo.git("add", "-A", ok=(0,))
+        return repo
 
     @pytest.mark.parametrize(("direction", "source"), VIOLATIONS)
-    def test_a_violating_spelling_has_a_hit(self, tmp_path, direction, source):
-        repo = scratch_repo(tmp_path, direction.layer, source)
+    def test_a_violating_spelling_has_a_hit(self, direction, source):
+        repo = self.scratch(direction.layer, source)
 
         hits = repo.hits(direction)
 
         assert len(hits) == 1, f"`{source}` under {direction.layer} was not caught: {hits}"
 
     @pytest.mark.parametrize(("direction", "source"), VALID)
-    def test_a_valid_spelling_has_no_hit(self, tmp_path, direction, source):
-        repo = scratch_repo(tmp_path, direction.layer, source)
+    def test_a_valid_spelling_has_no_hit(self, direction, source):
+        repo = self.scratch(direction.layer, source)
 
         hits = repo.hits(direction)
 
         assert hits == [], f"`{source}` under {direction.layer} was wrongly flagged: {hits}"
 
-    def test_a_unit_test_beside_a_module_may_import_any_layer(self, tmp_path):
-        repo = scratch_repo(tmp_path, LAB.layer, "from wisebench.tui import app", "module_test.py")
+    def test_a_unit_test_beside_a_module_may_import_any_layer(self):
+        repo = self.scratch(LAB.layer, "from wisebench.tui import app", "module_test.py")
 
         hits = repo.hits(LAB)
 
         assert hits == [], f"a `*_test.py` arranges with any layer and is not flagged: {hits}"
 
-    def test_a_directory_that_is_not_a_repository_fails(self, tmp_path):
+    def test_a_directory_that_is_not_a_repository_fails(self):
         with pytest.raises(AssertionError, match="exited 128"):
-            Repo(tmp_path).hits(LAB)
+            Repo(self.tmp_path).hits(LAB)
 
-    def test_a_pathspec_matching_no_tracked_file_fails(self, tmp_path):
-        repo = scratch_repo(tmp_path, "wisebench/elsewhere", "import os")
+    def test_a_pathspec_matching_no_tracked_file_fails(self):
+        repo = self.scratch("wisebench/elsewhere", "import os")
 
         with pytest.raises(AssertionError, match="no tracked file under wisebench/lab"):
             repo.hits(LAB)
 
-    def test_a_git_exit_other_than_0_or_1_fails(self, tmp_path):
-        repo = scratch_repo(tmp_path, LAB.layer, "import os")
+    def test_a_git_exit_other_than_0_or_1_fails(self):
+        repo = self.scratch(LAB.layer, "import os")
         unparsable = Direction(LAB.layer, ("(",))
 
         with pytest.raises(AssertionError, match="exited 128"):
