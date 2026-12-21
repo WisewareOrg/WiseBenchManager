@@ -7,7 +7,7 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
-    "labgrid>=26.0",
+    "labgrid>=26.1",
     "pygithub>=2.10.0",
     "pytest>=9.1.1",
     "pytest-reportlog>=1.0",

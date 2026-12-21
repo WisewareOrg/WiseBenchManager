@@ -289,15 +289,6 @@ wheels = [
 ]
 
 [[package]]
-name = "exceptiongroup"
-version = "1.3.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/85/ac/f882fe3234606340c8729372da0fb98c634b97a560c9d375d9afea21496b/exceptiongroup-1.3.2.tar.gz", hash = "sha256:ca82e69f0cb535fbde934885744b67669a3efddd50fe7bc00d3398839fcaddec", size = 34687, upload-time = "2026-11-19T22:10:16.815Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a0/7d/0fb19ccdf794c448141461180d5992c50402f69f8515a801bfac7ad65f45/exceptiongroup-1.3.2-py3-none-any.whl", hash = "sha256:41c6a70dfec22050d3d8b43386b059a4dc0bca3f3d40a40971cb206fff1785af", size = 16854, upload-time = "2026-11-19T22:10:15.746Z" },
-]
-
-[[package]]
 name = "execnet"
 version = "2.1.2"
 source = { registry = "https://pypi.org/simple" }
@@ -392,17 +383,16 @@ wheels = [
 
 [[package]]
 name = "labgrid"
-version = "26.0.1"
+version = "26.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
-    { name = "exceptiongroup" },
     { name = "grpcio" },
     { name = "grpcio-reflection" },
     { name = "jinja2" },
     { name = "pexpect" },
     { name = "protobuf" },
-    { name = "pyserial-labgrid" },
+    { name = "pyserial" },
     { name = "pytest" },
     { name = "pyudev" },
     { name = "pyusb" },
@@ -410,9 +400,9 @@ dependencies = [
     { name = "requests" },
     { name = "xmodem" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/12/af/b9489d6c76b9c29b34b72c11865584d149f97d93116afa951d61548ae7bf/labgrid-26.0.1.tar.gz", hash = "sha256:330e54c49f7660619ecaccbe72576ca548643fea1312d0f538fdedd73671c1b5", size = 491418, upload-time = "2026-10-14T21:02:18.43Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e7/6e/fbc010aad3ce1a0a4ea0fcd494572636aa54bc24870174c9794d62e0a2ed/labgrid-26.1.tar.gz", hash = "sha256:9c452b21304d18f1d23649f6d2e5afe8c35be826fb9a16a4976c4b627c777515", size = 584871, upload-time = "2026-12-16T13:28:21.839Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/08/dd/c70b289281ad738be63841a0690f1a782760213f6150435cdc4a0f33d355/labgrid-26.0.1-py3-none-any.whl", hash = "sha256:203bc35abcbc2071c441c83ab4723ae7f6cb6a7067bd7880d24d7f3703bada53", size = 279508, upload-time = "2026-10-14T21:02:17.023Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/b4/1d43bc82e10944415e6b284843c6b5b986784b4c82b85e27e51b201d3457/labgrid-26.1-py3-none-any.whl", hash = "sha256:8918c79c36c3cc3d4446e4fc99fa6f7734a11e5480385c25feef15271733698a", size = 306405, upload-time = "2026-12-16T13:28:20.752Z" },
 ]
 
 [[package]]
@@ -706,12 +696,12 @@ wheels = [
 ]
 
 [[package]]
-name = "pyserial-labgrid"
-version = "3.5.0.2"
+name = "pyserial"
+version = "3.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/dd/29/7b475dc1d39fde54a99ce58a73b98ea7ef77863a4bf974d2850fbc456d9e/pyserial-labgrid-3.5.0.2.tar.gz", hash = "sha256:98f826609795e92157ba2c2e9d8e98c6cec2f399de353f76dd0436536f5c52ab", size = 161398, upload-time = "2023-04-26T09:57:04.041Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1e/7d/ae3f0a63f41e4d2f6cb66a5b57197850f919f59e558159a4dd3a818f5082/pyserial-3.5.tar.gz", hash = "sha256:3c77e014170dfffbd816e6ffc205e9842efb10be9f58ec16d3e8675b4925cddb", size = 159125, upload-time = "2020-11-23T03:59:15.045Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/42/4e/bd1f71b7889cc1d34aeca3b162d5b5dd7eccd47631b5a59449288a5e3bb0/pyserial_labgrid-3.5.0.2-py2.py3-none-any.whl", hash = "sha256:99525df10c9d6b7739a1d1c44c63ac64a54237fb4c3d643d74a7aad8b96817fd", size = 91562, upload-time = "2023-04-26T09:57:02.357Z" },
+    { url = "https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl", hash = "sha256:c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0", size = 90585, upload-time = "2020-11-23T03:59:13.41Z" },
 ]
 
 [[package]]
@@ -962,7 +952,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "labgrid", specifier = ">=26.0" },
+    { name = "labgrid", specifier = ">=26.1" },
     { name = "pygithub", specifier = ">=2.10.0" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-reportlog", specifier = ">=1.0" },
