@@ -1256,16 +1256,16 @@ def fetch_only(hung=False):
     return answer
 
 
-def spy_on_popen(monkeypatch):
+def mock_popen(monkeypatch):
     """Record each `subprocess.Popen` call's `(command, kwargs)` and still run it; the record."""
     real_popen = subprocess.Popen
     seen = []
 
-    def spy(command, **kwargs):
+    def popen_mock(command, **kwargs):
         seen.append((command, kwargs))
         return real_popen(command, **kwargs)
 
-    monkeypatch.setattr(subprocess, "Popen", spy)
+    monkeypatch.setattr(subprocess, "Popen", popen_mock)
     return seen
 
 
@@ -1368,7 +1368,7 @@ class TestGit:
                 os.kill(int(pid_file.read_text()), signal.SIGKILL)
 
     def test_every_git_call_is_detached_and_never_prompts(self):
-        seen = spy_on_popen(self.monkeypatch)
+        seen = mock_popen(self.monkeypatch)
 
         candidate.resolve(self.repo, "HEAD")
         candidate.preview(self.repo, "HEAD")
@@ -1425,7 +1425,7 @@ class TestGit:
             candidate.preview(self.repo, "no-such-ref")
 
     def test_preview_checks_status_without_taking_git_locks(self):
-        seen = spy_on_popen(self.monkeypatch)
+        seen = mock_popen(self.monkeypatch)
 
         candidate.preview(self.repo, "HEAD")
 

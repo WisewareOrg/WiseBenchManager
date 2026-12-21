@@ -3,13 +3,14 @@
 `lab` imports nothing from `tui`; `fixtures` imports nothing from `lab`, `tui` or `cli`; unit tests
 are outside the layers (tests/README.md). The directions are written once, here; the
 patterns were shown once on scratch repositories, as testing-architect §"Test plumbing" asks of a
-gate, and that run is recorded in PR #186's description.
+gate, and that run is recorded in the description of PR #186 "test: make the test suite fast".
 
-No maintained tool is used because WiseBenchManager#124 Contract item 4 fixes the mechanism as
+No maintained tool is used because Contract item 4 of WiseBenchManager#124 "Run each job under the
+candidate's own pinned WiseBenchManager" fixes the mechanism as
 `git grep`. Ruff's flake8-tidy-imports (`banned-api`, one rule per layer) is the maintained
 alternative; replacing this module with it needs a change to that contract item.
 
-Accepted gaps, none of which the tree contains: relative imports, parenthesised multi-line
+Accepted gaps: relative imports, parenthesised multi-line
 `from wisebench import (...)`, `importlib` imports and three single-line spellings
 (`from wisebench import fixtures, tui`, `from wisebench import (tui)` and
 `import os, wisebench.tui`) are not matched.

@@ -61,5 +61,4 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "D"]
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-# A test's name says what it does; its module and class say what they verify.
 "{tests/**,**/*_test.py,conftest.py}" = ["D102", "D103", "D105", "D107"]
