@@ -944,7 +944,7 @@ class TestAFailingRun(CheckoutCase):
         assert image is kept, f"an image is kept: {image}, not {kept}"
 
     def test_a_dirty_tree_is_refused(self):
-        (self.tmp_path / "tracked.txt").write_text("changed\n")
+        modify(self.tmp_path)
 
         with pytest.raises(RuntimeError) as refused:
             self.run()
@@ -1259,17 +1259,37 @@ def fetch_only(hung=False):
     return answer
 
 
-def mock_popen(monkeypatch):
+def popen_calls(monkeypatch):
     """Record each `subprocess.Popen` call's `(command, kwargs)` and still run it; the record."""
     real_popen = subprocess.Popen
     seen = []
 
-    def popen_mock(command, **kwargs):
+    def recorded(command, **kwargs):
         seen.append((command, kwargs))
         return real_popen(command, **kwargs)
 
-    monkeypatch.setattr(subprocess, "Popen", popen_mock)
+    monkeypatch.setattr(subprocess, "Popen", recorded)
     return seen
+
+
+def modify(tree):
+    """Change `tree`'s tracked file in its working copy."""
+    (tree / "tracked.txt").write_text("changed\n")
+
+
+def stage(tree):
+    """Change `tree`'s tracked file and stage the change."""
+    modify(tree)
+    git(tree, "add", "tracked.txt")
+
+
+def add_untracked(tree):
+    """Add a file git does not track to `tree`."""
+    (tree / "untracked.txt").write_text("a file git does not track\n")
+
+
+def leave_clean(tree):
+    """Change nothing in `tree`."""
 
 
 class TestGit:
@@ -1371,7 +1391,7 @@ class TestGit:
                 os.kill(int(pid_file.read_text()), signal.SIGKILL)
 
     def test_every_git_call_is_detached_and_never_prompts(self):
-        seen = mock_popen(self.monkeypatch)
+        seen = popen_calls(self.monkeypatch)
 
         candidate.resolve(self.repo, "HEAD")
         candidate.preview(self.repo, "HEAD")
@@ -1407,20 +1427,20 @@ class TestGit:
         assert preview["sha"] == commit, f"v1 previews its commit {commit}: {preview}"
 
     @pytest.mark.parametrize(
-        ("change", "clean"), [("modified", False), ("staged", False), ("untracked", True)]
+        ("change", "clean"),
+        [
+            pytest.param(modify, False, id="modified"),
+            pytest.param(stage, False, id="staged"),
+            pytest.param(add_untracked, True, id="untracked"),
+        ],
     )
     def test_preview_is_clean_unless_a_tracked_file_changed(self, change, clean):
-        if change == "untracked":
-            (self.repo / "untracked.txt").write_text("x\n")
-        else:
-            (self.repo / "tracked.txt").write_text("changed\n")
-        if change == "staged":
-            self.git_out("add", "tracked.txt")
+        change(self.repo)
 
         preview = candidate.preview(self.repo, "HEAD")
 
         assert preview["clean"] is clean, (
-            f"a {change} file leaves clean {clean}: {preview['clean']}"
+            f"after {change.__name__}, the preview's clean is {preview['clean']}, not {clean}"
         )
 
     def test_preview_of_an_unresolvable_ref_raises_called_process_error(self):
@@ -1428,7 +1448,7 @@ class TestGit:
             candidate.preview(self.repo, "no-such-ref")
 
     def test_preview_checks_status_without_taking_git_locks(self):
-        seen = mock_popen(self.monkeypatch)
+        seen = popen_calls(self.monkeypatch)
 
         candidate.preview(self.repo, "HEAD")
 
@@ -1464,7 +1484,7 @@ class TestGit:
         self,
     ):
         unpushed = source_repo(self.tmp_path / "src")
-        (self.repo / "tracked.txt").write_text("changed\n")
+        modify(self.repo)
 
         preview = candidate.preview(self.repo, "HEAD", str(self.tmp_path / "src"))
 
@@ -1574,23 +1594,28 @@ class TestTheTreeFunctions:
         head = head_sha(self.tree)
         assert head == self.first, f"the tree stays at {self.first}, not {head}"
 
-    @pytest.mark.parametrize("untracked", [False, True], ids=["clean", "an untracked file"])
-    def test_the_commit_is_checked_out_in_the_tree(self, untracked):
+    @pytest.mark.parametrize(
+        "change",
+        [
+            pytest.param(leave_clean, id="clean"),
+            pytest.param(add_untracked, id="an untracked file"),
+        ],
+    )
+    def test_the_commit_is_checked_out_in_the_tree(self, change):
         self.add_tree_at_first()
-        if untracked:
-            (self.tree / "untracked.txt").write_text("a file git does not track\n")
+        change(self.tree)
 
         candidate.checkout_commit(self.tree, self.second, self.output)
 
         head = head_sha(self.tree)
         assert head == self.second, f"the tree is at {self.second}, not {head}"
 
-    @pytest.mark.parametrize("change", ["modified", "staged"])
+    @pytest.mark.parametrize(
+        "change", [pytest.param(modify, id="modified"), pytest.param(stage, id="staged")]
+    )
     def test_a_tree_with_a_changed_tracked_file_is_refused_and_left_at_its_commit(self, change):
         self.add_tree_at_first()
-        (self.tree / "tracked.txt").write_text("changed\n")
-        if change == "staged":
-            git(self.tree, "add", "tracked.txt")
+        change(self.tree)
 
         with pytest.raises(RuntimeError) as refused:
             candidate.checkout_commit(self.tree, self.second, self.output)
@@ -1598,7 +1623,9 @@ class TestTheTreeFunctions:
         said = str(refused.value)
         assert said.startswith("tree is dirty: ["), f"the refusal says the tree is dirty: {said!r}"
         head = head_sha(self.tree)
-        assert head == self.first, f"a {change} tree is not checked out: it is at {head}"
+        assert head == self.first, (
+            f"after {change.__name__}, the tree stays at {self.first}: {head}"
+        )
 
 
 PUBLISHED = "build/tmp/deploy/images/board"

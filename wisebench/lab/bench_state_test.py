@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from helpers import holding, run_unit_settings, settings_file, start_argv, stop_argv
+from helpers import run_unit_settings, settings_file, start_argv, stop_argv, writes
 from status_helpers import STAMP, mark
 
 from wisebench.lab import bench_state
@@ -167,9 +167,9 @@ class TestTheRunUnit:
         ("arrange", "unit"),
         [
             pytest.param(Path.unlink, None, id="no file"),
-            pytest.param(holding("[run\nunit = "), None, id="invalid toml"),
-            pytest.param(holding('[github]\nrepo = "a/b"\n'), None, id="no [run] table"),
-            pytest.param(holding(run_unit_settings()), "bench-run", id="a [run] unit"),
+            pytest.param(writes("[run\nunit = "), None, id="invalid toml"),
+            pytest.param(writes('[github]\nrepo = "a/b"\n'), None, id="no [run] table"),
+            pytest.param(writes(run_unit_settings()), "bench-run", id="a [run] unit"),
         ],
     )
     def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(self, arrange, unit):

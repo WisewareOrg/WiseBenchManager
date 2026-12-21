@@ -56,7 +56,11 @@ class TestStarting:
     def test_with_a_terminal_driver_the_watch_starts_only_on_a_terminal(
         self, stdin, stdout, code, said, runs
     ):
-        """Served by Textual's web driver it starts without one: `test_where_textual_selects_…`."""
+        """Served by Textual's web driver it starts without one.
+
+        That case is
+        `test_where_textual_selects_its_web_driver_the_watch_starts_without_a_terminal`.
+        """
         self.open_board()
         app = self.app()
         self.on_a_terminal(stdin, stdout)

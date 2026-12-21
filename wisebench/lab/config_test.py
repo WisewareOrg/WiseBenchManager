@@ -6,7 +6,7 @@
 from pathlib import Path
 
 import pytest
-from helpers import holding, settings_file
+from helpers import settings_file, writes
 
 from wisebench.lab import config
 
@@ -54,18 +54,12 @@ class TestTheLayersConfig:
             config.Config.load(self.file)
 
 
-def leave_absent(file):
-    """An arrangement that leaves the settings file absent."""
-
-
 class TestHostSettings:
     """README "What a layer provides": the host's settings file holds `[github]`."""
 
     @pytest.fixture(autouse=True)
     def _setup(self):
         self.file = settings_file()
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.unlink(missing_ok=True)
 
     def test_host_settings_reads_the_github_table_from_the_settings_file(self):
         """`[github]` comes from the settings file; `[run]` is not read."""
@@ -94,8 +88,8 @@ class TestHostSettings:
     @pytest.mark.parametrize(
         "arrange",
         [
-            pytest.param(leave_absent, id="no file"),
-            pytest.param(holding("[other]\nkey = 1\n"), id="no tables"),
+            pytest.param(Path.unlink, id="no file"),
+            pytest.param(writes("[other]\nkey = 1\n"), id="no tables"),
         ],
     )
     def test_host_settings_leaves_every_field_none_when_the_settings_file_has_none(self, arrange):
@@ -153,15 +147,15 @@ class TestStateFolder:
         [
             pytest.param(Path.unlink, id="no settings file"),
             pytest.param(lambda file: (file.unlink(), file.mkdir()), id="cannot be read"),
-            pytest.param(holding("[state\nfolder = =\n"), id="not toml"),
-            pytest.param(holding('[run]\nunit = "bench-run"\n'), id="no state key"),
-            pytest.param(holding('state = "x"\n'), id="state is not a table"),
-            pytest.param(holding("[state]\n"), id="no folder key"),
-            pytest.param(holding("[state]\nfolder = 42\n"), id="not a string"),
-            pytest.param(holding('[state]\nfolder = ""\n'), id="empty"),
-            pytest.param(holding('[state]\nfolder = "relative/state"\n'), id="relative"),
+            pytest.param(writes("[state\nfolder = =\n"), id="not toml"),
+            pytest.param(writes('[run]\nunit = "bench-run"\n'), id="no state key"),
+            pytest.param(writes('state = "x"\n'), id="state is not a table"),
+            pytest.param(writes("[state]\n"), id="no folder key"),
+            pytest.param(writes("[state]\nfolder = 42\n"), id="not a string"),
+            pytest.param(writes('[state]\nfolder = ""\n'), id="empty"),
+            pytest.param(writes('[state]\nfolder = "relative/state"\n'), id="relative"),
             pytest.param(
-                holding('[state]\nfolder = "~no-such-user-wisebench/state"\n'), id="unknown ~user"
+                writes('[state]\nfolder = "~no-such-user-wisebench/state"\n'), id="unknown ~user"
             ),
         ],
     )

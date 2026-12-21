@@ -2,7 +2,9 @@
 
 import functools
 import subprocess
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
 import pytest
 from helpers import (
@@ -432,63 +434,69 @@ def one(stage, outcome="passed"):
 
 
 def ignore_the_verdict(failure, run_dir):
-    """A post of the verdict that posts nothing."""
+    """A post of the verdict that does nothing: the run's `posted` stage runs and passes."""
+
+
+class RealRun(NamedTuple):
+    """How a real run is set up, and what its record reads back as.
+
+    Args:
+        setup (Callable): Writes the tree's suites.
+        expected (dict[str, str]): Each stage's state.
+        sections (dict[str, list[tuple]]): Each suite's (kind, name, outcome) rows.
+        result (str): The run's result.
+        raises (type | None): The exception the run raises; None when it raises none.
+        precondition (str): The `bench.toml` precondition hook.
+        skip_build (bool): Whether the job skips the build.
+        post (Callable | None): The job's post of its verdict; None: no `posted` stage.
+    """
+
+    setup: Callable
+    expected: dict
+    sections: dict
+    result: str = "passed"
+    raises: type | None = None
+    precondition: str = "true"
+    skip_build: bool = False
+    post: Callable | None = ignore_the_verdict
 
 
 P, S, N = "passed", "skipped", "not-started"
 REAL_RUNS = {
-    "passing": (
-        passing,
-        "true",
-        False,
-        ignore_the_verdict,
-        states(P, P, P, P, P, P, P),
-        {"host_suite": one("host_suite"), "target_suite": one("target_suite")},
-        "passed",
-        None,
+    "passing": RealRun(
+        setup=passing,
+        expected=states(P, P, P, P, P, P, P),
+        sections={"host_suite": one("host_suite"), "target_suite": one("target_suite")},
     ),
-    "skip-build": (
-        lambda path: write_suite(path, "target_suite"),
-        "true",
-        True,
-        ignore_the_verdict,
-        states(P, P, S, S, S, P, P),
-        {"target_suite": one("target_suite")},
-        "passed",
-        None,
+    "skip-build": RealRun(
+        setup=lambda path: write_suite(path, "target_suite"),
+        skip_build=True,
+        expected=states(P, P, S, S, S, P, P),
+        sections={"target_suite": one("target_suite")},
     ),
-    "failing suite": (
-        failing_host,
-        "true",
-        False,
-        ignore_the_verdict,
-        states(P, P, P, P, "failed", N, P),
-        {"host_suite": one("host_suite", "failed")},
-        "failed",
-        candidate.CandidateFailure,
+    "failing suite": RealRun(
+        setup=failing_host,
+        expected=states(P, P, P, P, "failed", N, P),
+        sections={"host_suite": one("host_suite", "failed")},
+        result="failed",
+        raises=candidate.CandidateFailure,
     ),
-    "fixture taking bench_candidate": (
-        candidate_fixture,
-        "true",
-        False,
-        ignore_the_verdict,
-        states(P, P, P, P, P, P, P),
-        {
+    "fixture taking bench_candidate": RealRun(
+        setup=candidate_fixture,
+        expected=states(P, P, P, P, P, P, P),
+        sections={
             "host_suite": one("host_suite"),
             "target_suite": [("setup", "board", P), *one("target_suite")],
         },
-        "passed",
-        None,
     ),
-    "error": (
-        lambda path: None,
-        "false",
-        False,
-        None,
-        states(P, "error", N, N, N, N, N),
-        {},
-        "error",
-        candidate.BenchFailure,
+    "error": RealRun(
+        setup=lambda path: None,
+        precondition="false",
+        post=None,
+        expected=states(P, "error", N, N, N, N, N),
+        sections={},
+        result="error",
+        raises=candidate.BenchFailure,
     ),
 }
 
@@ -515,7 +523,7 @@ class TestWhatARealRunWrote:
             setup (Callable): Writes the tree's suites.
             precondition (str): The `bench.toml` precondition hook.
             skip_build (bool): Whether the job skips the build.
-            post (Callable | None): The job's post of its verdict; None posts nothing.
+            post (Callable | None): The job's post of its verdict; None: no `posted` stage.
         """
         write_bench_toml(self.tree, precondition=precondition)
         setup(self.tree)
@@ -527,12 +535,12 @@ class TestWhatARealRunWrote:
         return None
 
     @pytest.mark.parametrize(
-        ("setup", "precondition", "skip_build", "post", "expected", "sections", "result", "raises"),
+        RealRun._fields,
         REAL_RUNS.values(),
         ids=REAL_RUNS,
     )
     def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
-        self, setup, precondition, skip_build, post, expected, sections, result, raises
+        self, setup, expected, sections, result, raises, precondition, skip_build, post
     ):
         """Each way a run can end reads back as the run model.
 

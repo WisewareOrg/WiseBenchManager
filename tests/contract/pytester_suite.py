@@ -7,10 +7,15 @@ import pytest
 
 
 class SuiteCase:
-    """A pytester run outside a job until `in_a_job`, and the clone whose tree it must not write."""
+    """A pytester run outside a job until `in_a_job`, and the clone whose tree it must not write.
+
+    Every pytest run in pytester's folder, in process or as a child, runs its tests in the order
+    written: pytester clears `PYTEST_ADDOPTS`, so the folder's ini switches pytest-randomly off.
+    """
 
     @pytest.fixture(autouse=True)
     def _suite(self, pytester, monkeypatch, bench_clone):
+        pytester.makeini("[pytest]\naddopts = -p no:randomly\n")
         self.pytester = pytester
         self.monkeypatch = monkeypatch
         self.clone = bench_clone
@@ -30,13 +35,9 @@ class SuiteCase:
             self.pytester.makepyfile(**{name: source})
 
     def run(self, source, *args):
-        """Write a suite of `source` and run pytest on it with `args`; pytest's `RunResult`.
-
-        The suite's tests run in the order written: pytester clears `PYTEST_ADDOPTS`, so
-        pytest-randomly is switched off here.
-        """
+        """Write a suite of `source` and run pytest on it with `args`; pytest's `RunResult`."""
         self.write(source)
-        return self.pytester.runpytest("-p", "no:randomly", *args)
+        return self.pytester.runpytest(*args)
 
     def written(self, *patterns):
         """Every file matching `patterns` under the clone's parent folder and pytester's."""

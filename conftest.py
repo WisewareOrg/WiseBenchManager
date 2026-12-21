@@ -23,10 +23,11 @@ def _environment():
 
 @pytest.fixture(autouse=True)
 def _nested_pytest_in_file_order(_environment):
-    """Run a pytest a test starts as a child process in file order.
+    """Run the pytest a job starts, as a child process of a test, in file order.
 
-    The suites a mocked job runs with this interpreter would otherwise load `pytest-randomly` from
-    it. pytester clears `PYTEST_ADDOPTS`, so its runs say so themselves.
+    The suites a job runs with this interpreter would otherwise load `pytest-randomly` from it.
+    This does not reach a pytester run, nor a child of one: pytester clears `PYTEST_ADDOPTS`, and
+    `SuiteCase` switches pytest-randomly off in its folder's ini instead.
     """
     os.environ["PYTEST_ADDOPTS"] = "-p no:randomly"
 
@@ -129,6 +130,12 @@ class Systemctl:
             raises (BaseException | None): Raised instead of returning.
         """
         self._answers[verb] = (returncode, stderr, raises)
+
+    def forget(self):
+        """Forget every call recorded and every answer set, as a fresh mock."""
+        self.calls.clear()
+        self.invocations.clear()
+        self._answers.clear()
 
     def run(self, command, **kwargs):
         """Record the call and answer it; the mock of `subprocess.run`.

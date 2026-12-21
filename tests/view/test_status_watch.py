@@ -220,14 +220,14 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         self.app = status.Watch(self.clone.root)
         async with self.app.run_test(size=SIZE) as self.pilot:
             count = len(list(self.records.glob("*/bench.log")))
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.records_read, lambda value: value == count, "the records are read"
             )
             await self.pilot.pause()
             yield
             self.app.workers.cancel_all()
 
-    async def eventually(self, read, holds, meaning):
+    async def assert_eventually(self, read, holds, meaning):
         """Wait until what `read` returns `holds`, as a worker brings it about; fail naming it.
 
         Args:
@@ -348,10 +348,9 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         """What the command line asks; blank while it is closed or holds text."""
         return self.app.query_one(Input).placeholder if self.typed == "" else ""
 
-    def forget_systemctl_calls(self):
-        """Start a table row with no `systemctl` call recorded, so rows do not share one."""
-        self.systemctl.calls.clear()
-        self.systemctl.invocations.clear()
+    def forget_systemctl(self):
+        """Start a table row with no `systemctl` call or answer of an earlier row."""
+        self.systemctl.forget()
 
     def commands(self):
         """The `systemctl` calls that change the timer."""
@@ -385,11 +384,11 @@ class TestRun(WatchCase):
         self.live()
 
         async with self.watch():
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.shown("#state"), lambda value: "RUNNING" in value, "the run is live"
             )
             self.labgrid.stop()
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message, lambda value: value != "", "the failed read is said"
             )
 
@@ -716,7 +715,7 @@ class TestQueue(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "the queue"
             )
 
@@ -733,12 +732,12 @@ class TestQueue(WatchCase):
         async with self.watch():
             unread = io.jobs.call_count
             await self.press("2")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: io.jobs.call_count, lambda value: value == 1, "read on entering"
             )
             self.periods(queue=OFTEN)
             await self.press("1", "2")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: io.jobs.call_count, lambda value: value > 4, "read each period"
             )
             await self.press("1")
@@ -756,16 +755,16 @@ class TestQueue(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.shas_shown(), lambda value: value == ["3333333"], "a read"
             )
             io.jobs.side_effect = RuntimeError("labgrid is down")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message, lambda value: value == "labgrid is down", "why it failed"
             )
             kept = self.shas_shown()
             io.jobs.side_effect = [[job(token="T4", sha="4444444")]] * 1000
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.shas_shown(), lambda value: value == ["4444444"], "the next"
             )
 
@@ -784,7 +783,7 @@ class TestQueue(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: len(self.shas_shown()), lambda value: value == 3, "a read"
             )
             await self.press("j")
@@ -795,7 +794,7 @@ class TestQueue(WatchCase):
                 waiting("2222222", "3333333"),
             ):
                 io.jobs.return_value = jobs
-                await self.eventually(
+                await self.assert_eventually(
                     self.shas_shown, lambda value, jobs=jobs: len(value) == len(jobs), "a read"
                 )
                 await self.pilot.pause()
@@ -820,7 +819,7 @@ class TestRunCommand(WatchCase):
             for typed in ("HEAD", "-C src HEAD"):
                 await self.command(f":run {typed}")
                 said = f"started {NAME} 5555555"
-                await self.eventually(
+                await self.assert_eventually(
                     lambda: self.message,
                     lambda value, said=said: said in value,
                     "the job's name and commit",
@@ -837,7 +836,7 @@ class TestRunCommand(WatchCase):
 
         async with self.watch():
             await self.command(":run HEAD")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message, lambda value: "labgrid is down" in value, "why it failed"
             )
 
@@ -847,7 +846,7 @@ class TestRunCommand(WatchCase):
 
         async with self.watch():
             await self.command(":run nosuch")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message,
                 lambda value: value == "nosuch does not resolve to a commit",
                 "why not",
@@ -859,7 +858,7 @@ class TestRunCommand(WatchCase):
         async with self.watch():
             (self.records.parent / "env.yaml").unlink()
             await self.command(":run HEAD")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message,
                 lambda value: f"{BOARD} has no env.yaml" in value,
                 "why nothing starts",
@@ -876,7 +875,7 @@ class TestRunCommand(WatchCase):
             await self.press(*":run")
             before = self.tab
             await self.press(*" HEAD")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.shown("#preview"),
                 lambda value: '"first", clean tree' in value,
                 "the commit's subject",
@@ -894,20 +893,20 @@ class TestRunCommand(WatchCase):
 
         async with self.watch():
             await self.press(*":run a")
-            await self.eventually(slow.started.is_set, bool, "the first preview began")
+            await self.assert_eventually(slow.started.is_set, bool, "the first preview began")
             await self.press("b")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.shown("#preview"), lambda value: "of ab" in value, "the newest ref's"
             )
             slow.released.set()
-            await self.eventually(lambda: slow.returned, bool, "the older one answered last")
+            await self.assert_eventually(lambda: slow.returned, bool, "the older one answered last")
             await self.pilot.pause(0.1)
             newest = self.shown("#preview")
             await self.press("c")
-            await self.eventually(last.started.is_set, bool, "another began")
+            await self.assert_eventually(last.started.is_set, bool, "another began")
             await self.press("escape")
             last.released.set()
-            await self.eventually(lambda: last.returned, bool, "and answered after Esc")
+            await self.assert_eventually(lambda: last.returned, bool, "and answered after Esc")
             await self.pilot.pause(0.1)
 
             assert "of ab" in newest, f"an older ref's answer is not shown: {newest!r}"
@@ -934,7 +933,7 @@ class TestRemoveCommand(WatchCase):
 
     async def selected(self, sha):
         """Wait for the cursor to be on the Queue row of `sha`."""
-        await self.eventually(
+        await self.assert_eventually(
             self.sha_at_cursor,
             lambda value: value == sha,
             f"the cursor is on {sha}",
@@ -946,7 +945,7 @@ class TestRemoveCommand(WatchCase):
             await self.selected("1111111")
             await self.press("j")
             await self.command(":remove")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message,
                 lambda value: f"removed waiting job {self.SECOND}" in value,
                 "what went",
@@ -964,7 +963,7 @@ class TestRemoveCommand(WatchCase):
             self.labgrid.cancel(self.first)
             await self.selected("2222222")
             await self.press("enter")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message,
                 lambda value: f"no waiting job {self.FIRST}" in value,
                 "it had gone",
@@ -979,11 +978,11 @@ class TestRemoveCommand(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "the queue"
             )
             await self.press("g")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.row_of("#queue-rows"), lambda value: value == "running", "on it"
             )
             await self.command(":remove")
@@ -1019,7 +1018,7 @@ class TestBenchCommands(WatchCase):
     async def test_disable_stops_the_timer_once_and_says_so(self):
         async with self.watch():
             await self.command(":disable")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message, lambda value: value == "timer stopped", "what came of it"
             )
 
@@ -1030,10 +1029,10 @@ class TestBenchCommands(WatchCase):
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
         for text in (":disabel", ":remove 5"):
             with self.subTest(text):
-                self.forget_systemctl_calls()
+                self.forget_systemctl()
                 async with self.watch():
                     await self.command(text)
-                    await self.eventually(
+                    await self.assert_eventually(
                         lambda: self.message,
                         lambda value, said=f"unknown command {text}": said in value,
                         "the command is refused",
@@ -1044,13 +1043,13 @@ class TestBenchCommands(WatchCase):
     async def test_a_failure_to_stop_or_start_the_timer_is_shown(self):
         for verb, commands in (("stop", [":disable"]), ("start", [":enable", "y"])):
             with self.subTest(verb):
-                self.forget_systemctl_calls()
+                self.forget_systemctl()
                 self.systemctl.answer(verb, returncode=1, stderr=f"no {verb}\n")
                 async with self.watch():
                     for each in commands:
                         await self.command(each)
 
-                    await self.eventually(
+                    await self.assert_eventually(
                         lambda: self.message,
                         lambda value, said=f"systemctl failed: no {verb}": said in value,
                         "why not",
@@ -1061,7 +1060,7 @@ class TestBenchCommands(WatchCase):
             await self.command(":enable")
             asked, before = self.question, self.commands()
             await self.press("y", "enter")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message, lambda value: value == "timer started", "what came of it"
             )
 
@@ -1074,7 +1073,7 @@ class TestBenchCommands(WatchCase):
     async def test_any_other_answer_changes_nothing(self):
         for keys in (["n", "enter"], ["enter"], ["escape"], ["Y", "enter"], ["y", "escape"]):
             with self.subTest(keys):
-                self.forget_systemctl_calls()
+                self.forget_systemctl()
                 async with self.watch():
                     await self.command(":enable")
                     asked = self.question
@@ -1090,7 +1089,7 @@ class TestBenchCommands(WatchCase):
             asked = self.question
             await self.press("tab")
             await self.command(":disable")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message, lambda value: "timer stopped" in value, "the command runs"
             )
 
@@ -1103,7 +1102,7 @@ class TestBenchCommands(WatchCase):
         remove_settings(run_unit_settings())
         for command in (":disable", ":enable"):
             with self.subTest(command):
-                self.forget_systemctl_calls()
+                self.forget_systemctl()
                 async with self.watch():
                     await self.command(command)
                     said, asked = self.message, self.question
@@ -1121,15 +1120,15 @@ class TestBenchCommands(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.eventually(held.started.is_set, bool, "a read began")
+            await self.assert_eventually(held.started.is_set, bool, "a read began")
             await self.command(":enable")
             held.released.set()
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message, lambda value: "remote is down" in value, "the read failed"
             )
             asked, io.jobs.side_effect = self.question, None
             await self.command("y")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.message, lambda value: "timer started" in value, "the answer is taken"
             )
 
@@ -1201,7 +1200,7 @@ class TestBoards(WatchCase):
             await self.press("3")
             alpha = self.history_whats
             await self.press("b", "3")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.history_whats, lambda value: value == ["PR #31"], "zero's records"
             )
 
@@ -1213,7 +1212,7 @@ class TestBoards(WatchCase):
         async with self.watch():
             await self.press("b")
             await self.command(":run HEAD")
-            await self.eventually(lambda: io.start.called, bool, "a job is started")
+            await self.assert_eventually(lambda: io.start.called, bool, "a job is started")
 
             assert self.started(io.start) == [("zero", "HEAD", None)], (
                 f"on zero, the board shown: {self.started(io.start)!r}"
@@ -1247,7 +1246,7 @@ class TestReads(WatchCase):
             else:
                 getattr(io, name).side_effect = held
             await self.press(*keys)
-            await self.eventually(held.started.is_set, bool, "the call began")
+            await self.assert_eventually(held.started.is_set, bool, "the call began")
             await self.press("3")
             tab, returned = self.tab, held.returned
             held.released.set()
@@ -1269,7 +1268,7 @@ class TestReads(WatchCase):
         async with self.watch():
             await self.press("[", "]", "enter", "space", "space", *"/boot", "enter", "n")
             await self.press("3", "j", "enter", "1", "?", "?", "2")
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: len(self.keys_of("#queue-rows")), lambda value: value == 1, "the queue"
             )
             typed = []
@@ -1313,6 +1312,8 @@ class TestKeys(WatchCase):
     The key table, keys that arrive together acting as if typed one by one.
     """
 
+    FIRST, SECOND, THIRD = "hand-zero-1111111", "hand-zero-2222222", "hand-zero-3333333"
+
     def sixty_runs(self):
         """Record sixty runs, so History is longer than its pane."""
         for i in range(60):
@@ -1354,7 +1355,7 @@ class TestKeys(WatchCase):
             await self.press("3")
             for key, character in (("j", "j"), ("enter", "\r")):
                 self.app.post_message(events.Key(key, character))
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.tab, lambda value: value == "run", "Enter opened a run"
             )
 
@@ -1372,7 +1373,7 @@ class TestKeys(WatchCase):
                 ("n", "n"),
             ):
                 self.app.post_message(events.Key(key, character))
-            await self.eventually(
+            await self.assert_eventually(
                 lambda: self.typed, lambda value: value == ":run 1n", "the whole burst is text"
             )
 
@@ -1414,14 +1415,14 @@ class TestKeys(WatchCase):
                 self.on_the_queue,
                 [*":x", "escape", "j"],
                 self.sha_at_cursor,
-                lambda value: value == "2222222",
+                lambda value: value == self.SECOND.removeprefix("hand-zero-"),
             ),
             (
                 "a command after a vim key",
                 self.on_the_queue,
                 ["j", *":remove", "\r"],
-                self.waiting_tokens,
-                lambda value: value == [self.queued[0], self.queued[2]],
+                lambda: [waiter.user for waiter in self.labgrid.waiting(BOARD)],
+                lambda value: value == [self.FIRST, self.THIRD],
             ),
         ):
             with self.subTest(label):
@@ -1430,19 +1431,22 @@ class TestKeys(WatchCase):
                     for key in burst:
                         character = key if len(key) == 1 else None
                         self.app.post_message(events.Key(names.get(key, key), character))
-                    await self.eventually(read, holds, f"{label}: the keys acted in order")
+                    await self.assert_eventually(read, holds, f"{label}: the keys acted in order")
 
     async def as_opened(self):
         """Leave the view as it opened, on Run."""
 
     async def on_the_queue(self):
-        """Three jobs wait in the board's line, and no other; show the Queue and wait for them."""
+        """`FIRST`, `SECOND` and `THIRD` wait in the board's line, and no other; show their rows."""
         for token in self.labgrid.tokens():
             self.labgrid.cancel(token)
-        self.queued = [self.wait_in_line(f"hand-zero-{n * 7}") for n in "123"]
+        for name in (self.FIRST, self.SECOND, self.THIRD):
+            self.wait_in_line(name)
         await self.press("2")
-        await self.eventually(lambda: self.tab, lambda value: value == "queue", "the Queue shows")
-        await self.eventually(
+        await self.assert_eventually(
+            lambda: self.tab, lambda value: value == "queue", "the Queue shows"
+        )
+        await self.assert_eventually(
             lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "rows"
         )
 
@@ -1488,7 +1492,9 @@ class TestKeys(WatchCase):
         async with self.watch():
             running = self.app.is_running
             await self.pilot.press(*":q", "enter")
-            await self.eventually(lambda: self.app.is_running, lambda value: not value, "it ends")
+            await self.assert_eventually(
+                lambda: self.app.is_running, lambda value: not value, "it ends"
+            )
 
             assert running, f"it was running: {running!r}"
             assert not self.app.return_code, f"and that is no failure: {self.app.return_code!r}"

@@ -1,7 +1,8 @@
 """Helpers shared by the tests of every tier.
 
 Throwaway git repositories and the bench's clone of one, a bench.toml, suites, the host's
-settings, a job's `Candidate`, `until` for every wait, and the `GitHub` mock of the tick's checks.
+settings, a job's `Candidate`, `until` for every synchronous wait, and the `GitHub` mock of the
+tick's checks.
 """
 
 import contextlib
@@ -183,7 +184,7 @@ def remove_settings(table):
     return left
 
 
-def holding(text):
+def writes(text):
     """An arrangement for a table row: write `text` as the file it is given."""
     return lambda file: file.write_text(text)
 
