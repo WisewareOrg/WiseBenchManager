@@ -1392,30 +1392,15 @@ def test_where_textual_selects_its_web_driver_the_watch_starts_without_a_termina
     assert run.call_count == 1, "it starts served"
 
 
+@pytest.mark.parametrize("tty", [True, False], ids=["on a terminal", "without a terminal"])
 def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(
-    monkeypatch, capsys, bench_clone
+    monkeypatch, capsys, bench_clone, tty
 ):
     (bench_clone.root / "boards" / BOARD).mkdir(parents=True)
     app = mock.create_autospec(status.Watch)
     monkeypatch.setattr(status, "Watch", app)
-    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: True))
-    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: True))
-
-    code = status.watch(bench_clone.root)
-
-    assert code == 2, "the exit code"
-    assert capsys.readouterr().err == "BENCH ERROR: no board has an env.yaml\n", "the error line"
-    assert app.return_value.run.call_count == 0, "the app does not start"
-
-
-def test_with_no_terminal_and_no_board_that_has_an_env_yaml_it_reports_the_missing_board(
-    monkeypatch, capsys, bench_clone
-):
-    (bench_clone.root / "boards" / BOARD).mkdir(parents=True)
-    app = mock.create_autospec(status.Watch)
-    monkeypatch.setattr(status, "Watch", app)
-    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: False))
-    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: False))
+    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: tty))
+    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: tty))
 
     code = status.watch(bench_clone.root)
 
