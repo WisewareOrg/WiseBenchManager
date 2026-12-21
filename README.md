@@ -335,8 +335,8 @@ need a build. Do not add another bypass, for any reason, including "the build ta
 
 **Outcomes are two things only.** A failing hook or test, or a candidate environment that will not
 sync or whose pytest will not start, is the candidate's and is posted. An error in a fixture or the
-precondition is the bench's: it ends its own job and nothing else, and a CI job's check fails, as "The job" says.
-Never invent a third class.
+precondition is the bench's: it ends its own job and nothing else, and a CI job's check fails, as
+"The job" says. Never invent a third class.
 
 ## Running it
 
