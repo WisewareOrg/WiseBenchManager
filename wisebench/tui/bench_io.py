@@ -6,7 +6,7 @@ Writes go through `bench_run`, `labgrid_adapter` and `bench_state` only; nothing
 import subprocess
 from datetime import UTC, datetime
 
-from wisebench.lab import bench_run, bench_state, bench_test, labgrid_adapter, state
+from wisebench.lab import bench_run, bench_state, candidate, labgrid_adapter, state
 from wisebench.tui.records import Records
 from wisebench.tui.rules import Seen
 
@@ -92,9 +92,9 @@ class BenchIO:
             source (str | None): The directory to resolve `ref` in.
 
         Returns:
-            dict: `bench_test.preview`'s `{sha, subject, clean}`.
+            dict: `candidate.preview`'s `{sha, subject, clean}`.
         """
-        return bench_test.preview(self.checkout, ref, source)
+        return candidate.preview(self.checkout, ref, source)
 
     def queue_run(self, source, ref):
         """Start a job on the board by hand.

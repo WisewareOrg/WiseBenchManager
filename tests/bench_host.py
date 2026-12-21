@@ -1,6 +1,6 @@
 """A bench host for whole jobs: a real labgrid coordinator, a layer mock, the bench's state folder.
 
-Nothing labgrid-shaped is faked. The coordinator is labgrid's own, on a free local port, read and
+Nothing labgrid-shaped is mocked. The coordinator is labgrid's own, on a free local port, read and
 driven through `labgrid-client` as the owner would. The layer mock is a git repository whose hooks
 and suites append one JSON line per step to a log outside every tree. The bench runs as its
 installed `bench` command against a copy of the package outside the state folder, so the
@@ -8,54 +8,33 @@ detached job it starts runs the code under test.
 """
 
 import contextlib
-import functools
-import inspect
 import json
 import os
+import re
 import shutil
 import signal
-import socket
 import subprocess
 import sys
+import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from helpers import MACHINE, git, head_sha, repo_with_one_commit, worktrees
-from tenacity import (
-    Retrying,
-    retry_if_exception_type,
-    retry_if_result,
-    stop_after_delay,
-    wait_fixed,
+import pytest
+from helpers import (
+    MACHINE,
+    git,
+    head_sha,
+    repo_with_one_commit,
+    until,
+    worktrees,
 )
 
 import wisebench
-from wisebench.lab import bench_run, check
+from wisebench.lab import bench_run, labgrid_adapter
 
 BIN = Path(sys.executable).parent
-GITHUB_REPO = "acme/layer"
-
-
-def eventually(seconds=30):
-    """A tenacity loop that retries an `AssertionError` every 0.1 s for `seconds`, then reraises."""
-    return Retrying(
-        stop=stop_after_delay(seconds),
-        wait=wait_fixed(0.1),
-        retry=retry_if_exception_type(AssertionError),
-        reraise=True,
-    )
-
-
-def until(read, holds, seconds):
-    """Call `read` every 0.1 s until its result `holds`, for at most `seconds`; the last result."""
-    waiting = Retrying(
-        stop=stop_after_delay(seconds),
-        wait=wait_fixed(0.1),
-        retry=retry_if_result(lambda result: not holds(result)),
-        retry_error_callback=lambda state: state.outcome.result(),
-    )
-    return waiting(read)
+LAYER_MOCK = Path(__file__).parent / "layer_mock"
 
 
 @dataclass(frozen=True)
@@ -84,7 +63,12 @@ class Coordinator:
 
     Args:
         address (str): `host:port` it listens on.
+
+    Attributes:
+        GRACE (float): The seconds it waits, asked to stop, for a session still open to end.
     """
+
+    GRACE = 5
 
     def __init__(self, address):
         self.address = address
@@ -92,32 +76,52 @@ class Coordinator:
     @classmethod
     @contextlib.contextmanager
     def started(cls, directory):
-        """Start a coordinator in `directory` on a free port; stop it on exit."""
+        """Start a coordinator in `directory` on a port it binds itself; stop it on exit.
+
+        It is ready once it prints the address it listens on.
+        """
         directory.mkdir(parents=True)
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
-        running = cls(f"127.0.0.1:{port}")
-        with (directory / "coordinator.log").open("w") as log:
+        log_path = directory / "coordinator.log"
+        with log_path.open("w") as log:
             process = subprocess.Popen(
-                [BIN / "labgrid-coordinator", "-l", running.address],
+                [BIN / "labgrid-coordinator", "-l", "127.0.0.1:0"],
                 cwd=directory,
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
+            running = cls(None)
             running.process = process
             try:
-                for attempt in eventually(20):
-                    with attempt:
-                        assert running.answers(), f"the coordinator at {running.address} answers"
+                listening = until(
+                    lambda: re.search(r"^listening on (\S+)$", log_path.read_text(), re.M),
+                    bool,
+                    20,
+                )
+                assert listening, f"the coordinator says where it listens: {log_path.read_text()}"
+                running.address = listening[1]
                 yield running
             finally:
-                process.terminate()
                 try:
-                    process.wait(5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+                    labgrid_adapter.close()
+                finally:
+                    took = running.terminate()
+            assert took < cls.GRACE, (
+                f"the coordinator took {took:.1f} s to stop: a client still holds a session"
+            )
+
+    def terminate(self):
+        """Stop the coordinator as its owner does, with SIGTERM; the seconds it took to exit.
+
+        It waits up to `GRACE` for an open session to end; past twice that it is killed.
+        """
+        since = time.monotonic()
+        self.process.terminate()
+        try:
+            self.process.wait(2 * self.GRACE)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        return time.monotonic() - since
 
     def stop(self):
         """Stop the coordinator, as a crash would."""
@@ -130,14 +134,6 @@ class Coordinator:
         return subprocess.run(
             [BIN / "labgrid-client", *args], env=env, capture_output=True, text=True, check=True
         ).stdout
-
-    def answers(self):
-        """Whether the coordinator answers a `places` call."""
-        try:
-            self.client("places")
-        except subprocess.CalledProcessError:
-            return False
-        return True
 
     def create_place(self, name, **tags):
         """Create a place, tagged as given, as the owner does with `create` and `set-tags`."""
@@ -214,13 +210,64 @@ wisebench = {{ path = "{checkout}" }}
 """
 
 
+class HostCase:
+    """A bench host on a real coordinator, with the builder's place, a layer mock and the bench.
+
+    Every job the bench started is killed when the test ends.
+
+    A subclass's own autouse fixture takes `_host` and adds its boards and settings.
+
+    Attributes:
+        coordinator (Coordinator): The worker's coordinator.
+        root (pathlib.Path): The bench's state folder.
+        bench_env (pathlib.Path): The owner's `bench.env`.
+        tmp (pathlib.Path): The test's own temporary directory.
+        monkeypatch (pytest.MonkeyPatch): The test's.
+        layer (LayerMock): The layer.
+        bench (BenchHost): The bench.
+        cleanup (contextlib.ExitStack): Closed when the test ends, after `bench.kill_jobs`'s turn.
+    """
+
+    @pytest.fixture
+    def _host(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project):
+        self.coordinator, self.root, self.bench_env = (
+            coordinator,
+            bench_clone.root,
+            bench_clone.bench_env,
+        )
+        self.tmp, self.monkeypatch = tmp_path, monkeypatch
+        coordinator.create_place("build")
+        self.layer = LayerMock(tmp_path / "layer", layer_project)
+        self.bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
+        with contextlib.ExitStack() as self.cleanup:
+            self.cleanup.callback(self.bench.kill_jobs)
+            yield
+
+    def assert_one_record(self, board):
+        """Assert `board` holds exactly one run's record; that run's `bench.log`."""
+        records = self.bench.records(board)
+        assert len(records) == 1, f"the job leaves one record in {board}: {records}"
+        return records[0]
+
+    def assert_nothing_left(self, board):
+        """Assert no reservation waits, neither `build` nor `board` is held, and no hold record."""
+        left = self.coordinator.reservations()
+        assert left == [], f"no reservation is left: {left}"
+        for place in ("build", board):
+            holder = self.coordinator.holder(place)
+            assert holder is None, f"{place} is released, not held by {holder}"
+        held = self.bench.hold_records()
+        assert held == [], f"no hold record is left: {held}"
+
+
 class LayerProject:
     """The locked uv project every layer mock commits, with the uv cache its jobs sync from.
 
-    Made once per test session: the session's only network phase. The project pins `wisebench`
-    from this checkout as a non-editable uv path source, with pytest in its `dev` group. `uv lock`
-    and one `uv sync --locked` read PyPI once and fill `cache` with every wheel and the build
-    environment, so each job syncs `UV_OFFLINE=1` from it.
+    Made once per pytest session, which under xdist is once per worker: each worker's only network
+    phase. The project pins `wisebench` from this checkout as a non-editable uv path source, with
+    pytest in its `dev` group. `uv lock` and one `uv sync --locked` read PyPI once and fill `cache`
+    with every wheel and the build environment, so each job syncs `UV_OFFLINE=1` from it. That
+    environment must be built on the interpreter running the tests, or the session fails here.
 
     Args:
         root (pathlib.Path): An empty directory the project is made in.
@@ -248,6 +295,12 @@ class LayerProject:
                 capture_output=True,
             )
         self.lock = (template / "uv.lock").read_text()
+        built_on = template / ".venv" / "bin" / "python"
+        assert os.path.samefile(built_on, sys.executable), (
+            f"the layer's environment is built on {built_on.resolve()}, not the interpreter "
+            f"running the tests, {Path(sys.executable).resolve()}: a test's HOME hid the one uv "
+            "would pick"
+        )
 
 
 class LayerMock:
@@ -255,15 +308,13 @@ class LayerMock:
 
     Every step appends `{step, cwd, head, env, args}` to `log`: `env` holds the `BENCH_*`
     variables it saw, `args` the pytest arguments of a suite. `control` maps a step to `fail`
-    (a hook exits 1, a suite's test fails), `fault` (a suite's pytest exits 3) or `overrun` (a
+    (a hook exits 1, a suite's test fails), `fault` (a suite's pytest exits 3), `overrun` (a
     suite's test sends the job, its pytest's parent, the `SIGALRM` a hold past its limit gets,
-    then sleeps), `killed` (a suite's test kills the job with `SIGKILL`, then passes), `hang`
-    (a suite's test sleeps a minute) or `overrun with a child` (the first time only: the step
-    starts a child that logs `term <time>` and, a second later, `exit <time>` to `child.log` on
-    `SIGTERM`, then sends the job `SIGALRM` and sleeps); every other step passes. The bundle hook
-    publishes `update-bundle-<machine>.raucb` under `build/deploy/images/<machine>` in its own
+    then sleeps) or `hang` (a suite's test sleeps a minute); every other step passes. The bundle
+    hook publishes `update-bundle-<machine>.raucb` under `build/deploy/images/<machine>` in its own
     working directory and knows nothing of where the bench keeps images; a suite logs its
-    `bench_image` fixture. The layer is a locked uv project whose `dev` group pins
+    `bench_image` fixture. The hooks run `layer_mock/step.py`; each suite is `layer_mock/suite.py`.
+    The layer is a locked uv project whose `dev` group pins
     `wisebench` from the checkout under test.
 
     Args:
@@ -283,8 +334,9 @@ class LayerMock:
         repo_with_one_commit(self.origin)
         tools = self.origin / "tools"
         tools.mkdir()
-        (tools / "step.py").write_text(
-            _STEP.format(log=str(self.log), control=str(self.control), job=bench_run.__name__)
+        shutil.copy(LAYER_MOCK / "step.py", tools / "step.py")
+        (tools / "layer_mock.json").write_text(
+            json.dumps({"log": str(self.log), "control": str(self.control)})
         )
         hook = f"{sys.executable} tools/step.py"
         published, bundle = f"build/deploy/images/{MACHINE}", f"update-bundle-{MACHINE}.raucb"
@@ -303,7 +355,7 @@ class LayerMock:
         (self.origin / ".gitignore").write_text(".venv/\n")
         for suite in ("host_suite", "target_suite"):
             (self.origin / suite).mkdir()
-            (self.origin / suite / f"test_{suite}.py").write_text(_SUITE.format(step=suite))
+            shutil.copy(LAYER_MOCK / "suite.py", self.origin / suite / f"test_{suite}.py")
         git(self.origin, "add", ".")
         git(self.origin, "commit", "-q", "-m", "layer mock")
         self.sha = head_sha(self.origin)
@@ -340,19 +392,12 @@ class LayerMock:
         """Make the named steps `fail` or `fault` in every run from here on."""
         self.control.write_text(json.dumps(outcomes))
 
-    def child_events(self):
-        """The `(event, time)` lines the `overrun with a child` step's child logged."""
-        log = self.log.with_name("child.log")
-        if not log.exists():
-            return []
-        lines = [line.split() for line in log.read_text().splitlines()]
-        return [(event, float(when)) for event, when in lines]
-
-    def steps(self):
-        """Every step logged so far, in order, as `Step`s."""
+    def steps(self, name=None):
+        """Every step logged so far, or only those called `name`, in order, as `Step`s."""
         if not self.log.exists():
             return []
-        return [Step(**json.loads(line)) for line in self.log.read_text().splitlines()]
+        logged = [Step(**json.loads(line)) for line in self.log.read_text().splitlines()]
+        return [each for each in logged if name in (None, each.step)]
 
 
 @dataclass(frozen=True)
@@ -382,104 +427,12 @@ class Step:
     image: str | None = None
 
 
-_STEP = '''"""Log one step of the layer mock, and do what the control file says."""
-import json
-import os
-import signal
-import subprocess
-import sys
-import time
-from pathlib import Path
-
-LOG = Path({log!r})
-CONTROL = Path({control!r})
-
-
-def record(step, args=(), module="", image=None):
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], capture_output=True, text=True
-    ).stdout.strip()
-    seen = ("LAYER_MOCK_MISE",)
-    env = {{
-        key: value for key, value in os.environ.items() if key.startswith("BENCH_") or key in seen
-    }}
-    with LOG.open("a") as log:
-        line = {{
-            "step": step, "cwd": os.getcwd(), "head": head, "env": env, "args": list(args),
-            "time": time.time(), "module": module,
-            "image": None if image is None else str(image),
-        }}
-        log.write(json.dumps(line) + "\\n")
-    outcome = json.loads(CONTROL.read_text()).get(step, "pass") if CONTROL.exists() else "pass"
-    if outcome == "overrun":
-        os.kill(os.getppid(), signal.SIGALRM)
-        time.sleep(60)
-    if outcome == "killed":
-        os.kill(os.getppid(), signal.SIGKILL)
-    if outcome == "hang":
-        time.sleep(60)
-    if outcome == "overrun with a child":
-        outcome = "pass"
-        once = LOG.with_name("overran")
-        if not once.exists():
-            once.touch()
-            subprocess.Popen(["sh", "-c", CHILD.format(log=LOG.with_name("child.log"))])
-            time.sleep(0.5)
-            os.kill(job(), signal.SIGALRM)
-            time.sleep(60)
-    return outcome
-
-
-CHILD = (
-    "trap 'echo term $(date +%s.%N) >> {{log}}; sleep 1; echo exit $(date +%s.%N) >> {{log}}; "
-    "exit 0' TERM; while :; do sleep 0.1; done"
-)
-
-
-def job():
-    """The pid of the job above this step: the nearest ancestor running the job module."""
-    pid = os.getppid()
-    while pid > 1:
-        if b"{job}" in Path(f"/proc/{{pid}}/cmdline").read_bytes():
-            return pid
-        pid = int(Path(f"/proc/{{pid}}/stat").read_text().rsplit(")", 1)[1].split()[1])
-    raise RuntimeError("no job above this step")
-
-
-if __name__ == "__main__":
-    sys.exit(0 if record(sys.argv[1]) == "pass" else 1)
-'''
-
-_SUITE = """import sys
-from pathlib import Path
-
-import pytest
-
-import wisebench.fixtures.plugin
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from step import record
-
-
-def test_{step}(request, bench_image):
-    outcome = record(
-        "{step}",
-        request.config.invocation_params.args,
-        wisebench.fixtures.plugin.__file__,
-        bench_image,
-    )
-    if outcome == "fault":
-        pytest.exit("mock fault", returncode=3)
-    assert outcome == "pass"
-"""
-
-
 class BenchHost:
     """The bench's state folder, the `bench` command, and the jobs it starts.
 
     A copy of the package under test, kept apart from the state folder, is found first through
     `PYTHONPATH`, so a job the bench starts in the background runs it. `systemctl` on the bench's
-    `PATH` is a stub logging its arguments, so no job reaches the host's timers. Jobs sync the
+    `PATH` is a mock logging its arguments, so no job reaches the host's timers. Jobs sync the
     layer mock's environment offline from the session's uv cache. Every process
     the bench starts carries a marker in its environment; `jobs()` finds them by it. All three
     are set in this process's environment, so a job the bench starts from inside the test
@@ -487,7 +440,7 @@ class BenchHost:
 
     Args:
         root (pathlib.Path): The bench's state folder.
-        scratch (pathlib.Path): A directory outside the state folder for the stubs, their logs and
+        scratch (pathlib.Path): A directory outside the state folder for the mocks, their logs and
             the package copy.
         monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
         project (LayerProject): The session's, whose uv cache the jobs read.
@@ -505,15 +458,15 @@ class BenchHost:
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__"),
         )
-        stubs = scratch / "stub-bin"
-        stubs.mkdir()
-        self.systemctl = stubs / "systemctl"
+        mocks = scratch / "mock-bin"
+        mocks.mkdir()
+        self.systemctl = mocks / "systemctl"
         self.systemctl_log = scratch / "systemctl.log"
         self.systemctl.write_text(f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\n')
         self.systemctl.chmod(0o755)
         job_process = Path(__file__).parent / "job_process"
         monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(copy), str(job_process)]))
-        monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
+        monkeypatch.setenv("PATH", f"{mocks}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
         monkeypatch.setenv("UV_CACHE_DIR", str(project.cache))
         monkeypatch.setenv("UV_OFFLINE", "1")
@@ -561,15 +514,6 @@ class BenchHost:
             check=True,
             capture_output=True,
         )
-
-    def serve_origin_as_github(self, layer, repo=GITHUB_REPO):
-        """Make git read the ssh URL of `repo` on GitHub from `layer`'s origin.
-
-        The bench clones `git@github.com:<repo>.git`; git's own `url.insteadOf`, set in the test's
-        HOME, sends that URL to the local origin.
-        """
-        gitconfig = Path.home() / ".gitconfig"
-        gitconfig.write_text(f'[url "{layer.origin}"]\n\tinsteadOf = git@github.com:{repo}.git\n')
 
     def worktrees(self):
         """The paths of every tree the clone has, itself included, as `git worktree list` says."""
@@ -644,94 +588,8 @@ class BenchHost:
                 found.append(pid)
         return found
 
-    def job_arguments(self):
-        """The arguments of each live job, decoded from the JSON its command line carries."""
-        found = []
-        for pid in self.jobs():
-            try:
-                argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:-1]
-            except OSError:
-                continue
-            if bench_run.__name__.encode() in argv:
-                found.append(json.loads(argv[-1]))
-        return found
-
     def kill_jobs(self):
         """Kill every process the bench started and is still alive."""
         for pid in self.jobs():
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-
-
-REAL_CHECK = type("RealCheck", (), dict(vars(check.Check)))
-
-
-class GitHub:
-    """The merge queue and the check runs on its commits, as the tick's `Check` sees them.
-
-    In this process; `serve_jobs` fakes `complete` in the jobs the bench starts too.
-
-    Args:
-        entries (list[dict]): The merge queue, `{pr, title, sha}` each.
-        runs (list[tuple[str, str]]): `(sha, check name)` of every check run on a commit.
-        started (list[tuple[str, str]]): `(sha, check name)` of every check run `start` made; its
-            id is its place in `runs`, counted from 1.
-        completed (list[tuple]): `(check name, check_id, conclusion, title, summary)` of every
-            `complete`.
-    """
-
-    def __init__(self, monkeypatch):
-        self.entries, self.runs, self.started, self.completed = [], [], [], []
-        self.monkeypatch, self.rules = monkeypatch, None
-        github = self
-
-        def __init__(self, repo, app_id, private_key, check, machine):
-            self.name = f"{check} ({machine})"
-
-        def merge_queue(self):
-            return [dict(entry) for entry in github.entries]
-
-        def posted(self, sha):
-            return (sha, self.name) in github.runs
-
-        def start(self, sha):
-            github.runs.append((sha, self.name))
-            github.started.append((sha, self.name))
-            return len(github.runs)
-
-        def complete(self, check_id, conclusion, title, summary):
-            github.completed.append((self.name, check_id, conclusion, title, summary))
-
-        for fake in (__init__, merge_queue, posted, start, complete):
-            monkeypatch.setattr(check.Check, fake.__name__, _bound_to_the_real(fake), raising=False)
-
-    def serve_jobs(self, directory, pause=0, fails=None):
-        """Fake GitHub inside the jobs the bench starts from here on, as `job_process` describes.
-
-        Args:
-            directory (pathlib.Path): Where the rules file and the record of completions go.
-            pause (float): Seconds each `complete` waits before it answers.
-            fails (str | None): What a `complete` raises after its pause; None answers.
-        """
-        self.rules = directory / "github.json"
-        self.rules.write_text(json.dumps({"pause": pause, "fails": fails}))
-        self.monkeypatch.setenv("WISEBENCH_FAKE_GITHUB", str(self.rules))
-
-    def completed_in_jobs(self):
-        """`(check name, check_id, conclusion, title, summary)` of every `complete` a job made."""
-        log = Path(f"{self.rules}.completed")
-        if not log.exists():
-            return []
-        return [tuple(json.loads(line)) for line in log.read_text().splitlines()]
-
-
-def _bound_to_the_real(fake):
-    """`fake`, refusing any call the real `Check` method of its name would refuse."""
-    real = inspect.signature(getattr(REAL_CHECK, fake.__name__))
-
-    @functools.wraps(fake)
-    def bound(*args, **kwargs):
-        real.bind(*args, **kwargs)
-        return fake(*args, **kwargs)
-
-    return bound

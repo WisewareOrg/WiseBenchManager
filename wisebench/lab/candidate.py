@@ -1,4 +1,4 @@
-"""BenchTest: one run of a ref, started by `bench test` or by the CI tick, in one `run()`."""
+"""Candidate: one run of a ref, started by `bench test` or by the CI tick, in one `run()`."""
 
 import contextlib
 import hashlib
@@ -363,7 +363,7 @@ def checkout_commit(tree, sha, output):
     )
 
 
-class BenchTest:
+class Candidate:
     """One run of a ref: the trees, ref, replay set name and skip-build flag."""
 
     def __init__(

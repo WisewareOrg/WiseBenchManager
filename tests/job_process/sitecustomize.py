@@ -1,10 +1,10 @@
 """Test seams inside the processes the bench starts: GitHub's check runs, and a fork-time SIGTERM.
 
-GitHub's check runs are faked inside a job the tests start when `WISEBENCH_FAKE_GITHUB` is set.
+GitHub's check runs are mocked inside a job the tests start when `WISEBENCH_MOCK_GITHUB` is set.
 
 Python imports this at the start of every process whose `PYTHONPATH` holds this directory, as the
-bench host's does. With `WISEBENCH_FAKE_GITHUB` naming a JSON file, `Check` makes no network call,
-and each fake refuses a call the real method of its name would refuse:
+bench host's does. With `WISEBENCH_MOCK_GITHUB` naming a JSON file, `Check` makes no network call,
+and each mock refuses a call the real method of its name would refuse:
 `complete` sleeps the file's `pause` seconds, appends its arguments to `<file>.completed`, then
 raises `RuntimeError(<the file's fails>)` if that is set. Without the variable it does nothing.
 
@@ -35,7 +35,7 @@ if _TERM_AS_FORKED:
 
     subprocess._fork_exec = _fork_exec
 
-_RULES = os.environ.get("WISEBENCH_FAKE_GITHUB")
+_RULES = os.environ.get("WISEBENCH_MOCK_GITHUB")
 
 if _RULES:
     import inspect

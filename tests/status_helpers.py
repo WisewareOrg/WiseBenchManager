@@ -2,8 +2,10 @@
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
 
+from helpers import FIXTURES
+
+from wisebench.lab import bench_state
 from wisebench.tui import runlog
 
 STAMP = "20261110T030715Z"
@@ -49,19 +51,14 @@ def output(*lines):
     return "".join(f"{line}\n" for line in lines)
 
 
-def queued(*nodeids):
-    """The markers of the tests a suite will run."""
-    return "".join(mark(f"test queued {nodeid}", 25) for nodeid in nodeids)
+def queued(*nodeids, minute=25, second=0):
+    """The markers of the tests a suite will run, at 03:<minute>:<second>."""
+    return "".join(mark(f"test queued {nodeid}", minute, second) for nodeid in nodeids)
 
 
 def started_log(nodeid, minute, *lines):
     """A test's marker and its output."""
     return mark(f"test started {nodeid}", minute) + output(*lines)
-
-
-def setup_log(name, minute, *lines):
-    """A setup's marker and its output."""
-    return mark(f"setup {name} started", minute) + output(*lines)
 
 
 def run_log(until=None, state="open", kind="run", ref="main", pr=31, name=None, **bodies):
@@ -102,6 +99,13 @@ def parsed(text, suite_reports=None, record=STAMP):
     return runlog.parse_run(record, text, {"target_suite": suite_reports or []})
 
 
+TEST_STARTED = mark("run started kind=test ref=main")
+LIVE = bench_state.Bench(live=True, timer="on")
+IDLE = bench_state.Bench(live=False, timer="on")
+PASSED = parsed(run_log())
+BUILDING = parsed(run_log("build"))
+
+
 def stage_of(run, name):
     """The stage of `run` called `name`."""
     return next(stage for stage in run.stages if stage.name == name)
@@ -126,12 +130,14 @@ def job(
     return {"kind": kind, "token": token, "name": name, "sha": sha, "added": added}
 
 
-REAL_RUN = Path(__file__).parent / "fixtures" / "real_run"
+REAL_RUN = FIXTURES / "real_run"
 
 
 def real_run():
-    """The committed, scrubbed record of a host `bench test` (kind=test, every stage passed)
-    parsed with `runlog.parse_run`."""
+    """The committed, scrubbed record of a host `bench test`, parsed with `runlog.parse_run`.
+
+    It is of kind=test, and every stage passed.
+    """
     suite_reports = {
         suite_name: [
             json.loads(line)

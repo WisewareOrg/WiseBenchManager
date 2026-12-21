@@ -1,0 +1,254 @@
+"""`view`: what the operator sees of the runs, the bench and the queue."""
+
+import subprocess
+
+import pytest
+from rich.console import Console
+from status_helpers import (
+    BUILDING,
+    IDLE,
+    LIVE,
+    NOW,
+    OLDER,
+    PASSED,
+    SHA,
+    STAMP,
+    job,
+    output,
+    parsed,
+    run_log,
+    stage_of,
+)
+
+from wisebench.lab import bench_state
+from wisebench.tui import palette, rules, view
+
+BY_HAND = parsed(run_log(kind="test", ref="feature-a", pr=None))
+HAND_3 = job("test", "T3", "hand-zero-3333333")
+HAND_4 = job("test", "T4", "hand-zero-4444444")
+CI = job("run", "T9", "ci-zero-9999999")
+
+
+def seen(runs, bench=IDLE, now=None):
+    """One read of the disk, over `runs`."""
+    return rules.Seen(runs, bench, now, "records")
+
+
+def failed_at(name, state="failed", record=OLDER, **bodies):
+    """A finished run whose stage `name` ended in `state`."""
+    return parsed(run_log(name, state, **bodies), record=record)
+
+
+def building(*lines):
+    """A run left in its build, with the build's output."""
+    return parsed(run_log("build", build=output(*lines)))
+
+
+def words(rows):
+    """Table rows as (key, the text of each cell)."""
+    return [(key, [cell.plain.strip() for cell in cells]) for key, cells in rows]
+
+
+def meaning(text, needle):
+    """The meaning whose colour `needle` has in a `Text`; None for the text colour."""
+    style = text.get_style_at_offset(Console(), text.plain.index(needle))
+    found = style.color and style.color.name
+    return next((name for name, colour in palette.COLOURS.items() if colour == found), found)
+
+
+class TestTheLog:
+    """README "Running it", the watch view: a stage's log, and the glyph and colour of its state."""
+
+    @pytest.mark.parametrize(
+        ("raw", "shown"),
+        [
+            ("2026-11-10 03:10:00 - INFO     - NOTE: first", "NOTE: first"),
+            ("at 2026-11-10 03:10:01 - INFO     - x", "at 2026-11-10 03:10:01 - INFO     - x"),
+            (
+                "2026-11-10 03:10:00 - INFO - 2026-11-10 03:10:01 - INFO - x",
+                "2026-11-10 03:10:01 - INFO - x",
+            ),
+        ],
+        ids=["a prefix", "a prefix inside the line", "two prefixes"],
+    )
+    def test_kass_prefix_is_dropped_once_at_the_start_of_a_line(self, raw, shown):
+        line = view.shown_line(raw)
+
+        assert line == shown, f"only the leading prefix goes: {line!r}, not {shown!r}"
+
+    @pytest.mark.parametrize(
+        ("state", "running", "shown"),
+        [
+            ("passed", True, ("✓", "passed")),
+            ("failed", False, ("✗", "failed")),
+            ("error", False, ("✗", "failed")),
+            ("open", True, ("●", "running")),
+            ("open", False, ("?", "dim")),
+            ("skipped", True, ("–", "dim")),
+            ("not-started", True, ("·", "dim")),
+        ],
+    )
+    def test_a_state_has_a_glyph_and_a_meaning(self, state, running, shown):
+        tone = view.tone(state, running)
+
+        assert tone == shown, f"{state} in a run being run={running} should be {shown}, not {tone}"
+
+
+class TestTheRunTab:
+    """README "Running it", the watch view: Run shows a run's stages, headed by build progress."""
+
+    @pytest.mark.parametrize(
+        ("live", "says_last_run"), [(False, True), (True, False)], ids=["idle", "live"]
+    )
+    def test_run_title_says_last_run_whenever_the_bench_is_idle(self, live, says_last_run):
+        bench = bench_state.Bench(live=live, timer="on")
+
+        title = view.run_title(PASSED, True, bench).plain
+
+        assert title.startswith("last run") == says_last_run, (
+            f"the title says last run iff the bench is idle (live={live}): {title!r}"
+        )
+
+    @pytest.mark.usefixtures("local_zone")
+    @pytest.mark.parametrize(
+        ("run", "name", "running", "shown"),
+        [
+            (PASSED, "host_suite", True, ["✓ host suite", "06:20:00", "0m02s"]),
+            (BUILDING, "build", True, ["● build", "06:10:00", "417m30s"]),
+            (BUILDING, "build", False, ["? build", "06:10:00", "—"]),
+            (BUILDING, "bundle", True, ["· bundle", "", ""]),
+            (failed_at("bundle", "skipped"), "bundle", False, ["– bundle", "", ""]),
+        ],
+        ids=["passed", "running", "left open", "not started", "skipped"],
+    )
+    def test_a_stage_row_is_its_glyph_and_name_start_and_length(self, run, name, running, shown):
+        stage = stage_of(run, name)
+
+        cells = view.stage_cells(stage, running, NOW)
+
+        texts = [cell.plain for cell in cells]
+        colour = meaning(cells[0], cells[0].plain)
+        expected = view.tone(stage.state, running)[1]
+        assert texts == shown, f"only a stage that ran has times: {texts}, not {shown}"
+        assert colour == expected, f"the row has its state's colour {expected}, not {colour}"
+
+    def test_a_builds_head_is_its_progress_and_while_it_runs_its_oldest_tasks(self):
+        start = (
+            "2026-11-10 03:10:{:02d} - INFO     - NOTE: recipe r{}-1.0-r0: task do_compile: Started"
+        )
+        tasks = ["NOTE: recipe bare-1.0-r0: task do_fetch: Started"]
+        tasks += [start.format(9 - i, 9 - i) for i in range(10)]
+        run = building(*tasks, "NOTE: Running task 1204 of 3311")
+
+        live = view.head(run, stage_of(run, "build"), True, NOW).plain
+        past = view.head(run, stage_of(run, "build"), False, NOW).plain
+
+        first = live.splitlines()[0]
+        listed = [row.split()[0] for row in live.splitlines() if "do_" in row]
+        oldest = [f"r{i}" for i in range(8)]
+        assert first == "build  task 1204 of 3311  36%", f"phase, done of total, share: {first!r}"
+        assert listed == oldest, f"the oldest eight, an unknown start last: {listed}"
+        assert "do_compile" not in past, f"a build nobody runs has no task running: {past!r}"
+
+    def test_a_build_with_no_count_yet_is_at_zero(self):
+        run = building("Loading cache...done.")
+
+        head = view.head(run, stage_of(run, "build"), True, NOW).plain
+
+        assert "parsing recipes 0 of 0  0%" in head, f"nothing counted is nothing done: {head!r}"
+
+
+class TestTheHistoryTab:
+    """README "Running it", the watch view: History lists every run of the board on disk."""
+
+    def test_the_count_shows_a_directorys_name_as_it_is_and_cleaned(self):
+        shown = view.count(rules.Seen([], IDLE, None, "a[/b]\x1b")).plain
+
+        assert shown == "0 records in a[/b]^[/", (
+            f"brackets are text, a control is shown as text: {shown!r}"
+        )
+
+    def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live(self):
+        runs = [BUILDING, failed_at("host_suite"), parsed(run_log("build"), record="unfinished")]
+        runs.append(parsed(run_log(kind="test", ref="feature-a", pr=None), record="by hand"))
+        runs.append(failed_at("build", "error", "in error"))
+
+        live = words(view.history_rows(seen(runs, LIVE, NOW)))
+        idle = words(view.history_rows(seen(runs, IDLE)))
+
+        assert live == [
+            (STAMP, [STAMP, "PR #31", SHA[:7], "running", "427m", ""]),
+            (OLDER, [OLDER, "PR #31", SHA[:7], "failed", "59m", "host suite"]),
+            ("unfinished", ["unfinished", "PR #31", SHA[:7], "no result", "—", ""]),
+            ("by hand", ["by hand", "feature-a", SHA[:7], "passed", "59m", "by hand"]),
+            ("in error", ["in error", "PR #31", SHA[:7], "bench error", "59m", "build"]),
+        ], f"record, what, sha, result, took, and the failing stage or `by hand`: {live}"
+        assert idle[0][1][3:5] == ["no result", "—"], (
+            f"a run the bench left is not running: {idle[0]}"
+        )
+
+
+class TestTheQueueTab:
+    """README "Running it", the watch view: Queue lists the running run, then the waiting jobs.
+
+    `:run <ref>` previews the commit and the place it would join.
+    """
+
+    @pytest.mark.usefixtures("local_zone")
+    def test_the_queue_is_the_running_run_then_the_boards_waiting_jobs_in_labgrids_order(self):
+        jobs = [
+            job("test", "T3", "hand-zero-1111111", "1111111"),
+            job("run", "T4", "ci-zero-2222222", "2222222"),
+        ]
+
+        rows = words(view.queue_rows(rules.queue(seen([BUILDING], LIVE), jobs)))
+        idle = words(view.queue_rows(rules.queue(seen([PASSED], IDLE), jobs)))
+
+        assert rows == [
+            ("running", ["▶", "merge queue", "PR #31", SHA[:7], "", "running, build"]),
+            ("T3", ["2", "by hand", "", "1111111", "06:15", ""]),
+            ("T4", ["3", "merge queue", "", "2222222", "06:15", ""]),
+        ], f"place, source, a blank what, the name's sha7, added, the running stage: {rows}"
+        places = [cells[0] for _, cells in idle]
+        assert places == ["1", "2"], f"nothing running, no place taken: {places}"
+
+    def test_a_running_run_by_hand_says_so(self):
+        (_, running), *_ = words(view.queue_rows(rules.queue(seen([BY_HAND], LIVE), [])))
+
+        assert running[1:3] == ["by hand", "feature-a"], f"its source and its ref: {running}"
+
+    @pytest.mark.parametrize(
+        ("bench", "jobs", "place"),
+        [
+            (IDLE, [], "joins as 1"),
+            (IDLE, [CI], "joins as 1"),
+            (LIVE, [CI], "joins as 2, after PR #31"),
+            (LIVE, [HAND_3, HAND_4, CI], "joins as 4"),
+            (LIVE, [HAND_3, CI], "joins as 3"),
+        ],
+        ids=["empty", "a ci job", "a running run", "runs by hand", "a run by hand and a ci job"],
+    )
+    def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs(
+        self, bench, jobs, place
+    ):
+        rows = rules.queue(seen([BUILDING], bench), jobs)
+        commit = {"sha": "1234567" + "0" * 33, "subject": "Fix it", "clean": True}
+
+        box = view.preview("main", commit, rows).plain.splitlines()
+
+        expected = ["will queue", 'resolves to 1234567 "Fix it", clean tree', place]
+        assert box == expected, f"the box should be {expected}, not {box}"
+
+    @pytest.mark.parametrize(
+        ("outcome", "shown"),
+        [
+            ({"sha": SHA, "subject": "Fix", "clean": False}, "uncommitted changes in the checkout"),
+            (subprocess.CalledProcessError(128, ["git"]), "nope does not resolve"),
+            (OSError("no git"), "nope does not resolve"),
+        ],
+        ids=["a dirty checkout", "an unknown ref", "any other failure"],
+    )
+    def test_the_preview_warns_of_what_would_go_wrong(self, outcome, shown):
+        box = view.preview("nope", outcome, []).plain
+
+        assert shown in box, f"the box warns {shown!r}: {box!r}"

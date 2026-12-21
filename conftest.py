@@ -1,9 +1,11 @@
-"""Isolates every test's HOME and fakes the bench's state folder; a real coordinator on request."""
+"""Isolates every test's HOME and mocks the bench's state folder; a real coordinator on request."""
 
+import os
 import subprocess
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from bench_host import Coordinator, LayerProject
@@ -13,10 +15,29 @@ import wisebench
 
 
 @pytest.fixture(autouse=True)
-def _isolated_home(monkeypatch, tmp_path):
+def _environment():
+    """Put the whole process environment back when the test ends, whatever set or removed what."""
+    with mock.patch.dict(os.environ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _nested_pytest_in_file_order(_environment):
+    """Run the pytest a job starts, as a child process of a test, in file order.
+
+    The suites a job runs with this interpreter would otherwise load `pytest-randomly` from it.
+    This does not reach a pytester run, nor a child of one: pytester clears `PYTEST_ADDOPTS`, and
+    `SuiteCase` switches pytest-randomly off in its folder's ini instead.
+    """
+    os.environ["PYTEST_ADDOPTS"] = "-p no:randomly"
+
+
+@pytest.fixture(autouse=True)
+def _isolated_home(_environment, monkeypatch, tmp_path):
     """Point HOME at `tmp_path` for the duration of one test.
 
     Args:
+        _environment (None): Orders this fixture after the environment is saved.
         monkeypatch (pytest.MonkeyPatch): Restores the real HOME at teardown.
         tmp_path (pathlib.Path): The test's own temporary directory.
     """
@@ -27,8 +48,8 @@ def _isolated_home(monkeypatch, tmp_path):
 def layer_project(tmp_path_factory):
     """The locked uv project every layer mock commits, with a filled uv cache.
 
-    Made once per session: the session's only network phase. It is made under its own HOME, as
-    session fixtures run before `_isolated_home`.
+    Made once per pytest session, which under xdist is once per worker: each worker's only network
+    phase. It is made under its own HOME, as session fixtures run before `_isolated_home`.
 
     Args:
         tmp_path_factory (pytest.TempPathFactory): Makes the project's directory.
@@ -45,7 +66,7 @@ def layer_project(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def bench_clone(monkeypatch, tmp_path, _isolated_home):
-    """Make a fake state folder and name it in the fake settings file, for every test.
+    """Make a mock state folder and name it in the mock settings file, for every test.
 
     HOME is `tmp_path`; its `~/.config/wisebench/bench.toml` holds `[state] folder` naming the
     state folder, and `~/.config/wisebench/bench.env` is empty. `wisebench.__file__` points into
@@ -61,7 +82,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
 
     Returns:
         types.SimpleNamespace: `root`, `elsewhere` (the working
-        directory) and `bench_env` (the path of the fake `bench.env`).
+        directory) and `bench_env` (the path of the mock `bench.env`).
     """
     root = clone_root(tmp_path)
     root.mkdir()
@@ -72,7 +93,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     elsewhere.mkdir()
     bench_env = tmp_path / ".config" / "wisebench" / "bench.env"
     bench_env.parent.mkdir(parents=True)
-    bench_env.write_text("# the fake bench.env\n")
+    bench_env.write_text("# the mock bench.env\n")
     (bench_env.parent / "bench.toml").write_text(f'[state]\nfolder = "{root}"\n')
     monkeypatch.setattr(wisebench, "__file__", str(decoy / "__init__.py"))
     monkeypatch.chdir(elsewhere)
@@ -81,22 +102,6 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
         elsewhere=elsewhere,
         bench_env=bench_env,
     )
-
-
-@pytest.fixture
-def job_record_dir(monkeypatch, tmp_path):
-    """Run as the job process does: `BENCH_RECORD_DIR` names a fresh folder, which is returned.
-
-    Args:
-        monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
-        tmp_path (pathlib.Path): The record folder is made under it.
-
-    Returns:
-        pathlib.Path: The record folder, not yet created.
-    """
-    record_dir = tmp_path / "record"
-    monkeypatch.setenv("BENCH_RECORD_DIR", str(record_dir))
-    return record_dir
 
 
 ALLOWED_VERBS = ("is-active", "stop", "start")
@@ -126,8 +131,14 @@ class Systemctl:
         """
         self._answers[verb] = (returncode, stderr, raises)
 
+    def forget(self):
+        """Forget every call recorded and every answer set, as a fresh mock."""
+        self.calls.clear()
+        self.invocations.clear()
+        self._answers.clear()
+
     def run(self, command, **kwargs):
-        """Record the call and answer it; the stand-in for `subprocess.run`.
+        """Record the call and answer it; the mock of `subprocess.run`.
 
         Raises:
             AssertionError: The verb is not one of `is-active`, `stop` and `start`.
@@ -149,10 +160,10 @@ class Systemctl:
 
 @pytest.fixture(autouse=True)
 def systemctl(monkeypatch):
-    """Answer every `systemctl` call through `subprocess.run` with a recording fake.
+    """Answer every `systemctl` call through `subprocess.run` with a recording mock.
 
     The real binary never runs. By default `is-active` exits 3 and every other call exits 0;
-    `answer` overrides a verb. Other commands run as before. A test that stubs `subprocess.run`
+    `answer` overrides a verb. Other commands run as before. A test that mocks `subprocess.run`
     further must pass `systemctl` commands on to the `subprocess.run` it finds in place.
 
     Args:
@@ -161,16 +172,16 @@ def systemctl(monkeypatch):
     Returns:
         Systemctl: The recorder.
     """
-    fake = Systemctl()
+    systemctl = Systemctl()
     real_run = subprocess.run
 
     def run(command, *args, **kwargs):
         if Path(command[0]).name == "systemctl":
-            return fake.run(command, **kwargs)
+            return systemctl.run(command, **kwargs)
         return real_run(command, *args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", run)
-    return fake
+    return systemctl
 
 
 @pytest.fixture
