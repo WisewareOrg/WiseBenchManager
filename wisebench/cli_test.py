@@ -1,63 +1,94 @@
-"""`main`'s exit-code mapping for the CI tick and `bench status`, and the state folder it needs."""
+"""`main`: `bench test`'s options, the exit-code mapping of the CI tick and of `bench status`, and
+the state folder every subcommand needs."""
 
 import argparse
-import contextlib
+import inspect
+import subprocess
+from unittest import mock
 
 import pytest
-from bench_host import MACHINE, BenchHost, GitHub, LayerMock
-from helpers import add_settings, run_unit_settings, settings_file
+from helpers import settings_file
 
 from wisebench import cli
-from wisebench.lab import candidate, check
+from wisebench.lab import bench_run, candidate
 
 
 class TestTheTick:
-    """The tick's exit code, over one CI board, `zero`, held by someone else; GitHub faked."""
+    """README "Commands", `bench run`: the tick's exit code; the tick itself is a recorder."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, coordinator, tmp_path, monkeypatch, layer_project, capsys):
-        self.monkeypatch, self.capsys = monkeypatch, capsys
-        coordinator.create_place("build")
-        coordinator.create_place("zero", machine=MACHINE, ci="yes")
-        coordinator.hold("zero")
-        layer = LayerMock(tmp_path / "layer", layer_project)
-        self.sha = layer.sha
-        bench = BenchHost(bench_clone.root, tmp_path, monkeypatch, layer_project)
-        bench.add_builder(layer)
-        bench.add_board("zero", layer)
-        bench.keep_image(layer.sha)
-        key = tmp_path / "app.pem"
-        key.write_text("not-a-real-key")
-        add_settings(
-            f'[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
-        )
-        self.github = GitHub(monkeypatch)
-        with contextlib.ExitStack() as cleanup:
-            cleanup.callback(bench.kill_jobs)
-            yield
+    def _tick(self, bench_clone, monkeypatch, capsys):
+        self.root, self.capsys = bench_clone.root, capsys
+        self.tick = mock.create_autospec(bench_run.tick, return_value=None)
+        monkeypatch.setattr(bench_run, "tick", self.tick)
 
     def test_main_run_returns_0_on_a_clean_cycle(self):
         """main returns 0 on a clean bench run cycle."""
-        add_settings(run_unit_settings())
-
         ticked = cli.main(["run"])
 
         assert ticked == 0, f"a clean tick exits 0, not {ticked}"
+        assert self.tick.call_args_list == [mock.call(self.root)], (
+            f"one tick of the state folder: {self.tick.call_args_list}"
+        )
 
     def test_main_run_returns_2_on_any_exception(self):
         """main returns 2 when a bench run cycle raises, naming why."""
-        add_settings(run_unit_settings())
-
-        def merge_queue(self):
-            raise candidate.BenchFailure("precondition exited 9")
-
-        self.monkeypatch.setattr(check.Check, "merge_queue", merge_queue)
+        self.tick.side_effect = candidate.BenchFailure("precondition exited 9")
 
         ticked = cli.main(["run"])
 
         assert ticked == 2, f"a tick that raises exits 2, not {ticked}"
         err = self.capsys.readouterr().err
         assert err.startswith("BENCH ERROR: precondition exited 9"), f"it says why: {err!r}"
+
+
+class TestTheTestCommand:
+    """README "Commands", `bench test`: each option reaches the start of the job; a ref that does
+    not resolve is refused."""
+
+    def test_each_option_reaches_the_start_and_the_started_line_is_printed(
+        self, bench_clone, monkeypatch, capsys
+    ):
+        sha = "5585caf" + "0" * 33
+        start = mock.create_autospec(bench_run.start_by_hand, return_value=("hand-b-5585caf", sha))
+        monkeypatch.setattr(bench_run, "start_by_hand", start)
+        argv = ["test", "--board", "b", "-C", "d", "--set", "s", "--skip-build", "ref", "--", "a"]
+
+        exited = cli.main(argv)
+
+        assert exited == 0, f"bench test exits 0 having started the job, not {exited}"
+        given = (
+            inspect.signature(bench_run.start_by_hand)
+            .bind(*start.call_args.args, **start.call_args.kwargs)
+            .arguments
+        )
+        assert given == {
+            "root": bench_clone.root,
+            "board": "b",
+            "ref": "ref",
+            "source": "d",
+            "set_name": "s",
+            "skip_build": True,
+            "pytest_args": ["a"],
+        }, f"each option reaches the start of the job: {given}"
+        out = capsys.readouterr().out
+        assert out == f"started hand-b-5585caf {sha}\n", f"the started line: {out!r}"
+
+    def test_a_ref_that_does_not_resolve_exits_2_saying_so(self, bench_clone, monkeypatch, capsys):
+        start = mock.create_autospec(
+            bench_run.start_by_hand,
+            side_effect=subprocess.CalledProcessError(128, ["git", "rev-parse"]),
+        )
+        monkeypatch.setattr(bench_run, "start_by_hand", start)
+
+        exited = cli.main(["test", "--board", "b", "no-such-ref"])
+
+        assert exited == 2, f"bench test refuses with exit 2, not {exited}"
+        captured = capsys.readouterr()
+        assert captured.err == "BENCH ERROR: no-such-ref does not resolve to a commit\n", (
+            f"the refusal names the ref: {captured.err!r}"
+        )
+        assert captured.out == "", f"nothing is said started: {captured.out!r}"
 
 
 @pytest.fixture

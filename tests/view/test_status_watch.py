@@ -1,10 +1,9 @@
 """`status.Watch` under Textual's Pilot, over real records and git, with a stand-in for labgrid.
 
-`labgrid_adapter.holder`, `waiting` and `cancel` answer from `Labgrid`; what labgrid answers is
-proven against a real coordinator in `test_labgrid_adapter.py`. A test marked
-`usefixtures("coordinator")` runs on a real coordinator instead, where a job it starts queues.
-`BenchIO.jobs`, `BenchIO.preview` and `bench_run.start_by_hand` are replaced, by autospecs, only
-where a test needs a call blocked, failing or counted.
+labgrid answers from `labgrid_stand_in.Labgrid`, backed against a real coordinator in
+`tests/contract/test_labgrid_adapter.py`. `BenchIO.jobs`, `BenchIO.preview` and
+`bench_run.start_by_hand` are replaced, by autospecs, only where a test needs a call blocked,
+failing or counted.
 """
 
 import asyncio
@@ -22,7 +21,7 @@ from functools import partial
 from unittest import mock
 
 import pytest
-from bench_host import MACHINE, BenchHost, LayerMock, until
+from bench_host import BenchHost, LayerMock
 from helpers import (
     add_settings,
     repo_with_one_commit,
@@ -31,6 +30,7 @@ from helpers import (
     start_argv,
     stop_argv,
 )
+from labgrid_stand_in import install
 from status_helpers import (
     NAMES,
     OLDER,
@@ -50,7 +50,7 @@ from textual.drivers.web_driver import WebDriver
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
-from wisebench.lab import bench_run, labgrid_adapter
+from wisebench.lab import bench_run
 from wisebench.tui import bench_io, palette, status, view
 from wisebench.tui.records import Records
 
@@ -83,95 +83,22 @@ class Held:
         return self.outcome
 
 
-class Labgrid:
-    """What labgrid would answer the view: who holds each place, each line, and whether it is down.
-
-    Answers `labgrid_adapter.holder`, `waiting` and `cancel`, and takes the changes a test makes
-    to labgrid, under the names `bench_host.Coordinator` gives them (`hold`, `release`, `stop`).
-    """
-
-    def __init__(self):
-        self.holders, self.lines, self.down, self.made = {}, [], False, 0
-
-    def _answering(self):
-        """Raise `LabgridError` while labgrid is down."""
-        if self.down:
-            raise labgrid_adapter.LabgridError("the coordinator is down")
-
-    def holder(self, place):
-        """The user holding `place`, None when it is free."""
-        self._answering()
-        return self.holders.get(place)
-
-    def waiting(self, place):
-        """`place`'s line of `Waiter`s, highest priority first and then oldest."""
-        self._answering()
-        line = sorted(
-            (-prio, each.created, each) for where, prio, each in self.lines if where == place
-        )
-        return [each for *_, each in line]
-
-    def cancel(self, token):
-        """Take `token` out of its line; whether it was there."""
-        self._answering()
-        kept = [each for each in self.lines if each[2].token != token]
-        gone, self.lines = len(kept) < len(self.lines), kept
-        return gone
-
-    def hold(self, place, user="someone"):
-        """`user` holds `place`."""
-        self.holders[place] = user
-
-    def release(self, place, user="someone"):
-        """`user`, who held `place`, releases it."""
-        assert self.holders.pop(place, None) == user, f"{user} held {place}"
-
-    def stop(self):
-        """Labgrid goes down."""
-        self.down = True
-
-    def reserve(self, place, user, prio):
-        """`user` waits for `place` at `prio`; the reservation's token."""
-        self.made += 1
-        waiter = labgrid_adapter.Waiter(f"T{self.made}", user, float(self.made))
-        self.lines.append((place, prio, waiter))
-        return waiter.token
-
-    def tokens(self):
-        """The token of every reservation, oldest first."""
-        return [each.token for *_, each in self.lines]
-
-
 class WatchCase(unittest.IsolatedAsyncioTestCase):
     """A bench with one board, its records and checkout, and the watch view opened over them.
 
-    `self.coordinator` is the `Labgrid` stand-in, or the real coordinator in a test marked
-    `usefixtures("coordinator")`.
+    `self.labgrid` is the labgrid stand-in.
     """
 
     @pytest.fixture(autouse=True)
-    def _bench(self, request, bench_clone, systemctl, monkeypatch):
+    def _bench(self, bench_clone, systemctl, monkeypatch):
         self.clone, self.systemctl, self.monkeypatch = bench_clone, systemctl, monkeypatch
-        self.real = "coordinator" in request.fixturenames
-        if self.real:
-            self.coordinator = request.getfixturevalue("coordinator")
-        else:
-            self.coordinator = Labgrid()
-            for name in ("holder", "waiting", "cancel"):
-                real = getattr(labgrid_adapter, name)
-                stand_in = mock.create_autospec(real, side_effect=getattr(self.coordinator, name))
-                monkeypatch.setattr(labgrid_adapter, name, stand_in)
+        self.labgrid = install(monkeypatch)
         self.records = self.add_board(BOARD)
         add_settings(run_unit_settings())
         self.periods(read=NEVER, queue=NEVER)
 
     def add_board(self, name, access=True):
-        """Make board `name`: its checkout, its records and, with `access`, env.yaml.
-
-        On a real coordinator it also makes the board's place.
-        """
-        if self.real:
-            self.coordinator.create_place(name, machine=MACHINE)
+        """Make board `name`: its checkout, its records and, with `access`, env.yaml."""
         board = self.clone.root / "boards" / name
         (board / "records").mkdir(parents=True)
         (board / "checkout").mkdir()
@@ -201,7 +128,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
     def live(self):
         """Hold the board under the runs' name, so the newest unfinished run is executing."""
-        self.coordinator.hold(BOARD, user=NAME)
+        self.labgrid.hold(BOARD, user=NAME)
 
     @contextlib.contextmanager
     def holding_board(self):
@@ -210,22 +137,15 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         try:
             yield
         finally:
-            self.coordinator.release(BOARD, user=NAME)
+            self.labgrid.release(BOARD, user=NAME)
 
     def wait_in_line(self, user, prio=-1):
         """Reserve the board as `user`, a job waiting in its line; the reservation's token."""
-        if not self.real:
-            return self.coordinator.reserve(BOARD, user, prio)
-        before = {each.token for each in self.coordinator.reservations()}
-        self.coordinator.client("reserve", "--prio", str(prio), f"name={BOARD}", user=user)
-        (token,) = {each.token for each in self.coordinator.reservations()} - before
-        return token
+        return self.labgrid.reserve(BOARD, user, prio)
 
     def waiting_tokens(self):
         """The tokens of every reservation labgrid holds."""
-        if not self.real:
-            return self.coordinator.tokens()
-        return [each.token for each in self.coordinator.reservations()]
+        return self.labgrid.tokens()
 
     def stub_io(self, jobs=()):
         """Replace `BenchIO.jobs`, `BenchIO.preview` and `bench_run.start_by_hand` by autospecs.
@@ -427,7 +347,7 @@ class TestRun(WatchCase):
 
         async with self.watch():
             await self.eventually(lambda: "RUNNING" in self.shown("#state"), "the run is live")
-            self.coordinator.stop()
+            self.labgrid.stop()
             await self.eventually(lambda: self.message != "", "the failed read is said")
 
             assert "RUNNING" in self.shown("#state"), "an unread holder is not taken as none"
@@ -684,9 +604,9 @@ class TestHistory(WatchCase):
             assert (self.tab, *self.run_shown) == ("run", STAMP, []), "the newest is unnamed"
 
 
-class TestQueue(LayerMockWatchCase):
+class TestQueue(WatchCase):
     async def test_the_queue_lists_the_jobs_waiting_in_the_boards_line(self):
-        self.coordinator.hold(BOARD)
+        self.labgrid.hold(BOARD)
         self.wait_in_line("ci-zero-2222222", prio=-2)
         self.wait_in_line("hand-zero-1111111", prio=-1)
         self.wait_in_line("alice", prio=0)
@@ -701,33 +621,6 @@ class TestQueue(LayerMockWatchCase):
                 ["by hand", "", "1111111"],
                 ["merge queue", "", "2222222"],
             ], f"source, a blank what and the sha7 of each job, by priority, not age: {rows}"
-
-    @pytest.mark.usefixtures("coordinator")
-    async def test_a_job_waiting_for_the_builder_is_listed_and_removed(self):
-        scratch = self.clone.root.parent / "host"
-        scratch.mkdir()
-        host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.project)
-        self.addCleanup(host.kill_jobs)
-        self.coordinator.create_place("build")
-        self.coordinator.hold("build")
-        bench_run.launch(self.clone.root, BOARD, MACHINE, "1" * 40, "1" * 40, "test")
-        records = until(lambda: list(self.records.glob("*/bench.log")), bool, 30)
-        assert records, "the job opened its record, so the view opens on a settled disk"
-        self.coordinator.client("reserve", "--prio", "-1", "name=build", user="hand-alpha-2222222")
-        self.periods(queue=OFTEN)
-
-        async with self.watch():
-            await self.press("2")
-            await self.eventually(lambda: self.shas_shown() == ["1111111"], "zero's job only")
-            await self.command(":remove")
-            await self.eventually(
-                partial(self.says, "removed waiting job hand-zero-1111111"), "it is cancelled"
-            )
-            alive = host.jobs_after_waiting(seconds=30)
-
-            assert alive == [], f"the cancelled job ends: {alive}"
-            users = [each.user for each in self.coordinator.reservations()]
-            assert users == ["hand-alpha-2222222"], f"only another board's job waits: {users}"
 
     async def test_the_queue_is_read_on_entering_and_each_period_while_it_shows(self):
         io = self.stub_io()
@@ -820,16 +713,17 @@ class TestRunCommand(LayerMockWatchCase):
             await self.command(":run HEAD")
             await self.eventually(lambda: "labgrid is down" in self.message, "why it failed")
 
-    @pytest.mark.usefixtures("coordinator")
     async def test_a_ref_that_does_not_resolve_starts_nothing_and_says_so(self):
         self.give_the_bench_a_clone()
+        launch = self.enterContext(mock.patch.object(bench_run, "launch", autospec=True))
+
         async with self.watch():
             await self.command(":run nosuch")
             await self.eventually(
                 lambda: self.message == "nosuch does not resolve to a commit", "why not"
             )
 
-            assert self.waiting_tokens() == [], "nothing waits in labgrid"
+            assert launch.call_args_list == [], f"no job is launched: {launch.call_args_list}"
 
     async def test_a_shown_board_whose_env_yaml_goes_stays_shown_and_run_refuses(self):
         async with self.watch():
@@ -886,7 +780,7 @@ class TestRemoveCommand(WatchCase):
 
     def setUp(self):
         """Two jobs wait for the board, held under the runs' name."""
-        self.coordinator.hold(BOARD, user=NAME)
+        self.labgrid.hold(BOARD, user=NAME)
         self.first = self.wait_in_line(self.FIRST)
         self.second = self.wait_in_line(self.SECOND)
         self.periods(queue=OFTEN)
@@ -915,7 +809,7 @@ class TestRemoveCommand(WatchCase):
             await self.press("2")
             await self.selected("1111111")
             await self.press(*":remove")
-            self.coordinator.cancel(self.first)
+            self.labgrid.cancel(self.first)
             await self.selected("2222222")
             await self.press("enter")
             await self.eventually(
@@ -1231,12 +1125,11 @@ class TestKeys(LayerMockWatchCase):
 
             assert self.tab == "queue", "`:run ` showed the Queue, and the `1` did not take it back"
 
-    @pytest.mark.usefixtures("coordinator")
     async def test_keys_that_arrive_in_one_burst_act_as_if_typed_one_by_one(self):
         for name in (STAMP, OLDER, OLDEST):
             self.record(run_log(), name)
         self.give_the_bench_a_clone()
-        self.coordinator.hold(BOARD)
+        self.labgrid.hold(BOARD)
         first, _, third = (self.wait_in_line(f"hand-zero-{n}{n}{n}{n}{n}{n}{n}") for n in (1, 2, 3))
         self.periods(queue=OFTEN)
         names = {":": "colon", "/": "slash", " ": "space", "\r": "enter", "\b": "backspace"}

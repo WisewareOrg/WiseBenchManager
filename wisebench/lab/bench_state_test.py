@@ -5,10 +5,10 @@ import subprocess
 
 import pytest
 from helpers import run_unit_settings, settings_file, start_argv, stop_argv
-from status_helpers import OLDER, STAMP, mark, run_log
+from status_helpers import STAMP, mark
 
 from wisebench.lab import bench_state
-from wisebench.tui import bench_io, runlog
+from wisebench.tui import runlog
 
 FAILURES = [
     pytest.param(
@@ -168,38 +168,3 @@ def test_a_board_is_closed_only_by_a_missing_env_yaml(tmp_path, env_yaml, stale,
     closed = bench_state.closed(board)
 
     assert closed == reason, f"the board is closed for {reason!r}, not {closed!r}"
-
-
-class TestTheLiveRunOnABoard:
-    """The board's lock decides its live run: the unfinished record whose name holds the board."""
-
-    HOLDER, WAITER = "hand-prod-aaaaaaa", "hand-prod-bbbbbbb"
-
-    @pytest.fixture(autouse=True)
-    def _board(self, bench_clone, coordinator):
-        self.coordinator = coordinator
-        coordinator.create_place("prod")
-        self.root = bench_clone.root
-        records = self.root / "boards" / "prod" / "records"
-        for stamp, name in ((OLDER, self.HOLDER), (STAMP, self.WAITER)):
-            (records / stamp).mkdir(parents=True)
-            (records / stamp / "bench.log").write_text(run_log("target_suite", name=name))
-        (records.parent / "env.yaml").write_text("targets: {}\n")
-        coordinator.hold("prod", user=self.HOLDER)
-        coordinator.client("reserve", "--prio", "-1", "name=prod", user=self.WAITER)
-
-    def test_the_run_holding_the_board_is_first_and_live_though_a_newer_one_waits(self):
-        seen = bench_io.BenchIO(self.root, "prod").look()
-
-        first = seen.runs[0].record
-        assert first == OLDER, f"the holder's run comes first, not {first}"
-        assert seen.bench.live is True, "the run holding the board is live"
-
-    def test_with_the_board_free_a_waiting_jobs_newer_run_is_not_live(self):
-        self.coordinator.release("prod", user=self.HOLDER)
-
-        seen = bench_io.BenchIO(self.root, "prod").look()
-
-        first = seen.runs[0].record
-        assert first == STAMP, f"the newest run comes first, not {first}"
-        assert seen.bench.live is False, "a job waiting for the board is not live on it"

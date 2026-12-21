@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from wisebench.lab import bench_state
 from wisebench.tui import runlog
 
 STAMP = "20261110T030715Z"
@@ -100,6 +101,13 @@ def run_log(until=None, state="open", kind="run", ref="main", pr=31, name=None, 
 def parsed(text, suite_reports=None, record=STAMP):
     """The `Run` read from a log's text; `suite_reports` are the target suite's report lines."""
     return runlog.parse_run(record, text, {"target_suite": suite_reports or []})
+
+
+TEST_STARTED = mark("run started kind=test ref=main")
+LIVE = bench_state.Bench(live=True, timer="on")
+IDLE = bench_state.Bench(live=False, timer="on")
+PASSED = parsed(run_log())
+BUILDING = parsed(run_log("build"))
 
 
 def stage_of(run, name):

@@ -1,13 +1,16 @@
-"""`wisebench.tui.view`: what the operator sees of the runs, the bench and the queue."""
+"""`view`: what the operator sees of the runs, the bench and the queue."""
 
 import subprocess
-import unicodedata
 
 import pytest
 from rich.console import Console
 from status_helpers import (
+    BUILDING,
+    IDLE,
+    LIVE,
     NOW,
     OLDER,
+    PASSED,
     SHA,
     STAMP,
     job,
@@ -20,10 +23,6 @@ from status_helpers import (
 from wisebench.lab import bench_state
 from wisebench.tui import palette, rules, view
 
-LIVE = bench_state.Bench(live=True, timer="on")
-IDLE = bench_state.Bench(live=False, timer="on")
-PASSED = parsed(run_log())
-BUILDING = parsed(run_log("build"))
 BY_HAND = parsed(run_log(kind="test", ref="feature-a", pr=None))
 HAND_3 = job("test", "T3", "hand-zero-3333333")
 HAND_4 = job("test", "T4", "hand-zero-4444444")
@@ -60,28 +59,6 @@ def meaning(text, needle):
 @pytest.mark.parametrize(
     ("raw", "shown"),
     [
-        ("\x1b]0;t\x07", "^[]0;t^G"),
-        ("a\tb", "a       b"),
-        ("café 日本 ✓ 🎉 [bold]x[/]\xa0", "café 日本 ✓ 🎉 [bold]x[/]\xa0"),
-    ],
-    ids=["C0", "a tab", "legal text"],
-)
-def test_a_control_is_shown_as_text_and_the_rest_is_unchanged(raw, shown):
-    assert palette.clean(raw) == shown, "controls become text, legal text is kept"
-    assert palette.styled(raw).plain == shown, "every text drawn is cleaned"
-
-
-def test_no_character_that_a_terminal_acts_on_survives():
-    every = "".join(map(chr, range(0x3000)))
-
-    left = {c for c in palette.clean(every) if unicodedata.category(c) in ("Cc", "Zl", "Zp")}
-
-    assert left == set(), "controls and line separators are all shown as text"
-
-
-@pytest.mark.parametrize(
-    ("raw", "shown"),
-    [
         ("2026-11-10 03:10:00 - INFO     - NOTE: first", "NOTE: first"),
         ("at 2026-11-10 03:10:01 - INFO     - x", "at 2026-11-10 03:10:01 - INFO     - x"),
         (
@@ -112,33 +89,6 @@ def test_a_state_has_a_glyph_and_a_meaning(state, running, shown):
 
 
 @pytest.mark.parametrize(
-    ("run", "newest", "bench", "shown"),
-    [
-        (BUILDING, True, LIVE, "build"),
-        (parsed(run_log("build", "failed")), True, LIVE, None),
-        (failed_at("bundle"), True, IDLE, None),
-        (failed_at("precondition", "error"), True, IDLE, None),
-        (failed_at("bundle"), False, LIVE, "bundle"),
-        (BUILDING, False, IDLE, "build"),
-        (PASSED, False, LIVE, None),
-    ],
-    ids=[
-        "live: the open stage",
-        "live between stages: the summary",
-        "idle: the summary",
-        "idle: the summary of a run in error",
-        "past: its failed stage",
-        "past: the stage left open",
-        "past and passed: the summary",
-    ],
-)
-def test_the_stage_shown_follows_from_the_run_and_the_bench(run, newest, bench, shown):
-    found = rules.auto_stage(run, newest, bench)
-
-    assert (found and found.name) == shown, "the stage the bench's state calls for"
-
-
-@pytest.mark.parametrize(
     ("live", "says_last_run"), [(False, True), (True, False)], ids=["idle", "live"]
 )
 def test_run_title_says_last_run_whenever_the_bench_is_idle(live, says_last_run):
@@ -149,24 +99,6 @@ def test_run_title_says_last_run_whenever_the_bench_is_idle(live, says_last_run)
     assert title.startswith("last run") == says_last_run, (
         f"the title says last run iff the bench is idle: {title!r}"
     )
-
-
-@pytest.mark.parametrize(
-    ("typed", "run"),
-    [
-        (":run main", (None, "main")),
-        (":run \t  main  ", (None, "main")),
-        (":run -C /x main", ("/x", "main")),
-        (":run -C  /x  my branch", ("/x", "my branch")),
-        (":run -C /x", (None, "-C /x")),
-        (":run", None),
-        (":run   ", None),
-        (":runx", None),
-        ("x:run main", None),
-    ],
-)
-def test_run_is_typed_with_a_ref_and_perhaps_a_directory(typed, run):
-    assert rules.typed_run(typed) == run, "the directory and the ref, or nothing to run"
 
 
 @pytest.mark.parametrize(

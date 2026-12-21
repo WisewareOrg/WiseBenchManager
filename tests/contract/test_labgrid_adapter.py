@@ -6,6 +6,7 @@ import time
 
 import pytest
 from bench_host import until
+from helpers import MACHINE
 
 from wisebench.lab import labgrid_adapter
 
@@ -109,6 +110,25 @@ class TestHolder:
         assert holder == "alice", f"the user, without its host: {holder!r}"
 
 
+class TestTags:
+    """`tags()` is every place's tags by its name; an untagged place's are empty."""
+
+    @pytest.fixture(autouse=True)
+    def _places(self, coordinator):
+        coordinator.create_place(PLACE)
+        coordinator.create_place(OTHER, machine=MACHINE)
+
+    @pytest.mark.parametrize(
+        ("place", "expected"),
+        [(OTHER, {"machine": MACHINE}), (PLACE, {})],
+        ids=["tagged", "untagged"],
+    )
+    def test_each_place_answers_its_own_tags(self, place, expected):
+        tags = labgrid_adapter.tags()
+
+        assert tags[place] == expected, f"{place} has the tags {expected}: {tags}"
+
+
 class ReservingCase:
     """Two held places, so what is reserved on them keeps waiting, and a way to reserve."""
 
@@ -180,7 +200,8 @@ class TestCancel(ReservingCase):
 
 
 class TestWhileTheCoordinatorIsDown(ReservingCase):
-    """A call made once the coordinator has stopped raises `LabgridError`, not a labgrid error."""
+    """A call made once the coordinator has stopped raises `LabgridError`, not a labgrid error,
+    entering a line included; a wait it stops raises `Cancelled`."""
 
     @pytest.mark.parametrize(
         "call",
@@ -188,6 +209,7 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
             pytest.param(lambda: labgrid_adapter.holder(PLACE), id="holder"),
             pytest.param(lambda: labgrid_adapter.waiting(PLACE), id="waiting"),
             pytest.param(lambda: labgrid_adapter.cancel("no-such-token"), id="cancel"),
+            pytest.param(labgrid_adapter.tags, id="tags"),
         ],
     )
     def test_the_call_raises_labgrid_error(self, call):
@@ -204,3 +226,29 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
         error = until(raised, bool, DOWN_FOR)
 
         assert error is not None, f"a call within {DOWN_FOR} s of the stop raises LabgridError"
+
+    def test_entering_a_line_once_the_coordinator_has_stopped_raises_labgrid_error(self):
+        labgrid_adapter.waiting(PLACE)
+        self.coordinator.stop()
+
+        with (
+            pytest.raises(labgrid_adapter.LabgridError),
+            labgrid_adapter.line(OTHER, 0),
+        ):
+            pytest.fail("the place is held though the coordinator had stopped")
+
+    def test_a_line_waiting_for_the_place_when_the_coordinator_stops_raises_cancelled(self):
+        with (
+            pytest.raises(labgrid_adapter.Cancelled),
+            labgrid_adapter.line(PLACE, 0, on_wait=self.coordinator.stop),
+        ):
+            pytest.fail("the place is held though the coordinator stopped while the line waited")
+
+    def test_releasing_the_place_once_the_coordinator_has_stopped_raises_labgrid_error(self):
+        self.coordinator.release(PLACE)
+
+        with (
+            pytest.raises(labgrid_adapter.LabgridError),
+            labgrid_adapter.line(PLACE, 0),
+        ):
+            self.coordinator.stop()

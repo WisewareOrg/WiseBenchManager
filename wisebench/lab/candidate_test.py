@@ -1,11 +1,13 @@
-"""`Candidate.run`: one test per failure class, the happy-path order, the real suite; the git
-helpers `resolve`, `preview` and `fetch_from`; and the tree functions `make_worktree` and
-`checkout_commit`."""
+"""`Candidate.run`: one test per failure class, the happy-path order, the builder phase, the real
+suite; `_run_step` stopping an overrun step; the git helpers `resolve`, `preview` and `fetch_from`,
+with and without a source directory; the tree functions `make_worktree` and `checkout_commit`; and
+`keep_bundles`."""
 
 import contextlib
 import functools
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -17,14 +19,14 @@ from pathlib import Path
 
 import pytest
 from helpers import (
-    TIMES_OUT,
+    MACHINE,
     a_job,
     git,
+    has_commit,
     head_sha,
     hold,
-    marker_lines,
     repo_with_one_commit,
-    stub_popen,
+    source_repo,
     worktrees,
     write_bench_toml,
     write_lg_env,
@@ -34,6 +36,98 @@ from tenacity import Retrying, stop_after_delay, wait_fixed
 
 from wisebench.lab import candidate
 from wisebench.lab.labgrid_adapter import Cancelled
+
+
+def marker_lines(tmp_path):
+    """Return the run's `bench:` lines from bench.log, timestamp stripped."""
+    log_text = next((tmp_path / "records").rglob("bench.log")).read_text()
+    return [
+        re.sub(r"^bench: \S+ ", "", line)
+        for line in log_text.splitlines()
+        if line.startswith("bench: ")
+    ]
+
+
+TIMES_OUT = object()
+
+
+class FakePopen:
+    """A `subprocess.Popen` stand-in for `candidate._git`: scripted output, a pid no process has.
+
+    `communicate(timeout=...)` returns the scripted `(stdout, stderr)`, or, for `TIMES_OUT`,
+    raises `TimeoutExpired` once and then returns empty output, as a reaped child does.
+    """
+
+    _pids = iter(range(4_300_000, 5_000_000))
+
+    def __init__(self, command, outcome, timeouts=None):
+        """Script `outcome`, a `(stdout, stderr, returncode)` tuple or `TIMES_OUT`."""
+        self.args = self.command = command
+        self.outcome, self.timeouts = outcome, timeouts
+        self.pid = next(self._pids)
+        self.returncode = None
+        self.expired = False
+
+    def communicate(self, input=None, timeout=None):
+        """The scripted output; the timeout asked for is recorded."""
+        if self.timeouts is not None:
+            self.timeouts.append(timeout)
+        if self.outcome is TIMES_OUT:
+            if not self.expired:
+                self.expired = True
+                raise subprocess.TimeoutExpired(self.command, timeout)
+            self.returncode = -9
+            return "", ""
+        stdout, stderr, self.returncode = self.outcome
+        return stdout, stderr
+
+    def wait(self, timeout=None):
+        """The return code."""
+        return self.returncode
+
+    def poll(self):
+        """The return code, None until the output was read."""
+        return self.returncode
+
+    def kill(self):
+        """Nothing to kill."""
+
+    def __enter__(self):
+        """Context-manager use, as `subprocess.run` makes of Popen."""
+        return self
+
+    def __exit__(self, *exc):
+        """Nothing to release."""
+
+
+def stub_popen(monkeypatch, answer, calls=None, kwargs_seen=None, timeouts=None):
+    """Replace `subprocess.Popen` with `FakePopen`s scripted by `answer`.
+
+    `os.killpg` is replaced by a recorder too, so no test can signal a real process group.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Restores both at teardown.
+        answer (callable): Called with the command; returns `(stdout, stderr, returncode)` or
+            `TIMES_OUT`, or fails the test for a command it does not expect.
+        calls (list | None): Each command is appended.
+        kwargs_seen (list | None): Each Popen call's keyword arguments are appended.
+        timeouts (list | None): The `timeout` of each `communicate` call is appended.
+
+    Returns:
+        list: The `(pgid, signal)` of each `os.killpg` call.
+    """
+    killed = []
+
+    def popen(command, **kwargs):
+        if calls is not None:
+            calls.append(command)
+        if kwargs_seen is not None:
+            kwargs_seen.append(kwargs)
+        return FakePopen(command, answer(command), timeouts)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(os, "killpg", lambda pgid, sig: killed.append((pgid, sig)))
+    return killed
 
 
 def test_a_dirty_tree_raises_runtime_error(monkeypatch, tmp_path):
@@ -851,6 +945,8 @@ class PostRecorder:
 
     Attributes:
         events (list[str]): `released` when a held phase ends, `posted` at each post, in order.
+        phases (list[str]): `hold <phase>` as a phase is held and `release <phase>` as it ends,
+            in order.
         posted (list[Posted]): Each post, in order.
         failures (list[OSError]): What the posts raised, in order; empty unless `raises` is set.
         raises (bool): Whether every post raises `OSError("post failed <n>")`.
@@ -859,6 +955,7 @@ class PostRecorder:
     def __init__(self):
         """Start with nothing recorded and posts that succeed."""
         self.events, self.posted, self.failures, self.raises = [], [], [], False
+        self.phases = []
 
     def post(self, outcome, run_dir):
         """Record the call, then raise if `raises` is set."""
@@ -870,11 +967,13 @@ class PostRecorder:
 
     @contextlib.contextmanager
     def holding(self, phase):
-        """Hold nothing; note the release when the phase's body ends."""
+        """Hold nothing; note the hold, and the release when the phase's body ends."""
+        self.phases.append(f"hold {phase}")
         try:
             yield
         finally:
             self.events.append("released")
+            self.phases.append(f"release {phase}")
 
 
 @contextlib.contextmanager
@@ -967,6 +1066,237 @@ class TestAFaultPost:
         assert not any(re.fullmatch(r"run (passed|failed|error)", line) for line in lines), (
             f"a cancel writes no result line: {lines}"
         )
+
+
+BUNDLE = f"update-bundle-{MACHINE}.raucb"
+STEPS = ("precondition", "build", "bundle", "host_suite", "board precondition", "target_suite")
+BUILDER = ["the precondition", "the build", "the bundle", "host_suite"]
+BOARD = ["the precondition", "target_suite"]
+
+
+class TestTheBuilderPhase:
+    """README "The job", step 1 and the hook environment of "What a layer provides": the builder is
+    held only while no image is kept, the build is kept once, and each phase's steps get their own
+    environment.
+
+    Every step is recorded, not run, and passes; `PostRecorder.holding` records each hold.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _setup(self, monkeypatch, tmp_path):
+        monkeypatch.chdir(tmp_path)
+        self.tmp_path = tmp_path
+        self.calls = _stub_subprocess(monkeypatch)
+        write_bench_toml(
+            tmp_path, precondition="the precondition", build="the build", bundle="the bundle"
+        )
+        self.recorder = PostRecorder()
+        self.job = a_job(tmp_path, "HEAD", "replay", sha="deadbeef")
+        self.image = self.job.image_dir
+        self.partial = self.image.with_name(f"{self.image.name}.partial")
+
+    def run(self, holding=None):
+        """Run the job with the board's env file `<tmp_path>/env.yaml`, the recorder's holds by
+        default."""
+        self.job.run(str(self.tmp_path / "env.yaml"), [], holding=holding or self.recorder.holding)
+
+    def ran(self):
+        """Each hook's command and each suite's path, in the order they ran."""
+        return [
+            command if isinstance(command, str) else command[6] for command, _ in _steps(self.calls)
+        ]
+
+    def steps(self):
+        """Each recorded hook and suite, by its name in `STEPS`, as `(command, env)`."""
+        return dict(zip(STEPS, _steps(self.calls), strict=True))
+
+    def files_in(self, folder):
+        """The names in `folder`, sorted; None when it does not exist."""
+        return sorted(each.name for each in folder.iterdir()) if folder.exists() else None
+
+    @pytest.mark.parametrize(
+        ("before", "holds_the_builder", "steps", "kept"),
+        [
+            pytest.param({"image": [BUNDLE]}, False, BOARD, [BUNDLE], id="kept with a bundle"),
+            pytest.param({"image": ["other"]}, False, BOARD, ["other"], id="holds any file"),
+            pytest.param({"image": []}, True, BUILDER + BOARD, [BUNDLE], id="empty"),
+            pytest.param(
+                {"partial": ["planted"]}, True, BUILDER + BOARD, [BUNDLE], id="a stale .partial"
+            ),
+        ],
+    )
+    def test_the_build_runs_holding_the_builder_only_when_no_image_is_kept(
+        self, before, holds_the_builder, steps, kept
+    ):
+        for folder, names in before.items():
+            path = {"image": self.image, "partial": self.partial}[folder]
+            path.mkdir(parents=True)
+            for name in names:
+                (path / name).write_text(f"{folder} before the job\n")
+
+        self.run()
+
+        held = "hold builder" in self.recorder.phases
+        assert held is holds_the_builder, f"the builder is held: {self.recorder.phases}"
+        assert self.ran() == steps, f"the steps that ran are {steps}: {self.ran()}"
+        assert self.files_in(self.image) == kept, f"the image folder holds {kept}"
+        assert not self.partial.exists(), f"no partial image is left: {self.files_in(self.partial)}"
+
+    def test_a_waiter_that_finds_the_image_kept_once_it_holds_the_builder_skips_its_build(self):
+        @contextlib.contextmanager
+        def another_job_keeps_the_image_while_this_one_waits(phase):
+            if phase == "builder":
+                self.image.mkdir(parents=True)
+                (self.image / BUNDLE).touch()
+            with self.recorder.holding(phase):
+                yield
+
+        self.run(another_job_keeps_the_image_while_this_one_waits)
+
+        assert "hold builder" in self.recorder.phases, "the job waited for the builder"
+        assert self.ran() == BOARD, f"only the board's steps run: {self.ran()}"
+        assert "stage build skipped" in marker_lines(self.tmp_path), "the record says it skipped"
+
+    def test_the_builder_is_released_before_the_board_is_held(self):
+        self.run()
+
+        assert self.recorder.phases == [
+            "hold builder",
+            "release builder",
+            "hold board",
+            "release board",
+        ], f"one place at a time, the builder first: {self.recorder.phases}"
+
+    @pytest.mark.parametrize(
+        ("names", "environment", "options"),
+        [
+            pytest.param(
+                ("precondition", "build", "bundle", "host_suite"),
+                {"BENCH_HOLDS_BUILD": "1", "BENCH_MACHINE": MACHINE},
+                {},
+                id="builder steps",
+            ),
+            pytest.param(
+                ("target_suite",),
+                {"BENCH_HOLDS_BUILD": None, "BENCH_MACHINE": MACHINE, "BENCH_SET": "replay"},
+                {"--lg-env": "env.yaml", "--bench-image": f"images/deadbeef/{MACHINE}/{BUNDLE}"},
+                id="the target suite",
+            ),
+        ],
+    )
+    def test_each_phases_steps_get_that_phases_environment(self, names, environment, options):
+        self.run()
+
+        steps = self.steps()
+        for name in names:
+            command, env = steps[name]
+            for variable, value in environment.items():
+                assert env.get(variable) == value, (
+                    f"{name} gets {variable}={value}, not {env.get(variable)!r}"
+                )
+            priority = env.get("BENCH_PRIORITY")
+            assert float(priority) == -1, f"{name} gets the job's priority -1, not {priority!r}"
+            for flag, path in options.items():
+                assert flag in command, f"{name} is given {flag}: {command}"
+                given = command[command.index(flag) + 1]
+                assert given == str(self.tmp_path / path), f"{name} gets {flag} {path}: {command}"
+
+
+def _a_faulting_host_suite(tree):
+    """Write a host suite whose pytest exits 3, as pytest faulting does."""
+    suite = tree / "host_suite"
+    suite.mkdir(exist_ok=True)
+    (suite / "test_one.py").write_text(
+        "import pytest\n\n\ndef test_one():\n    pytest.exit('fault', returncode=3)\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("breaks", "raised", "reason"),
+    [
+        pytest.param(
+            lambda tree: write_bench_toml(tree, build="exit 3"),
+            candidate.CandidateFailure,
+            "build exited 3",
+            id="build fails",
+        ),
+        pytest.param(
+            lambda tree: write_suite(tree, "host_suite", passing=False),
+            candidate.CandidateFailure,
+            "host_suite failed",
+            id="host suite fails",
+        ),
+        pytest.param(
+            _a_faulting_host_suite,
+            candidate.BenchFailure,
+            "host_suite pytest exited 3",
+            id="host suite faults",
+        ),
+    ],
+)
+def test_no_image_is_kept_unless_the_host_suite_passes(lg_env, tmp_path, breaks, raised, reason):
+    """README "The job", step 1: a build is kept only once its host suite has passed."""
+    breaks(tmp_path)
+    job = a_job(tmp_path)
+
+    with pytest.raises(raised, match=reason):
+        job.run(lg_env, [], holding=hold)
+
+    assert not job.image_dir.exists(), f"nothing is kept: {list(job.image_dir.parent.iterdir())}"
+
+
+class Overran(Exception):
+    """What ends a step's wait when its job overruns, as `SIGALRM`'s handler does in a job."""
+
+
+def test_an_overrunning_steps_whole_group_gets_sigterm_and_is_gone_before_run_step_returns(
+    monkeypatch, tmp_path
+):
+    """README "The job": a job that ends while a step runs stops the step first, `SIGTERM` to the
+    step's processes, before it releases its place.
+
+    The step is a real `sh` that starts a child in its process group; the child traps `TERM`,
+    notes it, and takes half a second to exit. The step's wait ends in `Overran` once the child
+    has set its trap. The group is given ten seconds to empty, not five minutes, so a defect fails
+    the test promptly.
+    """
+    events, ready = tmp_path / "child.log", tmp_path / "child.pid"
+    child = (
+        f"trap 'echo term >> {events}; sleep 0.5; echo exit >> {events}; exit 0' TERM; "
+        f"echo $$ > {ready}.new; mv {ready}.new {ready}; while :; do sleep 0.1; done"
+    )
+
+    class OverrunningPopen(subprocess.Popen):
+        """A `Popen` whose first wait ends in `Overran` once the child is ready."""
+
+        overran = False
+
+        def wait(self, timeout=None):
+            if not OverrunningPopen.overran:
+                OverrunningPopen.overran = True
+                for attempt in Retrying(
+                    stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True
+                ):
+                    with attempt:
+                        assert ready.exists(), "the child has set its trap"
+                raise Overran
+            return super().wait(timeout)
+
+    monkeypatch.setattr(subprocess, "Popen", OverrunningPopen)
+    monkeypatch.setattr(candidate, "STOP_WAIT", 10)
+    try:
+        with pytest.raises(Overran):
+            candidate._run_step(f"sh -c {shlex.quote(child)} & wait", shell=True, cwd=tmp_path)
+        noted = events.read_text().split() if events.exists() else []
+        pid = int(ready.read_text())
+    finally:
+        if ready.exists():
+            with contextlib.suppress(ProcessLookupError, ValueError):
+                os.kill(int(ready.read_text()), signal.SIGKILL)
+
+    assert "term" in noted, f"the child, in the step's group, got SIGTERM: {noted}"
+    assert "exit" in noted, f"the child had exited when the step returned: {noted}"
+    assert not _alive(pid), f"no process of the step's group is left: {pid}"
 
 
 class TestGit:
@@ -1141,6 +1471,57 @@ class TestGit:
         status = next(command for command, _ in seen if "status" in command)
         assert status[:3] == ["git", "--no-optional-locks", "status"], f"no locks: {status}"
         assert "--porcelain" in status, f"machine-readable: {status}"
+
+    def refs_and_fetch_head(self):
+        """The repo's refs, and whether its `FETCH_HEAD` exists."""
+        refs = self.git_out("for-each-ref")
+        return refs, (self.repo / ".git" / "FETCH_HEAD").exists()
+
+    def test_a_ref_resolves_in_the_source_directory_not_the_checkout(self):
+        """README "Commands", `bench test -C`: a tag the checkout alone holds does not resolve."""
+        source = self.tmp_path / "src"
+        source_repo(source)
+        self.git_out("tag", "only-here")
+
+        with pytest.raises(subprocess.CalledProcessError):
+            candidate.resolve(self.repo, "only-here", str(source))
+
+    def test_a_relative_source_directory_is_taken_against_the_callers_directory(self, monkeypatch):
+        unpushed = source_repo(self.tmp_path / "work" / "src")
+        (self.tmp_path / "work" / "here").mkdir()
+        monkeypatch.chdir(self.tmp_path / "work" / "here")
+
+        candidate.fetch_from(self.repo, "../src", unpushed)
+
+        assert has_commit(self.repo, unpushed), f"../src is the caller's sibling, at {unpushed}"
+
+    def test_a_leading_tilde_in_the_source_directory_names_the_home_directory(self):
+        unpushed = source_repo(self.tmp_path / "src")
+
+        preview = candidate.preview(self.repo, "HEAD", "~/src")
+
+        assert preview["sha"] == unpushed, f"~/src is HOME's, at {unpushed}: {preview}"
+
+    def test_preview_of_a_source_directory_takes_the_commit_from_it_and_clean_from_the_checkout(
+        self,
+    ):
+        unpushed = source_repo(self.tmp_path / "src")
+        (self.repo / "tracked.txt").write_text("changed\n")
+
+        preview = candidate.preview(self.repo, "HEAD", str(self.tmp_path / "src"))
+
+        assert preview == {"sha": unpushed, "subject": "unpushed work", "clean": False}, (
+            f"the directory's commit and subject, the checkout's dirty tree: {preview}"
+        )
+
+    def test_a_fetch_from_a_directory_writes_the_commit_and_no_ref_and_no_fetch_head(self):
+        unpushed = source_repo(self.tmp_path / "src")
+        before = self.refs_and_fetch_head()
+
+        candidate.fetch_from(self.repo, str(self.tmp_path / "src"), unpushed)
+
+        assert has_commit(self.repo, unpushed), f"the clone holds {unpushed}"
+        assert self.refs_and_fetch_head() == before, "no ref and no FETCH_HEAD is written"
 
 
 class TestTheTreeFunctions:
