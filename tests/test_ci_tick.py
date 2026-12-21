@@ -81,6 +81,18 @@ class TestTheCiTick:
             f"the second entry is the next tick's: {self.github.started}"
         )
 
+    def test_a_tick_runs_without_a_run_unit(self):
+        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
+        assert "[run]" not in settings_file().read_text(), "the settings have no [run] table"
+
+        ticked = cli.main(["run"])
+        waiting = self.waiting(2)
+
+        assert ticked == 0, f"the tick exits 0 with no [run] unit, not {ticked}"
+        assert waiting == {self.job("zero", self.first), self.job("three", self.first)}, (
+            f"each CI board's job waits as it does with a [run] unit: {waiting}"
+        )
+
     def test_ticks_post_each_types_check_in_progress_once_per_entry(self):
         self.tick_twice()
         self.waiting(4)

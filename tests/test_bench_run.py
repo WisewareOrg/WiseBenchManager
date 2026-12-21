@@ -376,6 +376,32 @@ class TestAJob:
             )
         ], f"check 7 is completed as a bench fault: {github.completed_in_jobs()}"
 
+    def test_a_ci_job_sent_sigterm_while_holding_completes_its_check_as_a_bench_fault(self):
+        github = self.github_in_the_jobs()
+        self.keep_image()
+        self.layer.make(target_suite="hang")
+        self.launch_ci(self.sha)
+        for attempt in eventually():
+            with attempt:
+                assert self.steps("target_suite"), "the job is in its target suite"
+        pids = until(self.bench.job_pids, bool, 30)
+        assert len(pids) == 1, f"one job is running: {pids}"
+        os.kill(pids[0], signal.SIGTERM)
+
+        alive = self.bench.jobs_after_waiting(seconds=30)
+
+        assert alive == [], f"the job ends: {alive}"
+        (record,) = self.bench.records("prod")
+        assert github.completed_in_jobs() == [
+            (
+                f"bench ({MACHINE})",
+                7,
+                "failure",
+                "bench fault",
+                f"boards/prod/records/{record.parent.name}",
+            )
+        ], f"check 7 is completed as a bench fault: {github.completed_in_jobs()}"
+
     def test_a_hand_jobs_bench_fault_completes_no_check(self):
         github = self.github_in_the_jobs()
         self.layer.make(target_suite="fault")
