@@ -360,7 +360,10 @@ class TestTheProxyFixture(SuiteCase):
         ],
     )
     def test_proxy_fixture_records_its_counts_and_a_kill_never_ends_the_session(self, body, counts):
-        """`served_count` sums the replays, not the requests; a kill is counted, and both pass."""
+        """`served_count` sums the replays, not the requests, and a kill is counted.
+
+        Both of the suite's tests, `test_it` and `test_another`, still pass.
+        """
         record_dir = self.in_a_job()
 
         result = self.suite(body)

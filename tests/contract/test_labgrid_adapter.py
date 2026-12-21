@@ -54,15 +54,17 @@ class TestTheWaitingNotice:
 
         with labgrid_adapter.line(PLACE, 0, on_wait=self.notice):
             waited = time.monotonic() - since
+        notices = self.notices
 
         assert waited >= HELD_FOR, f"the line waits {HELD_FOR} s for the place, not {waited:.2f} s"
-        assert self.notices == 1, f"one notice across every waiting poll, not {self.notices}"
+        assert notices == 1, f"one notice across every waiting poll, not {notices}"
 
     def test_no_notice_is_given_when_the_place_is_free(self):
         with labgrid_adapter.line(PLACE, 0, on_wait=self.notice):
             pass
+        notices = self.notices
 
-        assert self.notices == 0, f"a free place is taken with no notice, not {self.notices}"
+        assert notices == 0, f"a free place is taken with no notice, not {notices}"
 
 
 class TestClose:

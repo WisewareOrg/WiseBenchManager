@@ -144,7 +144,8 @@ class TestTheStatusCommand(CliCase):
         err = self.capsys.readouterr().err
         assert "--watch" in err, f"it names --watch: {err!r}"
         assert "invalid choice" not in err, f"it is not an unknown subcommand: {err!r}"
-        assert self.started() == [], f"nothing is started: {self.started()}"
+        started = self.started()
+        assert started == [], f"nothing is started: {started}"
 
 
 class TestTheStateFolderKey(CliCase):
@@ -170,7 +171,8 @@ class TestTheStateFolderKey(CliCase):
         err = self.capsys.readouterr().err
         says = f"BENCH ERROR: {refused.value}\n"
         assert err == says, f"the refusal is the one line {says!r}: {err!r}"
-        assert self.started() == [], f"nothing is started: {self.started()}"
+        started = self.started()
+        assert started == [], f"nothing is started: {started}"
 
     def test_help_exits_0_without_the_key(self):
         settings_file().write_text("")

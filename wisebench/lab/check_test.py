@@ -234,6 +234,7 @@ class TestTheMergeQueue(CheckCase):
         self.answer(json.loads((FIXTURES / "merge_queue_response.json").read_text()))
 
         entries = self.check().merge_queue()
+        sent = self.sent
 
         assert entries == [
             {
@@ -252,8 +253,8 @@ class TestTheMergeQueue(CheckCase):
                 "sha": None,
             },
         ], f"each entry's PR, title and built commit, in GitHub's order: {entries}"
-        assert len(self.sent) == 1, f"one request is sent: {self.sent}"
-        (request,) = self.sent
+        assert len(sent) == 1, f"one request is sent: {sent}"
+        (request,) = sent
         assert request["variables"] == {"owner": "acme", "name": "layer"}, (
             f"it asks for acme/layer: {request['variables']}"
         )

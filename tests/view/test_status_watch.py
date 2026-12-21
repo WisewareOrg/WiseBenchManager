@@ -366,14 +366,13 @@ class TestRun(WatchCase):
         self.live()
 
         async with self.watch():
-            assert "PR #31" in self.shown("#title"), f"the run's title: {self.shown('#title')!r}"
-            assert self.keys_of("#stages") == list(NAMES), (
-                f"every stage of the run: {self.keys_of('#stages')!r}"
-            )
-            assert list(self.log.lines) == ["hello"], (
-                f"the open stage's output: {list(self.log.lines)!r}"
-            )
-            assert "RUNNING" in self.shown("#state"), f"the bench's state: {self.shown('#state')!r}"
+            title, stages = self.shown("#title"), self.keys_of("#stages")
+            lines, state = list(self.log.lines), self.shown("#state")
+
+            assert "PR #31" in title, f"the run's title: {title!r}"
+            assert stages == list(NAMES), f"every stage of the run: {stages!r}"
+            assert lines == ["hello"], f"the open stage's output: {lines!r}"
+            assert "RUNNING" in state, f"the bench's state: {state!r}"
 
     async def test_a_failed_labgrid_read_keeps_what_was_read_and_says_why(self):
         self.periods(read=OFTEN)
@@ -388,10 +387,9 @@ class TestRun(WatchCase):
             await self.assert_eventually(
                 lambda: self.message, lambda value: value != "", "the failed read is said"
             )
+            state = self.shown("#state")
 
-            assert "RUNNING" in self.shown("#state"), (
-                f"an unread holder is not taken as none: {self.shown('#state')!r}"
-            )
+            assert "RUNNING" in state, f"an unread holder is not taken as none: {state!r}"
 
     async def test_the_stage_shown_follows_the_run_until_one_is_picked_and_1_goes_back(self):
         self.record(run_log("build"))
@@ -408,12 +406,13 @@ class TestRun(WatchCase):
             await self.read()
             picked = self.stage
             await self.press("1")
+            back = self.stage
 
             assert followed == ["build", "bundle", "host_suite"], (
                 f"it follows with nothing picked: {followed!r}"
             )
             assert picked == "bundle", f"a picked stage stays: {picked!r}"
-            assert self.stage == "target_suite", f"1 goes back to the stage running: {self.stage!r}"
+            assert back == "target_suite", f"1 goes back to the stage running: {back!r}"
 
     async def test_output_appears_once_in_order_one_row_a_line(self):
         self.record(run_log("build", build=output("a", "b")))
@@ -434,8 +433,9 @@ class TestRun(WatchCase):
 
         async with self.watch():
             await self.press("k")
+            lines = list(self.log.lines)
 
-            assert list(self.log.lines) == ["p"], f"only the stage shown: {list(self.log.lines)!r}"
+            assert lines == ["p"], f"only the stage shown: {lines!r}"
 
     async def test_the_log_follows_at_its_end_only(self):
         lines = [f"line {i}" for i in range(100)]
@@ -451,11 +451,12 @@ class TestRun(WatchCase):
             await self.press("G")
             self.record(run_log("build", build=output(*lines, "more", "and more")))
             await self.read()
+            followed = self.log.scroll_y
 
             assert at_end > 0, f"the log is longer than its pane: {at_end!r}"
             assert held == 0, f"scrolled up, it holds still: {held!r}"
-            assert self.log.scroll_y == at_end + 2, (
-                f"G follows the log as it grows: {self.log.scroll_y!r}, expected {at_end + 2!r}"
+            assert followed == at_end + 2, (
+                f"G follows the log as it grows: {followed!r}, expected {at_end + 2!r}"
             )
 
 
@@ -508,12 +509,13 @@ class TestSuite(WatchCase):
             await self.press("enter", "G")
             self.suite(body, output("y"))
             await self.read()
+            kept = self.cursor_row
 
             assert landed == ["a", "b", "b", "a"], (
                 f"running, the next running, failed, the first: {landed!r}"
             )
-            assert self.cursor_row == "c", (
-                f"with the focus in the tests, the cursor is the operator's: {self.cursor_row!r}"
+            assert kept == "c", (
+                f"with the focus in the tests, the cursor is the operator's: {kept!r}"
             )
 
     async def test_a_suites_own_output_is_the_first_row_open_when_the_stage_errored(self):
@@ -549,13 +551,14 @@ class TestSuite(WatchCase):
             await self.read()
             after_read = [row.open for row in self.tests]
             await self.press("G", "space")
+            opened = self.tests
 
             assert left == [True, False], (
                 f"the passed test opened, the running one folded: {left!r}"
             )
             assert after_read == [True, False], f"both stay as they were left: {after_read!r}"
-            assert self.tests == [("a", True, ["passed"]), ("b", True, ["one", "two"])], (
-                f"opened on all of its output: {self.tests!r}"
+            assert opened == [("a", True, ["passed"]), ("b", True, ["one", "two"])], (
+                f"opened on all of its output: {opened!r}"
             )
 
     async def test_output_then_failure_lines_show_once_in_order_as_either_grows(self):
@@ -669,9 +672,10 @@ class TestHistory(WatchCase):
             self.record(run_log())
             await self.read()
             await self.press("3")
+            ended = self.result_shown
 
             assert live == "running", f"it was running: {live!r}"
-            assert self.result_shown == "passed", f"it ended: {self.result_shown!r}"
+            assert ended == "passed", f"it ended: {ended!r}"
 
     @property
     def result_shown(self):
@@ -686,12 +690,12 @@ class TestHistory(WatchCase):
             await self.press("3", "j", "enter")
             past_tab, (past_record, past_named) = self.tab, self.run_shown
             await self.press("3", "g", "enter")
-            record, named = self.run_shown
+            tab, (record, named) = self.tab, self.run_shown
 
             assert past_tab == "run", f"Enter shows Run: {past_tab!r}"
             assert past_record == OLDER, f"the run under the cursor shows: {past_record!r}"
             assert past_named == [OLDER], f"its tab names it: {past_named!r}"
-            assert self.tab == "run", f"Enter shows Run again: {self.tab!r}"
+            assert tab == "run", f"Enter shows Run again: {tab!r}"
             assert record == STAMP, f"the newest run shows: {record!r}"
             assert named == [], f"the newest is unnamed on its tab: {named!r}"
 
@@ -875,9 +879,10 @@ class TestRunCommand(WatchCase):
                 lambda value: '"first", clean tree' in value,
                 "the commit's subject",
             )
+            after = self.tab
 
             assert before == "run", f"Run shows before a ref is typed: {before!r}"
-            assert self.tab == "queue", f"the Queue shows once a ref is typed: {self.tab!r}"
+            assert after == "queue", f"the Queue shows once a ref is typed: {after!r}"
 
     async def test_the_preview_is_of_the_newest_ref_and_goes_with_the_command_line(self):
         io = self.mock_io()
@@ -903,11 +908,10 @@ class TestRunCommand(WatchCase):
             last.released.set()
             await self.assert_eventually(lambda: last.returned, bool, "and answered after Esc")
             await self.pilot.pause(0.1)
+            closed = self.shown("#preview")
 
             assert "of ab" in newest, f"an older ref's answer is not shown: {newest!r}"
-            assert self.shown("#preview") == "", (
-                f"no preview without the command line: {self.shown('#preview')!r}"
-            )
+            assert closed == "", f"no preview without the command line: {closed!r}"
 
 
 class TestRemoveCommand(WatchCase):
@@ -1015,10 +1019,9 @@ class TestBenchCommands(WatchCase):
             await self.assert_eventually(
                 lambda: self.message, lambda value: value == "timer stopped", "what came of it"
             )
+            changes = self.commands()
 
-            assert self.commands() == [stop_argv("bench-run")], (
-                f"the timer is stopped once: {self.commands()!r}"
-            )
+            assert changes == [stop_argv("bench-run")], f"the timer is stopped once: {changes!r}"
 
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
         for text in (":disabel", ":remove 5"):
@@ -1031,8 +1034,9 @@ class TestBenchCommands(WatchCase):
                         lambda value, said=f"unknown command {text}": said in value,
                         "the command is refused",
                     )
+                    changes = self.commands()
 
-                    assert self.commands() == [], f"the timer is left alone: {self.commands()!r}"
+                    assert changes == [], f"the timer is left alone: {changes!r}"
 
     async def test_a_failure_to_stop_or_start_the_timer_is_shown(self):
         for verb, commands in (("stop", [":disable"]), ("start", [":enable", "y"])):
@@ -1057,12 +1061,11 @@ class TestBenchCommands(WatchCase):
             await self.assert_eventually(
                 lambda: self.message, lambda value: value == "timer started", "what came of it"
             )
+            changes = self.commands()
 
             assert QUESTION in asked, f"it asks first: {asked!r}"
             assert before == [], f"nothing changes before the answer: {before!r}"
-            assert self.commands() == [start_argv("bench-run")], (
-                f"the timer is started: {self.commands()!r}"
-            )
+            assert changes == [start_argv("bench-run")], f"the timer is started: {changes!r}"
 
     async def test_any_other_answer_changes_nothing(self):
         for keys in (["n", "enter"], ["enter"], ["escape"], ["Y", "enter"], ["y", "escape"]):
@@ -1073,9 +1076,10 @@ class TestBenchCommands(WatchCase):
                     asked = self.question
                     await self.press(*keys)
                     await self.pilot.pause(0.1)
+                    changes = self.commands()
 
                     assert QUESTION in asked, f"it asked: {asked!r}"
-                    assert self.commands() == [], f"the timer is left alone: {self.commands()!r}"
+                    assert changes == [], f"the timer is left alone: {changes!r}"
 
     async def test_a_command_line_opened_after_the_question_was_left_is_a_plain_one(self):
         async with self.watch():
@@ -1086,11 +1090,10 @@ class TestBenchCommands(WatchCase):
             await self.assert_eventually(
                 lambda: self.message, lambda value: "timer stopped" in value, "the command runs"
             )
+            changes = self.commands()
 
             assert QUESTION in asked, f"it asked: {asked!r}"
-            assert self.commands() == [stop_argv("bench-run")], (
-                f"only what was typed: {self.commands()!r}"
-            )
+            assert changes == [stop_argv("bench-run")], f"only what was typed: {changes!r}"
 
     async def test_without_a_run_unit_both_say_so_and_change_nothing(self):
         remove_settings(run_unit_settings())
@@ -1101,12 +1104,11 @@ class TestBenchCommands(WatchCase):
                     await self.command(command)
                     said, asked = self.message, self.question
                     await self.pilot.pause(0.1)
+                    calls = self.systemctl.calls
 
                     assert "no [run] unit" in said, f"why not: {said!r}"
                     assert asked == "", f"it asks nothing: {asked!r}"
-                    assert self.systemctl.calls == [], (
-                        f"systemctl is not called: {self.systemctl.calls!r}"
-                    )
+                    assert calls == [], f"systemctl is not called: {calls!r}"
 
     async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
         io = self.mock_io()
@@ -1125,11 +1127,10 @@ class TestBenchCommands(WatchCase):
             await self.assert_eventually(
                 lambda: self.message, lambda value: "timer started" in value, "the answer is taken"
             )
+            changes = self.commands()
 
             assert QUESTION in asked, f"the question stays: {asked!r}"
-            assert self.commands() == [start_argv("bench-run")], (
-                f"the timer is started: {self.commands()!r}"
-            )
+            assert changes == [start_argv("bench-run")], f"the timer is started: {changes!r}"
 
 
 class TestBoards(WatchCase):
@@ -1163,15 +1164,14 @@ class TestBoards(WatchCase):
             state_after_box = self.app.query_one("#bottom").children.index(
                 self.app.query_one("#state")
             )
+            title = self.shown("#title")
 
             assert box.name == "alpha", f"the first board by name shows: {box.name!r}"
             assert box.outlined, f"its box is outlined: {box}"
             assert state_after_box == 1, (
                 f"the state badge follows the board's box: {state_after_box!r}"
             )
-            assert "alpha-run" in self.shown("#title"), (
-                f"alpha's run shows: {self.shown('#title')!r}"
-            )
+            assert "alpha-run" in title, f"alpha's run shows: {title!r}"
 
     async def test_b_shows_the_next_open_board_and_capital_b_the_previous(self):
         async with self.watch():
@@ -1207,10 +1207,9 @@ class TestBoards(WatchCase):
             await self.press("b")
             await self.command(":run HEAD")
             await self.assert_eventually(lambda: io.start.called, bool, "a job is started")
+            started = self.started(io.start)
 
-            assert self.started(io.start) == [("zero", "HEAD", None)], (
-                f"on zero, the board shown: {self.started(io.start)!r}"
-            )
+            assert started == [("zero", "HEAD", None)], f"on zero, the board shown: {started!r}"
 
 
 class TestReads(WatchCase):
@@ -1275,18 +1274,15 @@ class TestReads(WatchCase):
             await self.press("n", "enter")
             await self.read()
             await self.pilot.pause(0.1)
+        after, changes = self.snapshot(), self.commands()
 
         assert typed == [":run main", ":remove", ":disable", ":enable"], (
             f"each was typed: {typed!r}"
         )
         assert QUESTION in asked, f"the question was asked: {asked!r}"
-        assert self.snapshot() == before, (
-            f"no byte and no mtime changes: {self.snapshot()!r}, expected {before!r}"
-        )
+        assert after == before, f"no byte and no mtime changes: {after!r}, expected {before!r}"
         assert processes == [], f"no process is started: {processes!r}"
-        assert self.commands() == [], (
-            f"systemctl is only asked whether the timer is active: {self.commands()!r}"
-        )
+        assert changes == [], f"systemctl is only asked whether the timer is active: {changes!r}"
         called = {name for name in ("jobs", "preview", "start") if getattr(io, name).called}
         assert called == {"jobs", "preview"}, f"the jobs are only read; none is started: {called!r}"
 
@@ -1350,8 +1346,9 @@ class TestKeys(WatchCase):
             await self.assert_eventually(
                 lambda: self.tab, lambda value: value == "run", "Enter opened a run"
             )
+            title = self.shown("#title")
 
-            assert OLDER in self.shown("#title"), f"the one j moved to: {self.shown('#title')!r}"
+            assert OLDER in title, f"the one j moved to: {title!r}"
 
     async def test_keys_typed_after_a_colon_in_one_burst_are_text(self):
         async with self.watch():
@@ -1368,9 +1365,10 @@ class TestKeys(WatchCase):
             await self.assert_eventually(
                 lambda: self.typed, lambda value: value == ":run 1n", "the whole burst is text"
             )
+            tab = self.tab
 
-            assert self.tab == "queue", (
-                f"`:run ` showed the Queue, and the `1` did not take it back: {self.tab!r}"
+            assert tab == "queue", (
+                f"`:run ` showed the Queue, and the `1` did not take it back: {tab!r}"
             )
 
     async def test_keys_that_arrive_in_one_burst_act_as_if_typed_one_by_one(self):
@@ -1454,8 +1452,9 @@ class TestKeys(WatchCase):
             with self.subTest(key):
                 async with self.watch():
                     await self.press(key)
+                    typed = self.typed
 
-                    assert self.typed == ":", f"the line is open on a colon: {self.typed!r}"
+                    assert typed == ":", f"the line is open on a colon: {typed!r}"
 
     async def test_question_mark_shows_the_keys_panel_and_hides_it_again(self):
         async with self.watch():
@@ -1472,13 +1471,12 @@ class TestKeys(WatchCase):
             await self.press(*":q1j?")
             typed, tab = self.typed, self.tab
             await self.press("escape")
+            closed, focus = self.typed, self.app.focused.id
 
             assert typed == ":q1j?", f"every key is text: {typed!r}"
             assert tab == "run", f"no key acts: {tab!r}"
-            assert self.typed is None, f"Esc closes the line: {self.typed!r}"
-            assert self.app.focused.id == "stages", (
-                f"the view's list has focus: {self.app.focused.id!r}"
-            )
+            assert closed is None, f"Esc closes the line: {closed!r}"
+            assert focus == "stages", f"the view's list has focus: {focus!r}"
 
     async def test_colon_q_ends_the_view(self):
         async with self.watch():
@@ -1487,9 +1485,10 @@ class TestKeys(WatchCase):
             await self.assert_eventually(
                 lambda: self.app.is_running, lambda value: not value, "it ends"
             )
+            code = self.app.return_code
 
             assert running, f"it was running: {running!r}"
-            assert not self.app.return_code, f"and that is no failure: {self.app.return_code!r}"
+            assert not code, f"and that is no failure: {code!r}"
 
 
 class TestCost(WatchCase):
@@ -1572,13 +1571,12 @@ class TestCost(WatchCase):
                 mock.patch.object(view, "shown_line", side_effect=view.shown_line) as shown,
             ):
                 await self.read()
+            after, handled, styled = self.log.line_count, shown.call_count, cells.call_count
 
             assert before == 12_000, f"every line shows: {before}"
-            assert self.log.line_count == 12_001, f"the new line shows: {self.log.line_count}"
-            assert shown.call_count == 1, f"only the new line is handled: {shown.call_count!r}"
-            assert 0 < cells.call_count < 500, (
-                f"not a cell per record, with History hidden: {cells.call_count!r}"
-            )
+            assert after == 12_001, f"the new line shows: {after}"
+            assert handled == 1, f"only the new line is handled: {handled!r}"
+            assert 0 < styled < 500, f"not a cell per record, with History hidden: {styled!r}"
 
     async def test_a_long_tests_work_is_the_rows_drawn_and_the_lines_added(self):
         lines = [f"line {i}" for i in range(12_000)]
@@ -1598,15 +1596,15 @@ class TestCost(WatchCase):
             self.record(run_log("target_suite", target_suite=body + output("new")))
             await self.read()
             after = [leaf.id for leaf in tree.root.children[0].children]
+            styled, bound = drawn.call_count, 3 * tree.size.height
+            counted, counted_after = len(rows), len(after)
 
             assert folded is False, f"the test is folded first: {folded!r}"
             assert cursor == "a", f"the cursor is on the test: {cursor!r}"
             assert opened is True, f"space opens it: {opened!r}"
-            assert len(rows) == 12_000, f"with all of its lines: {len(rows)!r}"
-            assert 0 < drawn.call_count <= 3 * tree.size.height, (
-                f"only drawn rows are styled: {drawn.call_count}, at most {3 * tree.size.height}"
-            )
-            assert len(after) == 12_001, f"a new line is one row: {len(after)!r}"
+            assert counted == 12_000, f"with all of its lines: {counted} rows"
+            assert 0 < styled <= bound, f"only drawn rows are styled: {styled}, at most {bound}"
+            assert counted_after == 12_001, f"a new line is one row: {counted_after} rows"
             assert after[:-1] == rows, (
                 f"the rows before it are the same rows: {after[:-1]!r}, expected {rows!r}"
             )

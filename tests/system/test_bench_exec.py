@@ -189,7 +189,8 @@ class TestBenchExec(HostCase):
         assert BOARD in notice, f"the notice names the place: {notice!r}"
         assert not ran_while_held, f"the command waits for the place: ran={ran_while_held}"
         assert returncode == 0, f"exec ends with the command's status: {waiting.stderr()!r}"
-        assert self.ran.exists(), f"the command runs once the place is free: no {self.ran}"
+        ran_once_free = self.ran.exists()
+        assert ran_once_free, f"the command runs once the place is free: ran={ran_once_free}"
         self.assert_nothing_left(BOARD)
 
     def test_the_command_runs_in_the_places_tree_made_at_the_callers_unpushed_commit(self):
@@ -201,9 +202,8 @@ class TestBenchExec(HostCase):
 
         assert ran.returncode == 0, f"exec runs the command: {ran.stderr()!r}"
         expected = [str(tree.resolve()), self.unpushed]
-        assert ran.stdout().splitlines() == expected, (
-            f"the command runs in {tree} at the caller's commit: {ran.stdout()!r}"
-        )
+        printed = ran.stdout().splitlines()
+        assert printed == expected, f"the command runs in {tree} at the caller's commit: {printed}"
         assert tree.resolve() in self.bench.worktrees(), (
             f"{tree} is made as a worktree of the clone"
         )
@@ -217,7 +217,8 @@ class TestBenchExec(HostCase):
         ran = self.run("exec", "build", "--", "cat", stdin=fed)
 
         assert ran.returncode == 0, f"exec ends with the command's status: {ran.stderr()!r}"
-        assert ran.stdout() == "fed on stdin\n", f"stdout is the command's only: {ran.stdout()!r}"
+        out = ran.stdout()
+        assert out == "fed on stdin\n", f"stdout is the command's only: {out!r}"
         self.assert_nothing_left(BOARD)
 
     def test_sigterm_while_waiting_exits_2_and_runs_nothing(self):
@@ -232,7 +233,8 @@ class TestBenchExec(HostCase):
 
         assert returncode == 2, f"exec sent SIGTERM while waiting exits 2: {returncode}"
         assert len(waiting.bench_errors()) == 1, f"one BENCH ERROR line: {waiting.stderr()!r}"
-        assert not self.ran.exists(), f"the command never ran: {self.ran} exists"
+        ran_at_all = self.ran.exists()
+        assert not ran_at_all, f"the command never ran: ran={ran_at_all}"
         self.assert_nothing_left(BOARD)
 
     def test_sigterm_while_the_command_runs_reaches_it_and_the_place_is_held_until_it_ends(self):
@@ -317,7 +319,8 @@ class TestBenchExec(HostCase):
         assert ran.returncode == 0, (
             f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
         )
-        assert self.ran.exists(), f"the command ran: no {self.ran}"
+        ran_at_all = self.ran.exists()
+        assert ran_at_all, f"the command ran: ran={ran_at_all}"
         self.assert_nothing_left(BOARD)
 
     @pytest.mark.parametrize(
@@ -365,10 +368,11 @@ class TestBenchExec(HostCase):
         assert started.returncode == 0, f"bench test starts the job: {started}"
         assert alive == [], f"the job ends, its nested exec never waiting on the job: {alive}"
         expected = [str(self.trees["build"].resolve()), sha]
-        assert out.read_text().splitlines() == expected, (
-            f"the nested command runs in the builder at the job's commit: {out.read_text()!r}"
+        printed, said = out.read_text().splitlines(), err.read_text()
+        assert printed == expected, (
+            f"the nested command runs in the builder at its commit: {printed}"
         )
-        assert err.read_text() == "", f"a pass-through prints nothing: {err.read_text()!r}"
+        assert said == "", f"a pass-through prints nothing: {said!r}"
         self.assert_nothing_left(BOARD)
 
     def test_exec_inside_exec_of_the_same_place_runs_at_once_with_default_pipe_signals(self):
@@ -382,7 +386,8 @@ class TestBenchExec(HostCase):
         ran = self.run("exec", "build", "--", *inner, *command)
 
         assert ran.returncode == 0, f"the inner exec passes through: {ran.stderr()!r}"
-        assert ran.stderr() == "", f"neither exec prints anything: {ran.stderr()!r}"
+        said = ran.stderr()
+        assert said == "", f"neither exec prints anything: {said!r}"
         lines = ran.stdout().splitlines()
         expected = [str(self.trees["build"].resolve()), self.unpushed]
         assert lines[:2] == expected, f"it runs in the held tree at its commit: {lines[:2]}"

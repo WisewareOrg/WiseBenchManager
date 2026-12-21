@@ -289,8 +289,9 @@ class TestAnEmptyHost(HostCase):
         assert started.returncode == 0, f"bench test starts the job: {started}"
         assert alive == [], f"the job ends: {alive}"
         expected = {self.bench.clone.resolve(), builder.resolve(), checkout.resolve()}
-        assert self.bench.worktrees() == expected, (
-            f"the trees the job ran in are worktrees of the one clone: {self.bench.worktrees()}"
+        trees = self.bench.worktrees()
+        assert trees == expected, (
+            f"the trees the job ran in are worktrees of the one clone: {trees}"
         )
         ran = [(each.step, each.cwd) for each in self.layer.steps()]
         assert ran == [(step, str(builder)) for step in BUILDER_STEPS] + [

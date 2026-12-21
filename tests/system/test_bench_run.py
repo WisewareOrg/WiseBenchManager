@@ -64,9 +64,8 @@ class TestTheCiTick(HostCase):
         assert waiting == {self.job("zero", self.first), self.job("three", self.first)}, (
             f"each CI board's job is the head entry's, at priority -2, under its name: {waiting}"
         )
-        assert len(self.github.started) == 2, (
-            f"the second entry is the next tick's: {self.github.started}"
-        )
+        started = self.github.started
+        assert len(started) == 2, f"the second entry is the next tick's: {started}"
 
     def test_a_tick_runs_without_a_run_unit(self):
         """(i) `bench run` on a host whose settings have no `[run]` table."""

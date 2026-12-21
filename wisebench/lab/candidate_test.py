@@ -259,7 +259,7 @@ class TestAMockedRun(MockedRunCase):
         assert resolved == [], f"the pinned commit is not resolved again: {resolved}"
         checked = self.git_calls("status")
         assert checked != [], f"each tree is checked for changes: {checked}"
-        assert len(checkouts) == 2, f"one checkout per phase, not {len(checkouts)}"
+        assert len(checkouts) == 2, f"one checkout per phase: {checkouts}"
         precondition = self.calls.index(steps["precondition"])
         assert checkouts[0] < precondition, (
             f"the builder's checkout, {checkouts[0]}, precedes the precondition, {precondition}"
@@ -405,7 +405,7 @@ class TestTheEnvironmentSteps(MockedRunCase):
         kept = steps["precondition"].env["PYTHONPATH"]
         assert kept == "/the/hosts/package/copy", f"a hook keeps the host's PYTHONPATH, not {kept}"
         probes = [call for call in self.calls if call.is_probe]
-        assert len(probes) == 2, f"a probe per phase, not {len(probes)}"
+        assert len(probes) == 2, f"a probe per phase: {probes}"
         for probe in probes:
             assert "PYTHONPATH" not in probe.env, f"the probe runs without it: {probe.env}"
         for name in ("host_suite", "target_suite"):
@@ -473,11 +473,13 @@ class TestTheBuilderPhase(MockedRunCase):
 
         held = "hold builder" in self.recorder.phases
         assert held is holds_the_builder, f"the builder is held: {held}; {self.recorder.phases}"
-        assert self.ran() == steps, f"the steps that ran are {steps}: {self.ran()}"
+        ran = self.ran()
+        assert ran == steps, f"the steps that ran are {steps}: {ran}"
         kept = self.named(kept)
         image = self.files_in(self.image)
         assert image == kept, f"the image folder holds {kept}, not {image}"
-        assert not self.partial.exists(), f"no partial image is left: {self.files_in(self.partial)}"
+        partial = self.files_in(self.partial)
+        assert partial is None, f"no partial image is left: {partial}"
 
     def test_a_waiter_that_finds_the_image_kept_once_it_holds_the_builder_skips_its_build(self):
         @contextlib.contextmanager
@@ -490,20 +492,22 @@ class TestTheBuilderPhase(MockedRunCase):
 
         self.run_job(another_job_keeps_the_image_while_this_one_waits)
 
-        assert "hold builder" in self.recorder.phases, f"it waited: {self.recorder.phases}"
-        assert self.ran() == BOARD, f"only the board's steps run, {BOARD}: {self.ran()}"
+        phases, ran = self.recorder.phases, self.ran()
+        assert "hold builder" in phases, f"it waited: {phases}"
+        assert ran == BOARD, f"only the board's steps run, {BOARD}: {ran}"
         markers = self.record.markers()
         assert "stage build skipped" in markers, f"the record says it skipped: {markers}"
 
     def test_the_builder_is_released_before_the_board_is_held(self):
         self.run_job()
 
-        assert self.recorder.phases == [
+        phases = self.recorder.phases
+        assert phases == [
             "hold builder",
             "release builder",
             "hold board",
             "release board",
-        ], f"one place at a time, the builder first: {self.recorder.phases}"
+        ], f"one place at a time, the builder first: {phases}"
 
     @pytest.mark.parametrize(
         ("names", "environment", "options"),
@@ -781,8 +785,9 @@ class TestThePost(CheckoutCase):
     def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(self):
         self.run(post=self.recorder.post)
 
-        assert len(self.recorder.posted) == 1, f"one post: {self.recorder.posted}"
-        posted = self.recorder.posted[0]
+        posts = self.recorder.posted
+        assert len(posts) == 1, f"one post: {posts}"
+        (posted,) = posts
         assert posted.outcome is None, f"a pass is posted as None, not {posted.outcome!r}"
         last = posted.markers[-1]
         assert last == "stage posted started", f"it is posted inside the posted stage: {last!r}"
@@ -801,8 +806,9 @@ class TestThePost(CheckoutCase):
         with pytest.raises(candidate.CandidateFailure, match="target_suite failed") as raised:
             self.run(post=self.recorder.post)
 
-        assert len(self.recorder.posted) == 1, f"one post: {self.recorder.posted}"
-        posted = self.recorder.posted[0]
+        posts = self.recorder.posted
+        assert len(posts) == 1, f"one post: {posts}"
+        (posted,) = posts
         assert posted.outcome is raised.value, f"post gets the failure raised: {posted.outcome!r}"
         last = posted.markers[-1]
         assert last == "stage posted started", f"it is posted inside the posted stage: {last!r}"
@@ -821,8 +827,9 @@ class TestThePost(CheckoutCase):
     def test_a_ci_jobs_bench_fault_is_posted_with_the_fault_and_the_run_folder(self):
         fault = self.run_a_fault(self.recorder.holding, self.recorder.post)
 
-        assert len(self.recorder.posted) == 1, f"the fault is posted once: {self.recorder.posted}"
-        posted = self.recorder.posted[0]
+        posts = self.recorder.posted
+        assert len(posts) == 1, f"the fault is posted once: {posts}"
+        (posted,) = posts
         assert posted.outcome is fault, f"post is given the fault: {posted.outcome!r}"
         assert posted.run_dir == self.record.folder, f"post gets the run's folder: {posted.run_dir}"
         tail = self.record.markers()[-3:]
@@ -858,7 +865,8 @@ class TestThePost(CheckoutCase):
         with pytest.raises(Cancelled):
             self.run(holding=cancelled, post=self.recorder.post)
 
-        assert self.recorder.posted == [], f"a cancel posts nothing: {self.recorder.posted}"
+        posts = self.recorder.posted
+        assert posts == [], f"a cancel posts nothing: {posts}"
         results = [line for line in self.record.markers() if re.fullmatch(r"run \w+", line)]
         assert results == [], f"a cancel writes no result line: {results}"
 
@@ -1398,7 +1406,7 @@ class TestGit:
         git = MockGit(self.monkeypatch, fetch_only())
         candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
 
-        assert len(seen) >= 3, f"resolve and preview ran git at least 3 times: {len(seen)}"
+        assert len(seen) >= 3, f"resolve and preview ran git at least 3 times: {seen}"
         for kwargs in [*(kwargs for _, kwargs in seen), *git.kwargs]:
             self.assert_detached_never_prompting_and_captured(kwargs)
 
@@ -1543,12 +1551,14 @@ class TestTheTreeFunctions:
         return self.output.read()
 
     def test_a_missing_tree_is_made_as_a_detached_worktree_of_the_clone(self):
-        assert not self.tree.exists(), f"{self.tree} is missing before the call"
+        present = self.tree.exists()
+        assert not present, f"the tree is missing before the call: present={present}"
 
         candidate.make_worktree(self.clone, self.tree, self.output)
 
         trees = worktrees(self.clone)
-        assert self.tree.resolve() in trees, f"{self.tree} is a worktree of the clone: {trees}"
+        tree = self.tree.resolve()
+        assert tree in trees, f"{tree} is a worktree of the clone: {trees}"
         assert self.is_detached(), f"{self.tree} is detached, on no branch"
 
     def make(self):
@@ -1589,7 +1599,7 @@ class TestTheTreeFunctions:
         left = self.tree / "left.txt"
         assert left.exists(), f"the tree keeps what it held: no {left}"
         head = head_sha(self.tree)
-        assert head == self.first, f"the tree stays at {self.first}, not {head}"
+        assert head == self.first, f"the tree stays at the first commit, not {head}"
 
     @pytest.mark.parametrize(
         "change",
@@ -1605,7 +1615,7 @@ class TestTheTreeFunctions:
         candidate.checkout_commit(self.tree, self.second, self.output)
 
         head = head_sha(self.tree)
-        assert head == self.second, f"the tree is at {self.second}, not {head}"
+        assert head == self.second, f"the tree is at the second commit, not {head}"
 
     @pytest.mark.parametrize(
         "change", [pytest.param(modify, id="modified"), pytest.param(stage_a_change, id="staged")]
@@ -1621,7 +1631,7 @@ class TestTheTreeFunctions:
         assert said.startswith("tree is dirty: ["), f"the refusal says the tree is dirty: {said!r}"
         head = head_sha(self.tree)
         assert head == self.first, (
-            f"after {change.__name__}, the tree stays at {self.first}: {head}"
+            f"after {change.__name__}, the tree stays at the first commit: {head}"
         )
 
 
@@ -1719,4 +1729,5 @@ class TestKeepBundles:
 
         said = str(failure.value)
         assert says in said, f"the failure says {says!r}: {said!r}"
-        assert self.kept_names() == [], f"nothing is copied: {self.kept_names()}"
+        kept = self.kept_names()
+        assert kept == [], f"nothing is copied: {kept}"

@@ -223,8 +223,9 @@ class TestPost(BenchRunCase):
 
         self.job._post(failure, self.RUN_DIR)
 
-        assert self.github.completed == self.completed(conclusion, title), (
-            f"check 42 is completed with the verdict: {self.github.completed}"
+        completed = self.github.completed
+        assert completed == self.completed(conclusion, title), (
+            f"check 42 is completed with the verdict: {completed}"
         )
         made = sorted(self.root.iterdir())
         assert made == [], f"posting reads and makes no tree: {made}"
@@ -503,7 +504,8 @@ class TestStartByHand(BenchRunCase):
 
         said = str(refused.value)
         assert re.fullmatch(start.says, said), f"the refusal says {start.says!r}: {said!r}"
-        assert self.launched() == [], f"no job is launched: {self.launched()}"
+        launched = self.launched()
+        assert launched == [], f"no job is launched: {launched}"
 
     def test_the_set_skip_build_and_pytest_arguments_given_reach_launch(self):
         self.board("prod")
@@ -512,8 +514,9 @@ class TestStartByHand(BenchRunCase):
             self.root, "prod", self.sha, set_name="replay", skip_build=True, pytest_args=["-x"]
         )
 
-        assert len(self.launched()) == 1, f"one job is launched: {self.launched()}"
-        launched = self.launched()[0]
+        launches = self.launched()
+        assert len(launches) == 1, f"one job is launched: {launches}"
+        (launched,) = launches
         assert launched["set_name"] == "replay", f"--set reaches the job: {launched}"
         assert launched["skip_build"] is True, f"--skip-build reaches the job: {launched}"
         assert launched["pytest_args"] == ["-x"], f"the pytest arguments reach it: {launched}"
@@ -525,8 +528,9 @@ class TestStartByHand(BenchRunCase):
 
         bench_run.start_by_hand(self.root, "prod", later)
 
-        assert len(self.launched()) == 1, f"one job is launched: {self.launched()}"
-        launched = self.launched()[0]
+        launches = self.launched()
+        assert len(launches) == 1, f"one job is launched: {launches}"
+        (launched,) = launches
         assert launched["sha"] == later, f"the job is of {later}, fetched when queued: {launched}"
 
     def test_the_clone_is_made_when_the_job_is_queued_and_holds_no_tree(self):
@@ -535,8 +539,10 @@ class TestStartByHand(BenchRunCase):
         bench_run.start_by_hand(self.root, "prod", self.sha)
 
         clone = state.clone(self.root)
-        assert has_commit(clone, self.sha), f"the clone is made, holding {self.sha}"
-        assert worktrees(clone) == {clone.resolve()}, f"no tree is made: {worktrees(clone)}"
+        held = has_commit(clone, self.sha)
+        assert held, f"the clone is made, holding the head commit: {held}"
+        trees = worktrees(clone)
+        assert trees == {clone.resolve()}, f"no tree is made: {trees}"
         builder = state.builder(self.root)
         assert not builder.exists(), f"no builder tree before its phase: {builder} exists"
         checkout = state.checkout(self.root, "prod")
@@ -551,8 +557,9 @@ class TestStartByHand(BenchRunCase):
 
         bench_run.start_by_hand(self.root, "prod", "HEAD", source=str(source))
 
-        assert len(self.launched()) == 1, f"one job is launched: {self.launched()}"
-        launched = self.launched()[0]
+        launches = self.launched()
+        assert len(launches) == 1, f"one job is launched: {launches}"
+        (launched,) = launches
         assert launched["sha"] == unpushed, f"HEAD resolves in {source}: {launched}"
         assert has_commit(clone, unpushed), f"{unpushed} is fetched from {source}"
         assert not has_commit(clone, pushed_since), (
@@ -602,11 +609,13 @@ class TestTick(BenchRunCase):
 
         bench_run.tick(self.root)
 
-        assert (self.first, f"bench ({MACHINE})") not in self.github.started, (
-            f"an answered entry is not started again for its type: {self.github.started}"
+        started = self.github.started
+        assert (self.first, f"bench ({MACHINE})") not in started, (
+            f"an answered entry is not started again for its type: {started}"
         )
-        assert ("zero", self.first) not in self.jobs(), f"no job of that type: {self.jobs()}"
-        assert ("three", self.first) in self.jobs(), f"the other type's job: {self.jobs()}"
+        jobs = self.jobs()
+        assert ("zero", self.first) not in jobs, f"no job of that type: {jobs}"
+        assert ("three", self.first) in jobs, f"the other type's job: {jobs}"
 
     def test_a_closed_ci_board_is_skipped_and_the_tick_goes_on(self):
         (state.board(self.root, "zero") / "env.yaml").unlink()
@@ -617,7 +626,8 @@ class TestTick(BenchRunCase):
         assert f"bench ({MACHINE})" not in names, (
             f"nothing is started for the closed board: {names}"
         )
-        assert self.jobs() == [("three", self.first)], f"only the open board's job: {self.jobs()}"
+        jobs = self.jobs()
+        assert jobs == [("three", self.first)], f"only the open board's job: {jobs}"
 
     def test_each_job_carries_the_id_of_the_check_its_tick_started(self):
         bench_run.tick(self.root)
@@ -645,8 +655,10 @@ class TestTick(BenchRunCase):
 
         said = str(raised.value)
         assert said == "labgrid has no place bare with a machine tag", f"it says why: {said!r}"
-        assert self.github.started == [], f"no check is started: {self.github.started}"
-        assert self.launched() == [], f"no job is launched: {self.launched()}"
+        started = self.github.started
+        assert started == [], f"no check is started: {started}"
+        launched = self.launched()
+        assert launched == [], f"no job is launched: {launched}"
 
     def test_the_tick_fetches_origin_into_the_clone_before_it_starts_a_check(self):
         clone = self.make_the_clone()
@@ -656,8 +668,9 @@ class TestTick(BenchRunCase):
         bench_run.tick(self.root)
 
         assert has_commit(clone, pushed_since), f"the merge-queue commit {pushed_since} is fetched"
-        assert set(self.jobs()) == {("zero", pushed_since), ("three", pushed_since)}, (
-            f"the jobs of the fetched commit are launched: {self.jobs()}"
+        jobs = set(self.jobs())
+        assert jobs == {("zero", pushed_since), ("three", pushed_since)}, (
+            f"the jobs of the fetched commit are launched: {jobs}"
         )
 
     def test_a_tick_whose_fetch_fails_starts_no_check(self):
@@ -669,16 +682,20 @@ class TestTick(BenchRunCase):
 
         said = str(raised.value)
         assert said.startswith("git fetch: "), f"it gives the fetch's failure: {said!r}"
-        assert self.github.started == [], f"no check is started: {self.github.started}"
-        assert self.launched() == [], f"no job is launched: {self.launched()}"
+        started = self.github.started
+        assert started == [], f"no check is started: {started}"
+        launched = self.launched()
+        assert launched == [], f"no job is launched: {launched}"
 
     def test_a_tick_makes_a_missing_clone(self):
         bench_run.tick(self.root)
 
         clone = state.clone(self.root)
-        assert has_commit(clone, self.first), f"the tick made {clone}, holding {self.first}"
-        assert set(self.jobs()) == {("zero", self.first), ("three", self.first)}, (
-            f"and launched the head entry's jobs: {self.jobs()}"
+        held = has_commit(clone, self.first)
+        assert held, f"the tick made {clone}, holding the head entry: {held}"
+        jobs = set(self.jobs())
+        assert jobs == {("zero", self.first), ("three", self.first)}, (
+            f"and launched the head entry's jobs: {jobs}"
         )
 
     def test_a_tick_whose_clone_cannot_be_made_starts_no_check(self):
@@ -689,8 +706,10 @@ class TestTick(BenchRunCase):
 
         said = str(raised.value)
         assert said.startswith("git clone: "), f"it gives the clone's failure: {said!r}"
-        assert self.github.started == [], f"no check is started: {self.github.started}"
-        assert self.launched() == [], f"no job is launched: {self.launched()}"
+        started = self.github.started
+        assert started == [], f"no check is started: {started}"
+        launched = self.launched()
+        assert launched == [], f"no job is launched: {launched}"
 
 
 class TestExec(BenchRunCase):
@@ -751,9 +770,10 @@ class TestExec(BenchRunCase):
 
         said = str(refused.value)
         assert re.fullmatch(says, said), f"the refusal says {says!r}: {said!r}"
-        assert self.labgrid.entries == [], f"no place is held: {self.labgrid.entries}"
-        assert self.labgrid.tokens() == [], f"nothing waits: {self.labgrid.tokens()}"
-        assert not self.ran.exists(), f"the command never ran: {self.ran} exists"
+        entries, tokens, ran = self.labgrid.entries, self.labgrid.tokens(), self.ran.exists()
+        assert entries == [], f"no place is held: {entries}"
+        assert tokens == [], f"nothing waits: {tokens}"
+        assert not ran, f"the command never ran: ran={ran}"
 
     def test_a_board_whose_env_yaml_goes_while_exec_waits_is_refused_once_held(self):
         self.labgrid.hold("zero")
@@ -770,10 +790,12 @@ class TestExec(BenchRunCase):
 
         said = str(refused.value)
         assert said == "zero has no env.yaml", f"the refusal says why: {said!r}"
-        assert self.labgrid.entries == ["zero"], f"refused once held: {self.labgrid.entries}"
+        entries = self.labgrid.entries
+        assert entries == ["zero"], f"refused once held: {entries}"
         holder = self.labgrid.holder("zero")
         assert holder is None, f"the board is released, not held by {holder}"
-        assert not self.ran.exists(), f"the command never ran: {self.ran} exists"
+        ran = self.ran.exists()
+        assert not ran, f"the command never ran: ran={ran}"
 
     @pytest.mark.parametrize(
         ("place", "tree"),
@@ -795,7 +817,7 @@ class TestExec(BenchRunCase):
         where, head = seen.read_text().splitlines()
         own = str(tree(self.root).resolve())
         assert where == own, f"the command runs in {own}, not {where}"
-        assert head == self.unpushed, f"at the caller's commit {self.unpushed}, not {head}"
+        assert head == self.unpushed, f"at the caller's commit, not {head}"
 
     def test_a_git_failure_in_the_tree_is_refused_with_gits_first_line_and_the_place_released(
         self,
@@ -813,10 +835,12 @@ class TestExec(BenchRunCase):
         said = str(raised.value)
         first = refused.stderr.splitlines()[0]
         assert said == f"git status: {first}", f"git's first line, named: {said!r}"
-        assert self.labgrid.entries == ["zero"], f"refused once held: {self.labgrid.entries}"
+        entries = self.labgrid.entries
+        assert entries == ["zero"], f"refused once held: {entries}"
         holder = self.labgrid.holder("zero")
         assert holder is None, f"the board is released, not held by {holder}"
-        assert not self.ran.exists(), f"the command never ran: {self.ran} exists"
+        ran = self.ran.exists()
+        assert not ran, f"the command never ran: ran={ran}"
 
     def test_a_release_that_fails_after_the_command_keeps_its_status_and_says_so(self):
         go = self.tmp / "go"
