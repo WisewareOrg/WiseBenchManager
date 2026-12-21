@@ -118,8 +118,10 @@ class Coordinator:
                 running.address = listening[1]
                 yield running
             finally:
-                labgrid_adapter.close()
-                took = running.terminate()
+                try:
+                    labgrid_adapter.close()
+                finally:
+                    took = running.terminate()
             assert took < 1, (
                 f"the coordinator took {took:.1f} s to stop: a client still holds a session"
             )
