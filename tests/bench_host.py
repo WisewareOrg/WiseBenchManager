@@ -262,20 +262,12 @@ class LayerProject:
                 capture_output=True,
             )
         self.lock = (template / "uv.lock").read_text()
-        built_on = _venv_home(template / ".venv")
-        assert built_on == Path(sys.base_prefix) / "bin", (
-            f"the layer's environment is built on {built_on}, not the interpreter running the "
-            f"tests, {sys.base_prefix}: a test's HOME hid the one uv would pick"
+        built_on = template / ".venv" / "bin" / "python"
+        assert os.path.samefile(built_on, sys.executable), (
+            f"the layer's environment is built on {built_on.resolve()}, not the interpreter "
+            f"running the tests, {Path(sys.executable).resolve()}: a test's HOME hid the one uv "
+            "would pick"
         )
-
-
-def _venv_home(venv):
-    """The directory of the interpreter `venv` was built on, from its `pyvenv.cfg`."""
-    for line in (venv / "pyvenv.cfg").read_text().splitlines():
-        key, _, value = line.partition("=")
-        if key.strip() == "home":
-            return Path(value.strip())
-    raise RuntimeError(f"{venv}/pyvenv.cfg names no home")
 
 
 class LayerMock:
