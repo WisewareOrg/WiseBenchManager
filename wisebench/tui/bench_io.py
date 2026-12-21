@@ -131,7 +131,7 @@ class BenchIO:
         Returns:
             str: What came of it.
         """
-        return bench_state.stop_timer(self.unit) or "bench disabled"
+        return bench_state.stop_timer(self.unit) or "timer stopped"
 
     def enable(self):
         """Start the CI timer.
@@ -139,4 +139,4 @@ class BenchIO:
         Returns:
             str: What came of it.
         """
-        return bench_state.enable(self.unit) or f"{self.board} enabled"
+        return bench_state.enable(self.unit) or "timer started"
