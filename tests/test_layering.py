@@ -154,7 +154,8 @@ VALID = [
 
 class TestLayering:
     """README "Design rules": Dependencies run `tui` -> `lab` -> `fixtures`; `fixtures` imports no
-    other layer."""
+    other layer.
+    """
 
     @pytest.mark.parametrize("direction", DIRECTIONS, ids=lambda direction: direction.layer)
     def test_tracked_tree_holds_the_direction(self, direction):
@@ -165,7 +166,8 @@ class TestLayering:
 
 class TestDirectionPatterns:
     """README "Design rules": The shipped patterns, run on scratch repositories, see violations and
-    only those."""
+    only those.
+    """
 
     @pytest.mark.parametrize(("direction", "source"), VIOLATIONS)
     def test_a_violating_spelling_has_a_hit(self, tmp_path, direction, source):

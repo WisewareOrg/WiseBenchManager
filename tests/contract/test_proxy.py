@@ -360,7 +360,8 @@ def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(
     pytester, monkeypatch, har, bench_clone
 ):
     """With BENCH_RECORD_DIR unset the proxy replays, and no log, flow file or record is written
-    outside pytest's temporary folders."""
+    outside pytest's temporary folders.
+    """
     monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
     pytester.makepyfile(f"""
         import urllib.request
@@ -480,7 +481,7 @@ def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(
 
 
 def test_the_runner_and_its_plugin_import_without_mitmproxy():
-    """mitmproxy runs only as processes from its own environment; the runner never imports it."""
+    """Mitmproxy runs only as processes from its own environment; the runner never imports it."""
     blocked = "import sys; sys.modules['mitmproxy'] = None; import wisebench.fixtures.plugin"
     result = subprocess.run([sys.executable, "-c", blocked], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

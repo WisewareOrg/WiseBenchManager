@@ -9,7 +9,8 @@ from wisebench.tui import bench_io
 
 class TestTheLiveRunOnABoard:
     """README "Commands", `bench status --watch`: the board's lock decides its live run, the
-    unfinished record whose name holds the board."""
+    unfinished record whose name holds the board.
+    """
 
     HOLDER, WAITER = "hand-prod-aaaaaaa", "hand-prod-bbbbbbb"
 
@@ -45,7 +46,8 @@ class TestTheLiveRunOnABoard:
 
 class TestTheJobsOfABoard:
     """README "Commands", `bench status --watch`: what waits for the board, in its line or in the
-    builder's (ADR 0005 rev 4: labgrid is the queue)."""
+    builder's (ADR 0005 rev 4: labgrid is the queue).
+    """
 
     @pytest.fixture(autouse=True)
     def _places(self, bench_clone, monkeypatch):

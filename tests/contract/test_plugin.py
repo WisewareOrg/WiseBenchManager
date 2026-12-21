@@ -1,5 +1,6 @@
 """The plugin's own record (run.json's fields, the reportlog path) and the bench_candidate
-fixture."""
+fixture.
+"""
 
 import json
 import os
@@ -89,7 +90,8 @@ BROKEN_FIXTURE = """
 
 def test_a_fixture_setup_error_substitutes_the_exit_status(pytester, job_record_dir):
     """In a job, a fixture erroring during setup substitutes SETUP_ERROR_EXIT_STATUS for
-    pytest's own, in the exit code and in run.json."""
+    pytest's own, in the exit code and in run.json.
+    """
     pytester.makepyfile(BROKEN_FIXTURE)
 
     result = pytester.runpytest()
@@ -159,7 +161,8 @@ def test_a_run_outside_a_job_writes_no_record_and_prints_no_bench_line(
     pytester, monkeypatch, bench_clone
 ):
     """With BENCH_RECORD_DIR unset, no report.jsonl or run.json is written anywhere and no
-    `bench:` line prints."""
+    `bench:` line prints.
+    """
     monkeypatch.delenv("BENCH_RECORD_DIR", raising=False)
     pytester.makepyfile("def test_pass():\n    assert True\n")
 
@@ -211,7 +214,8 @@ def test_the_marker_hooks_mark_a_test_queued_and_started_and_only_candidate_fixt
     pytester, tmp_path
 ):
     """With BENCH_RECORD_DIR set, a run marks each test queued and started, and marks the setup
-    of a fixture that takes bench_candidate and of no other."""
+    of a fixture that takes bench_candidate and of no other.
+    """
     pytester.makepyfile(
         test_one="""
         import pytest

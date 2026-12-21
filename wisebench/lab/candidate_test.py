@@ -1,7 +1,8 @@
 """`Candidate.run`: one test per failure class, the happy-path order, the builder phase, the real
 suite; `_run_step` stopping an overrun step; the git helpers `resolve`, `preview` and `fetch_from`,
 with and without a source directory; the tree functions `make_worktree` and `checkout_commit`; and
-`keep_bundles`."""
+`keep_bundles`.
+"""
 
 import contextlib
 import functools
@@ -339,7 +340,7 @@ def test_a_real_pytest_subprocess_clears_addopts(tmp_path, monkeypatch):
 
 
 def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monkeypatch):
-    """pytest exiting nonzero for a usage error is BenchFailure, not CandidateFailure."""
+    """Pytest exiting nonzero for a usage error is BenchFailure, not CandidateFailure."""
     monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30))
     write_suite(tmp_path, "suite", passing=True)
     bench = a_job(tmp_path, sha="deadbeef")
@@ -452,7 +453,8 @@ class StubbedRunCase:
 
 class TestCandidateEnvironment(StubbedRunCase):
     """README "The job" and ADR 0007: The candidate's environment: synced and probed under `mise
-    exec` before any precondition."""
+    exec` before any precondition.
+    """
 
     def run_stubbed_job(self):
         """Run a stubbed job whose own environment method runs; the calls, `(command, env)` each."""
@@ -899,7 +901,8 @@ def cancelled(phase):
 
 class TestAFaultPost:
     """README "The job": a CI job's bench fault is posted, after its place is released, in a posted
-    stage before `run error`; a hand job's and a cancel post nothing."""
+    stage before `run error`; a hand job's and a cancel post nothing.
+    """
 
     @pytest.fixture(autouse=True)
     def _setup(self, lg_env, tmp_path):
@@ -1274,7 +1277,8 @@ class TestAnOverrunningStep:
 
 class TestGit:
     """README "Commands", `bench test` and `bench exec`: The git helpers `bench test`, the view and
-    the job share: resolve, preview, fetch."""
+    the job share: resolve, preview, fetch.
+    """
 
     @pytest.fixture(autouse=True)
     def _repo(self, tmp_path):
@@ -1636,7 +1640,8 @@ def _real_run_spy(monkeypatch):
 
 def _tree_with(tmp_path, *names):
     """A tree under `tmp_path` holding each of `names` as a file whose content is its own name, and
-    an empty folder to keep them in."""
+    an empty folder to keep them in.
+    """
     tree, kept = tmp_path / "tree", tmp_path / "kept"
     tree.mkdir()
     for name in names:
@@ -1655,7 +1660,8 @@ PUBLISHED = "build/tmp/deploy/images/board"
 
 def test_keep_bundles_keeps_the_bundle_published_for_the_machine(tmp_path):
     """Only a `*.raucb` in `deploy/images/<machine>` is kept: not a RAUC fixture file, another
-    machine's folder, a file of another type in the folder, or a bundle one level down."""
+    machine's folder, a file of another type in the folder, or a bundle one level down.
+    """
     tree, kept = _tree_with(
         tmp_path,
         f"{PUBLISHED}/update-bundle-board.raucb",
@@ -1674,7 +1680,8 @@ def test_keep_bundles_keeps_the_bundle_published_for_the_machine(tmp_path):
 
 def test_a_work_directory_copy_of_another_content_is_ignored(tmp_path):
     """A work directory holds a bundle under the same name from another commit's build; only the
-    published folder counts."""
+    published folder counts.
+    """
     work = "build/tmp/work/board/update-bundle/1.0/deploy-update-bundle"
     tree, kept = _tree_with(
         tmp_path, f"{PUBLISHED}/update-bundle-board.raucb", f"{work}/update-bundle-board.raucb"

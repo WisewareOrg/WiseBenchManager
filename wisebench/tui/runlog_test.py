@@ -129,7 +129,8 @@ def test_the_marker_grammar_is_read_into_the_run(text, read, expected):
 
 def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse():
     """A section runs to the next marker; lines before the first marker belong to the stage; the
-    last section keeps the summary; the id is (stage, kind, name, occurrence) and survives."""
+    last section keeps the summary; the id is (stage, kind, name, occurrence) and survives.
+    """
     body = [
         "collecting ...\n",
         queued("t.py::a", "t.py::b", minute=1, second=1),
@@ -156,7 +157,8 @@ def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse():
 
 def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place():
     """Queued tests that never started are body-less rows: before the next started test, or
-    after the last row at stage end; a setup section sits at its marker."""
+    after the last row at stage end; a setup section sits at its marker.
+    """
     stage = target(
         queued(*(f"t.py::{n}" for n in "abcde"), minute=1, second=1),
         mark("test started t.py::a", 1, 2),
@@ -254,7 +256,8 @@ def build(*lines, stage="build"):
 def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running():
     """Last `Running task N of M` anywhere on a line; tasks Started with no later
     Succeeded/Failed; kas-prefixed starts are host-local times, bare ones None; a recipe of
-    three or more dash fields loses the last two."""
+    three or more dash fields loses the last two.
+    """
     progress = build(
         KAS + "Running task 5 of 10 (/layers/a.bb:do_fetch)",
         KAS + "recipe linux-yocto-6.6.1-r0: task do_compile: Started",
@@ -276,7 +279,8 @@ def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running():
 def test_real_bitbake_excerpts_parse_into_build_progress():
     """A kas-prefixed excerpt of a real build and a bare excerpt of a real `kas shell` bundle:
     the count of the last `Running task`, the tasks still open, the recipe without -PV-PR, a
-    host-local start for the prefixed lines and None for the bare ones."""
+    host-local start for the prefixed lines and None for the bare ones.
+    """
     kas = stage_of(parse((FIXTURES / "bitbake_build.log").read_text()), "build").progress
     assert (kas.done, kas.total) == (1740, 7291)
     started = datetime(2026, 11, 4, 18, 34, 18).astimezone()
@@ -426,7 +430,8 @@ def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
     monkeypatch, tmp_path, setup, options, expected, sections, result, raises
 ):
     """The parser reads what `Candidate.run` wrote: stage states, result, sha, pr, sections and
-    the real report.jsonl outcome and failure lines, for each way a run can end."""
+    the real report.jsonl outcome and failure lines, for each way a run can end.
+    """
     monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60))
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
@@ -454,7 +459,8 @@ def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
 
 def test_a_committed_real_host_record_parses_into_the_model():
     """A scrubbed record of a real `bench test`: stage states, sha, build output left on the
-    stage, the setup row and the bracketed absolute nodeid of the real target suite."""
+    stage, the setup row and the bracketed absolute nodeid of the real target suite.
+    """
     run = real_run()
 
     assert (run.kind, run.ref[:7], run.pr, run.result) == ("test", "39e00d7", None, "passed")

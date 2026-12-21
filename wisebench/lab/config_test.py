@@ -1,5 +1,6 @@
 """`Config.load` reads the layer's `bench.toml`; `host_settings` the host's own file;
-`state_folder` its state key."""
+`state_folder` its state key.
+"""
 
 import pytest
 from helpers import settings_file
@@ -92,7 +93,8 @@ def test_config_load_raises_keyerror_on_a_missing_target_suite(tmp_path):
 
 class TestStateFolder:
     """README "What a layer provides", `[state] folder`: `state_folder()`: the `[state] folder` key
-    of the bench's settings file."""
+    of the bench's settings file.
+    """
 
     @pytest.fixture(autouse=True)
     def _settings(self, bench_clone, tmp_path):

@@ -1,5 +1,6 @@
 """`Records`: a records folder read into runs, newest first, a run re-read only when a file of it
-changed."""
+changed.
+"""
 
 import json
 import os
@@ -70,7 +71,8 @@ def test_a_last_line_without_its_newline_is_held_until_the_newline_lands(tmp_pat
 
 def test_runs_are_newest_first_by_stamp_then_numeric_suffix_and_need_a_bench_log(tmp_path):
     """`-10` sorts after `-2`; the bare stamp is suffix 1; folders without bench.log and plain
-    files are not runs."""
+    files are not runs.
+    """
     for name in (STAMP, f"{STAMP}-2", f"{STAMP}-10", "20261111T000000Z", "20261109T000000Z"):
         write_record(tmp_path, name, TEST_STARTED)
     (tmp_path / "20261112T000000Z" / "host_suite").mkdir(parents=True)

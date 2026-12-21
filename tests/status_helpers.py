@@ -140,7 +140,8 @@ REAL_RUN = FIXTURES / "real_run"
 
 def real_run():
     """The committed, scrubbed record of a host `bench test` (kind=test, every stage passed)
-    parsed with `runlog.parse_run`."""
+    parsed with `runlog.parse_run`.
+    """
     suite_reports = {
         suite_name: [
             json.loads(line)

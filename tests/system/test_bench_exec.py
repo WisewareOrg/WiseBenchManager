@@ -161,7 +161,8 @@ class TestBenchExec(HostCase):
 
     def term_as_forked(self, command):
         """An environment in which exec sends itself SIGTERM as `command` is forked, before its
-        `Popen` returns (tests/job_process/sitecustomize.py); and the file the seam touches."""
+        `Popen` returns (tests/job_process/sitecustomize.py); and the file the seam touches.
+        """
         fired = self.tmp / "term-as-forked"
         seam = json.dumps({"argv": command, "fired": str(fired)})
         return {**os.environ, "WISEBENCH_TERM_AS_FORKED": seam}, fired
@@ -386,7 +387,8 @@ class TestBenchExec(HostCase):
 
     def test_exec_inside_exec_of_the_same_place_runs_at_once_with_default_pipe_signals(self):
         """(ii) a pass-through: the process replaced, its signal dispositions reset, and no labgrid
-        session opened, as the inner exec has no coordinator it could reach."""
+        session opened, as the inner exec has no coordinator it could reach.
+        """
         command = ["sh", "-c", f"{WHERE_AND_WHAT}; cat /proc/self/status"]
         inner = ["env", "LG_COORDINATOR=127.0.0.1:1", str(BIN / "bench"), "exec", "build", "--"]
 

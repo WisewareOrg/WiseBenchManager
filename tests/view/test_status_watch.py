@@ -100,7 +100,8 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
     def add_board(self, name, access=True):
         """Make board `name`: its place in labgrid, its checkout, its records and, with `access`,
-        env.yaml."""
+        env.yaml.
+        """
         self.labgrid.create_place(name, machine=MACHINE)
         board = self.clone.root / "boards" / name
         (board / "records").mkdir(parents=True)
@@ -335,7 +336,8 @@ class LayerMockWatchCase(WatchCase):
 class TestRun(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: Run shows the run's
     title, stages and the selected stage's log, follows the board's run, and keeps what was read
-    when a labgrid read fails."""
+    when a labgrid read fails.
+    """
 
     async def test_a_live_run_shows_its_title_stages_output_and_state(self):
         self.record(run_log("build", build=output("hello")))
@@ -421,7 +423,8 @@ class TestRun(WatchCase):
 
 class TestSuite(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: a suite stage lists its
-    tests, open when running or failed, with the suite's own output and each test's lines."""
+    tests, open when running or failed, with the suite's own output and each test's lines.
+    """
 
     def suite(self, *body, results=()):
         """Record a run in its target suite."""
@@ -518,7 +521,8 @@ class TestSuite(WatchCase):
 
 class TestSearch(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: `/` and `n` search the
-    log shown, opening the test a match is in."""
+    log shown, opening the test a match is in.
+    """
 
     def on_screen(self, row):
         """Whether a row of the log is on screen."""
@@ -572,7 +576,8 @@ class TestSearch(WatchCase):
 
 class TestHistory(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: History lists every run
-    of the board on disk, and `Enter` shows one."""
+    of the board on disk, and `Enter` shows one.
+    """
 
     @property
     def run_shown(self):
@@ -622,7 +627,8 @@ class TestHistory(WatchCase):
 
 class TestQueue(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: Queue lists the board's
-    waiting jobs from labgrid's reservation list, read on entering and each period."""
+    waiting jobs from labgrid's reservation list, read on entering and each period.
+    """
 
     async def test_the_queue_lists_the_jobs_waiting_in_the_boards_line(self):
         self.labgrid.hold(BOARD)
@@ -712,7 +718,8 @@ class TestQueue(WatchCase):
 
 class TestRunCommand(LayerMockWatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: `:run [-C <dir>] <ref>`
-    previews the ref and starts a job on the shown board, as `bench test` does."""
+    previews the ref and starts a job on the shown board, as `bench test` does.
+    """
 
     async def test_run_starts_a_job_on_the_shown_board_from_here_or_a_directory(self):
         io = self.stub_io()
@@ -799,7 +806,8 @@ class TestRunCommand(LayerMockWatchCase):
 
 class TestRemoveCommand(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: `:remove` cancels the
-    reservation of the job selected when the command line opened."""
+    reservation of the job selected when the command line opened.
+    """
 
     FIRST, SECOND = "hand-zero-1111111", "hand-zero-2222222"
 
@@ -871,7 +879,8 @@ class TestRemoveCommand(WatchCase):
 
 class TestBenchCommands(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: `:disable` stops the CI
-    timer, `:enable` asks first, and any other command changes nothing."""
+    timer, `:enable` asks first, and any other command changes nothing.
+    """
 
     async def test_disable_stops_the_timer_once_and_says_so(self):
         async with self.watch():
@@ -970,7 +979,8 @@ class TestBenchCommands(WatchCase):
 
 class TestBoards(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: One board at a time: `b`
-    / `B` switch, and only boards whose env.yaml is in are shown."""
+    / `B` switch, and only boards whose env.yaml is in are shown.
+    """
 
     def setUp(self):
         """Boards `alpha` and `zero` are open; `beta`, between them by name, has no env.yaml."""
@@ -1033,7 +1043,8 @@ class TestBoards(WatchCase):
 
 class TestReads(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: reads never block the
-    keys, and looking around writes nothing."""
+    keys, and looking around writes nothing.
+    """
 
     async def test_a_key_takes_effect_before_a_blocked_call_returns(self):
         self.record(run_log())
@@ -1110,7 +1121,8 @@ class TestReads(WatchCase):
 
 class TestKeys(LayerMockWatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: the key table, keys that
-    arrive together acting as if typed one by one."""
+    arrive together acting as if typed one by one.
+    """
 
     async def test_vim_keys_move_a_list_as_the_named_keys_do(self):
         for i in range(60):
@@ -1255,7 +1267,8 @@ class TestKeys(LayerMockWatchCase):
 
 class TestCost(WatchCase):
     """README "More than one board", `bench status --watch`, and ADR 0006: a key's and a read's work
-    is bounded by what is drawn, not by the record's size."""
+    is bounded by what is drawn, not by the record's size.
+    """
 
     BOUND = 0.5
 

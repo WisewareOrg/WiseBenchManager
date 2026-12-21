@@ -1,5 +1,6 @@
 """`main`: `bench test`'s options, the exit-code mapping of the CI tick and of `bench status`, and
-the state folder every subcommand needs."""
+the state folder every subcommand needs.
+"""
 
 import argparse
 import inspect
@@ -23,7 +24,7 @@ class TestTheTick:
         monkeypatch.setattr(bench_run, "tick", self.tick)
 
     def test_main_run_returns_0_on_a_clean_cycle(self):
-        """main returns 0 on a clean bench run cycle."""
+        """Main returns 0 on a clean bench run cycle."""
         ticked = cli.main(["run"])
 
         assert ticked == 0, f"a clean tick exits 0, not {ticked}"
@@ -32,7 +33,7 @@ class TestTheTick:
         )
 
     def test_main_run_returns_2_on_any_exception(self):
-        """main returns 2 when a bench run cycle raises, naming why."""
+        """Main returns 2 when a bench run cycle raises, naming why."""
         self.tick.side_effect = candidate.BenchFailure("precondition exited 9")
 
         ticked = cli.main(["run"])
@@ -44,7 +45,8 @@ class TestTheTick:
 
 class TestTheTestCommand:
     """README "Commands", `bench test`: each option reaches the start of the job; a ref that does
-    not resolve is refused."""
+    not resolve is refused.
+    """
 
     SHA = "5585caf" + "0" * 33
 
@@ -150,7 +152,8 @@ def test_the_argv_table_covers_every_subcommand_of_the_parser():
 
 class TestTheStateFolderKey:
     """README "What a layer provides", `[state] folder`: `main` reads the `[state] folder` key after
-    argparse and before any subcommand starts."""
+    argparse and before any subcommand starts.
+    """
 
     @pytest.fixture(autouse=True)
     def _cli(self, watched, capsys):
@@ -186,7 +189,7 @@ class TestTheStateFolderKey:
         assert str(settings_file()) in err, f"it names the settings file: {err!r}"
 
     def test_help_exits_0_without_the_key(self):
-        """argparse runs before the key is read, so `--help` needs no settings."""
+        """Argparse runs before the key is read, so `--help` needs no settings."""
         settings_file().write_text("")
 
         with pytest.raises(SystemExit) as raised:

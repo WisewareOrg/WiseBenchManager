@@ -312,7 +312,8 @@ class TestHeldByAnAncestor(BenchRunCase):
 
 class TestTheHoldLimit(BenchRunCase):
     """README "The job", the limit on how long a job holds a place: the alarm is set once the place
-    is held, never while the job waits in its line, and cleared before the place is released."""
+    is held, never while the job waits in its line, and cleared before the place is released.
+    """
 
     @pytest.fixture(autouse=True)
     def _job(self):

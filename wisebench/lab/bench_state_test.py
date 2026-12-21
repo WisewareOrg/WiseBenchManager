@@ -1,5 +1,6 @@
 """`bench_state`: liveness from labgrid's users, the timer's state, the run unit, and the systemctl
-calls with their failure texts."""
+calls with their failure texts.
+"""
 
 import subprocess
 

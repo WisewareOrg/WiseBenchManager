@@ -1,5 +1,6 @@
 """Helpers shared by the tests of every tier: a throwaway git repo, a bench.toml, suites, the
-host's settings and a job's `Candidate`."""
+host's settings and a job's `Candidate`.
+"""
 
 import contextlib
 import subprocess

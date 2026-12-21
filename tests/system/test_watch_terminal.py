@@ -31,7 +31,8 @@ def hostile(label):
 
 class TestTerminal:
     """README "More than one board", `bench status --watch`, and ADR 0006: the view as a child
-    process on a real terminal, through its exit."""
+    process on a real terminal, through its exit.
+    """
 
     @pytest.fixture(autouse=True)
     def _terminal(self, bench_clone, tmp_path, coordinator):

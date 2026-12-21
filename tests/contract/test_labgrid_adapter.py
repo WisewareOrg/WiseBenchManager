@@ -66,7 +66,8 @@ class TestTheWaitingNotice:
 
 class TestClose:
     """ADR 0005, labgrid is the only queue: `close()` ends the process's session; the next call
-    opens another."""
+    opens another.
+    """
 
     @pytest.fixture(autouse=True)
     def _session(self, coordinator):
@@ -85,7 +86,8 @@ class TestClose:
     def test_a_coordinator_waits_its_grace_for_a_session_still_open(self):
         """`Coordinator.GRACE` is labgrid's own: a coordinator asked to stop waits that long for an
         open session and then stops by itself, so `Coordinator.started` fails a test that leaves
-        one open."""
+        one open.
+        """
         took = self.coordinator.terminate()
 
         grace = self.coordinator.GRACE
@@ -104,7 +106,8 @@ class TestClose:
 
 class TestHolder:
     """ADR 0005, labgrid is the only queue: `holder(place)` is the user part of the holder's
-    `<host>/<user>`, None for a free place, and `KeyError` for a place labgrid does not have."""
+    `<host>/<user>`, None for a free place, and `KeyError` for a place labgrid does not have.
+    """
 
     @pytest.fixture(autouse=True)
     def _place(self, coordinator):
@@ -131,7 +134,8 @@ class TestHolder:
 
 class TestTags:
     """ADR 0005, labgrid is the only queue: `tags()` is every place's tags by its name; an untagged
-    place's are empty."""
+    place's are empty.
+    """
 
     @pytest.fixture(autouse=True)
     def _places(self, coordinator):
@@ -169,7 +173,8 @@ class ReservingCase:
 
 class TestWaiting(ReservingCase):
     """ADR 0005, labgrid is the only queue: `waiting(place)` lists that place's waiting and
-    allocated reservations in serving order."""
+    allocated reservations in serving order.
+    """
 
     def test_a_place_with_no_reservation_has_an_empty_line(self):
         assert labgrid_adapter.waiting(PLACE) == [], "nothing waits for the place"
@@ -231,7 +236,8 @@ class TestCancel(ReservingCase):
 class TestWhileTheCoordinatorIsDown(ReservingCase):
     """ADR 0005, labgrid is the only queue: a call made once the coordinator has stopped raises
     `LabgridError`, not a labgrid error, entering a line included; a wait it stops raises
-    `Cancelled`."""
+    `Cancelled`.
+    """
 
     @pytest.mark.parametrize(
         "call",

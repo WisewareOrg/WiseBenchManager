@@ -1,5 +1,6 @@
 """The candidate's environment against uv and mise: `Candidate.run` makes each tree's own locked
-environment, and runs the suites from it."""
+environment, and runs the suites from it.
+"""
 
 import os
 import subprocess

@@ -35,6 +35,7 @@ cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true 
 [dependency-groups]
 dev = [
     "pexpect>=4.9.0",
+    "pytest-randomly>=5.1.0",
     "pytest-xdist>=3.9.0",
     "ruff>=0.17.0",
 ]
@@ -58,6 +59,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "D"]
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D"]
-"**/*_test.py" = ["D"]
-"conftest.py" = ["D"]
+# A test's name says what it does; its module and class say what they verify.
+"tests/**" = ["D102", "D103", "D105", "D107"]
+"**/*_test.py" = ["D102", "D103", "D105", "D107"]
+"conftest.py" = ["D102", "D103", "D105", "D107"]
