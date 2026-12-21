@@ -485,8 +485,8 @@ the ref as you type, and `Enter` starts a job on the shown board, as `bench test
 Queue cancels the reservation of the job that was selected when the command line opened.
 `:disable` stops the CI timer, `bench-run.timer`, which the bottom bar's `timer on` or `timer off`
 reports; a job in progress finishes. `:enable` asks `Start the timer?` first, and `y` then `Enter`
-starts the timer; any other answer leaves the bench as it is. `:q` quits. Without a terminal, and
-not under Textual's web driver, the view prints a `BENCH ERROR` line and exits 2.
+starts the timer; any other answer leaves the bench as it is. `:q` quits. Neither on a terminal
+nor served by Textual's web driver, the view prints a `BENCH ERROR` line and exits 2.
 
 To watch from a browser, serve the view with Textual's own server, which starts one view for each
 browser tab:

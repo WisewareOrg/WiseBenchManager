@@ -465,7 +465,8 @@ def watch(root):
 
     Returns:
         int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when no board has an
-        `env.yaml`, or when neither on a terminal nor under Textual's web driver.
+        `env.yaml` (checked first), or when neither on a terminal nor served by Textual's web
+        driver.
     """
     if not state.boards(root):
         print("BENCH ERROR: no board has an env.yaml", file=sys.stderr)
