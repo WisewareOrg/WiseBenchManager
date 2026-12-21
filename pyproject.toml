@@ -35,12 +35,13 @@ cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true 
 [dependency-groups]
 dev = [
     "pexpect>=4.9.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-p no:wisebench -p no:labgrid -p pytester"
+addopts = "-p no:wisebench -p no:labgrid -p pytester -n auto --dist worksteal"
 
 [tool.ruff]
 line-length = 100
