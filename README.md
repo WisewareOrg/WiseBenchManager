@@ -422,7 +422,7 @@ interpreter beside it. No maintained tool prints a flow file's replay marks outs
 ours inside mitmproxy is what ADR 0002 rev 1 rejects; so `flows.py` runs mitmproxy's own
 `FlowReader` and prints one JSON line per flow.
 
-Three facts from labgrid 26.0 are the contract between this runner and a board's env file:
+Three facts from labgrid 26.1 are the contract between this runner and a board's env file:
 
 - The file's path comes from `--lg-env <path>`, which the job passes with the board's own
   `boards/<name>/env.yaml` (`labgrid/pytestplugin/hooks.py`).
