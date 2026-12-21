@@ -14,6 +14,18 @@ from wisebench.tui.records import Records
 ROOT = os.geteuid() == 0
 
 
+def remove(run_dir):
+    """Remove a run's folder and its log."""
+    (run_dir / "bench.log").unlink()
+    run_dir.rmdir()
+
+
+def unreadable(run_dir):
+    """Grow a run's log, then make it unreadable."""
+    (run_dir / "bench.log").write_text(TEST_STARTED + "more\n")
+    (run_dir / "bench.log").chmod(0)
+
+
 class TestRecords:
     """README "The record" and "Running it": the watch reads the board's records as they grow.
 
@@ -134,26 +146,26 @@ class TestRecords:
     @pytest.mark.parametrize(
         "damage",
         [
-            "removed",
+            pytest.param(remove, id="removed"),
             pytest.param(
-                "unreadable", marks=pytest.mark.skipif(ROOT, reason="root reads a mode-000 file")
+                unreadable,
+                id="unreadable",
+                marks=pytest.mark.skipif(ROOT, reason="root reads a mode-000 file"),
             ),
         ],
     )
     def test_a_record_that_vanishes_or_cannot_be_read_drops_out_of_the_next_runs(self, damage):
         self.write(STAMP, TEST_STARTED)
         bad = self.write("20261111T000000Z", TEST_STARTED)
-        assert len(self.records.runs()) == 2, "both runs are read before the damage"
+        before = [run.record for run in self.records.runs()]
+        damage(bad)
 
-        if damage == "removed":
-            (bad / "bench.log").unlink()
-            bad.rmdir()
-        else:
-            (bad / "bench.log").write_text(TEST_STARTED + "more\n")
-            (bad / "bench.log").chmod(0)
         left = [run.record for run in self.records.runs()]
 
-        assert left == [STAMP], f"the {damage} run drops out: {left}"
+        assert sorted(before) == sorted([STAMP, "20261111T000000Z"]), (
+            f"both runs are read before the damage: {before}"
+        )
+        assert left == [STAMP], f"the damaged run drops out: {left}"
 
     def test_a_same_size_rewrite_with_the_old_mtime_is_not_reread_but_a_size_change_is(self):
         new = mark("run started kind=test ref=bbbb")

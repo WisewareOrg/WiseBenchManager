@@ -1,14 +1,14 @@
-"""`BenchIO`: what the watch view reads of one board from labgrid, answered by its stand-in."""
+"""`BenchIO`: what the watch view reads of one board from labgrid, answered by its mock."""
 
 import pytest
-from labgrid_stand_in import install
+from labgrid_mock import install
 from status_helpers import OLDER, STAMP, run_log
 
 from wisebench.tui import bench_io
 
 
 class BenchIOCase:
-    """The test's own state folder, and labgrid answering from its stand-in."""
+    """The test's own state folder, and labgrid answering from its mock."""
 
     @pytest.fixture(autouse=True)
     def _bench_io(self, bench_clone, monkeypatch):

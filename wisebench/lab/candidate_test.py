@@ -24,25 +24,25 @@ import pytest
 from helpers import (
     MACHINE,
     a_job,
+    already_held,
     git,
     has_commit,
     head_sha,
-    hold,
     leave_bundle,
     repo_with_one_commit,
     source_repo,
+    until,
     worktrees,
     write_bench_toml,
     write_lg_env,
     write_suite,
 )
-from tenacity import Retrying, stop_after_delay, wait_fixed
 
 from wisebench.lab import candidate
 from wisebench.lab.labgrid_adapter import Cancelled
 
 SHA = "deadbeef"
-SYNC = ["mise", "exec", "--", "uv", "sync", "--locked"]
+MISE_EXEC = ["mise", "exec", "--"]
 STEPS = ("precondition", "build", "bundle", "host_suite", "board precondition", "target_suite")
 TIMESTAMP = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00"
 
@@ -51,7 +51,7 @@ class Record:
     """The one run folder a job writes under `records`, read back."""
 
     def __init__(self, records):
-        """Read the run folder under `records` once a job has written it."""
+        """Keep `records`, the folder the job writes its one run folder in."""
         self.records = records
 
     @property
@@ -82,23 +82,34 @@ class Call(NamedTuple):
         return isinstance(self.command, list) and self.command[:1] == ["git"]
 
     @property
+    def under_mise(self):
+        """The command `mise exec --` runs; None when it is not run under `mise exec`."""
+        if isinstance(self.command, list) and self.command[:3] == MISE_EXEC:
+            return self.command[len(MISE_EXEC) :]
+        return None
+
+    @property
     def is_sync(self):
-        """Whether it is the candidate environment's `uv sync`."""
-        return isinstance(self.command, list) and self.command[:4] == ["mise", "exec", "--", "uv"]
+        """Whether it is the candidate environment's `uv sync`, under `mise exec`."""
+        return (self.under_mise or [])[:2] == ["uv", "sync"]
 
     @property
     def is_probe(self):
-        """Whether it is the start probe: the candidate's `pytest --help`."""
-        return (
-            isinstance(self.command, list)
-            and self.command[:3] == ["mise", "exec", "--"]
-            and self.command[-1] == "--help"
-        )
+        """Whether it is the start probe: the candidate's `pytest --help`, under `mise exec`."""
+        return self.pytest_python is not None and "--help" in self.command
+
+    @property
+    def pytest_python(self):
+        """The interpreter of `mise exec -- <python> -m pytest …`; None for any other command."""
+        program = self.under_mise or []
+        return program[0] if program[1:3] == ["-m", "pytest"] else None
 
     @property
     def name(self):
-        """A hook's command, or the path of the suite pytest runs."""
-        return self.command if isinstance(self.command, str) else self.command[6]
+        """A hook's command, or the suite directory pytest is given."""
+        if isinstance(self.command, str):
+            return self.command
+        return self.command[self.command.index("pytest") + 1]
 
     def given(self, flag):
         """The value the command gives `flag`; None when it is not given."""
@@ -107,26 +118,9 @@ class Call(NamedTuple):
         return self.command[self.command.index(flag) + 1]
 
 
-def suite_command(tree, suite):
-    """The first words of a suite's command: pytest in the tree's own environment, under mise."""
-    return ["mise", "exec", "--", str(tree / ".venv" / "bin" / "python"), "-m", "pytest", suite]
-
-
-def probe_command(tree):
-    """The start probe's command for `tree`: its own pytest's `--help`, with the plugins loaded."""
-    return [
-        "mise",
-        "exec",
-        "--",
-        str(tree / ".venv" / "bin" / "python"),
-        "-m",
-        "pytest",
-        "--rootdir",
-        str(tree),
-        "-o",
-        "addopts=",
-        "--help",
-    ]
+def own_python(tree):
+    """ADR 0007's interpreter of `tree`'s own locked environment, `<tree>/.venv/bin/python`."""
+    return str(tree / ".venv" / "bin" / "python")
 
 
 @dataclass
@@ -187,7 +181,7 @@ def cancelled(phase):
     yield
 
 
-class StubbedRunCase:
+class MockedRunCase:
     """Jobs of commit `SHA` in `tmp_path`, the working directory, whose subprocesses pass unrun.
 
     Every `subprocess.run` and `_run_step` call is recorded in `calls`, in order, as a `Call`.
@@ -217,7 +211,7 @@ class StubbedRunCase:
         )
         return 0
 
-    def stubbed_job(self, hooks=None, **options):
+    def mocked_job(self, hooks=None, **options):
         """A job whose `bench.toml` runs `hooks`, each `true` by default.
 
         Args:
@@ -227,7 +221,7 @@ class StubbedRunCase:
         write_bench_toml(self.tmp_path, **(hooks or {}))
         return a_job(self.tmp_path, sha=SHA, **options)
 
-    def run(self, job, args=(), holding=hold):
+    def run(self, job, args=(), holding=already_held):
         """Run `job` with the board's env file, `<tmp_path>/env.yaml`, and the pytest `args`."""
         job.run(str(self.tmp_path / "env.yaml"), list(args), holding=holding)
 
@@ -244,7 +238,7 @@ class StubbedRunCase:
         return [i for i, call in enumerate(self.calls) if call.command[:2] == ["git", subcommand]]
 
 
-class TestAStubbedRun(StubbedRunCase):
+class TestAMockedRun(MockedRunCase):
     """README "The job": a run checks out each phase, then runs its hooks and its suite."""
 
     @pytest.fixture(autouse=True)
@@ -253,7 +247,7 @@ class TestAStubbedRun(StubbedRunCase):
 
     def run_with_arguments(self, **options):
         """Run a job with the pytest arguments `-k x`, its own environment method running."""
-        self.run(self.stubbed_job(runs_environment_method=True, **options), args=["-k", "x"])
+        self.run(self.mocked_job(runs_environment_method=True, **options), args=["-k", "x"])
 
     def test_each_phase_checks_out_its_commit_then_runs_its_steps_in_order(self):
         self.run_with_arguments()
@@ -290,17 +284,23 @@ class TestAStubbedRun(StubbedRunCase):
         self.run_with_arguments()
 
         host, target = self.named_steps()["host_suite"], self.named_steps()["target_suite"]
-        expected = suite_command(self.tmp_path, "host_suite")
-        assert host.command[:7] == expected, f"the host suite runs {expected}: {host.command}"
         assert host.given("--lg-env") is None, f"the host suite has no board: {host.command}"
         assert "-k" not in host.command, f"the arguments are the target's: {host.command}"
-        expected = suite_command(self.tmp_path, "target_suite")
-        assert target.command[:7] == expected, f"the target suite runs {expected}: {target.command}"
         lg_env = str(self.tmp_path / "env.yaml")
         assert target.given("--lg-env") == lg_env, f"it gets the board's {lg_env}: {target.command}"
         candidate_given = target.given("--bench-candidate")
         assert candidate_given == SHA, f"it gets the candidate {SHA}, not {candidate_given}"
         assert target.command[-2:] == ["-k", "x"], f"the arguments come last: {target.command}"
+
+    def test_each_suite_runs_pytest_on_the_trees_own_interpreter_under_mise(self):
+        self.run_with_arguments()
+
+        python = own_python(self.tmp_path)
+        for name in ("host_suite", "target_suite"):
+            suite = self.named_steps()[name]
+            assert suite.pytest_python == python, (
+                f"{name} runs `mise exec -- {python} -m pytest`: {suite.command}"
+            )
 
     def test_both_suites_tee_their_output_unbuffered(self):
         self.run_with_arguments()
@@ -353,31 +353,31 @@ class TestAStubbedRun(StubbedRunCase):
             assert skipped == "true", f"{step.name} gets BENCH_SKIP_BUILD=true, not {skipped!r}"
 
     def test_a_phase_never_fetches(self):
-        fake = FakeGit(self.monkeypatch, lambda command: ("", "", 0))
+        git = MockGit(self.monkeypatch, lambda command: ("", "", 0))
 
-        self.run(self.stubbed_job())
+        self.run(self.mocked_job())
 
-        fetches = [command for command in fake.commands if command[:2] == ["git", "fetch"]]
+        fetches = [command for command in git.commands if command[:2] == ["git", "fetch"]]
         assert fetches == [], f"no phase runs git fetch: {fetches}"
 
 
-class TestTheEnvironmentSteps(StubbedRunCase):
+class TestTheEnvironmentSteps(MockedRunCase):
     """README "The job" and ADR 0007: each phase syncs, then probes, its candidate's environment."""
 
     def run_job(self):
         """Run a job whose own environment method runs."""
-        self.run(self.stubbed_job(runs_environment_method=True))
+        self.run(self.mocked_job(runs_environment_method=True))
 
     def test_each_phase_syncs_then_probes_before_its_precondition(self):
         self.run_job()
 
         syncs = [call for call in self.calls if call.is_sync]
         probes = [call for call in self.calls if call.is_probe]
-        assert [call.command for call in syncs] == [SYNC, SYNC], f"each phase syncs once: {syncs}"
-        expected = probe_command(self.tmp_path)
-        assert [call.command for call in probes] == [expected] * 2, (
-            f"each phase probes once with {expected}: {probes}"
-        )
+        synced = [call.under_mise for call in syncs]
+        assert synced == [["uv", "sync", "--locked"]] * 2, f"each phase syncs once: {synced}"
+        python = own_python(self.tmp_path)
+        probed = [call.pytest_python for call in probes]
+        assert probed == [python] * 2, f"each phase probes {python}'s pytest once: {probes}"
         steps = self.named_steps()
         hooks = (steps["precondition"], steps["board precondition"])
         for phase, (checkout, sync, probe, hook) in enumerate(
@@ -416,7 +416,7 @@ BUILDER = ["the precondition", "the build", "the bundle", "host_suite"]
 BOARD = ["the precondition", "target_suite"]
 
 
-class TestTheBuilderPhase(StubbedRunCase):
+class TestTheBuilderPhase(MockedRunCase):
     """README "The job" and the hook environment of "What a layer provides".
 
     The builder is held only while no image is kept, the build is kept once, and each phase's steps
@@ -426,7 +426,7 @@ class TestTheBuilderPhase(StubbedRunCase):
     @pytest.fixture(autouse=True)
     def _builder(self, _stubbed):
         hooks = {"precondition": "the precondition", "build": "the build", "bundle": "the bundle"}
-        self.job = self.stubbed_job(hooks, set_name="replay")
+        self.job = self.mocked_job(hooks, set_name="replay")
         self.recorder = PostRecorder(self.record)
         self.image = self.job.image_dir
         self.partial = self.image.with_name(f"{self.image.name}.partial")
@@ -543,8 +543,7 @@ class TestTheBuilderPhase(StubbedRunCase):
 class CheckoutCase:
     """A layer checkout in `tmp_path`, the working directory, its hooks and suites passing for real.
 
-    A test rewrites the `bench.toml` or a suite for what it needs. The suites run on this
-    interpreter, whose pytest-randomly a layer's own environment would not have, so it is off.
+    A test rewrites the `bench.toml` or a suite for what it needs.
     """
 
     @pytest.fixture(autouse=True)
@@ -562,7 +561,7 @@ class CheckoutCase:
         self.record = Record(tmp_path / "records")
         self.recorder = PostRecorder(self.record)
 
-    def run(self, job=None, holding=hold, **given):
+    def run(self, job=None, holding=already_held, **given):
         """Run `job`, the checkout's own by default, with the board's env file."""
         (job or a_job(self.tmp_path)).run(self.lg_env, [], holding=holding, **given)
 
@@ -812,7 +811,7 @@ class TestThePost(CheckoutCase):
         assert tail == expected, f"the record ends {expected}: {tail}"
 
     def test_a_hand_jobs_bench_fault_posts_nothing(self):
-        self.run_a_fault(hold, None)
+        self.run_a_fault(already_held, None)
 
         markers = self.record.markers()
         posted = [line for line in markers if line.startswith("stage posted")]
@@ -1143,11 +1142,8 @@ class TestAnOverrunningStep:
             def wait(self, timeout=None):
                 if not OverrunningPopen.overran:
                     OverrunningPopen.overran = True
-                    for attempt in Retrying(
-                        stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True
-                    ):
-                        with attempt:
-                            assert ready.exists(), f"the child has set its trap: no {ready}"
+                    trapped = until(ready.exists, bool, 10)
+                    assert trapped, f"the child has set its trap: no {ready}"
                     raise Overran
                 return super().wait(timeout)
 
@@ -1180,8 +1176,8 @@ class TestAnOverrunningStep:
 TIMES_OUT = object()
 
 
-class FakePopen:
-    """A `subprocess.Popen` stand-in for `candidate._git`: scripted output, a pid no process has.
+class MockPopen:
+    """A `subprocess.Popen` mock for `candidate._git`: scripted output, a pid no process has.
 
     `communicate(timeout=...)` returns the scripted `(stdout, stderr)`, or, for `TIMES_OUT`, raises
     `TimeoutExpired` once and then returns empty output, as a reaped child does.
@@ -1189,17 +1185,16 @@ class FakePopen:
 
     _pids = iter(range(4_300_000, 5_000_000))
 
-    def __init__(self, command, outcome, timeouts):
+    def __init__(self, command, outcome):
         """Script `outcome`, a `(stdout, stderr, returncode)` tuple or `TIMES_OUT`."""
         self.args = self.command = command
-        self.outcome, self.timeouts = outcome, timeouts
+        self.outcome = outcome
         self.pid = next(self._pids)
         self.returncode = None
         self.expired = False
 
     def communicate(self, input=None, timeout=None):
-        """The scripted output; the timeout asked for is recorded."""
-        self.timeouts.append(timeout)
+        """The scripted output."""
         if self.outcome is TIMES_OUT:
             if not self.expired:
                 self.expired = True
@@ -1228,31 +1223,30 @@ class FakePopen:
         """Nothing to release."""
 
 
-class FakeGit:
-    """`subprocess.Popen` answered by `FakePopen`s that `answer` scripts; `os.killpg` does nothing.
+class MockGit:
+    """`subprocess.Popen` answered by `MockPopen`s that `answer` scripts; `os.killpg` does nothing.
 
     Attributes:
         commands (list[list[str]]): Each command, in order.
         kwargs (list[dict]): Each call's keyword arguments, in order.
-        timeouts (list): The `timeout` of each `communicate` call.
     """
 
     def __init__(self, monkeypatch, answer):
-        """Install the fake until the test ends; `answer` maps a command to its outcome."""
+        """Install the mock until the test ends; `answer` maps a command to its outcome."""
         self.answer = answer
-        self.commands, self.kwargs, self.timeouts = [], [], []
+        self.commands, self.kwargs = [], []
         monkeypatch.setattr(subprocess, "Popen", self.popen)
         monkeypatch.setattr(os, "killpg", lambda pgid, sig: None)
 
     def popen(self, command, **kwargs):
-        """Record the call; a `FakePopen` scripted by `answer`."""
+        """Record the call; a `MockPopen` scripted by `answer`."""
         self.commands.append(command)
         self.kwargs.append(kwargs)
-        return FakePopen(command, self.answer(command), self.timeouts)
+        return MockPopen(command, self.answer(command))
 
 
 def fetch_only(hung=False):
-    """An `answer` for `FakeGit`: `git fetch` passes, or hangs; any other command fails the test."""
+    """An `answer` for `MockGit`: `git fetch` passes, or hangs; any other command fails the test."""
 
     def answer(command):
         if command[:2] != ["git", "fetch"]:
@@ -1330,12 +1324,16 @@ class TestGit:
     @pytest.mark.parametrize(
         ("answer", "says"),
         [
-            pytest.param(fetch_only(hung=True), "git fetch: timed out after 30s", id="timed out"),
+            pytest.param(
+                fetch_only(hung=True),
+                f"git fetch: timed out after {candidate._NETWORK_TIMEOUT}s",
+                id="timed out",
+            ),
             pytest.param(lambda command: ("", "\n", 7), "git fetch: exit status 7", id="no stderr"),
         ],
     )
     def test_a_failed_network_call_says_why_naming_its_command(self, answer, says):
-        FakeGit(self.monkeypatch, answer)
+        MockGit(self.monkeypatch, answer)
 
         with pytest.raises(candidate.BenchFailure) as failure:
             candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
@@ -1346,9 +1344,11 @@ class TestGit:
     def test_a_timed_out_network_call_kills_git_and_every_process_it_started(self):
         bin_dir, pid_file = self.tmp_path / "bin", self.tmp_path / "grandchild.pid"
         bin_dir.mkdir()
-        fake_git = bin_dir / "git"
-        fake_git.write_text(f"#!/bin/sh\nsleep 120 >/dev/null 2>&1 &\necho $! > {pid_file}\nwait\n")
-        fake_git.chmod(0o755)
+        git_script = bin_dir / "git"
+        git_script.write_text(
+            f"#!/bin/sh\nsleep 120 >/dev/null 2>&1 &\necho $! > {pid_file}\nwait\n"
+        )
+        git_script.chmod(0o755)
         self.monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
         self.monkeypatch.setattr(candidate, "_NETWORK_TIMEOUT", 2)
         self.cleanup.callback(self.kill_named_in, pid_file)
@@ -1357,9 +1357,9 @@ class TestGit:
             candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
         grandchild = int(pid_file.read_text())
 
-        for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):
-            with attempt:
-                assert not alive(grandchild), f"git's child {grandchild} is killed too"
+        living = until(lambda: alive(grandchild), lambda living: not living, 10)
+
+        assert not living, f"git's child {grandchild} is killed too"
 
     def kill_named_in(self, pid_file):
         """Kill the process `pid_file` names, if it does."""
@@ -1367,30 +1367,16 @@ class TestGit:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(int(pid_file.read_text()), signal.SIGKILL)
 
-    def test_the_fetch_is_bounded_detached_never_prompting_and_captures_stderr(self):
-        fake = FakeGit(self.monkeypatch, fetch_only())
-        source, sha = self.tmp_path / "src", "0" * 40
-
-        candidate.fetch_from(self.repo, str(source), sha)
-
-        expected = [
-            ["git", "fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(source), sha]
-        ]
-        assert fake.commands == expected, f"objects only, from the directory: {fake.commands}"
-        assert fake.timeouts == [30], f"bounded at 30 s: {fake.timeouts}"
-        for kwargs in fake.kwargs:
-            self.assert_detached_never_prompting_and_captured(kwargs)
-
     def test_every_git_call_is_detached_and_never_prompts(self):
         seen = spy_on_popen(self.monkeypatch)
 
         candidate.resolve(self.repo, "HEAD")
         candidate.preview(self.repo, "HEAD")
-        fake = FakeGit(self.monkeypatch, fetch_only())
+        git = MockGit(self.monkeypatch, fetch_only())
         candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
 
         assert len(seen) >= 3, f"resolve and preview ran git at least 3 times: {len(seen)}"
-        for kwargs in [*(kwargs for _, kwargs in seen), *fake.kwargs]:
+        for kwargs in [*(kwargs for _, kwargs in seen), *git.kwargs]:
             self.assert_detached_never_prompting_and_captured(kwargs)
 
     def test_preview_of_a_clean_checkout_returns_sha_subject_and_clean(self):

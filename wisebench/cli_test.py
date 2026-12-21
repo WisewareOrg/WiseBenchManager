@@ -9,7 +9,7 @@ import pytest
 from helpers import A_SHA, settings_file
 
 from wisebench import cli
-from wisebench.lab import bench_run, candidate
+from wisebench.lab import bench_run, candidate, config
 from wisebench.tui import status
 
 ARGV_BY_SUBCOMMAND = {
@@ -23,31 +23,38 @@ SUBCOMMANDS = next(
     for action in cli.build_parser()._actions
     if isinstance(action, argparse._SubParsersAction)
 ).choices
-ARGV = {name: ARGV_BY_SUBCOMMAND[name] for name in SUBCOMMANDS}
-BAD_STATE_SETTINGS = {
-    "no key": "",
-    "relative path": '[state]\nfolder = "relative/state"\n',
-}
 
 
 class CliCase:
-    """The test's own state folder, `LG_ENV` unset, and `status.watch` recorded, returning 7."""
+    """The test's own state folder, `LG_ENV` unset, and what each subcommand starts recorded.
+
+    `bench run`'s tick returns None, `bench test`'s start a job's name and `A_SHA`, `bench exec`
+    status 0, and `bench status`'s watch 7.
+    """
 
     @pytest.fixture(autouse=True)
     def _cli(self, bench_clone, monkeypatch, capsys):
         self.root, self.monkeypatch, self.capsys = bench_clone.root, monkeypatch, capsys
         monkeypatch.delenv("LG_ENV", raising=False)
-        self.watch = mock.create_autospec(status.watch, return_value=7)
-        monkeypatch.setattr(status, "watch", self.watch)
+        self.tick = self.record(bench_run, "tick", None)
+        self.start = self.record(bench_run, "start_by_hand", ("hand-b-5585caf", A_SHA))
+        self.exec = self.record(bench_run, "exec_command", 0)
+        self.watch = self.record(status, "watch", 7)
+
+    def record(self, module, name, answer):
+        """Replace `module.name` with a recorder answering `answer`; the recorder."""
+        recorder = mock.create_autospec(getattr(module, name), return_value=answer)
+        self.monkeypatch.setattr(module, name, recorder)
+        return recorder
+
+    def started(self):
+        """The subcommands whose work was started."""
+        started = {"run": self.tick, "test": self.start, "exec": self.exec, "status": self.watch}
+        return [name for name, recorder in started.items() if recorder.called]
 
 
 class TestTheTick(CliCase):
     """README "Commands", `bench run`: the tick's exit code; the tick itself is a recorder."""
-
-    @pytest.fixture(autouse=True)
-    def _tick(self, _cli):
-        self.tick = mock.create_autospec(bench_run.tick, return_value=None)
-        self.monkeypatch.setattr(bench_run, "tick", self.tick)
 
     def test_a_clean_cycle_exits_0(self):
         ticked = cli.main(["run"])
@@ -71,13 +78,6 @@ class TestTheTestCommand(CliCase):
 
     A ref that does not resolve is refused.
     """
-
-    @pytest.fixture(autouse=True)
-    def _start(self, _cli):
-        self.start = mock.create_autospec(
-            bench_run.start_by_hand, return_value=("hand-b-5585caf", A_SHA)
-        )
-        self.monkeypatch.setattr(bench_run, "start_by_hand", self.start)
 
     def test_each_option_reaches_the_start_and_the_started_line_is_printed(self):
         argv = ["test", "--board", "b", "-C", "d", "--set", "s", "--skip-build", "ref", "--", "a"]
@@ -144,46 +144,34 @@ class TestTheStatusCommand(CliCase):
         err = self.capsys.readouterr().err
         assert "--watch" in err, f"it names --watch: {err!r}"
         assert "invalid choice" not in err, f"it is not an unknown subcommand: {err!r}"
-        assert self.watch.call_args_list == [], (
-            f"the watch loop never started: {self.watch.call_args_list}"
-        )
+        assert self.started() == [], f"nothing is started: {self.started()}"
 
 
 class TestTheStateFolderKey(CliCase):
     """README "What a layer provides", `[state] folder`: read after argparse, before any start.
 
-    Every subcommand of the parser is in `ARGV`; one missing from `ARGV_BY_SUBCOMMAND` stops
-    collection with a `KeyError`.
+    `config.state_folder` owns which settings are refused and what the refusal says; each
+    subcommand's own fact is that the refusal ends it before its work starts.
     """
 
-    @pytest.mark.parametrize("settings", BAD_STATE_SETTINGS.values(), ids=BAD_STATE_SETTINGS.keys())
-    @pytest.mark.parametrize("argv", ARGV.values(), ids=ARGV.keys())
-    def test_every_subcommand_exits_2_naming_the_key_and_file_when_the_folder_is_unusable(
-        self, argv, settings
-    ):
-        settings_file().write_text(settings)
+    def test_the_argv_table_has_one_row_per_subcommand_of_the_parser(self):
+        rows, parsed = set(ARGV_BY_SUBCOMMAND), set(SUBCOMMANDS)
+
+        assert rows == parsed, f"ARGV_BY_SUBCOMMAND has rows {rows}, the parser {parsed}"
+
+    @pytest.mark.parametrize("argv", ARGV_BY_SUBCOMMAND.values(), ids=ARGV_BY_SUBCOMMAND.keys())
+    def test_a_refused_state_folder_ends_each_subcommand_with_exit_2_before_it_starts(self, argv):
+        settings_file().write_text("")
+        with pytest.raises(ValueError) as refused:
+            config.state_folder()
 
         exited = cli.main(argv)
 
-        err = self.capsys.readouterr().err
         assert exited == 2, f"{argv} exits {exited}, not 2"
-        assert err.startswith("BENCH ERROR:"), f"stderr starts with BENCH ERROR: {err!r}"
-        assert "[state] folder" in err, f"it names the key: {err!r}"
-        assert str(settings_file()) in err, f"it names the settings file: {err!r}"
-        assert self.watch.call_args_list == [], (
-            f"the watch loop never started: {self.watch.call_args_list}"
-        )
-
-    @pytest.mark.parametrize("argv", ARGV.values(), ids=ARGV.keys())
-    def test_every_subcommand_exits_2_when_there_is_no_settings_file(self, argv):
-        settings_file().unlink()
-
-        exited = cli.main(argv)
-
         err = self.capsys.readouterr().err
-        assert exited == 2, f"{argv} exits {exited}, not 2"
-        assert "[state] folder" in err, f"it names the key: {err!r}"
-        assert str(settings_file()) in err, f"it names the settings file: {err!r}"
+        says = f"BENCH ERROR: {refused.value}\n"
+        assert err == says, f"the refusal is the one line {says!r}: {err!r}"
+        assert self.started() == [], f"nothing is started: {self.started()}"
 
     def test_help_exits_0_without_the_key(self):
         settings_file().write_text("")

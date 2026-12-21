@@ -1,13 +1,22 @@
 """`bench run`, the CI tick, against a real coordinator: the jobs it starts, and their verdicts.
 
-GitHub is the one thing faked: `Check`'s calls answer from `bench_host.GitHub`, in this process.
+GitHub is the one thing mocked: `Check`'s calls answer from `helpers.GitHub`, in this process.
 Every board is held by someone else and every image is kept, so each job the tick starts waits in
 its board's line, where labgrid lists it.
 """
 
 import pytest
-from bench_host import GitHub, HostCase, github_app, until
-from helpers import MACHINE, OTHER_MACHINE, add_settings, run_unit_settings, settings_file
+from bench_host import HostCase
+from helpers import (
+    MACHINE,
+    OTHER_MACHINE,
+    GitHub,
+    add_settings,
+    github_app,
+    remove_settings,
+    run_unit_settings,
+    until,
+)
 
 from wisebench import cli
 
@@ -61,8 +70,7 @@ class TestTheCiTick(HostCase):
 
     def test_a_tick_runs_without_a_run_unit(self):
         """(i) `bench run` on a host whose settings have no `[run]` table."""
-        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
-        settings = settings_file().read_text()
+        settings = remove_settings(run_unit_settings())
         assert "[run]" not in settings, f"the settings have no [run] table: {settings!r}"
 
         ticked = cli.main(["run"])

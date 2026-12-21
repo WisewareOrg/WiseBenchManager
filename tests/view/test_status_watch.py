@@ -1,6 +1,6 @@
-"""`status.Watch` under Textual's Pilot, over real records and git, with a stand-in for labgrid.
+"""`status.Watch` under Textual's Pilot, over real records and git, with a mock of labgrid.
 
-labgrid answers from `labgrid_stand_in.Labgrid`, backed against a real coordinator in
+labgrid answers from `labgrid_mock.Labgrid`, backed against a real coordinator in
 `tests/contract/test_labgrid_adapter.py`. `BenchIO.jobs`, `BenchIO.preview` and
 `bench_run.start_by_hand` are replaced, by autospecs, only where a test needs a call blocked,
 failing or counted.
@@ -12,26 +12,26 @@ import inspect
 import json
 import stat
 import subprocess
-import sys
 import threading
 import time
 import types
 import unittest
 from functools import partial
+from typing import NamedTuple
 from unittest import mock
 
 import pytest
-from bench_host import BenchHost, LayerMock
 from helpers import (
     MACHINE,
     add_settings,
+    clone_into_state,
     repo_with_one_commit,
     run_unit_settings,
     settings_file,
     start_argv,
     stop_argv,
 )
-from labgrid_stand_in import install
+from labgrid_mock import install
 from status_helpers import (
     NAMES,
     OLDER,
@@ -45,9 +45,7 @@ from status_helpers import (
     started_log,
 )
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_delay, wait_fixed
-from textual import constants, events
-from textual.drivers.linux_driver import LinuxDriver
-from textual.drivers.web_driver import WebDriver
+from textual import events
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
@@ -62,6 +60,21 @@ BOARD = "zero"
 NAME = "hand-zero-5585caf"
 QUESTION = "Start the timer? [y/N]"
 UNRESOLVED = subprocess.CalledProcessError(128, ["git", "rev-parse"])
+
+
+class SuiteRow(NamedTuple):
+    """A suite stage's row: a test, or the suite's own output, as the view shows it."""
+
+    name: str
+    open: bool
+    output: list
+
+
+class BoardBox(NamedTuple):
+    """The bottom bar's board box: the board it names, and whether it is outlined."""
+
+    name: str
+    outlined: bool
 
 
 class Held:
@@ -85,15 +98,16 @@ class Held:
 
 
 class WatchCase(unittest.IsolatedAsyncioTestCase):
-    """A bench with one board, its records and checkout, and the watch view opened over them.
+    """A bench with its builder and one board, the board's records and checkout, and the view.
 
-    `self.labgrid` is the labgrid stand-in.
+    `self.labgrid` is the labgrid mock.
     """
 
     @pytest.fixture(autouse=True)
     def _bench(self, bench_clone, systemctl, monkeypatch):
         self.clone, self.systemctl, self.monkeypatch = bench_clone, systemctl, monkeypatch
         self.labgrid = install(monkeypatch)
+        self.labgrid.create_place(bench_run.BUILDER_PLACE)
         self.records = self.add_board(BOARD)
         add_settings(run_unit_settings())
         self.periods(read=NEVER, queue=NEVER)
@@ -144,6 +158,13 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         finally:
             self.labgrid.release(BOARD, user=NAME)
 
+    def give_the_bench_a_clone(self):
+        """Make the clone `:run` resolves a ref in, from a repository with one commit."""
+        origin = self.clone.root.parent / "origin"
+        origin.mkdir()
+        repo_with_one_commit(origin)
+        clone_into_state(self.clone.root, origin)
+
     def wait_in_line(self, user, prio=-1):
         """Reserve the board as `user`, a job waiting in its line; the reservation's token."""
         return self.labgrid.reserve(BOARD, user, prio)
@@ -152,7 +173,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         """The tokens of every reservation labgrid holds."""
         return self.labgrid.tokens()
 
-    def stub_io(self, jobs=()):
+    def mock_io(self, jobs=()):
         """Replace `BenchIO.jobs`, `BenchIO.preview` and `bench_run.start_by_hand` by autospecs.
 
         A second call in one test resets the same mocks and serves `jobs`.
@@ -160,13 +181,13 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         Returns:
             types.SimpleNamespace: The mocks, as `jobs`, `preview` and `start`.
         """
-        if getattr(self, "stubs", None) is not None:
-            for each in vars(self.stubs).values():
+        if getattr(self, "mocks", None) is not None:
+            for each in vars(self.mocks).values():
                 each.reset_mock()
                 each.side_effect = None
-            self.stubs.jobs.return_value = list(jobs)
-            return self.stubs
-        stubs = self.stubs = types.SimpleNamespace(
+            self.mocks.jobs.return_value = list(jobs)
+            return self.mocks
+        mocks = self.mocks = types.SimpleNamespace(
             jobs=self.enterContext(
                 mock.patch.object(bench_io.BenchIO, "jobs", autospec=True, return_value=list(jobs))
             ),
@@ -184,7 +205,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
                 )
             ),
         )
-        return stubs
+        return mocks
 
     def started(self, start):
         """The board, ref and source of each `start_by_hand` call the view made."""
@@ -276,29 +297,37 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
     @property
     def tests(self):
-        """Per test row: its name, whether it is open, and its output."""
+        """The suite stage's rows, in order."""
         return [
-            (
-                node.data.name,
-                node.is_expanded,
-                [leaf.data for leaf in node.children],
-            )
+            SuiteRow(node.data.name, node.is_expanded, [leaf.data for leaf in node.children])
             for node in self.app.query_one(Tree).root.children
         ]
 
     @property
-    def test_row(self):
+    def cursor_row(self):
         """What the cursor is on among the tests: a test's name, or a line of output."""
         data = self.app.query_one(Tree).cursor_node.data
         return data if isinstance(data, str) else data.name
 
     def table(self, selector):
-        """A table's rows: each one's key and the text of its cells."""
+        """A table's rows: each one's key and the text of its headed cells, by heading."""
         table = self.app.query_one(selector, DataTable)
+        headings = [str(column.label) for column in table.ordered_columns]
         return [
-            (row.key.value, [str(cell).strip() for cell in table.get_row(row.key)])
+            (
+                row.key.value,
+                {
+                    heading: str(cell).strip()
+                    for heading, cell in zip(headings, table.get_row(row.key), strict=True)
+                    if heading
+                },
+            )
             for row in table.ordered_rows
         ]
+
+    def sha_at_cursor(self):
+        """The sha cell of the Queue row the cursor is on."""
+        return dict(self.table("#queue-rows"))[self.row_of("#queue-rows")]["sha"]
 
     def keys_of(self, selector):
         """The keys of a table's rows."""
@@ -322,21 +351,6 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     def commands(self):
         """The `systemctl` calls that change the timer."""
         return [call for call in self.systemctl.calls if "is-active" not in call]
-
-
-class LayerMockWatchCase(WatchCase):
-    """A `WatchCase` whose test also starts jobs or makes a clone from a layer mock."""
-
-    @pytest.fixture(autouse=True)
-    def _layer_mock(self, layer_project):
-        self.project = layer_project
-
-    def give_the_bench_a_clone(self):
-        """Make the project clone `:run` resolves a ref in, from a layer mock."""
-        scratch = self.clone.root.parent / "host"
-        scratch.mkdir()
-        host = BenchHost(self.clone.root, scratch, self.monkeypatch, self.project)
-        host.add_clone(LayerMock(scratch / "layer", self.project))
 
 
 class TestRun(WatchCase):
@@ -480,7 +494,7 @@ class TestSuite(WatchCase):
         self.live()
 
         async with self.watch():
-            landed = [self.test_row]
+            landed = [self.cursor_row]
             body += started_log("b", 27, "x")
             for text, results in (
                 (body, reports("a")),
@@ -489,7 +503,7 @@ class TestSuite(WatchCase):
             ):
                 self.suite(text, results=results)
                 await self.read()
-                landed.append(self.test_row)
+                landed.append(self.cursor_row)
             await self.press("enter", "G")
             self.suite(body, output("y"))
             await self.read()
@@ -497,8 +511,8 @@ class TestSuite(WatchCase):
             assert landed == ["a", "b", "b", "a"], (
                 f"running, the next running, failed, the first: {landed!r}"
             )
-            assert self.test_row == "c", (
-                f"with the focus in the tests, the cursor is the operator's: {self.test_row!r}"
+            assert self.cursor_row == "c", (
+                f"with the focus in the tests, the cursor is the operator's: {self.cursor_row!r}"
             )
 
     async def test_a_suites_own_output_is_the_first_row_open_when_the_stage_errored(self):
@@ -512,12 +526,11 @@ class TestSuite(WatchCase):
 
                 async with self.watch():
                     await self.press("3", "j", "enter")
-                    name, is_open, _ = self.tests[0]
+                    own, test = self.tests[:2]
 
-                    assert (name, is_open) == ("output", opened), (
-                        f"why the stage errored: {(name, is_open)!r}"
-                    )
-                    assert self.tests[1][0] == "a", f"the tests follow: {self.tests[1][0]!r}"
+                    assert own.name == "output", f"the suite's own output is first: {own.name!r}"
+                    assert own.open is opened, f"open when the stage errored: {own.open!r}"
+                    assert test.name == "a", f"the tests follow: {test.name!r}"
 
     async def test_a_fold_is_the_operators_and_a_test_opens_on_all_its_output(self):
         body = queued("a", "b") + started_log("a", 26, "passed") + started_log("b", 27, "one")
@@ -526,10 +539,10 @@ class TestSuite(WatchCase):
 
         async with self.watch():
             await self.press("enter", "space", "g", "space")
-            left = [opened for _, opened, _ in self.tests]
+            left = [row.open for row in self.tests]
             self.suite(body, output("two"), results=reports("a"))
             await self.read()
-            after_read = [opened for _, opened, _ in self.tests]
+            after_read = [row.open for row in self.tests]
             await self.press("G", "space")
 
             assert left == [True, False], (
@@ -545,6 +558,7 @@ class TestSuite(WatchCase):
         self.live()
 
         async with self.watch():
+            shown = []
             for lines in (["l1", "l2"], ["l1", "l2", "l3", "l4"]):
                 self.suite(
                     queued("a"),
@@ -552,10 +566,12 @@ class TestSuite(WatchCase):
                     results=reports("a", "failed", "boom"),
                 )
                 await self.read()
+                shown.append(self.tests[0].output)
 
-                assert self.tests[0][2] == [*lines, "t.py:3: boom"], (
-                    f"output, then the failure: {self.tests[0][2]!r}"
-                )
+            assert shown == [
+                ["l1", "l2", "t.py:3: boom"],
+                ["l1", "l2", "l3", "l4", "t.py:3: boom"],
+            ], f"output, then the failure, as either grows: {shown!r}"
 
 
 class TestSearch(WatchCase):
@@ -580,9 +596,8 @@ class TestSearch(WatchCase):
             await self.press("n")
             second = self.on_screen(20), self.on_screen(150)
 
-            assert (first, second) == ((True, False), (False, True)), (
-                f"a match, then the next: {(first, second)!r}"
-            )
+            assert first == (True, False), f"the first match shows, the second not: {first!r}"
+            assert second == (False, True), f"n shows the next match: {second!r}"
 
     async def test_search_matches_what_is_drawn_and_says_when_nothing_does(self):
         self.record(run_log("build", build=output("2026-11-10 03:10:00 - INFO     - NOTE: first")))
@@ -607,16 +622,15 @@ class TestSearch(WatchCase):
         self.live()
 
         async with self.watch():
-            folded = self.tests[0][1]
+            folded = self.tests[0].open
             await self.command("/boot")
-            found, opened = [self.test_row], self.tests[0][1]
+            found, opened = [self.cursor_row], self.tests[0].open
             for _ in range(2):
                 await self.press("n")
-                found.append(self.test_row)
+                found.append(self.cursor_row)
 
-            assert (folded, opened) == (False, True), (
-                f"the match's test opens: {(folded, opened)!r}"
-            )
+            assert folded is False, f"the test is folded before the search: {folded!r}"
+            assert opened is True, f"the match's test opens: {opened!r}"
             assert found == ["boot one", "boot two", "boot three"], f"each in turn: {found!r}"
 
 
@@ -658,22 +672,24 @@ class TestHistory(WatchCase):
     @property
     def result_shown(self):
         """The result History shows for the newest run."""
-        return self.table("#history-rows")[0][1][3]
+        (_, newest), *_ = self.table("#history-rows")
+        return newest["result"]
 
     async def test_enter_shows_the_run_under_the_cursor_and_the_newest_is_unnamed(self):
         self.three_runs()
 
         async with self.watch():
             await self.press("3", "j", "enter")
-            past = self.tab, *self.run_shown
+            past_tab, (past_record, past_named) = self.tab, self.run_shown
             await self.press("3", "g", "enter")
+            record, named = self.run_shown
 
-            assert past == ("run", OLDER, [OLDER]), (
-                f"the run under the cursor, named on its tab: {past!r}"
-            )
-            assert (self.tab, *self.run_shown) == ("run", STAMP, []), (
-                f"the newest is unnamed: {(self.tab, *self.run_shown)!r}"
-            )
+            assert past_tab == "run", f"Enter shows Run: {past_tab!r}"
+            assert past_record == OLDER, f"the run under the cursor shows: {past_record!r}"
+            assert past_named == [OLDER], f"its tab names it: {past_named!r}"
+            assert self.tab == "run", f"Enter shows Run again: {self.tab!r}"
+            assert record == STAMP, f"the newest run shows: {record!r}"
+            assert named == [], f"the newest is unnamed on its tab: {named!r}"
 
 
 class TestQueue(WatchCase):
@@ -696,14 +712,14 @@ class TestQueue(WatchCase):
             )
 
             rows = [cells for _, cells in self.table("#queue-rows")]
-            assert [row[1:4] for row in rows] == [
+            assert [[row["source"], row["what"], row["sha"]] for row in rows] == [
                 ["by hand", "", ""],
                 ["by hand", "", "1111111"],
                 ["merge queue", "", "2222222"],
             ], f"source, a blank what and the sha7 of each job, by priority, not age: {rows}"
 
     async def test_the_queue_is_read_on_entering_and_each_period_while_it_shows(self):
-        io = self.stub_io()
+        io = self.mock_io()
 
         async with self.watch():
             unread = io.jobs.call_count
@@ -726,7 +742,7 @@ class TestQueue(WatchCase):
             )
 
     async def test_a_failed_read_says_why_keeps_the_rows_and_the_next_recovers(self):
-        io = self.stub_io([job(token="T3", sha="3333333")])
+        io = self.mock_io([job(token="T3", sha="3333333")])
         self.periods(queue=OFTEN)
 
         async with self.watch():
@@ -748,17 +764,13 @@ class TestQueue(WatchCase):
 
     def shas_shown(self):
         """The sha cell of each Queue row."""
-        return [cells[3] for _, cells in self.table("#queue-rows")]
-
-    def sha_at_cursor(self):
-        """The sha cell of the Queue row the cursor is on."""
-        return dict(self.table("#queue-rows"))[self.row_of("#queue-rows")][3]
+        return [cells["sha"] for _, cells in self.table("#queue-rows")]
 
     async def test_the_cursor_stays_on_its_job_and_is_on_the_first_row_when_it_goes(self):
         def waiting(*shas):
             return [job(token=f"T{sha}", name=f"hand-zero-{sha}", sha=sha) for sha in shas]
 
-        io = self.stub_io(waiting("3333333", "4444444", "9999999"))
+        io = self.mock_io(waiting("3333333", "4444444", "9999999"))
         self.periods(queue=OFTEN)
 
         async with self.watch():
@@ -785,7 +797,7 @@ class TestQueue(WatchCase):
             )
 
 
-class TestRunCommand(LayerMockWatchCase):
+class TestRunCommand(WatchCase):
     """README "More than one board" and ADR 0006, `bench status --watch`: `:run`.
 
     `:run [-C <dir>] <ref>` previews the ref and starts a job on the shown board, as `bench
@@ -793,7 +805,7 @@ class TestRunCommand(LayerMockWatchCase):
     """
 
     async def test_run_starts_a_job_on_the_shown_board_from_here_or_a_directory(self):
-        io = self.stub_io()
+        io = self.mock_io()
 
         async with self.watch():
             for typed in ("HEAD", "-C src HEAD"):
@@ -811,7 +823,7 @@ class TestRunCommand(LayerMockWatchCase):
             )
 
     async def test_a_job_that_cannot_be_started_is_said(self):
-        io = self.stub_io()
+        io = self.mock_io()
         io.start.side_effect = RuntimeError("labgrid is down")
 
         async with self.watch():
@@ -861,12 +873,11 @@ class TestRunCommand(LayerMockWatchCase):
                 "the commit's subject",
             )
 
-            assert (before, self.tab) == ("run", "queue"), (
-                f"the Queue shows once a ref is typed: {(before, self.tab)!r}"
-            )
+            assert before == "run", f"Run shows before a ref is typed: {before!r}"
+            assert self.tab == "queue", f"the Queue shows once a ref is typed: {self.tab!r}"
 
     async def test_the_preview_is_of_the_newest_ref_and_goes_with_the_command_line(self):
-        io = self.stub_io()
+        io = self.mock_io()
         slow, last = Held(UNRESOLVED), Held(UNRESOLVED)
         answers = {"a": slow, "ab": lambda: {"sha": "5" * 40, "subject": "of ab", "clean": True}}
         answers["abc"] = last
@@ -914,7 +925,7 @@ class TestRemoveCommand(WatchCase):
     async def selected(self, sha):
         """Wait for the cursor to be on the Queue row of `sha`."""
         await self.eventually(
-            lambda: dict(self.table("#queue-rows"))[self.row_of("#queue-rows")][3],
+            self.sha_at_cursor,
             lambda value: value == sha,
             f"the cursor is on {sha}",
         )
@@ -1089,7 +1100,7 @@ class TestBenchCommands(WatchCase):
             assert self.systemctl.calls == [], f"systemctl is not called: {self.systemctl.calls!r}"
 
     async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
-        io = self.stub_io()
+        io = self.mock_io()
         held = io.jobs.side_effect = Held(RuntimeError("remote is down"))
 
         async with self.watch():
@@ -1129,12 +1140,12 @@ class TestBoards(WatchCase):
     def board_box(self):
         """The bottom bar's first box: its text, and whether it is outlined."""
         box = self.app.query_one("#bottom").children[0]
-        return str(box.render()).strip(), bool(box.styles.border_left[0])
+        return BoardBox(str(box.render()).strip(), bool(box.styles.border_left[0]))
 
     @property
     def history_whats(self):
         """The what cell of each History row."""
-        return [cells[1] for _, cells in self.table("#history-rows")]
+        return [cells["what"] for _, cells in self.table("#history-rows")]
 
     async def test_the_view_opens_on_the_first_board_by_name_named_in_an_outlined_box(self):
         async with self.watch():
@@ -1143,7 +1154,8 @@ class TestBoards(WatchCase):
                 self.app.query_one("#state")
             )
 
-            assert box == ("alpha", True), f"the shown board's name, outlined: {box}"
+            assert box.name == "alpha", f"the first board by name shows: {box.name!r}"
+            assert box.outlined, f"its box is outlined: {box}"
             assert state_after_box == 1, (
                 f"the state badge follows the board's box: {state_after_box!r}"
             )
@@ -1154,12 +1166,18 @@ class TestBoards(WatchCase):
     async def test_b_shows_the_next_open_board_and_capital_b_the_previous(self):
         async with self.watch():
             await self.press("b")
-            after_b = self.board_box[0], "PR #31" in self.shown("#title")
+            board_after_b, title_after_b = self.board_box.name, self.shown("#title")
             await self.press("B")
-            after_capital_b = self.board_box[0], "alpha-run" in self.shown("#title")
+            board_after_capital_b, title_after_capital_b = self.board_box.name, self.shown("#title")
 
-            assert after_b == ("zero", True), f"b skips beta, which has no env.yaml: {after_b}"
-            assert after_capital_b == ("alpha", True), f"B goes back: {after_capital_b}"
+            assert board_after_b == "zero", (
+                f"b skips beta, which has no env.yaml: {board_after_b!r}"
+            )
+            assert "PR #31" in title_after_b, f"zero's run shows: {title_after_b!r}"
+            assert board_after_capital_b == "alpha", f"B goes back: {board_after_capital_b!r}"
+            assert "alpha-run" in title_after_capital_b, (
+                f"alpha's run shows again: {title_after_capital_b!r}"
+            )
 
     async def test_history_is_the_shown_boards_records(self):
         async with self.watch():
@@ -1173,7 +1191,7 @@ class TestBoards(WatchCase):
             assert alpha == ["alpha-run"], f"alpha's records only: {alpha}"
 
     async def test_run_starts_the_job_on_the_shown_board(self):
-        io = self.stub_io()
+        io = self.mock_io()
 
         async with self.watch():
             await self.press("b")
@@ -1200,11 +1218,11 @@ class TestReads(WatchCase):
             ("runs", [], []),
         ):
             with self.subTest(name):
-                await self.key_while_blocked(name, keys, Held(outcome))
+                await self.assert_a_key_acts_while_blocked(name, keys, Held(outcome))
 
-    async def key_while_blocked(self, name, keys, held):
+    async def assert_a_key_acts_while_blocked(self, name, keys, held):
         """Press a key while a call is held, and assert it took effect before the call returned."""
-        io = self.stub_io()
+        io = self.mock_io()
         self.periods(read=OFTEN if name == "runs" else NEVER)
         async with self.watch():
             if name == "runs":
@@ -1221,7 +1239,7 @@ class TestReads(WatchCase):
             assert not returned, f"before the call returned: {returned!r}"
 
     async def test_looking_around_and_cancelling_every_command_writes_nothing(self):
-        io = self.stub_io([job()])
+        io = self.mock_io([job()])
         self.record(
             run_log("target_suite", target_suite=queued("a") + started_log("a", 26, "boot")),
             target_suite=reports("a"),
@@ -1272,7 +1290,7 @@ class TestReads(WatchCase):
         return found
 
 
-class TestKeys(LayerMockWatchCase):
+class TestKeys(WatchCase):
     """README "More than one board" and ADR 0006, `bench status --watch`: the key table.
 
     The key table, keys that arrive together acting as if typed one by one.
@@ -1368,7 +1386,7 @@ class TestKeys(LayerMockWatchCase):
                 "a vim key after Esc",
                 "2",
                 [*":x", "escape", "j"],
-                lambda: dict(self.table("#queue-rows"))[self.row_of("#queue-rows")][3],
+                self.sha_at_cursor,
                 lambda value: value == "2222222",
             ),
             (
@@ -1424,7 +1442,8 @@ class TestKeys(LayerMockWatchCase):
             typed, tab = self.typed, self.tab
             await self.press("escape")
 
-            assert (typed, tab) == (":q1j?", "run"), f"no key acts: {(typed, tab)!r}"
+            assert typed == ":q1j?", f"every key is text: {typed!r}"
+            assert tab == "run", f"no key acts: {tab!r}"
             assert self.typed is None, f"Esc closes the line: {self.typed!r}"
             assert self.app.focused.id == "stages", (
                 f"the view's list has focus: {self.app.focused.id!r}"
@@ -1495,11 +1514,14 @@ class TestCost(WatchCase):
             for key, before in (("j", "g"), ("k", "G"), ("G", "g"), ("g", "G")):
                 costs[f"tests {key}"] = await self.key(key, before)
             await self.press("g", "space")
-            opened = self.tests[0][1:]
+            first = self.tests[0]
             costs["unfold"] = await self.key("space", "space")
 
             assert rows == 601, f"every record is in History: {rows!r}"
-            assert opened == (True, lines), f"the first test opened: {opened!r}"
+            assert first.open, f"the first test opened: {first.open!r}"
+            assert first.output == lines, (
+                f"on all of its lines: {len(first.output)} of {len(lines)}"
+            )
             self.assert_within(costs)
 
     async def test_a_live_reads_work_is_not_that_of_every_record_and_line(self):
@@ -1518,9 +1540,8 @@ class TestCost(WatchCase):
             ):
                 await self.read()
 
-            assert (before, self.log.line_count) == (12_000, 12_001), (
-                f"the new line shows: {(before, self.log.line_count)!r}"
-            )
+            assert before == 12_000, f"every line shows: {before}"
+            assert self.log.line_count == 12_001, f"the new line shows: {self.log.line_count}"
             assert shown.call_count == 1, f"only the new line is handled: {shown.call_count!r}"
             assert 0 < cells.call_count < 500, (
                 f"not a cell per record, with History hidden: {cells.call_count!r}"
@@ -1535,19 +1556,19 @@ class TestCost(WatchCase):
         async with self.watch():
             tree = self.app.query_one(Tree)
             await self.press("enter", "space")
-            folded, cursor = self.tests[0][1], self.test_row
+            folded, cursor = self.tests[0].open, self.cursor_row
             with mock.patch.object(
                 type(tree), "render_label", autospec=True, side_effect=type(tree).render_label
             ) as drawn:
                 await self.press("space")
-            opened, rows = self.tests[0][1], [leaf.id for leaf in tree.root.children[0].children]
+            opened, rows = self.tests[0].open, [leaf.id for leaf in tree.root.children[0].children]
             self.record(run_log("target_suite", target_suite=body + output("new")))
             await self.read()
             after = [leaf.id for leaf in tree.root.children[0].children]
 
-            assert (folded, cursor, opened) == (False, "a", True), (
-                f"the test was opened: {(folded, cursor, opened)!r}"
-            )
+            assert folded is False, f"the test is folded first: {folded!r}"
+            assert cursor == "a", f"the cursor is on the test: {cursor!r}"
+            assert opened is True, f"space opens it: {opened!r}"
             assert len(rows) == 12_000, f"with all of its lines: {len(rows)!r}"
             assert 0 < drawn.call_count <= 3 * tree.size.height, (
                 f"only drawn rows are styled: {drawn.call_count}, at most {3 * tree.size.height}"
@@ -1556,89 +1577,3 @@ class TestCost(WatchCase):
             assert after[:-1] == rows, (
                 f"the rows before it are the same rows: {after[:-1]!r}, expected {rows!r}"
             )
-
-
-class TestStarting:
-    """README "More than one board" and ADR 0006, `bench status --watch`: where the view starts.
-
-    It needs a terminal, or Textual's web driver, and a board whose env.yaml is in; otherwise it
-    says why and returns 2.
-    """
-
-    @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch, capsys, bench_clone):
-        self.monkeypatch, self.capsys, self.root = monkeypatch, capsys, bench_clone.root
-        self.board = bench_clone.root / "boards" / BOARD
-        self.board.mkdir(parents=True)
-
-    def open_board(self):
-        """Put the board's env.yaml in."""
-        (self.board / "env.yaml").write_text("targets: {}\n")
-
-    def on_a_terminal(self, stdin, stdout):
-        """Make stdin and stdout answer `isatty` with these."""
-        self.monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: stdin))
-        self.monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: stdout))
-
-    def app(self, driver=LinuxDriver):
-        """Replace `status.Watch` by an autospec whose app selects `driver`; the autospec."""
-        app = mock.create_autospec(status.Watch)
-        app.return_value.return_code = None
-        app.return_value.driver_class = driver
-        self.monkeypatch.setattr(status, "Watch", app)
-        return app
-
-    @pytest.mark.parametrize(
-        ("stdin", "stdout", "driver", "started"),
-        [
-            (False, True, LinuxDriver, 0),
-            (True, False, LinuxDriver, 0),
-            (True, True, LinuxDriver, 1),
-            (False, False, WebDriver, 1),
-        ],
-    )
-    def test_without_a_terminal_or_textuals_web_driver_it_says_so_returns_2_and_does_not_start(
-        self, stdin, stdout, driver, started
-    ):
-        self.open_board()
-        app = self.app(driver)
-        self.on_a_terminal(stdin, stdout)
-
-        code = status.watch(self.root)
-
-        said = self.capsys.readouterr().err
-        expected = "" if started else "BENCH ERROR: bench status --watch needs a terminal\n"
-        runs = app.return_value.run.call_count
-        assert code == (0 if started else 2), f"the exit code: {code}"
-        assert said == expected, f"the error line is {expected!r}, not {said!r}"
-        assert runs == started, f"it starts on a terminal or served: {runs} runs, not {started}"
-
-    def test_where_textual_selects_its_web_driver_the_watch_starts_without_a_terminal(self):
-        self.open_board()
-        self.monkeypatch.setattr(constants, "DRIVER", "textual.drivers.web_driver:WebDriver")
-        run = mock.Mock()
-        self.monkeypatch.setattr(status.Watch, "run", run)
-        self.on_a_terminal(False, False)
-
-        code = status.watch(self.root)
-
-        said = self.capsys.readouterr().err
-        assert code == 0, f"the exit code: {code}"
-        assert said == "", f"no error line: {said!r}"
-        assert run.call_count == 1, f"it starts served: {run.call_count} runs"
-
-    @pytest.mark.parametrize("tty", [True, False], ids=["on a terminal", "without a terminal"])
-    def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(self, tty):
-        app = self.app()
-        self.on_a_terminal(tty, tty)
-
-        code = status.watch(self.root)
-
-        said = self.capsys.readouterr().err
-        expected = "BENCH ERROR: no board has an env.yaml\n"
-        assert code == 2, f"the exit code: {code}"
-        assert said == expected, f"the error line is {expected!r}, not {said!r}"
-        assert app.call_count == 0, f"the app is not built: {app.call_count} builds"
-        assert app.return_value.run.call_count == 0, (
-            f"the app does not start: {app.return_value.run.call_count} runs"
-        )

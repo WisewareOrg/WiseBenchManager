@@ -1,4 +1,4 @@
-"""A stand-in for labgrid: what `labgrid_adapter` would answer, without a coordinator.
+"""A mock of labgrid: what `labgrid_adapter` would answer, without a coordinator.
 
 `install` puts it in place of `labgrid_adapter.holder`, `waiting`, `cancel`, `tags` and `line`, each
 an autospec of the real function, so a call the real one would refuse fails here too. Every answer
@@ -6,8 +6,11 @@ it gives is one `tests/contract/test_labgrid_adapter.py` observes from a real co
 class named for that call; `line` raising `Cancelled` when its reservation is cancelled is observed
 by the system tier's cancelled waiting job.
 
-A line still waiting after `PATIENCE`, and a release by someone not holding the place, fail the test
-through `pytest.fail`, which the code under test cannot catch as an `Exception`.
+Where the mock cannot say what labgrid does, it fails the test through `pytest.fail`, which the code
+under test cannot catch as an `Exception`: a line still waiting after `PATIENCE`, a release by
+someone not holding the place, a line, reservation or line read for a place it was never told of,
+and any answer asked for from inside a line's `on_wait`, which the real adapter runs on its own
+loop, where a call back into it deadlocks.
 """
 
 import contextlib
@@ -41,11 +44,19 @@ class Labgrid:
         self.acquired = set()
         self.down, self.made = False, 0
         self._changed = threading.Condition()
+        self._noticing = threading.local()
 
     def _answering(self):
-        """Raise `LabgridError` while labgrid is down."""
+        """Raise `LabgridError` while labgrid is down; fail an answer asked for inside `on_wait`."""
+        if getattr(self._noticing, "active", False):
+            pytest.fail("labgrid_adapter was called from inside a line's on_wait")
         if self.down:
             raise LabgridError("the coordinator is down")
+
+    def _known(self, place):
+        """Fail the test for a place the mock was never told of; what labgrid does is not known."""
+        if place not in self.places:
+            pytest.fail(f"labgrid has no place {place}: create_place it first")
 
     def _changing(self):
         """Wake whoever waits on a change; called holding the lock."""
@@ -79,6 +90,7 @@ class Labgrid:
         """`place`'s line of `Waiter`s, highest priority first and then oldest; not one held."""
         with self._changed:
             self._answering()
+            self._known(place)
             line = sorted(
                 (-prio, each.created, each)
                 for where, prio, each in self.lines
@@ -109,7 +121,7 @@ class Labgrid:
         """Wait in `place`'s line until it is free, hold it, and release it on the way out.
 
         The holder is this process's labgrid user, `LG_USERNAME`. `on_wait` is called once, outside
-        the stand-in's lock, if the place is held when the line is joined.
+        the mock's lock, if the place is held when the line is joined.
 
         Raises:
             LabgridError: labgrid is down when the line is joined, or when the place is released.
@@ -121,7 +133,11 @@ class Labgrid:
             held = place in self.holders
         try:
             if held and on_wait is not None:
-                on_wait()
+                self._noticing.active = True
+                try:
+                    on_wait()
+                finally:
+                    self._noticing.active = False
             with self._changed:
                 settled = self._changed.wait_for(
                     lambda: self.down or not self._waits(token) or place not in self.holders,
@@ -174,6 +190,7 @@ class Labgrid:
         """`user` waits for `place` at `prio`; the reservation's token."""
         with self._changed:
             self._answering()
+            self._known(place)
             self.made += 1
             waiter = Waiter(f"T{self.made}", user, float(self.made))
             self.lines.append((place, prio, waiter))
@@ -199,7 +216,7 @@ def install(monkeypatch):
         monkeypatch (pytest.MonkeyPatch): Restores the real functions at teardown.
 
     Returns:
-        Labgrid: The stand-in.
+        Labgrid: The mock.
     """
     labgrid = Labgrid()
     for name in ANSWERS:

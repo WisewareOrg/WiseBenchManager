@@ -3,6 +3,8 @@
 `state_folder` reads the host file's state key.
 """
 
+from pathlib import Path
+
 import pytest
 from helpers import settings_file
 
@@ -98,6 +100,11 @@ class TestHostSettings:
         assert read == nones, f"every field is None: {read}"
 
 
+def holding(text):
+    """An arrangement that writes `text` as the settings file."""
+    return lambda file: file.write_text(text)
+
+
 class TestStateFolder:
     """README "What a layer provides": `state_folder()` reads the settings' `[state] folder`."""
 
@@ -105,16 +112,6 @@ class TestStateFolder:
     def _settings(self, bench_clone, tmp_path):
         self.tmp_path = tmp_path
         self.file = settings_file()
-
-    def assert_refused_naming_key_and_file(self):
-        """Expect `state_folder()` to refuse with a message naming the key and the settings file."""
-        with pytest.raises(ValueError) as refused:
-            config.state_folder()
-
-        message = str(refused.value)
-        assert "[state] folder" in message, f"the message names the key: {message!r}"
-        assert str(self.file) in message, f"the message names the settings file: {message!r}"
-        return message
 
     def test_it_returns_the_folder_the_key_names(self):
         """An absolute folder is returned as given, with no subfolder required inside it."""
@@ -147,46 +144,33 @@ class TestStateFolder:
 
         assert found == link, f"state_folder() is {found}, the link is {link}"
 
-    def test_a_missing_settings_file_is_refused(self):
-        self.file.unlink()
-
-        self.assert_refused_naming_key_and_file()
-
-    def test_a_settings_file_that_cannot_be_read_is_refused(self):
-        self.file.unlink()
-        self.file.mkdir()
-
-        self.assert_refused_naming_key_and_file()
-
-    def test_a_settings_file_that_is_not_toml_is_refused(self):
-        self.file.write_text("[state\nfolder = =\n")
-
-        self.assert_refused_naming_key_and_file()
-
     @pytest.mark.parametrize(
-        "text",
-        ['[run]\nunit = "bench-run"\n', 'state = "x"\n'],
-        ids=["no state key", "state is not a table"],
+        "arrange",
+        [
+            pytest.param(Path.unlink, id="no settings file"),
+            pytest.param(lambda file: (file.unlink(), file.mkdir()), id="cannot be read"),
+            pytest.param(holding("[state\nfolder = =\n"), id="not toml"),
+            pytest.param(holding('[run]\nunit = "bench-run"\n'), id="no state key"),
+            pytest.param(holding('state = "x"\n'), id="state is not a table"),
+            pytest.param(holding("[state]\n"), id="no folder key"),
+            pytest.param(holding("[state]\nfolder = 42\n"), id="not a string"),
+            pytest.param(holding('[state]\nfolder = ""\n'), id="empty"),
+            pytest.param(holding('[state]\nfolder = "relative/state"\n'), id="relative"),
+            pytest.param(
+                holding('[state]\nfolder = "~no-such-user-wisebench/state"\n'), id="unknown ~user"
+            ),
+        ],
     )
-    def test_a_settings_file_with_no_state_table_is_refused(self, text):
-        self.file.write_text(text)
+    def test_a_key_that_cannot_be_read_as_an_absolute_folder_is_refused(self, arrange):
+        """The refusal names the key and the settings file."""
+        arrange(self.file)
 
-        self.assert_refused_naming_key_and_file()
+        with pytest.raises(ValueError) as refused:
+            config.state_folder()
 
-    def test_a_state_table_with_no_folder_is_refused(self):
-        self.file.write_text("[state]\n")
-
-        self.assert_refused_naming_key_and_file()
-
-    @pytest.mark.parametrize(
-        "value",
-        ["42", '""', '"relative/state"', '"~no-such-user-wisebench/state"'],
-        ids=["not a string", "empty", "relative", "unknown ~user"],
-    )
-    def test_a_folder_that_is_not_an_absolute_path_is_refused(self, value):
-        self.file.write_text(f"[state]\nfolder = {value}\n")
-
-        self.assert_refused_naming_key_and_file()
+        message = str(refused.value)
+        assert "[state] folder" in message, f"the message names the key: {message!r}"
+        assert str(self.file) in message, f"the message names the settings file: {message!r}"
 
     def test_an_absolute_path_that_does_not_exist_is_created_with_its_parents(self):
         missing = self.tmp_path / "missing" / "state"

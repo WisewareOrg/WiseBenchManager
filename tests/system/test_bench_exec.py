@@ -15,10 +15,20 @@ import signal
 import subprocess
 
 import pytest
-from bench_host import BIN, MACHINE, HostCase, eventually, serve_as_github
-from helpers import add_settings, commit_work, git, run_unit_settings, touching
+from bench_host import BIN, HostCase
+from helpers import (
+    MACHINE,
+    add_settings,
+    commit_work,
+    eventually,
+    git,
+    run_unit_settings,
+    serve_as_github,
+    touching,
+)
 
 BOARD = "zero"
+BENCH_ENV = {"SHARED": "from-bench-env", "FROM_BENCH_ENV": "plain"}
 SIGPIPE_BIT = 1 << (signal.SIGPIPE - 1)
 SIGXFSZ_BIT = 1 << (signal.SIGXFSZ - 1)
 
@@ -313,28 +323,31 @@ class TestBenchExec(HostCase):
         assert self.ran.exists(), f"the command ran: no {self.ran}"
         self.assert_nothing_left(BOARD)
 
-    @pytest.mark.parametrize("place", ["build", BOARD])
-    def test_the_command_gets_the_callers_environment_and_build_also_gets_bench_env(self, place):
+    @pytest.mark.parametrize(
+        ("place", "added"), [("build", BENCH_ENV), (BOARD, {})], ids=["build", "a board"]
+    )
+    def test_the_command_gets_the_callers_environment_and_build_also_gets_bench_env(
+        self, place, added
+    ):
         """(ii) the command's environment, as a child process sees it."""
-        self.bench_env.write_text("SHARED=from-bench-env\nFROM_BENCH_ENV=plain\n")
+        self.bench_env.write_text("".join(f"{key}={value}\n" for key, value in BENCH_ENV.items()))
         # A set LC_ALL keeps Python from coercing the locale at exec's start-up, which would add
         # LC_CTYPE to exec's environment before any of exec's own code runs.
         caller = {**os.environ, "LC_ALL": "C.UTF-8", "SHARED": "from-the-caller"}
-        bench_env = {"SHARED": "from-bench-env", "FROM_BENCH_ENV": "plain"}
 
         ran = self.run("exec", place, "--", "cat", "/proc/self/environ", env=caller)
 
         assert ran.returncode == 0, f"exec runs the command: {ran.stderr()!r}"
         seen = environment_of(ran.stdout())
-        expected = {**caller, **bench_env} if place == "build" else caller
-        added = {key: seen[key] for key in seen.keys() - expected.keys()}
+        expected = {**caller, **added}
+        extra = {key: seen[key] for key in seen.keys() - expected.keys()}
         removed = sorted(expected.keys() - seen.keys())
         changed = {
             key: (seen[key], expected[key])
             for key in seen.keys() & expected.keys()
             if seen[key] != expected[key]
         }
-        assert added == {}, f"exec adds no variable for {place}: {added}"
+        assert extra == {}, f"exec adds no other variable for {place}: {extra}"
         assert removed == [], f"exec removes no variable for {place}: {removed}"
         assert changed == {}, f"(seen, expected) of each variable changed for {place}: {changed}"
         self.assert_nothing_left(BOARD)

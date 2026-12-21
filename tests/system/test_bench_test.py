@@ -11,15 +11,18 @@ import signal
 from pathlib import Path
 
 import pytest
-from bench_host import (
+from bench_host import HostCase
+from helpers import (
     MACHINE,
     GitHub,
-    HostCase,
+    add_settings,
+    git,
     github_app,
+    remove_settings,
+    run_unit_settings,
     serve_as_github,
     until,
 )
-from helpers import add_settings, git, run_unit_settings, settings_file
 
 from wisebench.lab import bench_run
 
@@ -49,7 +52,7 @@ class TestAJob(HostCase):
         return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "run", check_id=7)
 
     def github_in_the_jobs(self, pause=0, fails=None):
-        """Fake GitHub in the jobs, as `GitHub.serve_jobs` describes; the fake."""
+        """Mock GitHub in the jobs, as `GitHub.serve_jobs` describes; the mock."""
         github_app(self.tmp)
         github = GitHub(self.monkeypatch)
         github.serve_jobs(self.tmp, pause=pause, fails=fails)
@@ -94,13 +97,12 @@ class TestAJob(HostCase):
         )
 
     @pytest.mark.parametrize(
-        ("outcome", "start", "result", "posted", "traceback"),
+        ("outcome", "start", "result", "fault"),
         [
             pytest.param(
                 {"target_suite": "fail"},
                 lambda case: case.start(),
                 "failed",
-                False,
                 False,
                 id="target suite failed, by hand",
             ),
@@ -109,7 +111,6 @@ class TestAJob(HostCase):
                 lambda case: case.launch_ci(case.sha),
                 "error",
                 True,
-                True,
                 id="fault while testing, CI",
             ),
             pytest.param(
@@ -117,15 +118,18 @@ class TestAJob(HostCase):
                 lambda case: case.launch_ci(case.sha),
                 "error",
                 True,
-                True,
                 id="overran, CI",
             ),
         ],
     )
     def test_a_job_ends_saying_how_and_leaves_nothing_held_reserved_or_written_beside_it(
-        self, outcome, start, result, posted, traceback
+        self, outcome, start, result, fault
     ):
-        """(ii) a detached job's ending: its exit, its stderr in the log, and its release."""
+        """(ii) a detached job's ending: its exit, its stderr in the log, and its release.
+
+        `fault` marks a CI job's bench fault: its check is completed as one, and its log ends with
+        the traceback.
+        """
         github = self.github_in_the_jobs()
         self.layer.make(**outcome)
 
@@ -141,11 +145,11 @@ class TestAJob(HostCase):
         text = record.read_text()
         assert re.search(rf" run {result}$", text, re.M), f"the record ends run {result}: {text}"
         completed = github.completed_in_jobs()
-        expected = self.bench_fault(record) if posted else []
+        expected = self.bench_fault(record) if fault else []
         assert completed == expected, f"the check is completed as {expected}: {completed}"
         tail = text.split(" run ")[-1]
-        assert ("Traceback" in tail) == traceback, f"a traceback ends the log iff a fault: {tail!r}"
-        assert ("BenchFailure" in tail) == traceback, f"the fault's type iff a fault: {tail!r}"
+        assert ("Traceback" in tail) == fault, f"a traceback ends the log iff a fault: {tail!r}"
+        assert ("BenchFailure" in tail) == fault, f"the fault's type iff a fault: {tail!r}"
         self.assert_nothing_left("prod")
         touched = self.bench.systemctl_calls()
         assert touched == [], f"the timer is never touched: {touched}"
@@ -257,8 +261,7 @@ class TestAJob(HostCase):
 
     def test_bench_test_starts_its_job_without_a_run_unit(self):
         """(i) `bench test` on a host whose settings have no `[run]` table."""
-        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
-        settings = settings_file().read_text()
+        settings = remove_settings(run_unit_settings())
         assert "[run]" not in settings, f"the settings have no [run] table: {settings!r}"
         self.keep_image()
         self.coordinator.hold("prod")

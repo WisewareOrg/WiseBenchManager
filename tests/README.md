@@ -5,9 +5,9 @@ README section or ADR it verifies.
 
 | Tier | Where | What runs | What it proves | What it may not do |
 |---|---|---|---|---|
-| unit | `wisebench/<package>/<module>_test.py`, beside its module | one module's functions in the test process; real `git` on temporary repositories and real short-lived child processes where the function's job is to run them; labgrid answered by `labgrid_stand_in.py` | each fact a function owns, normal-range and robustness cases | start a coordinator, `uv sync`, the `bench` command or a detached job; wait on the clock where timing can be recorded instead |
-| contract | `tests/contract/` | one of our adapters against the real off-the-shelf part it wraps: labgrid, mitmproxy, pytest, uv and mise | that the part behaves as our adapter assumes; every call the labgrid stand-in answers is backed here | test our own logic above the adapter |
-| view | `tests/view/` | the Textual app under `run_test`, labgrid answered by the stand-in | what the operator sees and what each key and command does | reach a real coordinator |
+| unit | `wisebench/<package>/<module>_test.py`, beside its module | one module's functions in the test process; real `git` on temporary repositories and real short-lived child processes where the function's job is to run them; labgrid answered by `labgrid_mock.py` | each fact a function owns, normal-range and robustness cases | start a coordinator, `uv sync`, the `bench` command or a detached job; wait on the clock where timing can be recorded instead |
+| contract | `tests/contract/` | one of our adapters against the real off-the-shelf part it wraps: labgrid, mitmproxy, pytest, uv and mise | that the part behaves as our adapter assumes; every call the labgrid mock answers is backed here | test our own logic above the adapter |
+| view | `tests/view/` | the Textual app under `run_test`, labgrid answered by the mock | what the operator sees and what each key and command does | reach a real coordinator |
 | system | `tests/system/` | the installed `bench` command, detached jobs, a real coordinator, the layer mock (`bench_host.py`), a real terminal | (i) one end-to-end case per entry point; (ii) what only a real process boundary shows: signals, a detached process's stderr and exit, stdin and stdout, a child's environment, a terminal; (iii) two processes meeting on labgrid or a hold record | prove a fact a lower tier already fails for |
 
 Repository-wide gates sit at the top of `tests/`. A unit test is not part of its module's layer and

@@ -9,7 +9,15 @@ from pathlib import Path
 
 import pytest
 from bench_host import LayerMock
-from helpers import a_job, git, head_sha, hold, repo_with_one_commit, write_bench_toml, write_lg_env
+from helpers import (
+    a_job,
+    already_held,
+    git,
+    head_sha,
+    repo_with_one_commit,
+    write_bench_toml,
+    write_lg_env,
+)
 
 from wisebench.lab import candidate
 
@@ -41,7 +49,9 @@ class TestTheTreesOwnEnvironment:
         layer = LayerMock(self.tmp_path / "layer", self.project)
         tree = layer.origin
 
-        a_job(tree, runs_environment_method=True).run(write_lg_env(self.tmp_path), [], holding=hold)
+        a_job(tree, runs_environment_method=True).run(
+            write_lg_env(self.tmp_path), [], holding=already_held
+        )
 
         suites = {each.step: each for each in layer.steps() if each.step.endswith("_suite")}
         ran = sorted(suites)
@@ -64,7 +74,7 @@ class TestTheTreesOwnEnvironment:
             a_job(self.tmp_path, sha=sha, runs_environment_method=True).run(
                 write_lg_env(self.tmp_path),
                 [],
-                holding=hold,
+                holding=already_held,
                 post=lambda failure, run_dir: posted.append(failure),
             )
 

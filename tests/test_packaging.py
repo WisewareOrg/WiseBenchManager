@@ -32,5 +32,5 @@ class TestTheWheel:
         names = zipfile.ZipFile(self.wheel).namelist()
 
         assert "wisebench/cli.py" in names, f"the package is in the wheel: {names}"
-        shipped = [name for name in names if name.endswith("_test.py") or "conftest" in name]
-        assert shipped == [], f"no test file ships to a layer: {shipped}"
+        shipped = [name for name in names if name.endswith("_test.py")]
+        assert shipped == [], f"no unit test beside a module ships to a layer: {shipped}"

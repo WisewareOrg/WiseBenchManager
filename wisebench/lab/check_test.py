@@ -68,19 +68,11 @@ class TestTheCheckSettings(CheckCase):
         said = str(raised.value)
         assert f"[github] {missing} is required" in said, f"it names {missing}: {said!r}"
 
-    @pytest.mark.parametrize(
-        ("repo", "says"),
-        [
-            ("acme-layer", "not enough values to unpack"),
-            ("acme/layer/extra", "too many values to unpack"),
-        ],
-    )
-    def test_init_raises_valueerror_when_repo_is_not_owner_slash_name(self, repo, says):
-        with pytest.raises(ValueError) as raised:
+    @pytest.mark.parametrize("repo", ["acme-layer", "acme/layer/extra"])
+    def test_init_raises_valueerror_when_repo_is_not_owner_slash_name(self, repo):
+        """`Check` documents the `ValueError`; its text is CPython's own and is not pinned."""
+        with pytest.raises(ValueError):
             check.Check(repo, 1, self.key, "bench", "m")
-
-        said = str(raised.value)
-        assert says in said, f"{repo!r} is not owner/name: {said!r}"
 
 
 class TestACheckRun(CheckCase):

@@ -6,8 +6,6 @@ import inspect
 import json
 import socket
 import subprocess
-import sys
-import time
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime
@@ -219,7 +217,10 @@ class TestTheReplay(ProxyCase):
 
 
 class TestStarting(ProxyCase):
-    """ADR 0002, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve."""
+    """ADR 0002, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve.
+
+    The cases that need no real mitmdump are in `wisebench/fixtures/proxy_test.py`.
+    """
 
     def test_start_raises_and_logs_mitmdumps_own_error_on_an_unreadable_recording(self):
         har = self.folder / "not_a_har_file"
@@ -230,57 +231,9 @@ class TestStarting(ProxyCase):
             server.start()
 
         said = str(raised.value)
+        logged = self.log.read_text().strip()
         assert "mitmdump exited" in said, f"it says mitmdump exited: {said!r}"
-        assert self.log.read_text().strip(), "mitmdump's own error is in the log"
-
-    def test_start_kills_a_process_that_never_starts_listening(self):
-        stand_in = NeverListens()
-        self.monkeypatch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: stand_in)
-        self.monkeypatch.setattr(proxy, "_LISTEN_TIMEOUT", 0.3)
-        self.monkeypatch.setattr(proxy, "_LISTEN_INTERVAL", 0.05)
-        server = proxy.Proxy(self.recording(HIT), self.log, self.flows)
-        since = time.monotonic()
-
-        with pytest.raises(OSError):
-            server.start()
-
-        took = time.monotonic() - since
-        assert took < 2, f"it gives up at the listen bound of 0.3 s, not {took:.1f} s"
-        assert stand_in.killed, "the process is killed"
-        assert stand_in.waited, "and reaped"
-
-    def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(self):
-        empty_bin = self.folder / "empty-bin"
-        empty_bin.mkdir()
-        self.monkeypatch.setenv("PATH", str(empty_bin))
-        server = proxy.Proxy(self.recording(HIT), self.log, self.flows)
-
-        with pytest.raises(OSError) as raised:
-            server.start()
-
-        expected = "mitmdump is not on PATH: declare mitmproxy in the project's mise.toml"
-        said = str(raised.value)
-        assert said == expected, f"the error reads {said!r}, not {expected!r}"
-
-
-class NeverListens:
-    """A `Popen` stand-in that never exits and never accepts a connection."""
-
-    def __init__(self):
-        self.killed = False
-        self.waited = False
-
-    def poll(self):
-        """Still running."""
-        return None
-
-    def kill(self):
-        """Record the kill."""
-        self.killed = True
-
-    def wait(self, *_args, **_kwargs):
-        """Record the wait."""
-        self.waited = True
+        assert logged, f"mitmdump's own error is in the log: {logged!r}"
 
 
 class TestTheFlowFile(ProxyCase):
@@ -383,7 +336,7 @@ class TestTheProxyFixture(SuiteCase):
         with open(self.har, "rb") as f:
             sha256 = hashlib.file_digest(f, "sha256").hexdigest()
         recorded = self.recorded(record_dir)
-        logs = list(record_dir.glob("proxy-test_it-*.log"))
+        logs = [path.read_text() for path in record_dir.glob("proxy-test_it-*.log")]
         self.assert_passed(result)
         assert recorded == {
             "recording_sha256": sha256,
@@ -391,7 +344,7 @@ class TestTheProxyFixture(SuiteCase):
             "killed_count": 0,
         }, f"the recording's hash and the counts: {recorded}"
         assert len(logs) == 1, f"one mitmdump log beside the report: {logs}"
-        assert "[replay]" in logs[0].read_text(), "mitmdump's own log of the replay"
+        assert "[replay]" in logs[0], f"mitmdump's own log shows the replay: {logs[0][-300:]!r}"
 
     def test_proxy_fixture_records_served_count_as_a_sum_of_replays_not_a_count_of_requests(self):
         record_dir = self.in_a_job()
@@ -414,9 +367,8 @@ class TestTheProxyFixture(SuiteCase):
 
         recorded = self.recorded(record_dir)
         self.assert_passed(result)
-        assert (recorded["served_count"], recorded["killed_count"]) == (0, 1), (
-            f"the miss is counted killed and not served: {recorded}"
-        )
+        assert recorded["killed_count"] == 1, f"the miss is counted killed: {recorded}"
+        assert recorded["served_count"] == 0, f"and not served: {recorded}"
 
     def test_proxy_fixture_records_a_tcp_flow_as_killed_and_the_session_continues(self):
         record_dir = self.in_a_job()
@@ -446,12 +398,3 @@ class TestTheProxyFixture(SuiteCase):
         assert any("proxy: " in line and "::test_it" in line for line in exits), (
             f"the exit names the test and mitmdump's exit: {exits}"
         )
-
-
-def test_the_runner_and_its_plugin_import_without_mitmproxy():
-    """ADR 0002, replay with mitmproxy: mitmproxy runs only as processes of its own environment."""
-    blocked = "import sys; sys.modules['mitmproxy'] = None; import wisebench.fixtures.plugin"
-
-    result = subprocess.run([sys.executable, "-c", blocked], capture_output=True, text=True)
-
-    assert result.returncode == 0, f"the plugin imports without mitmproxy: {result.stderr}"

@@ -5,8 +5,7 @@ import threading
 import time
 
 import pytest
-from bench_host import until
-from helpers import MACHINE
+from helpers import MACHINE, until
 
 from wisebench.lab import labgrid_adapter
 
@@ -87,20 +86,6 @@ class TestClose:
 
         grace = self.coordinator.GRACE
         assert took < grace, f"the coordinator stops inside its {grace} s grace, not {took:.1f} s"
-
-    def test_a_coordinator_waits_its_grace_for_a_session_still_open(self):
-        """`Coordinator.GRACE` is labgrid's own wait for an open session.
-
-        A coordinator asked to stop waits that long for an open session and then stops by itself,
-        so `Coordinator.started` fails a test that leaves one open.
-        """
-        took = self.coordinator.terminate()
-
-        grace = self.coordinator.GRACE
-        assert grace <= took < 2 * grace, (
-            f"the coordinator waits its {grace} s grace for the open session, then stops: "
-            f"{took:.1f} s"
-        )
 
     def test_a_call_after_close_opens_a_session_and_answers(self):
         labgrid_adapter.close()

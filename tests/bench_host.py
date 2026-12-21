@@ -1,6 +1,6 @@
 """A bench host for whole jobs: a real labgrid coordinator, a layer mock, the bench's state folder.
 
-Nothing labgrid-shaped is faked. The coordinator is labgrid's own, on a free local port, read and
+Nothing labgrid-shaped is mocked. The coordinator is labgrid's own, on a free local port, read and
 driven through `labgrid-client` as the owner would. The layer mock is a git repository whose hooks
 and suites append one JSON line per step to a log outside every tree. The bench runs as its
 installed `bench` command against a copy of the package outside the state folder, so the
@@ -8,8 +8,6 @@ detached job it starts runs the code under test.
 """
 
 import contextlib
-import functools
-import inspect
 import json
 import os
 import re
@@ -23,42 +21,20 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from helpers import MACHINE, add_settings, git, head_sha, repo_with_one_commit, worktrees
-from tenacity import (
-    Retrying,
-    retry_if_exception_type,
-    retry_if_result,
-    stop_after_delay,
-    wait_fixed,
+from helpers import (
+    MACHINE,
+    git,
+    head_sha,
+    repo_with_one_commit,
+    until,
+    worktrees,
 )
 
 import wisebench
-from wisebench.lab import bench_run, check, labgrid_adapter
+from wisebench.lab import bench_run, labgrid_adapter
 
 BIN = Path(sys.executable).parent
-GITHUB_REPO = "acme/layer"
 LAYER_MOCK = Path(__file__).parent / "layer_mock"
-
-
-def eventually(seconds=30):
-    """A tenacity loop that retries an `AssertionError` every 0.1 s for `seconds`, then reraises."""
-    return Retrying(
-        stop=stop_after_delay(seconds),
-        wait=wait_fixed(0.1),
-        retry=retry_if_exception_type(AssertionError),
-        reraise=True,
-    )
-
-
-def until(read, holds, seconds):
-    """Call `read` every 0.1 s until its result `holds`, for at most `seconds`; the last result."""
-    waiting = Retrying(
-        stop=stop_after_delay(seconds),
-        wait=wait_fixed(0.1),
-        retry=retry_if_result(lambda result: not holds(result)),
-        retry_error_callback=lambda state: state.outcome.result(),
-    )
-    return waiting(read)
 
 
 @dataclass(frozen=True)
@@ -232,29 +208,6 @@ package = false
 [tool.uv.sources]
 wisebench = {{ path = "{checkout}" }}
 """
-
-
-def serve_as_github(origin):
-    """Make `origin` the project's repository on GitHub, `GITHUB_REPO`, as the settings name it.
-
-    The bench clones `git@github.com:<repo>.git`; git's own `url.insteadOf`, set in the test's
-    HOME, sends that URL to `origin`.
-    """
-    gitconfig = Path.home() / ".gitconfig"
-    gitconfig.write_text(f'[url "{origin}"]\n\tinsteadOf = git@github.com:{GITHUB_REPO}.git\n')
-    add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\n')
-
-
-def github_app(directory):
-    """Name a GitHub App in the settings: `GITHUB_REPO`, app 7, check `bench`.
-
-    Its key is a file in `directory` holding no key; `GitHub` fakes every call that would read it.
-    """
-    key = directory / "app.pem"
-    key.write_text("not-a-real-key")
-    add_settings(
-        f'[github]\nrepo = "{GITHUB_REPO}"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
-    )
 
 
 class HostCase:
@@ -473,7 +426,7 @@ class BenchHost:
 
     A copy of the package under test, kept apart from the state folder, is found first through
     `PYTHONPATH`, so a job the bench starts in the background runs it. `systemctl` on the bench's
-    `PATH` is a stub logging its arguments, so no job reaches the host's timers. Jobs sync the
+    `PATH` is a mock logging its arguments, so no job reaches the host's timers. Jobs sync the
     layer mock's environment offline from the session's uv cache. Every process
     the bench starts carries a marker in its environment; `jobs()` finds them by it. All three
     are set in this process's environment, so a job the bench starts from inside the test
@@ -481,7 +434,7 @@ class BenchHost:
 
     Args:
         root (pathlib.Path): The bench's state folder.
-        scratch (pathlib.Path): A directory outside the state folder for the stubs, their logs and
+        scratch (pathlib.Path): A directory outside the state folder for the mocks, their logs and
             the package copy.
         monkeypatch (pytest.MonkeyPatch): Restores the environment at teardown.
         project (LayerProject): The session's, whose uv cache the jobs read.
@@ -499,15 +452,15 @@ class BenchHost:
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__"),
         )
-        stubs = scratch / "stub-bin"
-        stubs.mkdir()
-        self.systemctl = stubs / "systemctl"
+        mocks = scratch / "mock-bin"
+        mocks.mkdir()
+        self.systemctl = mocks / "systemctl"
         self.systemctl_log = scratch / "systemctl.log"
         self.systemctl.write_text(f'#!/bin/sh\necho "$*" >> {self.systemctl_log}\n')
         self.systemctl.chmod(0o755)
         job_process = Path(__file__).parent / "job_process"
         monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(copy), str(job_process)]))
-        monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
+        monkeypatch.setenv("PATH", f"{mocks}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv(name, value)
         monkeypatch.setenv("UV_CACHE_DIR", str(project.cache))
         monkeypatch.setenv("UV_OFFLINE", "1")
@@ -634,77 +587,3 @@ class BenchHost:
         for pid in self.jobs():
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-
-
-REAL_CHECK = type("RealCheck", (), dict(vars(check.Check)))
-
-
-class GitHub:
-    """The merge queue and the check runs on its commits, as the tick's `Check` sees them.
-
-    In this process; `serve_jobs` fakes `complete` in the jobs the bench starts too.
-
-    Args:
-        entries (list[dict]): The merge queue, `{pr, title, sha}` each.
-        runs (list[tuple[str, str]]): `(sha, check name)` of every check run on a commit.
-        started (list[tuple[str, str]]): `(sha, check name)` of every check run `start` made; its
-            id is its place in `runs`, counted from 1.
-        completed (list[tuple]): `(check name, check_id, conclusion, title, summary)` of every
-            `complete`.
-    """
-
-    def __init__(self, monkeypatch):
-        self.entries, self.runs, self.started, self.completed = [], [], [], []
-        self.monkeypatch, self.rules = monkeypatch, None
-        github = self
-
-        def __init__(self, repo, app_id, private_key, check, machine):
-            self.name = f"{check} ({machine})"
-
-        def merge_queue(self):
-            return [dict(entry) for entry in github.entries]
-
-        def posted(self, sha):
-            return (sha, self.name) in github.runs
-
-        def start(self, sha):
-            github.runs.append((sha, self.name))
-            github.started.append((sha, self.name))
-            return len(github.runs)
-
-        def complete(self, check_id, conclusion, title, summary):
-            github.completed.append((self.name, check_id, conclusion, title, summary))
-
-        for fake in (__init__, merge_queue, posted, start, complete):
-            monkeypatch.setattr(check.Check, fake.__name__, _bound_to_the_real(fake), raising=False)
-
-    def serve_jobs(self, directory, pause=0, fails=None):
-        """Fake GitHub inside the jobs the bench starts from here on, as `job_process` describes.
-
-        Args:
-            directory (pathlib.Path): Where the rules file and the record of completions go.
-            pause (float): Seconds each `complete` waits before it answers.
-            fails (str | None): What a `complete` raises after its pause; None answers.
-        """
-        self.rules = directory / "github.json"
-        self.rules.write_text(json.dumps({"pause": pause, "fails": fails}))
-        self.monkeypatch.setenv("WISEBENCH_FAKE_GITHUB", str(self.rules))
-
-    def completed_in_jobs(self):
-        """`(check name, check_id, conclusion, title, summary)` of every `complete` a job made."""
-        log = Path(f"{self.rules}.completed")
-        if not log.exists():
-            return []
-        return [tuple(json.loads(line)) for line in log.read_text().splitlines()]
-
-
-def _bound_to_the_real(fake):
-    """`fake`, refusing any call the real `Check` method of its name would refuse."""
-    real = inspect.signature(getattr(REAL_CHECK, fake.__name__))
-
-    @functools.wraps(fake)
-    def bound(*args, **kwargs):
-        real.bind(*args, **kwargs)
-        return fake(*args, **kwargs)
-
-    return bound

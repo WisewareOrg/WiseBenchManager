@@ -1,9 +1,9 @@
 """The dependency direction `tui` -> `lab` -> `fixtures`, held by one `git grep` per direction.
 
-`lab` imports nothing from `tui`; `fixtures` imports nothing from `lab`, `tui` or `cli`. A unit test
-beside a module (`*_test.py`) is not part of its layer and may import any. The
-directions are written once, here, and the tests that check the real tree and the tests that check
-scratch repositories both run these patterns, so the shipped patterns are what is tested.
+`lab` imports nothing from `tui`; `fixtures` imports nothing from `lab`, `tui` or `cli`; unit tests
+are outside the layers (tests/README.md). The directions are written once, here; the
+patterns were shown once on scratch repositories, as testing-architect §"Test plumbing" asks of a
+gate, and that run is recorded in PR #186's description.
 
 No maintained tool is used because WiseBenchManager#124 Contract item 4 fixes the mechanism as
 `git grep`. Ruff's flake8-tidy-imports (`banned-api`, one rule per layer) is the maintained
@@ -103,35 +103,6 @@ class Repo:
         )
 
 
-LAB = DIRECTIONS[0]
-FIXTURES = DIRECTIONS[1]
-
-VIOLATIONS = [
-    pytest.param(LAB, "from wisebench.tui import app", id="lab-from-tui"),
-    pytest.param(LAB, "import wisebench.tui.app", id="lab-import-tui"),
-    pytest.param(LAB, "from wisebench import tui", id="lab-from-package-import-tui"),
-    pytest.param(LAB, "    from wisebench.tui.app import run", id="lab-indented-tui"),
-    pytest.param(FIXTURES, "from wisebench.lab import state", id="fixtures-from-lab"),
-    pytest.param(FIXTURES, "from wisebench.tui import app", id="fixtures-from-tui"),
-    pytest.param(FIXTURES, "from wisebench.cli import main", id="fixtures-from-cli"),
-    pytest.param(FIXTURES, "import wisebench.lab.state", id="fixtures-import-lab"),
-    pytest.param(FIXTURES, "from wisebench import cli", id="fixtures-from-package-import-cli"),
-]
-
-VALID = [
-    pytest.param(LAB, "from wisebench.lab import state", id="lab-from-lab"),
-    pytest.param(LAB, "from wisebench.fixtures.plugin import proxy", id="lab-from-fixtures"),
-    pytest.param(LAB, "# from wisebench.tui import app", id="lab-comment"),
-    pytest.param(LAB, "from wisebench.tuiish import app", id="lab-name-prefix-only"),
-    pytest.param(
-        FIXTURES, "from wisebench.fixtures.proxy import proxy", id="fixtures-from-fixtures"
-    ),
-    pytest.param(FIXTURES, "import wisebench", id="fixtures-bare-package"),
-    pytest.param(FIXTURES, "# from wisebench.lab import state", id="fixtures-comment"),
-    pytest.param(FIXTURES, "from wisebench.labs import state", id="fixtures-name-prefix-only"),
-]
-
-
 class TestLayering:
     """README "Design rules": dependencies run `tui` -> `lab` -> `fixtures`.
 
@@ -143,60 +114,3 @@ class TestLayering:
         hits = Repo(ROOT).hits(direction)
 
         assert hits == [], f"{direction.layer} imports a layer above it: {hits}"
-
-
-class TestDirectionPatterns:
-    """README "Design rules": the shipped patterns, on scratch repositories, see only violations."""
-
-    @pytest.fixture(autouse=True)
-    def _scratch(self, tmp_path):
-        self.tmp_path = tmp_path
-
-    def scratch(self, layer, source, name="module.py"):
-        """A repository tracking one file, `name`, under `layer`, holding `source`."""
-        repo = Repo(self.tmp_path)
-        repo.git("init", "-q", ok=(0,))
-        (self.tmp_path / layer).mkdir(parents=True)
-        (self.tmp_path / layer / name).write_text(source + "\n")
-        repo.git("add", "-A", ok=(0,))
-        return repo
-
-    @pytest.mark.parametrize(("direction", "source"), VIOLATIONS)
-    def test_a_violating_spelling_has_a_hit(self, direction, source):
-        repo = self.scratch(direction.layer, source)
-
-        hits = repo.hits(direction)
-
-        assert len(hits) == 1, f"`{source}` under {direction.layer} was not caught: {hits}"
-
-    @pytest.mark.parametrize(("direction", "source"), VALID)
-    def test_a_valid_spelling_has_no_hit(self, direction, source):
-        repo = self.scratch(direction.layer, source)
-
-        hits = repo.hits(direction)
-
-        assert hits == [], f"`{source}` under {direction.layer} was wrongly flagged: {hits}"
-
-    def test_a_unit_test_beside_a_module_may_import_any_layer(self):
-        repo = self.scratch(LAB.layer, "from wisebench.tui import app", "module_test.py")
-
-        hits = repo.hits(LAB)
-
-        assert hits == [], f"a `*_test.py` arranges with any layer and is not flagged: {hits}"
-
-    def test_a_directory_that_is_not_a_repository_fails(self):
-        with pytest.raises(AssertionError, match="exited 128"):
-            Repo(self.tmp_path).hits(LAB)
-
-    def test_a_pathspec_matching_no_tracked_file_fails(self):
-        repo = self.scratch("wisebench/elsewhere", "import os")
-
-        with pytest.raises(AssertionError, match="no tracked file under wisebench/lab"):
-            repo.hits(LAB)
-
-    def test_a_git_exit_other_than_0_or_1_fails(self):
-        repo = self.scratch(LAB.layer, "import os")
-        unparsable = Direction(LAB.layer, ("(",))
-
-        with pytest.raises(AssertionError, match="exited 128"):
-            repo.hits(unparsable)

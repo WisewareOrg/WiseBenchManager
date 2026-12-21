@@ -1,6 +1,6 @@
 """`bench_state`: liveness from labgrid's users, the timer's state, the run unit and closed boards.
 
-The systemctl calls are recorded by the root conftest's `systemctl` stand-in.
+The systemctl calls are recorded by the root conftest's `systemctl` mock.
 """
 
 import subprocess
@@ -157,6 +157,13 @@ class TestLiveness:
 class TestTheRunUnit:
     """README "What a layer provides": the settings file's `[run] unit` names the CI timer."""
 
+    @pytest.fixture(autouse=True)
+    def _setup(self):
+        """No settings file, though the root conftest writes one."""
+        self.file = settings_file()
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        self.file.unlink(missing_ok=True)
+
     @pytest.mark.parametrize(
         ("settings", "unit"),
         [
@@ -169,8 +176,7 @@ class TestTheRunUnit:
     )
     def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(self, settings, unit):
         if settings is not None:
-            settings_file().parent.mkdir(parents=True, exist_ok=True)
-            settings_file().write_text(settings)
+            self.file.write_text(settings)
 
         read = bench_state.read_run_unit()
 

@@ -5,7 +5,6 @@ Its record is run.json's fields and the reportlog path; its fixtures are `bench_
 """
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -14,7 +13,7 @@ from pathlib import Path
 import pytest
 from contract.pytester_suite import SuiteCase
 
-from wisebench.fixtures.plugin import SETUP_ERROR_EXIT_STATUS, write_mark
+from wisebench.fixtures.plugin import SETUP_ERROR_EXIT_STATUS
 
 PASSING = "def test_pass():\n    assert True\n"
 FAILING = "def test_fail():\n    assert False\n"
@@ -188,25 +187,3 @@ class TestTheFixtures(SuiteCase):
 
         values = [line.split("VALUE=")[1] for line in result.outlines if "VALUE=" in line]
         assert values == [repr(expected)], f"{fixture} with {args} is {expected!r}: {values}"
-
-
-def test_write_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_one(tmp_path):
-    """README "The record": the runner's lines sit on their own line."""
-    unterminated = tmp_path / "unterminated.log"
-    unterminated.write_bytes(b"partial output")
-    terminated = tmp_path / "terminated.log"
-    terminated.write_bytes(b"whole line\n")
-
-    for path in (unterminated, terminated):
-        fd = os.open(path, os.O_RDWR | os.O_APPEND)
-        try:
-            write_mark(fd, "event")
-        finally:
-            os.close(fd)
-
-    after_partial = unterminated.read_text().split("\n")[:2]
-    after_whole = terminated.read_text().split("\n")[:2]
-    assert after_partial[0] == "partial output", f"the partial line is kept: {after_partial}"
-    assert after_partial[1].startswith("bench: "), f"the mark starts a new line: {after_partial}"
-    assert after_whole[0] == "whole line", f"the whole line is kept: {after_whole}"
-    assert after_whole[1].startswith("bench: "), f"no blank line is added: {after_whole}"

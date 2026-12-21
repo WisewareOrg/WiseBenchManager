@@ -8,8 +8,8 @@ import pytest
 from helpers import (
     FIXTURES,
     a_job,
+    already_held,
     head_sha,
-    hold,
     repo_with_one_commit,
     write_bench_toml,
     write_lg_env,
@@ -479,6 +479,9 @@ REAL_RUNS = {
 }
 
 
+SUITES = ("host_suite", "target_suite")
+
+
 class TestWhatARealRunWrote:
     """README "The record": the parser reads what `Candidate.run` writes, and a real record."""
 
@@ -498,7 +501,7 @@ class TestWhatARealRunWrote:
         job = a_job(self.tree, skip_build=options.get("skip_build", False), kind="run", pr=7)
         post = None if options.get("post") is False else (lambda failure, run_dir: None)
         try:
-            job.run(write_lg_env(self.tree), [], holding=hold, post=post)
+            job.run(write_lg_env(self.tree), [], holding=already_held, post=post)
         except Exception as raised:
             return raised
         return None
@@ -521,20 +524,24 @@ class TestWhatARealRunWrote:
         started = (run.kind, run.ref, run.pr)
         states = {s.name: s.state for s in run.stages}
         sha = stage_of(run, "checkout").sha
+        found = {name: stage_of(run, name).sections for name in SUITES}
+        rows = {name: [(s.kind, s.name, s.outcome) for s in each] for name, each in found.items()}
+        wrong = [
+            (s.name, s.outcome, s.failure)
+            for each in found.values()
+            for s in each
+            if bool(s.failure) != (s.outcome == "failed")
+        ]
         assert type(raised) is (raises or type(None)), f"the run raised {raised!r}"
         assert started == ("run", "HEAD", 7), f"the started line's kind, ref and pr: {started}"
         assert run.result == result, f"the run's result is {result}, not {run.result}"
         assert run.name == f"hand-zero-{head_sha(self.tree)[:7]}", f"the job's name: {run.name!r}"
         assert states == expected, f"each stage's state: {states}"
         assert len(sha or "") == 40, f"checkout's line carries the commit: {sha!r}"
-        for name in ("host_suite", "target_suite"):
-            found = stage_of(run, name).sections
-            rows = [(s.kind, s.name, s.outcome) for s in found]
-            failures = [(s.name, s.outcome, bool(s.failure)) for s in found]
-            assert rows == sections.get(name, []), f"{name}'s rows: {rows}"
-            assert all(failed == (outcome == "failed") for _, outcome, failed in failures), (
-                f"{name}: only a failed test carries a failure: {failures}"
-            )
+        assert rows == {name: sections.get(name, []) for name in SUITES}, (
+            f"each suite's rows: {rows}"
+        )
+        assert wrong == [], f"a failure carried by a test that did not fail, or missing: {wrong}"
 
     def test_a_committed_real_host_record_parses_into_the_model(self):
         """A scrubbed record of a real `bench test` reads back as the run model.
@@ -551,13 +558,15 @@ class TestWhatARealRunWrote:
         host = [(s.kind, s.outcome) for s in stage_of(run, "host_suite").sections]
         target_rows = stage_of(run, "target_suite").sections
         target_ = [(s.kind, s.outcome) for s in target_rows]
+        sha = stage_of(run, "checkout").sha
+        summaries = [line for line in build.lines if "Tasks Summary" in line]
         assert started == ("test", "39e00d7", None), f"kind, ref and pr: {started}"
         assert run.result == "passed", f"the result: {run.result}"
         assert took == timedelta(minutes=10, seconds=13), f"it took {took}"
         assert states == [(name, "passed") for name in NAMES[:-1]], f"every stage passed: {states}"
-        assert len(stage_of(run, "checkout").sha) == 40, "checkout's line carries the commit"
+        assert len(sha or "") == 40, f"checkout's line carries the commit: {sha!r}"
         assert build.sections == (), f"a build has no sections: {build.sections}"
-        assert any("Tasks Summary" in line for line in build.lines), "the build's output is kept"
+        assert summaries, f"the build keeps its Tasks Summary; its last lines: {build.lines[-3:]}"
         assert host == [("test", "passed")] * 2, f"the host suite's rows: {host}"
         assert target_ == [("setup", "passed")] + [("test", "passed")] * 4, (
             f"the target suite's rows: {target_}"

@@ -1,4 +1,4 @@
-"""Isolates every test's HOME and fakes the bench's state folder; a real coordinator on request."""
+"""Isolates every test's HOME and mocks the bench's state folder; a real coordinator on request."""
 
 import os
 import subprocess
@@ -16,13 +16,19 @@ import wisebench
 
 @pytest.fixture(autouse=True)
 def _environment():
-    """Put the whole process environment back when the test ends, whatever set or removed what.
-
-    A pytest a test starts runs its tests in file order: the suites a stand-in job runs with this
-    interpreter would otherwise load `pytest-randomly` from it.
-    """
-    with mock.patch.dict(os.environ, PYTEST_ADDOPTS="-p no:randomly"):
+    """Put the whole process environment back when the test ends, whatever set or removed what."""
+    with mock.patch.dict(os.environ):
         yield
+
+
+@pytest.fixture(autouse=True)
+def _nested_pytest_in_file_order(_environment):
+    """Run a pytest a test starts in file order.
+
+    The suites a mocked job runs with this interpreter would otherwise load `pytest-randomly`
+    from it.
+    """
+    os.environ["PYTEST_ADDOPTS"] = "-p no:randomly"
 
 
 @pytest.fixture(autouse=True)
@@ -59,7 +65,7 @@ def layer_project(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def bench_clone(monkeypatch, tmp_path, _isolated_home):
-    """Make a fake state folder and name it in the fake settings file, for every test.
+    """Make a mock state folder and name it in the mock settings file, for every test.
 
     HOME is `tmp_path`; its `~/.config/wisebench/bench.toml` holds `[state] folder` naming the
     state folder, and `~/.config/wisebench/bench.env` is empty. `wisebench.__file__` points into
@@ -75,7 +81,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
 
     Returns:
         types.SimpleNamespace: `root`, `elsewhere` (the working
-        directory) and `bench_env` (the path of the fake `bench.env`).
+        directory) and `bench_env` (the path of the mock `bench.env`).
     """
     root = clone_root(tmp_path)
     root.mkdir()
@@ -86,7 +92,7 @@ def bench_clone(monkeypatch, tmp_path, _isolated_home):
     elsewhere.mkdir()
     bench_env = tmp_path / ".config" / "wisebench" / "bench.env"
     bench_env.parent.mkdir(parents=True)
-    bench_env.write_text("# the fake bench.env\n")
+    bench_env.write_text("# the mock bench.env\n")
     (bench_env.parent / "bench.toml").write_text(f'[state]\nfolder = "{root}"\n')
     monkeypatch.setattr(wisebench, "__file__", str(decoy / "__init__.py"))
     monkeypatch.chdir(elsewhere)
@@ -125,7 +131,7 @@ class Systemctl:
         self._answers[verb] = (returncode, stderr, raises)
 
     def run(self, command, **kwargs):
-        """Record the call and answer it; the stand-in for `subprocess.run`.
+        """Record the call and answer it; the mock of `subprocess.run`.
 
         Raises:
             AssertionError: The verb is not one of `is-active`, `stop` and `start`.
@@ -147,10 +153,10 @@ class Systemctl:
 
 @pytest.fixture(autouse=True)
 def systemctl(monkeypatch):
-    """Answer every `systemctl` call through `subprocess.run` with a recording fake.
+    """Answer every `systemctl` call through `subprocess.run` with a recording mock.
 
     The real binary never runs. By default `is-active` exits 3 and every other call exits 0;
-    `answer` overrides a verb. Other commands run as before. A test that stubs `subprocess.run`
+    `answer` overrides a verb. Other commands run as before. A test that mocks `subprocess.run`
     further must pass `systemctl` commands on to the `subprocess.run` it finds in place.
 
     Args:
@@ -159,16 +165,16 @@ def systemctl(monkeypatch):
     Returns:
         Systemctl: The recorder.
     """
-    fake = Systemctl()
+    systemctl = Systemctl()
     real_run = subprocess.run
 
     def run(command, *args, **kwargs):
         if Path(command[0]).name == "systemctl":
-            return fake.run(command, **kwargs)
+            return systemctl.run(command, **kwargs)
         return real_run(command, *args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", run)
-    return fake
+    return systemctl
 
 
 @pytest.fixture

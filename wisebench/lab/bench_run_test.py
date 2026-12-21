@@ -1,6 +1,6 @@
 """`bench_run`: job names, `bench test` starting a job, the CI tick, one job's steps, `bench exec`.
 
-labgrid answers from `labgrid_stand_in`, GitHub from `bench_host.GitHub`, and git is real, on
+labgrid answers from `labgrid_mock`, GitHub from `bench_host.GitHub`, and git is real, on
 repositories of the test's own. No job is started: `bench_run.launch` is a recorder.
 """
 
@@ -16,24 +16,28 @@ from typing import NamedTuple
 from unittest import mock
 
 import pytest
-from bench_host import GITHUB_REPO, GitHub, github_app, serve_as_github
 from helpers import (
     A_SHA,
+    GITHUB_REPO,
     MACHINE,
     OTHER_MACHINE,
+    GitHub,
+    clone_into_state,
     commit_work,
     git,
+    github_app,
     has_commit,
     head_sha,
     repo_with_one_commit,
+    serve_as_github,
     settings_file,
     source_repo,
     touching,
     worktrees,
 )
-from labgrid_stand_in import install
+from labgrid_mock import install
 
-from wisebench.lab import bench_run, candidate, state
+from wisebench.lab import bench_run, candidate, labgrid_adapter, state
 from wisebench.lab.candidate import BenchFailure, CandidateFailure
 from wisebench.lab.labgrid_adapter import LabgridError
 
@@ -52,7 +56,7 @@ SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.
 
 
 class BenchRunCase:
-    """The test's own state folder and HOME, labgrid's stand-in, and `launch` recorded.
+    """The test's own state folder and HOME, labgrid's mock, and `launch` recorded.
 
     The signal handlers a job or an exec sets are put back when the test ends.
     """
@@ -100,9 +104,7 @@ class BenchRunCase:
 
     def make_the_clone(self):
         """Clone origin into the state folder as the bench does, before the test's stimulus."""
-        clone = state.clone(self.root)
-        git(self.tmp, "clone", "-q", "--no-checkout", str(self.origin_repo), str(clone))
-        return clone
+        return clone_into_state(self.root, self.origin_repo)
 
     def cannot_clone(self):
         """Name a repo that ssh cannot reach in the settings, and keep ssh from asking anyone."""
@@ -266,9 +268,10 @@ class TestJobRun(BenchRunCase):
             LAUNCH(
                 self.root, "prod", MACHINE, A_SHA, A_SHA, "test", None, "replay", True, None, ["-x"]
             )
-        argv = popen.call_args.args[0]
+        command = popen.call_args.args[0]
+        given = command[command.index(bench_run.__name__) + 1 :]
 
-        bench_run.main(argv[3:])
+        bench_run.main(given)
 
         made, ran = self.handed()
         assert made["set_name"] == "replay", f"--set reaches the run: {made}"
@@ -325,6 +328,13 @@ class TestHeldByAnAncestor(BenchRunCase):
         assert held is through, f"{record.read_text()!r} in {recorded}'s record: {held}"
 
 
+class Alarm(NamedTuple):
+    """One `signal.alarm` call: the seconds asked for, and who held the builder then."""
+
+    seconds: int
+    holder: str | None
+
+
 class TestTheHoldLimit(BenchRunCase):
     """README "The job", the limit on how long a job holds a place.
 
@@ -342,7 +352,7 @@ class TestTheHoldLimit(BenchRunCase):
 
     def record_alarm(self, seconds):
         """Record an alarm set to `seconds`, with who held the builder then; no alarm is set."""
-        self.alarms.append((seconds, self.labgrid.holder("build")))
+        self.alarms.append(Alarm(seconds, self.labgrid.holder("build")))
         return 0
 
     def test_the_alarm_is_set_to_six_hours_once_the_place_is_held(self):
@@ -350,7 +360,8 @@ class TestTheHoldLimit(BenchRunCase):
             pass
 
         first = self.alarms[0]
-        assert first == (6 * 3600, self.job.name), f"six hours, set holding the place: {first}"
+        assert first.seconds == 6 * 3600, f"the first alarm is six hours: {first}"
+        assert first.holder == self.job.name, f"it is set holding the place: {first}"
 
     def test_waiting_in_the_line_sets_no_alarm(self):
         self.labgrid.hold("build")
@@ -373,7 +384,8 @@ class TestTheHoldLimit(BenchRunCase):
             pass
 
         last = self.alarms[-1]
-        assert last == (0, self.job.name), f"cleared while the place is still held: {last}"
+        assert last.seconds == 0, f"the last alarm clears it: {last}"
+        assert last.holder == self.job.name, f"it is cleared while the place is still held: {last}"
 
 
 class TestGitQuietly(BenchRunCase):
@@ -412,10 +424,12 @@ class TestStartByHand(BenchRunCase):
         self.sha = self.origin()
 
     def labgrid_is_down(self):
-        """Labgrid is down; the ref, and the refusal as a pattern, labgrid's own error."""
+        """Labgrid is down; the refusal is the error labgrid's own read gives, unwrapped."""
         self.board("prod")
         self.labgrid.stop()
-        return Start(self.sha, re.escape("the coordinator is down"))
+        with pytest.raises(LabgridError) as down:
+            labgrid_adapter.tags()
+        return Start(self.sha, re.escape(str(down.value)))
 
     def the_place_has_no_machine_tag(self):
         self.board("prod", machine=None)

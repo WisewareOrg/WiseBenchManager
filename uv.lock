@@ -952,7 +952,9 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "cryptography" },
     { name = "pexpect" },
+    { name = "pyjwt" },
     { name = "pytest-randomly" },
     { name = "pytest-xdist" },
     { name = "ruff" },
@@ -971,7 +973,9 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "pexpect", specifier = ">=4.9.0" },
+    { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "pytest-randomly", specifier = ">=5.1.0" },
     { name = "pytest-xdist", specifier = ">=3.9.0" },
     { name = "ruff", specifier = ">=0.17.0" },
