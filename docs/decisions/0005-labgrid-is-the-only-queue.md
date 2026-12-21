@@ -50,16 +50,15 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 3. **A job holds a place for at most six hours at a time,** and waiting in a line is not counted.
    Overrunning is the bench's fault, as a timeout was before.
 4. **Cancelling a job is cancelling its reservation.** The waiting process sees it and exits. A
-   job that reaches a board that went `DISABLED` or lost its `env.yaml` while it waited also exits,
-   writing nothing more. A job ended while it waits, by a signal or by losing the coordinator, ends
-   the same way; only a job that holds a place can fault.
+   job that reaches a board that lost its `env.yaml` while it waited also exits, writing nothing
+   more. A job ended while it waits, by a signal or by losing the coordinator, ends the same way;
+   only a job that holds a place can fault.
 5. **CI is one board per type.** `bench run`, started by one timer, reads the merge queue once and,
    for each CI board, skips entries that already carry that type's check, posts the check in
    progress and starts a job. The posted check is the claim. Each type posts
    `<check> (<machine>)`, and the layer's ruleset requires every one.
 6. **Access is the board's `env.yaml`,** there or not. The owner grants it with `cp` and revokes it
-   with `rm`; nothing the bench does writes it. A bench fault writes the board's `DISABLED`, which
-   never decides access.
+   with `rm`; nothing the bench does writes it.
 7. **The live run on a board is the record with no result line whose name holds the board's
    place.** labgrid lets one owner hold a place, so there is at most one.
 
@@ -72,7 +71,7 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 - **A job-queue tool: pueue, task-spooler, nq.** Rejected: one queue swapped for another, a second
   scheduler beside the one that already owns the boards.
 - **A self-hosted GitHub Actions runner.** Rejected: organisation policy forbids a long-lived
-  registered runner on the build host (ADR 0003 rev 3).
+  registered runner on the build host (ADR 0003 rev 4).
 - **Jumpstarter, LAVA, boardfarm3** as the boards' manager. Rejected: Jumpstarter shares a lab
   through Kubernetes; LAVA's footprint is large and it has no over-the-air install; boardfarm3 is
   built for routers.
@@ -91,21 +90,20 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
   stand-in whose answers a test scripts, and labgrid's own scheduling is labgrid's to test.
 - **A coordinator restart drops every hold and reservation.** A waiting hand job is lost; a running
   job's place is released under it.
-- **A reboot drops waiting jobs** without disabling their boards, which is accepted. A job holding a
-  place when the host goes down is a bench fault.
+- **A reboot drops waiting jobs,** which is accepted. A job holding a place when the host goes down
+  is a bench fault.
 - **A job killed outright (SIGKILL, the OOM killer) keeps its places,** which belong to its name;
   every job behind it waits until `labgrid-client -p <place> release --kick`, or a coordinator
   restart, frees them.
 - **A cancelled job leaves its record with no result line.**
-- **A CI job that ends without a verdict** (a bench fault, a cancel, a closed board, a coordinator
-  restart, a reboot) leaves its check in progress. The tick does not start that entry again for that
-  type. The PR leaves the merge queue at the queue's status-check timeout, or when it is removed and
-  queued again.
+- **A CI job that ends without a verdict and without a fault** (a cancel, a closed board, a job
+  that was waiting when the coordinator restarted or the host went down) leaves its check in
+  progress. The tick does not start that entry again for that type. The PR leaves the merge queue at
+  the queue's status-check timeout, or when it is removed and queued again.
 - **The Queue tab lists labgrid's reservations of the builder and of the board whose name is the
   board's,** which carry their owner's name and creation time and no ref or pull request title.
 - **A job's labgrid name is not unique:** two hand jobs of one commit on one board share it.
-- **A tick that fails starts nothing and writes no `DISABLED`:** it belongs to no board, and the next
-  tick tries again.
+- **A tick that fails starts nothing,** and the next tick tries again.
 
 **Premise that would reopen this:** a bench with more boards of one type than one CI board serves;
 labgrid dropping reservations or priorities.

@@ -33,8 +33,6 @@ from wisebench.tui.history_view import HistoryView
 from wisebench.tui.queue_view import QueueView
 from wisebench.tui.run_view import RunView, StagePane
 
-ENABLE = "Clears DISABLED and starts the timer; the next run checks the board first."
-
 VIM = {
     "j": "down",
     "k": "up",
@@ -416,7 +414,7 @@ class Watch(App):
         elif text == ":disable":
             self.write(self.io.disable)
         elif text == ":enable":
-            self.action_command("", f"Enable {self.io.board}? [y/N] {ENABLE}")
+            self.action_command("", "Start the timer? [y/N]")
         elif text == ":remove":
             if target is not None:
                 self.write(self.io.remove, target["token"], target["name"])

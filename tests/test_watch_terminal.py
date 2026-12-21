@@ -96,7 +96,6 @@ class TestTerminal:
 
     def test_text_from_outside_never_drives_the_terminal(self):
         self.record(STAMP, run_log("build", "error", build=output(hostile("log"))))
-        (self.records / "DISABLED").write_text(f"2026-11-10T03:15:00\n{hostile('reason')}\n")
         self.record(
             f"2025{hostile('record')}",
             run_log(
@@ -113,7 +112,7 @@ class TestTerminal:
 
         child = self.watch(f"bench_io.BenchIO.jobs = lambda self: {jobs!r}")
         for keys, labels in (
-            ("", ("reason", "log")),
+            ("\x1b[B\x1b[B\r", ("log",)),
             ("2", ("title",)),
             ("3", ("ref",)),
             ("\x1b[B\r", ("record", "test")),
@@ -125,7 +124,7 @@ class TestTerminal:
         self.exit_status(child)
 
         written = self.output.getvalue()
-        for label in ("reason", "log", "title", "ref", "record", "test"):
+        for label in ("log", "title", "ref", "record", "test"):
             assert f"\x1b]0;{label}".encode() not in written, f"the {label} is shown as text"
         assert "\x9b".encode() not in written, "no C1 control reaches the terminal"
 

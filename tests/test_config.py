@@ -29,8 +29,8 @@ def test_config_load_reads_the_hooks_and_suites_from_the_layer(tmp_path):
     assert loaded.target_suite == "tests/target_suite"
 
 
-def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
-    """`[github]` and `[run]` come from the settings file."""
+def test_host_settings_reads_the_github_table_from_the_settings_file():
+    """`[github]` comes from the settings file; `[run]` is not read."""
     settings_file().parent.mkdir(parents=True, exist_ok=True)
     settings_file().write_text(
         """
@@ -50,15 +50,12 @@ def test_host_settings_reads_github_and_the_run_unit_from_the_settings_file():
         "github_app_id": 1,
         "github_private_key": "/outside/the/tree/app.pem",
         "github_check": "bench",
-        "run_unit": "bench-run",
     }
 
 
 def test_host_settings_leaves_every_field_none_when_the_settings_file_has_none():
-    """Every field is None when the settings file is absent, or holds no `[github]` or `[run]`."""
-    nones = dict.fromkeys(
-        ["github_repo", "github_app_id", "github_private_key", "github_check", "run_unit"]
-    )
+    """Every field is None when the settings file is absent, or holds no `[github]`."""
+    nones = dict.fromkeys(["github_repo", "github_app_id", "github_private_key", "github_check"])
     absent = config.host_settings(settings_file())
     settings_file().parent.mkdir(parents=True, exist_ok=True)
     settings_file().write_text("[other]\nkey = 1\n")

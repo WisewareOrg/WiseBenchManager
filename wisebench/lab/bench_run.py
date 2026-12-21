@@ -9,7 +9,6 @@ user.
 caller's commit; a process its holder started passes straight through.
 """
 
-import contextlib
 import functools
 import json
 import os
@@ -18,7 +17,6 @@ import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
-from datetime import UTC, datetime
 from pathlib import Path
 
 from wisebench.lab import bench_state, bench_test, labgrid_adapter, state
@@ -95,12 +93,7 @@ def launch(
 
     Returns:
         str: The job's labgrid name.
-
-    Raises:
-        ValueError: The settings file has no `[run] unit`, which a job stops on a bench fault.
     """
-    if bench_state.read_run_unit() is None:
-        raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
     job = {
         "root": str(root),
         "board": board,
@@ -141,12 +134,11 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
         tuple[str, str]: The job's labgrid name and the full commit.
 
     Raises:
-        RuntimeError: The board is closed (no `env.yaml`, or `DISABLED`), labgrid has no place of
-            that name, or the place has no `machine` tag.
+        RuntimeError: The board is closed (no `env.yaml`), labgrid has no place of that
+            name, or the place has no `machine` tag.
         subprocess.CalledProcessError: `ref` does not resolve to a commit there.
         BenchFailure: Making the clone, fetching `origin`, or fetching the commit from `source`
             failed or timed out.
-        ValueError: The settings file has no `[run] unit`.
     """
     folder = state.board(root, board)
     if reason := bench_state.closed(folder):
@@ -180,21 +172,19 @@ def tick(root):
 
     Reads the merge queue once, then fetches `origin` into the clone once, making the clone first
     if it is missing. A CI board is a labgrid place tagged `ci=yes`; one with no
-    `env.yaml`, or with `DISABLED`, is skipped; one with no `machine` tag is an error. The entries
-    go in GitHub's order and the boards in name order. A board takes at most one entry per tick,
-    the first without its type's check on the commit.
+    `env.yaml` is skipped; one with no `machine` tag is an error. The entries go in GitHub's order
+    and the boards in name order. A board takes at most one entry per tick, the first without its
+    type's check on the commit.
 
     Args:
         root (pathlib.Path): The bench's state folder.
 
     Raises:
-        ValueError: The settings file has no `[run] unit`, or no complete `[github]` table.
+        ValueError: The settings file has no complete `[github]` table.
         BenchFailure: Making the clone or fetching `origin` failed.
         Exception: Whatever the read of labgrid or GitHub raised.
     """
     settings = host_settings(settings_path())
-    if settings["run_unit"] is None:
-        raise ValueError(f"{settings_path()} is missing [run] unit, required for bench run")
     tags = labgrid_adapter.tags()
     machines = {}
     for name, place in sorted(tags.items()):
@@ -490,10 +480,9 @@ class Job:
         self.folder = state.board(self.root, board)
 
     def run(self):
-        """Run the job; a bench fault writes the board's `DISABLED`, stops the timer and re-raises.
+        """Run the job.
 
-        A cancelled job, a candidate's failure and a job that reached a closed board end
-        normally.
+        A cancel and a candidate's failure end it normally; a bench fault is re-raised.
         """
         os.environ["LG_USERNAME"] = self.name
         signal.signal(signal.SIGTERM, _raising(Cancelled("terminated while waiting")))
@@ -528,12 +517,6 @@ class Job:
             )
         except (Cancelled, CandidateFailure):
             return
-        except Exception as exc:
-            self._disable(exc)
-            failure = bench_state.stop_timer(bench_state.read_run_unit())
-            if failure:
-                print(f"bench run: {failure}", file=sys.stderr)
-            raise
 
     def _begin(self, log):
         """Point this process's output at the record, then read `bench.env`."""
@@ -545,10 +528,7 @@ class Job:
     def _holding(self, phase):
         """Wait in the line of the builder or the board, and hold it; at most `HOLD_LIMIT` seconds.
 
-        A fault writes the board's `DISABLED` before the place is released, so the job behind
-        this one finds the board closed; a hold record that cannot be written is the one fault
-        that writes it after. While the place is held, `SIGTERM` is a bench fault; while
-        the job waits, it is a cancel.
+        While the place is held, `SIGTERM` is a bench fault; while the job waits, it is a cancel.
 
         Args:
             phase (str): `"builder"` or `"board"`.
@@ -563,30 +543,20 @@ class Job:
             try:
                 if phase == "board" and (reason := bench_state.closed(self.folder)):
                     raise Cancelled(reason)
-                try:
-                    yield
-                except (CandidateFailure, Cancelled):
-                    raise
-                except Exception as exc:
-                    self._disable(exc)
-                    raise
+                yield
             finally:
                 signal.alarm(0)
                 signal.signal(signal.SIGTERM, waiting)
 
-    def _disable(self, exc):
-        """Write the board's `DISABLED` with the fault's first line, unless it is there."""
-        disabled = self.folder / "records" / bench_state.DISABLED
-        disabled.parent.mkdir(parents=True, exist_ok=True)
-        reason = str(exc).splitlines()[0] if str(exc) else ""
-        with contextlib.suppress(FileExistsError), disabled.open("x") as marker:
-            marker.write(f"{datetime.now(UTC).isoformat()}\n{reason}\n")
-
     def _post(self, failure, run_dir):
         """Complete the check run with the verdict: success without a failure, else failure.
 
+        The failure is titled with the candidate's first line, or `bench fault` for any other
+        exception.
+
         Args:
-            failure (CandidateFailure | None): What failed the candidate; None if it passed.
+            failure (Exception | None): The exception that ended the run: a `CandidateFailure`, or
+                any other exception for a bench fault; None if it passed.
             run_dir (pathlib.Path): The run's folder, whose path under the state folder is posted.
         """
         settings = host_settings(settings_path())
@@ -600,8 +570,10 @@ class Job:
         summary = f"boards/{self.board}/records/{run_dir.name}"
         if failure is None:
             check.complete(self.check_id, "success", "PASS", summary)
-        else:
+        elif isinstance(failure, CandidateFailure):
             check.complete(self.check_id, "failure", str(failure).splitlines()[0], summary)
+        else:
+            check.complete(self.check_id, "failure", "bench fault", summary)
 
 
 def main(argv=None):

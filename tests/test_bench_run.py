@@ -12,7 +12,6 @@ import signal
 import sys
 import threading
 import time
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -23,23 +22,15 @@ from wisebench.lab import bench_run, bench_test
 
 BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
 BOARD_STEPS = ["precondition", "target_suite"]
-ENDINGS = [
-    ({}, "target_suite", False),
-    ({"build": "fail"}, "build", False),
-    ({"target_suite": "fail"}, "target_suite", False),
-    ({"host_suite": "fault"}, "host_suite", True),
-    ({"target_suite": "fault"}, "target_suite", True),
-    ({"target_suite": "overrun"}, "target_suite", True),
-]
-ENDING_IDS = [
-    "passed",
-    "build failed",
-    "target suite failed",
-    "fault building",
-    "fault testing",
-    "overran",
-]
-REACHED = [(outcome, last_step) for outcome, last_step, _ in ENDINGS]
+ENDINGS = {
+    "passed": ({}, "target_suite"),
+    "build failed": ({"build": "fail"}, "build"),
+    "target suite failed": ({"target_suite": "fail"}, "target_suite"),
+    "fault building": ({"host_suite": "fault"}, "host_suite"),
+    "fault testing": ({"target_suite": "fault"}, "target_suite"),
+    "overran": ({"target_suite": "overrun"}, "target_suite"),
+}
+FAULTS = ("fault testing", "overran")
 
 
 class TestAJob:
@@ -79,18 +70,20 @@ class TestAJob:
         """Start a CI job on `prod` at `sha`, as the tick does, completing check 7."""
         return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "run", check_id=7)
 
-    def github_answers_after_a_pause(self, fails):
-        """Fake GitHub in the jobs: each `complete` waits 2 s, long enough for a waiter to take a
-        board released early, then raises `fails`."""
+    def github_in_the_jobs(self, pause=0, fails=None):
+        """Fake GitHub in the jobs, as `GitHub.serve_jobs` describes; the fake."""
         add_settings(
             '[github]\nrepo = "acme/layer"\napp_id = 7\nprivate_key = "/unread.pem"\n'
             'check = "bench"\n'
         )
-        GitHub(self.monkeypatch).serve_jobs(self.tmp, pause=2, fails=fails)
+        github = GitHub(self.monkeypatch)
+        github.serve_jobs(self.tmp, pause=pause, fails=fails)
+        return github
 
-    def disabled_reason(self):
-        """The reason line of the board's `DISABLED`."""
-        return self.bench.disabled("prod").read_text().splitlines()[1]
+    def github_answers_after_a_pause(self, fails):
+        """Fake GitHub in the jobs: each `complete` waits 2 s, long enough for a waiter to take a
+        board released early, then raises `fails`."""
+        self.github_in_the_jobs(pause=2, fails=fails)
 
     def keep_image(self, sha=None):
         """Make the kept image folder of a commit, the layer's by default."""
@@ -254,7 +247,6 @@ class TestAJob:
         assert f"stage bundle failed reason={reason}" in text, f"the bundle stage fails: {text}"
         assert text.rstrip().endswith("run failed"), f"the candidate's failure: {text}"
         assert not self.bench.image(sha).exists(), "nothing is kept"
-        assert not self.bench.disabled("prod").exists(), "it is not a bench fault"
 
     def test_the_build_and_bundle_hooks_run_holding_the_builder_at_hand_priority(self):
         self.start()
@@ -330,7 +322,7 @@ class TestAJob:
             f"the job's record in boards/prod/records/ ends with its result: {record}"
         )
 
-    @pytest.mark.parametrize(("outcome", "last_step"), REACHED, ids=ENDING_IDS)
+    @pytest.mark.parametrize(("outcome", "last_step"), ENDINGS.values(), ids=ENDINGS)
     def test_a_job_ends_holding_nothing_and_reserving_nothing(self, outcome, last_step):
         self.layer.make(**outcome)
 
@@ -359,28 +351,115 @@ class TestAJob:
 
         assert record == f"{pids[0]}\n", f"prod's record is the job's pid {pids[0]}: {record!r}"
 
-    @pytest.mark.parametrize(("outcome", "last_step", "fault"), ENDINGS, ids=ENDING_IDS)
-    def test_only_a_bench_fault_writes_the_boards_disabled(self, outcome, last_step, fault):
+    @pytest.mark.parametrize(
+        ("outcome", "last_step"), [ENDINGS[each] for each in FAULTS], ids=FAULTS
+    )
+    def test_a_ci_jobs_bench_fault_completes_its_check_as_failure_titled_bench_fault(
+        self, outcome, last_step
+    ):
+        github = self.github_in_the_jobs()
+        self.layer.make(**outcome)
+
+        self.launch_ci(self.sha)
+        alive = self.bench.jobs_after_waiting()
+        assert self.steps(last_step), f"the job reached {last_step}"
+
+        assert alive == [], f"the job ends: {alive}"
+        (record,) = self.bench.records("prod")
+        assert github.completed_in_jobs() == [
+            (
+                f"bench ({MACHINE})",
+                7,
+                "failure",
+                "bench fault",
+                f"boards/prod/records/{record.parent.name}",
+            )
+        ], f"check 7 is completed as a bench fault: {github.completed_in_jobs()}"
+
+    def test_a_ci_job_sent_sigterm_while_holding_completes_its_check_as_a_bench_fault(self):
+        github = self.github_in_the_jobs()
+        self.keep_image()
+        self.layer.make(target_suite="hang")
+        self.launch_ci(self.sha)
+        for attempt in eventually():
+            with attempt:
+                assert self.steps("target_suite"), "the job is in its target suite"
+        pids = until(self.bench.job_pids, bool, 30)
+        assert len(pids) == 1, f"one job is running: {pids}"
+        os.kill(pids[0], signal.SIGTERM)
+
+        alive = self.bench.jobs_after_waiting(seconds=30)
+
+        assert alive == [], f"the job ends: {alive}"
+        (record,) = self.bench.records("prod")
+        assert github.completed_in_jobs() == [
+            (
+                f"bench ({MACHINE})",
+                7,
+                "failure",
+                "bench fault",
+                f"boards/prod/records/{record.parent.name}",
+            )
+        ], f"check 7 is completed as a bench fault: {github.completed_in_jobs()}"
+
+    def test_a_hand_jobs_bench_fault_completes_no_check(self):
+        github = self.github_in_the_jobs()
+        self.layer.make(target_suite="fault")
+
+        self.start()
+        alive = self.bench.jobs_after_waiting()
+        assert self.steps("target_suite"), "the job reached target_suite"
+
+        assert alive == [], f"the job ends: {alive}"
+        assert github.completed_in_jobs() == [], (
+            f"a hand job completes no check: {github.completed_in_jobs()}"
+        )
+
+    def test_no_fault_writes_a_file_beside_its_record_or_touches_the_timer(self):
+        outcome, last_step = ENDINGS["fault testing"]
         self.layer.make(**outcome)
 
         self.start()
         self.bench.jobs_after_waiting()
         assert self.steps(last_step), f"the job reached {last_step}"
 
-        written = self.bench.disabled("prod").exists()
-        assert written == fault, f"boards/prod/records/DISABLED written: {written}"
+        records = self.bench.board("prod") / "records"
+        runs = [each.parent.name for each in self.bench.records("prod")]
+        assert sorted(each.name for each in records.iterdir()) == runs, (
+            f"records/ holds only the run folders {runs}: {sorted(records.iterdir())}"
+        )
+        assert self.bench.systemctl_calls() == [], "the timer is never touched"
         assert (self.bench.board("prod") / "env.yaml").exists(), "no ending touches the gate"
 
-    @pytest.mark.parametrize(("outcome", "last_step", "fault"), ENDINGS, ids=ENDING_IDS)
-    def test_only_a_bench_fault_stops_the_ci_timer(self, outcome, last_step, fault):
+    @pytest.mark.parametrize(
+        ("outcome", "fault"),
+        [({"target_suite": "fault"}, True), ({"target_suite": "fail"}, False)],
+        ids=["a bench fault", "a candidate's failure"],
+    )
+    def test_a_bench_fault_ends_the_log_with_its_traceback_and_a_candidates_failure_does_not(
+        self, outcome, fault
+    ):
         self.layer.make(**outcome)
 
         self.start()
         self.bench.jobs_after_waiting()
-        assert self.steps(last_step), f"the job reached {last_step}"
 
-        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
-        assert stops == (1 if fault else 0), f"bench-run.timer stopped {stops} times"
+        (record,) = self.bench.records("prod")
+        tail = record.read_text().split(" run ")[-1]
+        assert ("Traceback" in tail) == fault, f"a traceback ends the log iff a fault: {tail!r}"
+        assert ("BenchFailure" in tail) == fault, f"the fault's type is named iff a fault: {tail!r}"
+
+    def test_bench_test_starts_its_job_without_a_run_unit(self):
+        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
+        assert "[run]" not in settings_file().read_text(), "the settings have no [run] table"
+        self.keep_image()
+        self.coordinator.hold("prod")
+
+        started = self.start()
+        waiting = self.reservation_for("prod")
+
+        assert started.returncode == 0, f"bench test exits 0 with no [run] unit: {started}"
+        assert waiting is not None, "the job waits in its board's line"
 
     @pytest.mark.parametrize(("place", "never_ran"), [("build", "build"), ("prod", "target_suite")])
     def test_cancelling_a_waiting_jobs_reservation_ends_the_job(self, place, never_ran):
@@ -398,13 +477,9 @@ class TestAJob:
         assert alive == [], f"the waiting job sees its reservation cancelled and exits: {alive}"
         assert self.steps(never_ran) == [], f"the cancelled job never ran {never_ran}"
 
-    @pytest.mark.parametrize("closed", ["env.yaml is out", "the board is DISABLED"])
+    @pytest.mark.parametrize("closed", ["env.yaml is out"])
     def test_bench_test_refuses_a_closed_board_and_starts_nothing(self, closed):
-        if closed == "env.yaml is out":
-            (self.bench.board("prod") / "env.yaml").unlink()
-        else:
-            self.bench.disabled("prod").parent.mkdir(parents=True, exist_ok=True)
-            self.bench.disabled("prod").write_text("a fault\n")
+        (self.bench.board("prod") / "env.yaml").unlink()
         self.coordinator.hold("build")
         self.coordinator.hold("prod")
 
@@ -426,29 +501,17 @@ class TestAJob:
         )
         assert self.bench.jobs() == [], "no job is started"
 
-    @pytest.mark.parametrize(
-        ("fault", "reason"),
-        [
-            ("in its target suite", "target_suite pytest exited 3"),
-            ("posting its verdict", "GitHub is down"),
-        ],
-    )
-    def test_a_job_waiting_on_a_board_that_faults_does_not_run(self, fault, reason):
+    def test_a_job_waiting_behind_a_faulting_job_runs_normally(self):
         second = self.layer.commit("second")
         for tree in (self.builder, self.checkout):
             git(tree, "fetch", "-q", "origin")
         for sha in (self.sha, second):
             self.keep_image(sha)
         self.coordinator.hold("prod")
-        if fault == "in its target suite":
-            self.layer.make(target_suite="fault")
-            start = self.launch
-        else:
-            self.github_answers_after_a_pause("GitHub is down")
-            start = self.launch_ci
-        start(self.sha)
+        self.github_answers_after_a_pause("GitHub is down")
+        self.launch_ci(self.sha)
         assert self.reservation_for("prod") is not None, "the first job waits for prod"
-        start(second)
+        self.launch_ci(second)
         both = self.coordinator.reservations_once(lambda found: len(found) == 2)
         assert len(both) == 2, f"both jobs wait for prod: {both}"
 
@@ -456,16 +519,12 @@ class TestAJob:
         alive = self.bench.jobs_after_waiting()
 
         assert alive == [], f"both jobs end: {alive}"
+        first = self.record_of(self.sha)
+        assert re.search(r" run error$", first, re.M), f"the first job faulted: {first}"
         ran = [each.step for each in self.layer.steps() if each.head == second]
-        assert ran == [], f"the second job runs nothing on the faulted board: {ran}"
+        assert ran == BOARD_STEPS, f"the second job runs its board steps: {ran}"
         record = self.record_of(second)
-        assert "stage checkout" not in record, "the second job never checks out on the board"
-        assert not re.search(r" run (passed|failed|error)$", record, re.M), (
-            f"the second job's record has no result line: {record}"
-        )
-        assert self.disabled_reason() == reason, f"DISABLED gives the first job's fault {reason!r}"
-        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
-        assert stops == 1, f"bench-run.timer is stopped once, by the first job: {stops}"
+        assert "stage target_suite passed" in record, f"the second job's suite ran: {record}"
         assert self.coordinator.holder("prod") is None, "prod is released"
         assert self.coordinator.reservations() == [], "no reservation is left"
 
@@ -531,38 +590,10 @@ class TestAJob:
         self.launch(later)
         self.bench.jobs_after_waiting()
 
-        assert self.bench.disabled("prod").exists(), "the board is DISABLED"
         assert self.layer.steps() == [], (
             f"no step runs at a commit nobody fetched: {self.layer.steps()}"
         )
-        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
-        assert stops == 1, f"bench-run.timer is stopped once: {stops}"
         assert self.coordinator.holder("build") is None, "the builder is released"
-
-    def test_disabled_holds_the_time_and_the_faults_first_line(self):
-        self.layer.make(target_suite="fault")
-
-        self.start()
-        self.bench.jobs_after_waiting()
-
-        lines = self.bench.disabled("prod").read_text().splitlines()
-        assert len(lines) == 2, f"DISABLED is a time line and a reason line: {lines}"
-        assert datetime.fromisoformat(lines[0]).utcoffset() is not None, (
-            f"its first line is when, with its zone: {lines[0]!r}"
-        )
-        assert lines[1] == "target_suite pytest exited 3", f"the reason: {lines[1]!r}"
-
-    def test_a_fault_whose_timer_will_not_stop_still_disables_and_releases(self):
-        self.bench.make_systemctl_fail()
-        self.layer.make(target_suite="fault")
-
-        self.start()
-        alive = self.bench.jobs_after_waiting()
-
-        assert alive == [], f"the job ends: {alive}"
-        assert self.bench.disabled("prod").exists(), "the board is disabled"
-        assert self.coordinator.holder("prod") is None, "the board is released"
-        assert self.coordinator.reservations() == [], "no reservation is left"
 
     def test_a_job_sent_sigterm_ends_as_a_bench_fault(self):
         self.keep_image()
@@ -578,9 +609,10 @@ class TestAJob:
         alive = self.bench.jobs_after_waiting(seconds=30)
 
         assert alive == [], f"the job ends: {alive}"
-        assert self.disabled_reason() == "terminated", f"the reason: {self.disabled_reason()!r}"
-        stops = self.bench.systemctl_calls().count("--user stop bench-run.timer")
-        assert stops == 1, f"bench-run.timer is stopped once: {stops}"
+        (record,) = self.bench.records("prod")
+        assert re.search(r" run error$", record.read_text(), re.M), (
+            "the record's result is run error"
+        )
         assert self.coordinator.holder("prod") is None, "the board is released"
         assert self.coordinator.reservations() == [], "no reservation is left"
 
@@ -599,18 +631,15 @@ class TestAJob:
         self.start()
         self.bench.jobs_after_waiting()
 
-        assert self.disabled_reason().startswith("cannot read "), (
-            f"DISABLED names the unreadable bench.env: {self.disabled_reason()!r}"
-        )
+        (record,) = self.bench.records("prod")
+        assert "cannot read " in record.read_text(), "the record names the unreadable bench.env"
         assert self.layer.steps() == [], "no step runs"
 
     @pytest.mark.parametrize(
-        "broken", ["no [run] unit", "labgrid cannot be reached", "the place has no machine tag"]
+        "broken", ["labgrid cannot be reached", "the place has no machine tag"]
     )
     def test_bench_test_refuses_with_exit_2_when_it_cannot_start_a_job(self, broken):
-        if broken == "no [run] unit":
-            settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
-        elif broken == "labgrid cannot be reached":
+        if broken == "labgrid cannot be reached":
             self.monkeypatch.setenv("LG_COORDINATOR", "127.0.0.1:1")
         else:
             self.coordinator.create_place("bare")
@@ -639,7 +668,6 @@ class TestAJob:
         assert alive == [], f"both jobs end: {alive}"
         assert len(self.steps("build")) == 1, f"the build ran once: {self.steps('build')}"
         assert self.bench.image(self.sha).exists(), "the image is kept"
-        assert not self.bench.disabled("prod").exists(), "no fault disabled prod"
         assert self.bench.systemctl_calls() == [], "the timer was never stopped"
         records = [each.read_text() for each in self.bench.records("prod")]
         skipped = [text for text in records if "stage build skipped" in text]
@@ -682,7 +710,6 @@ class TestAJob:
         alive = self.bench.jobs_after_waiting(seconds=30)
 
         assert alive == [], f"the job ends: {alive}"
-        assert not self.bench.disabled("prod").exists(), "a job that held nothing faults nothing"
         assert self.bench.systemctl_calls() == [], "the timer is left alone"
         assert self.coordinator.reservations() == [], "no reservation is left"
         (record,) = self.bench.records("prod")
@@ -700,7 +727,6 @@ class TestAJob:
         alive = self.bench.jobs_after_waiting(seconds=60)
 
         assert alive == [], f"the job ends: {alive}"
-        assert not self.bench.disabled("prod").exists(), "a job that held nothing faults nothing"
         assert self.bench.systemctl_calls() == [], "the timer is left alone"
 
     def test_a_job_that_overruns_its_build_stops_the_build_before_it_releases_the_builder(self):

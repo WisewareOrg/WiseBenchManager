@@ -27,10 +27,9 @@ locked environment**, with the WiseBenchManager the layer pins supplying `proxy`
 - **Suites under the runner's interpreter.** Rejected: a layer cannot bring its own test packages,
   which cost meta-wisekiosk a hand-kept package directory, and a bump of the fixtures is not tested
   by the version it bumps to.
-- **The whole job under the layer's pin.** Rejected: the host holds the places, writes `DISABLED`
-  and posts with its own key, and moving that under code the candidate chooses needs either an
-  environment built before any hold or a cross-version command line between the host and the
-  pinned job.
+- **The whole job under the layer's pin.** Rejected: the host holds the places and posts with its
+  own key, and moving that under code the candidate chooses needs either an environment built before
+  any hold or a cross-version command line between the host and the pinned job.
 
 ## Consequences
 

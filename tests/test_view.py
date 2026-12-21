@@ -13,20 +13,15 @@ from status_helpers import (
     job,
     output,
     parsed,
-    rep,
     run_log,
-    setup_log,
     stage_of,
-    started_log,
 )
 
 from wisebench.lab import bench_state
 from wisebench.tui import palette, rules, view
 
-LIVE = bench_state.Bench(live=True, disabled=False, timer="on")
-IDLE = bench_state.Bench(live=False, disabled=False, timer="on")
-DISABLED = bench_state.Bench(live=False, disabled=True, timer="off")
-STOPPED = "2026-11-10T03:15:00+00:00\nthe board is gone\n"
+LIVE = bench_state.Bench(live=True, timer="on")
+IDLE = bench_state.Bench(live=False, timer="on")
 PASSED = parsed(run_log())
 BUILDING = parsed(run_log("build"))
 BY_HAND = parsed(run_log(kind="test", ref="feature-a", pr=None))
@@ -37,7 +32,7 @@ CI = job("run", "T9", "ci-zero-9999999")
 
 def seen(runs, bench=IDLE, now=None):
     """One read of the disk, over `runs`."""
-    return rules.Seen(runs, bench, "", now, "records")
+    return rules.Seen(runs, bench, now, "records")
 
 
 def failed_at(name, state="failed", record=OLDER, **bodies):
@@ -122,9 +117,7 @@ def test_a_state_has_a_glyph_and_a_meaning(state, running, shown):
         (BUILDING, True, LIVE, "build"),
         (parsed(run_log("build", "failed")), True, LIVE, None),
         (failed_at("bundle"), True, IDLE, None),
-        (failed_at("bundle"), True, DISABLED, "bundle"),
-        (failed_at("precondition", "error"), True, DISABLED, "precondition"),
-        (BUILDING, True, DISABLED, "build"),
+        (failed_at("precondition", "error"), True, IDLE, None),
         (failed_at("bundle"), False, LIVE, "bundle"),
         (BUILDING, False, IDLE, "build"),
         (PASSED, False, LIVE, None),
@@ -133,9 +126,7 @@ def test_a_state_has_a_glyph_and_a_meaning(state, running, shown):
         "live: the open stage",
         "live between stages: the summary",
         "idle: the summary",
-        "disabled: the failed stage",
-        "disabled: the stage in error",
-        "disabled: the stage left open",
+        "idle: the summary of a run in error",
         "past: its failed stage",
         "past: the stage left open",
         "past and passed: the summary",
@@ -145,6 +136,19 @@ def test_the_stage_shown_follows_from_the_run_and_the_bench(run, newest, bench, 
     found = rules.auto_stage(run, newest, bench)
 
     assert (found and found.name) == shown, "the stage the bench's state calls for"
+
+
+@pytest.mark.parametrize(
+    ("live", "says_last_run"), [(False, True), (True, False)], ids=["idle", "live"]
+)
+def test_run_title_says_last_run_whenever_the_bench_is_idle(live, says_last_run):
+    bench = bench_state.Bench(live=live, timer="on")
+
+    title = view.run_title(PASSED, True, bench).plain
+
+    assert title.startswith("last run") == says_last_run, (
+        f"the title says last run iff the bench is idle: {title!r}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -208,40 +212,8 @@ def test_a_build_with_no_count_yet_is_at_zero():
     assert "parsing recipes 0 of 0  0%" in head.plain, "nothing counted is nothing done"
 
 
-@pytest.mark.parametrize(
-    ("stopped", "run", "shown"),
-    [
-        (STOPPED, PASSED, ["the board is gone", "from the DISABLED file, 06:15:00"]),
-        ("garbage\nwhy\n", PASSED, ["why", "from the DISABLED file, —"]),
-        ("", PASSED, ["", "from the DISABLED file, —"]),
-        (
-            STOPPED,
-            parsed(
-                run_log(
-                    "target_suite",
-                    "error",
-                    target_suite=setup_log("board", 25)
-                    + started_log("a", 26)
-                    + setup_log("wifi", 27)
-                    + started_log("b", 28)
-                    + setup_log("install", 29)
-                    + started_log("c", 30),
-                ),
-                [rep("a", "setup", "failed"), rep("c", "setup", "passed")],
-            ),
-            ["the board is gone", "in setup wifi; from the DISABLED file, 06:15:00"],
-        ),
-    ],
-    ids=["no setup", "an unreadable time", "an unreadable file", "the last setup not passed"],
-)
-def test_the_failure_box_says_whose_failure_it_is_why_and_where(local_zone, stopped, run, shown):
-    box = view.failure(stopped, run).plain.split("\n")
-
-    assert box == ["bench failure, not the candidate's", *shown], "whose, why, and where"
-
-
 def test_the_count_shows_a_directorys_name_as_it_is_and_cleaned():
-    shown = view.count(rules.Seen([], IDLE, "", None, "a[/b]\x1b")).plain
+    shown = view.count(rules.Seen([], IDLE, None, "a[/b]\x1b")).plain
 
     assert shown == "0 records in a[/b]^[/", "brackets are text, a control is shown as text"
 

@@ -43,42 +43,19 @@ def test_stop_timer_returns_the_failure_text_and_does_not_raise(systemctl, answe
     assert bench_state.stop_timer("bench-run") == text
 
 
-def test_enable_removes_disabled_then_starts_the_timer_unit(systemctl, tmp_path):
-    (tmp_path / "DISABLED").write_text("2026-11-13T00:00:00+00:00\nboom\n")
+def test_enable_starts_the_timer_unit_with_the_query_timeout_and_returns_none(systemctl):
+    assert bench_state.enable("bench-run") is None
 
-    assert bench_state.enable(tmp_path, "bench-run") is None
-
-    assert not (tmp_path / "DISABLED").exists()
     ((argv, kwargs),) = systemctl.invocations
-    assert argv == start_argv("bench-run")
-    assert kwargs["timeout"] == 1
-
-
-def test_enable_without_a_disabled_file_still_starts_the_timer(systemctl, tmp_path):
-    assert bench_state.enable(tmp_path, "bench-run") is None
-
-    assert systemctl.calls == [start_argv("bench-run")]
+    assert argv == start_argv("bench-run"), f"the timer unit is started: {argv}"
+    assert kwargs["timeout"] == 1, f"the call has the query timeout: {kwargs}"
 
 
 @pytest.mark.parametrize(("answer", "text"), FAILURES)
-def test_enable_returns_the_start_failure_text_and_does_not_raise(
-    systemctl, tmp_path, answer, text
-):
+def test_enable_returns_the_start_failure_text_and_does_not_raise(systemctl, answer, text):
     systemctl.answer("start", **answer)
 
-    assert bench_state.enable(tmp_path, "bench-run") == text
-
-
-def test_enable_that_cannot_remove_disabled_says_so_and_does_not_start_the_timer(
-    systemctl, tmp_path
-):
-    (tmp_path / "DISABLED").mkdir()
-    with pytest.raises(OSError) as refused:
-        (tmp_path / "DISABLED").unlink()
-
-    assert bench_state.enable(tmp_path, "bench-run") == f"cannot remove DISABLED: {refused.value}"
-
-    assert systemctl.calls == []
+    assert bench_state.enable("bench-run") == text
 
 
 NAME = "ci-zero-5585caf"
@@ -153,25 +130,44 @@ def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(settings, u
     assert bench_state.read_run_unit() == unit
 
 
-def test_read_bench_combines_disabled_presence_liveness_and_timer(tmp_path, systemctl):
-    """disabled = DISABLED exists (content unread); live = is_live of the newest run; timer =
-    timer_state(run_unit), the dash for a None unit; no newest run is not live."""
-    directory = tmp_path / "records"
-    directory.mkdir()
-    users = {NAME}
-    systemctl.answer("is-active", returncode=0)
-    newest = live_run()
+@pytest.mark.parametrize(
+    ("newest", "unit", "answer", "live", "timer"),
+    [
+        (live_run(), "bench-run", dict(returncode=0), True, "on"),
+        (None, "bench-run", dict(returncode=3), False, "off"),
+        (live_run(), None, dict(returncode=0), True, "—"),
+    ],
+    ids=["live with the timer on", "idle with the timer off", "no run unit: no timer"],
+)
+def test_read_bench_gives_liveness_and_the_timer(systemctl, newest, unit, answer, live, timer):
+    systemctl.answer("is-active", **answer)
 
-    quiet = bench_state.read_bench(directory, newest, "bench-run", users)
-    assert quiet == bench_state.Bench(live=True, disabled=False, timer="on")
+    read = bench_state.read_bench(newest, unit, {NAME})
 
-    (directory / "DISABLED").write_bytes(b"\xff\xfe not text")
-    disabled = bench_state.read_bench(directory, newest, None, users)
-    assert disabled == bench_state.Bench(live=True, disabled=True, timer="—")
-    assert len(systemctl.calls) == 1
+    assert read.live == live, f"the bench is live only while its run holds the board: {read}"
+    assert read.timer == timer, f"the timer is its state, or the dash with no unit: {read}"
 
-    first_launch = bench_state.read_bench(directory, None, "bench-run", users)
-    assert first_launch == bench_state.Bench(live=False, disabled=True, timer="on")
+
+@pytest.mark.parametrize(
+    ("env_yaml", "stale", "reason"),
+    [
+        (True, False, None),
+        (True, True, None),
+        (False, False, "prod has no env.yaml"),
+    ],
+    ids=["env.yaml present", "env.yaml present beside a stale DISABLED", "env.yaml absent"],
+)
+def test_a_board_is_closed_only_by_a_missing_env_yaml(tmp_path, env_yaml, stale, reason):
+    board = tmp_path / "prod"
+    (board / "records").mkdir(parents=True)
+    if env_yaml:
+        (board / "env.yaml").write_text("targets: {}\n")
+    if stale:
+        (board / "records" / "DISABLED").write_text("2026-11-13T00:00:00+00:00\nboom\n")
+
+    closed = bench_state.closed(board)
+
+    assert closed == reason, f"the board is closed for {reason!r}, not {closed!r}"
 
 
 class TestTheLiveRunOnABoard:

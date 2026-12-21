@@ -47,13 +47,13 @@ def state_folder():
 
 
 def host_settings(settings):
-    """The bench's own settings: `[github]` and `[run]` of its settings file.
+    """The bench's own settings: `[github]` of its settings file.
 
     Args:
         settings (pathlib.Path): The bench's own settings file; see `settings_path()`.
 
     Returns:
-        dict: `github_repo`, `github_app_id`, `github_private_key`, `github_check` and `run_unit`,
+        dict: `github_repo`, `github_app_id`, `github_private_key` and `github_check`,
         each None where the file, or its table or key, is missing.
 
     Raises:
@@ -71,7 +71,6 @@ def host_settings(settings):
         "github_app_id": github.get("app_id"),
         "github_private_key": github.get("private_key"),
         "github_check": github.get("check"),
-        "run_unit": bench.get("run", {}).get("unit"),
     }
 
 

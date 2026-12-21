@@ -258,17 +258,6 @@ class TestBenchExec:
         assert not self.ran.exists(), "the command never ran"
         self.assert_nothing_left()
 
-    def test_a_disabled_board_still_runs_the_command(self):
-        disabled = self.bench.disabled(BOARD)
-        disabled.parent.mkdir(parents=True)
-        disabled.write_text("a fault\n")
-
-        ran = self.run("exec", BOARD, "--", *touching(self.ran))
-
-        assert ran.returncode == 0, f"exec runs on a DISABLED board: {ran.stderr()!r}"
-        assert self.ran.exists(), "the command ran"
-        self.assert_nothing_left()
-
     def test_a_hold_record_left_empty_by_a_killed_holder_does_not_refuse_an_exec(self):
         record = self.bench.root / "holds" / "build"
         record.parent.mkdir(parents=True, exist_ok=True)
@@ -390,9 +379,6 @@ class TestBenchExec:
         errors = refused.bench_errors()
         assert len(errors) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
         assert "fatal:" in errors[0], f"the line carries git's own first line: {errors[0]!r}"
-        assert not self.bench.disabled(BOARD).exists(), (
-            "a bench fault under exec writes no DISABLED"
-        )
         assert not self.ran.exists(), "the command never ran"
         self.assert_nothing_left()
 
@@ -408,11 +394,10 @@ class TestBenchExec:
         assert ran.stdout() == "fed on stdin\n", f"stdout is the command's only: {ran.stdout()!r}"
         self.assert_nothing_left()
 
-    def test_a_failing_command_gives_exec_its_status_and_disables_nothing(self):
+    def test_a_failing_command_gives_exec_its_status(self):
         ran = self.run("exec", BOARD, "--", "sh", "-c", "exit 7")
 
         assert ran.returncode == 7, f"exec exits with the command's status: {ran.returncode}"
-        assert not self.bench.disabled(BOARD).exists(), "a failing command writes no DISABLED"
         self.assert_nothing_left()
 
     def test_a_release_that_fails_after_the_command_keeps_the_commands_status(self):

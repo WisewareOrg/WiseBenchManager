@@ -441,13 +441,14 @@ class BenchTest:
             pytest_args (list[str]): Arguments after `--`, passed to the target suite only.
             holding (Callable[[str], ContextManager]): Called with `"builder"` and with `"board"`;
                 its context wraps that phase.
-            post (Callable[[CandidateFailure | None, pathlib.Path], None] | None): Called in a
-                `posted` stage when the run passes (with `None`) or a `CandidateFailure` ends it
-                (with that failure), and with the run's own folder, before the `run passed|failed`
-                line; the failure is then re-raised. A verdict of the board phase is posted
-                while the board is still held; one of the builder phase, after the builder is
-                released.
-                None runs no `posted` stage. A `post` that raises ends the run as `run error`.
+            post (Callable[[Exception | None, pathlib.Path], None] | None): Called in a `posted`
+                stage, with the run's own folder, before the `run ...` line: with `None` when the
+                run passes, with the `CandidateFailure` that ends it, or with the exception of a
+                bench fault that ends it. A verdict of the board phase is posted while the board
+                is held; a verdict of the builder phase, and every bench fault, after the place is
+                released. A verdict post that raises ends the run as a bench fault, which is then
+                posted. A fault post that raises is logged, and the fault goes on. None runs no
+                `posted` stage.
             begin (Callable[[BinaryIO], None] | None): Called with the log right after the
                 run-started line, before anything else.
 
@@ -458,38 +459,42 @@ class BenchTest:
                 failed.
             Cancelled: `holding` raised it: the run ends with no `run <outcome>` line.
             Exception: Any other step raised (a dirty tree, git itself), or `post` raised (the
-                run ends as `run error`), propagated unwrapped.
+                run ends as `run error`), propagated unwrapped. A bench fault is re-raised after it
+                is posted; a fault post that raises is logged and does not replace it.
         """
         run_dir, log = self._open_log(self.result_dir)
         outcome = "error"
         try:
-            try:
-                pr = f" pr={self.pr}" if self.pr is not None else ""
-                name = f" name={self.name}"
-                self._mark(log, f"run started kind={self.kind} ref={self.ref}{pr}{name}")
-                if begin is not None:
-                    begin(log)
-                builds = not self.skip_build and not self._kept()
-                if builds:
-                    try:
-                        with holding("builder"):
-                            builds = self._build(log, run_dir)
-                    except CandidateFailure as failure:
-                        self._post(log, post, failure, run_dir)
-                        raise
-                with holding("board"):
-                    try:
-                        self._test_on_board(log, run_dir, lg_env, pytest_args, builds)
-                    except CandidateFailure as failure:
-                        self._post(log, post, failure, run_dir)
-                        raise
-                    self._post(log, post, None, run_dir)
-            except CandidateFailure:
-                outcome = "failed"
-                raise
+            pr = f" pr={self.pr}" if self.pr is not None else ""
+            name = f" name={self.name}"
+            self._mark(log, f"run started kind={self.kind} ref={self.ref}{pr}{name}")
+            if begin is not None:
+                begin(log)
+            builds = not self.skip_build and not self._kept()
+            if builds:
+                try:
+                    with holding("builder"):
+                        builds = self._build(log, run_dir)
+                except CandidateFailure as failure:
+                    self._post(log, post, failure, run_dir)
+                    raise
+            with holding("board"):
+                try:
+                    self._test_on_board(log, run_dir, lg_env, pytest_args, builds)
+                except CandidateFailure as failure:
+                    self._post(log, post, failure, run_dir)
+                    raise
+                self._post(log, post, None, run_dir)
             outcome = "passed"
+        except CandidateFailure:
+            outcome = "failed"
+            raise
         except Cancelled:
             outcome = None
+            raise
+        except Exception as fault:
+            with contextlib.suppress(Exception):
+                self._post(log, post, fault, run_dir)
             raise
         finally:
             if outcome:

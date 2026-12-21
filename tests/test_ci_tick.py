@@ -81,6 +81,18 @@ class TestTheCiTick:
             f"the second entry is the next tick's: {self.github.started}"
         )
 
+    def test_a_tick_runs_without_a_run_unit(self):
+        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
+        assert "[run]" not in settings_file().read_text(), "the settings have no [run] table"
+
+        ticked = cli.main(["run"])
+        waiting = self.waiting(2)
+
+        assert ticked == 0, f"the tick exits 0 with no [run] unit, not {ticked}"
+        assert waiting == {self.job("zero", self.first), self.job("three", self.first)}, (
+            f"each CI board's job waits as it does with a [run] unit: {waiting}"
+        )
+
     def test_ticks_post_each_types_check_in_progress_once_per_entry(self):
         self.tick_twice()
         self.waiting(4)
@@ -122,13 +134,9 @@ class TestTheCiTick:
             f"a tick after every entry is answered starts no check run: {self.github.started}"
         )
 
-    @pytest.mark.parametrize("closed", ["env.yaml is out", "the board is DISABLED"])
+    @pytest.mark.parametrize("closed", ["env.yaml is out"])
     def test_a_tick_starts_nothing_on_a_closed_ci_board_and_goes_on(self, closed):
-        if closed == "env.yaml is out":
-            (self.bench.board("zero") / "env.yaml").unlink()
-        else:
-            self.bench.disabled("zero").parent.mkdir(parents=True, exist_ok=True)
-            self.bench.disabled("zero").write_text("a fault\n")
+        (self.bench.board("zero") / "env.yaml").unlink()
 
         ticked = cli.main(["run"])
         waiting = self.waiting(1)
@@ -171,8 +179,13 @@ class TestTheCiTick:
                 "failure",
                 "target_suite failed",
             ),
+            (
+                OSError("cannot read /home/example/.config/wisebench/bench.env: refused"),
+                "failure",
+                "bench fault",
+            ),
         ],
-        ids=["passed", "failed"],
+        ids=["passed", "failed", "bench fault"],
     )
     def test_a_ci_jobs_verdict_completes_its_check(self, failure, conclusion, title):
         job = bench_run.Job(
@@ -210,18 +223,6 @@ class TestTheCiTick:
             f"zero's job completes its type's check {check_id} with its verdict: {completed}"
         )
 
-    def test_a_ci_job_that_cannot_post_its_verdict_ends_as_a_bench_fault(self):
-        self.github.serve_jobs(self.tmp, fails="GitHub is down")
-        self.github.entries = [{"pr": 1, "title": "first", "sha": self.first}]
-        self.coordinator.release("zero")
-
-        cli.main(["run"])
-        ended = until(self.zero_markers, lambda markers: markers[-1:] == ["run error"], 60)
-
-        assert ended[-1:] == ["run error"], f"zero's record ends run error: {ended}"
-        reason = self.bench.disabled("zero").read_text().splitlines()[1]
-        assert reason == "GitHub is down", f"zero's DISABLED gives the post's failure: {reason!r}"
-
     def test_a_ci_place_with_no_machine_tag_stops_the_tick_before_it_starts_anything(self):
         self.coordinator.create_place("bare", ci="yes")
         self.coordinator.hold("bare")
@@ -250,7 +251,7 @@ class TestTheCiTick:
             f"the jobs of the fetched commit are started: {waiting}"
         )
 
-    def test_a_tick_whose_fetch_fails_starts_no_check_and_closes_no_board(self):
+    def test_a_tick_whose_fetch_fails_starts_no_check(self):
         git(self.bench.clone, "remote", "set-url", "origin", str(self.tmp / "gone.git"))
 
         ticked = cli.main(["run"])
@@ -260,7 +261,6 @@ class TestTheCiTick:
         assert err.startswith("BENCH ERROR: git fetch: "), f"it gives the fetch's failure: {err!r}"
         assert self.github.started == [], f"no check is started: {self.github.started}"
         assert self.coordinator.reservations() == [], "no job waits in labgrid"
-        assert not self.bench.disabled("zero").exists(), "no board is DISABLED by a tick's fault"
 
     def zero_markers(self):
         """The `bench:` markers of every record on zero, oldest first, the time left out."""
@@ -305,9 +305,7 @@ class TestATickOnAHostWithNoTrees:
         )
         assert has_commit(self.bench.clone, self.sha), "the tick made the clone"
 
-    def test_a_tick_whose_clone_cannot_be_made_starts_no_check_and_closes_no_board(
-        self, monkeypatch
-    ):
+    def test_a_tick_whose_clone_cannot_be_made_starts_no_check(self, monkeypatch):
         settings = settings_file()
         settings.write_text(settings.read_text().replace(GITHUB_REPO, "acme/unreachable"))
         monkeypatch.setenv("GIT_SSH_COMMAND", "false")
@@ -319,7 +317,6 @@ class TestATickOnAHostWithNoTrees:
         assert err.startswith("BENCH ERROR: git clone: "), f"it gives the clone's failure: {err!r}"
         assert self.github.started == [], f"no check is started: {self.github.started}"
         assert self.coordinator.reservations() == [], "no job waits in labgrid"
-        assert not self.bench.disabled("zero").exists(), "no board is DISABLED by a tick's fault"
 
     def test_a_jobs_verdict_is_posted_before_any_tree_is_read(self):
         job = bench_run.Job(

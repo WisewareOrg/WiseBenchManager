@@ -57,8 +57,7 @@ day. What the choice is held to:
 - **Provenance is checked, not guaranteed.** The runner controls which commit is built and named;
   that the board booted it is the layer's first check, and a layer that omits the check loses it.
 - **A failed install is the bench's failure, not the candidate's.** It happens in a fixture's setup,
-  and a fixture erroring is the bench's: the timer stops and nothing is posted, even when the
-  candidate's bundle was at fault.
+  and a fixture erroring is the bench's, even when the candidate's bundle was at fault.
 - **A layer with a different update mechanism needs only its own fixture**, not a runner change. The
   runner's config and record carry the commit only, never a bundle path or hash.
 

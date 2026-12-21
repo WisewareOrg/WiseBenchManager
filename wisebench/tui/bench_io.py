@@ -39,7 +39,7 @@ class BenchIO:
         self.records, self.unit = Records(self.directory), bench_state.read_run_unit()
 
     def look(self):
-        """Read the records, the board's holder and `DISABLED`.
+        """Read the records and the board's holder.
 
         The board's run is the record with no result line whose name holds the board's place; it
         goes first.
@@ -57,13 +57,9 @@ class BenchIO:
             runs = [live, *(run for run in runs if run is not live)]
         newest = runs[0] if runs else None
         users = {holder} if holder else set()
-        bench = bench_state.read_bench(self.directory, newest, self.unit, users)
-        try:
-            stopped = (self.directory / bench_state.DISABLED).read_text(errors="replace")
-        except OSError:
-            stopped = ""
+        bench = bench_state.read_bench(newest, self.unit, users)
         now = datetime.now(UTC) if bench.live else None
-        return Seen(runs, bench, stopped, now, self.directory.name)
+        return Seen(runs, bench, now, self.directory.name)
 
     def jobs(self):
         """The jobs of the board that wait, in the builder's line or in its own.
@@ -135,12 +131,12 @@ class BenchIO:
         Returns:
             str: What came of it.
         """
-        return bench_state.stop_timer(self.unit) or "bench disabled"
+        return bench_state.stop_timer(self.unit) or "timer stopped"
 
     def enable(self):
-        """Clear the board's `DISABLED` and start the CI timer.
+        """Start the CI timer.
 
         Returns:
             str: What came of it.
         """
-        return bench_state.enable(self.directory, self.unit) or f"{self.board} enabled"
+        return bench_state.enable(self.unit) or "timer started"
