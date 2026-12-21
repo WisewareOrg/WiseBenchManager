@@ -42,6 +42,8 @@ from status_helpers import (
 )
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_delay, wait_fixed
 from textual import events
+from textual.drivers.linux_driver import LinuxDriver
+from textual.drivers.web_driver import WebDriver
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
@@ -1342,16 +1344,23 @@ class TestCost(WatchCase):
 
 
 @pytest.mark.parametrize(
-    ("stdin", "stdout", "started"), [(False, True, 0), (True, False, 0), (True, True, 1)]
+    ("stdin", "stdout", "driver", "started"),
+    [
+        (False, True, LinuxDriver, 0),
+        (True, False, LinuxDriver, 0),
+        (True, True, LinuxDriver, 1),
+        (False, False, WebDriver, 1),
+    ],
 )
-def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
-    monkeypatch, capsys, bench_clone, stdin, stdout, started
+def test_without_a_terminal_or_textuals_web_driver_it_says_so_returns_2_and_does_not_start(
+    monkeypatch, capsys, bench_clone, stdin, stdout, driver, started
 ):
     board = bench_clone.root / "boards" / BOARD
     board.mkdir(parents=True)
     (board / "env.yaml").write_text("targets: {}\n")
     app = mock.create_autospec(status.Watch)
     app.return_value.return_code = None
+    app.return_value.driver_class = driver
     monkeypatch.setattr(status, "Watch", app)
     monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: stdin))
     monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: stdout))
@@ -1361,7 +1370,7 @@ def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
     said = "" if started else "BENCH ERROR: bench status --watch needs a terminal\n"
     assert code == (0 if started else 2), "the exit code"
     assert capsys.readouterr().err == said, "the error line"
-    assert app.return_value.run.call_count == started, "the app starts only on a terminal"
+    assert app.return_value.run.call_count == started, "it starts on a terminal or served"
 
 
 def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(
