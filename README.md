@@ -485,8 +485,18 @@ the ref as you type, and `Enter` starts a job on the shown board, as `bench test
 Queue cancels the reservation of the job that was selected when the command line opened.
 `:disable` stops the CI timer, `bench-run.timer`, which the bottom bar's `timer on` or `timer off`
 reports; a job in progress finishes. `:enable` asks `Start the timer?` first, and `y` then `Enter`
-starts the timer; any other answer leaves the bench as it is. `:q` quits. Without a terminal the
-view prints a `BENCH ERROR` line and exits 2.
+starts the timer; any other answer leaves the bench as it is. `:q` quits. Neither on a terminal
+nor served by Textual's web driver, the view prints a `BENCH ERROR` line and exits 2.
+
+To watch from a browser, serve the view with Textual's own server, which starts one view for each
+browser tab:
+
+```sh
+uvx --from textual-dev textual serve -c "bench status --watch" -h localhost -p 8000
+```
+
+Whoever reaches the port can type every command above, `:run` and `:disable` included; the server
+has no sign-in of its own, so keep it on `localhost` or put access control in front of it.
 
 On a timer, off the screen's thread, it reads the shown board's `records/*/bench.log`, each suite's
 `report.jsonl`, the holder of the board's place from labgrid, and the CI timer's state from

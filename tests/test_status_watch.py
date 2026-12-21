@@ -41,7 +41,9 @@ from status_helpers import (
     started_log,
 )
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_delay, wait_fixed
-from textual import events
+from textual import constants, events
+from textual.drivers.linux_driver import LinuxDriver
+from textual.drivers.web_driver import WebDriver
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
@@ -1342,16 +1344,23 @@ class TestCost(WatchCase):
 
 
 @pytest.mark.parametrize(
-    ("stdin", "stdout", "started"), [(False, True, 0), (True, False, 0), (True, True, 1)]
+    ("stdin", "stdout", "driver", "started"),
+    [
+        (False, True, LinuxDriver, 0),
+        (True, False, LinuxDriver, 0),
+        (True, True, LinuxDriver, 1),
+        (False, False, WebDriver, 1),
+    ],
 )
-def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
-    monkeypatch, capsys, bench_clone, stdin, stdout, started
+def test_without_a_terminal_or_textuals_web_driver_it_says_so_returns_2_and_does_not_start(
+    monkeypatch, capsys, bench_clone, stdin, stdout, driver, started
 ):
     board = bench_clone.root / "boards" / BOARD
     board.mkdir(parents=True)
     (board / "env.yaml").write_text("targets: {}\n")
     app = mock.create_autospec(status.Watch)
     app.return_value.return_code = None
+    app.return_value.driver_class = driver
     monkeypatch.setattr(status, "Watch", app)
     monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: stdin))
     monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: stdout))
@@ -1361,20 +1370,41 @@ def test_without_a_terminal_it_says_so_returns_2_and_does_not_start(
     said = "" if started else "BENCH ERROR: bench status --watch needs a terminal\n"
     assert code == (0 if started else 2), "the exit code"
     assert capsys.readouterr().err == said, "the error line"
-    assert app.return_value.run.call_count == started, "the app starts only on a terminal"
+    assert app.return_value.run.call_count == started, "it starts on a terminal or served"
 
 
-def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(
+def test_where_textual_selects_its_web_driver_the_watch_starts_without_a_terminal(
     monkeypatch, capsys, bench_clone
+):
+    board = bench_clone.root / "boards" / BOARD
+    board.mkdir(parents=True)
+    (board / "env.yaml").write_text("targets: {}\n")
+    monkeypatch.setattr(constants, "DRIVER", "textual.drivers.web_driver:WebDriver")
+    run = mock.Mock()
+    monkeypatch.setattr(status.Watch, "run", run)
+    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: False))
+    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: False))
+
+    code = status.watch(bench_clone.root)
+
+    assert code == 0, "the exit code"
+    assert capsys.readouterr().err == "", "no error line"
+    assert run.call_count == 1, "it starts served"
+
+
+@pytest.mark.parametrize("tty", [True, False], ids=["on a terminal", "without a terminal"])
+def test_with_no_board_that_has_an_env_yaml_it_says_so_returns_2_and_does_not_start(
+    monkeypatch, capsys, bench_clone, tty
 ):
     (bench_clone.root / "boards" / BOARD).mkdir(parents=True)
     app = mock.create_autospec(status.Watch)
     monkeypatch.setattr(status, "Watch", app)
-    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: True))
-    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: True))
+    monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: tty))
+    monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: tty))
 
     code = status.watch(bench_clone.root)
 
     assert code == 2, "the exit code"
     assert capsys.readouterr().err == "BENCH ERROR: no board has an env.yaml\n", "the error line"
+    assert app.call_count == 0, "the app is not built"
     assert app.return_value.run.call_count == 0, "the app does not start"

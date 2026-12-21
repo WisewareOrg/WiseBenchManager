@@ -13,6 +13,7 @@ from textual import events, on, work
 from textual.app import App
 from textual.binding import Binding
 from textual.containers import Horizontal
+from textual.drivers.web_driver import WebDriver
 from textual.reactive import var
 from textual.widgets import (
     ContentSwitcher,
@@ -463,15 +464,17 @@ def watch(root):
         root (pathlib.Path): The bench's state folder.
 
     Returns:
-        int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when not on a terminal
-        or when no board has an `env.yaml`.
+        int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when no board has an
+        `env.yaml` (checked first), or when neither on a terminal nor served by Textual's web
+        driver.
     """
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        print("BENCH ERROR: bench status --watch needs a terminal", file=sys.stderr)
-        return 2
     if not state.boards(root):
         print("BENCH ERROR: no board has an env.yaml", file=sys.stderr)
         return 2
     app = Watch(root)
+    served = issubclass(app.driver_class, WebDriver)
+    if not (served or (sys.stdin.isatty() and sys.stdout.isatty())):
+        print("BENCH ERROR: bench status --watch needs a terminal", file=sys.stderr)
+        return 2
     app.run(mouse=False)
     return app.return_code or 0
