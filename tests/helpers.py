@@ -173,7 +173,7 @@ TIMES_OUT = object()
 
 
 class FakePopen:
-    """A `subprocess.Popen` stand-in for `bench_test._git`: scripted output, a pid no process has.
+    """A `subprocess.Popen` stand-in for `candidate._git`: scripted output, a pid no process has.
 
     `communicate(timeout=...)` returns the scripted `(stdout, stderr)`, or, for `TIMES_OUT`,
     raises `TimeoutExpired` once and then returns empty output, as a reaped child does.
@@ -269,7 +269,7 @@ def hold(phase):
 def a_job(
     checkout, ref="HEAD", set_name=None, *, sha=None, runs_environment_method=False, **options
 ):
-    """A `BenchTest` as a job builds it, its builder the same repository as `checkout`.
+    """A `Candidate` as a job builds it, its builder the same repository as `checkout`.
 
     Both trees exist, so the job makes none; its clone is a path nothing lives at. A bundle for
     its machine is left in the tree, as a build leaves it.
@@ -286,13 +286,13 @@ def a_job(
         **options: `skip_build`, `kind` or `pr`, as the job passes them.
 
     Returns:
-        wisebench.lab.bench_test.BenchTest: The run; its records go in `checkout/records`.
+        wisebench.lab.candidate.Candidate: The run; its records go in `checkout/records`.
     """
-    from wisebench.lab import bench_test
+    from wisebench.lab import candidate
 
     leave_bundle(checkout)
     sha = sha or head_sha(checkout)
-    job = bench_test.BenchTest(
+    job = candidate.Candidate(
         checkout,
         ref,
         set_name,

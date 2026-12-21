@@ -8,7 +8,7 @@ from bench_host import MACHINE, BenchHost, GitHub, LayerMock
 from helpers import add_settings, run_unit_settings, settings_file
 
 from wisebench import cli
-from wisebench.lab import bench_test, check
+from wisebench.lab import candidate, check
 
 
 class TestTheTick:
@@ -49,7 +49,7 @@ class TestTheTick:
         add_settings(run_unit_settings())
 
         def merge_queue(self):
-            raise bench_test.BenchFailure("precondition exited 9")
+            raise candidate.BenchFailure("precondition exited 9")
 
         self.monkeypatch.setattr(check.Check, "merge_queue", merge_queue)
 

@@ -19,8 +19,8 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from wisebench.lab import bench_state, bench_test, labgrid_adapter, state
-from wisebench.lab.bench_test import BenchFailure, BenchTest, CandidateFailure
+from wisebench.lab import bench_state, candidate, labgrid_adapter, state
+from wisebench.lab.candidate import BenchFailure, Candidate, CandidateFailure
 from wisebench.lab.check import Check
 from wisebench.lab.config import host_settings, settings_path
 from wisebench.lab.labgrid_adapter import Cancelled, LabgridError
@@ -144,12 +144,12 @@ def start_by_hand(root, board, ref, source=None, set_name=None, skip_build=False
     if reason := bench_state.closed(folder):
         raise RuntimeError(reason)
     clone = state.clone(root)
-    bench_test.make_clone(clone, host_settings(settings_path())["github_repo"])
+    candidate.make_clone(clone, host_settings(settings_path())["github_repo"])
     if source is None:
-        bench_test.fetch_origin(clone)
-    sha = bench_test.resolve(clone, ref, source)
+        candidate.fetch_origin(clone)
+    sha = candidate.resolve(clone, ref, source)
     if source is not None:
-        bench_test.fetch_from(clone, source, sha)
+        candidate.fetch_from(clone, source, sha)
     place = labgrid_adapter.tags().get(board)
     if place is None or "machine" not in place:
         raise RuntimeError(f"labgrid has no place {board} with a machine tag")
@@ -206,8 +206,8 @@ def tick(root):
     }
     entries = next(iter(checks.values())).merge_queue()
     clone = state.clone(root)
-    bench_test.make_clone(clone, settings["github_repo"])
-    bench_test.fetch_origin(clone)
+    candidate.make_clone(clone, settings["github_repo"])
+    candidate.fetch_origin(clone)
     started = set()
     for entry in entries:
         sha = entry["sha"]
@@ -376,12 +376,12 @@ def _hold_and_run(root, place, tree, command):
         clone = state.clone(root)
         cwd = os.getcwd()
         try:
-            top = bench_test.top_level(cwd)
-            sha = bench_test.resolve(clone, "HEAD", top)
+            top = candidate.top_level(cwd)
+            sha = candidate.resolve(clone, "HEAD", top)
         except subprocess.CalledProcessError as exc:
             raise RuntimeError(f"HEAD does not resolve to a commit in {cwd}") from exc
-        bench_test.make_clone(clone, host_settings(settings_path())["github_repo"])
-        bench_test.fetch_from(clone, top, sha)
+        candidate.make_clone(clone, host_settings(settings_path())["github_repo"])
+        candidate.fetch_from(clone, top, sha)
         if place == BUILDER_PLACE:
             _load_bench_env()
         if place not in labgrid_adapter.tags():
@@ -392,8 +392,8 @@ def _hold_and_run(root, place, tree, command):
             with hold(root, place, 0, on_wait=waiting):
                 if not _open_place(root, place):
                     raise RuntimeError(f"{place} has no env.yaml")
-                _git_quietly(bench_test.make_worktree, clone, tree)
-                _git_quietly(bench_test.checkout_commit, tree, sha)
+                _git_quietly(candidate.make_worktree, clone, tree)
+                _git_quietly(candidate.checkout_commit, tree, sha)
                 status = _run(tree, command)
         except LabgridError as exc:
             if status is None:
@@ -490,7 +490,7 @@ class Job:
             signal.SIGALRM,
             _raising(BenchFailure(f"terminated: held its place longer than {HOLD_LIMIT // 3600}h")),
         )
-        bench = BenchTest(
+        bench = Candidate(
             state.checkout(self.root, self.board),
             self.ref,
             self.set_name,

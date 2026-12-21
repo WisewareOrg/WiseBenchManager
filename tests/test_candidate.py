@@ -1,4 +1,4 @@
-"""`BenchTest.run`: one test per failure class, the happy-path order, the real suite; the git
+"""`Candidate.run`: one test per failure class, the happy-path order, the real suite; the git
 helpers `resolve`, `preview` and `fetch_from`; and the tree functions `make_worktree` and
 `checkout_commit`."""
 
@@ -32,7 +32,7 @@ from helpers import (
 )
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
-from wisebench.lab import bench_test
+from wisebench.lab import candidate
 from wisebench.lab.labgrid_adapter import Cancelled
 
 
@@ -53,7 +53,7 @@ def test_a_failing_precondition_hook_is_a_bench_failure(monkeypatch, tmp_path):
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, precondition="exit 9")
     bench = a_job(tmp_path)
-    with pytest.raises(bench_test.BenchFailure, match="precondition exited 9"):
+    with pytest.raises(candidate.BenchFailure, match="precondition exited 9"):
         bench.run("env.yaml", [], holding=hold)
 
     lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
@@ -66,7 +66,7 @@ def test_a_failing_build_hook_is_a_candidate_failure(monkeypatch, tmp_path):
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, build="exit 3")
     bench = a_job(tmp_path)
-    with pytest.raises(bench_test.CandidateFailure, match="build exited 3"):
+    with pytest.raises(candidate.CandidateFailure, match="build exited 3"):
         bench.run("env.yaml", [], holding=hold)
 
     lines = next((tmp_path / "records").rglob("bench.log")).read_text().splitlines()
@@ -81,7 +81,7 @@ def test_a_failing_host_suite_is_a_candidate_failure(monkeypatch, tmp_path):
     write_bench_toml(tmp_path)
     write_suite(tmp_path, "host_suite", passing=False)
     bench = a_job(tmp_path)
-    with pytest.raises(bench_test.CandidateFailure, match="host_suite failed"):
+    with pytest.raises(candidate.CandidateFailure, match="host_suite failed"):
         bench.run("env.yaml", [], holding=hold)
 
 
@@ -94,7 +94,7 @@ def test_a_failing_target_suite_is_a_candidate_failure(monkeypatch, tmp_path):
     write_suite(tmp_path, "target_suite", passing=False)
     lg_env = write_lg_env(tmp_path)
     bench = a_job(tmp_path)
-    with pytest.raises(bench_test.CandidateFailure, match="target_suite failed"):
+    with pytest.raises(candidate.CandidateFailure, match="target_suite failed"):
         bench.run(lg_env, [], holding=hold)
 
 
@@ -112,7 +112,7 @@ def lg_env(monkeypatch, tmp_path):
     Returns:
         str: The path of the labgrid env file (`LG_ENV`).
     """
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
+    monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30))
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path)
@@ -122,7 +122,7 @@ def lg_env(monkeypatch, tmp_path):
 
 
 def _stub_subprocess(monkeypatch):
-    """Stub `bench_test.subprocess.run` and `bench_test._run_step`, recording every call's command
+    """Stub `candidate.subprocess.run` and `candidate._run_step`, recording every call's command
     and environment in the order made.
 
     Args:
@@ -148,8 +148,8 @@ def _stub_subprocess(monkeypatch):
         calls.append((command if isinstance(command, str) else list(command), kwargs.get("env")))
         return 0
 
-    monkeypatch.setattr(bench_test.subprocess, "run", fake_run)
-    monkeypatch.setattr(bench_test, "_run_step", fake_step)
+    monkeypatch.setattr(candidate.subprocess, "run", fake_run)
+    monkeypatch.setattr(candidate, "_run_step", fake_step)
     return calls
 
 
@@ -283,7 +283,7 @@ def test_skip_build_skips_build_bundle_and_the_host_suite(monkeypatch, tmp_path)
 
 def test_a_real_pytest_subprocess_clears_addopts(tmp_path, monkeypatch):
     """_run_suite clears the checkout's ini-file addopts."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
+    monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30))
     ini = '[tool.pytest.ini_options]\naddopts = "--no-such-option"\n'
     (tmp_path / "pyproject.toml").write_text(ini)
     write_suite(tmp_path, "suite", passing=True)
@@ -296,12 +296,12 @@ def test_a_real_pytest_subprocess_clears_addopts(tmp_path, monkeypatch):
 
 def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monkeypatch):
     """pytest exiting nonzero for a usage error is BenchFailure, not CandidateFailure."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
+    monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30))
     write_suite(tmp_path, "suite", passing=True)
     bench = a_job(tmp_path, sha="deadbeef")
     with (
         open(tmp_path / "bench.log", "w") as log,
-        pytest.raises(bench_test.BenchFailure, match="pytest exited"),
+        pytest.raises(candidate.BenchFailure, match="pytest exited"),
     ):
         bench._run_suite(
             "suite_stage",
@@ -316,7 +316,7 @@ def test_run_suite_raises_bench_failure_when_pytest_itself_faults(tmp_path, monk
 
 def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_path, monkeypatch):
     """A fixture raising during setup is a bench failure, not a candidate failure."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=30))
+    monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30))
     suite = tmp_path / "suite"
     suite.mkdir()
     (suite / "test_one.py").write_text(
@@ -330,7 +330,7 @@ def test_a_fixture_setup_error_is_a_bench_failure_not_a_candidate_failure(tmp_pa
     bench = a_job(tmp_path, sha="deadbeef")
     with (
         open(tmp_path / "bench.log", "w") as log,
-        pytest.raises(bench_test.BenchFailure, match="pytest exited"),
+        pytest.raises(candidate.BenchFailure, match="pytest exited"),
     ):
         bench._run_suite(
             "suite_stage", tmp_path / "run", "suite", {**os.environ}, [], log, python=sys.executable
@@ -436,14 +436,14 @@ class TestCandidateEnvironment:
         """Run `job`, collecting what it posts.
 
         Returns:
-            tuple[bench_test.CandidateFailure | None, list]: The failure `run` raised, or None; and
+            tuple[candidate.CandidateFailure | None, list]: The failure `run` raised, or None; and
                 what `post` was called with.
         """
         posted = []
         failure = None
         try:
             job.run(lg_env, [], holding=hold, post=lambda failure, run_dir: posted.append(failure))
-        except bench_test.CandidateFailure as raised:
+        except candidate.CandidateFailure as raised:
             failure = raised
         return failure, posted
 
@@ -514,7 +514,7 @@ class TestCandidateEnvironment:
 
     def test_a_plugin_that_will_not_import_fails_the_probe_and_is_posted(self, lg_env):
         """Real pytest exits 3 on a `pytest11` plugin that will not import: checkout fails."""
-        self.monkeypatch.setattr(bench_test.BenchTest, "_sync", lambda *args, **kwargs: None)
+        self.monkeypatch.setattr(candidate.Candidate, "_sync", lambda *args, **kwargs: None)
         _venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=False)
 
         failure, posted = self.run_posting(
@@ -537,7 +537,7 @@ class TestCandidateEnvironment:
 
     def test_the_probe_passes_when_the_plugin_imports(self, lg_env):
         """The same environment, its plugin importing, gets past checkout and runs both suites."""
-        self.monkeypatch.setattr(bench_test.BenchTest, "_sync", lambda *args, **kwargs: None)
+        self.monkeypatch.setattr(candidate.Candidate, "_sync", lambda *args, **kwargs: None)
         _venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=True)
         posted = []
 
@@ -622,7 +622,7 @@ def test_hook_output_and_every_marker_land_in_bench_log_in_order(lg_env, tmp_pat
 
 
 def test_run_started_line_carries_the_pr_number_when_one_is_given(lg_env, tmp_path):
-    """BenchTest(pr=7, kind=run) writes `run started kind=run ref=<ref> pr=7`."""
+    """Candidate(pr=7, kind=run) writes `run started kind=run ref=<ref> pr=7`."""
     write_bench_toml(tmp_path, precondition="true")
     bench = a_job(tmp_path, kind="run", pr=7)
 
@@ -638,7 +638,7 @@ def test_run_started_line_carries_the_pr_number_when_one_is_given(lg_env, tmp_pa
 
 
 def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(lg_env, tmp_path):
-    """BenchTest(sha=...) builds `sha`; the record still says `ref=<as typed>`."""
+    """Candidate(sha=...) builds `sha`; the record still says `ref=<as typed>`."""
     pinned = head_sha(tmp_path)
     (tmp_path / "tracked.txt").write_text("two\n")
     git(tmp_path, "commit", "-q", "-am", "second")
@@ -708,7 +708,7 @@ def test_a_target_suite_failure_posts_the_failure_then_reraises_after_run_failed
     write_suite(tmp_path, "target_suite", passing=False)
     post, calls = _recording_post(tmp_path)
 
-    with pytest.raises(bench_test.CandidateFailure, match="target_suite failed") as raised:
+    with pytest.raises(candidate.CandidateFailure, match="target_suite failed") as raised:
         a_job(tmp_path).run(lg_env, [], holding=hold, post=post)
 
     assert len(calls) == 1
@@ -743,14 +743,14 @@ def test_a_keyboardinterrupt_during_a_hook_is_an_error_and_reraises(monkeypatch,
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path)
-    real_step = bench_test._run_step
+    real_step = candidate._run_step
 
     def fake_step(command, **kwargs):
         if command == "true":
             raise KeyboardInterrupt
         return real_step(command, **kwargs)
 
-    monkeypatch.setattr(bench_test, "_run_step", fake_step)
+    monkeypatch.setattr(candidate, "_run_step", fake_step)
     bench = a_job(tmp_path)
 
     with pytest.raises(KeyboardInterrupt):
@@ -763,7 +763,7 @@ def test_a_keyboardinterrupt_during_a_hook_is_an_error_and_reraises(monkeypatch,
 
 def test_suite_records_land_in_the_run_folder_and_nowhere_else(monkeypatch, tmp_path):
     """Both suites' report.jsonl and run.json land in the run folder, with no sibling folders."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=60))
+    monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60))
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path)
@@ -788,7 +788,7 @@ def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(
     monkeypatch, tmp_path
 ):
     """A suite's tests are queued, its bench_candidate fixture set up once, and output follows."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=60))
+    monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60))
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path)
@@ -897,7 +897,7 @@ class TestAFaultPost:
     def run_a_fault(self, holding, post, **options):
         """Run a job whose precondition faults; the `BenchFailure` it raised."""
         write_bench_toml(self.tmp_path, precondition="exit 9")
-        with pytest.raises(bench_test.BenchFailure, match="precondition exited 9") as raised:
+        with pytest.raises(candidate.BenchFailure, match="precondition exited 9") as raised:
             a_job(self.tmp_path, **options).run(self.lg_env, [], holding=holding, post=post)
         return raised.value
 
@@ -1006,7 +1006,7 @@ class TestGit:
         self.git_out("tag", "-a", "-m", "release", "v1")
         assert self.git_out("rev-parse", "v1") != commit, "the tag is an object of its own"
 
-        resolved = bench_test.resolve(self.repo, "v1")
+        resolved = candidate.resolve(self.repo, "v1")
 
         assert resolved == commit, f"v1 resolves to the commit {commit}, not {resolved}"
 
@@ -1014,8 +1014,8 @@ class TestGit:
         monkeypatch.setenv("LC_ALL", "C")
         sha = self.git_out("rev-parse", "HEAD")
 
-        with pytest.raises(bench_test.BenchFailure) as failure:
-            bench_test.fetch_from(self.repo, str(self.tmp_path / "no-such-remote.git"), sha)
+        with pytest.raises(candidate.BenchFailure) as failure:
+            candidate.fetch_from(self.repo, str(self.tmp_path / "no-such-remote.git"), sha)
 
         message = str(failure.value)
         assert message.startswith("git fetch: "), f"it names the command: {message!r}"
@@ -1025,16 +1025,16 @@ class TestGit:
     def test_a_timed_out_fetch_raises_bench_failure(self, monkeypatch):
         self.stub_fetch(monkeypatch, hung=["git", "fetch"])
 
-        with pytest.raises(bench_test.BenchFailure) as failure:
-            bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
+        with pytest.raises(candidate.BenchFailure) as failure:
+            candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
 
         assert str(failure.value).startswith("git fetch: "), f"it names the command: {failure}"
 
     def test_a_failed_network_call_with_no_stderr_names_its_exit_status(self, monkeypatch):
         stub_popen(monkeypatch, lambda command: ("", "\n", 7))
 
-        with pytest.raises(bench_test.BenchFailure) as failure:
-            bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
+        with pytest.raises(candidate.BenchFailure) as failure:
+            candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
 
         assert str(failure.value) == "git fetch: exit status 7", f"the exit status: {failure}"
 
@@ -1045,10 +1045,10 @@ class TestGit:
         fake_git.write_text(f"#!/bin/sh\nsleep 120 >/dev/null 2>&1 &\necho $! > {pid_file}\nwait\n")
         fake_git.chmod(0o755)
         monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
-        monkeypatch.setattr(bench_test, "_NETWORK_TIMEOUT", 2)
+        monkeypatch.setattr(candidate, "_NETWORK_TIMEOUT", 2)
         try:
-            with pytest.raises(bench_test.BenchFailure, match="timed out"):
-                bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
+            with pytest.raises(candidate.BenchFailure, match="timed out"):
+                candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
             grandchild = int(pid_file.read_text())
 
             for attempt in Retrying(stop=stop_after_delay(10), wait=wait_fixed(0.02), reraise=True):
@@ -1064,7 +1064,7 @@ class TestGit:
         self.stub_fetch(monkeypatch, calls=calls, kwargs_seen=kwargs_seen, timeouts=timeouts)
         source, sha = self.tmp_path / "src", "0" * 40
 
-        bench_test.fetch_from(self.repo, str(source), sha)
+        candidate.fetch_from(self.repo, str(source), sha)
 
         assert calls == [
             ["git", "fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(source), sha]
@@ -1079,10 +1079,10 @@ class TestGit:
         seen = _real_run_spy(monkeypatch)
         network = []
 
-        bench_test.resolve(self.repo, "HEAD")
-        bench_test.preview(self.repo, "HEAD")
+        candidate.resolve(self.repo, "HEAD")
+        candidate.preview(self.repo, "HEAD")
         self.stub_fetch(monkeypatch, kwargs_seen=network)
-        bench_test.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
+        candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
 
         assert len(seen) >= 3, f"resolve and preview ran git: {seen}"
         for _, kwargs in [*seen, *((None, kwargs) for kwargs in network)]:
@@ -1091,7 +1091,7 @@ class TestGit:
             assert kwargs["stdout"] == kwargs["stderr"] == subprocess.PIPE, "output captured"
 
     def test_preview_of_a_clean_checkout_returns_sha_subject_and_clean(self):
-        preview = bench_test.preview(self.repo, "HEAD")
+        preview = candidate.preview(self.repo, "HEAD")
 
         expected = {"sha": self.git_out("rev-parse", "HEAD"), "subject": "first", "clean": True}
         assert preview == expected, f"the commit, its subject, a clean tree: {preview}"
@@ -1101,7 +1101,7 @@ class TestGit:
         (self.repo / "tracked.txt").write_text("two\n")
         self.git_out("commit", "-q", "-am", "second")
 
-        preview = bench_test.preview(self.repo, first)
+        preview = candidate.preview(self.repo, first)
 
         assert (preview["sha"], preview["subject"]) == (first, "first"), f"{preview}"
 
@@ -1109,7 +1109,7 @@ class TestGit:
         commit = self.git_out("rev-parse", "HEAD")
         self.git_out("tag", "-a", "-m", "release", "v1")
 
-        preview = bench_test.preview(self.repo, "v1")
+        preview = candidate.preview(self.repo, "v1")
 
         assert preview["sha"] == commit, f"v1 previews its commit {commit}: {preview}"
 
@@ -1125,18 +1125,18 @@ class TestGit:
         if change == "staged":
             self.git_out("add", "tracked.txt")
 
-        preview = bench_test.preview(self.repo, "HEAD")
+        preview = candidate.preview(self.repo, "HEAD")
 
         assert preview["clean"] is clean, f"a {change} file leaves clean {preview['clean']}"
 
     def test_preview_of_an_unresolvable_ref_raises_called_process_error(self):
         with pytest.raises(subprocess.CalledProcessError):
-            bench_test.preview(self.repo, "no-such-ref")
+            candidate.preview(self.repo, "no-such-ref")
 
     def test_preview_checks_status_without_taking_git_locks(self, monkeypatch):
         seen = _real_run_spy(monkeypatch)
 
-        bench_test.preview(self.repo, "HEAD")
+        candidate.preview(self.repo, "HEAD")
 
         status = next(command for command, _ in seen if "status" in command)
         assert status[:3] == ["git", "--no-optional-locks", "status"], f"no locks: {status}"
@@ -1186,14 +1186,14 @@ class TestTheTreeFunctions:
     def test_a_missing_tree_is_made_as_a_detached_worktree_of_the_clone(self):
         assert not self.tree.exists(), "the tree is missing"
 
-        bench_test.make_worktree(self.clone, self.tree, self.output)
+        candidate.make_worktree(self.clone, self.tree, self.output)
 
         trees = worktrees(self.clone)
         assert self.tree.resolve() in trees, f"{self.tree} is a worktree of the clone: {trees}"
         assert self.is_detached(), "the tree is detached, on no branch"
 
     def test_making_a_tree_sends_gits_output_to_the_file_and_none_to_the_terminal(self, capfd):
-        bench_test.make_worktree(self.clone, self.tree, self.output)
+        candidate.make_worktree(self.clone, self.tree, self.output)
 
         terminal = capfd.readouterr()
         assert self.git_output(), "git's output lands in the file it is given"
@@ -1205,7 +1205,7 @@ class TestTheTreeFunctions:
         (self.tree / "left.txt").write_text("a file the tree already had\n")
         before = worktrees(self.clone)
 
-        bench_test.make_worktree(self.clone, self.tree, self.output)
+        candidate.make_worktree(self.clone, self.tree, self.output)
 
         assert worktrees(self.clone) == before, f"no tree is added: {worktrees(self.clone)}"
         assert (self.tree / "left.txt").exists(), "the tree keeps what it held"
@@ -1214,7 +1214,7 @@ class TestTheTreeFunctions:
     def test_the_commit_is_checked_out_in_the_tree(self):
         self.add_tree_at_first()
 
-        bench_test.checkout_commit(self.tree, self.second, self.output)
+        candidate.checkout_commit(self.tree, self.second, self.output)
 
         head = head_sha(self.tree)
         assert head == self.second, f"the tree is at {self.second}, not {head}"
@@ -1222,7 +1222,7 @@ class TestTheTreeFunctions:
     def test_checking_out_sends_gits_output_to_the_file_and_none_to_the_terminal(self, capfd):
         self.add_tree_at_first()
 
-        bench_test.checkout_commit(self.tree, self.second, self.output)
+        candidate.checkout_commit(self.tree, self.second, self.output)
 
         terminal = capfd.readouterr()
         assert self.git_output(), "git's output lands in the file it is given"
@@ -1237,7 +1237,7 @@ class TestTheTreeFunctions:
             git(self.tree, "add", "tracked.txt")
 
         with pytest.raises(RuntimeError, match=r"tree is dirty: \["):
-            bench_test.checkout_commit(self.tree, self.second, self.output)
+            candidate.checkout_commit(self.tree, self.second, self.output)
 
         head = head_sha(self.tree)
         assert head == self.first, f"a {change} tree is not checked out: it is at {head}"
@@ -1246,7 +1246,7 @@ class TestTheTreeFunctions:
         self.add_tree_at_first()
         (self.tree / "untracked.txt").write_text("a file git does not track\n")
 
-        bench_test.checkout_commit(self.tree, self.second, self.output)
+        candidate.checkout_commit(self.tree, self.second, self.output)
 
         head = head_sha(self.tree)
         assert head == self.second, f"the tree is at {self.second}, not {head}"
@@ -1309,7 +1309,7 @@ def test_keep_bundles_keeps_the_bundle_published_for_the_machine(tmp_path):
         f"{PUBLISHED}/sub/nested-board.raucb",
     )
 
-    bench_test.keep_bundles(tree, "board", kept)
+    candidate.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == ["update-bundle-board.raucb"], (
         "the one bundle published for the machine is kept, by its basename"
@@ -1325,7 +1325,7 @@ def test_a_work_directory_copy_of_another_content_is_ignored(tmp_path):
     )
     (tree / work / "update-bundle-board.raucb").write_text("older commit\n")
 
-    bench_test.keep_bundles(tree, "board", kept)
+    candidate.keep_bundles(tree, "board", kept)
 
     assert (kept / "update-bundle-board.raucb").read_text() == (
         f"{PUBLISHED}/update-bundle-board.raucb\n"
@@ -1338,7 +1338,7 @@ def test_one_bundle_under_two_names_is_kept_once(tmp_path):
     published = tree / PUBLISHED
     (published / "update-bundle-board.raucb").symlink_to("update-bundle-board-20261208.raucb")
 
-    bench_test.keep_bundles(tree, "board", kept)
+    candidate.keep_bundles(tree, "board", kept)
 
     assert len(_kept_names(kept)) == 1, "the same content is kept once"
     assert not next(kept.iterdir()).is_symlink(), "the copy is the file, not the link"
@@ -1348,8 +1348,8 @@ def test_bundles_of_different_content_fail_as_the_candidates_and_copy_nothing(tm
     """The layer installs one bundle; two contents published for the machine fail the job."""
     tree, kept = _tree_with(tmp_path, f"{PUBLISHED}/one.raucb", f"{PUBLISHED}/two.raucb")
 
-    with pytest.raises(bench_test.CandidateFailure, match="2 different bundles for board"):
-        bench_test.keep_bundles(tree, "board", kept)
+    with pytest.raises(candidate.CandidateFailure, match="2 different bundles for board"):
+        candidate.keep_bundles(tree, "board", kept)
 
     assert _kept_names(kept) == [], "nothing is copied"
 
@@ -1368,5 +1368,5 @@ def test_no_published_bundle_fails_as_the_candidates(tmp_path, names):
     """Zero matches is the candidate's failure."""
     tree, kept = _tree_with(tmp_path, *names)
 
-    with pytest.raises(bench_test.CandidateFailure, match="publishes no .raucb file"):
-        bench_test.keep_bundles(tree, "board", kept)
+    with pytest.raises(candidate.CandidateFailure, match="publishes no .raucb file"):
+        candidate.keep_bundles(tree, "board", kept)

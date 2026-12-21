@@ -18,7 +18,7 @@ import pytest
 from bench_host import MACHINE, BenchHost, GitHub, LayerMock, eventually, until
 from helpers import add_settings, git, head_sha, run_unit_settings, settings_file
 
-from wisebench.lab import bench_run, bench_test
+from wisebench.lab import bench_run, candidate
 
 BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
 BOARD_STEPS = ["precondition", "target_suite"]
@@ -63,7 +63,7 @@ class TestAJob:
     def launch_after_the_queue_fetch(self, sha):
         """Start a hand job at `sha`, a commit pushed since the clone, after the fetch `bench test`
         makes when it queues a job."""
-        bench_test.fetch_origin(self.bench.clone)
+        candidate.fetch_origin(self.bench.clone)
         return self.launch(sha)
 
     def launch_ci(self, sha):

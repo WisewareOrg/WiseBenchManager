@@ -14,7 +14,7 @@ from helpers import add_settings, git, has_commit, run_unit_settings, settings_f
 
 from wisebench import cli
 from wisebench.lab import bench_run
-from wisebench.lab.bench_test import CandidateFailure
+from wisebench.lab.candidate import CandidateFailure
 
 ZERO, THREE = "raspberrypi0-wifi", "raspberrypi3"
 

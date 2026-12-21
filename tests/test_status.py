@@ -19,7 +19,7 @@ from helpers import (
 )
 from status_helpers import NAMES, STAMP, mark, real_run, rep, stage_of
 
-from wisebench.lab import bench_test
+from wisebench.lab import candidate
 from wisebench.tui import runlog
 from wisebench.tui.records import Records
 
@@ -540,7 +540,7 @@ REAL_RUNS = {
         states(P, P, P, P, "failed", N, P),
         {"host_suite": one("host_suite", "failed")},
         "failed",
-        bench_test.CandidateFailure,
+        candidate.CandidateFailure,
     ),
     "fixture taking bench_candidate": (
         candidate_fixture,
@@ -559,7 +559,7 @@ REAL_RUNS = {
         states(P, "error", N, N, N, N, N),
         {},
         "error",
-        bench_test.BenchFailure,
+        candidate.BenchFailure,
     ),
 }
 
@@ -572,9 +572,9 @@ REAL_RUNS = {
 def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
     monkeypatch, tmp_path, setup, options, expected, sections, result, raises
 ):
-    """The parser reads what `BenchTest.run` wrote: stage states, result, sha, pr, sections and
+    """The parser reads what `Candidate.run` wrote: stage states, result, sha, pr, sections and
     the real report.jsonl outcome and failure lines, for each way a run can end."""
-    monkeypatch.setattr(bench_test.subprocess, "run", functools.partial(subprocess.run, timeout=60))
+    monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60))
     monkeypatch.chdir(tmp_path)
     repo_with_one_commit(tmp_path)
     write_bench_toml(tmp_path, precondition=options.get("precondition", "true"))

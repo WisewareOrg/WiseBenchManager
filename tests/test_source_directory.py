@@ -9,7 +9,7 @@ from bench_host import MACHINE, BenchHost, LayerMock
 from helpers import add_settings, git, has_commit, run_unit_settings, source_repo
 
 from wisebench import cli
-from wisebench.lab import bench_test
+from wisebench.lab import candidate
 
 
 @pytest.fixture
@@ -100,14 +100,14 @@ class TestPreview:
         checkout = bench.board("prod") / "checkout"
         (checkout / "tracked.txt").write_text("changed\n")
 
-        preview = bench_test.preview(checkout, "HEAD", str(path))
+        preview = candidate.preview(checkout, "HEAD", str(path))
 
         assert preview == {"sha": sha, "subject": "unpushed work", "clean": False}
 
     def test_a_leading_tilde_names_the_home_directory(self, source, bench):
         _, sha = source
 
-        preview = bench_test.preview(bench.board("prod") / "checkout", "HEAD", "~/src")
+        preview = candidate.preview(bench.board("prod") / "checkout", "HEAD", "~/src")
 
         assert preview["sha"] == sha
 
