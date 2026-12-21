@@ -12,16 +12,21 @@ MACHINE = "raspberrypi0-wifi"
 
 
 def isolate_home(env, home):
-    """Make `home` the HOME every process of the test sees, mise's included.
+    """Make `home` the HOME every process of the test sees, mise's and uv's included.
 
     Args:
-        env (pytest.MonkeyPatch): Restores both variables at teardown.
+        env (pytest.MonkeyPatch): Restores every variable at teardown.
         home (pathlib.Path): The directory to use as HOME.
     """
     env.setenv("HOME", str(home))
     # A nested `mise exec` under another HOME strips the PATH entries the parent mise listed
     # there, uv among them; without the parent's diff it strips nothing.
     env.delenv("__MISE_DIFF", raising=False)
+    # uv finds the Pythons it installed under HOME; under another HOME it takes the first one on
+    # PATH, which may be unable to load the wheels a layer locks. Every environment a test syncs
+    # is built on the interpreter running the tests instead.
+    version = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    env.setenv("UV_PYTHON", str(Path(sys.base_prefix) / "bin" / version))
 
 
 def clone_root(tmp_path):
