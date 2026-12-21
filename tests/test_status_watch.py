@@ -1,5 +1,8 @@
-"""`status.Watch` under Textual's Pilot, over real records, a real labgrid coordinator and git.
+"""`status.Watch` under Textual's Pilot, over real records and git, with a stand-in for labgrid.
 
+`labgrid_adapter.holder`, `waiting` and `cancel` answer from `Labgrid`; what labgrid answers is
+proven against a real coordinator in `test_labgrid_adapter.py`. A test marked
+`usefixtures("coordinator")` runs on a real coordinator instead, where a job it starts queues.
 `BenchIO.jobs`, `BenchIO.preview` and `bench_run.start_by_hand` are replaced, by autospecs, only
 where a test needs a call blocked, failing or counted.
 """
@@ -47,7 +50,7 @@ from textual.drivers.web_driver import WebDriver
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
 
-from wisebench.lab import bench_run
+from wisebench.lab import bench_run, labgrid_adapter
 from wisebench.tui import bench_io, palette, status, view
 from wisebench.tui.records import Records
 
@@ -80,20 +83,95 @@ class Held:
         return self.outcome
 
 
+class Labgrid:
+    """What labgrid would answer the view: who holds each place, each line, and whether it is down.
+
+    Answers `labgrid_adapter.holder`, `waiting` and `cancel`, and takes the changes a test makes
+    to labgrid, under the names `bench_host.Coordinator` gives them (`hold`, `release`, `stop`).
+    """
+
+    def __init__(self):
+        self.holders, self.lines, self.down, self.made = {}, [], False, 0
+
+    def _answering(self):
+        """Raise `LabgridError` while labgrid is down."""
+        if self.down:
+            raise labgrid_adapter.LabgridError("the coordinator is down")
+
+    def holder(self, place):
+        """The user holding `place`, None when it is free."""
+        self._answering()
+        return self.holders.get(place)
+
+    def waiting(self, place):
+        """`place`'s line of `Waiter`s, highest priority first and then oldest."""
+        self._answering()
+        line = sorted(
+            (-prio, each.created, each) for where, prio, each in self.lines if where == place
+        )
+        return [each for *_, each in line]
+
+    def cancel(self, token):
+        """Take `token` out of its line; whether it was there."""
+        self._answering()
+        kept = [each for each in self.lines if each[2].token != token]
+        gone, self.lines = len(kept) < len(self.lines), kept
+        return gone
+
+    def hold(self, place, user="someone"):
+        """`user` holds `place`."""
+        self.holders[place] = user
+
+    def release(self, place, user="someone"):
+        """`user`, who held `place`, releases it."""
+        assert self.holders.pop(place, None) == user, f"{user} held {place}"
+
+    def stop(self):
+        """Labgrid goes down."""
+        self.down = True
+
+    def reserve(self, place, user, prio):
+        """`user` waits for `place` at `prio`; the reservation's token."""
+        self.made += 1
+        waiter = labgrid_adapter.Waiter(f"T{self.made}", user, float(self.made))
+        self.lines.append((place, prio, waiter))
+        return waiter.token
+
+    def tokens(self):
+        """The token of every reservation, oldest first."""
+        return [each.token for *_, each in self.lines]
+
+
 class WatchCase(unittest.IsolatedAsyncioTestCase):
-    """A bench with one board, its records and checkout, and the watch view opened over them."""
+    """A bench with one board, its records and checkout, and the watch view opened over them.
+
+    `self.coordinator` is the `Labgrid` stand-in, or the real coordinator in a test marked
+    `usefixtures("coordinator")`.
+    """
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone, systemctl, monkeypatch, coordinator):
+    def _bench(self, request, bench_clone, systemctl, monkeypatch):
         self.clone, self.systemctl, self.monkeypatch = bench_clone, systemctl, monkeypatch
-        self.coordinator = coordinator
+        self.real = "coordinator" in request.fixturenames
+        if self.real:
+            self.coordinator = request.getfixturevalue("coordinator")
+        else:
+            self.coordinator = Labgrid()
+            for name in ("holder", "waiting", "cancel"):
+                real = getattr(labgrid_adapter, name)
+                stand_in = mock.create_autospec(real, side_effect=getattr(self.coordinator, name))
+                monkeypatch.setattr(labgrid_adapter, name, stand_in)
         self.records = self.add_board(BOARD)
         add_settings(run_unit_settings())
         self.periods(read=NEVER, queue=NEVER)
 
     def add_board(self, name, access=True):
-        """Make board `name`: its place, its checkout, its records and, with `access`, env.yaml."""
-        self.coordinator.create_place(name, machine=MACHINE)
+        """Make board `name`: its checkout, its records and, with `access`, env.yaml.
+
+        On a real coordinator it also makes the board's place.
+        """
+        if self.real:
+            self.coordinator.create_place(name, machine=MACHINE)
         board = self.clone.root / "boards" / name
         (board / "records").mkdir(parents=True)
         (board / "checkout").mkdir()
@@ -136,6 +214,8 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
     def wait_in_line(self, user, prio=-1):
         """Reserve the board as `user`, a job waiting in its line; the reservation's token."""
+        if not self.real:
+            return self.coordinator.reserve(BOARD, user, prio)
         before = {each.token for each in self.coordinator.reservations()}
         self.coordinator.client("reserve", "--prio", str(prio), f"name={BOARD}", user=user)
         (token,) = {each.token for each in self.coordinator.reservations()} - before
@@ -143,6 +223,8 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
     def waiting_tokens(self):
         """The tokens of every reservation labgrid holds."""
+        if not self.real:
+            return self.coordinator.tokens()
         return [each.token for each in self.coordinator.reservations()]
 
     def stub_io(self, jobs=()):
@@ -620,6 +702,7 @@ class TestQueue(LayerMockWatchCase):
                 ["merge queue", "", "2222222"],
             ], f"source, a blank what and the sha7 of each job, by priority, not age: {rows}"
 
+    @pytest.mark.usefixtures("coordinator")
     async def test_a_job_waiting_for_the_builder_is_listed_and_removed(self):
         scratch = self.clone.root.parent / "host"
         scratch.mkdir()
@@ -737,6 +820,7 @@ class TestRunCommand(LayerMockWatchCase):
             await self.command(":run HEAD")
             await self.eventually(lambda: "labgrid is down" in self.message, "why it failed")
 
+    @pytest.mark.usefixtures("coordinator")
     async def test_a_ref_that_does_not_resolve_starts_nothing_and_says_so(self):
         self.give_the_bench_a_clone()
         async with self.watch():
@@ -1147,6 +1231,7 @@ class TestKeys(LayerMockWatchCase):
 
             assert self.tab == "queue", "`:run ` showed the Queue, and the `1` did not take it back"
 
+    @pytest.mark.usefixtures("coordinator")
     async def test_keys_that_arrive_in_one_burst_act_as_if_typed_one_by_one(self):
         for name in (STAMP, OLDER, OLDEST):
             self.record(run_log(), name)

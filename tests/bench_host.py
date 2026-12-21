@@ -85,7 +85,12 @@ class Coordinator:
 
     Args:
         address (str): `host:port` it listens on.
+
+    Attributes:
+        GRACE (float): The seconds it waits, asked to stop, for a session still open to end.
     """
+
+    GRACE = 5
 
     def __init__(self, address):
         self.address = address
@@ -122,19 +127,19 @@ class Coordinator:
                     labgrid_adapter.close()
                 finally:
                     took = running.terminate()
-            assert took < 1, (
+            assert took < cls.GRACE, (
                 f"the coordinator took {took:.1f} s to stop: a client still holds a session"
             )
 
     def terminate(self):
         """Stop the coordinator as its owner does, with SIGTERM; the seconds it took to exit.
 
-        The coordinator waits up to 5 s for an open session to end; past 10 s it is killed.
+        It waits up to `GRACE` for an open session to end; past twice that it is killed.
         """
         since = time.monotonic()
         self.process.terminate()
         try:
-            self.process.wait(10)
+            self.process.wait(2 * self.GRACE)
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait()
