@@ -1,20 +1,10 @@
 """A stand-in for labgrid: what `labgrid_adapter` would answer, without a coordinator.
 
 `install` puts it in place of `labgrid_adapter.holder`, `waiting`, `cancel`, `tags` and `line`, each
-an autospec of the real function, so a call the real one would refuse fails here too. Each answer is
-backed against a real coordinator, in `tests/contract/test_labgrid_adapter.py` unless named:
-
-- `holder`: None for a free place, the holder's user for a held one, `KeyError` for a place labgrid
-  does not have (`TestHolder`).
-- `tags`: every place's tags by its name (`TestTags`).
-- `waiting`: one place's waiting reservations, highest priority first, then oldest; the reservation
-  of a line that holds the place is not among them (`TestWaiting`).
-- `cancel`: whether the reservation was there (`TestCancel`).
-- `line`: `on_wait` once when the place is held as the line is joined, never when it is free
-  (`TestTheWaitingNotice`); `LabgridError` when labgrid is down as the line is joined or the place
-  is released, `Cancelled` when it goes down while the line waits, and `LabgridError` from every
-  other call while it is down (`TestWhileTheCoordinatorIsDown`); `Cancelled` when its reservation
-  is cancelled while it waits (`tests/system/test_bench_test.py`, the cancelled waiting job).
+an autospec of the real function, so a call the real one would refuse fails here too. Every answer
+it gives is one `tests/contract/test_labgrid_adapter.py` observes from a real coordinator, in the
+class named for that call; `line` raising `Cancelled` when its reservation is cancelled is observed
+by the system tier's cancelled waiting job.
 
 A line still waiting after `PATIENCE`, and a release by someone not holding the place, fail the test
 through `pytest.fail`, which the code under test cannot catch as an `Exception`.

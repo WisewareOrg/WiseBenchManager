@@ -18,7 +18,9 @@ POLLED_EVERY = 0.05
 
 
 class TestTheWaitingNotice:
-    """ADR 0005, labgrid is the only queue: `line` notices a wait once.
+    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+
+    `line` notices a wait once.
 
     `line(place, prio, on_wait)` calls `on_wait` once, on the first poll that comes back waiting.
     The poll interval is shortened, so a place held for `HELD_FOR` seconds is polled about
@@ -65,7 +67,9 @@ class TestTheWaitingNotice:
 
 
 class TestClose:
-    """ADR 0005, labgrid is the only queue: `close()` ends the process's session.
+    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+
+    `close()` ends the process's session.
 
     The next call opens another.
     """
@@ -107,7 +111,9 @@ class TestClose:
 
 
 class TestHolder:
-    """ADR 0005, labgrid is the only queue: `holder(place)` is the user holding a place.
+    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+
+    `holder(place)` is the user holding a place.
 
     The user part of the holder's `<host>/<user>`, None for a free place, and `KeyError` for a
     place labgrid does not have.
@@ -137,7 +143,9 @@ class TestHolder:
 
 
 class TestTags:
-    """ADR 0005, labgrid is the only queue: `tags()` is every place's tags by its name.
+    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+
+    `tags()` is every place's tags by its name.
 
     An untagged place's are empty.
     """
@@ -177,7 +185,9 @@ class ReservingCase:
 
 
 class TestWaiting(ReservingCase):
-    """ADR 0005, labgrid is the only queue: `waiting(place)` is that place's line.
+    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+
+    `waiting(place)` is that place's line.
 
     Its waiting and allocated reservations, in serving order.
     """
@@ -222,7 +232,10 @@ class TestWaiting(ReservingCase):
 
 
 class TestCancel(ReservingCase):
-    """ADR 0005, labgrid is the only queue: `cancel(token)` is whether the reservation was there."""
+    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+
+    `cancel(token)` is whether the reservation was there.
+    """
 
     def test_a_reservation_that_was_there_is_cancelled_and_answers_true(self):
         token = self.reserve(PLACE, "job")
@@ -243,7 +256,9 @@ class TestCancel(ReservingCase):
 
 
 class TestWhileTheCoordinatorIsDown(ReservingCase):
-    """ADR 0005, labgrid is the only queue: a stopped coordinator is `LabgridError`.
+    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+
+    A stopped coordinator is `LabgridError`.
 
     A call made once the coordinator has stopped raises `LabgridError`, not a labgrid error,
     entering a line included; a wait it stops raises `Cancelled`.

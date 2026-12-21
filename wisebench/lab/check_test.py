@@ -84,7 +84,7 @@ class TestTheCheckSettings(CheckCase):
 
 
 class TestACheckRun(CheckCase):
-    """README "The job", step 3: a CI job completes the check run its tick started.
+    """README "The job": a CI job completes the check run its tick started.
 
     `GithubIntegration` is an autospec chain down to the repository, so every call takes
     PyGithub's real signatures.
@@ -206,7 +206,7 @@ class TestACheckRun(CheckCase):
 
 
 class TestTheMergeQueue(CheckCase):
-    """README "Running it": the tick reads the first 50 entries of GitHub's merge queue.
+    """README "Running it": the tick reads the head of GitHub's merge queue, as `check` asks for it.
 
     The installation is a real `Github` whose HTTP call returns a body the test gives, so
     PyGithub's own `graphql_query` runs.

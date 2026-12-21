@@ -99,16 +99,30 @@ class TestTheTestCommand(CliCase):
         out = self.capsys.readouterr().out
         assert out == f"started hand-b-5585caf {A_SHA}\n", f"the started line: {out!r}"
 
-    def test_a_ref_that_does_not_resolve_exits_2_saying_so(self):
-        self.start.side_effect = subprocess.CalledProcessError(128, ["git", "rev-parse"])
+    @pytest.mark.parametrize(
+        ("raised", "says"),
+        [
+            (
+                subprocess.CalledProcessError(128, ["git", "rev-parse"]),
+                "BENCH ERROR: no-such-ref does not resolve to a commit\n",
+            ),
+            (
+                candidate.BenchFailure("git fetch: fatal: could not read from remote repository"),
+                "BENCH ERROR: git fetch: fatal: could not read from remote repository\n",
+            ),
+        ],
+        ids=["the ref does not resolve", "the fetch fails"],
+    )
+    def test_a_job_that_cannot_be_started_exits_2_saying_why_and_nothing_is_started(
+        self, raised, says
+    ):
+        self.start.side_effect = raised
 
         exited = cli.main(["test", "--board", "b", "no-such-ref"])
 
         assert exited == 2, f"bench test refuses with exit 2, not {exited}"
         captured = self.capsys.readouterr()
-        assert captured.err == "BENCH ERROR: no-such-ref does not resolve to a commit\n", (
-            f"the refusal names the ref: {captured.err!r}"
-        )
+        assert captured.err == says, f"the one refusal line is {says!r}: {captured.err!r}"
         assert captured.out == "", f"nothing is said started: {captured.out!r}"
 
 

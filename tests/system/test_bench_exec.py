@@ -159,8 +159,6 @@ class TestBenchExec(HostCase):
         assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
         self.assert_nothing_left(BOARD)
 
-    # Waiting in the place's line.
-
     def test_exec_waits_at_priority_0_saying_so_and_runs_once_the_place_is_free(self):
         """(iii) exec and another owner meet on the place's line."""
         self.coordinator.hold(BOARD)
@@ -186,8 +184,6 @@ class TestBenchExec(HostCase):
         assert self.ran.exists(), f"the command runs once the place is free: no {self.ran}"
         self.assert_nothing_left(BOARD)
 
-    # The place's tree, at the caller's commit.
-
     def test_the_command_runs_in_the_places_tree_made_at_the_callers_unpushed_commit(self):
         """(i) `bench exec build`: the tree made, at a commit only the caller has."""
         tree = self.trees["build"]
@@ -205,8 +201,6 @@ class TestBenchExec(HostCase):
         )
         self.assert_nothing_left(BOARD)
 
-    # The command's input, output and status.
-
     def test_stdin_reaches_the_command_and_stdout_carries_only_its_output(self):
         """(ii) the command's stdin and stdout through the `bench` process."""
         fed = self.tmp / "stdin.txt"
@@ -217,8 +211,6 @@ class TestBenchExec(HostCase):
         assert ran.returncode == 0, f"exec ends with the command's status: {ran.stderr()!r}"
         assert ran.stdout() == "fed on stdin\n", f"stdout is the command's only: {ran.stdout()!r}"
         self.assert_nothing_left(BOARD)
-
-    # Signals.
 
     def test_sigterm_while_waiting_exits_2_and_runs_nothing(self):
         """(ii) a signal to exec while it waits."""
@@ -308,8 +300,6 @@ class TestBenchExec(HostCase):
         )
         self.assert_nothing_left(BOARD)
 
-    # The command's environment.
-
     def test_exec_build_reaches_the_coordinator_bench_env_names_not_the_callers(self):
         """(ii) `bench.env` read before the process's first labgrid call."""
         self.bench_env.write_text(f"LG_COORDINATOR={self.coordinator.address}\n")
@@ -348,8 +338,6 @@ class TestBenchExec(HostCase):
         assert removed == [], f"exec removes no variable for {place}: {removed}"
         assert changed == {}, f"(seen, expected) of each variable changed for {place}: {changed}"
         self.assert_nothing_left(BOARD)
-
-    # Passing straight through.
 
     def test_a_job_hook_calling_exec_for_its_own_place_runs_at_once_in_its_tree(self):
         """(iii) a job and an exec meet on the builder's hold record."""

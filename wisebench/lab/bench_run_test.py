@@ -12,6 +12,7 @@ import signal
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 from unittest import mock
 
 import pytest
@@ -37,6 +38,16 @@ from wisebench.lab.candidate import BenchFailure, CandidateFailure
 from wisebench.lab.labgrid_adapter import LabgridError
 
 LAUNCH = bench_run.launch
+
+
+class Start(NamedTuple):
+    """What `bench test` is given, and its refusal as a pattern."""
+
+    ref: str
+    says: str
+    source: str | None = None
+
+
 SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGALRM)
 
 
@@ -404,26 +415,42 @@ class TestStartByHand(BenchRunCase):
         """Labgrid is down; the ref, and the refusal as a pattern, labgrid's own error."""
         self.board("prod")
         self.labgrid.stop()
-        return self.sha, re.escape("the coordinator is down")
+        return Start(self.sha, re.escape("the coordinator is down"))
 
     def the_place_has_no_machine_tag(self):
         self.board("prod", machine=None)
-        return self.sha, re.escape("labgrid has no place prod with a machine tag")
+        return Start(self.sha, re.escape("labgrid has no place prod with a machine tag"))
 
     def the_board_is_closed(self):
         self.board("prod", closed=True)
-        return self.sha, re.escape("prod has no env.yaml")
+        return Start(self.sha, re.escape("prod has no env.yaml"))
 
     def the_ref_is_not_a_commit(self):
         """The ref names no commit; the refusal is git's failed command, naming the ref."""
         self.board("prod")
-        return "no-such-ref", r"Command .*no-such-ref.* returned non-zero exit status \d+\."
+        return Start("no-such-ref", r"Command .*no-such-ref.* returned non-zero exit status \d+\.")
 
     def the_clone_cannot_be_made(self):
         """No clone can be made; the refusal names git's command and gives its first line."""
         self.board("prod")
         self.cannot_clone()
-        return self.sha, r"git clone: \S.*"
+        return Start(self.sha, r"git clone: \S.*")
+
+    def origin_cannot_be_fetched(self):
+        """The clone's origin is gone; the refusal names git's fetch and gives its first line."""
+        self.board("prod")
+        clone = self.make_the_clone()
+        git(clone, "remote", "set-url", "origin", str(self.tmp / "gone.git"))
+        return Start(self.sha, r"git fetch: \S.*")
+
+    def the_source_cannot_be_fetched_from(self):
+        """`-C` names a directory the clone may not fetch from; the refusal is git's fetch."""
+        self.board("prod")
+        clone = self.make_the_clone()
+        git(clone, "config", "protocol.file.allow", "never")
+        source = self.tmp / "src"
+        source_repo(source)
+        return Start("HEAD", r"git fetch: \S.*", source=str(source))
 
     @pytest.mark.parametrize(
         ("refusal", "raised"),
@@ -435,16 +462,20 @@ class TestStartByHand(BenchRunCase):
                 the_ref_is_not_a_commit, subprocess.CalledProcessError, id="the ref is not a commit"
             ),
             pytest.param(the_clone_cannot_be_made, BenchFailure, id="no clone can be made"),
+            pytest.param(origin_cannot_be_fetched, BenchFailure, id="origin cannot be fetched"),
+            pytest.param(
+                the_source_cannot_be_fetched_from, BenchFailure, id="-C cannot be fetched from"
+            ),
         ],
     )
     def test_a_job_that_cannot_be_started_is_refused_and_nothing_is_launched(self, refusal, raised):
-        ref, says = refusal(self)
+        start = refusal(self)
 
         with pytest.raises(raised) as refused:
-            bench_run.start_by_hand(self.root, "prod", ref)
+            bench_run.start_by_hand(self.root, "prod", start.ref, source=start.source)
 
         said = str(refused.value)
-        assert re.fullmatch(says, said), f"the refusal says {says!r}: {said!r}"
+        assert re.fullmatch(start.says, said), f"the refusal says {start.says!r}: {said!r}"
         assert self.launched() == [], f"no job is launched: {self.launched()}"
 
     def test_the_set_skip_build_and_pytest_arguments_given_reach_launch(self):

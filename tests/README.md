@@ -10,7 +10,8 @@ README section or ADR it verifies.
 | view | `tests/view/` | the Textual app under `run_test`, labgrid answered by the stand-in | what the operator sees and what each key and command does | reach a real coordinator |
 | system | `tests/system/` | the installed `bench` command, detached jobs, a real coordinator, the layer mock (`bench_host.py`), a real terminal | (i) one end-to-end case per entry point; (ii) what only a real process boundary shows: signals, a detached process's stderr and exit, stdin and stdout, a child's environment, a terminal; (iii) two processes meeting on labgrid or a hold record | prove a fact a lower tier already fails for |
 
-Repository-wide gates (`test_layering.py`, `test_packaging.py`) sit at the top of `tests/`.
+Repository-wide gates sit at the top of `tests/`. A unit test is not part of its module's layer and
+may import any layer; the layering gate reads production modules only.
 
 A unit test file is named after its module, `<module>_test.py`, so the two sort side by side; a
 contract, view or system test file is `test_<what it covers>.py` in its tier's folder.
@@ -26,10 +27,9 @@ robustness cases (6.4.2.1, 6.4.2.2). This repository adopts these as method, not
 **Scenarios.** A system scenario (one job run to one ending) runs once; every property of that ending
 is asserted in that one case.
 
-**Shared plumbing.** `conftest.py` at the repository root isolates every test's HOME and state folder.
-`tests/helpers.py`, `bench_host.py`, `status_helpers.py` and `labgrid_stand_in.py` import from every
-tier; `tests/contract/pytester_suite.py` is the contract tier's own, for the suites the plugin and
-proxy tests run. A helper with one consumer lives beside that consumer. Test data is in `tests/fixtures/`, found
-through `helpers.FIXTURES`.
+**Shared plumbing.** `conftest.py` at the repository root isolates every test's environment, HOME
+and state folder. Plumbing more than one tier uses lives at the top of `tests/`; plumbing one tier
+uses lives in that tier's folder; a helper with one consumer lives beside that consumer. Test data is
+in `tests/fixtures/`, found through `helpers.FIXTURES`.
 
 Every tier runs on every pull request, in parallel (`-n auto`; `-n0` runs serially).

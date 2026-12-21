@@ -60,6 +60,4 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 # A test's name says what it does; its module and class say what they verify.
-"tests/**" = ["D102", "D103", "D105", "D107"]
-"**/*_test.py" = ["D102", "D103", "D105", "D107"]
-"conftest.py" = ["D102", "D103", "D105", "D107"]
+"{tests/**,**/*_test.py,conftest.py}" = ["D102", "D103", "D105", "D107"]
