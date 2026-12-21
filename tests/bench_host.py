@@ -162,7 +162,8 @@ class Coordinator:
         found, fields, section = [], None, None
         for line in self.client("reservations").splitlines():
             if line.startswith("Reservation '"):
-                fields, section = {"filters": {}}, None
+                token = line.removeprefix("Reservation '").removesuffix("':")
+                fields, section = {"filters": {}, "token": token}, None
                 found.append(fields)
                 continue
             key, _, value = line.strip().partition(":")
@@ -171,7 +172,7 @@ class Coordinator:
                 section = key
             if key == "main" and section == "filters":
                 fields["filters"] = dict(pair.split("=", 1) for pair in value.split())
-            elif key in ("owner", "token", "state", "prio", "created"):
+            elif key in ("owner", "state", "prio", "created"):
                 fields[key] = value
         return [
             Reservation(

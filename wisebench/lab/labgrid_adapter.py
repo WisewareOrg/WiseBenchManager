@@ -270,7 +270,7 @@ def waiting(place):
         and each.filters["main"].get("name") == place
     ]
     waits.sort(key=lambda each: (-each.prio, each.created))
-    return [Waiter(each.token, _user(each.owner), each.created) for each in waits]
+    return [Waiter(each.id, _user(each.owner), each.created) for each in waits]
 
 
 def cancel(token):
