@@ -25,6 +25,7 @@ from helpers import (
     MACHINE,
     a_job,
     already_held,
+    commit_work,
     git,
     has_commit,
     head_sha,
@@ -624,16 +625,15 @@ class TestTheRecord(CheckoutCase):
 
     def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(self):
         pinned = head_sha(self.tmp_path)
-        (self.tmp_path / "tracked.txt").write_text("two\n")
-        git(self.tmp_path, "commit", "-q", "-am", "second")
+        commit_work(self.tmp_path, "second")
         write_bench_toml(self.tmp_path, precondition="printf %s $BENCH_SHA > bench_sha.txt")
 
         self.run(a_job(self.tmp_path, sha=pinned))
 
         told = (self.tmp_path / "bench_sha.txt").read_text()
         assert told == pinned, f"the hooks are told BENCH_SHA={pinned}, not {told}"
-        tracked = (self.tmp_path / "tracked.txt").read_text()
-        assert tracked == "one\n", f"the tree is at the pinned commit's content, not {tracked!r}"
+        second = self.tmp_path / "work.txt"
+        assert not second.exists(), f"the tree is at the pinned commit, without {second}"
         markers = self.record.markers()
         expected = f"run started kind=test ref=HEAD name={self.name(pinned)}"
         assert markers[0] == expected, f"the ref as typed, the pinned name: {markers[0]!r}"
@@ -1277,7 +1277,7 @@ def modify(tree):
     (tree / "tracked.txt").write_text("changed\n")
 
 
-def stage(tree):
+def stage_a_change(tree):
     """Change `tree`'s tracked file and stage the change."""
     modify(tree)
     git(tree, "add", "tracked.txt")
@@ -1410,8 +1410,7 @@ class TestGit:
 
     def test_preview_reports_the_subject_of_the_commit_the_ref_names_not_of_head(self):
         first = self.git_out("rev-parse", "HEAD")
-        (self.repo / "tracked.txt").write_text("two\n")
-        self.git_out("commit", "-q", "-am", "second")
+        commit_work(self.repo, "second")
 
         preview = candidate.preview(self.repo, first)
 
@@ -1430,7 +1429,7 @@ class TestGit:
         ("change", "clean"),
         [
             pytest.param(modify, False, id="modified"),
-            pytest.param(stage, False, id="staged"),
+            pytest.param(stage_a_change, False, id="staged"),
             pytest.param(add_untracked, True, id="untracked"),
         ],
     )
@@ -1518,9 +1517,7 @@ class TestTheTreeFunctions:
         origin.mkdir()
         repo_with_one_commit(origin)
         self.first = head_sha(origin)
-        (origin / "tracked.txt").write_text("two\n")
-        git(origin, "commit", "-q", "-am", "second")
-        self.second = head_sha(origin)
+        self.second = commit_work(origin, "second")
         self.clone = tmp_path / "clone"
         git(tmp_path, "clone", "-q", "--no-checkout", str(origin), str(self.clone))
         self.tree = tmp_path / "builder"
@@ -1611,7 +1608,7 @@ class TestTheTreeFunctions:
         assert head == self.second, f"the tree is at {self.second}, not {head}"
 
     @pytest.mark.parametrize(
-        "change", [pytest.param(modify, id="modified"), pytest.param(stage, id="staged")]
+        "change", [pytest.param(modify, id="modified"), pytest.param(stage_a_change, id="staged")]
     )
     def test_a_tree_with_a_changed_tracked_file_is_refused_and_left_at_its_commit(self, change):
         self.add_tree_at_first()

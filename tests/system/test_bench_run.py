@@ -91,9 +91,7 @@ class TestTheCiTick(HostCase):
         completed = until(self.github.completed_in_jobs, bool, 60)
 
         check_id = self.github.started.index((self.first, f"bench ({MACHINE})")) + 1
-        records = self.bench.records("zero")
-        assert len(records) == 1, f"zero's job leaves one record: {records}"
-        (record,) = records
+        record = self.assert_one_record("zero")
         summary = f"boards/zero/records/{record.parent.name}"
         assert completed == [(f"bench ({MACHINE})", check_id, "success", "PASS", summary)], (
             f"zero's job completes its type's check {check_id} with its verdict: {completed}"

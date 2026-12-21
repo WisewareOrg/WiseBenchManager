@@ -243,6 +243,12 @@ class HostCase:
             self.cleanup.callback(self.bench.kill_jobs)
             yield
 
+    def assert_one_record(self, board):
+        """Assert `board` holds exactly one run's record; that run's `bench.log`."""
+        records = self.bench.records(board)
+        assert len(records) == 1, f"the job leaves one record in {board}: {records}"
+        return records[0]
+
     def assert_nothing_left(self, board):
         """Assert no reservation waits, neither `build` nor `board` is held, and no hold record."""
         left = self.coordinator.reservations()

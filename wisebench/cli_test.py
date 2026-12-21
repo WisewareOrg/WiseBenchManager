@@ -158,10 +158,10 @@ class TestTheStateFolderKey(CliCase):
     def test_a_refused_state_folder_ends_each_subcommand_with_exit_2_before_it_starts(
         self, subcommand
     ):
+        argv = ARGV_BY_SUBCOMMAND.get(subcommand)
         settings_file().write_text("")
         with pytest.raises(ValueError) as refused:
             config.state_folder()
-        argv = ARGV_BY_SUBCOMMAND.get(subcommand)
         assert argv is not None, f"ARGV_BY_SUBCOMMAND has no argv for `bench {subcommand}`"
 
         exited = cli.main(argv)

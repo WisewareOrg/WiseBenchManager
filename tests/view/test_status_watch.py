@@ -58,6 +58,7 @@ NEVER = 3600
 OFTEN = 0.02
 BOARD = "zero"
 NAME = "hand-zero-5585caf"
+FIRST, SECOND, THIRD = "hand-zero-1111111", "hand-zero-2222222", "hand-zero-3333333"
 QUESTION = "Start the timer? [y/N]"
 UNRESOLVED = subprocess.CalledProcessError(128, ["git", "rev-parse"])
 
@@ -172,6 +173,10 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     def waiting_tokens(self):
         """The tokens of every reservation labgrid holds."""
         return self.labgrid.tokens()
+
+    def waiting_users(self):
+        """The users waiting in the board's line, first in line first."""
+        return [waiter.user for waiter in self.labgrid.waiting(BOARD)]
 
     def mock_io(self, jobs=()):
         """Replace `BenchIO.jobs`, `BenchIO.preview` and `bench_run.start_by_hand` by autospecs.
@@ -347,10 +352,6 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     def question(self):
         """What the command line asks; blank while it is closed or holds text."""
         return self.app.query_one(Input).placeholder if self.typed == "" else ""
-
-    def forget_systemctl(self):
-        """Start a table row with no `systemctl` call or answer of an earlier row."""
-        self.systemctl.forget()
 
     def commands(self):
         """The `systemctl` calls that change the timer."""
@@ -710,7 +711,7 @@ class TestQueue(WatchCase):
     async def test_the_queue_lists_the_jobs_waiting_in_the_boards_line(self):
         self.labgrid.hold(BOARD)
         self.wait_in_line("ci-zero-2222222", prio=-2)
-        self.wait_in_line("hand-zero-1111111", prio=-1)
+        self.wait_in_line(FIRST, prio=-1)
         self.wait_in_line("alice", prio=0)
 
         async with self.watch():
@@ -921,14 +922,15 @@ class TestRemoveCommand(WatchCase):
     `:remove` cancels the reservation of the job selected when the command line opened.
     """
 
-    FIRST, SECOND = "hand-zero-1111111", "hand-zero-2222222"
-
     @pytest.fixture(autouse=True)
     def _two_jobs(self, _bench):
-        """Two jobs wait for the board, held under the runs' name."""
+        """`FIRST` then `SECOND` wait for the board, held under the runs' name.
+
+        `first` is `FIRST`'s reservation token, for the test that cancels it outside the view.
+        """
         self.labgrid.hold(BOARD, user=NAME)
-        self.first = self.wait_in_line(self.FIRST)
-        self.second = self.wait_in_line(self.SECOND)
+        self.first = self.wait_in_line(FIRST)
+        self.wait_in_line(SECOND)
         self.periods(queue=OFTEN)
 
     async def selected(self, sha):
@@ -947,12 +949,12 @@ class TestRemoveCommand(WatchCase):
             await self.command(":remove")
             await self.assert_eventually(
                 lambda: self.message,
-                lambda value: f"removed waiting job {self.SECOND}" in value,
+                lambda value: f"removed waiting job {SECOND}" in value,
                 "what went",
             )
 
-            assert self.waiting_tokens() == [self.first], (
-                f"only the selected job's reservation: {self.waiting_tokens()!r}"
+            assert self.waiting_users() == [FIRST], (
+                f"only the selected job's reservation: {self.waiting_users()!r}"
             )
 
     async def test_remove_means_the_row_selected_when_the_line_opened(self):
@@ -965,12 +967,12 @@ class TestRemoveCommand(WatchCase):
             await self.press("enter")
             await self.assert_eventually(
                 lambda: self.message,
-                lambda value: f"no waiting job {self.FIRST}" in value,
+                lambda value: f"no waiting job {FIRST}" in value,
                 "it had gone",
             )
 
-            assert self.waiting_tokens() == [self.second], (
-                f"the row in its place stays: {self.waiting_tokens()!r}"
+            assert self.waiting_users() == [SECOND], (
+                f"the row in its place stays: {self.waiting_users()!r}"
             )
 
     async def test_remove_on_the_running_run_removes_nothing(self):
@@ -988,8 +990,8 @@ class TestRemoveCommand(WatchCase):
             await self.command(":remove")
 
             assert "only a waiting job can be removed" in self.message, f"why not: {self.message!r}"
-            assert self.waiting_tokens() == [self.first, self.second], (
-                f"nothing is removed: {self.waiting_tokens()!r}"
+            assert self.waiting_users() == [FIRST, SECOND], (
+                f"nothing is removed: {self.waiting_users()!r}"
             )
 
     async def test_remove_with_the_line_opened_on_another_tab_removes_nothing(self):
@@ -1004,8 +1006,8 @@ class TestRemoveCommand(WatchCase):
                 f"the Queue shows, its cursor on a waiting row: {on_queue!r}"
             )
             assert "only a waiting job can be removed" in self.message, f"why not: {self.message!r}"
-            assert self.waiting_tokens() == [self.first, self.second], (
-                f"nothing is removed: {self.waiting_tokens()!r}"
+            assert self.waiting_users() == [FIRST, SECOND], (
+                f"nothing is removed: {self.waiting_users()!r}"
             )
 
 
@@ -1029,7 +1031,7 @@ class TestBenchCommands(WatchCase):
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
         for text in (":disabel", ":remove 5"):
             with self.subTest(text):
-                self.forget_systemctl()
+                self.systemctl.forget()
                 async with self.watch():
                     await self.command(text)
                     await self.assert_eventually(
@@ -1043,7 +1045,7 @@ class TestBenchCommands(WatchCase):
     async def test_a_failure_to_stop_or_start_the_timer_is_shown(self):
         for verb, commands in (("stop", [":disable"]), ("start", [":enable", "y"])):
             with self.subTest(verb):
-                self.forget_systemctl()
+                self.systemctl.forget()
                 self.systemctl.answer(verb, returncode=1, stderr=f"no {verb}\n")
                 async with self.watch():
                     for each in commands:
@@ -1073,7 +1075,7 @@ class TestBenchCommands(WatchCase):
     async def test_any_other_answer_changes_nothing(self):
         for keys in (["n", "enter"], ["enter"], ["escape"], ["Y", "enter"], ["y", "escape"]):
             with self.subTest(keys):
-                self.forget_systemctl()
+                self.systemctl.forget()
                 async with self.watch():
                     await self.command(":enable")
                     asked = self.question
@@ -1102,7 +1104,7 @@ class TestBenchCommands(WatchCase):
         remove_settings(run_unit_settings())
         for command in (":disable", ":enable"):
             with self.subTest(command):
-                self.forget_systemctl()
+                self.systemctl.forget()
                 async with self.watch():
                     await self.command(command)
                     said, asked = self.message, self.question
@@ -1312,8 +1314,6 @@ class TestKeys(WatchCase):
     The key table, keys that arrive together acting as if typed one by one.
     """
 
-    FIRST, SECOND, THIRD = "hand-zero-1111111", "hand-zero-2222222", "hand-zero-3333333"
-
     def sixty_runs(self):
         """Record sixty runs, so History is longer than its pane."""
         for i in range(60):
@@ -1415,14 +1415,14 @@ class TestKeys(WatchCase):
                 self.on_the_queue,
                 [*":x", "escape", "j"],
                 self.sha_at_cursor,
-                lambda value: value == self.SECOND.removeprefix("hand-zero-"),
+                lambda value: value == "2222222",
             ),
             (
                 "a command after a vim key",
                 self.on_the_queue,
                 ["j", *":remove", "\r"],
-                lambda: [waiter.user for waiter in self.labgrid.waiting(BOARD)],
-                lambda value: value == [self.FIRST, self.THIRD],
+                self.waiting_users,
+                lambda value: value == [FIRST, THIRD],
             ),
         ):
             with self.subTest(label):
@@ -1440,7 +1440,7 @@ class TestKeys(WatchCase):
         """`FIRST`, `SECOND` and `THIRD` wait in the board's line, and no other; show their rows."""
         for token in self.labgrid.tokens():
             self.labgrid.cancel(token)
-        for name in (self.FIRST, self.SECOND, self.THIRD):
+        for name in (FIRST, SECOND, THIRD):
             self.wait_in_line(name)
         await self.press("2")
         await self.assert_eventually(

@@ -142,9 +142,7 @@ class TestAJob(HostCase):
         assert reached, f"the job reached its target suite: {self.layer.steps()}"
 
         assert alive == [], f"the job ends: {alive}"
-        records = self.bench.records("prod")
-        assert len(records) == 1, f"the job leaves one record: {records}"
-        (record,) = records
+        record = self.assert_one_record("prod")
         text = record.read_text()
         assert re.search(rf" run {result}$", text, re.M), f"the record ends run {result}: {text}"
         expected, posted = completed(self, record), github.completed_in_jobs()
@@ -177,17 +175,12 @@ class TestAJob(HostCase):
         alive = self.bench.jobs_after_waiting(seconds=30)
 
         assert alive == [], f"the job ends: {alive}"
-        records = self.bench.records("prod")
-        assert len(records) == 1, f"the job leaves one record: {records}"
-        (record,) = records
+        record = self.assert_one_record("prod")
         text = record.read_text()
         assert re.search(r" run error$", text, re.M), f"the record's result is run error: {text}"
         completed = github.completed_in_jobs()
         assert completed == self.bench_fault(record), f"check 7 is a bench fault: {completed}"
-        board = self.coordinator.holder("prod")
-        assert board is None, f"the board is released, not held by {board}"
-        left = self.coordinator.reservations()
-        assert left == [], f"no reservation is left: {left}"
+        self.assert_nothing_left("prod")
 
     def test_a_waiting_job_sent_sigterm_ends_as_a_cancel(self):
         """(ii) a signal to a detached job waiting in its board's line."""
@@ -207,9 +200,7 @@ class TestAJob(HostCase):
         assert touched == [], f"the timer is left alone: {touched}"
         left = self.coordinator.reservations()
         assert left == [], f"no reservation is left: {left}"
-        records = self.bench.records("prod")
-        assert len(records) == 1, f"the job leaves one record: {records}"
-        (record,) = records
+        record = self.assert_one_record("prod")
         text = record.read_text()
         result = re.search(r" run (passed|failed|error)$", text, re.M)
         assert result is None, f"its record has no result line: {text}"
@@ -256,10 +247,7 @@ class TestAJob(HostCase):
         assert ran == BOARD_STEPS, f"the second job runs its board steps: {ran}"
         assert len(seconds) == 1, f"the second job leaves one record: {seconds}"
         assert "stage target_suite passed" in seconds[0], f"the second job's suite ran: {seconds}"
-        board = self.coordinator.holder("prod")
-        assert board is None, f"prod is released, not held by {board}"
-        left = self.coordinator.reservations()
-        assert left == [], f"no reservation is left: {left}"
+        self.assert_nothing_left("prod")
 
     def test_bench_test_starts_its_job_without_a_run_unit(self):
         """(i) `bench test` on a host whose settings have no `[run]` table."""
@@ -331,9 +319,7 @@ class TestAnEmptyHost(HostCase):
         assert suite.env.get("BENCH_FROM_FILE") == "from it", (
             f"bench.env's value reaches the target suite: {suite.env}"
         )
-        records = self.bench.records("prod")
-        assert len(records) == 1, f"the job leaves one record: {records}"
-        (record,) = records
+        record = self.assert_one_record("prod")
         text = record.read_text()
         run_started = next(line for line in text.splitlines() if "run started" in line)
         assert run_started.endswith(f" name=hand-prod-{sha[:7]}"), (

@@ -96,12 +96,6 @@ class BenchRunCase:
         serve_as_github(self.origin_repo)
         return head_sha(self.origin_repo)
 
-    def commit_on_origin(self, subject):
-        """Commit a change on origin; its sha."""
-        (self.origin_repo / "tracked.txt").write_text(f"{subject}\n")
-        git(self.origin_repo, "commit", "-q", "-am", subject)
-        return head_sha(self.origin_repo)
-
     def make_the_clone(self):
         """Clone origin into the state folder as the bench does, before the test's stimulus."""
         return clone_into_state(self.root, self.origin_repo)
@@ -527,7 +521,7 @@ class TestStartByHand(BenchRunCase):
     def test_a_commit_pushed_after_the_clone_is_fetched_when_the_job_is_queued(self):
         self.board("prod")
         self.make_the_clone()
-        later = self.commit_on_origin("later")
+        later = commit_work(self.origin_repo, "later")
 
         bench_run.start_by_hand(self.root, "prod", later)
 
@@ -551,7 +545,7 @@ class TestStartByHand(BenchRunCase):
     def test_with_a_source_directory_the_ref_resolves_and_is_fetched_there_not_from_origin(self):
         self.board("prod")
         clone = self.make_the_clone()
-        pushed_since = self.commit_on_origin("pushed after the clone")
+        pushed_since = commit_work(self.origin_repo, "pushed after the clone")
         source = self.tmp / "src"
         unpushed = source_repo(source)
 
@@ -573,7 +567,9 @@ class TestTick(BenchRunCase):
     def _merge_queue(self):
         github_app(self.tmp)
         self.origin()
-        self.first, self.second = (self.commit_on_origin(each) for each in ("first", "second"))
+        self.first, self.second = (
+            commit_work(self.origin_repo, each) for each in ("first", "second")
+        )
         self.board("zero", MACHINE, ci="yes")
         self.board("three", OTHER_MACHINE, ci="yes")
         self.board("prod", MACHINE)
@@ -655,7 +651,7 @@ class TestTick(BenchRunCase):
 
     def test_the_tick_fetches_origin_into_the_clone_before_it_starts_a_check(self):
         clone = self.make_the_clone()
-        pushed_since = self.commit_on_origin("pushed after the clone")
+        pushed_since = commit_work(self.origin_repo, "pushed after the clone")
         self.github.entries = [{"pr": 4, "title": "pushed since", "sha": pushed_since}]
 
         bench_run.tick(self.root)

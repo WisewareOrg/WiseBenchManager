@@ -440,7 +440,7 @@ def ignore_the_verdict(failure, run_dir):
 class RealRun(NamedTuple):
     """How a real run is set up, and what its record reads back as.
 
-    Args:
+    Attributes:
         setup (Callable): Writes the tree's suites.
         expected (dict[str, str]): Each stage's state.
         sections (dict[str, list[tuple]]): Each suite's (kind, name, outcome) rows.
@@ -470,9 +470,9 @@ REAL_RUNS = {
     ),
     "skip-build": RealRun(
         setup=lambda path: write_suite(path, "target_suite"),
-        skip_build=True,
         expected=states(P, P, S, S, S, P, P),
         sections={"target_suite": one("target_suite")},
+        skip_build=True,
     ),
     "failing suite": RealRun(
         setup=failing_host,
@@ -491,12 +491,12 @@ REAL_RUNS = {
     ),
     "error": RealRun(
         setup=lambda path: None,
-        precondition="false",
-        post=None,
         expected=states(P, "error", N, N, N, N, N),
         sections={},
         result="error",
         raises=candidate.BenchFailure,
+        precondition="false",
+        post=None,
     ),
 }
 
@@ -516,37 +516,24 @@ class TestWhatARealRunWrote:
         repo_with_one_commit(tmp_path)
         self.tree = tmp_path
 
-    def run_a_job(self, setup, precondition, skip_build, post):
-        """Run a CI job of PR 7 in the tree; what it raised, or None.
-
-        Args:
-            setup (Callable): Writes the tree's suites.
-            precondition (str): The `bench.toml` precondition hook.
-            skip_build (bool): Whether the job skips the build.
-            post (Callable | None): The job's post of its verdict; None: no `posted` stage.
-        """
-        write_bench_toml(self.tree, precondition=precondition)
-        setup(self.tree)
-        job = a_job(self.tree, skip_build=skip_build, kind="run", pr=7)
+    def run_a_job(self, real):
+        """Run a CI job of PR 7 in the tree, set up as `real` says; what it raised, or None."""
+        write_bench_toml(self.tree, precondition=real.precondition)
+        real.setup(self.tree)
+        job = a_job(self.tree, skip_build=real.skip_build, kind="run", pr=7)
         try:
-            job.run(write_lg_env(self.tree), [], holding=already_held, post=post)
+            job.run(write_lg_env(self.tree), [], holding=already_held, post=real.post)
         except Exception as raised:
             return raised
         return None
 
-    @pytest.mark.parametrize(
-        RealRun._fields,
-        REAL_RUNS.values(),
-        ids=REAL_RUNS,
-    )
-    def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
-        self, setup, expected, sections, result, raises, precondition, skip_build, post
-    ):
+    @pytest.mark.parametrize("real", REAL_RUNS.values(), ids=REAL_RUNS)
+    def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(self, real):
         """Each way a run can end reads back as the run model.
 
         Stage states, result, sha, pr, sections and the real report.jsonl outcomes and failures.
         """
-        raised = self.run_a_job(setup, precondition, skip_build, post)
+        raised = self.run_a_job(real)
 
         (run,) = Records(self.tree / "records").runs()
         started = (run.kind, run.ref, run.pr)
@@ -560,13 +547,13 @@ class TestWhatARealRunWrote:
             for s in each
             if bool(s.failure) != (s.outcome == "failed")
         ]
-        assert type(raised) is (raises or type(None)), f"the run raised {raised!r}"
+        assert type(raised) is (real.raises or type(None)), f"the run raised {raised!r}"
         assert started == ("run", "HEAD", 7), f"the started line's kind, ref and pr: {started}"
-        assert run.result == result, f"the run's result is {result}, not {run.result}"
+        assert run.result == real.result, f"the run's result is {real.result}, not {run.result}"
         assert run.name == f"hand-zero-{head_sha(self.tree)[:7]}", f"the job's name: {run.name!r}"
-        assert states == expected, f"each stage's state: {states}"
+        assert states == real.expected, f"each stage's state: {states}"
         assert len(sha or "") == 40, f"checkout's line carries the commit: {sha!r}"
-        assert rows == {name: sections.get(name, []) for name in SUITES}, (
+        assert rows == {name: real.sections.get(name, []) for name in SUITES}, (
             f"each suite's rows: {rows}"
         )
         assert wrong == [], f"a failure carried by a test that did not fail, or missing: {wrong}"
