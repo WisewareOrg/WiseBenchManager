@@ -97,13 +97,14 @@ class TestAJob(HostCase):
         )
 
     @pytest.mark.parametrize(
-        ("outcome", "start", "result", "fault"),
+        ("outcome", "start", "result", "fault", "completed"),
         [
             pytest.param(
                 {"target_suite": "fail"},
                 lambda case: case.start(),
                 "failed",
                 False,
+                lambda case, record: [],
                 id="target suite failed, by hand",
             ),
             pytest.param(
@@ -111,6 +112,7 @@ class TestAJob(HostCase):
                 lambda case: case.launch_ci(case.sha),
                 "error",
                 True,
+                lambda case, record: case.bench_fault(record),
                 id="fault while testing, CI",
             ),
             pytest.param(
@@ -118,17 +120,18 @@ class TestAJob(HostCase):
                 lambda case: case.launch_ci(case.sha),
                 "error",
                 True,
+                lambda case, record: case.bench_fault(record),
                 id="overran, CI",
             ),
         ],
     )
     def test_a_job_ends_saying_how_and_leaves_nothing_held_reserved_or_written_beside_it(
-        self, outcome, start, result, fault
+        self, outcome, start, result, fault, completed
     ):
         """(ii) a detached job's ending: its exit, its stderr in the log, and its release.
 
-        `fault` marks a CI job's bench fault: its check is completed as one, and its log ends with
-        the traceback.
+        `fault` marks a bench fault, whose log ends with the traceback; `completed` gives what the
+        job's check is completed with, given its record.
         """
         github = self.github_in_the_jobs()
         self.layer.make(**outcome)
@@ -144,9 +147,8 @@ class TestAJob(HostCase):
         (record,) = records
         text = record.read_text()
         assert re.search(rf" run {result}$", text, re.M), f"the record ends run {result}: {text}"
-        completed = github.completed_in_jobs()
-        expected = self.bench_fault(record) if fault else []
-        assert completed == expected, f"the check is completed as {expected}: {completed}"
+        expected, posted = completed(self, record), github.completed_in_jobs()
+        assert posted == expected, f"the check is completed as {expected}: {posted}"
         tail = text.split(" run ")[-1]
         assert ("Traceback" in tail) == fault, f"a traceback ends the log iff a fault: {tail!r}"
         assert ("BenchFailure" in tail) == fault, f"the fault's type iff a fault: {tail!r}"

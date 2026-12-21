@@ -1,6 +1,6 @@
 """`bench_run`: job names, `bench test` starting a job, the CI tick, one job's steps, `bench exec`.
 
-labgrid answers from `labgrid_mock`, GitHub from `bench_host.GitHub`, and git is real, on
+labgrid answers from `labgrid_mock`, GitHub from `helpers.GitHub`, and git is real, on
 repositories of the test's own. No job is started: `bench_run.launch` is a recorder.
 """
 
@@ -116,7 +116,17 @@ class BenchRunCase:
     def a_job(self, board="prod", kind="test", pr=None, check_id=None):
         """A job of `A_SHA` on `board`, as `bench_run.main` builds one."""
         return bench_run.Job(
-            str(self.root), board, MACHINE, A_SHA, A_SHA, kind, pr, None, False, check_id, []
+            root=str(self.root),
+            board=board,
+            machine=MACHINE,
+            sha=A_SHA,
+            ref=A_SHA,
+            kind=kind,
+            pr=pr,
+            set_name=None,
+            skip_build=False,
+            check_id=check_id,
+            pytest_args=[],
         )
 
     def launched(self):
@@ -246,12 +256,12 @@ class TestJobRun(BenchRunCase):
         )
 
     @pytest.mark.parametrize(
-        ("kind", "priority", "posts"),
-        [("test", -1, False), ("run", -2, True)],
+        ("kind", "priority", "post_of"),
+        [("test", -1, lambda job: None), ("run", -2, lambda job: job._post)],
         ids=["by hand", "CI"],
     )
     def test_a_job_hands_its_run_its_priority_its_boards_env_and_its_post(
-        self, kind, priority, posts
+        self, kind, priority, post_of
     ):
         job = self.a_job(kind=kind, check_id=7)
 
@@ -261,12 +271,21 @@ class TestJobRun(BenchRunCase):
         assert made["priority"] == priority, f"a {kind} job waits at {priority}: {made}"
         env = str(state.board(self.root, "prod") / "env.yaml")
         assert ran["lg_env"] == env, f"the target suite gets the board's {env}: {ran}"
-        assert ran["post"] == (job._post if posts else None), f"posts: {posts}: {ran}"
+        post = post_of(job)
+        assert ran["post"] == post, f"a {kind} job's run posts through {post}: {ran}"
 
     def test_the_set_skip_build_and_pytest_arguments_launched_reach_the_run(self):
         with mock.patch.object(subprocess, "Popen", autospec=True) as popen:
             LAUNCH(
-                self.root, "prod", MACHINE, A_SHA, A_SHA, "test", None, "replay", True, None, ["-x"]
+                root=self.root,
+                board="prod",
+                machine=MACHINE,
+                sha=A_SHA,
+                ref=A_SHA,
+                kind="test",
+                set_name="replay",
+                skip_build=True,
+                pytest_args=["-x"],
             )
         command = popen.call_args.args[0]
         given = command[command.index(bench_run.__name__) + 1 :]
@@ -806,7 +825,8 @@ class TestExec(BenchRunCase):
 
     def test_a_release_that_fails_after_the_command_keeps_its_status_and_says_so(self):
         go = self.tmp / "go"
-        command = ["sh", "-c", f"while [ ! -e {go} ]; do sleep 0.1; done; exit 5"]
+        waits_for_go = f"for _ in $(seq 300); do [ -e {go} ] && exit 5; sleep 0.1; done; exit 7"
+        command = ["sh", "-c", waits_for_go]
 
         def once_held():
             self.labgrid.wait_for(lambda: self.labgrid.entries)

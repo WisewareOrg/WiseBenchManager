@@ -49,9 +49,7 @@ class TestTheTreesOwnEnvironment:
         layer = LayerMock(self.tmp_path / "layer", self.project)
         tree = layer.origin
 
-        a_job(tree, runs_environment_method=True).run(
-            write_lg_env(self.tmp_path), [], holding=already_held
-        )
+        a_job(tree, syncs=True).run(write_lg_env(self.tmp_path), [], holding=already_held)
 
         suites = {each.step: each for each in layer.steps() if each.step.endswith("_suite")}
         ran = sorted(suites)
@@ -71,7 +69,7 @@ class TestTheTreesOwnEnvironment:
         posted = []
 
         with pytest.raises(candidate.CandidateFailure) as raised:
-            a_job(self.tmp_path, sha=sha, runs_environment_method=True).run(
+            a_job(self.tmp_path, sha=sha, syncs=True).run(
                 write_lg_env(self.tmp_path),
                 [],
                 holding=already_held,

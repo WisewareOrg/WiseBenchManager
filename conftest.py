@@ -23,10 +23,10 @@ def _environment():
 
 @pytest.fixture(autouse=True)
 def _nested_pytest_in_file_order(_environment):
-    """Run a pytest a test starts in file order.
+    """Run a pytest a test starts as a child process in file order.
 
-    The suites a mocked job runs with this interpreter would otherwise load `pytest-randomly`
-    from it.
+    The suites a mocked job runs with this interpreter would otherwise load `pytest-randomly` from
+    it. pytester clears `PYTEST_ADDOPTS`, so its runs say so themselves.
     """
     os.environ["PYTEST_ADDOPTS"] = "-p no:randomly"
 

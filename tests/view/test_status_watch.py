@@ -25,9 +25,9 @@ from helpers import (
     MACHINE,
     add_settings,
     clone_into_state,
+    remove_settings,
     repo_with_one_commit,
     run_unit_settings,
-    settings_file,
     start_argv,
     stop_argv,
 )
@@ -348,6 +348,11 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         """What the command line asks; blank while it is closed or holds text."""
         return self.app.query_one(Input).placeholder if self.typed == "" else ""
 
+    def forget_systemctl_calls(self):
+        """Start a table row with no `systemctl` call recorded, so rows do not share one."""
+        self.systemctl.calls.clear()
+        self.systemctl.invocations.clear()
+
     def commands(self):
         """The `systemctl` calls that change the timer."""
         return [call for call in self.systemctl.calls if "is-active" not in call]
@@ -518,18 +523,22 @@ class TestSuite(WatchCase):
     async def test_a_suites_own_output_is_the_first_row_open_when_the_stage_errored(self):
         for state, opened in (("error", True), ("failed", False)):
             with self.subTest(state):
-                own = output("collected 1 item")
-                body = own + queued("a") + started_log("a", 26, "x")
+                printed = output("collected 1 item")
+                body = printed + queued("a") + started_log("a", 26, "x")
                 text = run_log("target_suite", state, target_suite=body)
                 self.record(run_log())
                 self.record(text, OLDER, target_suite=reports("a"))
 
                 async with self.watch():
                     await self.press("3", "j", "enter")
-                    own, test = self.tests[:2]
+                    output_row, test = self.tests[:2]
 
-                    assert own.name == "output", f"the suite's own output is first: {own.name!r}"
-                    assert own.open is opened, f"open when the stage errored: {own.open!r}"
+                    assert output_row.name == "output", (
+                        f"the suite's own output is first: {output_row.name!r}"
+                    )
+                    assert output_row.open is opened, (
+                        f"open when the stage errored: {output_row.open!r}"
+                    )
                     assert test.name == "a", f"the tests follow: {test.name!r}"
 
     async def test_a_fold_is_the_operators_and_a_test_opens_on_all_its_output(self):
@@ -915,7 +924,8 @@ class TestRemoveCommand(WatchCase):
 
     FIRST, SECOND = "hand-zero-1111111", "hand-zero-2222222"
 
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def _two_jobs(self, _bench):
         """Two jobs wait for the board, held under the runs' name."""
         self.labgrid.hold(BOARD, user=NAME)
         self.first = self.wait_in_line(self.FIRST)
@@ -1018,23 +1028,25 @@ class TestBenchCommands(WatchCase):
             )
 
     async def test_a_command_that_is_none_of_them_says_so_and_changes_nothing(self):
-        async with self.watch():
-            for text in (":disabel", ":remove 5"):
-                with self.subTest(text):
+        for text in (":disabel", ":remove 5"):
+            with self.subTest(text):
+                self.forget_systemctl_calls()
+                async with self.watch():
                     await self.command(text)
-
                     await self.eventually(
                         lambda: self.message,
                         lambda value, said=f"unknown command {text}": said in value,
                         "the command is refused",
                     )
+
                     assert self.commands() == [], f"the timer is left alone: {self.commands()!r}"
 
     async def test_a_failure_to_stop_or_start_the_timer_is_shown(self):
-        async with self.watch():
-            for verb, commands in (("stop", [":disable"]), ("start", [":enable", "y"])):
-                with self.subTest(verb):
-                    self.systemctl.answer(verb, returncode=1, stderr=f"no {verb}\n")
+        for verb, commands in (("stop", [":disable"]), ("start", [":enable", "y"])):
+            with self.subTest(verb):
+                self.forget_systemctl_calls()
+                self.systemctl.answer(verb, returncode=1, stderr=f"no {verb}\n")
+                async with self.watch():
                     for each in commands:
                         await self.command(each)
 
@@ -1060,9 +1072,10 @@ class TestBenchCommands(WatchCase):
             )
 
     async def test_any_other_answer_changes_nothing(self):
-        async with self.watch():
-            for keys in (["n", "enter"], ["enter"], ["escape"], ["Y", "enter"], ["y", "escape"]):
-                with self.subTest(keys):
+        for keys in (["n", "enter"], ["enter"], ["escape"], ["Y", "enter"], ["y", "escape"]):
+            with self.subTest(keys):
+                self.forget_systemctl_calls()
+                async with self.watch():
                     await self.command(":enable")
                     asked = self.question
                     await self.press(*keys)
@@ -1087,17 +1100,20 @@ class TestBenchCommands(WatchCase):
             )
 
     async def test_without_a_run_unit_both_say_so_and_change_nothing(self):
-        settings_file().write_text(settings_file().read_text().replace(run_unit_settings(), ""))
-        async with self.watch():
-            for command in (":disable", ":enable"):
-                with self.subTest(command):
+        remove_settings(run_unit_settings())
+        for command in (":disable", ":enable"):
+            with self.subTest(command):
+                self.forget_systemctl_calls()
+                async with self.watch():
                     await self.command(command)
+                    said, asked = self.message, self.question
+                    await self.pilot.pause(0.1)
 
-                    assert "no [run] unit" in self.message, f"why not: {self.message!r}"
-                    assert self.question == "", f"it asks nothing: {self.question!r}"
-            await self.pilot.pause(0.1)
-
-            assert self.systemctl.calls == [], f"systemctl is not called: {self.systemctl.calls!r}"
+                    assert "no [run] unit" in said, f"why not: {said!r}"
+                    assert asked == "", f"it asks nothing: {asked!r}"
+                    assert self.systemctl.calls == [], (
+                        f"systemctl is not called: {self.systemctl.calls!r}"
+                    )
 
     async def test_a_message_shows_beside_the_question_and_y_still_answers_it(self):
         io = self.mock_io()
@@ -1129,7 +1145,8 @@ class TestBoards(WatchCase):
     One board at a time: `b` / `B` switch, and only boards whose env.yaml is in are shown.
     """
 
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def _three_boards(self, _bench):
         """Boards `alpha` and `zero` are open; `beta`, between them by name, has no env.yaml."""
         self.alpha = self.add_board("alpha")
         self.add_board("beta", access=False)
@@ -1296,27 +1313,38 @@ class TestKeys(WatchCase):
     The key table, keys that arrive together acting as if typed one by one.
     """
 
-    async def test_vim_keys_move_a_list_as_the_named_keys_do(self):
+    def sixty_runs(self):
+        """Record sixty runs, so History is longer than its pane."""
         for i in range(60):
             self.record(run_log(), f"202611{i:02d}T030715Z")
 
-        async with self.watch():
-            await self.press("3")
-            for vim, key, end in (
-                ("j", "down", None),
-                ("k", "up", None),
-                ("g", "home", 0),
-                ("G", "end", 59),
-                ("ctrl+d", "pagedown", None),
-                ("ctrl+u", "pageup", None),
-            ):
-                with self.subTest(vim):
+    async def test_vim_keys_move_a_list_as_the_named_keys_do(self):
+        self.sixty_runs()
+        for vim, key in (
+            ("j", "down"),
+            ("k", "up"),
+            ("g", "home"),
+            ("G", "end"),
+            ("ctrl+d", "pagedown"),
+            ("ctrl+u", "pageup"),
+        ):
+            with self.subTest(vim):
+                async with self.watch():
+                    await self.press("3")
                     by_vim, by_key = await self.from_row_30(vim), await self.from_row_30(key)
 
-                    assert by_vim == by_key != 30, f"{vim} moves as {key} does"
-                    assert end in (None, by_key), (
-                        f"to the first or last row: {(None, by_key)!r}, expected {end!r}"
-                    )
+                    assert by_vim == by_key, f"{vim} moves to row {by_vim}, {key} to {by_key}"
+                    assert by_vim != 30, f"{vim} moves the cursor off row 30: {by_vim}"
+
+    async def test_g_and_capital_g_go_to_the_first_and_last_row(self):
+        self.sixty_runs()
+        for vim, end in (("g", 0), ("G", 59)):
+            with self.subTest(vim):
+                async with self.watch():
+                    await self.press("3")
+                    landed = await self.from_row_30(vim)
+
+                    assert landed == end, f"{vim} goes to row {end}, not {landed}"
 
     async def test_keys_that_arrive_together_act_in_the_order_typed(self):
         for name in (STAMP, OLDER, OLDEST):
@@ -1357,62 +1385,66 @@ class TestKeys(WatchCase):
             self.record(run_log(), name)
         self.give_the_bench_a_clone()
         self.labgrid.hold(BOARD)
-        first, _, third = (self.wait_in_line(f"hand-zero-{n}{n}{n}{n}{n}{n}{n}") for n in (1, 2, 3))
         self.periods(queue=OFTEN)
         names = {":": "colon", "/": "slash", " ": "space", "\r": "enter", "\b": "backspace"}
         for label, before, burst, read, holds in (
             (
                 "a key after a vim key",
-                "",
+                self.as_opened,
                 ["3", "down", "\r"],
                 lambda: self.shown("#title"),
                 lambda value: OLDER in value,
             ),
             (
                 "an edit before Enter",
-                "",
+                self.as_opened,
                 [*":run ab", "\b", "c", "\r"],
                 lambda: self.message,
                 lambda value: "ac does not resolve" in value,
             ),
             (
                 "a search, then n",
-                "",
+                self.as_opened,
                 [*"/ab", "\r", "n"],
                 lambda: (self.message, self.typed),
                 lambda value: "no match for ab" in value[0] and value[1] is None,
             ),
             (
                 "a vim key after Esc",
-                "2",
+                self.on_the_queue,
                 [*":x", "escape", "j"],
                 self.sha_at_cursor,
                 lambda value: value == "2222222",
             ),
             (
                 "a command after a vim key",
-                "2",
+                self.on_the_queue,
                 ["j", *":remove", "\r"],
                 self.waiting_tokens,
-                lambda value: value == [first, third],
+                lambda value: value == [self.queued[0], self.queued[2]],
             ),
         ):
             with self.subTest(label):
                 async with self.watch():
-                    if before:
-                        await self.press(before)
-                        await self.eventually(
-                            lambda: self.tab, lambda value: value == "queue", "the Queue shows"
-                        )
-                        await self.eventually(
-                            lambda: len(self.keys_of("#queue-rows")),
-                            lambda value: value == 3,
-                            "rows",
-                        )
+                    await before()
                     for key in burst:
                         character = key if len(key) == 1 else None
                         self.app.post_message(events.Key(names.get(key, key), character))
                     await self.eventually(read, holds, f"{label}: the keys acted in order")
+
+    async def as_opened(self):
+        """Leave the view as it opened, on Run."""
+
+    async def on_the_queue(self):
+        """Three jobs wait in the board's line, and no other; show the Queue and wait for them."""
+        for token in self.labgrid.tokens():
+            self.labgrid.cancel(token)
+        self.queued = [self.wait_in_line(f"hand-zero-{n * 7}") for n in "123"]
+        await self.press("2")
+        await self.eventually(lambda: self.tab, lambda value: value == "queue", "the Queue shows")
+        await self.eventually(
+            lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "rows"
+        )
 
     async def from_row_30(self, key):
         """The row a key moves History's cursor to from row 30."""
@@ -1421,20 +1453,23 @@ class TestKeys(WatchCase):
         await self.press(key)
         return table.cursor_row
 
-    async def test_colon_semicolon_and_question_mark_open_what_they_name(self):
-        async with self.watch():
-            for key in ":;":
-                with self.subTest(key):
+    async def test_colon_and_semicolon_open_the_command_line(self):
+        for key in ":;":
+            with self.subTest(key):
+                async with self.watch():
                     await self.press(key)
 
                     assert self.typed == ":", f"the line is open on a colon: {self.typed!r}"
-                    await self.press("escape")
-            await self.press("?")
-            panels = [len(self.app.screen.query(HelpPanel))]
-            await self.press("?")
-            panels.append(len(self.app.screen.query(HelpPanel)))
 
-            assert panels == [1, 0], f"the keys panel, shown then hidden: {panels!r}"
+    async def test_question_mark_shows_the_keys_panel_and_hides_it_again(self):
+        async with self.watch():
+            await self.press("?")
+            shown = len(self.app.screen.query(HelpPanel))
+            await self.press("?")
+            hidden = len(self.app.screen.query(HelpPanel))
+
+            assert shown == 1, f"the first ? shows the keys panel: {shown} panels"
+            assert hidden == 0, f"the second ? hides it: {hidden} panels"
 
     async def test_in_the_command_line_a_key_is_text_and_esc_gives_the_list_focus(self):
         async with self.watch():

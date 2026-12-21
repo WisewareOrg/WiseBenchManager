@@ -1,6 +1,7 @@
 """Helpers shared by the tests of every tier.
 
-A throwaway git repo, a bench.toml, suites, the host's settings and a job's `Candidate`.
+Throwaway git repositories and the bench's clone of one, a bench.toml, suites, the host's
+settings, a job's `Candidate`, `until` for every wait, and the `GitHub` mock of the tick's checks.
 """
 
 import contextlib
@@ -13,13 +14,12 @@ from pathlib import Path
 
 from tenacity import (
     Retrying,
-    retry_if_exception_type,
     retry_if_result,
     stop_after_delay,
     wait_fixed,
 )
 
-from wisebench.lab import check, state
+from wisebench.lab import candidate, check, state
 
 MACHINE = "raspberrypi0-wifi"
 OTHER_MACHINE = "raspberrypi3"
@@ -183,6 +183,11 @@ def remove_settings(table):
     return left
 
 
+def holding(text):
+    """An arrangement for a table row: write `text` as the file it is given."""
+    return lambda file: file.write_text(text)
+
+
 def run_unit_settings(unit="bench-run"):
     """The settings `[run]` table naming `unit`."""
     return f'\n[run]\nunit = "{unit}"\n'
@@ -226,9 +231,7 @@ def already_held(phase):
     return contextlib.nullcontext()
 
 
-def a_job(
-    checkout, ref="HEAD", set_name=None, *, sha=None, runs_environment_method=False, **options
-):
+def a_job(checkout, ref="HEAD", set_name=None, *, sha=None, syncs=False, **options):
     """A `Candidate` as a job builds it, its builder the same repository as `checkout`.
 
     Both trees exist, so the job makes none; its clone is a path nothing lives at. A bundle for
@@ -239,17 +242,15 @@ def a_job(
         ref (str): The ref the record shows.
         set_name (str | None): The replay set.
         sha (str | None): The commit; None takes `checkout`'s HEAD.
-        runs_environment_method (bool): Whether the job's own `_environment` method runs. By
-            default it is replaced by a mock returning the test's own interpreter, as the
-            lock-less repositories the unit tests make cannot be synced. When it runs, whether
-            anything is really synced or probed depends on what answers the subprocess calls.
+        syncs (bool): Whether the job syncs and probes each tree's own environment. By default
+            a mock returns the test's own interpreter instead, as the lock-less repositories the
+            unit tests make cannot be synced. When it syncs, whether anything is really synced or
+            probed depends on what answers the subprocess calls.
         **options: `skip_build`, `kind` or `pr`, as the job passes them.
 
     Returns:
         wisebench.lab.candidate.Candidate: The run; its records go in `checkout/records`.
     """
-    from wisebench.lab import candidate
-
     leave_bundle(checkout)
     sha = sha or head_sha(checkout)
     job = candidate.Candidate(
@@ -266,19 +267,9 @@ def a_job(
         sha=sha,
         **options,
     )
-    if not runs_environment_method:
+    if not syncs:
         job._environment = lambda *args, **kwargs: sys.executable
     return job
-
-
-def eventually(seconds=30):
-    """A tenacity loop that retries an `AssertionError` every 0.1 s for `seconds`, then reraises."""
-    return Retrying(
-        stop=stop_after_delay(seconds),
-        wait=wait_fixed(0.1),
-        retry=retry_if_exception_type(AssertionError),
-        reraise=True,
-    )
 
 
 def until(read, holds, seconds):

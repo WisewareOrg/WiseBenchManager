@@ -1,6 +1,8 @@
-"""`plugin.write_mark`: the runner's marker lines in a suite's log."""
+"""`plugin`: the runner's marker lines in a suite's log, and what importing it needs."""
 
 import os
+import subprocess
+import sys
 
 import pytest
 
@@ -38,3 +40,15 @@ class TestWriteMark:
         assert lines[0] == kept, f"the line before the mark is kept as {kept!r}: {lines}"
         assert lines[1].startswith("bench: "), f"the mark is the next line, none blank: {lines}"
         assert lines[1].endswith(" event"), f"the mark ends with its event: {lines}"
+
+
+class TestTheImportBoundary:
+    """ADR 0002, replay with mitmproxy: mitmproxy runs only as processes of its own environment."""
+
+    def test_the_runner_and_its_plugin_import_without_mitmproxy(self):
+        """A fresh interpreter, since an import already made in this one would hide the import."""
+        blocked = "import sys; sys.modules['mitmproxy'] = None; import wisebench.fixtures.plugin"
+
+        result = subprocess.run([sys.executable, "-c", blocked], capture_output=True, text=True)
+
+        assert result.returncode == 0, f"the plugin imports without mitmproxy: {result.stderr}"

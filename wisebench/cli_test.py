@@ -154,13 +154,12 @@ class TestTheStateFolderKey(CliCase):
     subcommand's own fact is that the refusal ends it before its work starts.
     """
 
-    def test_the_argv_table_has_one_row_per_subcommand_of_the_parser(self):
-        rows, parsed = set(ARGV_BY_SUBCOMMAND), set(SUBCOMMANDS)
-
-        assert rows == parsed, f"ARGV_BY_SUBCOMMAND has rows {rows}, the parser {parsed}"
-
-    @pytest.mark.parametrize("argv", ARGV_BY_SUBCOMMAND.values(), ids=ARGV_BY_SUBCOMMAND.keys())
-    def test_a_refused_state_folder_ends_each_subcommand_with_exit_2_before_it_starts(self, argv):
+    @pytest.mark.parametrize("subcommand", SUBCOMMANDS)
+    def test_a_refused_state_folder_ends_each_subcommand_with_exit_2_before_it_starts(
+        self, subcommand
+    ):
+        argv = ARGV_BY_SUBCOMMAND.get(subcommand)
+        assert argv is not None, f"ARGV_BY_SUBCOMMAND has no argv for `bench {subcommand}`"
         settings_file().write_text("")
         with pytest.raises(ValueError) as refused:
             config.state_folder()

@@ -1,9 +1,9 @@
 """The dependency direction `tui` -> `lab` -> `fixtures`, held by one `git grep` per direction.
 
 `lab` imports nothing from `tui`; `fixtures` imports nothing from `lab`, `tui` or `cli`; unit tests
-are outside the layers (tests/README.md). The directions are written once, here; the
-patterns were shown once on scratch repositories, as testing-architect §"Test plumbing" asks of a
-gate, and that run is recorded in the description of PR #186 "test: make the test suite fast".
+are outside the layers (tests/README.md). The directions are written once, here; the patterns were
+shown once on scratch repositories, as tests/README.md asks of a gate, and that run is recorded in
+the description of PR #186 "test: make the test suite fast".
 
 No maintained tool is used because Contract item 4 of WiseBenchManager#124 "Run each job under the
 candidate's own pinned WiseBenchManager" fixes the mechanism as
@@ -62,7 +62,11 @@ NOT_UNIT_TESTS = ":(exclude)*_test.py"
 
 
 class Repo:
-    """A working tree, read through git so ignored and untracked files are out of scope."""
+    """A working tree, read through git so ignored and untracked files are out of scope.
+
+    The gate reads only `ROOT`; the root is a parameter so that the recorded seeded run can point
+    the shipped patterns at scratch repositories again, unchanged.
+    """
 
     def __init__(self, root):
         """Remember the repository root.

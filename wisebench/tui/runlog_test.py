@@ -431,11 +431,17 @@ def one(stage, outcome="passed"):
     return [("test", f"{stage}/test_one.py::test_one", outcome)]
 
 
+def ignore_the_verdict(failure, run_dir):
+    """A post of the verdict that posts nothing."""
+
+
 P, S, N = "passed", "skipped", "not-started"
 REAL_RUNS = {
     "passing": (
         passing,
-        {},
+        "true",
+        False,
+        ignore_the_verdict,
         states(P, P, P, P, P, P, P),
         {"host_suite": one("host_suite"), "target_suite": one("target_suite")},
         "passed",
@@ -443,7 +449,9 @@ REAL_RUNS = {
     ),
     "skip-build": (
         lambda path: write_suite(path, "target_suite"),
-        {"skip_build": True},
+        "true",
+        True,
+        ignore_the_verdict,
         states(P, P, S, S, S, P, P),
         {"target_suite": one("target_suite")},
         "passed",
@@ -451,7 +459,9 @@ REAL_RUNS = {
     ),
     "failing suite": (
         failing_host,
-        {},
+        "true",
+        False,
+        ignore_the_verdict,
         states(P, P, P, P, "failed", N, P),
         {"host_suite": one("host_suite", "failed")},
         "failed",
@@ -459,7 +469,9 @@ REAL_RUNS = {
     ),
     "fixture taking bench_candidate": (
         candidate_fixture,
-        {},
+        "true",
+        False,
+        ignore_the_verdict,
         states(P, P, P, P, P, P, P),
         {
             "host_suite": one("host_suite"),
@@ -470,7 +482,9 @@ REAL_RUNS = {
     ),
     "error": (
         lambda path: None,
-        {"precondition": "false", "post": False},
+        "false",
+        False,
+        None,
         states(P, "error", N, N, N, N, N),
         {},
         "error",
@@ -494,12 +508,18 @@ class TestWhatARealRunWrote:
         repo_with_one_commit(tmp_path)
         self.tree = tmp_path
 
-    def run_a_job(self, setup, options):
-        """Run a CI job of PR 7 in the tree, `setup` writing its suites; what it raised, or None."""
-        write_bench_toml(self.tree, precondition=options.get("precondition", "true"))
+    def run_a_job(self, setup, precondition, skip_build, post):
+        """Run a CI job of PR 7 in the tree; what it raised, or None.
+
+        Args:
+            setup (Callable): Writes the tree's suites.
+            precondition (str): The `bench.toml` precondition hook.
+            skip_build (bool): Whether the job skips the build.
+            post (Callable | None): The job's post of its verdict; None posts nothing.
+        """
+        write_bench_toml(self.tree, precondition=precondition)
         setup(self.tree)
-        job = a_job(self.tree, skip_build=options.get("skip_build", False), kind="run", pr=7)
-        post = None if options.get("post") is False else (lambda failure, run_dir: None)
+        job = a_job(self.tree, skip_build=skip_build, kind="run", pr=7)
         try:
             job.run(write_lg_env(self.tree), [], holding=already_held, post=post)
         except Exception as raised:
@@ -507,18 +527,18 @@ class TestWhatARealRunWrote:
         return None
 
     @pytest.mark.parametrize(
-        ("setup", "options", "expected", "sections", "result", "raises"),
+        ("setup", "precondition", "skip_build", "post", "expected", "sections", "result", "raises"),
         REAL_RUNS.values(),
         ids=REAL_RUNS,
     )
     def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(
-        self, setup, options, expected, sections, result, raises
+        self, setup, precondition, skip_build, post, expected, sections, result, raises
     ):
         """Each way a run can end reads back as the run model.
 
         Stage states, result, sha, pr, sections and the real report.jsonl outcomes and failures.
         """
-        raised = self.run_a_job(setup, options)
+        raised = self.run_a_job(setup, precondition, skip_build, post)
 
         (run,) = Records(self.tree / "records").runs()
         started = (run.kind, run.ref, run.pr)

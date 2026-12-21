@@ -4,9 +4,10 @@ The systemctl calls are recorded by the root conftest's `systemctl` mock.
 """
 
 import subprocess
+from pathlib import Path
 
 import pytest
-from helpers import run_unit_settings, settings_file, start_argv, stop_argv
+from helpers import holding, run_unit_settings, settings_file, start_argv, stop_argv
 from status_helpers import STAMP, mark
 
 from wisebench.lab import bench_state
@@ -159,28 +160,28 @@ class TestTheRunUnit:
 
     @pytest.fixture(autouse=True)
     def _setup(self):
-        """No settings file, though the root conftest writes one."""
+        """The settings file the root conftest writes, which each row replaces or removes."""
         self.file = settings_file()
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.unlink(missing_ok=True)
 
     @pytest.mark.parametrize(
-        ("settings", "unit"),
+        ("arrange", "unit"),
         [
-            (None, None),
-            ("[run\nunit = ", None),
-            ('[github]\nrepo = "a/b"\n', None),
-            (run_unit_settings(), "bench-run"),
+            pytest.param(Path.unlink, None, id="no file"),
+            pytest.param(holding("[run\nunit = "), None, id="invalid toml"),
+            pytest.param(holding('[github]\nrepo = "a/b"\n'), None, id="no [run] table"),
+            pytest.param(holding(run_unit_settings()), "bench-run", id="a [run] unit"),
         ],
-        ids=["no file", "invalid toml", "no [run] table", "a [run] unit"],
     )
-    def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(self, settings, unit):
-        if settings is not None:
-            self.file.write_text(settings)
+    def test_read_run_unit_is_the_settings_run_unit_and_none_without_one(self, arrange, unit):
+        arrange(self.file)
 
         read = bench_state.read_run_unit()
 
         assert read == unit, f"the run unit is {unit!r}, not {read!r}"
+
+
+ENV_YAML = "targets: {}\n"
+STALE_DISABLED = "2026-11-13T00:00:00+00:00\nboom\n"
 
 
 class TestAClosedBoard:
@@ -192,19 +193,17 @@ class TestAClosedBoard:
         (self.board / "records").mkdir(parents=True)
 
     @pytest.mark.parametrize(
-        ("env_yaml", "stale", "reason"),
+        ("files", "reason"),
         [
-            (True, False, None),
-            (True, True, None),
-            (False, False, "prod has no env.yaml"),
+            ({"env.yaml": ENV_YAML}, None),
+            ({"env.yaml": ENV_YAML, "records/DISABLED": STALE_DISABLED}, None),
+            ({}, "prod has no env.yaml"),
         ],
         ids=["env.yaml present", "env.yaml present beside a stale DISABLED", "env.yaml absent"],
     )
-    def test_a_board_is_closed_only_by_a_missing_env_yaml(self, env_yaml, stale, reason):
-        if env_yaml:
-            (self.board / "env.yaml").write_text("targets: {}\n")
-        if stale:
-            (self.board / "records" / "DISABLED").write_text("2026-11-13T00:00:00+00:00\nboom\n")
+    def test_a_board_is_closed_only_by_a_missing_env_yaml(self, files, reason):
+        for name, text in files.items():
+            (self.board / name).write_text(text)
 
         closed = bench_state.closed(self.board)
 

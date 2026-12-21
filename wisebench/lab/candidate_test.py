@@ -188,7 +188,7 @@ class MockedRunCase:
     """
 
     @pytest.fixture(autouse=True)
-    def _stubbed(self, monkeypatch, tmp_path):
+    def _mocked(self, monkeypatch, tmp_path):
         monkeypatch.chdir(tmp_path)
         self.monkeypatch, self.tmp_path = monkeypatch, tmp_path
         self.record = Record(tmp_path / "records")
@@ -242,12 +242,12 @@ class TestAMockedRun(MockedRunCase):
     """README "The job": a run checks out each phase, then runs its hooks and its suite."""
 
     @pytest.fixture(autouse=True)
-    def _job(self, _stubbed):
+    def _job(self, _mocked):
         self.monkeypatch.delenv("PYTHONUNBUFFERED", raising=False)
 
     def run_with_arguments(self, **options):
         """Run a job with the pytest arguments `-k x`, its own environment method running."""
-        self.run(self.mocked_job(runs_environment_method=True, **options), args=["-k", "x"])
+        self.run(self.mocked_job(syncs=True, **options), args=["-k", "x"])
 
     def test_each_phase_checks_out_its_commit_then_runs_its_steps_in_order(self):
         self.run_with_arguments()
@@ -366,7 +366,7 @@ class TestTheEnvironmentSteps(MockedRunCase):
 
     def run_job(self):
         """Run a job whose own environment method runs."""
-        self.run(self.mocked_job(runs_environment_method=True))
+        self.run(self.mocked_job(syncs=True))
 
     def test_each_phase_syncs_then_probes_before_its_precondition(self):
         self.run_job()
@@ -424,7 +424,7 @@ class TestTheBuilderPhase(MockedRunCase):
     """
 
     @pytest.fixture(autouse=True)
-    def _builder(self, _stubbed):
+    def _builder(self, _mocked):
         hooks = {"precondition": "the precondition", "build": "the build", "bundle": "the bundle"}
         self.job = self.mocked_job(hooks, set_name="replay")
         self.recorder = PostRecorder(self.record)
@@ -987,7 +987,7 @@ class TestTheStartProbe(CheckoutCase):
         """Run a job whose environment holds a plugin, importable or not, posting its result."""
         self.monkeypatch.setattr(candidate.Candidate, "_sync", lambda *args, **kwargs: None)
         venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=importable)
-        self.run(a_job(self.tmp_path, runs_environment_method=True), post=self.recorder.post)
+        self.run(a_job(self.tmp_path, syncs=True), post=self.recorder.post)
 
     def test_a_plugin_that_will_not_import_fails_the_probe_and_is_posted(self):
         with pytest.raises(candidate.CandidateFailure) as failure:
@@ -1025,7 +1025,7 @@ class TestTheStartProbe(CheckoutCase):
         self.monkeypatch.setenv("PATH", str(only_git))
 
         with pytest.raises(OSError) as raised:
-            self.run(a_job(self.tmp_path, runs_environment_method=True), post=self.recorder.post)
+            self.run(a_job(self.tmp_path, syncs=True), post=self.recorder.post)
 
         outcomes = [each.outcome for each in self.recorder.posted]
         assert outcomes == [raised.value], f"the fault is posted as itself: {outcomes}"
@@ -1130,7 +1130,7 @@ class TestAnOverrunningStep:
         self.child = (
             f"trap 'echo term >> {self.events}; sleep 0.5; echo exit >> {self.events}; exit 0' "
             f"TERM; echo $$ > {self.ready}.new; mv {self.ready}.new {self.ready}; "
-            "while :; do sleep 0.1; done"
+            "for _ in $(seq 600); do sleep 0.1; done"
         )
         ready = self.ready
 
@@ -1179,8 +1179,9 @@ TIMES_OUT = object()
 class MockPopen:
     """A `subprocess.Popen` mock for `candidate._git`: scripted output, a pid no process has.
 
-    `communicate(timeout=...)` returns the scripted `(stdout, stderr)`, or, for `TIMES_OUT`, raises
-    `TimeoutExpired` once and then returns empty output, as a reaped child does.
+    `communicate(timeout=...)` returns the scripted `(stdout, stderr)`. For `TIMES_OUT` it raises
+    `TimeoutExpired` once when given a timeout, as the real one does, and then returns empty output,
+    as a reaped child does; without a timeout it fails the test, where the real one would block.
     """
 
     _pids = iter(range(4_300_000, 5_000_000))
@@ -1197,6 +1198,8 @@ class MockPopen:
         """The scripted output."""
         if self.outcome is TIMES_OUT:
             if not self.expired:
+                if timeout is None:
+                    pytest.fail(f"{self.command} hangs, and communicate() has no timeout")
                 self.expired = True
                 raise subprocess.TimeoutExpired(self.command, timeout)
             self.returncode = -9

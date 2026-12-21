@@ -30,9 +30,13 @@ class SuiteCase:
             self.pytester.makepyfile(**{name: source})
 
     def run(self, source, *args):
-        """Write a suite of `source` and run pytest on it with `args`; pytest's `RunResult`."""
+        """Write a suite of `source` and run pytest on it with `args`; pytest's `RunResult`.
+
+        The suite's tests run in the order written: pytester clears `PYTEST_ADDOPTS`, so
+        pytest-randomly is switched off here.
+        """
         self.write(source)
-        return self.pytester.runpytest(*args)
+        return self.pytester.runpytest("-p", "no:randomly", *args)
 
     def written(self, *patterns):
         """Every file matching `patterns` under the clone's parent folder and pytester's."""

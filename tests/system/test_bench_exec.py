@@ -20,11 +20,11 @@ from helpers import (
     MACHINE,
     add_settings,
     commit_work,
-    eventually,
     git,
     run_unit_settings,
     serve_as_github,
     touching,
+    until,
 )
 
 BOARD = "zero"
@@ -175,10 +175,8 @@ class TestBenchExec(HostCase):
         inside_a_ci_job = {**os.environ, "BENCH_PRIORITY": "-2"}
         waiting = self.start("exec", BOARD, "--", *touching(self.ran), env=inside_a_ci_job)
         reservation = self.reservation_for(BOARD)
-        for attempt in eventually():
-            with attempt:
-                assert waiting.stderr(), f"exec says it is waiting: {waiting.stderr()!r}"
-        notice = waiting.stderr()
+        notice = until(waiting.stderr, bool, 30)
+        assert notice, f"exec says it is waiting: {notice!r}"
         ran_while_held = self.ran.exists()
 
         self.coordinator.release(BOARD)
@@ -240,22 +238,22 @@ class TestBenchExec(HostCase):
     def test_sigterm_while_the_command_runs_reaches_it_and_the_place_is_held_until_it_ends(self):
         """(ii) a signal to exec while its command runs."""
         got, go = self.tmp / "got-term", self.tmp / "go"
-        trap = f"touch {got}; while [ ! -e {go} ]; do sleep 0.1; done; exit 9"
+        trap = (
+            f"touch {got}; for _ in $(seq 300); do [ -e {go} ] && exit 9; sleep 0.1; done; exit 7"
+        )
         command = [
             "sh",
             "-c",
-            f"trap '{trap}' TERM; touch {go}.started; while :; do sleep 0.1; done",
+            f"trap '{trap}' TERM; touch {go}.started; for _ in $(seq 600); do sleep 0.1; done",
         ]
         running = self.start("exec", "build", "--", *command)
-        for attempt in eventually():
-            with attempt:
-                started = go.with_name("go.started")
-                assert started.exists(), f"the command runs: no {started}"
+        started = go.with_name("go.started")
+        running_now = until(started.exists, bool, 30)
+        assert running_now, f"the command runs: no {started}"
 
         os.kill(running.pid, signal.SIGTERM)
-        for attempt in eventually():
-            with attempt:
-                assert got.exists(), f"the command receives the SIGTERM sent to exec: no {got}"
+        received = until(got.exists, bool, 30)
+        assert received, f"the command receives the SIGTERM sent to exec: no {got}"
         held_while_it_ran = self.coordinator.holder("build")
         go.touch()
         returncode = running.returncode_within()
@@ -298,9 +296,8 @@ class TestBenchExec(HostCase):
         started = self.tmp / "started"
         command = ["sh", "-c", f"touch {started}; exec sleep 60"]
         running = self.start("exec", "build", "--", *command)
-        for attempt in eventually():
-            with attempt:
-                assert started.exists(), f"the command runs: no {started}"
+        running_now = until(started.exists, bool, 30)
+        assert running_now, f"the command runs: no {started}"
 
         os.killpg(running.pid, signal.SIGINT)
         returncode = running.returncode_within(30)

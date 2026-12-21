@@ -6,7 +6,7 @@
 from pathlib import Path
 
 import pytest
-from helpers import settings_file
+from helpers import holding, settings_file
 
 from wisebench.lab import config
 
@@ -54,6 +54,10 @@ class TestTheLayersConfig:
             config.Config.load(self.file)
 
 
+def leave_absent(file):
+    """An arrangement that leaves the settings file absent."""
+
+
 class TestHostSettings:
     """README "What a layer provides": the host's settings file holds `[github]`."""
 
@@ -87,10 +91,15 @@ class TestHostSettings:
             "github_check": "bench",
         }, f"the [github] table, and nothing of [run]: {read}"
 
-    @pytest.mark.parametrize("text", [None, "[other]\nkey = 1\n"], ids=["no file", "no tables"])
-    def test_host_settings_leaves_every_field_none_when_the_settings_file_has_none(self, text):
-        if text is not None:
-            self.file.write_text(text)
+    @pytest.mark.parametrize(
+        "arrange",
+        [
+            pytest.param(leave_absent, id="no file"),
+            pytest.param(holding("[other]\nkey = 1\n"), id="no tables"),
+        ],
+    )
+    def test_host_settings_leaves_every_field_none_when_the_settings_file_has_none(self, arrange):
+        arrange(self.file)
 
         read = config.host_settings(self.file)
 
@@ -98,11 +107,6 @@ class TestHostSettings:
             ["github_repo", "github_app_id", "github_private_key", "github_check"]
         )
         assert read == nones, f"every field is None: {read}"
-
-
-def holding(text):
-    """An arrangement that writes `text` as the settings file."""
-    return lambda file: file.write_text(text)
 
 
 class TestStateFolder:

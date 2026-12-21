@@ -10,7 +10,9 @@ README section or ADR it verifies.
 | view | `tests/view/` | the Textual app under `run_test`, labgrid answered by the mock | what the operator sees and what each key and command does | reach a real coordinator |
 | system | `tests/system/` | the installed `bench` command, detached jobs, a real coordinator, the layer mock (`bench_host.py`), a real terminal | (i) one end-to-end case per entry point; (ii) what only a real process boundary shows: signals, a detached process's stderr and exit, stdin and stdout, a child's environment, a terminal; (iii) two processes meeting on labgrid or a hold record | prove a fact a lower tier already fails for |
 
-Repository-wide gates sit at the top of `tests/`. A unit test is not part of its module's layer and
+Repository-wide gates sit at the top of `tests/`. A gate or a piece of test plumbing is shown to work
+once, by a seeded run recorded in the description of the pull request that changes it, never by a
+permanent test. A unit test is not part of its module's layer and
 may import any layer; the layering gate reads production modules only.
 
 A unit test file is named after its module, `<module>_test.py`, so the two sort side by side; a

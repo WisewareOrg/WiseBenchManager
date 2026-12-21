@@ -9,7 +9,7 @@ import time
 
 import pexpect
 import pytest
-from bench_host import until
+from helpers import until
 from status_helpers import (
     STAMP,
     job,

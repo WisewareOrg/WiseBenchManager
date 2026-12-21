@@ -6,7 +6,6 @@ from unittest import mock
 import pytest
 from textual import constants
 from textual.drivers.linux_driver import LinuxDriver
-from textual.drivers.web_driver import WebDriver
 
 from wisebench.tui import status
 
@@ -37,29 +36,29 @@ class TestStarting:
         self.monkeypatch.setattr(sys, "stdin", mock.Mock(isatty=lambda: stdin))
         self.monkeypatch.setattr(sys, "stdout", mock.Mock(isatty=lambda: stdout))
 
-    def app(self, driver=LinuxDriver):
-        """Replace `status.Watch` by an autospec whose app selects `driver`; the autospec."""
+    def app(self):
+        """Replace `status.Watch` by an autospec whose app selects the terminal driver."""
         app = mock.create_autospec(status.Watch)
         app.return_value.return_code = None
-        app.return_value.driver_class = driver
+        app.return_value.driver_class = LinuxDriver
         self.monkeypatch.setattr(status, "Watch", app)
         return app
 
     @pytest.mark.parametrize(
-        ("stdin", "stdout", "driver", "code", "said", "runs"),
+        ("stdin", "stdout", "code", "said", "runs"),
         [
-            (False, True, LinuxDriver, 2, NO_TERMINAL, 0),
-            (True, False, LinuxDriver, 2, NO_TERMINAL, 0),
-            (True, True, LinuxDriver, 0, "", 1),
-            (False, False, WebDriver, 0, "", 1),
+            (False, True, 2, NO_TERMINAL, 0),
+            (True, False, 2, NO_TERMINAL, 0),
+            (True, True, 0, "", 1),
         ],
-        ids=["no stdin terminal", "no stdout terminal", "on a terminal", "served"],
+        ids=["no stdin terminal", "no stdout terminal", "on a terminal"],
     )
-    def test_without_a_terminal_or_textuals_web_driver_it_says_so_returns_2_and_does_not_start(
-        self, stdin, stdout, driver, code, said, runs
+    def test_with_a_terminal_driver_the_watch_starts_only_on_a_terminal(
+        self, stdin, stdout, code, said, runs
     ):
+        """Served by Textual's web driver it starts without one: `test_where_textual_selects_…`."""
         self.open_board()
-        app = self.app(driver)
+        app = self.app()
         self.on_a_terminal(stdin, stdout)
 
         returned = status.watch(self.root)

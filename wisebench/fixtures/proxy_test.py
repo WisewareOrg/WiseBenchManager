@@ -1,7 +1,6 @@
-"""`proxy.Proxy.start` where mitmdump is missing or never listens, and the import boundary."""
+"""`proxy.Proxy.start` where mitmdump is missing or never listens."""
 
 import subprocess
-import sys
 import time
 
 import pytest
@@ -74,14 +73,3 @@ class TestStarting:
         expected = "mitmdump is not on PATH: declare mitmproxy in the project's mise.toml"
         said = str(raised.value)
         assert said == expected, f"the error reads {said!r}, not {expected!r}"
-
-
-class TestTheImportBoundary:
-    """ADR 0002, replay with mitmproxy: mitmproxy runs only as processes of its own environment."""
-
-    def test_the_runner_and_its_plugin_import_without_mitmproxy(self):
-        blocked = "import sys; sys.modules['mitmproxy'] = None; import wisebench.fixtures.plugin"
-
-        result = subprocess.run([sys.executable, "-c", blocked], capture_output=True, text=True)
-
-        assert result.returncode == 0, f"the plugin imports without mitmproxy: {result.stderr}"
