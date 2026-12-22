@@ -6,4 +6,4 @@ lockfile_version = 5
 version = "12.3.2"
 backend = "pypi:mitmproxy"
 specifiers = ["12.3.2"]
-uv = { path = ".mise/locks/mitmproxy/12.3.2", digest = "sha256:48edded6e26a222694ff12b9d3ce0851f5646f599fffdde3424a55ec1dadf461" }
+uv = { path = ".mise/locks/mitmproxy/12.3.2", digest = "sha256:f94744c7f3b90738a8105f3eafe4bf18e7dfa9800aac2bd1697a9b321a61c1eb" }
