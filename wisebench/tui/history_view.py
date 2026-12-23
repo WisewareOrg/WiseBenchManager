@@ -37,6 +37,6 @@ class HistoryView(Vertical):
         rows = self.query_one(Rows)
         if self.tab == self.id or len(self.seen.runs) != len(rows.rows_shown):
             rows.rows_shown = view.history_rows(self.seen)
-            self.query_one("#count").update(view.count(self.seen))
+            self.query_one("#count", Static).update(view.count(self.seen))
 
     watch_tab = watch_seen

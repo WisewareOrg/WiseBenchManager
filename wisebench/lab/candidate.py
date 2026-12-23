@@ -7,7 +7,7 @@ import shutil
 import signal
 import subprocess
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -466,7 +466,7 @@ class Candidate:
                 after it is posted; a fault post that raises is logged and does not replace it.
         """
         run_dir, log = self._open_log(self.result_dir)
-        outcome = "error"
+        outcome: str | None = "error"
         try:
             pr = f" pr={self.pr}" if self.pr is not None else ""
             name = f" name={self.name}"
@@ -500,7 +500,7 @@ class Candidate:
                 self._post(log, post, fault, run_dir)
             raise
         finally:
-            if outcome:
+            if outcome is not None:
                 self._mark(log, f"run {outcome}")
             log.close()
 
@@ -731,7 +731,7 @@ class Candidate:
         write_mark(log.fileno(), text)
 
     @contextmanager
-    def _stage(self, log: BinaryIO, name: str) -> Iterator[dict[str, str]]:
+    def _stage(self, log: BinaryIO, name: str) -> Generator[dict[str, str]]:
         """Bracket one stage with `started`/`passed`/`failed`/`error` lines.
 
         Args:

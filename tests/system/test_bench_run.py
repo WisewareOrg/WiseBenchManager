@@ -6,8 +6,9 @@ its board's line, where labgrid lists it.
 """
 
 import pytest
-from bench_host import HostCase
-from helpers import (
+
+from tests.bench_host import HostCase
+from tests.helpers import (
     MACHINE,
     OTHER_MACHINE,
     GitHub,
@@ -17,7 +18,6 @@ from helpers import (
     run_unit_settings,
     until,
 )
-
 from wisebench import cli
 
 
@@ -51,7 +51,7 @@ class TestTheCiTick(HostCase):
             {"pr": 3, "title": "not built yet", "sha": None},
         ]
 
-    def waiting(self, count: int) -> set[tuple[str | None, str, int]]:
+    def waiting(self, count: int) -> set[tuple[str | None, str, float]]:
         """Wait for `count` reservations; `(place, user, prio)` of each there then.
 
         Args:

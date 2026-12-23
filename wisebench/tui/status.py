@@ -36,6 +36,7 @@ from wisebench.tui.bench_io import BenchIO
 from wisebench.tui.command_line import CommandLine
 from wisebench.tui.history_view import HistoryView
 from wisebench.tui.queue_view import QueueView
+from wisebench.tui.rows import Rows
 from wisebench.tui.run_view import RunView, StagePane
 
 VIM = {
@@ -115,7 +116,7 @@ class Watch(App):
         Binding("ctrl+c", "quit", "quit", priority=True, show=False),
     ]
     tab = var("run", init=False)
-    record = var(None, init=False)
+    record = var[str | None](None, init=False)
     seen = var(rules.NOTHING, init=False)
     entries = var(list, init=False)
     typed = var(None, init=False)
@@ -188,13 +189,13 @@ class Watch(App):
     def on_mount(self):
         """Start the clock and the reads."""
         self.query_one("#stages").focus()
-        self.query_one("#clock").set_interval(1, self.tick)
+        self.query_one("#clock", Static).set_interval(1, self.tick)
         self.tick()
         self.read_disk()
 
     def tick(self):
         """Show the time."""
-        self.query_one("#clock").update(view.clock(datetime.now(UTC)))
+        self.query_one("#clock", Static).update(view.clock(datetime.now(UTC)))
 
     async def read_now(self):
         """Read the shown board's records and state off the screen's thread, and show them.
@@ -247,7 +248,7 @@ class Watch(App):
             return
         board = boards[(boards.index(self.io.board) + by) % len(boards)] if self.io.board in boards else boards[0]
         self.io = BenchIO(self.root, board)
-        self.query_one("#board").update(f" {self.io.board} ")
+        self.query_one("#board", Static).update(f" {self.io.board} ")
         self.record, self.entries, self.seen = None, [], rules.NOTHING
         self.query_one(RunView).picked = None
         self.read_queue()
@@ -294,7 +295,7 @@ class Watch(App):
         """Show the state; leave a run that is gone."""
         if self.record and all(run.record != self.record for run in self.seen.runs):
             self.record = None
-        self.query_one("#state").update(view.state_line(self.seen))
+        self.query_one("#state", Static).update(view.state_line(self.seen))
 
     def watch_typed(self):
         """Preview the run typed."""
@@ -312,7 +313,7 @@ class Watch(App):
         Args:
             text: The message; blank clears it.
         """
-        message = self.query_one("#message")
+        message = self.query_one("#message", Static)
         message.update(palette.styled(str(text)))
         message.display = bool(text)
 
@@ -373,7 +374,8 @@ class Watch(App):
         Args:
             event: The row.
         """
-        self.open_run(event.row_key.value)
+        if event.row_key.value is not None:
+            self.open_run(event.row_key.value)
 
     def action_keys(self):
         """Show or hide Textual's keys panel."""
@@ -390,7 +392,7 @@ class Watch(App):
             question: What it asks, when it takes an answer, not a command.
         """
         self.say("")
-        target = self.query_one("#queue-rows").key if self.tab == "queue" else None
+        target = self.query_one("#queue-rows", Rows).key if self.tab == "queue" else None
         job = next((each for each in self.entries if each["token"] == target), None)
         self.query_one(CommandLine).open(text, job, question)
 

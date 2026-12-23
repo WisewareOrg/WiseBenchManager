@@ -3,9 +3,9 @@
 from types import SimpleNamespace
 
 import pytest
-from labgrid_mock import install
-from status_helpers import OLDER, STAMP, run_log
 
+from tests.labgrid_mock import install
+from tests.status_helpers import OLDER, STAMP, run_log
 from wisebench.tui import bench_io
 
 

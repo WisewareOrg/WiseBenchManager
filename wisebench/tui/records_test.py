@@ -9,8 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from status_helpers import STAMP, TEST_STARTED, mark, queued, rep, stage_of
 
+from tests.status_helpers import STAMP, TEST_STARTED, mark, queued, rep, stage_of
 from wisebench.tui.records import Records
 from wisebench.tui.runlog import Stage
 

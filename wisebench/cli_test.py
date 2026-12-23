@@ -8,8 +8,8 @@ from typing import Any
 from unittest import mock
 
 import pytest
-from helpers import A_SHA, settings_file
 
+from tests.helpers import A_SHA, settings_file
 from wisebench import cli
 from wisebench.lab import bench_run, candidate, config
 from wisebench.tui import status

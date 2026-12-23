@@ -14,8 +14,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from bench_host import HostCase, Reservation
-from helpers import (
+
+from tests.bench_host import HostCase, Reservation
+from tests.helpers import (
     MACHINE,
     GitHub,
     add_settings,
@@ -26,7 +27,6 @@ from helpers import (
     serve_as_github,
     until,
 )
-
 from wisebench.lab import bench_run
 
 BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
@@ -291,7 +291,7 @@ class TestAJob(HostCase):
     def test_a_job_waiting_behind_a_faulting_job_runs_normally(self) -> None:
         """(iii) two jobs meet on the board's line and its hold record."""
         second = self.layer.commit("second")
-        for tree in (self.builder, self.checkout):
+        for tree in (Path(self.builder), Path(self.checkout)):
             git(tree, "fetch", "-q", "origin")
         for sha in (self.sha, second):
             self.keep_image(sha)

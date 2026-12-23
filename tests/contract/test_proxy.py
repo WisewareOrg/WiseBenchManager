@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from contract.pytester_suite import SuiteCase
 
+from tests.contract.pytester_suite import SuiteCase
 from wisebench.fixtures import proxy
 
 HIT_URL = "http://example.invalid/hello"
@@ -66,6 +66,19 @@ GET_AND_POST = [
     har_entry(BOTH_METHODS_URL, GET_RESPONSE),
     har_entry(BOTH_METHODS_URL, POST_RESPONSE, method="POST", request_body="field=value"),
 ]
+
+
+def port_of(server: proxy.Proxy) -> int:
+    """The port a started `server` listens on.
+
+    Args:
+        server: A proxy `start` has run on.
+
+    Returns:
+        Its port.
+    """
+    assert server.port is not None, "start has run, so the port is set"
+    return server.port
 
 
 def fetch(port: int, url: str | urllib.request.Request) -> str:
@@ -180,7 +193,7 @@ class TestTheReplay(ProxyCase):
         """Start serves the recorded response."""
         server = self.started()
 
-        body = fetch(server.port, HIT_URL)
+        body = fetch(port_of(server), HIT_URL)
 
         served, killed = server.served(), server.killed()
         assert body == HIT_BODY, f"the recorded body is served: {body!r}"
@@ -191,7 +204,7 @@ class TestTheReplay(ProxyCase):
         """A recorded request replays every time it is repeated."""
         server = self.started()
 
-        bodies = [fetch(server.port, HIT_URL) for _ in range(2)]
+        bodies = [fetch(port_of(server), HIT_URL) for _ in range(2)]
 
         served = server.served()
         assert bodies == [HIT_BODY, HIT_BODY], f"each repeat is served: {bodies}"
@@ -203,7 +216,7 @@ class TestTheReplay(ProxyCase):
 
         for _ in range(2):
             with pytest.raises(REFUSED):
-                fetch(server.port, MISS_URL)
+                fetch(port_of(server), MISS_URL)
 
         killed, served = server.killed(), server.served()
         assert killed == [MISS_URL, MISS_URL], f"each miss is named by its URL: {killed}"
@@ -228,7 +241,7 @@ class TestTheReplay(ProxyCase):
         """Killed names a tcp flow the proxy could not classify as http."""
         server = self.started()
 
-        destination = non_http_flow(server.port)
+        destination = non_http_flow(port_of(server))
         server.stop()
 
         killed, served = server.killed(), server.served()
@@ -249,7 +262,7 @@ class TestTheReplay(ProxyCase):
         """Served matches on method and url together not on the url alone."""
         server = self.started(GET_AND_POST)
 
-        body = fetch(server.port, BOTH_METHODS_URL)
+        body = fetch(port_of(server), BOTH_METHODS_URL)
         server.stop()
 
         served = server.served()
@@ -264,9 +277,9 @@ class TestTheReplay(ProxyCase):
         recorded = urllib.request.Request(BOTH_METHODS_URL, data=b"field=value")
         other = urllib.request.Request(BOTH_METHODS_URL, data=b"field=other")
 
-        body = fetch(server.port, recorded)
+        body = fetch(port_of(server), recorded)
         with pytest.raises(REFUSED):
-            fetch(server.port, other)
+            fetch(port_of(server), other)
         server.stop()
 
         served, killed = server.served(), server.killed()
@@ -314,9 +327,9 @@ class TestTheFlowFile(ProxyCase):
         """
         self.capfd = capfd
         server = self.started()
-        fetch(server.port, HIT_URL)
+        fetch(port_of(server), HIT_URL)
         with pytest.raises(REFUSED):
-            fetch(server.port, MISS_URL)
+            fetch(port_of(server), MISS_URL)
         server.stop()
         self.recorded = self.flows.read_bytes()
 

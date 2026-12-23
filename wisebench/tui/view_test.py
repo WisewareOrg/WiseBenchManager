@@ -6,7 +6,8 @@ from datetime import datetime
 import pytest
 from rich.console import Console
 from rich.text import Text
-from status_helpers import (
+
+from tests.status_helpers import (
     BUILDING,
     IDLE,
     LIVE,
@@ -21,7 +22,6 @@ from status_helpers import (
     run_log,
     stage_of,
 )
-
 from wisebench.lab import bench_state
 from wisebench.lab.bench_state import Bench
 from wisebench.tui import palette, rules, view

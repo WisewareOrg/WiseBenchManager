@@ -1,8 +1,8 @@
 """`rules`: the stage the bench's state calls for, and what `:run` is typed with."""
 
 import pytest
-from status_helpers import BUILDING, IDLE, LIVE, PASSED, parsed, run_log
 
+from tests.status_helpers import BUILDING, IDLE, LIVE, PASSED, parsed, run_log
 from wisebench.lab.bench_state import Bench
 from wisebench.tui import rules
 from wisebench.tui.runlog import Run

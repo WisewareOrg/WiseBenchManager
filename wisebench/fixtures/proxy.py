@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 from tenacity import Retrying, stop_after_delay, wait_fixed
 
+from wisebench.fixtures.stash import PROXY_COUNT, RUN_DIR
+
 _LISTEN_TIMEOUT = 60
 _LISTEN_INTERVAL = 0.1
 
@@ -39,8 +41,8 @@ class Proxy:
         self.har = har
         self.log_path = log_path
         self.flows_path = flows_path
-        self._process = None
-        self._port = None
+        self._process: subprocess.Popen[bytes] | None = None
+        self._port: int | None = None
 
     @property
     def port(self) -> int | None:
@@ -64,7 +66,7 @@ class Proxy:
             self._port = sock.getsockname()[1]
 
         with open(self.log_path, "w") as log:
-            self._process = subprocess.Popen(
+            process = self._process = subprocess.Popen(
                 [
                     mitmdump,
                     "--server-replay",
@@ -90,18 +92,20 @@ class Proxy:
         try:
             self._wait_until_listening()
         except Exception:
-            self._process.kill()
-            self._process.wait()
+            process.kill()
+            process.wait()
             raise
 
     def stop(self) -> None:
         """Terminate mitmdump."""
-        self._process.terminate()
+        process = self._process
+        assert process is not None, "stop called before start"
+        process.terminate()
         try:
-            self._process.wait(timeout=5)
+            process.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            self._process.kill()
-            self._process.wait()
+            process.kill()
+            process.wait()
 
     def served(self) -> dict[tuple[str, str], int]:
         """Map every request the recording holds to how many times it was replayed.
@@ -155,13 +159,15 @@ class Proxy:
         Raises:
             OSError: mitmdump exited, or no connection succeeded within the wait bound.
         """
+        process = self._process
+        assert process is not None, "waiting before mitmdump was started"
         for attempt in Retrying(
             stop=stop_after_delay(_LISTEN_TIMEOUT),
             wait=wait_fixed(_LISTEN_INTERVAL),
             reraise=True,
         ):
-            if self._process.poll() is not None:
-                raise OSError(f"mitmdump exited {self._process.returncode}")
+            if process.poll() is not None:
+                raise OSError(f"mitmdump exited {process.returncode}")
             with attempt:
                 address = ("127.0.0.1", self._port)
                 with socket.create_connection(address, timeout=_LISTEN_INTERVAL):
@@ -240,9 +246,9 @@ def proxy(
         Proxy: The running proxy, whose `port`, `served()` and `killed()` a test reads.
     """
     har = request.param
-    run_dir = request.config._wisebench_run_dir or tmp_path_factory.mktemp("proxy")
-    count = getattr(request.session, "_wisebench_proxy_count", 0)
-    request.session._wisebench_proxy_count = count + 1
+    run_dir = request.config.stash[RUN_DIR] or tmp_path_factory.mktemp("proxy")
+    count = request.session.stash.get(PROXY_COUNT, 0)
+    request.session.stash[PROXY_COUNT] = count + 1
     log_path = run_dir / f"proxy-{request.node.originalname}-{count}.log"
     flows_path = run_dir / f"proxy-{request.node.originalname}-{count}.flows"
 

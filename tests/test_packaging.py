@@ -6,7 +6,8 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from bench_host import LayerProject
+
+from tests.bench_host import LayerProject
 
 ROOT = Path(__file__).resolve().parents[1]
 

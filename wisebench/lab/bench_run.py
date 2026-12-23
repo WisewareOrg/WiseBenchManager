@@ -16,7 +16,7 @@ import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
@@ -110,6 +110,7 @@ def launch(
         "check_id": check_id,
         "pytest_args": list(pytest_args),
     }
+    assert __spec__ is not None, "the module was not imported through the import system"
     subprocess.Popen(
         [sys.executable, "-m", __spec__.name, json.dumps(job)],
         start_new_session=True,
@@ -280,7 +281,7 @@ def _raising(exception: BaseException) -> Callable[[int, FrameType | None], NoRe
 
 
 @contextmanager
-def hold(root: Path, place: str, prio: float, on_wait: Callable[[], None] | None = None) -> Iterator[None]:
+def hold(root: Path, place: str, prio: float, on_wait: Callable[[], None] | None = None) -> Generator[None]:
     """Wait in `place`'s line at `prio` and hold it, with the holder's record written.
 
     Whoever takes a place through the bench writes its process id to `<root>/holds/<place>` before
@@ -624,7 +625,7 @@ class Job:
         _load_bench_env()
 
     @contextmanager
-    def _holding(self, phase: str) -> Iterator[None]:
+    def _holding(self, phase: str) -> Generator[None]:
         """Wait in the line of the builder or the board, and hold it; at most `HOLD_LIMIT` seconds.
 
         While the place is held, `SIGTERM` is a bench fault; while the job waits, it is a cancel.
@@ -670,6 +671,7 @@ class Job:
             self.machine,
         )
         summary = f"boards/{self.board}/records/{run_dir.name}"
+        assert self.check_id is not None, "a run job is launched with the check run it completes"
         if failure is None:
             check.complete(self.check_id, "success", "PASS", summary)
         elif isinstance(failure, CandidateFailure):

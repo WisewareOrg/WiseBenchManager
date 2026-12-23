@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from contract.pytester_suite import SuiteCase
 
+from tests.contract.pytester_suite import SuiteCase
 from wisebench.fixtures.plugin import SETUP_ERROR_EXIT_STATUS
 
 PASSING = "def test_pass():\n    assert True\n"

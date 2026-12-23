@@ -13,9 +13,10 @@ from typing import Any
 
 import pexpect
 import pytest
-from bench_host import Coordinator
-from helpers import until
-from status_helpers import (
+
+from tests.bench_host import Coordinator
+from tests.helpers import until
+from tests.status_helpers import (
     STAMP,
     job,
     output,

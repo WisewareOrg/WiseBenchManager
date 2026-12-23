@@ -10,10 +10,10 @@ from typing import Any
 from unittest import mock
 
 import pytest
-from bench_host import Coordinator, LayerProject
-from helpers import clone_root, isolate_home
 
 import wisebench
+from tests.bench_host import Coordinator, LayerProject
+from tests.helpers import clone_root, isolate_home
 
 
 @pytest.fixture(autouse=True)

@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from wisebench.fixtures.proxy import proxy as proxy
+from wisebench.fixtures.stash import RUN_DIR, RUN_START
 
 _STDOUT_FD = 1
 
@@ -123,10 +124,11 @@ def pytest_configure(config: pytest.Config) -> None:
     Args:
         config: The session's pytest configuration.
     """
-    config._wisebench_start = datetime.now(UTC)
-    config._wisebench_run_dir = _run_dir()
-    if config._wisebench_run_dir is not None:
-        config.option.report_log = str(config._wisebench_run_dir / "report.jsonl")
+    config.stash[RUN_START] = datetime.now(UTC)
+    run_dir = _run_dir()
+    config.stash[RUN_DIR] = run_dir
+    if run_dir is not None:
+        config.option.report_log = str(run_dir / "report.jsonl")
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int | pytest.ExitCode) -> None:
@@ -140,14 +142,14 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int | pytest.ExitC
     terminalreporter = config.pluginmanager.get_plugin("terminalreporter")
     if terminalreporter is not None and terminalreporter.stats.get("error"):
         session.exitstatus = SETUP_ERROR_EXIT_STATUS
-    run_dir = config._wisebench_run_dir
+    run_dir = config.stash[RUN_DIR]
     if run_dir is None:
         return
     run_dir.mkdir(parents=True, exist_ok=True)
     data = {
         "version": version("wisebench"),
         "command_line": shlex.join(config.invocation_params.args),
-        "start": config._wisebench_start.isoformat(),
+        "start": config.stash[RUN_START].isoformat(),
         "end": datetime.now(UTC).isoformat(),
         "exit_status": int(session.exitstatus),
     }
@@ -164,7 +166,7 @@ def pytest_collection_finish(session: pytest.Session) -> None:
     Args:
         session: The session whose collection finished.
     """
-    if session.config._wisebench_run_dir is not None:
+    if session.config.stash[RUN_DIR] is not None:
         for item in session.items:
             write_mark(_STDOUT_FD, f"test queued {item.nodeid}")
 
@@ -180,7 +182,7 @@ def pytest_fixture_setup(fixturedef: pytest.FixtureDef, request: pytest.FixtureR
     Returns:
         The wrapped fixture setup's result, passed through.
     """
-    if request.config._wisebench_run_dir is not None and "bench_candidate" in fixturedef.argnames:
+    if request.config.stash[RUN_DIR] is not None and "bench_candidate" in fixturedef.argnames:
         write_mark(_STDOUT_FD, f"setup {fixturedef.argname} started")
     return (yield)
 
@@ -195,6 +197,6 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None, Any, Any]:
     Returns:
         The wrapped test call's result, passed through.
     """
-    if item.config._wisebench_run_dir is not None:
+    if item.config.stash[RUN_DIR] is not None:
         write_mark(_STDOUT_FD, f"test started {item.nodeid}")
     return (yield)

@@ -382,16 +382,16 @@ def parse_run(record: str, text: str, reports: dict[str, list[dict]]):
             at = datetime.fromisoformat(marker["ts"]) if marker else None
         except ValueError:
             at = None
-        event = marker["event"] if at else ""
+        event = marker["event"] if marker and at else ""
         if found := _RUN_STARTED.match(event):
             kind, ref, started, name = found["kind"], found["ref"], at, found["name"]
             pr = int(found["pr"]) if found["pr"] else None
         elif found := _RUN_RESULT.match(event):
             result, ended = found["result"], at
-        elif (found := _STAGE_STARTED.match(event)) and found["name"] in (*STAGES, POSTED):
+        elif at and (found := _STAGE_STARTED.match(event)) and found["name"] in (*STAGES, POSTED):
             current = builder(found["name"])
             current.start(at)
-        elif (found := _STAGE_RESULT.match(event)) and found["name"] in (*STAGES, POSTED):
+        elif at and (found := _STAGE_RESULT.match(event)) and found["name"] in (*STAGES, POSTED):
             stage = builder(found["name"])
             stage.finish(found["result"], at, found["sha"])
             current = None if current is stage else current
@@ -399,7 +399,7 @@ def parse_run(record: str, text: str, reports: dict[str, list[dict]]):
             current.queue(found["name"])
         elif current and (found := _SETUP_STARTED.match(event)):
             current.open_row("setup", found["name"], at)
-        elif current and (found := _TEST_STARTED.match(event)):
+        elif current and at and (found := _TEST_STARTED.match(event)):
             current.start_test(found["name"], at)
         elif current:
             current.add_line(line)

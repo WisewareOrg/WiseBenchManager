@@ -17,7 +17,7 @@ import contextlib
 import getpass
 import os
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from unittest import mock
 
 import pytest
@@ -168,7 +168,7 @@ class Labgrid:
         return any(each.token == token for *_, each in self.lines)
 
     @contextlib.contextmanager
-    def line(self, place: str, prio: int, on_wait: Callable[[], object] | None = None) -> Iterator[None]:
+    def line(self, place: str, prio: int, on_wait: Callable[[], object] | None = None) -> Generator[None]:
         """Wait in `place`'s line until it is free, hold it, and release it on the way out.
 
         The holder is this process's labgrid user, `LG_USERNAME`. `on_wait` is called once, outside

@@ -9,8 +9,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from helpers import settings_file, writes
 
+from tests.helpers import settings_file, writes
 from wisebench.lab import config
 
 LAYER = """

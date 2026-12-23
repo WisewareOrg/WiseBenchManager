@@ -17,13 +17,15 @@ import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from helpers import (
+
+import wisebench
+from tests.helpers import (
     MACHINE,
     git,
     head_sha,
@@ -31,8 +33,6 @@ from helpers import (
     until,
     worktrees,
 )
-
-import wisebench
 from wisebench.lab import bench_run, labgrid_adapter
 
 BIN = Path(sys.executable).parent
@@ -69,17 +69,18 @@ class Coordinator:
 
     GRACE = 5
 
-    def __init__(self, address: str | None) -> None:
-        """Remember where the coordinator listens.
+    def __init__(self, process: "subprocess.Popen[bytes]") -> None:
+        """Hold the coordinator's process; its address is read once it prints it.
 
         Args:
-            address: `host:port` it listens on.
+            process: The running `labgrid-coordinator`.
         """
-        self.address = address
+        self.process = process
+        self.address = ""
 
     @classmethod
     @contextlib.contextmanager
-    def started(cls, directory: Path) -> Iterator["Coordinator"]:
+    def started(cls, directory: Path) -> Generator["Coordinator"]:
         """Start a coordinator in `directory` on a port it binds itself; stop it on exit.
 
         It is ready once it prints the address it listens on.
@@ -99,8 +100,7 @@ class Coordinator:
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
-            running = cls(None)
-            running.process = process
+            running = cls(process)
             try:
                 listening = until(
                     lambda: re.search(r"^listening on (\S+)$", log_path.read_text(), re.M),
@@ -207,7 +207,9 @@ class Coordinator:
         Returns:
             The reservations.
         """
-        found, fields, section = [], None, None
+        found: list[dict] = []
+        fields: dict = {}
+        section = None
         for line in self.client("reservations").splitlines():
             if line.startswith("Reservation '"):
                 token = line.removeprefix("Reservation '").removesuffix("':")
@@ -368,7 +370,7 @@ class LayerProject:
         self.cache = root / "uv-cache"
         template = root / "template"
         template.mkdir()
-        checkout = Path(wisebench.__spec__.origin).parent.parent
+        checkout = Path(wisebench.__file__).parent.parent
         self.pyproject = _LAYER_MOCK_PYPROJECT.format(checkout=checkout)
         (template / "pyproject.toml").write_text(self.pyproject)
         env = {**os.environ, "UV_CACHE_DIR": str(self.cache)}
@@ -563,7 +565,7 @@ class BenchHost:
         self.root = root
         name, value = "WISEBENCH_TEST_JOB", uuid.uuid4().hex
         self.marker = f"{name}={value}"
-        package = Path(wisebench.__spec__.origin).parent
+        package = Path(wisebench.__file__).parent
         copy = scratch / "job-package"
         shutil.copytree(
             package,
@@ -661,7 +663,7 @@ class BenchHost:
             capture_output=True,
         )
 
-    def worktrees(self) -> list[Path]:
+    def worktrees(self) -> set[Path]:
         """The paths of every tree the clone has, itself included, as `git worktree list` says.
 
         Returns:

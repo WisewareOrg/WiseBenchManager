@@ -21,6 +21,7 @@ def _order(name: str) -> tuple[str, int]:
         The stamp and the numeric suffix.
     """
     match = _NAME_RE.match(name)
+    assert match is not None, "the pattern matches every name: the stamp group takes any text"
     return match["stamp"], int(match["suffix"] or 1)
 
 

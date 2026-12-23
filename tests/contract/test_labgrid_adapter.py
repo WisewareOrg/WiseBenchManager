@@ -7,9 +7,9 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
-from bench_host import Coordinator
-from helpers import MACHINE, until
 
+from tests.bench_host import Coordinator
+from tests.helpers import MACHINE, until
 from wisebench.lab import labgrid_adapter
 
 PLACE = "build"

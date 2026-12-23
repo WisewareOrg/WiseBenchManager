@@ -16,13 +16,16 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
+from enum import Enum, auto
 from pathlib import Path
-from typing import Any, BinaryIO, NamedTuple
+from types import FunctionType
+from typing import Any, BinaryIO, Literal, NamedTuple
 
 import pytest
-from helpers import (
+
+from tests.helpers import (
     MACHINE,
     a_job,
     already_held,
@@ -39,7 +42,6 @@ from helpers import (
     write_lg_env,
     write_suite,
 )
-
 from wisebench.lab import candidate
 from wisebench.lab.labgrid_adapter import Cancelled
 
@@ -207,7 +209,7 @@ class PostRecorder:
                 raise
 
     @contextlib.contextmanager
-    def holding(self, phase: str) -> Iterator[None]:
+    def holding(self, phase: str) -> Generator[None]:
         """Hold nothing; note the hold, and the release when the phase's body ends.
 
         Args:
@@ -225,7 +227,7 @@ class PostRecorder:
 
 
 @contextlib.contextmanager
-def cancelled(phase: str) -> Iterator[None]:
+def cancelled(phase: str) -> Generator[None]:
     """A `holding` whose wait is cancelled.
 
     Args:
@@ -638,7 +640,7 @@ class TestTheBuilderPhase(MockedRunCase):
         """A waiter that finds the image kept once it holds the builder skips its build."""
 
         @contextlib.contextmanager
-        def another_job_keeps_the_image_while_this_one_waits(phase: str) -> Iterator[None]:
+        def another_job_keeps_the_image_while_this_one_waits(phase: str) -> Generator[None]:
             """Hold `phase` as the recorder does; a builder hold finds the image kept by another job.
 
             Args:
@@ -1286,7 +1288,9 @@ class TestTheStartProbe(CheckoutCase):
         """A missing mise is a bench fault, not a candidate failure."""
         only_git = self.tmp_path / "only-git"
         only_git.mkdir()
-        (only_git / "git").symlink_to(shutil.which("git"))
+        git = shutil.which("git")
+        assert git is not None, "git is on PATH"
+        (only_git / "git").symlink_to(git)
         self.monkeypatch.setenv("PATH", str(only_git))
 
         with pytest.raises(OSError) as raised:
@@ -1415,7 +1419,7 @@ class TestAnOverrunningStep:
     """
 
     @pytest.fixture(autouse=True)
-    def _step(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
+    def _step(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[None]:
         """Make a `Popen` whose first wait overruns, and kill the child on cleanup.
 
         Args:
@@ -1486,7 +1490,19 @@ class TestAnOverrunningStep:
         assert not alive(pid), f"no process of the step's group is left: {pid} is alive"
 
 
-TIMES_OUT = object()
+class _Scripted(Enum):
+    """The one scripted outcome that is not a `(stdout, stderr, returncode)` tuple.
+
+    Attributes:
+        TIMES_OUT: The command does not finish within its timeout.
+    """
+
+    TIMES_OUT = auto()
+
+
+TIMES_OUT = _Scripted.TIMES_OUT
+
+type Outcome = tuple[str, str, int] | Literal[_Scripted.TIMES_OUT]
 
 
 class MockPopen:
@@ -1499,7 +1515,7 @@ class MockPopen:
 
     _pids = iter(range(4_300_000, 5_000_000))
 
-    def __init__(self, command: list[str], outcome: object):
+    def __init__(self, command: list[str], outcome: Outcome):
         """Script `outcome`, a `(stdout, stderr, returncode)` tuple or `TIMES_OUT`.
 
         Args:
@@ -1580,7 +1596,7 @@ class MockGit:
     `commands` holds each command, in order; `kwargs` holds each call's keyword arguments, in order.
     """
 
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, answer: Callable[[list[str]], object]):
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, answer: Callable[[list[str]], Outcome]):
         """Install the mock until the test ends; `answer` maps a command to its outcome.
 
         Args:
@@ -1702,7 +1718,7 @@ class TestGit:
     """README "Commands", `bench test` and `bench exec`: the git helpers they and the job share."""
 
     @pytest.fixture(autouse=True)
-    def _repo(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
+    def _repo(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[None]:
         """Make the repo in `tmp_path`, with a stack to clean up what a test starts.
 
         Args:
@@ -1787,7 +1803,7 @@ class TestGit:
             pytest.param(lambda command: ("", "\n", 7), "git fetch: exit status 7", id="no stderr"),
         ],
     )
-    def test_a_failed_network_call_says_why_naming_its_command(self, answer: Callable[[list[str]], object], says: str):
+    def test_a_failed_network_call_says_why_naming_its_command(self, answer: Callable[[list[str]], Outcome], says: str):
         """A failed network call says why naming its command.
 
         Args:
@@ -1878,7 +1894,7 @@ class TestGit:
             pytest.param(add_untracked, True, id="untracked"),
         ],
     )
-    def test_preview_is_clean_unless_a_tracked_file_changed(self, change: Callable[[Path], None], clean: bool):
+    def test_preview_is_clean_unless_a_tracked_file_changed(self, change: FunctionType, clean: bool):
         """Preview is clean unless a tracked file changed.
 
         Args:
@@ -1968,7 +1984,7 @@ class TestTheTreeFunctions:
     """
 
     @pytest.fixture(autouse=True)
-    def _clone(self, tmp_path: Path, capfd: pytest.CaptureFixture[str]) -> Iterator[None]:
+    def _clone(self, tmp_path: Path, capfd: pytest.CaptureFixture[str]) -> Generator[None]:
         """Make an origin of two commits, its clone and an output file.
 
         Args:
@@ -2081,7 +2097,7 @@ class TestTheTreeFunctions:
             pytest.param(add_untracked, id="an untracked file"),
         ],
     )
-    def test_the_commit_is_checked_out_in_the_tree(self, change: Callable[[Path], None]):
+    def test_the_commit_is_checked_out_in_the_tree(self, change: FunctionType):
         """The commit is checked out in the tree.
 
         Args:
@@ -2096,7 +2112,7 @@ class TestTheTreeFunctions:
         assert head == self.second, f"the tree is at the second commit, not {head}"
 
     @pytest.mark.parametrize("change", [pytest.param(modify, id="modified"), pytest.param(stage_a_change, id="staged")])
-    def test_a_tree_with_a_changed_tracked_file_is_refused_and_left_at_its_commit(self, change: Callable[[Path], None]):
+    def test_a_tree_with_a_changed_tracked_file_is_refused_and_left_at_its_commit(self, change: FunctionType):
         """A tree with a changed tracked file is refused and left at its commit.
 
         Args:

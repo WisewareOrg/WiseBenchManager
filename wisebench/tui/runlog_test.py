@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
-from helpers import (
+
+from tests.helpers import (
     FIXTURES,
     a_job,
     already_held,
@@ -18,8 +19,7 @@ from helpers import (
     write_lg_env,
     write_suite,
 )
-from status_helpers import NAMES, STAMP, TEST_STARTED, mark, queued, real_run, rep, stage_of
-
+from tests.status_helpers import NAMES, STAMP, TEST_STARTED, mark, queued, real_run, rep, stage_of
 from wisebench.lab import candidate
 from wisebench.tui import runlog
 from wisebench.tui.records import Records
@@ -338,7 +338,7 @@ class TestTheMarkerGrammar:
 KAS = "2026-11-10 03:10:00 - INFO     - NOTE: "
 
 
-def build(*lines: str, stage: str = "build") -> runlog.BuildProgress | None:
+def build(*lines: str, stage: str = "build") -> runlog.BuildProgress:
     """The build stage's progress parsed from output `lines` under `stage`.
 
     Args:
@@ -349,7 +349,9 @@ def build(*lines: str, stage: str = "build") -> runlog.BuildProgress | None:
         The stage's progress.
     """
     run = parse(log(TEST_STARTED, mark(f"stage {stage} started", 1), *(f"{x}\n" for x in lines)))
-    return stage_of(run, stage).progress
+    progress = stage_of(run, stage).progress
+    assert progress is not None, f"{stage} has progress"
+    return progress
 
 
 class TestBuildProgress:

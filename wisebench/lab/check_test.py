@@ -13,8 +13,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from github import Auth, CheckRun, Commit, Github, GithubIntegration, Repository
 from github.Installation import Installation
 from github.Requester import Requester
-from helpers import FIXTURES
 
+from tests.helpers import FIXTURES
 from wisebench.lab import check
 
 INVALID_CONCLUSIONS = ["pending", "neutral", "skipped", "cancelled"]
@@ -81,7 +81,7 @@ class TestTheCheckSettings(CheckCase):
         ],
     )
     def test_init_raises_valueerror_naming_a_none_argument(
-        self, repo: str | None, app_id: int | None, private_key: str | None, check_name: str | None, missing: str
+        self, repo: Any, app_id: Any, private_key: Any, check_name: Any, missing: str
     ) -> None:
         """`Check` raises `ValueError` naming the argument that is None.
 

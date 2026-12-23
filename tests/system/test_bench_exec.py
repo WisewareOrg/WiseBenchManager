@@ -16,8 +16,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from bench_host import BIN, HostCase, Reservation
-from helpers import (
+
+from tests.bench_host import BIN, HostCase, Reservation
+from tests.helpers import (
     MACHINE,
     add_settings,
     commit_work,

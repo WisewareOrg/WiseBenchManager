@@ -115,6 +115,7 @@ class BenchIO:
         Returns:
             str: What came of it.
         """
+        assert self.unit is not None, "the status screen refuses :disable without a run unit"
         return bench_state.stop_timer(self.unit) or "timer stopped"
 
     def enable(self):
@@ -123,4 +124,5 @@ class BenchIO:
         Returns:
             str: What came of it.
         """
+        assert self.unit is not None, "the status screen refuses :enable without a run unit"
         return bench_state.enable(self.unit) or "timer started"

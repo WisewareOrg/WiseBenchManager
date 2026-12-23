@@ -16,7 +16,7 @@ import threading
 import time
 import types
 import unittest
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Iterable
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,7 +24,12 @@ from typing import Any, NamedTuple
 from unittest import mock
 
 import pytest
-from helpers import (
+from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_delay, wait_fixed
+from textual import events
+from textual.widget import Widget
+from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Static, Tab, Tree
+
+from tests.helpers import (
     MACHINE,
     add_settings,
     clone_into_state,
@@ -34,8 +39,8 @@ from helpers import (
     start_argv,
     stop_argv,
 )
-from labgrid_mock import install
-from status_helpers import (
+from tests.labgrid_mock import install
+from tests.status_helpers import (
     NAMES,
     OLDER,
     OLDEST,
@@ -47,14 +52,10 @@ from status_helpers import (
     run_log,
     started_log,
 )
-from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_delay, wait_fixed
-from textual import events
-from textual.widget import Widget
-from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Tab, Tree
-
 from wisebench.lab import bench_run
 from wisebench.tui import bench_io, palette, status, view
 from wisebench.tui.records import Records
+from wisebench.tui.runlog import Section
 
 SIZE = (120, 34)
 NEVER = 3600
@@ -204,7 +205,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         self.labgrid.hold(BOARD, user=NAME)
 
     @contextlib.contextmanager
-    def holding_board(self) -> Iterator[None]:
+    def holding_board(self) -> Generator[None]:
         """Hold the board under the runs' name for the block's duration.
 
         Yields:
@@ -291,7 +292,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return [(each["board"], each["ref"], each.get("source")) for each in bound]
 
     @contextlib.asynccontextmanager
-    async def watch(self) -> AsyncIterator[None]:
+    async def watch(self) -> AsyncGenerator[None]:
         """Open the view and wait for its first read of the records.
 
         Yields:
@@ -374,7 +375,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         Returns:
             Its text, or blank.
         """
-        widget = self.app.query_one(selector)
+        widget = self.app.query_one(selector, Static)
         return str(widget.content) if self.displayed(widget) else ""
 
     @property
@@ -400,16 +401,22 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     @property
     def tests(self):
         """The suite stage's rows, in order."""
-        return [
-            SuiteRow(node.data.name, node.is_expanded, [leaf.data for leaf in node.children])
-            for node in self.app.query_one(Tree).root.children
-        ]
+        rows = []
+        for node in self.app.query_one(Tree).root.children:
+            assert isinstance(node.data, Section), "a node under the root is a test"
+            rows.append(SuiteRow(node.data.name, node.is_expanded, [leaf.data for leaf in node.children]))
+        return rows
 
     @property
     def cursor_row(self):
         """What the cursor is on among the tests: a test's name, or a line of output."""
-        data = self.app.query_one(Tree).cursor_node.data
-        return data if isinstance(data, str) else data.name
+        cursor = self.app.query_one(Tree).cursor_node
+        assert cursor is not None, "the cursor is on a node"
+        data = cursor.data
+        if isinstance(data, str):
+            return data
+        assert isinstance(data, Section), "a node is a test or a line of its output"
+        return data.name
 
     def table(self, selector: str) -> list[tuple[str, dict[str, str]]]:
         """A table's rows: each one's key and the text of its headed cells, by heading.
@@ -422,17 +429,16 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         """
         table = self.app.query_one(selector, DataTable)
         headings = [str(column.label) for column in table.ordered_columns]
-        return [
-            (
-                row.key.value,
-                {
-                    heading: str(cell).strip()
-                    for heading, cell in zip(headings, table.get_row(row.key), strict=True)
-                    if heading
-                },
-            )
-            for row in table.ordered_rows
-        ]
+        rows = []
+        for row in table.ordered_rows:
+            assert row.key.value is not None, "every row is added with a key"
+            cells = {
+                heading: str(cell).strip()
+                for heading, cell in zip(headings, table.get_row(row.key), strict=True)
+                if heading
+            }
+            rows.append((row.key.value, cells))
+        return rows
 
     def sha_at_cursor(self) -> str:
         """The sha cell of the Queue row the cursor is on.
@@ -1650,7 +1656,9 @@ class TestKeys(WatchCase):
             await self.press(*":q1j?")
             typed, tab = self.typed, self.tab
             await self.press("escape")
-            closed, focus = self.typed, self.app.focused.id
+            focused = self.app.focused
+            assert focused is not None, "esc gives the list focus"
+            closed, focus = self.typed, focused.id
 
             assert typed == ":q1j?", f"every key is text: {typed!r}"
             assert tab == "run", f"no key acts: {tab!r}"

@@ -4,8 +4,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from helpers import FIXTURES
-
+from tests.helpers import FIXTURES
 from wisebench.lab import bench_state
 from wisebench.tui import runlog
 

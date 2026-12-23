@@ -18,7 +18,8 @@ from typing import Any, NamedTuple
 from unittest import mock
 
 import pytest
-from helpers import (
+
+from tests.helpers import (
     A_SHA,
     GITHUB_REPO,
     MACHINE,
@@ -37,8 +38,7 @@ from helpers import (
     touching,
     worktrees,
 )
-from labgrid_mock import install
-
+from tests.labgrid_mock import install
 from wisebench.lab import bench_run, candidate, labgrid_adapter, state
 from wisebench.lab.candidate import BenchFailure, CandidateFailure
 from wisebench.lab.labgrid_adapter import LabgridError

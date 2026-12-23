@@ -60,7 +60,7 @@ def clock(moment: datetime):
     return moment.astimezone().strftime("%H:%M:%S")
 
 
-def took(started: datetime, ended: datetime | None, running: bool, now: datetime):
+def took(started: datetime, ended: datetime | None, running: bool, now: datetime | None):
     """How long something took as `MmSSs`: start to end, start to now while running, else a dash.
 
     Args:
@@ -74,11 +74,13 @@ def took(started: datetime, ended: datetime | None, running: bool, now: datetime
     """
     if ended is None and not running:
         return DASH
-    seconds = int(((ended or now) - started).total_seconds())
+    end = ended or now
+    assert end is not None, "a run in progress is read with the time"
+    seconds = int((end - started).total_seconds())
     return f"{seconds // 60}m{seconds % 60:02d}s"
 
 
-def run_took(run: Run, running: bool, now: datetime):
+def run_took(run: Run, running: bool, now: datetime | None):
     """A run's length in whole minutes: since its start while running, else start to end.
 
     Args:
@@ -151,7 +153,7 @@ def run_title(run: Run, newest: bool, bench: Bench):
         Text: What it tested, its sha and record; `last run` first while the bench is idle, and
         its result and end when it is a past run.
     """
-    parts = [(rules.what(run), "bright", True), (f"  {sha7(run)}  record {run.record}", "dim")]
+    parts: list[tuple] = [(rules.what(run), "bright", True), (f"  {sha7(run)}  record {run.record}", "dim")]
     if not newest:
         ended = f"  ended {clock(run.ended)}" if run.ended else ""
         parts += [("  ",), (*result(run, False), True), (ended, "dim")]
@@ -160,7 +162,7 @@ def run_title(run: Run, newest: bool, bench: Bench):
     return palette.line(*parts)
 
 
-def stage_cells(stage: Stage, running: bool, now: datetime):
+def stage_cells(stage: Stage, running: bool, now: datetime | None):
     """A stage's cells in the stage list.
 
     Args:
@@ -180,7 +182,7 @@ def stage_cells(stage: Stage, running: bool, now: datetime):
     return tuple(palette.styled(cell, meaning, meaning in ("running", "failed")) for cell in cells)
 
 
-def section_label(section: Section, end: datetime | None, running: bool, now: datetime):
+def section_label(section: Section, end: datetime | None, running: bool, now: datetime | None):
     """A test's or setup's line in the suite's log.
 
     Args:
@@ -203,7 +205,7 @@ def section_label(section: Section, end: datetime | None, running: bool, now: da
     return palette.line(*parts)
 
 
-def head(run: Run, stage: Stage | None, live: bool, now: datetime):
+def head(run: Run, stage: Stage | None, live: bool, now: datetime | None):
     """The lines over a stage's log.
 
     Args:
@@ -227,7 +229,7 @@ def head(run: Run, stage: Stage | None, live: bool, now: datetime):
     return Text("\n").join([*rows, palette.line(("this stage's output", "dim"))])
 
 
-def summary(run: Run, live: bool, now: datetime):
+def summary(run: Run, live: bool, now: datetime | None):
     """A run's result and what each suite passed.
 
     Args:
@@ -268,7 +270,7 @@ def suite_tally(stage: Stage, name: tuple):
     return palette.line(name, *tally)
 
 
-def build_progress(stage: Stage, name: tuple, meaning: str, live: bool, now: datetime):
+def build_progress(stage: Stage, name: tuple, meaning: str, live: bool, now: datetime | None):
     """A build's progress line and bar, and the tasks running while it is live.
 
     Args:
@@ -282,6 +284,7 @@ def build_progress(stage: Stage, name: tuple, meaning: str, live: bool, now: dat
         list[Text]: The lines.
     """
     progress = stage.progress
+    assert progress is not None, "only a stage with progress is drawn as a build"
     share = progress.done / progress.total if progress.total else 0
     numbers = f"  {progress.phase} {progress.done} of {progress.total}  {share:.0%}"
     filled = round(33 * share)

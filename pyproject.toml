@@ -52,7 +52,7 @@ exclude = ["*_test.py"]
 [tool.pytest.ini_options]
 testpaths = ["wisebench", "tests"]
 python_files = ["*_test.py", "test_*.py"]
-pythonpath = ["tests"]
+pythonpath = ["."]
 addopts = "-p no:wisebench -p no:labgrid -p pytester -n auto --dist worksteal --import-mode=importlib"
 
 [tool.ruff]

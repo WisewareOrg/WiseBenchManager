@@ -40,9 +40,9 @@ class QueueView(Vertical):
         """Show the queue, and the preview while there is one."""
         waiting = rules.queue(self.seen, self.entries)
         self.query_one(Rows).rows_shown = view.queue_rows(waiting)
-        box = self.query_one("#preview")
+        box = self.query_one("#preview", Static)
         box.display = self.previewed is not None
-        if box.display:
+        if self.previewed is not None:
             box.update(view.preview(*self.previewed, waiting))
 
     watch_entries = watch_previewed = watch_seen

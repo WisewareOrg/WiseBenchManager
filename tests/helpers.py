@@ -13,10 +13,12 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from types import FunctionType
 from typing import Any
 
 import pytest
 from tenacity import (
+    RetryCallState,
     Retrying,
     retry_if_result,
     stop_after_delay,
@@ -416,7 +418,20 @@ def a_job(
     return job
 
 
-def until(read: Callable[[], Any], holds: Callable[[Any], bool], seconds: float) -> Any:
+def _last_result(attempts: RetryCallState) -> object:
+    """The result of the last attempt `attempts` holds.
+
+    Args:
+        attempts: The retry state when the wait ran out.
+
+    Returns:
+        The last attempt's result.
+    """
+    assert attempts.outcome is not None, "an attempt was made before the wait ran out"
+    return attempts.outcome.result()
+
+
+def until[T](read: Callable[[], T], holds: Callable[[T], object], seconds: float) -> T:
     """Call `read` every 0.1 s until its result `holds`, for at most `seconds`; the last result.
 
     Args:
@@ -431,7 +446,7 @@ def until(read: Callable[[], Any], holds: Callable[[Any], bool], seconds: float)
         stop=stop_after_delay(seconds),
         wait=wait_fixed(0.1),
         retry=retry_if_result(lambda result: not holds(result)),
-        retry_error_callback=lambda state: state.outcome.result(),
+        retry_error_callback=_last_result,
     )
     return waiting(read)
 
@@ -576,7 +591,7 @@ class GitHub:
         return [tuple(json.loads(line)) for line in log.read_text().splitlines()]
 
 
-def _bound_to_the_real(mock: Callable[..., Any]) -> Callable[..., Any]:
+def _bound_to_the_real(mock: FunctionType) -> Callable[..., Any]:
     """`mock`, refusing any call the real `Check` method of its name would refuse.
 
     Args:

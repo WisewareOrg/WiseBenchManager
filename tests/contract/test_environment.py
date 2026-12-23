@@ -8,8 +8,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from bench_host import LayerMock, LayerProject
-from helpers import (
+
+from tests.bench_host import LayerMock, LayerProject
+from tests.helpers import (
     a_job,
     already_held,
     git,
@@ -18,7 +19,6 @@ from helpers import (
     write_bench_toml,
     write_lg_env,
 )
-
 from wisebench.lab import candidate
 
 

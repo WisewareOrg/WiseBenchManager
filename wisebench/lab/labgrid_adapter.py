@@ -10,7 +10,7 @@ import asyncio
 import contextlib
 import os
 import threading
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -23,8 +23,8 @@ from labgrid.util.proxy import proxymanager
 
 POLL_EVERY = 1.0
 _OPENING = threading.Lock()
-_loop = None
-_session = None
+_loop: asyncio.AbstractEventLoop | None = None
+_session: ClientSession | None = None
 
 
 class LabgridError(Exception):
@@ -88,6 +88,7 @@ def _open() -> ClientSession:
         if _loop is None:
             _loop = asyncio.new_event_loop()
             threading.Thread(target=_loop.run_forever, daemon=True).start()
+        loop = _loop
 
         async def start() -> ClientSession:
             """Start a session against the coordinator.
@@ -95,11 +96,11 @@ def _open() -> ClientSession:
             Returns:
                 The started session.
             """
-            session = ClientSession(proxymanager.get_grpc_address(_address(), default_port=20408), _loop)
+            session = ClientSession(proxymanager.get_grpc_address(_address(), default_port=20408), loop)
             await session.start()
             return session
 
-        _session = asyncio.run_coroutine_threadsafe(start(), _loop).result()
+        _session = asyncio.run_coroutine_threadsafe(start(), loop).result()
         return _session
 
 
@@ -116,10 +117,11 @@ def close() -> None:
             await session.stop()
             await session.close()
 
+        assert _loop is not None, "a session is open only once its loop exists"
         asyncio.run_coroutine_threadsafe(end(), _loop).result()
 
 
-def _call(operation: Callable[..., Awaitable[Any]], *args: Any) -> Any:
+def _call(operation: Callable[..., Coroutine[Any, Any, Any]], *args: Any) -> Any:
     """Run `operation(session, *args)` on the session's loop; its result.
 
     Args:
@@ -135,6 +137,7 @@ def _call(operation: Callable[..., Awaitable[Any]], *args: Any) -> Any:
     """
     try:
         session = _open()
+        assert _loop is not None, "_open makes the loop"
         future = asyncio.run_coroutine_threadsafe(operation(session, *args), _loop)
         try:
             return future.result()
@@ -276,7 +279,7 @@ async def _places(session: ClientSession) -> dict[str, Place]:
 
 
 @contextmanager
-def line(place: str, prio: float, on_wait: Callable[[], None] | None = None) -> Iterator[None]:
+def line(place: str, prio: float, on_wait: Callable[[], None] | None = None) -> Generator[None]:
     """Wait in `place`'s line at `prio`, hold the place, and release it and cancel on the way out.
 
     Args:
