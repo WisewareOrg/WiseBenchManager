@@ -70,7 +70,7 @@ def _run_dir() -> Path | None:
     """The directory this run's records go in.
 
     Returns:
-        pathlib.Path | None: `BENCH_RECORD_DIR`, or `None` outside a job.
+        The `BENCH_RECORD_DIR` path, or `None` outside a job.
     """
     record_dir = environ.get(BENCH_RECORD_DIR)
     return Path(record_dir) if record_dir else None
@@ -96,7 +96,7 @@ def bench_candidate(request: pytest.FixtureRequest) -> str | None:
         request: The requesting test's fixture request.
 
     Returns:
-        str | None: The commit this run built from, or `None` outside a built run.
+        The commit this run built from, or `None` outside a built run.
     """
     return request.config.getoption(BENCH_CANDIDATE_OPTION)
 
@@ -111,7 +111,7 @@ def bench_image(request: pytest.FixtureRequest) -> Path | None:
         request: The requesting test's fixture request.
 
     Returns:
-        pathlib.Path | None: The kept image file, or `None` outside a built run.
+        The kept image file, or `None` outside a built run.
     """
     value = request.config.getoption(BENCH_IMAGE_OPTION)
     return None if value is None else Path(value)

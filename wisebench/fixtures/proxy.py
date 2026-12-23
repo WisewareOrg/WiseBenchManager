@@ -111,7 +111,7 @@ class Proxy:
         """Map every request the recording holds to how many times it was replayed.
 
         Returns:
-            dict[tuple[str, str], int]: Every `(method, url)` read from the HAR, mapped to the
+            Every `(method, url)` read from the HAR, mapped to the
             count of flows in the flow file with that exact `(request.method, request.url)` and
             `is_replay == "response"`. A recorded request mitmdump never served maps to 0. A
             non-HTTP flow is never counted, since it is never a replay response. Raises
@@ -130,7 +130,7 @@ class Proxy:
         """List every flow mitmdump did not serve from the recording, by what it named.
 
         Returns:
-            list[str]: For every flow in the flow file whose `is_replay` is not `"response"`,
+            For every flow in the flow file whose `is_replay` is not `"response"`,
             in the order mitmdump wrote them: `request.url` for an HTTP flow, or
             `tcp://<host>:<port>` from `server_conn.address` for any other flow. A flow
             mitmdump saves unanswered at shutdown counts as killed. See `_read_flows` for the
@@ -145,7 +145,7 @@ class Proxy:
         writing; the flows before it are returned.
 
         Returns:
-            list[dict]: The flows before any partly written trailing record, as `_flows` gives
+            The flows before any partly written trailing record, as `_flows` gives
             them. Raises `subprocess.CalledProcessError` if the reader failed before the end of the
             snapshot.
         """
@@ -201,7 +201,7 @@ def _flows(path: str | os.PathLike, growing: bool = False) -> list[dict]:
             trailing record is tolerated.
 
     Returns:
-        list[dict]: One `{"method", "url", "is_replay"}` per flow, in file order. `url` is
+        One `{"method", "url", "is_replay"}` per flow, in file order. `url` is
         `request.url` for an HTTP flow and `tcp://<host>:<port>` for any other, whose
         `method` is None. Raises `subprocess.CalledProcessError` if the read failed; mitmproxy's error
         is on stderr.
