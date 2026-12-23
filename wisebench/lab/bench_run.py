@@ -143,9 +143,7 @@ def start_by_hand(
         pytest_args: Arguments for the target suite.
 
     Returns:
-        tuple[str, str]: The job's labgrid name and the full commit. Raises `BenchFailure` if
-        making the clone, fetching `origin`, or fetching the commit from `source` failed or timed
-        out, and `subprocess.CalledProcessError` if `ref` does not resolve to a commit there.
+        The job's labgrid name and the full commit.
 
     Raises:
         RuntimeError: The board is closed (no `env.yaml`), labgrid has no place of that
@@ -188,15 +186,14 @@ def tick(root: Path) -> None:
     if it is missing. A CI board is a labgrid place tagged `ci=yes`; one with no
     `env.yaml` is skipped; one with no `machine` tag is an error. The entries go in GitHub's order
     and the boards in name order. A board takes at most one entry per tick, the first without its
-    type's check on the commit. Raises `ValueError` if the settings file has no complete `[github]`
-    table, `BenchFailure` if making the clone or fetching `origin` failed, and whatever the read of
-    labgrid or GitHub raised.
+    type's check on the commit.
 
     Args:
         root: The bench's state folder.
 
     Raises:
         ValueError: The settings file has no complete `[github]` table.
+        RuntimeError: A CI board's labgrid place has no `machine` tag.
         BenchFailure: Making the clone or fetching `origin` failed.
         Exception: Whatever the read of labgrid or GitHub raised.
     """
@@ -293,9 +290,6 @@ def hold(root: Path, place: str, prio: float, on_wait: Callable[[], None] | None
     anything runs under the hold, and the record is removed before the place is released. labgrid
     has no reentrant hold, so the record is how a command run under a hold is known to be under it.
 
-    Raises `Cancelled` if the reservation was cancelled, or the coordinator went away, while
-    waiting.
-
     Args:
         root: The bench's state folder.
         place: The place's name.
@@ -339,6 +333,7 @@ def exec_command(root: Path, place: str, command: list[str]) -> int:
         command ends prints one `BENCH ERROR` line and still returns it.
 
     Raises:
+        RuntimeError: `place` is neither the builder nor a board with an `env.yaml`, or there is no command.
         Exception: Anything that ends exec before the command starts, with the place released.
     """
     if not _open_place(root, place):
