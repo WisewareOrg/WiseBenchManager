@@ -37,9 +37,7 @@ class TestTheLayersConfig:
         hooks = {"precondition": "true", "build": "just build", "bundle": "just bundle"}
         assert loaded.hooks == hooks, f"the hooks are {hooks}, not {loaded.hooks}"
         assert loaded.host_suite == "tests/host_suite", f"the host suite: {loaded.host_suite}"
-        assert loaded.target_suite == "tests/target_suite", (
-            f"the target suite: {loaded.target_suite}"
-        )
+        assert loaded.target_suite == "tests/target_suite", f"the target suite: {loaded.target_suite}"
 
     def test_config_load_raises_keyerror_on_a_missing_table(self):
         self.file.write_text('[hooks]\nprecondition = "true"\n')
@@ -97,9 +95,7 @@ class TestHostSettings:
 
         read = config.host_settings(self.file)
 
-        nones = dict.fromkeys(
-            ["github_repo", "github_app_id", "github_private_key", "github_check"]
-        )
+        nones = dict.fromkeys(["github_repo", "github_app_id", "github_private_key", "github_check"])
         assert read == nones, f"every field is None: {read}"
 
 
@@ -154,9 +150,7 @@ class TestStateFolder:
             pytest.param(writes("[state]\nfolder = 42\n"), id="not a string"),
             pytest.param(writes('[state]\nfolder = ""\n'), id="empty"),
             pytest.param(writes('[state]\nfolder = "relative/state"\n'), id="relative"),
-            pytest.param(
-                writes('[state]\nfolder = "~no-such-user-wisebench/state"\n'), id="unknown ~user"
-            ),
+            pytest.param(writes('[state]\nfolder = "~no-such-user-wisebench/state"\n'), id="unknown ~user"),
         ],
     )
     def test_a_key_that_cannot_be_read_as_an_absolute_folder_is_refused(self, arrange):

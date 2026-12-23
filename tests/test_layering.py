@@ -86,9 +86,7 @@ class Repo:
         Returns:
             list[str]: The output lines.
         """
-        run = subprocess.run(
-            ["git", *args], cwd=self.root, capture_output=True, text=True, check=False
-        )
+        run = subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True, check=False)
         assert run.returncode in ok, f"git {' '.join(args)} exited {run.returncode}: {run.stderr}"
         return run.stdout.splitlines()
 
@@ -103,9 +101,7 @@ class Repo:
         """
         tracked = self.git("ls-files", "--", direction.layer, ok=(0,))
         assert tracked, f"no tracked file under {direction.layer}; a rename would read as clean"
-        return self.git(
-            "grep", "-nE", "-e", direction.pattern, "--", direction.layer, NOT_UNIT_TESTS, ok=(0, 1)
-        )
+        return self.git("grep", "-nE", "-e", direction.pattern, "--", direction.layer, NOT_UNIT_TESTS, ok=(0, 1))
 
 
 class TestLayering:

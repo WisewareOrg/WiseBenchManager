@@ -215,9 +215,7 @@ class TestTheMarkerGrammar:
         ],
         ids=["open until teardown", "teardown failure", "failed beats skipped"],
     )
-    def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(
-        self, phases, outcome
-    ):
+    def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(self, phases, outcome):
         stage = target(
             queued("t.py::a", minute=1, second=1),
             mark("test started t.py::a", 1, 2),
@@ -331,9 +329,7 @@ class TestBuildProgress:
             ("gcc-runtime", "do_package"),
             ("libice", "do_compile"),
         }, f"the kas excerpt's open tasks: {kas_tasks}"
-        assert glibc == datetime(2026, 11, 4, 18, 34, 18).astimezone(), (
-            f"a kas start is host-local: {glibc}"
-        )
+        assert glibc == datetime(2026, 11, 4, 18, 34, 18).astimezone(), f"a kas start is host-local: {glibc}"
         assert bare_count == (7307, 7308), f"the bare excerpt's last count: {bare_count}"
         assert bare_tasks == [("update-bundle", "do_deploy", None)], (
             f"the bare excerpt's open task, with no start: {bare_tasks}"
@@ -383,17 +379,13 @@ class TestBuildProgress:
             (TEST_STARTED, "build"),
             (TEST_STARTED + mark("stage build skipped", 0, 5), "build"),
             (
-                TEST_STARTED
-                + mark("stage precondition started", 1)
-                + "NOTE: Running task 1 of 2 (/l/a.bb:do_x)\n",
+                TEST_STARTED + mark("stage precondition started", 1) + "NOTE: Running task 1 of 2 (/l/a.bb:do_x)\n",
                 "precondition",
             ),
         ],
         ids=["not started", "skipped", "a count outside the build stage"],
     )
-    def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progress(
-        self, text, stage
-    ):
+    def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progress(self, text, stage):
         progress = stage_of(parse(text), stage).progress
 
         assert progress is None, f"{stage} has no progress: {progress}"
@@ -509,9 +501,7 @@ class TestWhatARealRunWrote:
 
     @pytest.fixture(autouse=True)
     def _setup(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(
-            candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60)
-        )
+        monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60))
         monkeypatch.chdir(tmp_path)
         repo_with_one_commit(tmp_path)
         self.tree = tmp_path
@@ -553,9 +543,7 @@ class TestWhatARealRunWrote:
         assert run.name == f"hand-zero-{head_sha(self.tree)[:7]}", f"the job's name: {run.name!r}"
         assert states == real.expected, f"each stage's state: {states}"
         assert len(sha or "") == 40, f"checkout's line carries the commit: {sha!r}"
-        assert rows == {name: real.sections.get(name, []) for name in SUITES}, (
-            f"each suite's rows: {rows}"
-        )
+        assert rows == {name: real.sections.get(name, []) for name in SUITES}, f"each suite's rows: {rows}"
         assert wrong == [], f"a failure carried by a test that did not fail, or missing: {wrong}"
 
     def test_a_committed_real_host_record_parses_into_the_model(self):
@@ -583,9 +571,7 @@ class TestWhatARealRunWrote:
         assert build.sections == (), f"a build has no sections: {build.sections}"
         assert summaries, f"the build keeps its Tasks Summary; its last lines: {build.lines[-3:]}"
         assert host == [("test", "passed")] * 2, f"the host suite's rows: {host}"
-        assert target_ == [("setup", "passed")] + [("test", "passed")] * 4, (
-            f"the target suite's rows: {target_}"
-        )
+        assert target_ == [("setup", "passed")] + [("test", "passed")] * 4, f"the target suite's rows: {target_}"
         assert target_rows[0].name == "install_candidate", f"the setup: {target_rows[0].name}"
         assert target_rows[-1].name.endswith(
             "test_instance_reaches_out[/srv/bench/tests/replay/sets/cards4-live/flows.har]"

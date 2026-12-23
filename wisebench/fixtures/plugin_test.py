@@ -29,9 +29,7 @@ class TestWriteMark:
         [(b"partial output", "partial output"), (b"whole line\n", "whole line")],
         ids=["a partial line", "a whole line"],
     )
-    def test_a_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_one(
-        self, before, kept
-    ):
+    def test_a_mark_starts_on_a_fresh_line_only_when_the_file_does_not_end_in_one(self, before, kept):
         self.log.write_bytes(before)
 
         self.mark()
@@ -43,7 +41,7 @@ class TestWriteMark:
 
 
 class TestTheImportBoundary:
-    """ADR 0002, replay with mitmproxy: mitmproxy runs only as processes of its own environment."""
+    """ADR 0002 rev 1, replay with mitmproxy: mitmproxy runs only as processes of its own environment."""
 
     def test_the_runner_and_its_plugin_import_without_mitmproxy(self):
         """A fresh interpreter, since an import already made in this one would hide the import."""

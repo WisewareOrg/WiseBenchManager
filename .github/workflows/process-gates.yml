@@ -1,9 +1,8 @@
 name: process-gates
 
-# Satisfies the `process-gates` ruleset's required-status-check contexts (`check-branch`,
-# `pr-title`, `repo-floor`) from WisewareOrg/.github's repository-floor.yml (PROC-011). Each job is
-# top-level and named for its context, so GitHub reports it bare. `edited` re-runs `pr-title` when
-# the title changes.
+# Satisfies the `process-gates` ruleset's required-status-check contexts (`check-branch`, `pr-title`,
+# `repo-floor`): each job is top-level and named for its context, so GitHub reports it bare. `edited`
+# re-runs `pr-title` when the title changes.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
@@ -15,15 +14,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Every job's `name:` equals its id, which is also the required-status-check context the
-  # `process-gates` ruleset names. None checks out: each action carries what it runs.
+  # Every job's `name:` equals its id, which here is also the required-status-check context the
+  # `process-gates` ruleset names.
   check-branch:
     name: check-branch
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: WisewareOrg/wise-ci/check-branch@c3e4dcf0268bd31e828f6b3f75042af5a49f8e49
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+
+      - name: branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --locked wise-ci branch
 
   pr-title:
     name: pr-title
@@ -32,7 +43,19 @@ jobs:
       contents: read
       pull-requests: read # reads the PR's current title from the API
     steps:
-      - uses: WisewareOrg/wise-ci/pr-title@c3e4dcf0268bd31e828f6b3f75042af5a49f8e49
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+
+      - name: pr_title
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --locked wise-ci pr_title
 
   repo-floor:
     name: repo-floor
@@ -40,4 +63,16 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: WisewareOrg/wise-ci/repo-floor@c3e4dcf0268bd31e828f6b3f75042af5a49f8e49
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+
+      - name: repo_floor
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --locked wise-ci repo_floor

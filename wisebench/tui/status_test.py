@@ -15,7 +15,7 @@ NO_BOARD = "BENCH ERROR: no board has an env.yaml\n"
 
 
 class TestStarting:
-    """README "More than one board" and ADR 0006, `bench status --watch`: where the view starts.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: where the view starts.
 
     It needs a terminal, or Textual's web driver, and a board whose env.yaml is in; otherwise it
     says why and returns 2.
@@ -53,9 +53,7 @@ class TestStarting:
         ],
         ids=["no stdin terminal", "no stdout terminal", "on a terminal"],
     )
-    def test_with_a_terminal_driver_the_watch_starts_only_on_a_terminal(
-        self, stdin, stdout, code, said, runs
-    ):
+    def test_with_a_terminal_driver_the_watch_starts_only_on_a_terminal(self, stdin, stdout, code, said, runs):
         """Served by Textual's web driver it starts without one.
 
         That case is
@@ -98,6 +96,4 @@ class TestStarting:
         assert returned == 2, f"the exit code is 2, not {returned}"
         assert error == NO_BOARD, f"the error line is {NO_BOARD!r}, not {error!r}"
         assert app.call_count == 0, f"the app is not built: {app.call_count} builds"
-        assert app.return_value.run.call_count == 0, (
-            f"the app does not start: {app.return_value.run.call_count} runs"
-        )
+        assert app.return_value.run.call_count == 0, f"the app does not start: {app.return_value.run.call_count} runs"

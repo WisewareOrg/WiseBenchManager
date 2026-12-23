@@ -21,7 +21,7 @@
   live in the WiseBenchManager clone that `bench` is installed from, whatever directory it starts in
   (#74 one-bench defect); the choice of a systemd timer under `flock` over a CI runner is
   unchanged.
-- **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 as trade studies).
+- **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 rev 2 as trade studies).
 
 ## Context
 

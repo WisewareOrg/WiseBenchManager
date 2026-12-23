@@ -290,9 +290,7 @@ class TestAnEmptyHost(HostCase):
         assert alive == [], f"the job ends: {alive}"
         expected = {self.bench.clone.resolve(), builder.resolve(), checkout.resolve()}
         trees = self.bench.worktrees()
-        assert trees == expected, (
-            f"the trees the job ran in are worktrees of the one clone: {trees}"
-        )
+        assert trees == expected, f"the trees the job ran in are worktrees of the one clone: {trees}"
         ran = [(each.step, each.cwd) for each in self.layer.steps()]
         assert ran == [(step, str(builder)) for step in BUILDER_STEPS] + [
             (step, str(checkout)) for step in BOARD_STEPS
@@ -317,9 +315,7 @@ class TestAnEmptyHost(HostCase):
                 )
         assert suite.env.get("BENCH_SET") == "replay", f"--set reaches the suite: {suite.env}"
         assert suite.args[-1] == "-x", f"arguments after -- reach the suite last: {suite.args}"
-        assert suite.env.get("BENCH_FROM_FILE") == "from it", (
-            f"bench.env's value reaches the target suite: {suite.env}"
-        )
+        assert suite.env.get("BENCH_FROM_FILE") == "from it", f"bench.env's value reaches the target suite: {suite.env}"
         record = self.assert_one_record("prod")
         text = record.read_text()
         run_started = next(line for line in text.splitlines() if "run started" in line)

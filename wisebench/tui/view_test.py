@@ -97,9 +97,7 @@ class TestTheLog:
 class TestTheRunTab:
     """README "Running it", the watch view: Run shows a run's stages, headed by build progress."""
 
-    @pytest.mark.parametrize(
-        ("live", "says_last_run"), [(False, True), (True, False)], ids=["idle", "live"]
-    )
+    @pytest.mark.parametrize(("live", "says_last_run"), [(False, True), (True, False)], ids=["idle", "live"])
     def test_run_title_says_last_run_whenever_the_bench_is_idle(self, live, says_last_run):
         bench = bench_state.Bench(live=live, timer="on")
 
@@ -133,9 +131,7 @@ class TestTheRunTab:
         assert colour == expected, f"the row has its state's colour {expected}, not {colour}"
 
     def test_a_builds_head_is_its_progress_and_while_it_runs_its_oldest_tasks(self):
-        start = (
-            "2026-11-10 03:10:{:02d} - INFO     - NOTE: recipe r{}-1.0-r0: task do_compile: Started"
-        )
+        start = "2026-11-10 03:10:{:02d} - INFO     - NOTE: recipe r{}-1.0-r0: task do_compile: Started"
         tasks = ["NOTE: recipe bare-1.0-r0: task do_fetch: Started"]
         tasks += [start.format(9 - i, 9 - i) for i in range(10)]
         run = building(*tasks, "NOTE: Running task 1204 of 3311")
@@ -164,9 +160,7 @@ class TestTheHistoryTab:
     def test_the_count_shows_a_directorys_name_as_it_is_and_cleaned(self):
         shown = view.count(rules.Seen([], IDLE, None, "a[/b]\x1b")).plain
 
-        assert shown == "0 records in a[/b]^[/", (
-            f"brackets are text, a control is shown as text: {shown!r}"
-        )
+        assert shown == "0 records in a[/b]^[/", f"brackets are text, a control is shown as text: {shown!r}"
 
     def test_history_is_a_row_per_run_the_newest_running_while_the_bench_is_live(self):
         runs = [BUILDING, failed_at("host_suite"), parsed(run_log("build"), record="unfinished")]
@@ -183,9 +177,7 @@ class TestTheHistoryTab:
             ("by hand", ["by hand", "feature-a", SHA[:7], "passed", "59m", "by hand"]),
             ("in error", ["in error", "PR #31", SHA[:7], "bench error", "59m", "build"]),
         ], f"record, what, sha, result, took, and the failing stage or `by hand`: {live}"
-        assert idle[0][1][3:5] == ["no result", "—"], (
-            f"a run the bench left is not running: {idle[0]}"
-        )
+        assert idle[0][1][3:5] == ["no result", "—"], f"a run the bench left is not running: {idle[0]}"
 
 
 class TestTheQueueTab:
@@ -228,9 +220,7 @@ class TestTheQueueTab:
         ],
         ids=["empty", "a ci job", "a running run", "runs by hand", "a run by hand and a ci job"],
     )
-    def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs(
-        self, bench, jobs, place
-    ):
+    def test_the_preview_is_the_commit_and_the_place_after_the_running_and_hand_runs(self, bench, jobs, place):
         rows = rules.queue(seen([BUILDING], bench), jobs)
         commit = {"sha": "1234567" + "0" * 33, "subject": "Fix it", "clean": True}
 

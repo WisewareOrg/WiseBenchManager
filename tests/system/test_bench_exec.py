@@ -132,9 +132,7 @@ class TestBenchExec(HostCase):
 
     def start(self, *argv, cwd=None, stdin=None, env=None):
         """Start `bench <argv>` from the caller's working copy, or `cwd`; it keeps running."""
-        started = Exec(
-            self.tmp / f"exec-{next(self.numbers)}", list(argv), cwd or self.caller, stdin, env
-        )
+        started = Exec(self.tmp / f"exec-{next(self.numbers)}", list(argv), cwd or self.caller, stdin, env)
         self.cleanup.callback(started.kill)
         return started
 
@@ -183,9 +181,7 @@ class TestBenchExec(HostCase):
         returncode = waiting.returncode_within()
 
         assert reservation is not None, f"exec reserves {BOARD}"
-        assert reservation.prio == 0, (
-            f"exec ignores the inherited BENCH_PRIORITY, reserving at 0: {reservation.prio}"
-        )
+        assert reservation.prio == 0, f"exec ignores the inherited BENCH_PRIORITY, reserving at 0: {reservation.prio}"
         assert BOARD in notice, f"the notice names the place: {notice!r}"
         assert not ran_while_held, f"the command waits for the place: ran={ran_while_held}"
         assert returncode == 0, f"exec ends with the command's status: {waiting.stderr()!r}"
@@ -204,9 +200,7 @@ class TestBenchExec(HostCase):
         expected = [str(tree.resolve()), self.unpushed]
         printed = ran.stdout().splitlines()
         assert printed == expected, f"the command runs in {tree} at the caller's commit: {printed}"
-        assert tree.resolve() in self.bench.worktrees(), (
-            f"{tree} is made as a worktree of the clone"
-        )
+        assert tree.resolve() in self.bench.worktrees(), f"{tree} is made as a worktree of the clone"
         self.assert_nothing_left(BOARD)
 
     def test_stdin_reaches_the_command_and_stdout_carries_only_its_output(self):
@@ -240,9 +234,7 @@ class TestBenchExec(HostCase):
     def test_sigterm_while_the_command_runs_reaches_it_and_the_place_is_held_until_it_ends(self):
         """(ii) a signal to exec while its command runs."""
         got, go = self.tmp / "got-term", self.tmp / "go"
-        trap = (
-            f"touch {got}; for _ in $(seq 300); do [ -e {go} ] && exit 9; sleep 0.1; done; exit 7"
-        )
+        trap = f"touch {got}; for _ in $(seq 300); do [ -e {go} ] && exit 9; sleep 0.1; done; exit 7"
         command = [
             "sh",
             "-c",
@@ -304,9 +296,7 @@ class TestBenchExec(HostCase):
         os.killpg(running.pid, signal.SIGINT)
         returncode = running.returncode_within(30)
 
-        assert returncode == 128 + signal.SIGINT, (
-            f"exec exits 128+2 as the command died: {returncode}"
-        )
+        assert returncode == 128 + signal.SIGINT, f"exec exits 128+2 as the command died: {returncode}"
         self.assert_nothing_left(BOARD)
 
     def test_exec_build_reaches_the_coordinator_bench_env_names_not_the_callers(self):
@@ -316,19 +306,13 @@ class TestBenchExec(HostCase):
 
         ran = self.run("exec", "build", "--", *touching(self.ran), env=caller)
 
-        assert ran.returncode == 0, (
-            f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
-        )
+        assert ran.returncode == 0, f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
         ran_at_all = self.ran.exists()
         assert ran_at_all, f"the command ran: ran={ran_at_all}"
         self.assert_nothing_left(BOARD)
 
-    @pytest.mark.parametrize(
-        ("place", "added"), [("build", BENCH_ENV), (BOARD, {})], ids=["build", "a board"]
-    )
-    def test_the_command_gets_the_callers_environment_and_build_also_gets_bench_env(
-        self, place, added
-    ):
+    @pytest.mark.parametrize(("place", "added"), [("build", BENCH_ENV), (BOARD, {})], ids=["build", "a board"])
+    def test_the_command_gets_the_callers_environment_and_build_also_gets_bench_env(self, place, added):
         """(ii) the command's environment, as a child process sees it."""
         self.bench_env.write_text("".join(f"{key}={value}\n" for key, value in BENCH_ENV.items()))
         # A set LC_ALL keeps Python from coercing the locale at exec's start-up, which would add
@@ -343,9 +327,7 @@ class TestBenchExec(HostCase):
         extra = {key: seen[key] for key in seen.keys() - expected.keys()}
         removed = sorted(expected.keys() - seen.keys())
         changed = {
-            key: (seen[key], expected[key])
-            for key in seen.keys() & expected.keys()
-            if seen[key] != expected[key]
+            key: (seen[key], expected[key]) for key in seen.keys() & expected.keys() if seen[key] != expected[key]
         }
         assert extra == {}, f"exec adds no other variable for {place}: {extra}"
         assert removed == [], f"exec removes no variable for {place}: {removed}"
@@ -369,9 +351,7 @@ class TestBenchExec(HostCase):
         assert alive == [], f"the job ends, its nested exec never waiting on the job: {alive}"
         expected = [str(self.trees["build"].resolve()), sha]
         printed, said = out.read_text().splitlines(), err.read_text()
-        assert printed == expected, (
-            f"the nested command runs in the builder at its commit: {printed}"
-        )
+        assert printed == expected, f"the nested command runs in the builder at its commit: {printed}"
         assert said == "", f"a pass-through prints nothing: {said!r}"
         self.assert_nothing_left(BOARD)
 

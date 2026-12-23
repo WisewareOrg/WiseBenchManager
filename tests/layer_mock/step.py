@@ -18,13 +18,9 @@ CONTROL = Path(_PATHS["control"])
 
 
 def record(step, args=(), module="", image=None):
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], capture_output=True, text=True
-    ).stdout.strip()
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     seen = ("LAYER_MOCK_MISE",)
-    env = {
-        key: value for key, value in os.environ.items() if key.startswith("BENCH_") or key in seen
-    }
+    env = {key: value for key, value in os.environ.items() if key.startswith("BENCH_") or key in seen}
     with LOG.open("a") as log:
         line = {
             "step": step,

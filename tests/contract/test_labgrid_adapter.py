@@ -17,7 +17,7 @@ POLLED_EVERY = 0.05
 
 
 class TestTheWaitingNotice:
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `line` notices a wait once.
 
@@ -68,7 +68,7 @@ class TestTheWaitingNotice:
 
 
 class TestClose:
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `close()` ends the process's session.
 
@@ -98,7 +98,7 @@ class TestClose:
 
 
 class TestHolder:
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `holder(place)` is the user holding a place.
 
@@ -130,7 +130,7 @@ class TestHolder:
 
 
 class TestTags:
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `tags()` is every place's tags by its name.
 
@@ -172,7 +172,7 @@ class ReservingCase:
 
 
 class TestWaiting(ReservingCase):
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `waiting(place)` is that place's line.
 
@@ -219,7 +219,7 @@ class TestWaiting(ReservingCase):
 
 
 class TestCancel(ReservingCase):
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `cancel(token)` is whether the reservation was there.
     """
@@ -243,7 +243,7 @@ class TestCancel(ReservingCase):
 
 
 class TestWhileTheCoordinatorIsDown(ReservingCase):
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     A stopped coordinator is `LabgridError`.
 

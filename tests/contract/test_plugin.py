@@ -178,9 +178,7 @@ class TestTheFixtures(SuiteCase):
         ],
         ids=["candidate unset", "candidate", "image unset", "image as a path"],
     )
-    def test_a_fixture_is_its_command_line_option_and_none_without_it(
-        self, fixture, args, expected
-    ):
+    def test_a_fixture_is_its_command_line_option_and_none_without_it(self, fixture, args, expected):
         body = f"def test_value({fixture}):\n    print('VALUE=' + repr({fixture}))\n"
 
         result = self.run(body, "-s", *args)

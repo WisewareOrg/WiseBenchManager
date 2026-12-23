@@ -28,7 +28,7 @@ class NeverListens:
 
 
 class TestStarting:
-    """ADR 0002, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve.
+    """ADR 0002 rev 1, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve.
 
     It leaves no process behind.
     """
@@ -39,9 +39,7 @@ class TestStarting:
         self.bin = tmp_path / "bin"
         self.bin.mkdir()
         monkeypatch.setenv("PATH", str(self.bin))
-        self.server = proxy.Proxy(
-            tmp_path / "recording.har", tmp_path / "proxy.log", tmp_path / "proxy.flows"
-        )
+        self.server = proxy.Proxy(tmp_path / "recording.har", tmp_path / "proxy.log", tmp_path / "proxy.flows")
 
     def put_mitmdump_on_path(self):
         """An executable `mitmdump` on `PATH`; it is never run, `Popen` being the mock."""
@@ -62,9 +60,7 @@ class TestStarting:
 
         took = time.monotonic() - since
         assert took < 2, f"it gives up at the listen bound of 0.3 s, not {took:.1f} s"
-        assert process.calls == ["kill", "wait"], (
-            f"the process is killed, then reaped: {process.calls}"
-        )
+        assert process.calls == ["kill", "wait"], f"the process is killed, then reaped: {process.calls}"
 
     def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(self):
         with pytest.raises(OSError) as raised:

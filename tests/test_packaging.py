@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestTheWheel:
-    """ADR 0007: `wisebench`'s wheel, as a layer's `uv sync` builds it from the path source."""
+    """ADR 0007 rev 1: `wisebench`'s wheel, as a layer's `uv sync` builds it from the path source."""
 
     @pytest.fixture(autouse=True)
     def _wheel(self, tmp_path, layer_project):

@@ -189,9 +189,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
             self.mocks.jobs.return_value = list(jobs)
             return self.mocks
         mocks = self.mocks = types.SimpleNamespace(
-            jobs=self.enterContext(
-                mock.patch.object(bench_io.BenchIO, "jobs", autospec=True, return_value=list(jobs))
-            ),
+            jobs=self.enterContext(mock.patch.object(bench_io.BenchIO, "jobs", autospec=True, return_value=list(jobs))),
             preview=self.enterContext(
                 mock.patch.object(
                     bench_io.BenchIO,
@@ -201,9 +199,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
                 )
             ),
             start=self.enterContext(
-                mock.patch.object(
-                    bench_run, "start_by_hand", autospec=True, return_value=(NAME, "5" * 40)
-                )
+                mock.patch.object(bench_run, "start_by_hand", autospec=True, return_value=(NAME, "5" * 40))
             ),
         )
         return mocks
@@ -355,7 +351,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
 
 
 class TestRun(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: the Run tab.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: the Run tab.
 
     Run shows the run's title, stages and the selected stage's log, follows the board's run, and
     keeps what was read when a labgrid read fails.
@@ -384,9 +380,7 @@ class TestRun(WatchCase):
                 lambda: self.shown("#state"), lambda value: "RUNNING" in value, "the run is live"
             )
             self.labgrid.stop()
-            await self.assert_eventually(
-                lambda: self.message, lambda value: value != "", "the failed read is said"
-            )
+            await self.assert_eventually(lambda: self.message, lambda value: value != "", "the failed read is said")
             state = self.shown("#state")
 
             assert "RUNNING" in state, f"an unread holder is not taken as none: {state!r}"
@@ -408,9 +402,7 @@ class TestRun(WatchCase):
             await self.press("1")
             back = self.stage
 
-            assert followed == ["build", "bundle", "host_suite"], (
-                f"it follows with nothing picked: {followed!r}"
-            )
+            assert followed == ["build", "bundle", "host_suite"], f"it follows with nothing picked: {followed!r}"
             assert picked == "bundle", f"a picked stage stays: {picked!r}"
             assert back == "target_suite", f"1 goes back to the stage running: {back!r}"
 
@@ -423,9 +415,7 @@ class TestRun(WatchCase):
             await self.read()
 
             rows = [line.strip() for line in self.log.lines]
-            assert rows == ["a", "b", "", "x<2028>y", "c"], (
-                f"each line once, blank lines included: {rows!r}"
-            )
+            assert rows == ["a", "b", "", "x<2028>y", "c"], f"each line once, blank lines included: {rows!r}"
 
     async def test_another_stage_replaces_the_lines(self):
         self.record(run_log("build", precondition=output("p"), build=output("a", "b")))
@@ -455,13 +445,11 @@ class TestRun(WatchCase):
 
             assert at_end > 0, f"the log is longer than its pane: {at_end!r}"
             assert held == 0, f"scrolled up, it holds still: {held!r}"
-            assert followed == at_end + 2, (
-                f"G follows the log as it grows: {followed!r}, expected {at_end + 2!r}"
-            )
+            assert followed == at_end + 2, f"G follows the log as it grows: {followed!r}, expected {at_end + 2!r}"
 
 
 class TestSuite(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: a suite stage's tests.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: a suite stage's tests.
 
     A suite stage lists its tests, open when running or failed, with the suite's own output and
     each test's lines.
@@ -483,12 +471,8 @@ class TestSuite(WatchCase):
             await self.read()
             after = {name: opened for name, opened, _ in self.tests}
 
-            assert before == {"a": False, "b": True, "c": True, "d": False}, (
-                f"running and failed: {before!r}"
-            )
-            assert after == {"a": False, "b": True, "c": False, "d": False}, (
-                f"c passed and closed: {after!r}"
-            )
+            assert before == {"a": False, "b": True, "c": True, "d": False}, f"running and failed: {before!r}"
+            assert after == {"a": False, "b": True, "c": False, "d": False}, f"c passed and closed: {after!r}"
 
     async def test_the_cursor_lands_on_the_first_failed_else_the_running_else_the_first(self):
         body = queued("a", "b", "c") + started_log("a", 26, "x")
@@ -511,12 +495,8 @@ class TestSuite(WatchCase):
             await self.read()
             kept = self.cursor_row
 
-            assert landed == ["a", "b", "b", "a"], (
-                f"running, the next running, failed, the first: {landed!r}"
-            )
-            assert kept == "c", (
-                f"with the focus in the tests, the cursor is the operator's: {kept!r}"
-            )
+            assert landed == ["a", "b", "b", "a"], f"running, the next running, failed, the first: {landed!r}"
+            assert kept == "c", f"with the focus in the tests, the cursor is the operator's: {kept!r}"
 
     async def test_a_suites_own_output_is_the_first_row_open_when_the_stage_errored(self):
         for state, opened in (("error", True), ("failed", False)):
@@ -531,12 +511,8 @@ class TestSuite(WatchCase):
                     await self.press("3", "j", "enter")
                     output_row, test = self.tests[:2]
 
-                    assert output_row.name == "output", (
-                        f"the suite's own output is first: {output_row.name!r}"
-                    )
-                    assert output_row.open is opened, (
-                        f"open when the stage errored: {output_row.open!r}"
-                    )
+                    assert output_row.name == "output", f"the suite's own output is first: {output_row.name!r}"
+                    assert output_row.open is opened, f"open when the stage errored: {output_row.open!r}"
                     assert test.name == "a", f"the tests follow: {test.name!r}"
 
     async def test_a_fold_is_the_operators_and_a_test_opens_on_all_its_output(self):
@@ -553,9 +529,7 @@ class TestSuite(WatchCase):
             await self.press("G", "space")
             opened = self.tests
 
-            assert left == [True, False], (
-                f"the passed test opened, the running one folded: {left!r}"
-            )
+            assert left == [True, False], f"the passed test opened, the running one folded: {left!r}"
             assert after_read == [True, False], f"both stay as they were left: {after_read!r}"
             assert opened == [("a", True, ["passed"]), ("b", True, ["one", "two"])], (
                 f"opened on all of its output: {opened!r}"
@@ -583,7 +557,7 @@ class TestSuite(WatchCase):
 
 
 class TestSearch(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: `/` and `n` search.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: `/` and `n` search.
 
     `/` and `n` search the log shown, opening the test a match is in.
     """
@@ -642,7 +616,7 @@ class TestSearch(WatchCase):
 
 
 class TestHistory(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: the History tab.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: the History tab.
 
     History lists every run of the board on disk, and `Enter` shows one.
     """
@@ -701,7 +675,7 @@ class TestHistory(WatchCase):
 
 
 class TestQueue(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: the Queue tab.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: the Queue tab.
 
     Queue lists the board's waiting jobs from labgrid's reservation list, read on entering and
     each period.
@@ -732,14 +706,10 @@ class TestQueue(WatchCase):
         async with self.watch():
             unread = io.jobs.call_count
             await self.press("2")
-            await self.assert_eventually(
-                lambda: io.jobs.call_count, lambda value: value == 1, "read on entering"
-            )
+            await self.assert_eventually(lambda: io.jobs.call_count, lambda value: value == 1, "read on entering")
             self.periods(queue=OFTEN)
             await self.press("1", "2")
-            await self.assert_eventually(
-                lambda: io.jobs.call_count, lambda value: value > 4, "read each period"
-            )
+            await self.assert_eventually(lambda: io.jobs.call_count, lambda value: value > 4, "read each period")
             await self.press("1")
             left = io.jobs.call_count
             await asyncio.sleep(20 * OFTEN)
@@ -755,18 +725,14 @@ class TestQueue(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.assert_eventually(
-                lambda: self.shas_shown(), lambda value: value == ["3333333"], "a read"
-            )
+            await self.assert_eventually(lambda: self.shas_shown(), lambda value: value == ["3333333"], "a read")
             io.jobs.side_effect = RuntimeError("labgrid is down")
             await self.assert_eventually(
                 lambda: self.message, lambda value: value == "labgrid is down", "why it failed"
             )
             kept = self.shas_shown()
             io.jobs.side_effect = [[job(token="T4", sha="4444444")]] * 1000
-            await self.assert_eventually(
-                lambda: self.shas_shown(), lambda value: value == ["4444444"], "the next"
-            )
+            await self.assert_eventually(lambda: self.shas_shown(), lambda value: value == ["4444444"], "the next")
 
             assert kept == ["3333333"], f"the rows there were: {kept!r}"
 
@@ -783,9 +749,7 @@ class TestQueue(WatchCase):
 
         async with self.watch():
             await self.press("2")
-            await self.assert_eventually(
-                lambda: len(self.shas_shown()), lambda value: value == 3, "a read"
-            )
+            await self.assert_eventually(lambda: len(self.shas_shown()), lambda value: value == 3, "a read")
             await self.press("j")
             at = [self.sha_at_cursor()]
             for jobs in (
@@ -800,13 +764,11 @@ class TestQueue(WatchCase):
                 await self.pilot.pause()
                 at.append(self.sha_at_cursor())
 
-            assert at == ["4444444", "4444444", "4444444", "2222222"], (
-                f"its job, else the first: {at!r}"
-            )
+            assert at == ["4444444", "4444444", "4444444", "2222222"], f"its job, else the first: {at!r}"
 
 
 class TestRunCommand(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: `:run`.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: `:run`.
 
     `:run [-C <dir>] <ref>` previews the ref and starts a job on the shown board, as `bench
     test` does.
@@ -915,7 +877,7 @@ class TestRunCommand(WatchCase):
 
 
 class TestRemoveCommand(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: `:remove`.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: `:remove`.
 
     `:remove` cancels the reservation of the job selected when the command line opened.
     """
@@ -980,9 +942,7 @@ class TestRemoveCommand(WatchCase):
                 lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "the queue"
             )
             await self.press("g")
-            await self.assert_eventually(
-                lambda: self.row_of("#queue-rows"), lambda value: value == "running", "on it"
-            )
+            await self.assert_eventually(lambda: self.row_of("#queue-rows"), lambda value: value == "running", "on it")
             await self.command(":remove")
             said = self.message
             waiting = self.waiting_users()
@@ -1000,15 +960,13 @@ class TestRemoveCommand(WatchCase):
             said = self.message
             waiting = self.waiting_users()
 
-            assert on_queue == "queue", (
-                f"the Queue shows, its cursor on a waiting row: {on_queue!r}"
-            )
+            assert on_queue == "queue", f"the Queue shows, its cursor on a waiting row: {on_queue!r}"
             assert "only a waiting job can be removed" in said, f"why not: {said!r}"
             assert waiting == [FIRST, SECOND], f"nothing is removed: {waiting!r}"
 
 
 class TestBenchCommands(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: the timer.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: the timer.
 
     `:disable` stops the CI timer, `:enable` asks first, and any other command changes nothing.
     """
@@ -1134,7 +1092,7 @@ class TestBenchCommands(WatchCase):
 
 
 class TestBoards(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: one board at a time.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: one board at a time.
 
     One board at a time: `b` / `B` switch, and only boards whose env.yaml is in are shown.
     """
@@ -1161,16 +1119,12 @@ class TestBoards(WatchCase):
     async def test_the_view_opens_on_the_first_board_by_name_named_in_an_outlined_box(self):
         async with self.watch():
             box = self.board_box
-            state_after_box = self.app.query_one("#bottom").children.index(
-                self.app.query_one("#state")
-            )
+            state_after_box = self.app.query_one("#bottom").children.index(self.app.query_one("#state"))
             title = self.shown("#title")
 
             assert box.name == "alpha", f"the first board by name shows: {box.name!r}"
             assert box.outlined, f"its box is outlined: {box}"
-            assert state_after_box == 1, (
-                f"the state badge follows the board's box: {state_after_box!r}"
-            )
+            assert state_after_box == 1, f"the state badge follows the board's box: {state_after_box!r}"
             assert "alpha-run" in title, f"alpha's run shows: {title!r}"
 
     async def test_b_shows_the_next_open_board_and_capital_b_the_previous(self):
@@ -1180,14 +1134,10 @@ class TestBoards(WatchCase):
             await self.press("B")
             board_after_capital_b, title_after_capital_b = self.board_box.name, self.shown("#title")
 
-            assert board_after_b == "zero", (
-                f"b skips beta, which has no env.yaml: {board_after_b!r}"
-            )
+            assert board_after_b == "zero", f"b skips beta, which has no env.yaml: {board_after_b!r}"
             assert "PR #31" in title_after_b, f"zero's run shows: {title_after_b!r}"
             assert board_after_capital_b == "alpha", f"B goes back: {board_after_capital_b!r}"
-            assert "alpha-run" in title_after_capital_b, (
-                f"alpha's run shows again: {title_after_capital_b!r}"
-            )
+            assert "alpha-run" in title_after_capital_b, f"alpha's run shows again: {title_after_capital_b!r}"
 
     async def test_history_is_the_shown_boards_records(self):
         async with self.watch():
@@ -1213,7 +1163,7 @@ class TestBoards(WatchCase):
 
 
 class TestReads(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: reads never block.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: reads never block.
 
     Reads never block the keys, and looking around writes nothing.
     """
@@ -1276,9 +1226,7 @@ class TestReads(WatchCase):
             await self.pilot.pause(0.1)
         after, changes = self.snapshot(), self.commands()
 
-        assert typed == [":run main", ":remove", ":disable", ":enable"], (
-            f"each was typed: {typed!r}"
-        )
+        assert typed == [":run main", ":remove", ":disable", ":enable"], f"each was typed: {typed!r}"
         assert QUESTION in asked, f"the question was asked: {asked!r}"
         assert after == before, f"no byte and no mtime changes: {after!r}, expected {before!r}"
         assert processes == [], f"no process is started: {processes!r}"
@@ -1297,7 +1245,7 @@ class TestReads(WatchCase):
 
 
 class TestKeys(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: the key table.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: the key table.
 
     The key table, keys that arrive together acting as if typed one by one.
     """
@@ -1343,9 +1291,7 @@ class TestKeys(WatchCase):
             await self.press("3")
             for key, character in (("j", "j"), ("enter", "\r")):
                 self.app.post_message(events.Key(key, character))
-            await self.assert_eventually(
-                lambda: self.tab, lambda value: value == "run", "Enter opened a run"
-            )
+            await self.assert_eventually(lambda: self.tab, lambda value: value == "run", "Enter opened a run")
             title = self.shown("#title")
 
             assert OLDER in title, f"the one j moved to: {title!r}"
@@ -1367,9 +1313,7 @@ class TestKeys(WatchCase):
             )
             tab = self.tab
 
-            assert tab == "queue", (
-                f"`:run ` showed the Queue, and the `1` did not take it back: {tab!r}"
-            )
+            assert tab == "queue", f"`:run ` showed the Queue, and the `1` did not take it back: {tab!r}"
 
     async def test_keys_that_arrive_in_one_burst_act_as_if_typed_one_by_one(self):
         for name in (STAMP, OLDER, OLDEST):
@@ -1433,12 +1377,8 @@ class TestKeys(WatchCase):
         for name in (FIRST, SECOND, THIRD):
             self.wait_in_line(name)
         await self.press("2")
-        await self.assert_eventually(
-            lambda: self.tab, lambda value: value == "queue", "the Queue shows"
-        )
-        await self.assert_eventually(
-            lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "rows"
-        )
+        await self.assert_eventually(lambda: self.tab, lambda value: value == "queue", "the Queue shows")
+        await self.assert_eventually(lambda: len(self.keys_of("#queue-rows")), lambda value: value == 3, "rows")
 
     async def from_row_30(self, key):
         """The row a key moves History's cursor to from row 30."""
@@ -1482,9 +1422,7 @@ class TestKeys(WatchCase):
         async with self.watch():
             running = self.app.is_running
             await self.pilot.press(*":q", "enter")
-            await self.assert_eventually(
-                lambda: self.app.is_running, lambda value: not value, "it ends"
-            )
+            await self.assert_eventually(lambda: self.app.is_running, lambda value: not value, "it ends")
             code = self.app.return_code
 
             assert running, f"it was running: {running!r}"
@@ -1492,7 +1430,7 @@ class TestKeys(WatchCase):
 
 
 class TestCost(WatchCase):
-    """README "More than one board" and ADR 0006, `bench status --watch`: bounded work.
+    """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: bounded work.
 
     A key's and a read's work is bounded by what is drawn, not by the record's size.
     """
@@ -1551,9 +1489,7 @@ class TestCost(WatchCase):
 
             assert rows == 601, f"every record is in History: {rows!r}"
             assert first.open, f"the first test opened: {first.open!r}"
-            assert first.output == lines, (
-                f"on all of its lines: {len(first.output)} of {len(lines)}"
-            )
+            assert first.output == lines, f"on all of its lines: {len(first.output)} of {len(lines)}"
             self.assert_within(costs)
 
     async def test_a_live_reads_work_is_not_that_of_every_record_and_line(self):
@@ -1605,6 +1541,4 @@ class TestCost(WatchCase):
             assert counted == 12_000, f"with all of its lines: {counted} rows"
             assert 0 < styled <= bound, f"only drawn rows are styled: {styled}, at most {bound}"
             assert counted_after == 12_001, f"a new line is one row: {counted_after} rows"
-            assert after[:-1] == rows, (
-                f"the rows before it are the same rows: {after[:-1]!r}, expected {rows!r}"
-            )
+            assert after[:-1] == rows, f"the rows before it are the same rows: {after[:-1]!r}, expected {rows!r}"

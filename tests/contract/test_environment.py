@@ -23,7 +23,7 @@ from wisebench.lab import candidate
 
 
 class TestTheTreesOwnEnvironment:
-    """README "What a layer provides" and "The job" and ADR 0007: the tree's own environment.
+    """README "What a layer provides" and "The job" and ADR 0007 rev 1: the tree's own environment.
 
     Each tree's environment is made by real `uv sync --locked` under `mise exec`, offline.
     """
@@ -59,9 +59,7 @@ class TestTheTreesOwnEnvironment:
                 f"{name} imported wisebench from {suite.module}, not from {tree}/.venv"
             )
             applied = suite.env.get("LAYER_MOCK_MISE")
-            assert applied == "applied", (
-                f"{name} saw LAYER_MOCK_MISE={applied!r}, not the mise.toml's"
-            )
+            assert applied == "applied", f"{name} saw LAYER_MOCK_MISE={applied!r}, not the mise.toml's"
 
     def test_a_lock_the_project_has_moved_past_fails_the_checkout_and_is_posted(self):
         """Real uv refuses a stale lock: `stage checkout failed`, posted, naming the sync."""

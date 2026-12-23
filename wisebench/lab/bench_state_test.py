@@ -20,9 +20,7 @@ FAILURES = [
         id="stderr",
     ),
     pytest.param(dict(returncode=5, stderr=""), "systemctl failed: exit 5", id="no stderr"),
-    pytest.param(
-        dict(raises=OSError("no systemctl")), "systemctl failed: no systemctl", id="oserror"
-    ),
+    pytest.param(dict(raises=OSError("no systemctl")), "systemctl failed: no systemctl", id="oserror"),
     pytest.param(
         dict(raises=subprocess.TimeoutExpired("systemctl", 1)),
         f"systemctl failed: {subprocess.TimeoutExpired('systemctl', 1)}",
@@ -60,9 +58,7 @@ class TestTheTimer:
         return calls[0]
 
     @pytest.mark.parametrize(("change", "verb", "argv"), CHANGES)
-    def test_a_change_runs_its_verb_on_the_timer_unit_with_the_query_timeout(
-        self, change, verb, argv
-    ):
+    def test_a_change_runs_its_verb_on_the_timer_unit_with_the_query_timeout(self, change, verb, argv):
         returned = change("bench-run")
 
         command, kwargs = self.assert_one_call()
@@ -72,9 +68,7 @@ class TestTheTimer:
 
     @pytest.mark.parametrize(("change", "verb", "argv"), CHANGES)
     @pytest.mark.parametrize(("answer", "text"), FAILURES)
-    def test_a_change_that_fails_returns_the_failure_text_and_does_not_raise(
-        self, change, verb, argv, answer, text
-    ):
+    def test_a_change_that_fails_returns_the_failure_text_and_does_not_raise(self, change, verb, argv, answer, text):
         self.systemctl.answer(verb, **answer)
 
         returned = change("bench-run")
@@ -142,9 +136,7 @@ class TestLiveness:
             "record from main",
         ],
     )
-    def test_a_run_is_live_only_with_no_result_line_and_its_name_among_labgrids_users(
-        self, run, users, expected
-    ):
+    def test_a_run_is_live_only_with_no_result_line_and_its_name_among_labgrids_users(self, run, users, expected):
         live = bench_state.is_live(run, users)
 
         assert live is expected, f"is_live is {live} for users {users}, not {expected}"

@@ -57,9 +57,7 @@ GET_AND_POST = [
 
 def fetch(port, url):
     """The body of `url` (a URL or a `Request`), fetched through the proxy on `port`, as text."""
-    opener = urllib.request.build_opener(
-        urllib.request.ProxyHandler({"http": f"http://127.0.0.1:{port}"})
-    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": f"http://127.0.0.1:{port}"}))
     return opener.open(url, timeout=5).read().decode()
 
 
@@ -117,7 +115,7 @@ class ProxyCase:
 
 
 class TestTheReplay(ProxyCase):
-    """ADR 0002, replay with mitmproxy: a recorded request is served; anything else is killed.
+    """ADR 0002 rev 1, replay with mitmproxy: a recorded request is served; anything else is killed.
 
     `served()` and `killed()` read mitmdump's own flow file back.
     """
@@ -217,7 +215,7 @@ class TestTheReplay(ProxyCase):
 
 
 class TestStarting(ProxyCase):
-    """ADR 0002, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve.
+    """ADR 0002 rev 1, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve.
 
     The cases that need no real mitmdump are in `wisebench/fixtures/proxy_test.py`.
     """
@@ -237,7 +235,7 @@ class TestStarting(ProxyCase):
 
 
 class TestTheFlowFile(ProxyCase):
-    """ADR 0002, replay with mitmproxy: the flow file mitmdump saves is read back while it grows.
+    """ADR 0002 rev 1, replay with mitmproxy: the flow file mitmdump saves is read back while it grows.
 
     A trailing record cut mid-write is tolerated; any other read failure raises.
     """
@@ -280,9 +278,7 @@ class TestTheFlowFile(ProxyCase):
         assert "FlowReadException" in err, f"mitmproxy's own error is shown: {err!r}"
 
 
-SUITE_PROLOGUE = (
-    "import urllib.error\nimport urllib.request\n\nimport pytest\n\n\n" + inspect.getsource(fetch)
-)
+SUITE_PROLOGUE = "import urllib.error\nimport urllib.request\n\nimport pytest\n\n\n" + inspect.getsource(fetch)
 
 
 class TestTheProxyFixture(SuiteCase):
@@ -309,9 +305,7 @@ class TestTheProxyFixture(SuiteCase):
 
     def recorded(self, record_dir):
         """`test_it`'s properties in the record's `report.jsonl`, by name."""
-        reports = [
-            json.loads(line) for line in (record_dir / "report.jsonl").read_text().splitlines()
-        ]
+        reports = [json.loads(line) for line in (record_dir / "report.jsonl").read_text().splitlines()]
         return {
             name: value
             for report in reports
@@ -352,8 +346,7 @@ class TestTheProxyFixture(SuiteCase):
                 id="one request replayed twice",
             ),
             pytest.param(
-                "pytest.raises((urllib.error.URLError, ConnectionError), fetch, proxy.port, "
-                f"{MISS_URL!r})",
+                f"pytest.raises((urllib.error.URLError, ConnectionError), fetch, proxy.port, {MISS_URL!r})",
                 {"served_count": 0, "killed_count": 1},
                 id="a miss",
             ),

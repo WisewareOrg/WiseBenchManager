@@ -37,9 +37,7 @@ def state_folder():
     try:
         folder = Path(value).expanduser()
     except (TypeError, RuntimeError) as exc:
-        raise ValueError(
-            f"[state] folder in {settings} is not an absolute path: {value!r}"
-        ) from exc
+        raise ValueError(f"[state] folder in {settings} is not an absolute path: {value!r}") from exc
     if not folder.is_absolute():
         raise ValueError(f"[state] folder in {settings} is not an absolute path: {value!r}")
     folder.mkdir(parents=True, exist_ok=True)

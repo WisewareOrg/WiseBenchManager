@@ -40,7 +40,11 @@ dev = [
     "pytest-randomly>=5.1.0",
     "pytest-xdist>=3.9.0",
     "ruff>=0.17.0",
+    "wise-ci",
 ]
+
+[tool.uv.sources]
+wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "4bfd7577007fb574cfb88a498186b89bee06c7b8" }
 
 [tool.hatch.build.targets.wheel]
 exclude = ["*_test.py"]
@@ -52,13 +56,11 @@ pythonpath = ["tests"]
 addopts = "-p no:wisebench -p no:labgrid -p pytester -n auto --dist worksteal --import-mode=importlib"
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "D"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "D", "D417"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
-[tool.ruff.lint.per-file-ignores]
-"{tests/**,**/*_test.py,conftest.py}" = ["D102", "D103", "D105", "D107"]

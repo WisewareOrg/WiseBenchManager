@@ -12,7 +12,7 @@ WiseBenchManager)
 
 ## Context
 
-ADR 0001 puts the checks on pytest, with fixtures and a plugin from WiseBenchManager. Which
+ADR 0001 rev 2 puts the checks on pytest, with fixtures and a plugin from WiseBenchManager. Which
 interpreter runs those suites, and which WiseBenchManager supplies the fixtures, is a separate
 choice: the host's, or the layer's.
 

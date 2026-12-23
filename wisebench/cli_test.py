@@ -19,9 +19,7 @@ ARGV_BY_SUBCOMMAND = {
     "exec": ["exec", "build", "--", "true"],
 }
 SUBCOMMANDS = next(
-    action
-    for action in cli.build_parser()._actions
-    if isinstance(action, argparse._SubParsersAction)
+    action for action in cli.build_parser()._actions if isinstance(action, argparse._SubParsersAction)
 ).choices
 
 
@@ -113,9 +111,7 @@ class TestTheTestCommand(CliCase):
         ],
         ids=["the ref does not resolve", "the fetch fails"],
     )
-    def test_a_job_that_cannot_be_started_exits_2_saying_why_and_nothing_is_started(
-        self, raised, says
-    ):
+    def test_a_job_that_cannot_be_started_exits_2_saying_why_and_nothing_is_started(self, raised, says):
         self.start.side_effect = raised
 
         exited = cli.main(["test", "--board", "b", "no-such-ref"])
@@ -156,9 +152,7 @@ class TestTheStateFolderKey(CliCase):
     """
 
     @pytest.mark.parametrize("subcommand", SUBCOMMANDS)
-    def test_a_refused_state_folder_ends_each_subcommand_with_exit_2_before_it_starts(
-        self, subcommand
-    ):
+    def test_a_refused_state_folder_ends_each_subcommand_with_exit_2_before_it_starts(self, subcommand):
         argv = ARGV_BY_SUBCOMMAND.get(subcommand)
         settings_file().write_text("")
         with pytest.raises(ValueError) as refused:

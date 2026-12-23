@@ -59,9 +59,7 @@ class TestTheCheckSettings(CheckCase):
             ("acme/layer", 1, "key", None, "check"),
         ],
     )
-    def test_init_raises_valueerror_naming_a_none_argument(
-        self, repo, app_id, private_key, check_name, missing
-    ):
+    def test_init_raises_valueerror_naming_a_none_argument(self, repo, app_id, private_key, check_name, missing):
         with pytest.raises(ValueError) as raised:
             check.Check(repo, app_id, private_key, check_name, "m")
 
@@ -85,12 +83,8 @@ class TestACheckRun(CheckCase):
     @pytest.fixture(autouse=True)
     def _github(self, _key):
         self.repository = create_autospec(Repository.Repository, instance=True)
-        self.repository.create_check_run.return_value = create_autospec(
-            CheckRun.CheckRun, instance=True
-        )
-        self.repository.get_check_run.return_value = create_autospec(
-            CheckRun.CheckRun, instance=True
-        )
+        self.repository.create_check_run.return_value = create_autospec(CheckRun.CheckRun, instance=True)
+        self.repository.get_check_run.return_value = create_autospec(CheckRun.CheckRun, instance=True)
         self.repository.get_commit.return_value = create_autospec(Commit.Commit, instance=True)
         self.github = create_autospec(Github, instance=True)
         self.github.get_repo.return_value = self.repository
@@ -166,9 +160,7 @@ class TestACheckRun(CheckCase):
         ], f"it is completed with the verdict and the record: {edited}"
 
     @pytest.mark.parametrize("conclusion", INVALID_CONCLUSIONS)
-    def test_complete_raises_valueerror_on_an_invalid_conclusion_and_never_calls_github(
-        self, conclusion
-    ):
+    def test_complete_raises_valueerror_on_an_invalid_conclusion_and_never_calls_github(self, conclusion):
         with pytest.raises(ValueError) as raised:
             self.check().complete(42, conclusion, "title", "summary")
 
@@ -258,12 +250,8 @@ class TestTheMergeQueue(CheckCase):
         assert request["variables"] == {"owner": "acme", "name": "layer"}, (
             f"it asks for acme/layer: {request['variables']}"
         )
-        assert 'mergeQueue(branch: "main")' in request["query"], (
-            f"it asks for main's queue: {request['query']}"
-        )
-        assert "entries(first: 50)" in request["query"], (
-            f"it asks for the first 50 entries: {request['query']}"
-        )
+        assert 'mergeQueue(branch: "main")' in request["query"], f"it asks for main's queue: {request['query']}"
+        assert "entries(first: 50)" in request["query"], f"it asks for the first 50 entries: {request['query']}"
 
     def test_merge_queue_of_an_empty_queue_is_empty(self):
         self.answer({"data": {"repository": {"mergeQueue": {"entries": {"nodes": []}}}}})

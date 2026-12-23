@@ -105,9 +105,7 @@ class Coordinator:
                     labgrid_adapter.close()
                 finally:
                     took = running.terminate()
-            assert took < cls.GRACE, (
-                f"the coordinator took {took:.1f} s to stop: a client still holds a session"
-            )
+            assert took < cls.GRACE, f"the coordinator took {took:.1f} s to stop: a client still holds a session"
 
     def terminate(self):
         """Stop the coordinator as its owner does, with SIGTERM; the seconds it took to exit.
@@ -336,9 +334,7 @@ class LayerMock:
         tools = self.origin / "tools"
         tools.mkdir()
         shutil.copy(LAYER_MOCK / "step.py", tools / "step.py")
-        (tools / "layer_mock.json").write_text(
-            json.dumps({"log": str(self.log), "control": str(self.control)})
-        )
+        (tools / "layer_mock.json").write_text(json.dumps({"log": str(self.log), "control": str(self.control)}))
         hook = f"{sys.executable} tools/step.py"
         published, bundle = f"build/deploy/images/{MACHINE}", f"update-bundle-{MACHINE}.raucb"
         (self.origin / "bench.toml").write_text(
@@ -373,9 +369,7 @@ class LayerMock:
         """Replace hook `name`'s command in `bench.toml` and commit it as `subject`; its sha."""
         toml = self.origin / "bench.toml"
         lines = toml.read_text().splitlines(keepends=True)
-        replaced = [
-            f'{name} = "{command}"\n' if line.startswith(f"{name} = ") else line for line in lines
-        ]
+        replaced = [f'{name} = "{command}"\n' if line.startswith(f"{name} = ") else line for line in lines]
         assert replaced != lines, f"bench.toml has no hook {name}"
         toml.write_text("".join(replaced))
         git(self.origin, "add", "bench.toml")
@@ -385,9 +379,7 @@ class LayerMock:
     def clone_to(self, path):
         """Clone the layer to `path`: a working copy of the owner's, apart from the bench's."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            ["git", "clone", "-q", str(self.origin), str(path)], check=True, capture_output=True
-        )
+        subprocess.run(["git", "clone", "-q", str(self.origin), str(path)], check=True, capture_output=True)
 
     def make(self, **outcomes):
         """Make the named steps `fail` or `fault` in every run from here on."""

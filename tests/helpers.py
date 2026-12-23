@@ -116,20 +116,13 @@ def worktrees(clone):
         text=True,
     ).stdout
     return {
-        Path(line.removeprefix("worktree ")).resolve()
-        for line in listed.splitlines()
-        if line.startswith("worktree ")
+        Path(line.removeprefix("worktree ")).resolve() for line in listed.splitlines() if line.startswith("worktree ")
     }
 
 
 def has_commit(repo, sha):
     """Whether `repo` holds the commit `sha`."""
-    return (
-        subprocess.run(
-            ["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo, capture_output=True
-        ).returncode
-        == 0
-    )
+    return subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo, capture_output=True).returncode == 0
 
 
 def write_bench_toml(
@@ -302,9 +295,7 @@ def github_app(directory):
     """
     key = directory / "app.pem"
     key.write_text("not-a-real-key")
-    add_settings(
-        f'[github]\nrepo = "{GITHUB_REPO}"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n'
-    )
+    add_settings(f'[github]\nrepo = "{GITHUB_REPO}"\napp_id = 7\nprivate_key = "{key}"\ncheck = "bench"\n')
 
 
 REAL_CHECK = type("RealCheck", (), dict(vars(check.Check)))

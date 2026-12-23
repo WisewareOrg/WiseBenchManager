@@ -78,9 +78,7 @@ class TestRecords:
         assert build.lines == ("out � line",), f"a bad byte is replaced: {build.lines}"
 
     def test_a_last_line_without_its_newline_is_held_until_the_newline_lands(self):
-        run_dir = self.write(
-            text=TEST_STARTED + mark("stage build started", 1) + "half an output line"
-        )
+        run_dir = self.write(text=TEST_STARTED + mark("stage build started", 1) + "half an output line")
 
         before_newline = self.build().lines
         self.append(run_dir, b"\n")
@@ -162,9 +160,7 @@ class TestRecords:
 
         left = [run.record for run in self.records.runs()]
 
-        assert sorted(before) == sorted([STAMP, "20261111T000000Z"]), (
-            f"both runs are read before the damage: {before}"
-        )
+        assert sorted(before) == sorted([STAMP, "20261111T000000Z"]), f"both runs are read before the damage: {before}"
         assert left == [STAMP], f"the damaged run drops out: {left}"
 
     def test_a_same_size_rewrite_with_the_old_mtime_is_not_reread_but_a_size_change_is(self):

@@ -139,10 +139,7 @@ def real_run():
     It is of kind=test, and every stage passed.
     """
     suite_reports = {
-        suite_name: [
-            json.loads(line)
-            for line in (REAL_RUN / suite_name / "report.jsonl").read_text().splitlines()
-        ]
+        suite_name: [json.loads(line) for line in (REAL_RUN / suite_name / "report.jsonl").read_text().splitlines()]
         for suite_name in ("host_suite", "target_suite")
     }
     return runlog.parse_run(STAMP, (REAL_RUN / "bench.log").read_text(), suite_reports)

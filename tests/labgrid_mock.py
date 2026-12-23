@@ -221,7 +221,5 @@ def install(monkeypatch):
     labgrid = Labgrid()
     for name in ANSWERS:
         real = getattr(labgrid_adapter, name)
-        monkeypatch.setattr(
-            labgrid_adapter, name, mock.create_autospec(real, side_effect=getattr(labgrid, name))
-        )
+        monkeypatch.setattr(labgrid_adapter, name, mock.create_autospec(real, side_effect=getattr(labgrid, name)))
     return labgrid

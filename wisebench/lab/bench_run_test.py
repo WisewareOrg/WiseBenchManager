@@ -102,9 +102,7 @@ class BenchRunCase:
 
     def cannot_clone(self):
         """Name a repo that ssh cannot reach in the settings, and keep ssh from asking anyone."""
-        settings_file().write_text(
-            settings_file().read_text().replace(GITHUB_REPO, "acme/unreachable")
-        )
+        settings_file().write_text(settings_file().read_text().replace(GITHUB_REPO, "acme/unreachable"))
         self.monkeypatch.setenv("GIT_SSH_COMMAND", "false")
 
     def a_job(self, board="prod", kind="test", pr=None, check_id=None):
@@ -126,10 +124,7 @@ class BenchRunCase:
     def launched(self):
         """The arguments of each `launch` call, by name."""
         signature = inspect.signature(LAUNCH)
-        return [
-            signature.bind(*each.args, **each.kwargs).arguments
-            for each in self.launch.call_args_list
-        ]
+        return [signature.bind(*each.args, **each.kwargs).arguments for each in self.launch.call_args_list]
 
     def meanwhile(self, act):
         """Run `act` on a thread of its own; its future, waited for when the test ends."""
@@ -140,9 +135,7 @@ class BenchRunCase:
 class TestJobNames:
     """README "Commands": a job's labgrid name says what it is."""
 
-    @pytest.mark.parametrize(
-        ("kind", "board"), [("test", "prod"), ("run", "zero"), ("run", "my-board")]
-    )
+    @pytest.mark.parametrize(("kind", "board"), [("test", "prod"), ("run", "zero"), ("run", "my-board")])
     def test_a_jobs_name_gives_back_its_kind_and_sha7(self, kind, board):
         parsed = bench_run.parse_name(bench_run.job_name(kind, board, A_SHA))
 
@@ -215,18 +208,14 @@ class TestPost(BenchRunCase):
         ],
         ids=["passed", "failed", "bench fault"],
     )
-    def test_a_ci_jobs_verdict_completes_its_check_from_the_host_settings_alone(
-        self, failure, conclusion, title
-    ):
+    def test_a_ci_jobs_verdict_completes_its_check_from_the_host_settings_alone(self, failure, conclusion, title):
         held = sorted(self.root.iterdir())
         assert held == [], f"the state folder holds no tree: {held}"
 
         self.job._post(failure, self.RUN_DIR)
 
         completed = self.github.completed
-        assert completed == self.completed(conclusion, title), (
-            f"check 42 is completed with the verdict: {completed}"
-        )
+        assert completed == self.completed(conclusion, title), f"check 42 is completed with the verdict: {completed}"
         made = sorted(self.root.iterdir())
         assert made == [], f"posting reads and makes no tree: {made}"
 
@@ -245,9 +234,7 @@ class TestJobRun(BenchRunCase):
         ran = self.candidate.return_value.run.call_args
         return (
             inspect.signature(candidate.Candidate).bind(*made.args, **made.kwargs).arguments,
-            inspect.signature(candidate.Candidate.run)
-            .bind(None, *ran.args, **ran.kwargs)
-            .arguments,
+            inspect.signature(candidate.Candidate.run).bind(None, *ran.args, **ran.kwargs).arguments,
         )
 
     @pytest.mark.parametrize(
@@ -255,9 +242,7 @@ class TestJobRun(BenchRunCase):
         [("test", -1, lambda job: None), ("run", -2, lambda job: job._post)],
         ids=["by hand", "CI"],
     )
-    def test_a_job_hands_its_run_its_priority_its_boards_env_and_its_post(
-        self, kind, priority, post_of
-    ):
+    def test_a_job_hands_its_run_its_priority_its_boards_env_and_its_post(self, kind, priority, post_of):
         job = self.a_job(kind=kind, check_id=7)
 
         job.run()
@@ -416,9 +401,7 @@ class TestGitQuietly(BenchRunCase):
         second = head_sha(tree)
         git(tree, "checkout", "-q", first)
         (tree / "added.txt").write_text("untracked here\n")
-        refused = subprocess.run(
-            ["git", "checkout", second], cwd=tree, capture_output=True, text=True
-        )
+        refused = subprocess.run(["git", "checkout", second], cwd=tree, capture_output=True, text=True)
         lines = refused.stderr.splitlines()
         assert refused.returncode != 0, f"git refuses the checkout: {refused}"
         assert len(lines) > 1, f"git's refusal runs to more than one line: {lines}"
@@ -486,14 +469,10 @@ class TestStartByHand(BenchRunCase):
             pytest.param(labgrid_is_down, LabgridError, id="labgrid cannot be reached"),
             pytest.param(the_place_has_no_machine_tag, RuntimeError, id="no machine tag"),
             pytest.param(the_board_is_closed, RuntimeError, id="the board is closed"),
-            pytest.param(
-                the_ref_is_not_a_commit, subprocess.CalledProcessError, id="the ref is not a commit"
-            ),
+            pytest.param(the_ref_is_not_a_commit, subprocess.CalledProcessError, id="the ref is not a commit"),
             pytest.param(the_clone_cannot_be_made, BenchFailure, id="no clone can be made"),
             pytest.param(origin_cannot_be_fetched, BenchFailure, id="origin cannot be fetched"),
-            pytest.param(
-                the_source_cannot_be_fetched_from, BenchFailure, id="-C cannot be fetched from"
-            ),
+            pytest.param(the_source_cannot_be_fetched_from, BenchFailure, id="-C cannot be fetched from"),
         ],
     )
     def test_a_job_that_cannot_be_started_is_refused_and_nothing_is_launched(self, refusal, raised):
@@ -510,9 +489,7 @@ class TestStartByHand(BenchRunCase):
     def test_the_set_skip_build_and_pytest_arguments_given_reach_launch(self):
         self.board("prod")
 
-        bench_run.start_by_hand(
-            self.root, "prod", self.sha, set_name="replay", skip_build=True, pytest_args=["-x"]
-        )
+        bench_run.start_by_hand(self.root, "prod", self.sha, set_name="replay", skip_build=True, pytest_args=["-x"])
 
         launches = self.launched()
         assert len(launches) == 1, f"one job is launched: {launches}"
@@ -562,9 +539,7 @@ class TestStartByHand(BenchRunCase):
         (launched,) = launches
         assert launched["sha"] == unpushed, f"HEAD resolves in {source}: {launched}"
         assert has_commit(clone, unpushed), f"{unpushed} is fetched from {source}"
-        assert not has_commit(clone, pushed_since), (
-            f"origin is not fetched for -C: {pushed_since} is"
-        )
+        assert not has_commit(clone, pushed_since), f"origin is not fetched for -C: {pushed_since} is"
 
 
 class TestTick(BenchRunCase):
@@ -623,9 +598,7 @@ class TestTick(BenchRunCase):
         bench_run.tick(self.root)
 
         names = [name for _, name in self.github.started]
-        assert f"bench ({MACHINE})" not in names, (
-            f"nothing is started for the closed board: {names}"
-        )
+        assert f"bench ({MACHINE})" not in names, f"nothing is started for the closed board: {names}"
         jobs = self.jobs()
         assert jobs == [("three", self.first)], f"only the open board's job: {jobs}"
 
@@ -694,9 +667,7 @@ class TestTick(BenchRunCase):
         held = has_commit(clone, self.first)
         assert held, f"the tick made {clone}, holding the head entry: {held}"
         jobs = set(self.jobs())
-        assert jobs == {("zero", self.first), ("three", self.first)}, (
-            f"and launched the head entry's jobs: {jobs}"
-        )
+        assert jobs == {("zero", self.first), ("three", self.first)}, f"and launched the head entry's jobs: {jobs}"
 
     def test_a_tick_whose_clone_cannot_be_made_starts_no_check(self):
         self.cannot_clone()
@@ -802,9 +773,7 @@ class TestExec(BenchRunCase):
         [("build", state.builder), ("zero", lambda root: state.checkout(root, "zero"))],
         ids=["build", "a board"],
     )
-    def test_exec_from_a_subdirectory_runs_in_the_places_own_tree_at_the_callers_commit(
-        self, place, tree
-    ):
+    def test_exec_from_a_subdirectory_runs_in_the_places_own_tree_at_the_callers_commit(self, place, tree):
         subdirectory = self.caller / "sub"
         subdirectory.mkdir()
         self.monkeypatch.chdir(subdirectory)
@@ -824,9 +793,7 @@ class TestExec(BenchRunCase):
     ):
         tree = state.checkout(self.root, "zero")
         tree.mkdir()
-        refused = subprocess.run(
-            ["git", "status", "--porcelain"], cwd=tree, capture_output=True, text=True
-        )
+        refused = subprocess.run(["git", "status", "--porcelain"], cwd=tree, capture_output=True, text=True)
         assert refused.returncode != 0, f"git cannot use {tree}: {refused}"
 
         with pytest.raises(BenchFailure) as raised:

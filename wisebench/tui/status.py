@@ -226,10 +226,7 @@ class Watch(App):
         boards = state.boards(self.root)
         if not boards:
             return
-        if self.io.board in boards:
-            board = boards[(boards.index(self.io.board) + by) % len(boards)]
-        else:
-            board = boards[0]
+        board = boards[(boards.index(self.io.board) + by) % len(boards)] if self.io.board in boards else boards[0]
         self.io = BenchIO(self.root, board)
         self.query_one("#board").update(f" {self.io.board} ")
         self.record, self.entries, self.seen = None, [], rules.NOTHING

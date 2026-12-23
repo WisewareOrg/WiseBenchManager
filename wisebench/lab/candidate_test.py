@@ -66,9 +66,7 @@ class Record:
 
     def markers(self):
         """The run's `bench:` lines, their timestamps stripped."""
-        return [
-            re.sub(r"^bench: \S+ ", "", line) for line in self.lines() if line.startswith("bench: ")
-        ]
+        return [re.sub(r"^bench: \S+ ", "", line) for line in self.lines() if line.startswith("bench: ")]
 
 
 class Call(NamedTuple):
@@ -120,7 +118,7 @@ class Call(NamedTuple):
 
 
 def own_python(tree):
-    """ADR 0007's interpreter of `tree`'s own locked environment, `<tree>/.venv/bin/python`."""
+    """ADR 0007 rev 1's interpreter of `tree`'s own locked environment, `<tree>/.venv/bin/python`."""
     return str(tree / ".venv" / "bin" / "python")
 
 
@@ -207,9 +205,7 @@ class MockedRunCase:
         return subprocess.CompletedProcess(command, 0)
 
     def _step(self, command, **kwargs):
-        self.calls.append(
-            Call(command if isinstance(command, str) else list(command), kwargs.get("env"))
-        )
+        self.calls.append(Call(command if isinstance(command, str) else list(command), kwargs.get("env")))
         return 0
 
     def mocked_job(self, hooks=None, **options):
@@ -265,9 +261,7 @@ class TestAMockedRun(MockedRunCase):
             f"the builder's checkout, {checkouts[0]}, precedes the precondition, {precondition}"
         )
         host = self.calls.index(steps["host_suite"])
-        assert host < checkouts[1], (
-            f"the board's checkout, call {checkouts[1]}, comes after the host suite, {host}"
-        )
+        assert host < checkouts[1], f"the board's checkout, call {checkouts[1]}, comes after the host suite, {host}"
         board = self.calls.index(steps["board precondition"])
         assert checkouts[1] < board, (
             f"the board's checkout, call {checkouts[1]}, comes before its precondition, {board}"
@@ -299,9 +293,7 @@ class TestAMockedRun(MockedRunCase):
         python = own_python(self.tmp_path)
         for name in ("host_suite", "target_suite"):
             suite = self.named_steps()[name]
-            assert suite.pytest_python == python, (
-                f"{name} runs `mise exec -- {python} -m pytest`: {suite.command}"
-            )
+            assert suite.pytest_python == python, f"{name} runs `mise exec -- {python} -m pytest`: {suite.command}"
 
     def test_both_suites_tee_their_output_unbuffered(self):
         self.run_with_arguments()
@@ -363,7 +355,7 @@ class TestAMockedRun(MockedRunCase):
 
 
 class TestTheEnvironmentSteps(MockedRunCase):
-    """README "The job" and ADR 0007: each phase syncs, then probes, its candidate's environment."""
+    """README "The job" and ADR 0007 rev 1: each phase syncs, then probes, its candidate's environment."""
 
     def run_job(self):
         """Run a job whose own environment method runs."""
@@ -386,15 +378,9 @@ class TestTheEnvironmentSteps(MockedRunCase):
         ):
             sync_at, probe_at = self.calls.index(sync), self.calls.index(probe)
             hook_at = self.calls.index(hook)
-            assert checkout < sync_at, (
-                f"phase {phase}: the sync, {sync_at}, follows checkout {checkout}"
-            )
-            assert sync_at < probe_at, (
-                f"phase {phase}: the probe, {probe_at}, follows the sync {sync_at}"
-            )
-            assert probe_at < hook_at, (
-                f"phase {phase}: the precondition, {hook_at}, follows the probe {probe_at}"
-            )
+            assert checkout < sync_at, f"phase {phase}: the sync, {sync_at}, follows checkout {checkout}"
+            assert sync_at < probe_at, f"phase {phase}: the probe, {probe_at}, follows the sync {sync_at}"
+            assert probe_at < hook_at, f"phase {phase}: the precondition, {hook_at}, follows the probe {probe_at}"
 
     def test_the_probe_and_the_suites_run_without_the_host_pythonpath(self):
         self.monkeypatch.setenv("PYTHONPATH", "/the/hosts/package/copy")
@@ -455,9 +441,7 @@ class TestTheBuilderPhase(MockedRunCase):
             pytest.param({"image": [BUILT]}, False, BOARD, [BUILT], id="kept with a bundle"),
             pytest.param({"image": ["other"]}, False, BOARD, ["other"], id="holds any file"),
             pytest.param({"image": []}, True, BUILDER + BOARD, [BUILT], id="empty"),
-            pytest.param(
-                {"partial": ["planted"]}, True, BUILDER + BOARD, [BUILT], id="a stale .partial"
-            ),
+            pytest.param({"partial": ["planted"]}, True, BUILDER + BOARD, [BUILT], id="a stale .partial"),
         ],
     )
     def test_the_build_runs_holding_the_builder_only_when_no_image_is_kept(
@@ -553,9 +537,7 @@ class CheckoutCase:
 
     @pytest.fixture(autouse=True)
     def _checkout(self, monkeypatch, tmp_path, capsys):
-        monkeypatch.setattr(
-            candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30)
-        )
+        monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30))
         monkeypatch.chdir(tmp_path)
         repo_with_one_commit(tmp_path)
         write_bench_toml(tmp_path)
@@ -641,9 +623,7 @@ class TestTheRecord(CheckoutCase):
         markers = self.record.markers()
         expected = f"run started kind=test ref=HEAD name={self.name(pinned)}"
         assert markers[0] == expected, f"the ref as typed, the pinned name: {markers[0]!r}"
-        assert f"stage checkout passed sha={pinned}" in markers, (
-            f"{pinned} is checked out: {markers}"
-        )
+        assert f"stage checkout passed sha={pinned}" in markers, f"{pinned} is checked out: {markers}"
         assert markers[-1] == "run passed", f"the run passes, not {markers[-1]!r}"
 
     def test_begin_gets_the_log_after_run_started_and_before_the_first_hook(self):
@@ -733,19 +713,11 @@ class TestTheRecord(CheckoutCase):
         self.run()
 
         lines = self.record.lines()
-        begin = next(
-            i for i, line in enumerate(lines) if line.endswith("stage target_suite started")
-        )
+        begin = next(i for i, line in enumerate(lines) if line.endswith("stage target_suite started"))
         end = next(i for i, line in enumerate(lines) if line.endswith("stage target_suite passed"))
         section = lines[begin:end]
-        marks = [
-            re.sub(rf"^bench: {TIMESTAMP} ", "", line)
-            for line in section
-            if line.startswith("bench: ")
-        ]
-        queued = [
-            mark.removeprefix("test queued ") for mark in marks if mark.startswith("test queued ")
-        ]
+        marks = [re.sub(rf"^bench: {TIMESTAMP} ", "", line) for line in section if line.startswith("bench: ")]
+        queued = [mark.removeprefix("test queued ") for mark in marks if mark.startswith("test queued ")]
         expected = [
             "target_suite/test_marked.py::test_prints",
             "target_suite/test_marked.py::test_second",
@@ -758,15 +730,11 @@ class TestTheRecord(CheckoutCase):
         assert started[0] == f"test started {queued[0]}", f"the first test starts first: {started}"
         queued_at = next(i for i, line in enumerate(section) if " test queued " in line)
         setup_at = next(i for i, line in enumerate(section) if " setup " in line)
-        started_at = next(
-            i for i, line in enumerate(section) if line.endswith(f"test started {queued[0]}")
-        )
+        started_at = next(i for i, line in enumerate(section) if line.endswith(f"test started {queued[0]}"))
         output_at = section.index("distinctive-output-line")
         assert queued_at < setup_at, f"the queue, line {queued_at}, comes before setup, {setup_at}"
         assert setup_at < started_at, f"setup, line {setup_at}, comes before the test, {started_at}"
-        assert started_at < output_at, (
-            f"the test's output, {output_at}, follows its start, {started_at}"
-        )
+        assert started_at < output_at, f"the test's output, {output_at}, follows its start, {started_at}"
 
 
 class TestThePost(CheckoutCase):
@@ -975,18 +943,14 @@ def venv_with_plugin(tree, plugin_dir, *, importable):
     dist.mkdir(parents=True)
     (dist / "METADATA").write_text("Metadata-Version: 2.1\nName: brokenp\nVersion: 1.0\n")
     (dist / "entry_points.txt").write_text("[pytest11]\nbrokenp = brokenp\n")
-    (plugin_dir / "brokenp.py").write_text(
-        "" if importable else 'raise ImportError("the plugin would not import")\n'
-    )
+    (plugin_dir / "brokenp.py").write_text("" if importable else 'raise ImportError("the plugin would not import")\n')
     site_packages = next((tree / ".venv").glob("lib/python*/site-packages"))
     host = sysconfig.get_paths()["purelib"]
-    (site_packages / "scratch.pth").write_text(
-        f'import site; site.addsitedir("{host}")\n{plugin_dir}\n'
-    )
+    (site_packages / "scratch.pth").write_text(f'import site; site.addsitedir("{host}")\n{plugin_dir}\n')
 
 
 class TestTheStartProbe(CheckoutCase):
-    """README "The job" and ADR 0007: the tree's own pytest must start, every plugin loaded.
+    """README "The job" and ADR 0007 rev 1: the tree's own pytest must start, every plugin loaded.
 
     The sync is skipped; the probe runs the real pytest of a scratch `.venv`.
     """
@@ -1053,9 +1017,7 @@ class TestRunSuite:
 
     @pytest.fixture(autouse=True)
     def _suite(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(
-            candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30)
-        )
+        monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=30))
         self.tmp_path = tmp_path
         self.log = tmp_path / "bench.log"
         write_suite(tmp_path, "suite", passing=True)
@@ -1170,9 +1132,7 @@ class TestAnOverrunningStep:
 
     def test_its_whole_group_gets_sigterm_and_is_gone_before_run_step_returns(self):
         with pytest.raises(Overran):
-            candidate._run_step(
-                f"sh -c {shlex.quote(self.child)} & wait", shell=True, cwd=self.tmp_path
-            )
+            candidate._run_step(f"sh -c {shlex.quote(self.child)} & wait", shell=True, cwd=self.tmp_path)
 
         noted = self.events.read_text().split() if self.events.exists() else []
         pid = int(self.ready.read_text())
@@ -1376,9 +1336,7 @@ class TestGit:
         bin_dir, pid_file = self.tmp_path / "bin", self.tmp_path / "grandchild.pid"
         bin_dir.mkdir()
         git_script = bin_dir / "git"
-        git_script.write_text(
-            f"#!/bin/sh\nsleep 120 >/dev/null 2>&1 &\necho $! > {pid_file}\nwait\n"
-        )
+        git_script.write_text(f"#!/bin/sh\nsleep 120 >/dev/null 2>&1 &\necho $! > {pid_file}\nwait\n")
         git_script.chmod(0o755)
         self.monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
         self.monkeypatch.setattr(candidate, "_NETWORK_TIMEOUT", 2)
@@ -1496,9 +1454,7 @@ class TestGit:
         preview = candidate.preview(self.repo, "HEAD", str(self.tmp_path / "src"))
 
         expected = {"sha": unpushed, "subject": "unpushed work", "clean": False}
-        assert preview == expected, (
-            f"the directory's commit and subject, the checkout's dirty tree: {preview}"
-        )
+        assert preview == expected, f"the directory's commit and subject, the checkout's dirty tree: {preview}"
 
     def test_a_fetch_from_a_directory_writes_the_commit_and_no_ref_and_no_fetch_head(self):
         unpushed = source_repo(self.tmp_path / "src")
@@ -1540,9 +1496,7 @@ class TestTheTreeFunctions:
 
     def is_detached(self):
         """Whether the tree's HEAD names a commit, not a branch."""
-        branch = subprocess.run(
-            ["git", "symbolic-ref", "-q", "HEAD"], cwd=self.tree, capture_output=True
-        )
+        branch = subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], cwd=self.tree, capture_output=True)
         return branch.returncode != 0
 
     def git_output(self):
@@ -1617,9 +1571,7 @@ class TestTheTreeFunctions:
         head = head_sha(self.tree)
         assert head == self.second, f"the tree is at the second commit, not {head}"
 
-    @pytest.mark.parametrize(
-        "change", [pytest.param(modify, id="modified"), pytest.param(stage_a_change, id="staged")]
-    )
+    @pytest.mark.parametrize("change", [pytest.param(modify, id="modified"), pytest.param(stage_a_change, id="staged")])
     def test_a_tree_with_a_changed_tracked_file_is_refused_and_left_at_its_commit(self, change):
         self.add_tree_at_first()
         change(self.tree)
@@ -1630,9 +1582,7 @@ class TestTheTreeFunctions:
         said = str(refused.value)
         assert said.startswith("tree is dirty: ["), f"the refusal says the tree is dirty: {said!r}"
         head = head_sha(self.tree)
-        assert head == self.first, (
-            f"after {change.__name__}, the tree stays at the first commit: {head}"
-        )
+        assert head == self.first, f"after {change.__name__}, the tree stays at the first commit: {head}"
 
 
 PUBLISHED = "build/tmp/deploy/images/board"
@@ -1670,9 +1620,7 @@ class TestKeepBundles:
         candidate.keep_bundles(self.tree, "board", self.kept)
 
         kept = self.kept_names()
-        assert kept == ["update-bundle-board.raucb"], (
-            f"the published bundle is kept by name: {kept}"
-        )
+        assert kept == ["update-bundle-board.raucb"], f"the published bundle is kept by name: {kept}"
 
     def test_a_work_directory_copy_of_another_content_is_ignored(self):
         work = "build/tmp/work/board/update-bundle/1.0/deploy-update-bundle"
@@ -1719,9 +1667,7 @@ class TestKeepBundles:
             ),
         ],
     )
-    def test_anything_but_one_published_bundle_fails_as_the_candidates_and_keeps_nothing(
-        self, names, says
-    ):
+    def test_anything_but_one_published_bundle_fails_as_the_candidates_and_keeps_nothing(self, names, says):
         self.holding(*names)
 
         with pytest.raises(candidate.CandidateFailure) as failure:
