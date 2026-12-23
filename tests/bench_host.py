@@ -383,7 +383,7 @@ class LayerProject:
         self.cache = root / "uv-cache"
         template = root / "template"
         template.mkdir()
-        checkout = origin.parent.parent
+        checkout = installed_origin().parent.parent
         self.pyproject = _LAYER_MOCK_PYPROJECT.format(checkout=checkout)
         (template / "pyproject.toml").write_text(self.pyproject)
         env = {**os.environ, "UV_CACHE_DIR": str(self.cache)}
