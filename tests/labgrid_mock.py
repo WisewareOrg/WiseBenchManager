@@ -184,8 +184,8 @@ class Labgrid:
             None: While the place is held.
 
         Raises:
+            LabgridError: labgrid is down when the line is joined, or when the place is released.
             Cancelled: The reservation was cancelled, or labgrid went down, while waiting.
-            BaseException: Whatever interrupted the wait, after the reservation left its line.
         """
         user = os.environ.get("LG_USERNAME") or getpass.getuser()
         with self._changed:

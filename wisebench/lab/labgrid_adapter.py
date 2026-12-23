@@ -80,6 +80,9 @@ def _open() -> ClientSession:
 
     Returns:
         The open session.
+
+    Raises:
+        labgrid.remote.client.ServerError: The coordinator could not be reached.
     """
     global _loop, _session
     with _OPENING:
@@ -293,6 +296,9 @@ def line(place: str, prio: float, on_wait: Callable[[], None] | None = None) -> 
 
     Yields:
         None: While the place is held.
+
+    Raises:
+        Cancelled: The reservation was cancelled, or the coordinator went away, while waiting.
     """
     token = _call(_reserve, place, prio)
     try:

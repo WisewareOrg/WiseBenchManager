@@ -54,6 +54,10 @@ def host_settings(settings: Path) -> dict[str, Any]:
     Returns:
         `github_repo`, `github_app_id`, `github_private_key` and `github_check`,
         each None where the file, or its table or key, is missing.
+
+    Raises:
+        OSError: An existing settings file could not be read.
+        tomllib.TOMLDecodeError: The settings file is not valid TOML.
     """
     try:
         with open(settings, "rb") as f:
@@ -92,6 +96,11 @@ class Config:
 
         Returns:
             The parsed configuration.
+
+        Raises:
+            OSError: `path` could not be read.
+            tomllib.TOMLDecodeError: `path` is not valid TOML.
+            KeyError: A required table or key is missing.
         """
         with open(path, "rb") as f:
             raw = tomllib.load(f)

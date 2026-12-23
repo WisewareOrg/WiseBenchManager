@@ -31,10 +31,13 @@ class BenchIO:
         """Read the records and the board's holder.
 
         The board's run is the record with no result line whose name holds the board's place; it
-        goes first. A `LabgridError` from reading the holder propagates.
+        goes first.
 
         Returns:
             What was read.
+
+        Raises:
+            LabgridError: The board's holder could not be read.
         """
         runs = self.records.runs()
         holder = labgrid_adapter.holder(self.board)

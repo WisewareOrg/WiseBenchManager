@@ -150,6 +150,9 @@ def start_by_hand(
     Raises:
         RuntimeError: The board is closed (no `env.yaml`), labgrid has no place of that
             name, or the place has no `machine` tag.
+        subprocess.CalledProcessError: `ref` does not resolve to a commit there.
+        BenchFailure: Making the clone, fetching `origin`, or fetching the commit from `source`
+            failed or timed out.
     """
     folder = state.board(root, board)
     if reason := bench_state.closed(folder):
@@ -193,7 +196,9 @@ def tick(root: Path) -> None:
         root: The bench's state folder.
 
     Raises:
-        RuntimeError: A CI board's labgrid place has no `machine` tag.
+        ValueError: The settings file has no complete `[github]` table.
+        BenchFailure: Making the clone or fetching `origin` failed.
+        Exception: Whatever the read of labgrid or GitHub raised.
     """
     settings = host_settings(settings_path())
     tags = labgrid_adapter.tags()
@@ -299,6 +304,9 @@ def hold(root: Path, place: str, prio: float, on_wait: Callable[[], None] | None
 
     Yields:
         None: While the place is held and recorded.
+
+    Raises:
+        Cancelled: The reservation was cancelled, or the coordinator went away, while waiting.
     """
     record = state.hold_record(root, place)
     with labgrid_adapter.line(place, prio, on_wait):
@@ -331,9 +339,7 @@ def exec_command(root: Path, place: str, command: list[str]) -> int:
         command ends prints one `BENCH ERROR` line and still returns it.
 
     Raises:
-        RuntimeError: The place is neither the builder nor a board with an `env.yaml`, or there is
-            no command. Anything else that ends exec before the command starts does too, with the
-            place released.
+        Exception: Anything that ends exec before the command starts, with the place released.
     """
     if not _open_place(root, place):
         raise RuntimeError(f"{place} is neither {BUILDER_PLACE} nor a board with an env.yaml")
@@ -404,6 +410,9 @@ def _pass_through(tree: Path, command: list[str]) -> NoReturn:
     Args:
         tree: The tree to run in.
         command: The command and its arguments.
+
+    Raises:
+        OSError: The command cannot be started, as when there is no such file.
     """
     os.chdir(tree)
     for name in ("SIGPIPE", "SIGXFZ", "SIGXFSZ"):

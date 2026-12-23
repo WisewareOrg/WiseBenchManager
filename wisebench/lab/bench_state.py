@@ -68,6 +68,10 @@ def _systemctl_run(verb: str, run_unit: str) -> subprocess.CompletedProcess[str]
 
     Returns:
         The completed process.
+
+    Raises:
+        OSError: `systemctl` could not be started.
+        subprocess.SubprocessError: The call timed out after 1 s.
     """
     argv = ["systemctl", "--user", verb, f"{run_unit}.timer"]
     return subprocess.run(argv, capture_output=True, text=True, timeout=1)
@@ -81,7 +85,7 @@ def _change_timer(verb: str, run_unit: str) -> str | None:
         run_unit: The systemd unit base name.
 
     Returns:
-        str | None: None on exit 0, else `systemctl failed: <detail>` -- stderr, else the exit
+        None on exit 0, else `systemctl failed: <detail>` -- stderr, else the exit
             code, else the exception's text. Never raises.
     """
     try:

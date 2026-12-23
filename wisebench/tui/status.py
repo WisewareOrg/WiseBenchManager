@@ -62,6 +62,9 @@ async def in_daemon_thread(call: Callable, *args: Any):
 
     Returns:
         What `call` returned; whatever `call` raised is raised to the caller.
+
+    Raises:
+        Exception: Whatever `call` raised.
     """
     future = concurrent.futures.Future()
 

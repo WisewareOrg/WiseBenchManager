@@ -56,9 +56,8 @@ class Proxy:
         track whether a failed `start` left a process running.
 
         Raises:
-            Exception: What `_mitmdump` or `_wait_until_listening` raised: mitmdump is not on `PATH`,
-                it exited before it started listening, or it never accepted a connection within the
-                wait bound.
+            OSError: mitmdump is not on `PATH`, or it exited before it started listening, or
+                never accepted a connection within the wait bound.
         """
         mitmdump = _mitmdump()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -114,8 +113,10 @@ class Proxy:
             Every `(method, url)` read from the HAR, mapped to the
             count of flows in the flow file with that exact `(request.method, request.url)` and
             `is_replay == "response"`. A recorded request mitmdump never served maps to 0. A
-            non-HTTP flow is never counted, since it is never a replay response. Raises
-            `subprocess.CalledProcessError` if the HAR could not be read, or see `_read_flows`.
+            non-HTTP flow is never counted, since it is never a replay response.
+
+        Raises:
+            subprocess.CalledProcessError: The HAR could not be read, or see `_read_flows`.
         """
         recorded = [(f["method"], f["url"]) for f in _flows(self.har)]
         counts = dict.fromkeys(recorded, 0)
@@ -133,8 +134,10 @@ class Proxy:
             For every flow in the flow file whose `is_replay` is not `"response"`,
             in the order mitmdump wrote them: `request.url` for an HTTP flow, or
             `tcp://<host>:<port>` from `server_conn.address` for any other flow. A flow
-            mitmdump saves unanswered at shutdown counts as killed. See `_read_flows` for the
-            error it raises.
+            mitmdump saves unanswered at shutdown counts as killed.
+
+        Raises:
+            subprocess.CalledProcessError: See `_read_flows`.
         """
         return [f["url"] for f in self._read_flows() if f["is_replay"] != "response"]
 
@@ -146,8 +149,10 @@ class Proxy:
 
         Returns:
             The flows before any partly written trailing record, as `_flows` gives
-            them. Raises `subprocess.CalledProcessError` if the reader failed before the end of the
-            snapshot.
+            them.
+
+        Raises:
+            subprocess.CalledProcessError: The reader failed before the end of the snapshot.
         """
         return _flows(self.flows_path, growing=True)
 
@@ -203,8 +208,10 @@ def _flows(path: str | os.PathLike, growing: bool = False) -> list[dict]:
     Returns:
         One `{"method", "url", "is_replay"}` per flow, in file order. `url` is
         `request.url` for an HTTP flow and `tcp://<host>:<port>` for any other, whose
-        `method` is None. Raises `subprocess.CalledProcessError` if the read failed; mitmproxy's error
-        is on stderr.
+        `method` is None.
+
+    Raises:
+        subprocess.CalledProcessError: The read failed; mitmproxy's error is on stderr.
     """
     python = Path(_mitmdump()).resolve().parent / "python"
     args = [str(python), "-I", str(Path(__file__).with_name("flows.py"))]

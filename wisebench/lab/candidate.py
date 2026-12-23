@@ -93,6 +93,9 @@ def make_clone(clone: Path, repo: str | None) -> None:
     Args:
         clone: Where the project's one clone goes.
         repo: The GitHub repository as "owner/name", cloned over ssh.
+
+    Raises:
+        BenchFailure: The clone failed or timed out.
     """
     if not clone.exists():
         _git(
@@ -109,6 +112,9 @@ def fetch_origin(clone: Path) -> None:
 
     Args:
         clone: The project's clone.
+
+    Raises:
+        BenchFailure: The fetch failed or timed out.
     """
     _git(["fetch", "--no-auto-maintenance", "origin"], clone, network=True)
 
@@ -256,6 +262,9 @@ def resolve(tree: Path, ref: str, source: str | None = None) -> str:
 
     Returns:
         The commit sha.
+
+    Raises:
+        subprocess.CalledProcessError: `ref` does not resolve to a commit there.
     """
     return _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], _source_dir(source) or tree).strip()
 
@@ -268,6 +277,9 @@ def top_level(directory: str) -> str:
 
     Returns:
         The checkout's top-level directory.
+
+    Raises:
+        subprocess.CalledProcessError: `directory` is not inside a git checkout.
     """
     return _git(["rev-parse", "--show-toplevel"], directory).strip()
 
@@ -284,6 +296,9 @@ def preview(checkout: Path, ref: str, source: str | None = None) -> dict[str, An
     Returns:
         `{sha, subject, clean}`: the commit `ref` resolves to, its subject line, and whether
         `checkout` has no uncommitted change to a tracked file (untracked files are ignored).
+
+    Raises:
+        subprocess.CalledProcessError: `ref` does not resolve to a commit there.
     """
     directory = _source_dir(source) or checkout
     sha = resolve(checkout, ref, source)
@@ -302,6 +317,9 @@ def fetch_from(clone: Path, source: str, sha: str) -> None:
         clone: The project's clone.
         source: The directory the commit is in, as typed.
         sha: The commit.
+
+    Raises:
+        BenchFailure: The fetch failed or timed out.
     """
     _git(
         ["fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(_source_dir(source)), sha],
@@ -317,6 +335,9 @@ def make_worktree(clone: Path, tree: Path, output: BinaryIO) -> None:
         clone: The project's clone.
         tree: The place's working tree.
         output: Where git's output goes.
+
+    Raises:
+        subprocess.CalledProcessError: Git failed to make the worktree.
     """
     if tree.exists():
         return
@@ -339,6 +360,7 @@ def checkout_commit(tree: Path, sha: str, output: BinaryIO) -> None:
 
     Raises:
         RuntimeError: The tree has modified or staged tracked files.
+        subprocess.CalledProcessError: The checkout failed, as when `tree` lacks the commit.
     """
     status = subprocess.run(
         ["git", "status", "--porcelain"],
@@ -457,13 +479,14 @@ class Candidate:
                 run-started line, before anything else.
 
         Raises:
+            BenchFailure: A precondition hook faulted, or pytest itself faulted, including a
+                fixture erroring during setup or teardown.
             CandidateFailure: A `build`/`bundle` hook, or a test's own call (pytest exit 1),
                 failed.
             Cancelled: `holding` raised it: the run ends with no `run <outcome>` line.
-            Exception: A precondition hook or pytest itself faulted (`BenchFailure`), including a
-                fixture erroring during setup or teardown; any other step raised (a dirty tree, git itself),
-                or `post` raised (the run ends as `run error`), propagated unwrapped. A bench fault is re-raised
-                after it is posted; a fault post that raises is logged and does not replace it.
+            Exception: Any other step raised (a dirty tree, git itself), or `post` raised (the
+                run ends as `run error`), propagated unwrapped. A bench fault is re-raised after it
+                is posted; a fault post that raises is logged and does not replace it.
         """
         run_dir, log = self._open_log(self.result_dir)
         outcome: str | None = "error"
@@ -550,6 +573,9 @@ class Candidate:
 
         Returns:
             The image file.
+
+        Raises:
+            ValueError: The folder does not hold exactly one entry.
         """
         (image,) = self.image_dir.iterdir()
         return image
@@ -625,6 +651,9 @@ class Candidate:
 
         Returns:
             The interpreter of the tree's own environment, `<tree>/.venv/bin/python`.
+
+        Raises:
+            CandidateFailure: The sync or the probe exited nonzero.
         """
         env = _candidate_env(env)
         python = str(tree / ".venv" / "bin" / "python")
@@ -770,8 +799,8 @@ class Candidate:
             log: The run's bench.log.
 
         Raises:
-            failure_cls: `BenchFailure` when `precondition` exited nonzero, `CandidateFailure` when
-                `build` or `bundle` did.
+            BenchFailure: `precondition` exited nonzero.
+            CandidateFailure: `build` or `bundle` exited nonzero.
         """
         failure_cls = BenchFailure if name == "precondition" else CandidateFailure
         code = _run_step(command, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT)

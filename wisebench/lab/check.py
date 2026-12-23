@@ -48,6 +48,8 @@ class Check:
             ValueError: `repo`, `app_id`, `private_key` or `check` is `None` (the `[github]`
                 table was absent from the settings file), or `repo` is not exactly one
                 "/"-separated owner and name.
+            OSError: `private_key` could not be read.
+            AssertionError: `private_key`'s contents are empty.
         """
         for name, value in (
             ("repo", repo),
@@ -92,6 +94,8 @@ class Check:
 
         Raises:
             ValueError: The repository has no merge queue on `main`.
+            github.GithubException: PyGithub's own call failed.
+            jwt.exceptions.InvalidKeyError: the App's private key is malformed.
         """
         _, data = self._github().requester.graphql_query(_MERGE_QUEUE, {"owner": self._owner, "name": self._name})
         queue = data["data"]["repository"]["mergeQueue"]
@@ -115,6 +119,10 @@ class Check:
 
         Returns:
             bool: True if a check run of this type's name exists on `sha`, with any conclusion.
+
+        Raises:
+            github.GithubException: PyGithub's own call failed.
+            jwt.exceptions.InvalidKeyError: the App's private key is malformed.
         """
         commit = self._repo().get_commit(sha)
         return commit.get_check_runs(check_name=self._check).totalCount > 0
@@ -127,6 +135,10 @@ class Check:
 
         Returns:
             int: The check run's id, for `complete`.
+
+        Raises:
+            github.GithubException: PyGithub's own call failed.
+            jwt.exceptions.InvalidKeyError: the App's private key is malformed.
         """
         run = self._repo().create_check_run(name=self._check, head_sha=sha, status="in_progress")
         return run.id
@@ -143,6 +155,8 @@ class Check:
 
         Raises:
             ValueError: `conclusion` is neither "success" nor "failure"; nothing is called.
+            github.GithubException: PyGithub's own call failed.
+            jwt.exceptions.InvalidKeyError: the App's private key is malformed.
         """
         if conclusion not in _CONCLUSIONS:
             raise ValueError(f"conclusion must be 'success' or 'failure', got {conclusion!r}")

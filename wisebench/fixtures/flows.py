@@ -31,7 +31,7 @@ def _read(path: str, growing: bool) -> list[flow.Flow]:
         list[mitmproxy.flow.Flow]: The flows, before any partly written trailing record.
 
     Raises:
-        exceptions.FlowReadException: The reader failed, and either `growing` is false
+        mitmproxy.exceptions.FlowReadException: The reader failed, and either `growing` is false
             or the failure is before the end of the snapshot.
     """
     data = Path(path).read_bytes()
