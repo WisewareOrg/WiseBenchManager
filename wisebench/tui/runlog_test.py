@@ -390,6 +390,7 @@ class TestBuildProgress:
         """
         kas = stage_of(parse((FIXTURES / "bitbake_build.log").read_text()), "build").progress
         bare = build(*(FIXTURES / "bitbake_bare.log").read_text().splitlines())
+        assert kas is not None, "the kas build has progress"
 
         kas_count = (kas.done, kas.total)
         kas_tasks = {(t.recipe, t.task) for t in kas.tasks}
@@ -694,7 +695,9 @@ class TestWhatARealRunWrote:
         """
         run = real_run()
 
+        assert run.ref is not None, "a run names its ref"
         started = (run.kind, run.ref[:7], run.pr)
+        assert run.ended is not None and run.started is not None, "a finished run has both times"
         took = run.ended - run.started
         states = [(s.name, s.state) for s in run.stages]
         build = stage_of(run, "build")
