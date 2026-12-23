@@ -39,7 +39,6 @@ dev = [
     "pyjwt>=2.15.1",
     "pytest-randomly>=5.1.0",
     "pytest-xdist>=3.9.0",
-    "ruff>=0.17.0",
     "wise-ci",
 ]
 

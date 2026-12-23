@@ -15,8 +15,9 @@ import io
 import json
 from pathlib import Path
 
-from mitmproxy import exceptions, flow, http
-from mitmproxy.io import FlowReader
+# mitmproxy comes from the mise tool's interpreter, which runs this file, not from this environment.
+from mitmproxy import exceptions, flow, http  # ty: ignore[import-not-found]
+from mitmproxy.io import FlowReader  # ty: ignore[import-not-found]
 
 
 def _read(path: str, growing: bool) -> list[flow.Flow]:
