@@ -36,6 +36,19 @@ from tests.helpers import (
 from wisebench.lab import bench_run, labgrid_adapter
 
 BIN = Path(sys.executable).parent
+
+
+def installed_origin() -> Path:
+    """The installed `wisebench/__init__.py`, which the autouse fixture's decoy `__file__` does not change.
+
+    Returns:
+        The path the import system found the package at.
+    """
+    spec = wisebench.__spec__
+    assert spec is not None and spec.origin is not None, "wisebench was imported through the import system"
+    return Path(spec.origin)
+
+
 LAYER_MOCK = Path(__file__).parent / "layer_mock"
 
 
@@ -370,7 +383,7 @@ class LayerProject:
         self.cache = root / "uv-cache"
         template = root / "template"
         template.mkdir()
-        checkout = Path(wisebench.__file__).parent.parent
+        checkout = origin.parent.parent
         self.pyproject = _LAYER_MOCK_PYPROJECT.format(checkout=checkout)
         (template / "pyproject.toml").write_text(self.pyproject)
         env = {**os.environ, "UV_CACHE_DIR": str(self.cache)}
@@ -565,7 +578,7 @@ class BenchHost:
         self.root = root
         name, value = "WISEBENCH_TEST_JOB", uuid.uuid4().hex
         self.marker = f"{name}={value}"
-        package = Path(wisebench.__file__).parent
+        package = installed_origin().parent
         copy = scratch / "job-package"
         shutil.copytree(
             package,
