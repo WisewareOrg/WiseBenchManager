@@ -26,9 +26,7 @@ _PHASES = (
     ("Loading cache...done.", "parsing recipes"),
     ("Parsing recipes...done.", "initialising tasks"),
 )
-_TASK = re.compile(
-    r"recipe (?P<recipe>\S+): task (?P<task>\S+): (?P<what>Started|Succeeded|Failed)"
-)
+_TASK = re.compile(r"recipe (?P<recipe>\S+): task (?P<task>\S+): (?P<what>Started|Succeeded|Failed)")
 KAS_STAMP = r"^(?P<ts>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) - "
 _KAS_PREFIX = re.compile(KAS_STAMP + r"INFO\s+- NOTE: ")
 
@@ -37,10 +35,10 @@ _KAS_PREFIX = re.compile(KAS_STAMP + r"INFO\s+- NOTE: ")
 class Task:
     """A bitbake task started and not yet finished.
 
-    Args:
-        recipe (str): The recipe name without its version and revision.
-        task (str): The task name.
-        started (datetime | None): Local start time from the log line's prefix, or None.
+    Attributes:
+        recipe: The recipe name without its version and revision.
+        task: The task name.
+        started: Local start time from the log line's prefix, or None.
     """
 
     recipe: str
@@ -52,12 +50,12 @@ class Task:
 class BuildProgress:
     """The build stage's bitbake progress.
 
-    Args:
-        done (int): The N of the last `Running task N of M` or `Running setscene task N of M`
+    Attributes:
+        done: The N of the last `Running task N of M` or `Running setscene task N of M`
             line; 0 before any.
-        total (int): Its M; 0 before any.
-        tasks (tuple[Task, ...]): Tasks started and not finished.
-        phase (str): "setscene" or "task" from the last count line; before one, the phase the
+        total: Its M; 0 before any.
+        tasks: Tasks started and not finished.
+        phase: "setscene" or "task" from the last count line; before one, the phase the
             output has reached: "starting", "parsing recipes" or "initialising tasks".
     """
 
@@ -71,14 +69,14 @@ class BuildProgress:
 class Section:
     """A `setup` or a test: the lines from its marker to the next marker.
 
-    Args:
-        id (tuple): (stage, kind, name, occurrence), stable across a re-parse.
-        kind (str): "setup" or "test".
-        name (str): The fixture name or pytest node id.
-        outcome (str): "passed", "failed", "skipped", "open" or "not-started".
-        started (datetime | None): The marker's time; None for a row with no marker.
-        lines (tuple[str, ...]): The section's output lines.
-        failure (tuple[str, ...]): The crash line and last traceback entry of a failed test.
+    Attributes:
+        id: (stage, kind, name, occurrence), stable across a re-parse.
+        kind: "setup" or "test".
+        name: The fixture name or pytest node id.
+        outcome: "passed", "failed", "skipped", "open" or "not-started".
+        started: The marker's time; None for a row with no marker.
+        lines: The section's output lines.
+        failure: The crash line and last traceback entry of a failed test.
     """
 
     id: tuple
@@ -94,15 +92,15 @@ class Section:
 class Stage:
     """One stage of a run.
 
-    Args:
-        name (str): The stage name.
-        state (str): "not-started", "open", "passed", "failed", "error" or "skipped".
-        started (datetime | None): The `started` marker's time.
-        ended (datetime | None): The result marker's time.
-        sha (str | None): The commit a passed `checkout` resolved.
-        lines (tuple[str, ...]): Output lines that belong to no section.
-        sections (tuple[Section, ...]): The setup and test rows, in display order.
-        progress (BuildProgress | None): Bitbake progress; the build stage only.
+    Attributes:
+        name: The stage name.
+        state: "not-started", "open", "passed", "failed", "error" or "skipped".
+        started: The `started` marker's time.
+        ended: The result marker's time.
+        sha: The commit a passed `checkout` resolved.
+        lines: Output lines that belong to no section.
+        sections: The setup and test rows, in display order.
+        progress: Bitbake progress; the build stage only.
     """
 
     name: str
@@ -119,16 +117,16 @@ class Stage:
 class Run:
     """One run, read from its `bench.log` and `report.jsonl` files.
 
-    Args:
-        record (str): The record folder's name.
-        kind (str | None): "test" or "run".
-        ref (str | None): The ref the run was started for.
-        pr (int | None): The PR a `bench run` was started for.
-        started (datetime | None): The `run started` marker's time.
-        result (str | None): "passed", "failed" or "error"; None without a `run <result>` line.
-        ended (datetime | None): The result marker's time.
-        stages (tuple[Stage, ...]): The full stage sequence for the kind.
-        name (str | None): The job's labgrid name; None for a record without one.
+    Attributes:
+        record: The record folder's name.
+        kind: "test" or "run".
+        ref: The ref the run was started for.
+        pr: The PR a `bench run` was started for.
+        started: The `run started` marker's time.
+        result: "passed", "failed" or "error"; None without a `run <result>` line.
+        ended: The result marker's time.
+        stages: The full stage sequence for the kind.
+        name: The job's labgrid name; None for a record without one.
     """
 
     record: str
@@ -142,8 +140,15 @@ class Run:
     name: str | None = None
 
 
-def _progress(lines):
-    """Bitbake progress from a started build stage's output lines."""
+def _progress(lines: list[str]) -> BuildProgress:
+    """Bitbake progress from a started build stage's output lines.
+
+    Args:
+        lines: The stage's output lines.
+
+    Returns:
+        The progress.
+    """
     counts, phase, running = (0, 0), "starting", {}
     counted = False
     for line in lines:
@@ -166,8 +171,15 @@ def _progress(lines):
     return BuildProgress(*counts, tuple(tasks), phase)
 
 
-def _failure(phases):
-    """The crash line and last traceback entry lines of the first failed phase report."""
+def _failure(phases: list[dict]) -> tuple[str, ...]:
+    """The crash line and last traceback entry lines of the first failed phase report.
+
+    Args:
+        phases: The test's phase reports.
+
+    Returns:
+        The failure lines; empty when no phase failed.
+    """
     for report in phases:
         longrepr = report.get("longrepr")
         if report.get("outcome") != "failed" or not isinstance(longrepr, dict):
@@ -185,7 +197,15 @@ def _failure(phases):
 
 @dataclass
 class _Row:
-    """A setup or test row while its stage is read: identity, start and the lines it owns."""
+    """A setup or test row while its stage is read: identity, start and the lines it owns.
+
+    Attributes:
+        id: (stage, kind, name, occurrence).
+        kind: "setup" or "test".
+        name: The fixture name or pytest node id.
+        started: The marker's time; None for a row with no marker.
+        lines: The output lines the row owns.
+    """
 
     id: tuple
     kind: str
@@ -197,55 +217,59 @@ class _Row:
 class _StageBuilder:
     """Collects one stage's markers and lines while a log is read, then builds its `Stage`."""
 
-    def __init__(self, name):
-        """An empty builder for the stage `name`."""
+    def __init__(self, name: str):
+        """An empty builder for the stage `name`.
+
+        Args:
+            name: The stage name.
+        """
         self.name = name
         self.state = "not-started"
         self.started = self.ended = self.sha = self._row = None
         self.lines, self._queued, self.rows = [], [], []
         self._emitted, self._seen = set(), {}
 
-    def start(self, at):
+    def start(self, at: datetime):
         """Record the stage's `started` marker; lines belong to the stage until a row opens.
 
         Args:
-            at (datetime): The marker's time.
+            at: The marker's time.
         """
         self.state, self.started, self._row = "open", at, None
 
-    def finish(self, result, at, sha):
+    def finish(self, result: str, at: datetime, sha: str | None):
         """Record the stage's result marker.
 
         Args:
-            result (str): "passed", "failed", "error" or "skipped".
-            at (datetime): The marker's time.
-            sha (str | None): The commit a passed `checkout` resolved.
+            result: "passed", "failed", "error" or "skipped".
+            at: The marker's time.
+            sha: The commit a passed `checkout` resolved.
         """
         self.state, self.ended, self.sha = result, at, sha
 
-    def queue(self, name):
+    def queue(self, name: str):
         """Record a `test queued` marker.
 
         Args:
-            name (str): The pytest node id.
+            name: The pytest node id.
         """
         self._queued.append(name)
 
-    def add_line(self, line):
+    def add_line(self, line: str):
         """Append an output line to the open row, or to the stage's own before any row opens.
 
         Args:
-            line (str): The line without its newline.
+            line: The line without its newline.
         """
         (self._row.lines if self._row else self.lines).append(line)
 
-    def open_row(self, kind, name, at):
+    def open_row(self, kind: str, name: str, at: datetime | None):
         """Add a row; one with a marker takes the lines up to the next marker.
 
         Args:
-            kind (str): "setup" or "test".
-            name (str): The fixture name or pytest node id.
-            at (datetime | None): The marker's time; None for a queued test that never started.
+            kind: "setup" or "test".
+            name: The fixture name or pytest node id.
+            at: The marker's time; None for a queued test that never started.
         """
         key = (self.name, kind, name)
         self._seen[key] = self._seen.get(key, -1) + 1
@@ -254,25 +278,29 @@ class _StageBuilder:
         if at is not None:
             self._row = row
 
-    def start_test(self, name, at):
+    def start_test(self, name: str, at: datetime):
         """Record a started test: queued tests before it that never started become rows first.
 
         Args:
-            name (str): The pytest node id.
-            at (datetime): The marker's time.
+            name: The pytest node id.
+            at: The marker's time.
         """
         for earlier in self._queued[: self._queued.index(name)] if name in self._queued else ():
             self._emit_unstarted(earlier)
         self._emitted.add(name)
         self.open_row("test", name, at)
 
-    def _emit_unstarted(self, name):
-        """Add a queued test that never started as a row with no marker and no lines."""
+    def _emit_unstarted(self, name: str):
+        """Add a queued test that never started as a row with no marker and no lines.
+
+        Args:
+            name: The pytest node id.
+        """
         if name not in self._emitted:
             self._emitted.add(name)
             self.open_row("test", name, None)
 
-    def build(self, reports):
+    def build(self, reports: list[dict]):
         """Build the `Stage`: rows in display order with their outcomes.
 
         A test is `open` until its teardown report, then the worst of its phases; a test with no
@@ -280,7 +308,7 @@ class _StageBuilder:
         next test row, and is `open` without one.
 
         Args:
-            reports (list[dict]): The stage's pytest-reportlog lines.
+            reports: The stage's pytest-reportlog lines.
 
         Returns:
             Stage: The stage.
@@ -297,18 +325,14 @@ class _StageBuilder:
             phases = by_node.get(row.name, []) if row.kind == "test" else []
             if row.kind == "setup":
                 following = next((r for r in self.rows[index + 1 :] if r.kind == "test"), None)
-                setup = [
-                    r for r in by_node.get(following and following.name, []) if r["when"] == "setup"
-                ]
+                setup = [r for r in by_node.get(following and following.name, []) if r["when"] == "setup"]
                 outcome = setup[0]["outcome"] if setup else "open"
             elif any(r.get("when") == "teardown" for r in phases):
                 outcome = max((r["outcome"] for r in phases), key=lambda o: _SEVERITY.get(o, 0))
                 failure = _failure(phases) if outcome == "failed" else ()
             else:
                 outcome = "open" if row.started is not None else "not-started"
-            sections.append(
-                Section(row.id, row.kind, row.name, outcome, row.started, tuple(row.lines), failure)
-            )
+            sections.append(Section(row.id, row.kind, row.name, outcome, row.started, tuple(row.lines), failure))
         started = self.state not in ("not-started", "skipped")
         progress = _progress(self.lines) if self.name == "build" and started else None
         return Stage(
@@ -323,13 +347,13 @@ class _StageBuilder:
         )
 
 
-def parse_run(record, text, reports):
+def parse_run(record: str, text: str, reports: dict[str, list[dict]]):
     """Read one run's `bench.log` text and suite reports into a `Run`.
 
     Args:
-        record (str): The record folder's name.
-        text (str): The whole `bench.log`; bytes after the last newline are not parsed.
-        reports (dict[str, list[dict]]): The parsed `report.jsonl` lines of "host_suite" and
+        record: The record folder's name.
+        text: The whole `bench.log`; bytes after the last newline are not parsed.
+        reports: The parsed `report.jsonl` lines of "host_suite" and
             "target_suite", where present.
 
     Returns:
@@ -338,8 +362,15 @@ def parse_run(record, text, reports):
     kind = ref = pr = name = started = result = ended = current = None
     builders = {}
 
-    def builder(name):
-        """The builder of stage `name`, created when first met."""
+    def builder(name: str) -> _StageBuilder:
+        """The builder of stage `name`, created when first met.
+
+        Args:
+            name: The stage name.
+
+        Returns:
+            The builder.
+        """
         if name not in builders:
             builders[name] = _StageBuilder(name)
         return builders[name]
@@ -351,16 +382,16 @@ def parse_run(record, text, reports):
             at = datetime.fromisoformat(marker["ts"]) if marker else None
         except ValueError:
             at = None
-        event = marker["event"] if at else ""
+        event = marker["event"] if marker and at else ""
         if found := _RUN_STARTED.match(event):
             kind, ref, started, name = found["kind"], found["ref"], at, found["name"]
             pr = int(found["pr"]) if found["pr"] else None
         elif found := _RUN_RESULT.match(event):
             result, ended = found["result"], at
-        elif (found := _STAGE_STARTED.match(event)) and found["name"] in (*STAGES, POSTED):
+        elif at and (found := _STAGE_STARTED.match(event)) and found["name"] in (*STAGES, POSTED):
             current = builder(found["name"])
             current.start(at)
-        elif (found := _STAGE_RESULT.match(event)) and found["name"] in (*STAGES, POSTED):
+        elif at and (found := _STAGE_RESULT.match(event)) and found["name"] in (*STAGES, POSTED):
             stage = builder(found["name"])
             stage.finish(found["result"], at, found["sha"])
             current = None if current is stage else current
@@ -368,7 +399,7 @@ def parse_run(record, text, reports):
             current.queue(found["name"])
         elif current and (found := _SETUP_STARTED.match(event)):
             current.open_row("setup", found["name"], at)
-        elif current and (found := _TEST_STARTED.match(event)):
+        elif current and at and (found := _TEST_STARTED.match(event)):
             current.start_test(found["name"], at)
         elif current:
             current.add_line(line)

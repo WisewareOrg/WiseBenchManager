@@ -33,19 +33,19 @@ class Direction:
     """One forbidden import direction.
 
     Attributes:
-        layer (str): The tracked path whose files must not import the forbidden layers.
-        forbidden (tuple[str, ...]): The `wisebench` subpackages `layer` must not import.
+        layer: The tracked path whose files must not import the forbidden layers.
+        forbidden: The `wisebench` subpackages `layer` must not import.
     """
 
     layer: str
     forbidden: tuple[str, ...]
 
     @property
-    def pattern(self):
+    def pattern(self) -> str:
         """The extended regex matching an import of any forbidden subpackage.
 
         Returns:
-            str: Matches `import wisebench.X`, `from wisebench.X ...` and `from wisebench import X`.
+            Matches `import wisebench.X`, `from wisebench.X ...` and `from wisebench import X`.
         """
         names = "|".join(self.forbidden)
         space = "[[:space:]]"
@@ -68,44 +68,40 @@ class Repo:
     the shipped patterns at scratch repositories again, unchanged.
     """
 
-    def __init__(self, root):
+    def __init__(self, root: Path) -> None:
         """Remember the repository root.
 
         Args:
-            root (pathlib.Path): The working tree to ask.
+            root: The working tree to ask.
         """
         self.root = root
 
-    def git(self, *args, ok):
+    def git(self, *args: str, ok: tuple[int, ...]) -> list[str]:
         """Run git and return its output lines; any other exit status fails the test.
 
         Args:
-            *args (str): The git arguments.
-            ok (tuple[int, ...]): The exit statuses that mean an answer.
+            *args: The git arguments.
+            ok: The exit statuses that mean an answer.
 
         Returns:
-            list[str]: The output lines.
+            The output lines.
         """
-        run = subprocess.run(
-            ["git", *args], cwd=self.root, capture_output=True, text=True, check=False
-        )
+        run = subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True, check=False)
         assert run.returncode in ok, f"git {' '.join(args)} exited {run.returncode}: {run.stderr}"
         return run.stdout.splitlines()
 
-    def hits(self, direction):
+    def hits(self, direction: Direction) -> list[str]:
         """List the `path:line:text` hits of the direction's `git grep` over the tracked tree.
 
         Args:
-            direction (Direction): The direction to check.
+            direction: The direction to check.
 
         Returns:
-            list[str]: The violating lines; empty when the direction holds.
+            The violating lines; empty when the direction holds.
         """
         tracked = self.git("ls-files", "--", direction.layer, ok=(0,))
         assert tracked, f"no tracked file under {direction.layer}; a rename would read as clean"
-        return self.git(
-            "grep", "-nE", "-e", direction.pattern, "--", direction.layer, NOT_UNIT_TESTS, ok=(0, 1)
-        )
+        return self.git("grep", "-nE", "-e", direction.pattern, "--", direction.layer, NOT_UNIT_TESTS, ok=(0, 1))
 
 
 class TestLayering:
@@ -115,7 +111,12 @@ class TestLayering:
     """
 
     @pytest.mark.parametrize("direction", DIRECTIONS, ids=lambda direction: direction.layer)
-    def test_tracked_tree_holds_the_direction(self, direction):
+    def test_tracked_tree_holds_the_direction(self, direction: Direction) -> None:
+        """No tracked, non-unit-test file under the layer imports a forbidden layer.
+
+        Args:
+            direction: The forbidden import direction under test.
+        """
         hits = Repo(ROOT).hits(direction)
 
         assert hits == [], f"{direction.layer} imports a layer above it: {hits}"

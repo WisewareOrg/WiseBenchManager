@@ -5,23 +5,34 @@ A run is re-read only when one of its files changed.
 
 import json
 import os
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
-from status_helpers import STAMP, TEST_STARTED, mark, queued, rep, stage_of
 
+from tests.status_helpers import STAMP, TEST_STARTED, mark, queued, rep, stage_of
 from wisebench.tui.records import Records
+from wisebench.tui.runlog import Stage
 
 ROOT = os.geteuid() == 0
 
 
-def remove(run_dir):
-    """Remove a run's folder and its log."""
+def remove(run_dir: Path) -> None:
+    """Remove a run's folder and its log.
+
+    Args:
+        run_dir: The run's folder.
+    """
     (run_dir / "bench.log").unlink()
     run_dir.rmdir()
 
 
-def unreadable(run_dir):
-    """Grow a run's log, then make it unreadable."""
+def unreadable(run_dir: Path) -> None:
+    """Grow a run's log, then make it unreadable.
+
+    Args:
+        run_dir: The run's folder.
+    """
     (run_dir / "bench.log").write_text(TEST_STARTED + "more\n")
     (run_dir / "bench.log").chmod(0)
 
@@ -33,12 +44,33 @@ class TestRecords:
     """
 
     @pytest.fixture(autouse=True)
-    def _setup(self, tmp_path):
+    def _setup(self, tmp_path: Path) -> None:
+        """Read the records folder `tmp_path`.
+
+        Args:
+            tmp_path: The test's own temporary directory.
+        """
         self.folder = tmp_path
         self.records = Records(tmp_path)
 
-    def write(self, name=STAMP, text="", reports=None, raw=None):
-        """Write run `name`'s `bench.log`, and each suite's `report.jsonl`; the run's folder."""
+    def write(
+        self,
+        name: str = STAMP,
+        text: str = "",
+        reports: dict[str, list[dict]] | None = None,
+        raw: bytes | None = None,
+    ) -> Path:
+        """Write run `name`'s `bench.log`, and each suite's `report.jsonl`; the run's folder.
+
+        Args:
+            name: The run's folder name.
+            text: The text of the run's `bench.log`.
+            reports: Each suite's report lines, by suite name.
+            raw: The bytes of `bench.log`, taking the place of `text`.
+
+        Returns:
+            The run's folder.
+        """
         run_dir = self.folder / name
         run_dir.mkdir(parents=True)
         (run_dir / "bench.log").write_bytes(raw if raw is not None else text.encode())
@@ -48,20 +80,34 @@ class TestRecords:
             (run_dir / suite / "report.jsonl").write_text(body)
         return run_dir
 
-    def append(self, run_dir, data):
-        """Append raw bytes to run `run_dir`'s `bench.log`."""
+    def append(self, run_dir: Path, data: bytes) -> None:
+        """Append raw bytes to run `run_dir`'s `bench.log`.
+
+        Args:
+            run_dir: The run's folder.
+            data: The bytes to append.
+        """
         with open(run_dir / "bench.log", "ab") as log:
             log.write(data)
 
-    def build(self):
-        """The build stage of the newest run, as the folder stands."""
+    def build(self) -> Stage:
+        """The build stage of the newest run, as the folder stands.
+
+        Returns:
+            The build stage.
+        """
         return stage_of(self.records.runs()[0], "build")
 
-    def refs(self):
-        """The ref of each run, newest first."""
+    def refs(self) -> list[str]:
+        """The ref of each run, newest first.
+
+        Returns:
+            The refs.
+        """
         return [run.ref for run in self.records.runs()]
 
-    def test_crlf_and_invalid_utf8_are_read_without_raising(self):
+    def test_crlf_and_invalid_utf8_are_read_without_raising(self) -> None:
+        """Crlf and invalid utf8 are read without raising."""
         raw = (
             TEST_STARTED.replace("\n", "\r\n")
             + mark("stage build started", 1).replace("\n", "\r\n")
@@ -77,10 +123,9 @@ class TestRecords:
         assert build.state == "passed", f"the build's end is read through its CR: {build.state}"
         assert build.lines == ("out � line",), f"a bad byte is replaced: {build.lines}"
 
-    def test_a_last_line_without_its_newline_is_held_until_the_newline_lands(self):
-        run_dir = self.write(
-            text=TEST_STARTED + mark("stage build started", 1) + "half an output line"
-        )
+    def test_a_last_line_without_its_newline_is_held_until_the_newline_lands(self) -> None:
+        """A last line without its newline is held until the newline lands."""
+        run_dir = self.write(text=TEST_STARTED + mark("stage build started", 1) + "half an output line")
 
         before_newline = self.build().lines
         self.append(run_dir, b"\n")
@@ -95,7 +140,7 @@ class TestRecords:
         assert held_state == "open", f"a marker with no newline yet is held: {held_state}"
         assert landed_state == "passed", f"it lands with it: {landed_state}"
 
-    def test_runs_are_newest_first_by_stamp_then_numeric_suffix_and_need_a_bench_log(self):
+    def test_runs_are_newest_first_by_stamp_then_numeric_suffix_and_need_a_bench_log(self) -> None:
         """`-10` sorts after `-2`; the bare stamp is suffix 1.
 
         Folders without bench.log, and plain files, are not runs.
@@ -117,7 +162,8 @@ class TestRecords:
 
     def test_suite_reports_are_read_from_each_suites_report_jsonl_and_a_cut_last_line_is_ignored(
         self,
-    ):
+    ) -> None:
+        """Suite reports are read from each suites report jsonl and a cut last line is ignored."""
         run_dir = self.write(
             text=(
                 TEST_STARTED
@@ -154,7 +200,14 @@ class TestRecords:
             ),
         ],
     )
-    def test_a_record_that_vanishes_or_cannot_be_read_drops_out_of_the_next_runs(self, damage):
+    def test_a_record_that_vanishes_or_cannot_be_read_drops_out_of_the_next_runs(
+        self, damage: Callable[[Path], None]
+    ) -> None:
+        """A record that vanishes or cannot be read drops out of the next runs.
+
+        Args:
+            damage: Damages the run's folder.
+        """
         self.write(STAMP, TEST_STARTED)
         bad = self.write("20261111T000000Z", TEST_STARTED)
         before = [run.record for run in self.records.runs()]
@@ -162,12 +215,11 @@ class TestRecords:
 
         left = [run.record for run in self.records.runs()]
 
-        assert sorted(before) == sorted([STAMP, "20261111T000000Z"]), (
-            f"both runs are read before the damage: {before}"
-        )
+        assert sorted(before) == sorted([STAMP, "20261111T000000Z"]), f"both runs are read before the damage: {before}"
         assert left == [STAMP], f"the damaged run drops out: {left}"
 
-    def test_a_same_size_rewrite_with_the_old_mtime_is_not_reread_but_a_size_change_is(self):
+    def test_a_same_size_rewrite_with_the_old_mtime_is_not_reread_but_a_size_change_is(self) -> None:
+        """A same size rewrite with the old mtime is not reread but a size change is."""
         new = mark("run started kind=test ref=bbbb")
         path = self.write(text=mark("run started kind=test ref=aaaa")) / "bench.log"
         before = path.stat()

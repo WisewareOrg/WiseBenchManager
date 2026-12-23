@@ -1,5 +1,6 @@
 [tools]
 mitmproxy = "12.3.2"
+uv = "0.14.0"
 
 [settings]
 lockfile = true

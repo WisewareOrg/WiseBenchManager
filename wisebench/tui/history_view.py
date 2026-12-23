@@ -1,7 +1,10 @@
 """The History tab: every record on disk."""
 
+from collections.abc import Iterator
+
 from textual.containers import Vertical
 from textual.reactive import var
+from textual.widget import Widget
 from textual.widgets import Static
 
 from wisebench.tui import rules, view
@@ -12,18 +15,19 @@ class HistoryView(Vertical):
     """The History tab: every record on disk.
 
     Attributes:
-        seen (Seen): The read; bound to `Watch.seen`.
-        tab (str): The view showing; bound to `Watch.tab`.
+        seen: The read; bound to `Watch.seen`.
+        tab: The view showing; bound to `Watch.tab`.
+        watch_tab: The method `watch_seen`, run also when `tab` changes.
     """
 
     seen = var(rules.NOTHING, init=False)
     tab = var("", init=False)
 
-    def compose(self):
+    def compose(self) -> Iterator[Widget]:
         """Lay out the table and the count.
 
         Yields:
-            textual.widget.Widget: The widgets.
+            Widget: The widgets.
         """
         yield Rows("record", "what", "sha", "result", "took", "", id="history-rows")
         yield Static(id="count")
@@ -33,6 +37,6 @@ class HistoryView(Vertical):
         rows = self.query_one(Rows)
         if self.tab == self.id or len(self.seen.runs) != len(rows.rows_shown):
             rows.rows_shown = view.history_rows(self.seen)
-            self.query_one("#count").update(view.count(self.seen))
+            self.query_one("#count", Static).update(view.count(self.seen))
 
     watch_tab = watch_seen

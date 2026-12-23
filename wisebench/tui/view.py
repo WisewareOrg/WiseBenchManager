@@ -5,13 +5,15 @@ widgets.
 """
 
 import re
+from datetime import datetime
 
 from rich.style import Style
 from rich.text import Text
 
-from wisebench.lab.bench_state import DASH
+from wisebench.lab.bench_state import DASH, Bench
 from wisebench.tui import palette, rules
-from wisebench.tui.runlog import KAS_STAMP
+from wisebench.tui.rules import Seen, Waiting
+from wisebench.tui.runlog import KAS_STAMP, Run, Section, Stage
 
 _LOG_PREFIX = re.compile(KAS_STAMP + r"[A-Z]+\s+- ")
 _RESULTS = {
@@ -22,70 +24,72 @@ _RESULTS = {
 }
 
 
-def shown_line(line):
+def shown_line(line: str) -> str:
     """A stage's own output line as shown: kas's `<stamp> - LEVEL - ` prefix dropped.
 
     Args:
-        line (str): The line as the log holds it.
+        line: The line as the log holds it.
 
     Returns:
-        str: The line without the prefix.
+        The line without the prefix.
     """
     return _LOG_PREFIX.sub("", line, count=1)
 
 
-def display_name(name):
+def display_name(name: str) -> str:
     """A stage name as shown: `host_suite` reads `host suite`.
 
     Args:
-        name (str): The stage name.
+        name: The stage name.
 
     Returns:
-        str: The name with spaces for underscores.
+        The name with spaces for underscores.
     """
     return name.replace("_", " ")
 
 
-def clock(moment):
+def clock(moment: datetime) -> str:
     """`HH:MM:SS` in local time.
 
     Args:
-        moment (datetime): An aware time.
+        moment: An aware time.
 
     Returns:
-        str: The local wall-clock time.
+        The local wall-clock time.
     """
     return moment.astimezone().strftime("%H:%M:%S")
 
 
-def took(started, ended, running, now):
+def took(started: datetime, ended: datetime | None, running: bool, now: datetime | None) -> str:
     """How long something took as `MmSSs`: start to end, start to now while running, else a dash.
 
     Args:
-        started (datetime): The start.
-        ended (datetime | None): The end, or None.
-        running (bool): It is still running.
-        now (datetime): The current time.
+        started: The start.
+        ended: The end, or None.
+        running: It is still running.
+        now: The current time.
 
     Returns:
-        str: The duration, minutes unbounded, or a dash.
+        The duration, minutes unbounded, or a dash.
     """
     if ended is None and not running:
         return DASH
-    seconds = int(((ended or now) - started).total_seconds())
+    end = ended or now
+    assert end is not None, "a run in progress is read with the time"
+    seconds = int((end - started).total_seconds())
     return f"{seconds // 60}m{seconds % 60:02d}s"
 
 
-def run_took(run, running, now):
+def run_took(run: Run, running: bool, now: datetime | None) -> str:
     """A run's length in whole minutes: since its start while running, else start to end.
 
     Args:
-        run (Run): The run.
-        running (bool): The bench is running it.
-        now (datetime): The current time.
+        run: The run.
+        running: The bench is running it.
+        now: The current time.
 
     Returns:
-        str: `<n>m`, or a dash without a start, or without an end when not running.
+        `<n>m`, or a dash without a start, or without an end when not running.
     """
     end = now if running else run.ended
     if run.started is None or end is None:
@@ -93,40 +97,40 @@ def run_took(run, running, now):
     return f"{int((end - run.started).total_seconds()) // 60}m"
 
 
-def sha7(run):
+def sha7(run: Run) -> str:
     """The first seven characters of the commit the run checked out, or a dash.
 
     Args:
-        run (Run): The run.
+        run: The run.
 
     Returns:
-        str: The short sha.
+        The short sha.
     """
     return rules.sha(run)[:7] or DASH
 
 
-def result(run, running):
+def result(run: Run, running: bool) -> tuple[str, str]:
     """A run's result as a word and its meaning.
 
     Args:
-        run (Run): The run.
-        running (bool): The bench is running it.
+        run: The run.
+        running: The bench is running it.
 
     Returns:
-        tuple[str, str]: The word and its meaning: "running", "passed", "failed" or "dim".
+        The word and its meaning: "running", "passed", "failed" or "dim".
     """
     return ("running", "running") if running else _RESULTS[run.result]
 
 
-def tone(state, running):
+def tone(state: str, running: bool) -> tuple[str, str]:
     """The glyph and meaning of a stage or section state.
 
     Args:
-        state (str): A `Stage.state` or `Section.outcome`.
-        running (bool): The run is live, so an open stage or section is running.
+        state: A `Stage.state` or `Section.outcome`.
+        running: The run is live, so an open stage or section is running.
 
     Returns:
-        tuple[str, str]: The glyph and the meaning: "passed", "failed", "running" or "dim".
+        The glyph and the meaning: "passed", "failed", "running" or "dim".
     """
     if state == "passed":
         return "✓", "passed"
@@ -137,19 +141,19 @@ def tone(state, running):
     return ("–" if state == "skipped" else "·"), "dim"
 
 
-def run_title(run, newest, bench):
+def run_title(run: Run, newest: bool, bench: Bench) -> Text:
     """The line over the Run tab.
 
     Args:
-        run (Run): The run shown.
-        newest (bool): It is the newest run.
-        bench (Bench): The bench's state.
+        run: The run shown.
+        newest: It is the newest run.
+        bench: The bench's state.
 
     Returns:
-        Text: What it tested, its sha and record; `last run` first while the bench is idle, and
+        What it tested, its sha and record; `last run` first while the bench is idle, and
         its result and end when it is a past run.
     """
-    parts = [(rules.what(run), "bright", True), (f"  {sha7(run)}  record {run.record}", "dim")]
+    parts: list[tuple] = [(rules.what(run), "bright", True), (f"  {sha7(run)}  record {run.record}", "dim")]
     if not newest:
         ended = f"  ended {clock(run.ended)}" if run.ended else ""
         parts += [("  ",), (*result(run, False), True), (ended, "dim")]
@@ -158,16 +162,16 @@ def run_title(run, newest, bench):
     return palette.line(*parts)
 
 
-def stage_cells(stage, running, now):
+def stage_cells(stage: Stage, running: bool, now: datetime | None) -> tuple[Text, ...]:
     """A stage's cells in the stage list.
 
     Args:
-        stage (Stage): The stage.
-        running (bool): The bench is running its run.
-        now (datetime): The current time.
+        stage: The stage.
+        running: The bench is running its run.
+        now: The current time.
 
     Returns:
-        tuple: Glyph and name, start and took, in the stage's colour.
+        Glyph and name, start and took, in the stage's colour.
     """
     glyph, meaning = tone(stage.state, running)
     times = ("", "")
@@ -178,17 +182,17 @@ def stage_cells(stage, running, now):
     return tuple(palette.styled(cell, meaning, meaning in ("running", "failed")) for cell in cells)
 
 
-def section_label(section, end, running, now):
+def section_label(section: Section, end: datetime | None, running: bool, now: datetime | None) -> Text:
     """A test's or setup's line in the suite's log.
 
     Args:
-        section (Section): The section.
-        end (datetime | None): When it ended.
-        running (bool): The bench is running its run.
-        now (datetime): The current time.
+        section: The section.
+        end: When it ended.
+        running: The bench is running its run.
+        now: The current time.
 
     Returns:
-        Text: Glyph, `setup` for a setup, its name, and how long it took.
+        Glyph, `setup` for a setup, its name, and how long it took.
     """
     glyph, meaning = tone(section.outcome, running)
     parts = [(f"{glyph} ", meaning, True)]
@@ -201,17 +205,17 @@ def section_label(section, end, running, now):
     return palette.line(*parts)
 
 
-def head(run, stage, live, now):
+def head(run: Run, stage: Stage | None, live: bool, now: datetime | None) -> Text:
     """The lines over a stage's log.
 
     Args:
-        run (Run): The run shown.
-        stage (Stage | None): The stage shown, or None for the run's summary.
-        live (bool): The bench is running this run.
-        now (datetime): The current time.
+        run: The run shown.
+        stage: The stage shown, or None for the run's summary.
+        live: The bench is running this run.
+        now: The current time.
 
     Returns:
-        Text: The summary, or a suite's tally, or a build's progress, bar and running tasks.
+        The summary, or a suite's tally, or a build's progress, bar and running tasks.
     """
     if stage is None:
         return summary(run, live, now)
@@ -225,16 +229,16 @@ def head(run, stage, live, now):
     return Text("\n").join([*rows, palette.line(("this stage's output", "dim"))])
 
 
-def summary(run, live, now):
+def summary(run: Run, live: bool, now: datetime | None) -> Text:
     """A run's result and what each suite passed.
 
     Args:
-        run (Run): The run.
-        live (bool): The bench is running it.
-        now (datetime): The current time.
+        run: The run.
+        live: The bench is running it.
+        now: The current time.
 
     Returns:
-        Text: The result line, then a line per suite that has tests.
+        The result line, then a line per suite that has tests.
     """
     word, meaning = result(run, live)
     ended = f"  ended {clock(run.ended)}, took {run_took(run, live, now)}" if run.ended else ""
@@ -249,15 +253,15 @@ def summary(run, live, now):
     return Text("\n").join(rows)
 
 
-def suite_tally(stage, name):
+def suite_tally(stage: Stage, name: tuple) -> Text:
     """A suite's name and how many of its tests started, passed and failed.
 
     Args:
-        stage (Stage): The suite.
-        name (tuple): Its name, meaning and bold, for `line`.
+        stage: The suite.
+        name: Its name, meaning and bold, for `line`.
 
     Returns:
-        Text: The tally.
+        The tally.
     """
     tests, failed = rules.counts(stage), rules.counts(stage)["failed"]
     started = tests.total() - tests["not-started"]
@@ -266,20 +270,21 @@ def suite_tally(stage, name):
     return palette.line(name, *tally)
 
 
-def build_progress(stage, name, meaning, live, now):
+def build_progress(stage: Stage, name: tuple, meaning: str, live: bool, now: datetime | None) -> list[Text]:
     """A build's progress line and bar, and the tasks running while it is live.
 
     Args:
-        stage (Stage): The build, with `progress`.
-        name (tuple): Its name, meaning and bold, for `line`.
-        meaning (str): The stage's colour.
-        live (bool): The bench is running it.
-        now (datetime): The current time.
+        stage: The build, with `progress`.
+        name: Its name, meaning and bold, for `line`.
+        meaning: The stage's colour.
+        live: The bench is running it.
+        now: The current time.
 
     Returns:
-        list[Text]: The lines.
+        The lines.
     """
     progress = stage.progress
+    assert progress is not None, "only a stage with progress is drawn as a build"
     share = progress.done / progress.total if progress.total else 0
     numbers = f"  {progress.phase} {progress.done} of {progress.total}  {share:.0%}"
     filled = round(33 * share)
@@ -300,14 +305,14 @@ def build_progress(stage, name, meaning, live, now):
     return rows
 
 
-def state_line(seen):
+def state_line(seen: Seen) -> Text:
     """The status bar.
 
     Args:
-        seen (Seen): The read: the bench's state.
+        seen: The read: the bench's state.
 
     Returns:
-        Text: The state's badge and the timer.
+        The state's badge and the timer.
     """
     bench = seen.bench
     word, meaning = ("RUNNING", "running") if bench.live else ("IDLE", "rule")
@@ -319,14 +324,14 @@ def state_line(seen):
     return Text.assemble(badge, palette.line(("  timer ", "dim"), (bench.timer, timer)))
 
 
-def history_rows(seen):
+def history_rows(seen: Seen) -> list[tuple]:
     """The History table's rows.
 
     Args:
-        seen (Seen): The read: every run, newest first, the bench's state and the time.
+        seen: The read: every run, newest first, the bench's state and the time.
 
     Returns:
-        list[tuple]: Per run, its record and its cells: record, what, sha, result, took, and the
+        Per run, its record and its cells: record, what, sha, result, took, and the
         stage that failed or `by hand`.
     """
     rows = []
@@ -341,26 +346,26 @@ def history_rows(seen):
     return palette.table(rows)
 
 
-def count(seen):
+def count(seen: Seen) -> Text:
     """How many records the directory holds.
 
     Args:
-        seen (Seen): The read.
+        seen: The read.
 
     Returns:
-        Text: The count and the directory's name.
+        The count and the directory's name.
     """
     return palette.styled(f"{len(seen.runs)} records in {seen.directory_name}/")
 
 
-def queue_rows(waiting):
+def queue_rows(waiting: list[Waiting]) -> list[tuple]:
     """The Queue table's rows.
 
     Args:
-        waiting (list[Waiting]): The queue.
+        waiting: The queue.
 
     Returns:
-        list[tuple]: Per row, its key and its cells: place, source, what, sha, added, and the
+        Per row, its key and its cells: place, source, what, sha, added, and the
         running run's stage.
     """
     rows = []
@@ -382,16 +387,16 @@ def queue_rows(waiting):
     return palette.table(rows)
 
 
-def preview(ref, outcome, waiting):
+def preview(ref: str, outcome: dict | Exception, waiting: list[Waiting]) -> Text:
     """The box `:run <ref>` shows while it is typed.
 
     Args:
-        ref (str): The ref typed.
-        outcome (dict | Exception): `BenchIO.preview`'s result, or what it raised.
-        waiting (list[Waiting]): The queue.
+        ref: The ref typed.
+        outcome: `BenchIO.preview`'s result, or what it raised.
+        waiting: The queue.
 
     Returns:
-        Text: The commit and its subject, whether the checkout is clean, and its place: after the
+        The commit and its subject, whether the checkout is clean, and its place: after the
         running run and the hand-queued runs; or that the ref does not resolve.
     """
     if isinstance(outcome, Exception):

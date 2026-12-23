@@ -5,6 +5,7 @@ Writes go through `bench_run`, `labgrid_adapter` and `bench_state` only; nothing
 
 import subprocess
 from datetime import UTC, datetime
+from pathlib import Path
 
 from wisebench.lab import bench_run, bench_state, candidate, labgrid_adapter, state
 from wisebench.tui.records import Records
@@ -12,26 +13,14 @@ from wisebench.tui.rules import Seen
 
 
 class BenchIO:
-    """One board's records, its waiting jobs and its state.
+    """One board's records, its waiting jobs and its state."""
 
-    Args:
-        root (pathlib.Path): The bench's state folder.
-        board (str): The board's name.
-
-    Attributes:
-        board (str): The board's name.
-        directory (pathlib.Path): The board's records directory.
-        checkout (pathlib.Path): The board's checkout, where its jobs test.
-        records (Records): Its records.
-        unit (str | None): The `[run] unit` of the settings file.
-    """
-
-    def __init__(self, root, board):
+    def __init__(self, root: Path, board: str):
         """Open the board's records.
 
         Args:
-            root (pathlib.Path): The bench's state folder.
-            board (str): The board's name.
+            root: The bench's state folder.
+            board: The board's name.
         """
         folder = state.board(root, board)
         self.root, self.board = root, board
@@ -45,7 +34,7 @@ class BenchIO:
         goes first.
 
         Returns:
-            Seen: What was read.
+            What was read.
 
         Raises:
             LabgridError: The board's holder could not be read.
@@ -79,29 +68,27 @@ class BenchIO:
         for each in [*own, *builder]:
             kind, sha = bench_run.parse_name(each.user)
             added = datetime.fromtimestamp(each.created, UTC).isoformat()
-            rows.append(
-                {"kind": kind, "token": each.token, "name": each.user, "sha": sha, "added": added}
-            )
+            rows.append({"kind": kind, "token": each.token, "name": each.user, "sha": sha, "added": added})
         return rows
 
-    def preview(self, ref, source=None):
+    def preview(self, ref: str, source: str | None = None):
         """What a job of `ref` would run on the board.
 
         Args:
-            ref (str): The ref.
-            source (str | None): The directory to resolve `ref` in.
+            ref: The ref.
+            source: The directory to resolve `ref` in.
 
         Returns:
             dict: `candidate.preview`'s `{sha, subject, clean}`.
         """
         return candidate.preview(self.checkout, ref, source)
 
-    def queue_run(self, source, ref):
+    def queue_run(self, source: str | None, ref: str):
         """Start a job on the board by hand.
 
         Args:
-            source (str | None): The directory to resolve `ref` in.
-            ref (str): The ref.
+            source: The directory to resolve `ref` in.
+            ref: The ref.
 
         Returns:
             str: What was started, or that `ref` does not resolve.
@@ -112,12 +99,12 @@ class BenchIO:
             return f"{ref} does not resolve to a commit"
         return f"started {name} {sha[:7]}"
 
-    def remove(self, token, name):
+    def remove(self, token: str, name: str):
         """Cancel a waiting job's reservation.
 
         Args:
-            token (str): The reservation's token.
-            name (str): The job's labgrid name, for the message.
+            token: The reservation's token.
+            name: The job's labgrid name, for the message.
 
         Returns:
             str: Whether it was waiting.
@@ -131,6 +118,7 @@ class BenchIO:
         Returns:
             str: What came of it.
         """
+        assert self.unit is not None, "the status screen refuses :disable without a run unit"
         return bench_state.stop_timer(self.unit) or "timer stopped"
 
     def enable(self):
@@ -139,4 +127,5 @@ class BenchIO:
         Returns:
             str: What came of it.
         """
+        assert self.unit is not None, "the status screen refuses :enable without a run unit"
         return bench_state.enable(self.unit) or "timer started"

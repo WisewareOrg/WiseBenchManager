@@ -3,11 +3,13 @@
 import argparse
 import inspect
 import subprocess
+from types import ModuleType, SimpleNamespace
+from typing import Any
 from unittest import mock
 
 import pytest
-from helpers import A_SHA, settings_file
 
+from tests.helpers import A_SHA, settings_file
 from wisebench import cli
 from wisebench.lab import bench_run, candidate, config
 from wisebench.tui import status
@@ -19,9 +21,7 @@ ARGV_BY_SUBCOMMAND = {
     "exec": ["exec", "build", "--", "true"],
 }
 SUBCOMMANDS = next(
-    action
-    for action in cli.build_parser()._actions
-    if isinstance(action, argparse._SubParsersAction)
+    action for action in cli.build_parser()._actions if isinstance(action, argparse._SubParsersAction)
 ).choices
 
 
@@ -33,7 +33,16 @@ class CliCase:
     """
 
     @pytest.fixture(autouse=True)
-    def _cli(self, bench_clone, monkeypatch, capsys):
+    def _cli(
+        self, bench_clone: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Hold the state folder, unset `LG_ENV` and record each subcommand's work.
+
+        Args:
+            bench_clone: The mock state folder and settings file.
+            monkeypatch: pytest's monkeypatch fixture.
+            capsys: pytest's output capture.
+        """
         self.root, self.monkeypatch, self.capsys = bench_clone.root, monkeypatch, capsys
         monkeypatch.delenv("LG_ENV", raising=False)
         self.tick = self.record(bench_run, "tick", None)
@@ -41,14 +50,27 @@ class CliCase:
         self.exec = self.record(bench_run, "exec_command", 0)
         self.watch = self.record(status, "watch", 7)
 
-    def record(self, module, name, answer):
-        """Replace `module.name` with a recorder answering `answer`; the recorder."""
+    def record(self, module: ModuleType, name: str, answer: Any) -> mock.MagicMock:
+        """Replace `module.name` with a recorder answering `answer`; the recorder.
+
+        Args:
+            module: The module holding the function.
+            name: The function's name in the module.
+            answer: What the recorder returns.
+
+        Returns:
+            The recorder.
+        """
         recorder = mock.create_autospec(getattr(module, name), return_value=answer)
         self.monkeypatch.setattr(module, name, recorder)
         return recorder
 
-    def started(self):
-        """The subcommands whose work was started."""
+    def started(self) -> list[str]:
+        """The subcommands whose work was started.
+
+        Returns:
+            The names of the subcommands whose recorder was called.
+        """
         started = {"run": self.tick, "test": self.start, "exec": self.exec, "status": self.watch}
         return [name for name, recorder in started.items() if recorder.called]
 
@@ -56,14 +78,16 @@ class CliCase:
 class TestTheTick(CliCase):
     """README "Commands", `bench run`: the tick's exit code; the tick itself is a recorder."""
 
-    def test_a_clean_cycle_exits_0(self):
+    def test_a_clean_cycle_exits_0(self) -> None:
+        """A tick that finishes cleanly exits 0, after one tick of the state folder."""
         ticked = cli.main(["run"])
 
         assert ticked == 0, f"a clean tick exits 0, not {ticked}"
         calls = self.tick.call_args_list
         assert calls == [mock.call(self.root)], f"one tick of the state folder: {calls}"
 
-    def test_a_cycle_that_raises_exits_2_saying_why(self):
+    def test_a_cycle_that_raises_exits_2_saying_why(self) -> None:
+        """A tick that raises exits 2 and says why."""
         self.tick.side_effect = candidate.BenchFailure("precondition exited 9")
 
         ticked = cli.main(["run"])
@@ -79,7 +103,8 @@ class TestTheTestCommand(CliCase):
     A ref that does not resolve is refused.
     """
 
-    def test_each_option_reaches_the_start_and_the_started_line_is_printed(self):
+    def test_each_option_reaches_the_start_and_the_started_line_is_printed(self) -> None:
+        """Each `bench test` option reaches the start of the job, and the started line is printed."""
         argv = ["test", "--board", "b", "-C", "d", "--set", "s", "--skip-build", "ref", "--", "a"]
 
         exited = cli.main(argv)
@@ -114,8 +139,14 @@ class TestTheTestCommand(CliCase):
         ids=["the ref does not resolve", "the fetch fails"],
     )
     def test_a_job_that_cannot_be_started_exits_2_saying_why_and_nothing_is_started(
-        self, raised, says
-    ):
+        self, raised: Exception, says: str
+    ) -> None:
+        """A job that cannot be started exits 2 saying why, and says nothing is started.
+
+        Args:
+            raised: What the start raises.
+            says: The refusal line expected on stderr.
+        """
         self.start.side_effect = raised
 
         exited = cli.main(["test", "--board", "b", "no-such-ref"])
@@ -129,14 +160,16 @@ class TestTheTestCommand(CliCase):
 class TestTheStatusCommand(CliCase):
     """README "Commands", `bench status --watch`: the watch of the state folder, and only it."""
 
-    def test_watch_watches_the_state_folder_without_lg_env_and_exits_with_its_code(self):
+    def test_watch_watches_the_state_folder_without_lg_env_and_exits_with_its_code(self) -> None:
+        """`status --watch` watches the state folder and exits with the watch's code."""
         exited = cli.main(["status", "--watch"])
 
         assert exited == 7, f"bench status --watch exits with the watch's 7, not {exited}"
         calls = self.watch.call_args_list
         assert calls == [mock.call(self.root)], f"one watch of the state folder: {calls}"
 
-    def test_status_without_watch_is_an_argument_error_naming_watch(self):
+    def test_status_without_watch_is_an_argument_error_naming_watch(self) -> None:
+        """`status` without `--watch` is an argument error naming `--watch`, and starts nothing."""
         with pytest.raises(SystemExit) as raised:
             cli.main(["status"])
 
@@ -156,9 +189,12 @@ class TestTheStateFolderKey(CliCase):
     """
 
     @pytest.mark.parametrize("subcommand", SUBCOMMANDS)
-    def test_a_refused_state_folder_ends_each_subcommand_with_exit_2_before_it_starts(
-        self, subcommand
-    ):
+    def test_a_refused_state_folder_ends_each_subcommand_with_exit_2_before_it_starts(self, subcommand: str) -> None:
+        """A refused state folder ends each subcommand with exit 2 before its work starts.
+
+        Args:
+            subcommand: The subcommand under test.
+        """
         argv = ARGV_BY_SUBCOMMAND.get(subcommand)
         settings_file().write_text("")
         with pytest.raises(ValueError) as refused:
@@ -174,7 +210,8 @@ class TestTheStateFolderKey(CliCase):
         started = self.started()
         assert started == [], f"nothing is started: {started}"
 
-    def test_help_exits_0_without_the_key(self):
+    def test_help_exits_0_without_the_key(self) -> None:
+        """`--help` exits 0 without the state folder key."""
         settings_file().write_text("")
 
         with pytest.raises(SystemExit) as raised:
@@ -182,7 +219,8 @@ class TestTheStateFolderKey(CliCase):
 
         assert raised.value.code == 0, f"--help exits 0, not {raised.value.code}"
 
-    def test_an_argument_error_exits_2_through_argparse_without_the_key(self):
+    def test_an_argument_error_exits_2_through_argparse_without_the_key(self) -> None:
+        """An argument error exits 2 through argparse without the state folder key."""
         settings_file().write_text("")
 
         with pytest.raises(SystemExit) as raised:

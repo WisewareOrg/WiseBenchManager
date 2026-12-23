@@ -446,8 +446,9 @@ The board's address is in the exporter's config, not here. Nothing else naming t
 this repository.
 
 The runner is cloned on the pipeline host and run from its clone at a tag; the record names the tag.
-`bench run` is started by one systemd user timer and returns once it has started its jobs (ADR 0003
-rev 4). It reads the first 50 entries of GitHub's GraphQL merge queue as the bench's GitHub App
+`bench run` is started by one systemd user timer and returns once it has started its jobs
+([ADR 0003 rev 4](docs/decisions/0003-trigger-from-a-systemd-timer.md)). It reads the first 50 entries of
+GitHub's GraphQL merge queue as the bench's GitHub App
 (`Check.merge_queue`) once, then fetches `origin` into the project clone once, before it starts any
 check. For each CI board, in name order, it takes the first entry GitHub has built, in GitHub's
 order, whose commit lacks that type's check (`Check.posted`), posts the check in progress

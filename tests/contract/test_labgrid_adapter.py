@@ -3,10 +3,13 @@
 import contextlib
 import threading
 import time
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import pytest
-from helpers import MACHINE, until
 
+from tests.bench_host import Coordinator
+from tests.helpers import MACHINE, until
 from wisebench.lab import labgrid_adapter
 
 PLACE = "build"
@@ -17,7 +20,7 @@ POLLED_EVERY = 0.05
 
 
 class TestTheWaitingNotice:
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `line` notices a wait once.
 
@@ -27,7 +30,13 @@ class TestTheWaitingNotice:
     """
 
     @pytest.fixture(autouse=True)
-    def _place(self, coordinator, monkeypatch):
+    def _place(self, coordinator: Coordinator, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+        """Create the place, shorten the poll interval and open the stack the test's timers clean up with.
+
+        Args:
+            coordinator: The running labgrid coordinator.
+            monkeypatch: Patches the environment and restores it at teardown.
+        """
         self.coordinator = coordinator
         coordinator.create_place(PLACE)
         monkeypatch.setattr(labgrid_adapter, "POLL_EVERY", POLLED_EVERY)
@@ -36,19 +45,24 @@ class TestTheWaitingNotice:
             self.cleanup = cleanup
             yield
 
-    def notice(self):
+    def notice(self) -> None:
         """Count one notice."""
         self.notices += 1
 
-    def held_by_another_owner_for(self, seconds):
-        """Hold the place as another owner, released `seconds` from now."""
+    def held_by_another_owner_for(self, seconds: float) -> None:
+        """Hold the place as another owner, released `seconds` from now.
+
+        Args:
+            seconds: How long the other owner holds the place.
+        """
         self.coordinator.hold(PLACE)
         releasing = threading.Timer(seconds, self.coordinator.release, args=(PLACE,))
         self.cleanup.callback(releasing.join)
         self.cleanup.callback(releasing.cancel)
         releasing.start()
 
-    def test_the_notice_is_given_once_across_every_poll_while_another_owner_holds_the_place(self):
+    def test_the_notice_is_given_once_across_every_poll_while_another_owner_holds_the_place(self) -> None:
+        """The notice is given once across every poll while another owner holds the place."""
         since = time.monotonic()
         self.held_by_another_owner_for(HELD_FOR)
 
@@ -59,7 +73,8 @@ class TestTheWaitingNotice:
         assert waited >= HELD_FOR, f"the line waits {HELD_FOR} s for the place, not {waited:.2f} s"
         assert notices == 1, f"one notice across every waiting poll, not {notices}"
 
-    def test_no_notice_is_given_when_the_place_is_free(self):
+    def test_no_notice_is_given_when_the_place_is_free(self) -> None:
+        """No notice is given when the place is free."""
         with labgrid_adapter.line(PLACE, 0, on_wait=self.notice):
             pass
         notices = self.notices
@@ -68,7 +83,7 @@ class TestTheWaitingNotice:
 
 
 class TestClose:
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `close()` ends the process's session.
 
@@ -76,12 +91,18 @@ class TestClose:
     """
 
     @pytest.fixture(autouse=True)
-    def _session(self, coordinator):
+    def _session(self, coordinator: Coordinator) -> None:
+        """Create the place and open the session.
+
+        Args:
+            coordinator: The running labgrid coordinator.
+        """
         self.coordinator = coordinator
         coordinator.create_place(PLACE)
         labgrid_adapter.waiting(PLACE)
 
-    def test_a_coordinator_stops_at_once_once_the_session_is_closed(self):
+    def test_a_coordinator_stops_at_once_once_the_session_is_closed(self) -> None:
+        """A coordinator stops at once once the session is closed."""
         labgrid_adapter.close()
 
         took = self.coordinator.terminate()
@@ -89,7 +110,8 @@ class TestClose:
         grace = self.coordinator.GRACE
         assert took < grace, f"the coordinator stops inside its {grace} s grace, not {took:.1f} s"
 
-    def test_a_call_after_close_opens_a_session_and_answers(self):
+    def test_a_call_after_close_opens_a_session_and_answers(self) -> None:
+        """A call after close opens a session and answers."""
         labgrid_adapter.close()
 
         waiting = labgrid_adapter.waiting(PLACE)
@@ -98,7 +120,7 @@ class TestClose:
 
 
 class TestHolder:
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `holder(place)` is the user holding a place.
 
@@ -107,16 +129,23 @@ class TestHolder:
     """
 
     @pytest.fixture(autouse=True)
-    def _place(self, coordinator):
+    def _place(self, coordinator: Coordinator) -> None:
+        """Create the place.
+
+        Args:
+            coordinator: The running labgrid coordinator.
+        """
         self.coordinator = coordinator
         coordinator.create_place(PLACE)
 
-    def test_a_free_place_has_no_holder(self):
+    def test_a_free_place_has_no_holder(self) -> None:
+        """A free place has no holder."""
         holder = labgrid_adapter.holder(PLACE)
 
         assert holder is None, f"a free place has no holder, not {holder!r}"
 
-    def test_a_held_place_answers_the_user_part_of_its_holder(self):
+    def test_a_held_place_answers_the_user_part_of_its_holder(self) -> None:
+        """A held place answers the user part of its holder."""
         labgrid_adapter.holder(PLACE)
         self.coordinator.hold(PLACE, user="alice")
 
@@ -124,13 +153,14 @@ class TestHolder:
 
         assert holder == "alice", f"the user, without its host: {holder!r}"
 
-    def test_a_place_labgrid_does_not_have_raises_key_error(self):
+    def test_a_place_labgrid_does_not_have_raises_key_error(self) -> None:
+        """A place labgrid does not have raises key error."""
         with pytest.raises(KeyError):
             labgrid_adapter.holder("no-such-place")
 
 
 class TestTags:
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `tags()` is every place's tags by its name.
 
@@ -138,7 +168,12 @@ class TestTags:
     """
 
     @pytest.fixture(autouse=True)
-    def _places(self, coordinator):
+    def _places(self, coordinator: Coordinator) -> None:
+        """Create an untagged place and a place tagged with its machine.
+
+        Args:
+            coordinator: The running labgrid coordinator.
+        """
         coordinator.create_place(PLACE)
         coordinator.create_place(OTHER, machine=MACHINE)
 
@@ -147,7 +182,13 @@ class TestTags:
         [(OTHER, {"machine": MACHINE}), (PLACE, {})],
         ids=["tagged", "untagged"],
     )
-    def test_each_place_answers_its_own_tags(self, place, expected):
+    def test_each_place_answers_its_own_tags(self, place: str, expected: dict[str, str]) -> None:
+        """Each place answers its own tags.
+
+        Args:
+            place: The place asked about.
+            expected: The tags it has.
+        """
         tags = labgrid_adapter.tags()
 
         assert tags[place] == expected, f"{place} has the tags {expected}: {tags}"
@@ -157,14 +198,28 @@ class ReservingCase:
     """Two held places, so what is reserved on them keeps waiting, and a way to reserve."""
 
     @pytest.fixture(autouse=True)
-    def _places(self, coordinator):
+    def _places(self, coordinator: Coordinator) -> None:
+        """Create two places and hold both.
+
+        Args:
+            coordinator: The running labgrid coordinator.
+        """
         self.coordinator = coordinator
         for place in (PLACE, OTHER):
             coordinator.create_place(place)
             coordinator.hold(place)
 
-    def reserve(self, place, user, prio=0):
-        """Reserve `place` as `user` at `prio`; the reservation's token."""
+    def reserve(self, place: str, user: str, prio: int = 0) -> str:
+        """Reserve `place` as `user` at `prio`; the reservation's token.
+
+        Args:
+            place: The place reserved.
+            user: The reserving owner.
+            prio: The reservation's priority.
+
+        Returns:
+            The reservation's token.
+        """
         before = {each.token for each in self.coordinator.reservations()}
         self.coordinator.client("reserve", "--prio", str(prio), f"name={place}", user=user)
         (token,) = {each.token for each in self.coordinator.reservations()} - before
@@ -172,19 +227,21 @@ class ReservingCase:
 
 
 class TestWaiting(ReservingCase):
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `waiting(place)` is that place's line.
 
     Its waiting and allocated reservations, in serving order.
     """
 
-    def test_a_place_with_no_reservation_has_an_empty_line(self):
+    def test_a_place_with_no_reservation_has_an_empty_line(self) -> None:
+        """A place with no reservation has an empty line."""
         line = labgrid_adapter.waiting(PLACE)
 
         assert line == [], f"nothing waits for the place: {line}"
 
-    def test_it_lists_only_that_places_reservations_highest_priority_first_then_oldest(self):
+    def test_it_lists_only_that_places_reservations_highest_priority_first_then_oldest(self) -> None:
+        """It lists only that places reservations highest priority first then oldest."""
         older = self.reserve(PLACE, "older", prio=0)
         urgent = self.reserve(PLACE, "urgent", prio=1)
         newer = self.reserve(PLACE, "newer", prio=0)
@@ -200,7 +257,8 @@ class TestWaiting(ReservingCase):
         made = [each.created for each in line]
         assert made[1] < made[2], f"each carries when it was made, Unix time: {made}"
 
-    def test_an_allocated_reservation_is_still_in_the_line(self):
+    def test_an_allocated_reservation_is_still_in_the_line(self) -> None:
+        """An allocated reservation is still in the line."""
         self.coordinator.release(PLACE)
         token = self.reserve(PLACE, "next")
         self.coordinator.reservations_once(lambda found: found[0].state == "allocated")
@@ -209,7 +267,8 @@ class TestWaiting(ReservingCase):
 
         assert [each.token for each in line] == [token], f"the allocated one is listed: {line}"
 
-    def test_the_reservation_of_a_line_that_holds_the_place_is_not_in_it(self):
+    def test_the_reservation_of_a_line_that_holds_the_place_is_not_in_it(self) -> None:
+        """The reservation of a line that holds the place is not in it."""
         self.coordinator.release(PLACE)
 
         with labgrid_adapter.line(PLACE, 0):
@@ -219,12 +278,13 @@ class TestWaiting(ReservingCase):
 
 
 class TestCancel(ReservingCase):
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     `cancel(token)` is whether the reservation was there.
     """
 
-    def test_a_reservation_that_was_there_is_cancelled_and_answers_true(self):
+    def test_a_reservation_that_was_there_is_cancelled_and_answers_true(self) -> None:
+        """A reservation that was there is cancelled and answers true."""
         token = self.reserve(PLACE, "job")
 
         cancelled = labgrid_adapter.cancel(token)
@@ -233,7 +293,8 @@ class TestCancel(ReservingCase):
         assert cancelled is True, f"a reservation that was there answers True, not {cancelled}"
         assert left == [], f"and it is gone: {left}"
 
-    def test_a_reservation_already_gone_answers_false(self):
+    def test_a_reservation_already_gone_answers_false(self) -> None:
+        """A reservation already gone answers false."""
         token = self.reserve(PLACE, "job")
         self.coordinator.cancel(token)
 
@@ -243,7 +304,7 @@ class TestCancel(ReservingCase):
 
 
 class TestWhileTheCoordinatorIsDown(ReservingCase):
-    """ADR 0005 item 1: an assumption the adapter makes of labgrid.
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
 
     A stopped coordinator is `LabgridError`.
 
@@ -260,11 +321,21 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
             pytest.param(labgrid_adapter.tags, id="tags"),
         ],
     )
-    def test_the_call_raises_labgrid_error(self, call):
+    def test_the_call_raises_labgrid_error(self, call: Callable[[], Any]) -> None:
+        """The call raises labgrid error.
+
+        Args:
+            call: The adapter call under test.
+        """
         labgrid_adapter.waiting(PLACE)
         self.coordinator.stop()
 
-        def raised():
+        def raised() -> labgrid_adapter.LabgridError | None:
+            """Make the call, answering the `LabgridError` it raises, or None.
+
+            Returns:
+                The error, or None when the call did not raise it.
+            """
             try:
                 call()
             except labgrid_adapter.LabgridError as exc:
@@ -275,7 +346,8 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
 
         assert error is not None, f"a call within {DOWN_FOR} s of the stop raises LabgridError"
 
-    def test_entering_a_line_once_the_coordinator_has_stopped_raises_labgrid_error(self):
+    def test_entering_a_line_once_the_coordinator_has_stopped_raises_labgrid_error(self) -> None:
+        """Entering a line once the coordinator has stopped raises labgrid error."""
         labgrid_adapter.waiting(PLACE)
         self.coordinator.stop()
 
@@ -285,14 +357,16 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
         ):
             pytest.fail("the place is held though the coordinator had stopped")
 
-    def test_a_line_waiting_for_the_place_when_the_coordinator_stops_raises_cancelled(self):
+    def test_a_line_waiting_for_the_place_when_the_coordinator_stops_raises_cancelled(self) -> None:
+        """A line waiting for the place when the coordinator stops raises cancelled."""
         with (
             pytest.raises(labgrid_adapter.Cancelled),
             labgrid_adapter.line(PLACE, 0, on_wait=self.coordinator.stop),
         ):
             pytest.fail("the place is held though the coordinator stopped while the line waited")
 
-    def test_releasing_the_place_once_the_coordinator_has_stopped_raises_labgrid_error(self):
+    def test_releasing_the_place_once_the_coordinator_has_stopped_raises_labgrid_error(self) -> None:
+        """Releasing the place once the coordinator has stopped raises labgrid error."""
         self.coordinator.release(PLACE)
 
         with (

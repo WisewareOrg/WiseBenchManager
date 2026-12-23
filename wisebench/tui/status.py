@@ -7,7 +7,10 @@ import asyncio
 import concurrent.futures
 import sys
 import threading
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 from textual import events, on, work
 from textual.app import App
@@ -15,6 +18,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.drivers.web_driver import WebDriver
 from textual.reactive import var
+from textual.widget import Widget
 from textual.widgets import (
     ContentSwitcher,
     DataTable,
@@ -32,6 +36,7 @@ from wisebench.tui.bench_io import BenchIO
 from wisebench.tui.command_line import CommandLine
 from wisebench.tui.history_view import HistoryView
 from wisebench.tui.queue_view import QueueView
+from wisebench.tui.rows import Rows
 from wisebench.tui.run_view import RunView, StagePane
 
 VIM = {
@@ -46,17 +51,17 @@ VIM = {
 }
 
 
-async def in_daemon_thread(call, *args):
+async def in_daemon_thread(call: Callable, *args: Any):
     """Run `call` on a daemon thread, so quitting never waits for it.
 
     See ADR 0006 rev 1.
 
     Args:
-        call (Callable): What to run.
+        call: What to run.
         *args: Its arguments.
 
     Returns:
-        What `call` returned.
+        What `call` returned; whatever `call` raised is raised to the caller.
 
     Raises:
         Exception: Whatever `call` raised.
@@ -78,13 +83,18 @@ async def in_daemon_thread(call, *args):
 class Watch(App):
     """The watch view of one board at a time: Run, Queue and History.
 
-    Args:
-        root (pathlib.Path): The bench's state folder; the view opens on its first board
-            whose `env.yaml` is in.
-
     Attributes:
-        READ_EVERY (int): Seconds between reads of the records.
-        QUEUE_EVERY (int): Seconds between reads of the queue while its tab shows.
+        READ_EVERY: Seconds between reads of the records.
+        QUEUE_EVERY: Seconds between reads of the queue while its tab shows.
+        CSS_PATH: The stylesheet.
+        ENABLE_COMMAND_PALETTE: Textual's command palette is off.
+        BINDINGS: The keys and the actions they run.
+        tab: The view showing.
+        record: The run chosen; None is the newest, followed.
+        seen: The read of the disk.
+        entries: The waiting jobs of the shown board.
+        typed: The directory and ref typed after `:run `; None when none is.
+        previewed: The ref typed and what previewing it came to.
     """
 
     READ_EVERY = 1
@@ -109,17 +119,17 @@ class Watch(App):
         Binding("ctrl+c", "quit", "quit", priority=True, show=False),
     ]
     tab = var("run", init=False)
-    record = var(None, init=False)
+    record = var[str | None](None, init=False)
     seen = var(rules.NOTHING, init=False)
     entries = var(list, init=False)
     typed = var(None, init=False)
     previewed = var(None, init=False)
 
-    def __init__(self, root):
+    def __init__(self, root: Path):
         """A view of the first board of the state folder `root` whose `env.yaml` is in.
 
         Args:
-            root (pathlib.Path): The bench's state folder.
+            root: The bench's state folder.
         """
         super().__init__()
         self.register_theme(palette.THEME)
@@ -129,7 +139,7 @@ class Watch(App):
         self.unreadable = False
         self.animation_level = "none"
 
-    async def on_event(self, event):
+    async def on_event(self, event: events.Event):
         """Act on a key at once, so that keys read together act in the order typed.
 
         A key posted to a widget acts only after it has bubbled back up, and a key read meanwhile is
@@ -138,7 +148,10 @@ class Watch(App):
         in the command line, where every printable key is text.
 
         Args:
-            event (events.Event): The event.
+            event: The event.
+
+        Returns:
+            None.
         """
         if not isinstance(event, events.Key) or event.is_forwarded:
             await super().on_event(event)
@@ -151,11 +164,11 @@ class Watch(App):
         if bound := self.screen.active_bindings.get(key):
             await self.run_action(bound.binding.action, bound.node)
 
-    def compose(self):
+    def compose(self) -> Iterator[Widget]:
         """Lay out the tab line, the views, the status bar and the command line.
 
         Yields:
-            textual.widget.Widget: The widgets.
+            Widget: The widgets.
         """
         with Horizontal(id="top"):
             yield Static("bench", id="brand")
@@ -179,19 +192,22 @@ class Watch(App):
     def on_mount(self):
         """Start the clock and the reads."""
         self.query_one("#stages").focus()
-        self.query_one("#clock").set_interval(1, self.tick)
+        self.query_one("#clock", Static).set_interval(1, self.tick)
         self.tick()
         self.read_disk()
 
     def tick(self):
         """Show the time."""
-        self.query_one("#clock").update(view.clock(datetime.now(UTC)))
+        self.query_one("#clock", Static).update(view.clock(datetime.now(UTC)))
 
     async def read_now(self):
         """Read the shown board's records and state off the screen's thread, and show them.
 
         A read of a board that is no longer the shown one is dropped. A read that fails because
         labgrid cannot be read says why and keeps the last read.
+
+        Returns:
+            None.
         """
         io = self.io
         try:
@@ -209,7 +225,11 @@ class Watch(App):
 
     @work
     async def read_disk(self):
-        """Read the records and the bench every `READ_EVERY` seconds."""
+        """Read the records and the bench every `READ_EVERY` seconds.
+
+        Returns:
+            None.
+        """
         while True:
             await self.read_now()
             if not self.is_running:
@@ -217,21 +237,21 @@ class Watch(App):
             await asyncio.sleep(self.READ_EVERY)
 
     @work(exclusive=True, group="board")
-    async def action_board(self, by):
+    async def action_board(self, by: int):
         """Show the next or previous board whose `env.yaml` is in, and read it at once.
 
         Args:
-            by (int): 1 the next, -1 the previous, in name order, round.
+            by: 1 the next, -1 the previous, in name order, round.
+
+        Returns:
+            None.
         """
         boards = state.boards(self.root)
         if not boards:
             return
-        if self.io.board in boards:
-            board = boards[(boards.index(self.io.board) + by) % len(boards)]
-        else:
-            board = boards[0]
+        board = boards[(boards.index(self.io.board) + by) % len(boards)] if self.io.board in boards else boards[0]
         self.io = BenchIO(self.root, board)
-        self.query_one("#board").update(f" {self.io.board} ")
+        self.query_one("#board", Static).update(f" {self.io.board} ")
         self.record, self.entries, self.seen = None, [], rules.NOTHING
         self.query_one(RunView).picked = None
         self.read_queue()
@@ -239,7 +259,11 @@ class Watch(App):
 
     @work(exclusive=True, group="queue")
     async def read_queue(self):
-        """Read the waiting jobs every `QUEUE_EVERY` seconds while the Queue shows."""
+        """Read the waiting jobs every `QUEUE_EVERY` seconds while the Queue shows.
+
+        Returns:
+            None.
+        """
         while self.is_running and self.tab == "queue":
             try:
                 entries, error = await in_daemon_thread(self.io.jobs), None
@@ -255,7 +279,11 @@ class Watch(App):
 
     @work(exclusive=True, group="preview")
     async def read_preview(self):
-        """Read what the `:run` typed would queue, off the screen's thread."""
+        """Read what the `:run` typed would queue, off the screen's thread.
+
+        Returns:
+            None.
+        """
         if self.typed is None:
             return
         source, ref = self.typed
@@ -270,7 +298,7 @@ class Watch(App):
         """Show the state; leave a run that is gone."""
         if self.record and all(run.record != self.record for run in self.seen.runs):
             self.record = None
-        self.query_one("#state").update(view.state_line(self.seen))
+        self.query_one("#state", Static).update(view.state_line(self.seen))
 
     def watch_typed(self):
         """Preview the run typed."""
@@ -282,13 +310,13 @@ class Watch(App):
         label = palette.styled(f"1 Run  {self.record}" if self.record else "1 Run")
         self.query_one("#tab-run", Tab).label = label
 
-    def say(self, text):
+    def say(self, text: object):
         """Show a message under the status bar.
 
         Args:
-            text (object): The message; blank clears it.
+            text: The message; blank clears it.
         """
-        message = self.query_one("#message")
+        message = self.query_one("#message", Static)
         message.update(palette.styled(str(text)))
         message.display = bool(text)
 
@@ -298,19 +326,19 @@ class Watch(App):
             self.query_one(Tabs).active = f"tab-{self.tab}"
         self.read_queue()
 
-    def on_tabs_tab_activated(self, event):
+    def on_tabs_tab_activated(self, event: Tabs.TabActivated):
         """Show the view of the tab chosen.
 
         Args:
-            event (Tabs.TabActivated): The tab.
+            event: The tab.
         """
         self.tab = event.tab.id.removeprefix("tab-")
 
-    def action_tab(self, name):
+    def action_tab(self, name: str):
         """Show a view and focus its list.
 
         Args:
-            name (str): The view.
+            name: The view.
         """
         self.tab = name
         self.screen.set_focus(self.query_one(f"#{name} Rows"))
@@ -321,35 +349,36 @@ class Watch(App):
         self.query_one(RunView).picked = None
         self.action_tab("run")
 
-    def open_run(self, record):
+    def open_run(self, record: str):
         """Show a run in Run; the newest is followed, not named.
 
         Args:
-            record (str): The run's record; nothing happens when no such run is read.
+            record: The run's record; nothing happens when no such run is read.
         """
         runs = self.seen.runs
         if record in [run.record for run in runs]:
             self.record = None if record == runs[0].record else record
             self.action_tab("run")
 
-    def action_step(self, by):
+    def action_step(self, by: int):
         """Show the next older or newer run.
 
         Args:
-            by (int): 1 older, -1 newer.
+            by: 1 older, -1 newer.
         """
         runs, run = self.seen.runs, self.query_one(RunView).run
         if run and self.tab == "run" and 0 <= (at := runs.index(run) + by) < len(runs):
             self.open_run(runs[at].record)
 
     @on(DataTable.RowSelected, "#history-rows")
-    def show_record(self, event):
+    def show_record(self, event: DataTable.RowSelected):
         """Enter in History: show that run.
 
         Args:
-            event (DataTable.RowSelected): The row.
+            event: The row.
         """
-        self.open_run(event.row_key.value)
+        if event.row_key.value is not None:
+            self.open_run(event.row_key.value)
 
     def action_keys(self):
         """Show or hide Textual's keys panel."""
@@ -358,15 +387,15 @@ class Watch(App):
         else:
             self.action_show_help_panel()
 
-    def action_command(self, text, question=""):
+    def action_command(self, text: str, question: str = ""):
         """Open the command line; `:remove` means the queue row selected at this moment.
 
         Args:
-            text (str): What it starts with.
-            question (str): What it asks, when it takes an answer, not a command.
+            text: What it starts with.
+            question: What it asks, when it takes an answer, not a command.
         """
         self.say("")
-        target = self.query_one("#queue-rows").key if self.tab == "queue" else None
+        target = self.query_one("#queue-rows", Rows).key if self.tab == "queue" else None
         job = next((each for each in self.entries if each["token"] == target), None)
         self.query_one(CommandLine).open(text, job, question)
 
@@ -377,22 +406,22 @@ class Watch(App):
         self.typed = None
         self.action_tab(self.tab)
 
-    def on_input_changed(self, event):
+    def on_input_changed(self, event: Input.Changed):
         """Show the Queue while `:run` is typed, and what it would queue.
 
         Args:
-            event (Input.Changed): The change.
+            event: The change.
         """
         is_open = self.query_one(CommandLine).display
         if is_open and event.value.startswith(":run "):
             self.tab = "queue"
         self.typed = rules.typed_run(event.value) if is_open else None
 
-    def on_input_submitted(self, event):
+    def on_input_submitted(self, event: Input.Submitted):
         """Run the command typed, or take the answer to `:enable`.
 
         Args:
-            event (Input.Submitted): The command line.
+            event: The command line.
         """
         line, text = self.query_one(CommandLine), event.value.strip()
         self.action_close()
@@ -401,12 +430,12 @@ class Watch(App):
         elif text == "y":
             self.write(self.io.enable)
 
-    def command(self, text, target):
+    def command(self, text: str, target: dict | None):
         """Do what a command typed says.
 
         Args:
-            text (str): The command.
-            target (dict | None): The waiting job that was selected when the line was opened.
+            text: The command.
+            target: The waiting job that was selected when the line was opened.
         """
         if text in (":disable", ":enable") and self.io.unit is None:
             self.say("no [run] unit in the bench's settings file")
@@ -429,14 +458,14 @@ class Watch(App):
             self.say(f"unknown command {text}")
 
     @work
-    async def write(self, call, *args):
+    async def write(self, call: Callable[..., str], *args: Any):
         """Make a change off the screen's thread, say what came of it, and read the queue again.
 
         It runs on asyncio's executor, which the process joins at exit, so `q` waits for a change
         in flight.
 
         Args:
-            call (Callable[..., str]): Makes the change and returns what to say.
+            call: Makes the change and returns what to say.
             *args: Its arguments.
         """
         try:
@@ -447,21 +476,21 @@ class Watch(App):
             self.say(said)
             self.read_queue()
 
-    def action_find(self, pattern=None):
+    def action_find(self, pattern: str | None = None):
         """Go to the next line holding the search.
 
         Args:
-            pattern (str | None): A new search; None goes on with the last.
+            pattern: A new search; None goes on with the last.
         """
         if missing := self.query_one(StagePane).find(pattern):
             self.say(f"no match for {missing}")
 
 
-def watch(root):
+def watch(root: Path):
     """Run the watch view until the user quits.
 
     Args:
-        root (pathlib.Path): The bench's state folder.
+        root: The bench's state folder.
 
     Returns:
         int: The app's return code, 0 when it has none (quit or Ctrl-C); 2 when no board has an

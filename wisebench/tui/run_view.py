@@ -1,35 +1,60 @@
 """The Run tab: the stage list, and beside it the stage shown, its lines and its search."""
 
+from collections.abc import Iterator
+from datetime import datetime
+from typing import Any
+
 from rich.cells import cell_len
 from rich.style import Style
 from rich.text import Text
 from textual.containers import Horizontal, Vertical
 from textual.reactive import var
+from textual.widget import Widget
 from textual.widgets import DataTable, Log, Static, Tree
+from textual.widgets.tree import TreeNode
 
 from wisebench.tui import palette, rules, view
 from wisebench.tui.rows import Rows
+from wisebench.tui.rules import Seen
+from wisebench.tui.runlog import Run, Section, Stage
 
 
-class Tests(Tree):
+class Tests(Tree[Section | str]):
     """A suite's tests, each folding over its output, the cursor's row keeping its colours.
 
     See ADR 0006 rev 1.
+
+    Attributes:
+        ICON_NODE: The icon of a folded test.
+        ICON_NODE_EXPANDED: The icon of an open test.
     """
 
     ICON_NODE, ICON_NODE_EXPANDED = "▸ ", "▾ "
+
+    @staticmethod
+    def section(node: TreeNode[Section | str]):
+        """The test a node stands for.
+
+        Args:
+            node: A test, as opposed to a line of its output.
+
+        Returns:
+            Section: The test's section.
+        """
+        assert isinstance(node.data, Section), "a node under the root is a test"
+        return node.data
 
     def on_mount(self):
         """Draw no root and no guide lines."""
         self.show_root, self.show_guides, self.guide_depth = False, False, 2
 
-    def render_label(self, node, base_style, style):
+    def render_label(self, node: TreeNode[Section | str], base_style: Style, style: Style):
         """Draw a line; a line of a test's output is styled here, as it is drawn.
 
         Args:
-            node (textual.widgets.tree.TreeNode): The line.
-            base_style (Style): The tree's style.
-            style (Style): The line's style; only its ground is used.
+            node: The line.
+            base_style: The tree's style.
+            style: The line's style; only its ground is used.
 
         Returns:
             Text: The line.
@@ -41,11 +66,11 @@ class Tests(Tree):
             return label
         return super().render_label(node, base_style, ground)
 
-    def get_label_width(self, node):
+    def get_label_width(self, node: TreeNode[Section | str]):
         """The width of a line, without styling a test's output lines that are not drawn.
 
         Args:
-            node (textual.widgets.tree.TreeNode): The line.
+            node: The line.
 
         Returns:
             int: The width in cells.
@@ -54,26 +79,26 @@ class Tests(Tree):
             return cell_len(palette.clean(node.data))
         return super().get_label_width(node)
 
-    def show(self, stage, running, now):
+    def show(self, stage: Stage, running: bool, now: datetime | None):
         """Show a suite's tests, the running and failed ones open, and land the cursor.
 
         The cursor lands again on every read until the tree has the focus.
 
         Args:
-            stage (Stage): The suite.
-            running (bool): The bench is running this run.
-            now (datetime | None): The current time.
+            stage: The suite.
+            running: The bench is running this run.
+            now: The current time.
         """
         outline = rules.outline(stage)
         for i, (section, end) in enumerate(outline):
             label = view.section_label(section, end, running, now)
             opened = section.outcome in ("open", "failed")
             node = self.root.children[i] if i < len(self.root.children) else None
-            if node is None or node.data.id != section.id:
+            if node is None or self.section(node).id != section.id:
                 node = self.root.add(label, section, before=node, expand=opened)
             elif node.label != label:
                 node.set_label(label)
-            if node.data.outcome != section.outcome:
+            if self.section(node).outcome != section.outcome:
                 if opened:
                     node.expand()
                 else:
@@ -86,16 +111,17 @@ class Tests(Tree):
             self.call_after_refresh(self.move_cursor, node)
 
     @staticmethod
-    def fill(node):
+    def fill(node: TreeNode[Section | str]):
         """Put a test's output, then its failure lines, under it.
 
         The lines already under it stay when they are the first of the new ones; else all are
         made again.
 
         Args:
-            node (textual.widgets.tree.TreeNode): The test.
+            node: The test.
         """
-        rows = [*node.data.lines, *node.data.failure]
+        test = Tests.section(node)
+        rows = [*test.lines, *test.failure]
         have = [leaf.data for leaf in node.children]
         if rows[: len(have)] != have:
             node.remove_children()
@@ -103,11 +129,11 @@ class Tests(Tree):
         for text in rows[len(have) :]:
             node.add_leaf(Text(), text)
 
-    def on_tree_node_expanded(self, event):
+    def on_tree_node_expanded(self, event: Tree.NodeExpanded):
         """Fill a test as it opens.
 
         Args:
-            event (Tree.NodeExpanded): The test.
+            event: The test.
         """
         if event.node.data:
             self.fill(event.node)
@@ -119,17 +145,16 @@ class Tests(Tree):
             list[tuple[tuple, str]]: Per line, its place, the test's node and the line in it (0 is
             the test itself), and its text.
         """
+        tests = [(node, self.section(node)) for node in self.root.children]
         return [
-            ((node, j), text)
-            for node in self.root.children
-            for j, text in enumerate((node.data.name, *node.data.lines, *node.data.failure))
+            ((node, j), text) for node, test in tests for j, text in enumerate((test.name, *test.lines, *test.failure))
         ]
 
-    def go_to(self, place):
+    def go_to(self, place: tuple):
         """Move to a line, opening its test.
 
         Args:
-            place (tuple): A place from `places`.
+            place: A place from `places`.
         """
         node, row = place
         if row:
@@ -140,15 +165,9 @@ class Tests(Tree):
 
 
 class StagePane(Vertical):
-    """One stage's output, with the lines over it, and the search through it.
+    """One stage's output, with the lines over it, and the search through it."""
 
-    Attributes:
-        showing (tuple | None): The record and stage name shown.
-        pattern (str): What is searched for.
-        match (int): Which line the last match was, -1 before the first.
-    """
-
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any):
         """An empty pane.
 
         Args:
@@ -159,11 +178,11 @@ class StagePane(Vertical):
         self.pattern = ""
         self.match = -1
 
-    def compose(self):
+    def compose(self) -> Iterator[Widget]:
         """Lay out the lines over the output, the output and its hint.
 
         Yields:
-            textual.widget.Widget: The widgets.
+            Widget: The widgets.
         """
         yield Static(id="head")
         yield Log(id="log")
@@ -176,38 +195,38 @@ class StagePane(Vertical):
         tests = self.query_one(Tests)
         return tests if tests.display else self.query_one(Log)
 
-    def show(self, seen, run, stage):
+    def show(self, seen: Seen, run: Run, stage: Stage | None):
         """Show a stage: the lines over it, and its output.
 
         Args:
-            seen (Seen): The read.
-            run (Run): The run shown.
-            stage (Stage | None): The stage shown; None for the run's summary.
+            seen: The read.
+            run: The run shown.
+            stage: The stage shown; None for the run's summary.
         """
         running, suite = run is seen.running, bool(stage and stage.sections)
-        head = self.query_one("#head")
+        head = self.query_one("#head", Static)
         head.set_class(suite, "suite")
         head.set_class(stage is None, "none")
         head.update(view.head(run, stage, running, seen.now))
         log, tests = self.query_one(Log), self.query_one(Tests)
         log.display, tests.display = stage is not None and not suite, suite
-        self.query_one("#hint").display = suite
+        self.query_one("#hint", Static).display = suite
         showing = run.record, stage and stage.name
         if self.showing != showing:
             self.showing, self.match = showing, -1
             log.clear()
             tests.clear()
-        if suite:
+        if stage is not None and suite:
             tests.show(stage, running, seen.now)
         elif stage:
             shown = [view.shown_line(text) for text in stage.lines[log.line_count :]]
             log.write_lines([palette.clean(text) or " " for text in shown])
 
-    def find(self, pattern=None):
+    def find(self, pattern: str | None = None):
         """Go to the next line holding the search, opening the test it is in.
 
         Args:
-            pattern (str | None): A new search, which starts over; None goes on with the last.
+            pattern: A new search, which starts over; None goes on with the last.
 
         Returns:
             str: The pattern when no line holds it, else a blank.
@@ -232,20 +251,21 @@ class RunView(Vertical):
     """The Run tab: the stage list, and the stage shown beside it.
 
     Attributes:
-        seen (Seen): The read; bound to `Watch.seen`.
-        record (str | None): The run chosen; None is the newest, followed. Bound to `Watch.record`.
-        picked (str | None): The stage the operator moved to; None leaves it to the bench's state.
+        seen: The read; bound to `Watch.seen`.
+        record: The run chosen; None is the newest, followed. Bound to `Watch.record`.
+        picked: The stage the operator moved to; None leaves it to the bench's state.
+        watch_picked: The method `watch_seen`, run also when `picked` changes.
     """
 
     seen = var(rules.NOTHING, init=False)
-    record = var(None, init=False)
-    picked = var(None, init=False)
+    record = var[str | None](None, init=False)
+    picked = var[str | None](None, init=False)
 
-    def compose(self):
+    def compose(self) -> Iterator[Widget]:
         """Lay out the title, the stage list and the stage's pane.
 
         Yields:
-            textual.widget.Widget: The widgets.
+            Widget: The widgets.
         """
         yield Static(id="title")
         with Horizontal():
@@ -270,15 +290,19 @@ class RunView(Vertical):
         self.watch_seen()
 
     def watch_seen(self):
-        """Show the run and its stage; with no run, how many records there are."""
+        """Show the run and its stage; with no run, how many records there are.
+
+        Returns:
+            None.
+        """
         seen, run = self.seen, self.run
-        title = self.query_one("#title")
+        title = self.query_one("#title", Static)
         if run is None:
             title.update(view.count(seen))
             return
         title.update(view.run_title(run, run is seen.newest, seen.bench))
         stage, running = self.stage, run is seen.running
-        stages = self.query_one("#stages")
+        stages = self.query_one("#stages", Rows)
         rows = [(s.name, view.stage_cells(s, running, seen.now)) for s in run.stages]
         stages.rows_shown = palette.table(rows)
         with self.prevent(DataTable.RowHighlighted):
@@ -288,19 +312,19 @@ class RunView(Vertical):
 
     watch_picked = watch_seen
 
-    def on_data_table_row_highlighted(self, event):
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted):
         """Show the stage the operator moved to.
 
         Args:
-            event (DataTable.RowHighlighted): The stage.
+            event: The stage.
         """
         self.picked = event.row_key.value
 
-    def on_data_table_row_selected(self, event):
+    def on_data_table_row_selected(self, event: DataTable.RowSelected):
         """Enter on a stage: go into its output.
 
         Args:
-            event (DataTable.RowSelected): The stage.
+            event: The stage.
         """
         event.stop()
         if self.stage is None:

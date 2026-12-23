@@ -8,11 +8,14 @@ import socket
 import subprocess
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 import pytest
-from contract.pytester_suite import SuiteCase
 
+from tests.contract.pytester_suite import SuiteCase
 from wisebench.fixtures import proxy
 
 HIT_URL = "http://example.invalid/hello"
@@ -30,8 +33,18 @@ POST_RESPONSE = "from-post"
 REFUSED = (urllib.error.URLError, ConnectionError)
 
 
-def har_entry(url, body, method="GET", request_body=None):
-    """One HAR entry: `method` of `url`, with `request_body` if given, answered 200 `body`."""
+def har_entry(url: str, body: str, method: str = "GET", request_body: str | None = None) -> dict[str, Any]:
+    """One HAR entry: `method` of `url`, with `request_body` if given, answered 200 `body`.
+
+    Args:
+        url: The requested URL.
+        body: The response's body text.
+        method: The request's method.
+        request_body: The request's body text; None for no body.
+
+    Returns:
+        The entry.
+    """
     request = {"method": method, "url": url, "httpVersion": "HTTP/1.1", "headers": []}
     if request_body is not None:
         request["postData"] = {"text": request_body}
@@ -55,18 +68,43 @@ GET_AND_POST = [
 ]
 
 
-def fetch(port, url):
-    """The body of `url` (a URL or a `Request`), fetched through the proxy on `port`, as text."""
-    opener = urllib.request.build_opener(
-        urllib.request.ProxyHandler({"http": f"http://127.0.0.1:{port}"})
-    )
+def port_of(server: proxy.Proxy) -> int:
+    """The port a started `server` listens on.
+
+    Args:
+        server: A proxy `start` has run on.
+
+    Returns:
+        Its port.
+    """
+    assert server.port is not None, "start has run, so the port is set"
+    return server.port
+
+
+def fetch(port: int, url: str | urllib.request.Request) -> str:
+    """The body of `url` (a URL or a `Request`), fetched through the proxy on `port`, as text.
+
+    Args:
+        port: The proxy's port.
+        url: The URL, or a `Request`, to fetch.
+
+    Returns:
+        The response body.
+    """
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": f"http://127.0.0.1:{port}"}))
     return opener.open(url, timeout=5).read().decode()
 
 
-def non_http_flow(port):
+def non_http_flow(port: int) -> str:
     """Tunnel bytes that are neither HTTP nor TLS through the proxy on `port`; their destination.
 
     A loopback listener takes the tunnel's far end, so the flow completes and is saved.
+
+    Args:
+        port: The proxy's port.
+
+    Returns:
+        The tunnel's destination, as `tcp://host:port`.
     """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.settimeout(5)
@@ -85,8 +123,16 @@ def non_http_flow(port):
     return f"tcp://{target}"
 
 
-def write_har(path, entries):
-    """Write a HAR file of `entries` at `path`; the path."""
+def write_har(path: Path, entries: list[dict[str, Any]]) -> Path:
+    """Write a HAR file of `entries` at `path`; the path.
+
+    Args:
+        path: Where the file goes.
+        entries: The HAR entries.
+
+    Returns:
+        `path`.
+    """
     path.write_text(json.dumps({"log": {"version": "1.2", "entries": entries}}))
     return path
 
@@ -95,7 +141,13 @@ class ProxyCase:
     """A folder for recordings, logs and flow files; every proxy started is stopped at teardown."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, tmp_path, monkeypatch):
+    def _setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+        """Make the folder, log and flow-file paths, and open the stack that stops each proxy started.
+
+        Args:
+            tmp_path: The test's own temporary directory.
+            monkeypatch: Patches the environment and restores it at teardown.
+        """
         self.folder = tmp_path
         self.monkeypatch = monkeypatch
         self.log = tmp_path / "proxy.log"
@@ -104,12 +156,27 @@ class ProxyCase:
             self.cleanup = cleanup
             yield
 
-    def recording(self, entries, name="recording.har"):
-        """A HAR file of `entries` in the folder."""
+    def recording(self, entries: list[dict[str, Any]], name: str = "recording.har") -> Path:
+        """A HAR file of `entries` in the folder.
+
+        Args:
+            entries: The HAR entries.
+            name: The file's name.
+
+        Returns:
+            The HAR file's path.
+        """
         return write_har(self.folder / name, entries)
 
-    def started(self, entries=HIT):
-        """A running `Proxy` replaying a recording of `entries`, stopped at teardown."""
+    def started(self, entries: list[dict[str, Any]] = HIT) -> proxy.Proxy:
+        """A running `Proxy` replaying a recording of `entries`, stopped at teardown.
+
+        Args:
+            entries: The HAR entries replayed.
+
+        Returns:
+            The started proxy.
+        """
         server = proxy.Proxy(self.recording(entries), self.log, self.flows)
         server.start()
         self.cleanup.callback(server.stop)
@@ -117,42 +184,46 @@ class ProxyCase:
 
 
 class TestTheReplay(ProxyCase):
-    """ADR 0002, replay with mitmproxy: a recorded request is served; anything else is killed.
+    """ADR 0002 rev 1, replay with mitmproxy: a recorded request is served; anything else is killed.
 
     `served()` and `killed()` read mitmdump's own flow file back.
     """
 
-    def test_start_serves_the_recorded_response(self):
+    def test_start_serves_the_recorded_response(self) -> None:
+        """Start serves the recorded response."""
         server = self.started()
 
-        body = fetch(server.port, HIT_URL)
+        body = fetch(port_of(server), HIT_URL)
 
         served, killed = server.served(), server.killed()
         assert body == HIT_BODY, f"the recorded body is served: {body!r}"
         assert served == {("GET", HIT_URL): 1}, f"served once: {served}"
         assert killed == [], f"nothing killed: {killed}"
 
-    def test_a_recorded_request_replays_every_time_it_is_repeated(self):
+    def test_a_recorded_request_replays_every_time_it_is_repeated(self) -> None:
+        """A recorded request replays every time it is repeated."""
         server = self.started()
 
-        bodies = [fetch(server.port, HIT_URL) for _ in range(2)]
+        bodies = [fetch(port_of(server), HIT_URL) for _ in range(2)]
 
         served = server.served()
         assert bodies == [HIT_BODY, HIT_BODY], f"each repeat is served: {bodies}"
         assert served == {("GET", HIT_URL): 2}, f"served twice: {served}"
 
-    def test_killed_names_a_request_outside_the_recording(self):
+    def test_killed_names_a_request_outside_the_recording(self) -> None:
+        """Killed names a request outside the recording."""
         server = self.started()
 
         for _ in range(2):
             with pytest.raises(REFUSED):
-                fetch(server.port, MISS_URL)
+                fetch(port_of(server), MISS_URL)
 
         killed, served = server.killed(), server.served()
         assert killed == [MISS_URL, MISS_URL], f"each miss is named by its URL: {killed}"
         assert served == {("GET", HIT_URL): 0}, f"nothing served: {served}"
 
-    def test_https_replay_needs_no_reachable_upstream(self):
+    def test_https_replay_needs_no_reachable_upstream(self) -> None:
+        """Https replay needs no reachable upstream."""
         server = self.started([har_entry(HTTPS_HIT_URL, HTTPS_HIT_BODY)])
         curl = ["curl", "-s", "-k", "--proxy", f"http://127.0.0.1:{server.port}"]
 
@@ -166,17 +237,19 @@ class TestTheReplay(ProxyCase):
         assert killed == [HTTPS_MISS_URL], f"the miss is named: {killed}"
         assert served == {("GET", HTTPS_HIT_URL): 1}, f"the hit is served once: {served}"
 
-    def test_killed_names_a_tcp_flow_the_proxy_could_not_classify_as_http(self):
+    def test_killed_names_a_tcp_flow_the_proxy_could_not_classify_as_http(self) -> None:
+        """Killed names a tcp flow the proxy could not classify as http."""
         server = self.started()
 
-        destination = non_http_flow(server.port)
+        destination = non_http_flow(port_of(server))
         server.stop()
 
         killed, served = server.killed(), server.served()
         assert killed == [destination], f"the flow is named by its destination: {killed}"
         assert served == {("GET", HIT_URL): 0}, f"served() is untouched by it: {served}"
 
-    def test_a_proxy_nothing_reaches_reports_zero_for_every_recorded_request(self):
+    def test_a_proxy_nothing_reaches_reports_zero_for_every_recorded_request(self) -> None:
+        """A proxy nothing reaches reports zero for every recorded request."""
         server = self.started()
 
         server.stop()
@@ -185,10 +258,11 @@ class TestTheReplay(ProxyCase):
         assert served == {("GET", HIT_URL): 0}, f"every recorded request is listed, 0: {served}"
         assert killed == [], f"nothing killed: {killed}"
 
-    def test_served_matches_on_method_and_url_together_not_on_the_url_alone(self):
+    def test_served_matches_on_method_and_url_together_not_on_the_url_alone(self) -> None:
+        """Served matches on method and url together not on the url alone."""
         server = self.started(GET_AND_POST)
 
-        body = fetch(server.port, BOTH_METHODS_URL)
+        body = fetch(port_of(server), BOTH_METHODS_URL)
         server.stop()
 
         served = server.served()
@@ -197,15 +271,15 @@ class TestTheReplay(ProxyCase):
             f"served once, as the GET only: {served}"
         )
 
-    def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(self):
+    def test_a_killed_request_is_never_counted_as_served_though_its_url_is_recorded(self) -> None:
         """A POST whose body is not the recorded one is killed."""
         server = self.started(GET_AND_POST)
         recorded = urllib.request.Request(BOTH_METHODS_URL, data=b"field=value")
         other = urllib.request.Request(BOTH_METHODS_URL, data=b"field=other")
 
-        body = fetch(server.port, recorded)
+        body = fetch(port_of(server), recorded)
         with pytest.raises(REFUSED):
-            fetch(server.port, other)
+            fetch(port_of(server), other)
         server.stop()
 
         served, killed = server.served(), server.killed()
@@ -217,12 +291,13 @@ class TestTheReplay(ProxyCase):
 
 
 class TestStarting(ProxyCase):
-    """ADR 0002, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve.
+    """ADR 0002 rev 1, replay with mitmproxy: `start` raises `OSError` when mitmdump cannot serve.
 
     The cases that need no real mitmdump are in `wisebench/fixtures/proxy_test.py`.
     """
 
-    def test_start_raises_and_logs_mitmdumps_own_error_on_an_unreadable_recording(self):
+    def test_start_raises_and_logs_mitmdumps_own_error_on_an_unreadable_recording(self) -> None:
+        """Start raises and logs mitmdumps own error on an unreadable recording."""
         har = self.folder / "not_a_har_file"
         har.write_text("not a har file")
         server = proxy.Proxy(har, self.log, self.flows)
@@ -237,29 +312,42 @@ class TestStarting(ProxyCase):
 
 
 class TestTheFlowFile(ProxyCase):
-    """ADR 0002, replay with mitmproxy: the flow file mitmdump saves is read back while it grows.
+    """ADR 0002 rev 1, replay with mitmproxy: the flow file mitmdump saves is read back while it grows.
 
     A trailing record cut mid-write is tolerated; any other read failure raises.
     """
 
     @pytest.fixture(autouse=True)
-    def _recorded(self, _setup, capfd):
-        """A real flow file from mitmdump: one replayed hit, then one killed miss, in that order."""
+    def _recorded(self, _setup: None, capfd: pytest.CaptureFixture[str]) -> None:
+        """A real flow file from mitmdump: one replayed hit, then one killed miss, in that order.
+
+        Args:
+            _setup: Orders this fixture after the case's setup fixture.
+            capfd: Captures what file descriptors 1 and 2 receive.
+        """
         self.capfd = capfd
         server = self.started()
-        fetch(server.port, HIT_URL)
+        fetch(port_of(server), HIT_URL)
         with pytest.raises(REFUSED):
-            fetch(server.port, MISS_URL)
+            fetch(port_of(server), MISS_URL)
         server.stop()
         self.recorded = self.flows.read_bytes()
 
-    def reading(self, data):
-        """A `Proxy` over the same recording whose flow file holds `data`."""
+    def reading(self, data: bytes) -> proxy.Proxy:
+        """A `Proxy` over the same recording whose flow file holds `data`.
+
+        Args:
+            data: The flow file's content.
+
+        Returns:
+            The proxy reading that file.
+        """
         flows = self.folder / "read.flows"
         flows.write_bytes(data)
         return proxy.Proxy(self.folder / "recording.har", self.log, flows)
 
-    def test_a_cut_trailing_flow_record_yields_the_complete_flows_before_it(self):
+    def test_a_cut_trailing_flow_record_yields_the_complete_flows_before_it(self) -> None:
+        """A cut trailing flow record yields the complete flows before it."""
         server = self.reading(self.recorded[:-5])
 
         served, killed = server.served(), server.killed()
@@ -267,7 +355,7 @@ class TestTheFlowFile(ProxyCase):
         assert served == {("GET", HIT_URL): 1}, f"the hit before the cut record: {served}"
         assert killed == [], f"the cut miss is not read: {killed}"
 
-    def test_a_flow_record_corrupted_before_the_trailing_record_raises(self):
+    def test_a_flow_record_corrupted_before_the_trailing_record_raises(self) -> None:
         """The cause is shown on stderr."""
         length, _, _ = self.recorded.partition(b":")
         end = len(length) + 1 + int(length) + 1
@@ -280,9 +368,7 @@ class TestTheFlowFile(ProxyCase):
         assert "FlowReadException" in err, f"mitmproxy's own error is shown: {err!r}"
 
 
-SUITE_PROLOGUE = (
-    "import urllib.error\nimport urllib.request\n\nimport pytest\n\n\n" + inspect.getsource(fetch)
-)
+SUITE_PROLOGUE = "import urllib.error\nimport urllib.request\n\nimport pytest\n\n\n" + inspect.getsource(fetch)
 
 
 class TestTheProxyFixture(SuiteCase):
@@ -293,13 +379,26 @@ class TestTheProxyFixture(SuiteCase):
     """
 
     @pytest.fixture(autouse=True)
-    def _setup(self, _suite, tmp_path):
+    def _setup(self, _suite: None, tmp_path: Path) -> None:
+        """Write the recording the suite's proxy replays.
+
+        Args:
+            _suite: Orders this fixture after the suite case's own fixture.
+            tmp_path: The test's own temporary directory.
+        """
         self.har = write_har(tmp_path / "recording.har", HIT)
 
-    def suite(self, body, har=None):
+    def suite(self, body: str, har: Path | None = None) -> pytest.RunResult:
         """Run a suite whose `test_it` takes the proxy of `har` (the hit) and does `body`.
 
         A second test, `test_another`, runs after it.
+
+        Args:
+            body: The statements of `test_it`.
+            har: The recording; None takes the hit recording.
+
+        Returns:
+            The suite's run.
         """
         test = (
             f"\n\n@pytest.mark.parametrize('proxy', [{str(har or self.har)!r}], indirect=True)\n"
@@ -307,11 +406,16 @@ class TestTheProxyFixture(SuiteCase):
         )
         return self.run(SUITE_PROLOGUE + test)
 
-    def recorded(self, record_dir):
-        """`test_it`'s properties in the record's `report.jsonl`, by name."""
-        reports = [
-            json.loads(line) for line in (record_dir / "report.jsonl").read_text().splitlines()
-        ]
+    def recorded(self, record_dir: Path) -> dict[str, Any]:
+        """`test_it`'s properties in the record's `report.jsonl`, by name.
+
+        Args:
+            record_dir: The record folder.
+
+        Returns:
+            The properties, by name.
+        """
+        reports = [json.loads(line) for line in (record_dir / "report.jsonl").read_text().splitlines()]
         return {
             name: value
             for report in reports
@@ -319,13 +423,18 @@ class TestTheProxyFixture(SuiteCase):
             for name, value in report.get("user_properties", [])
         }
 
-    def assert_passed(self, result):
-        """Fail unless the suite exited 0 with both tests passed."""
+    def assert_passed(self, result: pytest.RunResult) -> None:
+        """Fail unless the suite exited 0 with both tests passed.
+
+        Args:
+            result: The suite's run.
+        """
         outcomes = result.parseoutcomes()
         assert result.ret == 0, f"the session exits 0, not {result.ret}"
         assert outcomes == {"passed": 2}, f"both tests pass: {outcomes}"
 
-    def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(self):
+    def test_proxy_fixture_yields_a_proxy_and_records_the_recordings_sha256_and_counts(self) -> None:
+        """Proxy fixture yields a proxy and records the recordings sha256 and counts."""
         record_dir = self.in_a_job()
 
         result = self.suite(f"assert fetch(proxy.port, {HIT_URL!r}) == {HIT_BODY!r}")
@@ -352,17 +461,22 @@ class TestTheProxyFixture(SuiteCase):
                 id="one request replayed twice",
             ),
             pytest.param(
-                "pytest.raises((urllib.error.URLError, ConnectionError), fetch, proxy.port, "
-                f"{MISS_URL!r})",
+                f"pytest.raises((urllib.error.URLError, ConnectionError), fetch, proxy.port, {MISS_URL!r})",
                 {"served_count": 0, "killed_count": 1},
                 id="a miss",
             ),
         ],
     )
-    def test_proxy_fixture_records_its_counts_and_a_kill_never_ends_the_session(self, body, counts):
+    def test_proxy_fixture_records_its_counts_and_a_kill_never_ends_the_session(
+        self, body: str, counts: dict[str, int]
+    ) -> None:
         """`served_count` sums the replays, not the requests, and a kill is counted.
 
         Both of the suite's tests, `test_it` and `test_another`, still pass.
+
+        Args:
+            body: The statements of `test_it`.
+            counts: The counts the record holds.
         """
         record_dir = self.in_a_job()
 
@@ -373,7 +487,7 @@ class TestTheProxyFixture(SuiteCase):
         self.assert_passed(result)
         assert both == counts, f"the served and killed counts are {counts}, not {both}"
 
-    def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(self):
+    def test_proxy_fixture_serves_a_run_outside_a_job_and_writes_no_record(self) -> None:
         """No log, flow file or record is written outside pytest's temporary folders."""
         result = self.suite(f"assert fetch(proxy.port, {HIT_URL!r}) == {HIT_BODY!r}")
 
@@ -381,7 +495,8 @@ class TestTheProxyFixture(SuiteCase):
         self.assert_passed(result)
         assert written == [], f"a run outside a job wrote {written}; it must write no record"
 
-    def test_proxy_fixture_exits_2_on_an_unreadable_recording(self):
+    def test_proxy_fixture_exits_2_on_an_unreadable_recording(self) -> None:
+        """Proxy fixture exits 2 on an unreadable recording."""
         bad = self.pytester.path / "not_a_har_file"
         bad.write_text("not a har file")
 

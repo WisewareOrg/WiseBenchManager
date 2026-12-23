@@ -8,11 +8,15 @@ reservations and holders; labgrid's scheduling is labgrid's to test, not ours.
 import os
 import re
 import signal
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
-from bench_host import HostCase
-from helpers import (
+
+from tests.bench_host import HostCase, Reservation
+from tests.helpers import (
     MACHINE,
     GitHub,
     add_settings,
@@ -23,7 +27,6 @@ from helpers import (
     serve_as_github,
     until,
 )
-
 from wisebench.lab import bench_run
 
 BUILDER_STEPS = ["precondition", "build", "bundle", "host_suite"]
@@ -34,7 +37,12 @@ class TestAJob(HostCase):
     """README "Commands" and "The job": a job's waits, its endings and what it leaves behind."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, _host):
+    def _bench(self, _host: None) -> None:
+        """Make the board's place, the builder and the board, and their settings.
+
+        Args:
+            _host: Orders this fixture after the host is made.
+        """
         self.coordinator.create_place("prod", machine=MACHINE)
         self.sha = self.layer.sha
         self.bench.add_builder(self.layer)
@@ -43,43 +51,91 @@ class TestAJob(HostCase):
         self.checkout = str(self.bench.board("prod") / "checkout")
         add_settings(run_unit_settings())
 
-    def start(self, *options, ref=None):
-        """Run `bench test --board prod <options> <ref>`; `ref` defaults to the layer's commit."""
+    def start(self, *options: str, ref: str | None = None) -> subprocess.CompletedProcess[str]:
+        """Run `bench test --board prod <options> <ref>`; `ref` defaults to the layer's commit.
+
+        Args:
+            *options: Options placed before the ref.
+            ref: The ref to test; None takes the layer's commit.
+
+        Returns:
+            The completed `bench test` command.
+        """
         return self.bench.run("test", "--board", "prod", *options, ref or self.sha)
 
-    def launch_ci(self, sha):
-        """Start a CI job on `prod` at `sha`, as the tick does, completing check 7."""
+    def launch_ci(self, sha: str) -> str:
+        """Start a CI job on `prod` at `sha`, as the tick does, completing check 7.
+
+        Args:
+            sha: The commit to test.
+
+        Returns:
+            The job's labgrid name.
+        """
         return bench_run.launch(self.bench.root, "prod", MACHINE, sha, sha, "run", check_id=7)
 
-    def github_in_the_jobs(self, pause=0, fails=None):
-        """Mock GitHub in the jobs, as `GitHub.serve_jobs` describes; the mock."""
+    def github_in_the_jobs(self, pause: float = 0, fails: str | None = None) -> GitHub:
+        """Mock GitHub in the jobs, as `GitHub.serve_jobs` describes; the mock.
+
+        Args:
+            pause: Seconds each `complete` waits before it answers.
+            fails: What a `complete` raises after its pause; None answers.
+
+        Returns:
+            The mock.
+        """
         github_app(self.tmp)
         github = GitHub(self.monkeypatch)
         github.serve_jobs(self.tmp, pause=pause, fails=fails)
         return github
 
-    def keep_image(self, sha=None):
-        """Make the kept image folder of a commit, the layer's by default."""
+    def keep_image(self, sha: str | None = None) -> None:
+        """Make the kept image folder of a commit, the layer's by default.
+
+        Args:
+            sha: The commit; None takes the layer's.
+        """
         self.bench.keep_image(sha or self.sha)
 
-    def reservation_for(self, place):
-        """Wait for a reservation whose filter names `place`; it, or None."""
+    def reservation_for(self, place: str) -> Reservation | None:
+        """Wait for a reservation whose filter names `place`; it, or None.
+
+        Args:
+            place: The place named.
+
+        Returns:
+            The reservation, or None.
+        """
         found = self.coordinator.reservations_once(
             lambda found: any(each.filters.get("name") == place for each in found)
         )
         return next((each for each in found if each.filters.get("name") == place), None)
 
-    def records_of(self, sha):
-        """The texts of the records whose started line names `sha` as its ref."""
+    def records_of(self, sha: str) -> list[str]:
+        """The texts of the records whose started line names `sha` as its ref.
+
+        Args:
+            sha: The ref the records name.
+
+        Returns:
+            The records' texts.
+        """
         texts = [each.read_text() for each in self.bench.records("prod")]
         return [each for each in texts if f"ref={sha}" in each]
 
-    def bench_fault(self, record):
-        """What a CI job's bench fault completes check 7 with, for its `record`."""
+    def bench_fault(self, record: Path) -> list[tuple[str, int, str, str, str]]:
+        """What a CI job's bench fault completes check 7 with, for its `record`.
+
+        Args:
+            record: The run's `bench.log`.
+
+        Returns:
+            The completion `(check name, check_id, conclusion, title, summary)`.
+        """
         summary = f"boards/prod/records/{record.parent.name}"
         return [(f"bench ({MACHINE})", 7, "failure", "bench fault", summary)]
 
-    def test_bench_test_returns_while_its_job_waits_for_the_builder_at_hand_priority(self):
+    def test_bench_test_returns_while_its_job_waits_for_the_builder_at_hand_priority(self) -> None:
         """(i) `bench test`: the job is detached and waits under its own name at -1."""
         self.coordinator.hold("build")
 
@@ -126,12 +182,24 @@ class TestAJob(HostCase):
         ],
     )
     def test_a_job_ends_saying_how_and_leaves_nothing_held_reserved_or_written_beside_it(
-        self, outcome, start, result, fault, completed
-    ):
+        self,
+        outcome: dict[str, str],
+        start: Callable[[Any], object],
+        result: str,
+        fault: bool,
+        completed: Callable[[Any, Path], list[tuple[str, int, str, str, str]]],
+    ) -> None:
         """(ii) a detached job's ending: its exit, its stderr in the log, and its release.
 
         `fault` marks a bench fault, whose log ends with the traceback; `completed` gives what the
         job's check is completed with, given its record.
+
+        Args:
+            outcome: What the layer's suites do.
+            start: Starts the job, given the case.
+            result: The run's result the record ends with.
+            fault: Whether the job ends as a bench fault.
+            completed: The completions expected, given the case and the record.
         """
         github = self.github_in_the_jobs()
         self.layer.make(**outcome)
@@ -160,7 +228,7 @@ class TestAJob(HostCase):
         gate = self.bench.board("prod") / "env.yaml"
         assert gate.exists(), f"no ending touches the gate: {gate} is gone"
 
-    def test_a_ci_job_sent_sigterm_while_holding_ends_as_a_bench_fault_and_releases(self):
+    def test_a_ci_job_sent_sigterm_while_holding_ends_as_a_bench_fault_and_releases(self) -> None:
         """(ii) a signal to a detached job holding its board."""
         github = self.github_in_the_jobs()
         self.keep_image()
@@ -182,7 +250,7 @@ class TestAJob(HostCase):
         assert completed == self.bench_fault(record), f"check 7 is a bench fault: {completed}"
         self.assert_nothing_left("prod")
 
-    def test_a_waiting_job_sent_sigterm_ends_as_a_cancel(self):
+    def test_a_waiting_job_sent_sigterm_ends_as_a_cancel(self) -> None:
         """(ii) a signal to a detached job waiting in its board's line."""
         self.keep_image()
         self.coordinator.hold("prod")
@@ -205,7 +273,7 @@ class TestAJob(HostCase):
         result = re.search(r" run (passed|failed|error)$", text, re.M)
         assert result is None, f"its record has no result line: {text}"
 
-    def test_cancelling_a_waiting_jobs_reservation_ends_the_job_before_it_builds(self):
+    def test_cancelling_a_waiting_jobs_reservation_ends_the_job_before_it_builds(self) -> None:
         """(iii) the owner's cancel on labgrid and the waiting job meet."""
         self.coordinator.hold("build")
         self.start()
@@ -220,10 +288,10 @@ class TestAJob(HostCase):
         built = self.layer.steps("build")
         assert built == [], f"the cancelled job never ran build: {built}"
 
-    def test_a_job_waiting_behind_a_faulting_job_runs_normally(self):
+    def test_a_job_waiting_behind_a_faulting_job_runs_normally(self) -> None:
         """(iii) two jobs meet on the board's line and its hold record."""
         second = self.layer.commit("second")
-        for tree in (self.builder, self.checkout):
+        for tree in (Path(self.builder), Path(self.checkout)):
             git(tree, "fetch", "-q", "origin")
         for sha in (self.sha, second):
             self.keep_image(sha)
@@ -249,7 +317,7 @@ class TestAJob(HostCase):
         assert "stage target_suite passed" in seconds[0], f"the second job's suite ran: {seconds}"
         self.assert_nothing_left("prod")
 
-    def test_bench_test_starts_its_job_without_a_run_unit(self):
+    def test_bench_test_starts_its_job_without_a_run_unit(self) -> None:
         """(i) `bench test` on a host whose settings have no `[run]` table."""
         settings = remove_settings(run_unit_settings())
         assert "[run]" not in settings, f"the settings have no [run] table: {settings!r}"
@@ -271,13 +339,18 @@ class TestAnEmptyHost(HostCase):
     """
 
     @pytest.fixture(autouse=True)
-    def _bench(self, _host):
+    def _bench(self, _host: None) -> None:
+        """Make the board's place and the settings of a host with no clone.
+
+        Args:
+            _host: Orders this fixture after the host is made.
+        """
         self.coordinator.create_place("prod", machine=MACHINE)
         self.bench.open_board("prod")
         serve_as_github(self.layer.origin)
         add_settings(run_unit_settings())
 
-    def test_a_full_job_runs_in_trees_of_the_clone_it_makes_at_its_commit_to_a_passed_record(self):
+    def test_a_full_job_runs_in_trees_of_the_clone_it_makes_at_its_commit_to_a_passed_record(self) -> None:
         """(i) `bench test --set <set> <ref> -- <args>` from an empty host, run to its end."""
         sha = self.layer.sha
         builder, checkout = self.bench.root / "builder", self.bench.board("prod") / "checkout"
@@ -290,9 +363,7 @@ class TestAnEmptyHost(HostCase):
         assert alive == [], f"the job ends: {alive}"
         expected = {self.bench.clone.resolve(), builder.resolve(), checkout.resolve()}
         trees = self.bench.worktrees()
-        assert trees == expected, (
-            f"the trees the job ran in are worktrees of the one clone: {trees}"
-        )
+        assert trees == expected, f"the trees the job ran in are worktrees of the one clone: {trees}"
         ran = [(each.step, each.cwd) for each in self.layer.steps()]
         assert ran == [(step, str(builder)) for step in BUILDER_STEPS] + [
             (step, str(checkout)) for step in BOARD_STEPS
@@ -317,9 +388,7 @@ class TestAnEmptyHost(HostCase):
                 )
         assert suite.env.get("BENCH_SET") == "replay", f"--set reaches the suite: {suite.env}"
         assert suite.args[-1] == "-x", f"arguments after -- reach the suite last: {suite.args}"
-        assert suite.env.get("BENCH_FROM_FILE") == "from it", (
-            f"bench.env's value reaches the target suite: {suite.env}"
-        )
+        assert suite.env.get("BENCH_FROM_FILE") == "from it", f"bench.env's value reaches the target suite: {suite.env}"
         record = self.assert_one_record("prod")
         text = record.read_text()
         run_started = next(line for line in text.splitlines() if "run started" in line)

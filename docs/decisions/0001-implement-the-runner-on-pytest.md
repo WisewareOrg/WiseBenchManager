@@ -8,7 +8,7 @@
 
 - **rev 2** — 2026-11-30 — the env file handed to the target suite is the board's own
   `boards/<name>/env.yaml` (#92 run more than one bench board from one host).
-- **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 as trade studies).
+- **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 rev 2 as trade studies).
 
 ## Context
 

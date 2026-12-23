@@ -13,10 +13,12 @@ import json
 import os
 import signal
 import subprocess
+from pathlib import Path
 
 import pytest
-from bench_host import BIN, HostCase
-from helpers import (
+
+from tests.bench_host import BIN, HostCase, Reservation
+from tests.helpers import (
     MACHINE,
     add_settings,
     commit_work,
@@ -36,29 +38,43 @@ SIGXFSZ_BIT = 1 << (signal.SIGXFSZ - 1)
 WHERE_AND_WHAT = "pwd -P; git rev-parse HEAD"
 
 
-def where_and_what():
-    """A command that prints its working directory, physically, then the `HEAD` there."""
+def where_and_what() -> list[str]:
+    """A command that prints its working directory, physically, then the `HEAD` there.
+
+    Returns:
+        The argv.
+    """
     return ["sh", "-c", WHERE_AND_WHAT]
 
 
-def environment_of(printed):
-    """The variables of a `/proc/<pid>/environ` dump, as a dict."""
+def environment_of(printed: str) -> dict[str, str]:
+    """The variables of a `/proc/<pid>/environ` dump, as a dict.
+
+    Args:
+        printed: The dump's text.
+
+    Returns:
+        The variables by name.
+    """
     pairs = [each.partition("=") for each in printed.split("\0") if each]
     return {key: value for key, _, value in pairs}
 
 
 class Exec:
-    """One `bench <argv>` process, started in a session of its own, its output in two files.
+    """One `bench <argv>` process, started in a session of its own, its output in two files."""
 
-    Args:
-        folder (pathlib.Path): Where its `stdout` and `stderr` files go.
-        argv (list[str]): The arguments after `bench`.
-        cwd (pathlib.Path): The directory it is started in.
-        stdin (pathlib.Path | None): A file read as its standard input; None reads nothing.
-        env (dict[str, str] | None): Its environment; None inherits this process's.
-    """
+    def __init__(
+        self, folder: Path, argv: list[str], cwd: Path, stdin: Path | None = None, env: dict[str, str] | None = None
+    ) -> None:
+        """Start the process.
 
-    def __init__(self, folder, argv, cwd, stdin=None, env=None):
+        Args:
+            folder: Where its `stdout` and `stderr` files go.
+            argv: The arguments after `bench`.
+            cwd: The directory it is started in.
+            stdin: A file read as its standard input; None reads nothing.
+            env: Its environment; None inherits this process's.
+        """
         folder.mkdir(parents=True)
         self.stdout_file, self.stderr_file = folder / "stdout", folder / "stderr"
         with contextlib.ExitStack() as files:
@@ -76,39 +92,62 @@ class Exec:
             )
         self.pid = self.process.pid
 
-    def returncode_within(self, seconds=60):
-        """Wait up to `seconds` for it to end; its exit status, or None if it is still running."""
+    def returncode_within(self, seconds: float = 60) -> int | None:
+        """Wait up to `seconds` for it to end; its exit status, or None if it is still running.
+
+        Args:
+            seconds: The longest wait.
+
+        Returns:
+            The exit status, or None while it runs.
+        """
         try:
             return self.process.wait(seconds)
         except subprocess.TimeoutExpired:
             return None
 
     @property
-    def returncode(self):
+    def returncode(self) -> int | None:
         """Its exit status once it has ended; None while it runs."""
         return self.process.poll()
 
-    def stdout(self):
-        """Everything it wrote on stdout so far."""
+    def stdout(self) -> str:
+        """Everything it wrote on stdout so far.
+
+        Returns:
+            The text.
+        """
         return self.stdout_file.read_text()
 
-    def stderr(self):
-        """Everything it wrote on stderr so far."""
+    def stderr(self) -> str:
+        """Everything it wrote on stderr so far.
+
+        Returns:
+            The text.
+        """
         return self.stderr_file.read_text()
 
-    def bench_errors(self):
-        """Its stderr lines that are the bench's own refusals, `BENCH ERROR: ...`."""
+    def bench_errors(self) -> list[str]:
+        """Its stderr lines that are the bench's own refusals, `BENCH ERROR: ...`.
+
+        Returns:
+            The lines.
+        """
         return [line for line in self.stderr().splitlines() if line.startswith("BENCH ERROR: ")]
 
-    def session_left_running(self):
-        """Whether any process of its session is still alive once it has ended and been reaped."""
+    def session_left_running(self) -> bool:
+        """Whether any process of its session is still alive once it has ended and been reaped.
+
+        Returns:
+            Whether one is alive.
+        """
         try:
             os.killpg(self.pid, 0)
         except ProcessLookupError:
             return False
         return True
 
-    def kill(self):
+    def kill(self) -> None:
         """Kill it and everything in its session, if any of them is still alive."""
         with contextlib.suppress(ProcessLookupError):
             os.killpg(self.pid, signal.SIGKILL)
@@ -119,7 +158,12 @@ class TestBenchExec(HostCase):
     """README "Commands", `bench exec`."""
 
     @pytest.fixture(autouse=True)
-    def _bench(self, _host):
+    def _bench(self, _host: None) -> None:
+        """Make the board's place, the caller's working copy with an unpushed commit, and the trees exec holds.
+
+        Args:
+            _host: Orders this fixture after the host is made.
+        """
         self.coordinator.create_place(BOARD, machine=MACHINE)
         self.bench.open_board(BOARD)
         serve_as_github(self.layer.origin)
@@ -130,38 +174,72 @@ class TestBenchExec(HostCase):
         self.ran = self.tmp / "ran"
         self.numbers = itertools.count(1)
 
-    def start(self, *argv, cwd=None, stdin=None, env=None):
-        """Start `bench <argv>` from the caller's working copy, or `cwd`; it keeps running."""
-        started = Exec(
-            self.tmp / f"exec-{next(self.numbers)}", list(argv), cwd or self.caller, stdin, env
-        )
+    def start(
+        self, *argv: str, cwd: Path | None = None, stdin: Path | None = None, env: dict[str, str] | None = None
+    ) -> Exec:
+        """Start `bench <argv>` from the caller's working copy, or `cwd`; it keeps running.
+
+        Args:
+            *argv: The arguments after `bench`.
+            cwd: The directory to start in; None takes the caller's working copy.
+            stdin: A file read as its standard input; None reads nothing.
+            env: Its environment; None inherits this process's.
+
+        Returns:
+            The running process.
+        """
+        started = Exec(self.tmp / f"exec-{next(self.numbers)}", list(argv), cwd or self.caller, stdin, env)
         self.cleanup.callback(started.kill)
         return started
 
-    def run(self, *argv, cwd=None, stdin=None, env=None):
-        """Run `bench <argv>` from the caller's working copy, or `cwd`, to its end; the `Exec`."""
+    def run(
+        self, *argv: str, cwd: Path | None = None, stdin: Path | None = None, env: dict[str, str] | None = None
+    ) -> Exec:
+        """Run `bench <argv>` from the caller's working copy, or `cwd`, to its end; the `Exec`.
+
+        Args:
+            *argv: The arguments after `bench`.
+            cwd: The directory to start in; None takes the caller's working copy.
+            stdin: A file read as its standard input; None reads nothing.
+            env: Its environment; None inherits this process's.
+
+        Returns:
+            The process, ended or timed out.
+        """
         finished = self.start(*argv, cwd=cwd, stdin=stdin, env=env)
         finished.returncode_within()
         return finished
 
-    def reservation_for(self, place):
-        """Wait for a reservation whose filter names `place`; it, or None."""
+    def reservation_for(self, place: str) -> Reservation | None:
+        """Wait for a reservation whose filter names `place`; it, or None.
+
+        Args:
+            place: The place named.
+
+        Returns:
+            The reservation, or None.
+        """
         found = self.coordinator.reservations_once(
             lambda found: any(each.filters.get("name") == place for each in found)
         )
         return next((each for each in found if each.filters.get("name") == place), None)
 
-    def term_as_forked(self, command):
+    def term_as_forked(self, command: list[str]) -> tuple[dict[str, str], Path]:
         """An environment in which exec sends itself SIGTERM as `command` is forked.
 
-        The signal comes before `Popen` returns (tests/job_process/sitecustomize.py). Returns the
-        environment and the file the seam touches.
+        The signal comes before `Popen` returns (tests/job_process/sitecustomize.py).
+
+        Args:
+            command: The command whose fork triggers the signal.
+
+        Returns:
+            The environment and the file the seam touches.
         """
         fired = self.tmp / "term-as-forked"
         seam = json.dumps({"argv": command, "fired": str(fired)})
         return {**os.environ, "WISEBENCH_TERM_AS_FORKED": seam}, fired
 
-    def test_a_command_that_does_not_exist_exits_2_and_releases_the_place(self):
+    def test_a_command_that_does_not_exist_exits_2_and_releases_the_place(self) -> None:
         """(ii) a command that cannot be started: exec's exit and release."""
         refused = self.run("exec", "build", "--", str(self.tmp / "no-such-command"))
 
@@ -169,7 +247,7 @@ class TestBenchExec(HostCase):
         assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
         self.assert_nothing_left(BOARD)
 
-    def test_exec_waits_at_priority_0_saying_so_and_runs_once_the_place_is_free(self):
+    def test_exec_waits_at_priority_0_saying_so_and_runs_once_the_place_is_free(self) -> None:
         """(iii) exec and another owner meet on the place's line."""
         self.coordinator.hold(BOARD)
         inside_a_ci_job = {**os.environ, "BENCH_PRIORITY": "-2"}
@@ -183,9 +261,7 @@ class TestBenchExec(HostCase):
         returncode = waiting.returncode_within()
 
         assert reservation is not None, f"exec reserves {BOARD}"
-        assert reservation.prio == 0, (
-            f"exec ignores the inherited BENCH_PRIORITY, reserving at 0: {reservation.prio}"
-        )
+        assert reservation.prio == 0, f"exec ignores the inherited BENCH_PRIORITY, reserving at 0: {reservation.prio}"
         assert BOARD in notice, f"the notice names the place: {notice!r}"
         assert not ran_while_held, f"the command waits for the place: ran={ran_while_held}"
         assert returncode == 0, f"exec ends with the command's status: {waiting.stderr()!r}"
@@ -193,7 +269,7 @@ class TestBenchExec(HostCase):
         assert ran_once_free, f"the command runs once the place is free: ran={ran_once_free}"
         self.assert_nothing_left(BOARD)
 
-    def test_the_command_runs_in_the_places_tree_made_at_the_callers_unpushed_commit(self):
+    def test_the_command_runs_in_the_places_tree_made_at_the_callers_unpushed_commit(self) -> None:
         """(i) `bench exec build`: the tree made, at a commit only the caller has."""
         tree = self.trees["build"]
         assert not tree.exists(), f"{tree} is missing"
@@ -204,12 +280,10 @@ class TestBenchExec(HostCase):
         expected = [str(tree.resolve()), self.unpushed]
         printed = ran.stdout().splitlines()
         assert printed == expected, f"the command runs in {tree} at the caller's commit: {printed}"
-        assert tree.resolve() in self.bench.worktrees(), (
-            f"{tree} is made as a worktree of the clone"
-        )
+        assert tree.resolve() in self.bench.worktrees(), f"{tree} is made as a worktree of the clone"
         self.assert_nothing_left(BOARD)
 
-    def test_stdin_reaches_the_command_and_stdout_carries_only_its_output(self):
+    def test_stdin_reaches_the_command_and_stdout_carries_only_its_output(self) -> None:
         """(ii) the command's stdin and stdout through the `bench` process."""
         fed = self.tmp / "stdin.txt"
         fed.write_text("fed on stdin\n")
@@ -221,7 +295,7 @@ class TestBenchExec(HostCase):
         assert out == "fed on stdin\n", f"stdout is the command's only: {out!r}"
         self.assert_nothing_left(BOARD)
 
-    def test_sigterm_while_waiting_exits_2_and_runs_nothing(self):
+    def test_sigterm_while_waiting_exits_2_and_runs_nothing(self) -> None:
         """(ii) a signal to exec while it waits."""
         self.coordinator.hold(BOARD)
         waiting = self.start("exec", BOARD, "--", *touching(self.ran))
@@ -237,12 +311,10 @@ class TestBenchExec(HostCase):
         assert not ran_at_all, f"the command never ran: ran={ran_at_all}"
         self.assert_nothing_left(BOARD)
 
-    def test_sigterm_while_the_command_runs_reaches_it_and_the_place_is_held_until_it_ends(self):
+    def test_sigterm_while_the_command_runs_reaches_it_and_the_place_is_held_until_it_ends(self) -> None:
         """(ii) a signal to exec while its command runs."""
         got, go = self.tmp / "got-term", self.tmp / "go"
-        trap = (
-            f"touch {got}; for _ in $(seq 300); do [ -e {go} ] && exit 9; sleep 0.1; done; exit 7"
-        )
+        trap = f"touch {got}; for _ in $(seq 300); do [ -e {go} ] && exit 9; sleep 0.1; done; exit 7"
         command = [
             "sh",
             "-c",
@@ -266,7 +338,7 @@ class TestBenchExec(HostCase):
         assert returncode == 9, f"exec exits with the command's own status: {returncode}"
         self.assert_nothing_left(BOARD)
 
-    def test_a_sigterm_as_the_command_starts_reaches_it_and_exec_takes_its_status(self):
+    def test_a_sigterm_as_the_command_starts_reaches_it_and_exec_takes_its_status(self) -> None:
         """(ii) a signal to exec as its command is forked."""
         command = ["sleep", "37"]
         env, fired = self.term_as_forked(command)
@@ -281,7 +353,7 @@ class TestBenchExec(HostCase):
         assert not left_running, f"the command is not left running after exec ends: {left_running}"
         self.assert_nothing_left(BOARD)
 
-    def test_a_sigterm_as_a_command_that_cannot_start_is_forked_leaves_the_refusal(self):
+    def test_a_sigterm_as_a_command_that_cannot_start_is_forked_leaves_the_refusal(self) -> None:
         """(ii) a signal to exec as a command that cannot start is forked."""
         command = [str(self.tmp / "no-such-command")]
         env, fired = self.term_as_forked(command)
@@ -293,7 +365,7 @@ class TestBenchExec(HostCase):
         assert len(refused.bench_errors()) == 1, f"one BENCH ERROR line: {refused.stderr()!r}"
         self.assert_nothing_left(BOARD)
 
-    def test_sigint_to_the_foreground_group_ends_the_command_and_exec_exits_130(self):
+    def test_sigint_to_the_foreground_group_ends_the_command_and_exec_exits_130(self) -> None:
         """(ii) a terminal's Ctrl-C to exec's process group."""
         started = self.tmp / "started"
         command = ["sh", "-c", f"touch {started}; exec sleep 60"]
@@ -304,32 +376,31 @@ class TestBenchExec(HostCase):
         os.killpg(running.pid, signal.SIGINT)
         returncode = running.returncode_within(30)
 
-        assert returncode == 128 + signal.SIGINT, (
-            f"exec exits 128+2 as the command died: {returncode}"
-        )
+        assert returncode == 128 + signal.SIGINT, f"exec exits 128+2 as the command died: {returncode}"
         self.assert_nothing_left(BOARD)
 
-    def test_exec_build_reaches_the_coordinator_bench_env_names_not_the_callers(self):
+    def test_exec_build_reaches_the_coordinator_bench_env_names_not_the_callers(self) -> None:
         """(ii) `bench.env` read before the process's first labgrid call."""
         self.bench_env.write_text(f"LG_COORDINATOR={self.coordinator.address}\n")
         caller = {**os.environ, "LG_COORDINATOR": "127.0.0.1:1"}
 
         ran = self.run("exec", "build", "--", *touching(self.ran), env=caller)
 
-        assert ran.returncode == 0, (
-            f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
-        )
+        assert ran.returncode == 0, f"exec build holds through bench.env's coordinator: {ran.stderr()!r}"
         ran_at_all = self.ran.exists()
         assert ran_at_all, f"the command ran: ran={ran_at_all}"
         self.assert_nothing_left(BOARD)
 
-    @pytest.mark.parametrize(
-        ("place", "added"), [("build", BENCH_ENV), (BOARD, {})], ids=["build", "a board"]
-    )
+    @pytest.mark.parametrize(("place", "added"), [("build", BENCH_ENV), (BOARD, {})], ids=["build", "a board"])
     def test_the_command_gets_the_callers_environment_and_build_also_gets_bench_env(
-        self, place, added
-    ):
-        """(ii) the command's environment, as a child process sees it."""
+        self, place: str, added: dict[str, str]
+    ) -> None:
+        """(ii) the command's environment, as a child process sees it.
+
+        Args:
+            place: The place exec holds.
+            added: The variables `bench.env` adds for that place.
+        """
         self.bench_env.write_text("".join(f"{key}={value}\n" for key, value in BENCH_ENV.items()))
         # A set LC_ALL keeps Python from coercing the locale at exec's start-up, which would add
         # LC_CTYPE to exec's environment before any of exec's own code runs.
@@ -343,16 +414,14 @@ class TestBenchExec(HostCase):
         extra = {key: seen[key] for key in seen.keys() - expected.keys()}
         removed = sorted(expected.keys() - seen.keys())
         changed = {
-            key: (seen[key], expected[key])
-            for key in seen.keys() & expected.keys()
-            if seen[key] != expected[key]
+            key: (seen[key], expected[key]) for key in seen.keys() & expected.keys() if seen[key] != expected[key]
         }
         assert extra == {}, f"exec adds no other variable for {place}: {extra}"
         assert removed == [], f"exec removes no variable for {place}: {removed}"
         assert changed == {}, f"(seen, expected) of each variable changed for {place}: {changed}"
         self.assert_nothing_left(BOARD)
 
-    def test_a_job_hook_calling_exec_for_its_own_place_runs_at_once_in_its_tree(self):
+    def test_a_job_hook_calling_exec_for_its_own_place_runs_at_once_in_its_tree(self) -> None:
         """(iii) a job and an exec meet on the builder's hold record."""
         out, err = self.tmp / "nested.out", self.tmp / "nested.err"
         bench = BIN / "bench"
@@ -369,13 +438,11 @@ class TestBenchExec(HostCase):
         assert alive == [], f"the job ends, its nested exec never waiting on the job: {alive}"
         expected = [str(self.trees["build"].resolve()), sha]
         printed, said = out.read_text().splitlines(), err.read_text()
-        assert printed == expected, (
-            f"the nested command runs in the builder at its commit: {printed}"
-        )
+        assert printed == expected, f"the nested command runs in the builder at its commit: {printed}"
         assert said == "", f"a pass-through prints nothing: {said!r}"
         self.assert_nothing_left(BOARD)
 
-    def test_exec_inside_exec_of_the_same_place_runs_at_once_with_default_pipe_signals(self):
+    def test_exec_inside_exec_of_the_same_place_runs_at_once_with_default_pipe_signals(self) -> None:
         """(ii) a pass-through: the process replaced, its signal dispositions reset.
 
         No labgrid session is opened: the inner exec has no coordinator it could reach.
