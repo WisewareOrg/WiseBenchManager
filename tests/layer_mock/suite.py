@@ -14,7 +14,13 @@ HERE = Path(__file__).resolve()
 record = runpy.run_path(str(HERE.parents[1] / "tools" / "step.py"))["record"]
 
 
-def test_step(request, bench_image):
+def test_step(request: pytest.FixtureRequest, bench_image: Path | None) -> None:
+    """Log the suite's step and do what the control file says for it.
+
+    Args:
+        request: The test's request, whose config holds the pytest arguments.
+        bench_image: The image file the bench gave the suite.
+    """
     outcome = record(
         HERE.parent.name,
         request.config.invocation_params.args,

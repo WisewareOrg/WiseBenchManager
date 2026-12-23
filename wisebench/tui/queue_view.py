@@ -1,7 +1,10 @@
 """The Queue tab: what waits, and what the `:run` being typed would queue."""
 
+from collections.abc import Iterator
+
 from textual.containers import Vertical
 from textual.reactive import var
+from textual.widget import Widget
 from textual.widgets import Static
 
 from wisebench.tui import rules, view
@@ -12,21 +15,23 @@ class QueueView(Vertical):
     """The Queue tab: what waits, and what the `:run` being typed would queue.
 
     Attributes:
-        seen (Seen): The read; bound to `Watch.seen`.
-        entries (list[dict]): `BenchIO.jobs()`; bound to `Watch.entries`.
-        previewed (tuple | None): The ref typed and what previewing it came to; bound to
+        seen: The read; bound to `Watch.seen`.
+        entries: `BenchIO.jobs()`; bound to `Watch.entries`.
+        previewed: The ref typed and what previewing it came to; bound to
             `Watch.previewed`.
+        watch_entries: The method `watch_seen`, run also when `entries` changes.
+        watch_previewed: The method `watch_seen`, run also when `previewed` changes.
     """
 
     seen = var(rules.NOTHING, init=False)
     entries = var(list, init=False)
     previewed = var(None, init=False)
 
-    def compose(self):
+    def compose(self) -> Iterator[Widget]:
         """Lay out the queue and the box that previews a run.
 
         Yields:
-            textual.widget.Widget: The widgets.
+            Widget: The widgets.
         """
         yield Rows("", "source", "what", "sha", "added", "", id="queue-rows")
         yield Static(id="preview")

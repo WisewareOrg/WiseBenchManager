@@ -15,22 +15,22 @@ import io
 import json
 from pathlib import Path
 
-from mitmproxy import exceptions, http
+from mitmproxy import exceptions, flow, http
 from mitmproxy.io import FlowReader
 
 
-def _read(path, growing):
+def _read(path: str, growing: bool) -> list[flow.Flow]:
     """Read the flows in a snapshot of `path`.
 
     Args:
-        path (str): The flow file or HAR file to read.
-        growing (bool): Tolerate a read error at the end of the snapshot.
+        path: The flow file or HAR file to read.
+        growing: Tolerate a read error at the end of the snapshot.
 
     Returns:
         list[mitmproxy.flow.Flow]: The flows, before any partly written trailing record.
 
     Raises:
-        mitmproxy.exceptions.FlowReadException: The reader failed, and either `growing` is false
+        exceptions.FlowReadException: The reader failed, and either `growing` is false
             or the failure is before the end of the snapshot.
     """
     data = Path(path).read_bytes()
@@ -45,11 +45,11 @@ def _read(path, growing):
     return flows
 
 
-def _row(f):
+def _row(f: flow.Flow) -> dict:
     """Describe one flow by the fields the runner reads.
 
     Args:
-        f (mitmproxy.flow.Flow): The flow.
+        f: The flow.
 
     Returns:
         dict: `method`, `url` and `is_replay`, as the module docstring describes them.
@@ -60,7 +60,7 @@ def _row(f):
     return {"method": None, "url": f"tcp://{host}:{port}", "is_replay": f.is_replay}
 
 
-def main():
+def main() -> None:
     """Print the flows of the file named on the command line, one JSON object per line."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--growing", action="store_true")

@@ -19,14 +19,21 @@ class TestCleaning:
         ],
         ids=["C0", "a tab", "legal text"],
     )
-    def test_a_control_is_shown_as_text_and_the_rest_is_unchanged(self, raw, shown):
+    def test_a_control_is_shown_as_text_and_the_rest_is_unchanged(self, raw: str, shown: str) -> None:
+        """A control is shown as text and the rest is unchanged.
+
+        Args:
+            raw: The text as read.
+            shown: The text as shown.
+        """
         cleaned = palette.clean(raw)
         drawn = palette.styled(raw).plain
 
         assert cleaned == shown, f"{raw!r} is cleaned to {shown!r}, not {cleaned!r}"
         assert drawn == shown, f"{raw!r} is drawn as {shown!r}, not {drawn!r}"
 
-    def test_no_character_that_a_terminal_acts_on_survives(self):
+    def test_no_character_that_a_terminal_acts_on_survives(self) -> None:
+        """No character that a terminal acts on survives."""
         every = "".join(map(chr, range(0x3000)))
 
         left = {c for c in palette.clean(every) if unicodedata.category(c) in ("Cc", "Zl", "Zp")}

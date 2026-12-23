@@ -4,6 +4,7 @@ import functools
 import subprocess
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import NamedTuple
 
 import pytest
@@ -22,33 +23,74 @@ from status_helpers import NAMES, STAMP, TEST_STARTED, mark, queued, real_run, r
 from wisebench.lab import candidate
 from wisebench.tui import runlog
 from wisebench.tui.records import Records
+from wisebench.tui.runlog import Run, Stage
 
 STARTED = datetime(2026, 11, 10, 3, 0, 0, tzinfo=UTC)
 
 
-def log(*parts):
-    """The parts joined into one log text."""
+def log(*parts: str) -> str:
+    """The parts joined into one log text.
+
+    Args:
+        *parts: The pieces of the log.
+
+    Returns:
+        The log text.
+    """
     return "".join(parts)
 
 
-def parse(text, reports=None, record=STAMP):
-    """Parse a log text and its suite reports into a `Run`."""
+def parse(text: str, reports: dict[str, list[dict]] | None = None, record: str = STAMP) -> Run:
+    """Parse a log text and its suite reports into a `Run`.
+
+    Args:
+        text: The log text.
+        reports: Each suite's report lines, by suite name.
+        record: The run's record name.
+
+    Returns:
+        The run.
+    """
     return runlog.parse_run(record, text, reports or {})
 
 
-def suite_log(*body, stage="target_suite"):
-    """A log holding one suite stage whose body is `body`, left open."""
+def suite_log(*body: str, stage: str = "target_suite") -> str:
+    """A log holding one suite stage whose body is `body`, left open.
+
+    Args:
+        *body: The pieces of the stage's body.
+        stage: The suite stage.
+
+    Returns:
+        The log text.
+    """
     return log(TEST_STARTED, mark(f"stage {stage} started", 1), *body)
 
 
-def target(*body, reports=None):
-    """The target_suite stage parsed from `body`, with `reports` as its report.jsonl lines."""
+def target(*body: str, reports: list[dict] | None = None) -> Stage:
+    """The target_suite stage parsed from `body`, with `reports` as its report.jsonl lines.
+
+    Args:
+        *body: The pieces of the stage's body.
+        reports: The report.jsonl lines.
+
+    Returns:
+        The stage.
+    """
     run = parse(suite_log(*body), {"target_suite": reports} if reports else None)
     return stage_of(run, "target_suite")
 
 
-def secs(n, micro=0):
-    """The run's start time plus `n` seconds and `micro` microseconds."""
+def secs(n: int, micro: int = 0) -> datetime:
+    """The run's start time plus `n` seconds and `micro` microseconds.
+
+    Args:
+        n: Seconds after the start.
+        micro: Microseconds after that.
+
+    Returns:
+        The moment.
+    """
     return STARTED + timedelta(seconds=n, microseconds=micro)
 
 
@@ -128,12 +170,21 @@ class TestTheMarkerGrammar:
     """README "The record": `bench.log`'s marker lines and the suites' reports, read into a run."""
 
     @pytest.mark.parametrize(("text", "read", "expected"), GRAMMAR.values(), ids=GRAMMAR)
-    def test_the_marker_grammar_is_read_into_the_run(self, text, read, expected):
+    def test_the_marker_grammar_is_read_into_the_run(
+        self, text: str, read: Callable[[Run], object], expected: object
+    ) -> None:
+        """The marker grammar is read into the run.
+
+        Args:
+            text: The log text.
+            read: Reads what the case checks from the run.
+            expected: What it reads.
+        """
         found = read(parse(text))
 
         assert found == expected, f"read {found}, not {expected}"
 
-    def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse(self):
+    def test_sections_split_at_markers_and_ids_are_stable_across_a_re_parse(self) -> None:
         """A section runs to the next marker; lines before the first marker belong to the stage.
 
         The last section keeps the summary; the id is (stage, kind, name, occurrence) and survives
@@ -168,7 +219,7 @@ class TestTheMarkerGrammar:
         ], f"a section per marker, holding the lines to the next: {sections}"
         assert grown_ids == ids, f"the ids survive a re-parse: {grown_ids}, not {ids}"
 
-    def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place(self):
+    def test_test_rows_follow_queue_order_with_unstarted_tests_emitted_in_place(self) -> None:
         """Queued tests that never started are body-less rows.
 
         Each sits before the next started test, or after the last row at stage end; a setup
@@ -215,7 +266,15 @@ class TestTheMarkerGrammar:
         ],
         ids=["open until teardown", "teardown failure", "failed beats skipped"],
     )
-    def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(self, phases, outcome):
+    def test_a_tests_outcome_is_open_until_its_teardown_then_the_worst_of_its_phases(
+        self, phases: tuple[tuple[str, str], ...], outcome: str
+    ) -> None:
+        """A tests outcome is open until its teardown then the worst of its phases.
+
+        Args:
+            phases: Each reported phase and its outcome.
+            outcome: The test's outcome.
+        """
         stage = target(
             queued("t.py::a", minute=1, second=1),
             mark("test started t.py::a", 1, 2),
@@ -226,7 +285,12 @@ class TestTheMarkerGrammar:
         assert found == outcome, f"phases {phases} make the test {outcome}, not {found}"
 
     @pytest.mark.parametrize("setup_outcome", ["passed", "failed"])
-    def test_a_setup_sections_outcome_is_the_following_tests_setup_report(self, setup_outcome):
+    def test_a_setup_sections_outcome_is_the_following_tests_setup_report(self, setup_outcome: str) -> None:
+        """A setup sections outcome is the following tests setup report.
+
+        Args:
+            setup_outcome: The outcome of the test's setup report.
+        """
         stage = target(
             queued("t.py::a", minute=1, second=1),
             mark("setup fx started", 1, 2),
@@ -237,7 +301,8 @@ class TestTheMarkerGrammar:
         found = stage.sections[0].outcome
         assert found == setup_outcome, f"the setup is {setup_outcome}, as reported, not {found}"
 
-    def test_a_failed_test_carries_its_crash_line_and_the_last_traceback_entrys_lines(self):
+    def test_a_failed_test_carries_its_crash_line_and_the_last_traceback_entrys_lines(self) -> None:
+        """A failed test carries its crash line and the last traceback entrys lines."""
         longrepr = {
             "reprcrash": {"path": "/w/t.py", "lineno": 12, "message": "assert 1 == 2"},
             "reprtraceback": {
@@ -273,8 +338,16 @@ class TestTheMarkerGrammar:
 KAS = "2026-11-10 03:10:00 - INFO     - NOTE: "
 
 
-def build(*lines, stage="build"):
-    """The build stage's progress parsed from output `lines` under `stage`."""
+def build(*lines: str, stage: str = "build") -> runlog.BuildProgress | None:
+    """The build stage's progress parsed from output `lines` under `stage`.
+
+    Args:
+        *lines: The stage's output lines.
+        stage: The stage the lines are under.
+
+    Returns:
+        The stage's progress.
+    """
     run = parse(log(TEST_STARTED, mark(f"stage {stage} started", 1), *(f"{x}\n" for x in lines)))
     return stage_of(run, stage).progress
 
@@ -282,7 +355,7 @@ def build(*lines, stage="build"):
 class TestBuildProgress:
     """README "Running it", the watch view: a build is headed by bitbake's task progress."""
 
-    def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running(self):
+    def test_build_progress_reads_the_last_task_count_and_the_tasks_still_running(self) -> None:
         """The last `Running task N of M` anywhere on a line, and the tasks still running.
 
         A task runs once Started until a later Succeeded or Failed. Kas-prefixed starts are
@@ -307,7 +380,7 @@ class TestBuildProgress:
             ("base-files", "do_install", None),
         }, f"the tasks started and not ended: {running}"
 
-    def test_real_bitbake_excerpts_parse_into_build_progress(self):
+    def test_real_bitbake_excerpts_parse_into_build_progress(self) -> None:
         """A kas-prefixed excerpt of a real build and a bare excerpt of a real `kas shell` bundle.
 
         The count of the last `Running task`, the tasks still open, the recipe without -PV-PR, a
@@ -335,7 +408,8 @@ class TestBuildProgress:
             f"the bare excerpt's open task, with no start: {bare_tasks}"
         )
 
-    def test_a_started_build_has_progress_with_zero_counts_before_any_count_line(self):
+    def test_a_started_build_has_progress_with_zero_counts_before_any_count_line(self) -> None:
+        """A started build has progress with zero counts before any count line."""
         progress = build("NOTE: recipe x-1-r0: task do_x: Started")
 
         counted = (progress.done, progress.total)
@@ -367,7 +441,15 @@ class TestBuildProgress:
         ],
         ids=["setscene", "task after setscene", "the last count line of either kind wins"],
     )
-    def test_the_counts_are_those_of_the_last_count_line_of_either_kind(self, lines, expected):
+    def test_the_counts_are_those_of_the_last_count_line_of_either_kind(
+        self, lines: list[str], expected: tuple[int, int]
+    ) -> None:
+        """The counts are those of the last count line of either kind.
+
+        Args:
+            lines: The build's output lines.
+            expected: The done and total counts.
+        """
         progress = build(*lines)
 
         counted = (progress.done, progress.total)
@@ -385,7 +467,15 @@ class TestBuildProgress:
         ],
         ids=["not started", "skipped", "a count outside the build stage"],
     )
-    def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progress(self, text, stage):
+    def test_a_build_not_started_or_skipped_or_outside_the_build_stage_has_no_progress(
+        self, text: str, stage: str
+    ) -> None:
+        """A build not started or skipped or outside the build stage has no progress.
+
+        Args:
+            text: The log text.
+            stage: The stage whose progress is read.
+        """
         progress = stage_of(parse(text), stage).progress
 
         assert progress is None, f"{stage} has no progress: {progress}"
@@ -397,50 +487,82 @@ CANDIDATE_SUITE = (
 )
 
 
-def passing(path):
-    """Write a passing host suite and a passing target suite."""
+def passing(path: Path) -> None:
+    """Write a passing host suite and a passing target suite.
+
+    Args:
+        path: The tree to write the suites in.
+    """
     write_suite(path, "host_suite")
     write_suite(path, "target_suite")
 
 
-def failing_host(path):
-    """Write a failing host suite."""
+def failing_host(path: Path) -> None:
+    """Write a failing host suite.
+
+    Args:
+        path: The tree to write the suite in.
+    """
     write_suite(path, "host_suite", passing=False)
 
 
-def candidate_fixture(path):
-    """Write a passing host suite and a target suite whose fixture takes `bench_candidate`."""
+def candidate_fixture(path: Path) -> None:
+    """Write a passing host suite and a target suite whose fixture takes `bench_candidate`.
+
+    Args:
+        path: The tree to write the suites in.
+    """
     write_suite(path, "host_suite")
     (path / "target_suite").mkdir()
     (path / "target_suite" / "test_one.py").write_text(CANDIDATE_SUITE)
 
 
-def states(*of_each):
-    """Map the stage names in order to the given states."""
+def states(*of_each: str) -> dict[str, str]:
+    """Map the stage names in order to the given states.
+
+    Args:
+        *of_each: The state of each stage, in order.
+
+    Returns:
+        The states by stage name.
+    """
     return dict(zip(NAMES, of_each, strict=True))
 
 
-def one(stage, outcome="passed"):
-    """The (kind, name, outcome) rows of the one test a `write_suite` suite holds."""
+def one(stage: str, outcome: str = "passed") -> list[tuple[str, str, str]]:
+    """The (kind, name, outcome) rows of the one test a `write_suite` suite holds.
+
+    Args:
+        stage: The suite's name.
+        outcome: The test's outcome.
+
+    Returns:
+        The rows.
+    """
     return [("test", f"{stage}/test_one.py::test_one", outcome)]
 
 
-def ignore_the_verdict(failure, run_dir):
-    """A post of the verdict that does nothing: the run's `posted` stage runs and passes."""
+def ignore_the_verdict(failure: object, run_dir: Path) -> None:
+    """A post of the verdict that does nothing: the run's `posted` stage runs and passes.
+
+    Args:
+        failure: The failure being posted.
+        run_dir: The run's folder.
+    """
 
 
 class RealRun(NamedTuple):
     """How a real run is set up, and what its record reads back as.
 
     Attributes:
-        setup (Callable): Writes the tree's suites.
-        expected (dict[str, str]): Each stage's state.
-        sections (dict[str, list[tuple]]): Each suite's (kind, name, outcome) rows.
-        result (str): The run's result.
-        raises (type | None): The exception the run raises; None when it raises none.
-        precondition (str): The `bench.toml` precondition hook.
-        skip_build (bool): Whether the job skips the build.
-        post (Callable | None): The job's post of its verdict; None: no `posted` stage.
+        setup: Writes the tree's suites.
+        expected: Each stage's state.
+        sections: Each suite's (kind, name, outcome) rows.
+        result: The run's result.
+        raises: The exception the run raises; None when it raises none.
+        precondition: The `bench.toml` precondition hook.
+        skip_build: Whether the job skips the build.
+        post: The job's post of its verdict; None: no `posted` stage.
     """
 
     setup: Callable
@@ -500,14 +622,27 @@ class TestWhatARealRunWrote:
     """README "The record": the parser reads what `Candidate.run` writes, and a real record."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch, tmp_path):
+    def _setup(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        """Make a repository with one commit in `tmp_path` and run candidates in it.
+
+        Args:
+            monkeypatch: Bounds the candidate's subprocess calls and sets the working directory.
+            tmp_path: The test's own temporary directory.
+        """
         monkeypatch.setattr(candidate.subprocess, "run", functools.partial(subprocess.run, timeout=60))
         monkeypatch.chdir(tmp_path)
         repo_with_one_commit(tmp_path)
         self.tree = tmp_path
 
-    def run_a_job(self, real):
-        """Run a CI job of PR 7 in the tree, set up as `real` says; what it raised, or None."""
+    def run_a_job(self, real: RealRun) -> Exception | None:
+        """Run a CI job of PR 7 in the tree, set up as `real` says; what it raised, or None.
+
+        Args:
+            real: How the run is set up.
+
+        Returns:
+            What the job raised, or None.
+        """
         write_bench_toml(self.tree, precondition=real.precondition)
         real.setup(self.tree)
         job = a_job(self.tree, skip_build=real.skip_build, kind="run", pr=7)
@@ -518,10 +653,13 @@ class TestWhatARealRunWrote:
         return None
 
     @pytest.mark.parametrize("real", REAL_RUNS.values(), ids=REAL_RUNS)
-    def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(self, real):
+    def test_a_log_written_by_a_real_bench_test_run_parses_into_the_model(self, real: RealRun) -> None:
         """Each way a run can end reads back as the run model.
 
         Stage states, result, sha, pr, sections and the real report.jsonl outcomes and failures.
+
+        Args:
+            real: How the run is set up, and what its record reads back as.
         """
         raised = self.run_a_job(real)
 
@@ -546,7 +684,7 @@ class TestWhatARealRunWrote:
         assert rows == {name: real.sections.get(name, []) for name in SUITES}, f"each suite's rows: {rows}"
         assert wrong == [], f"a failure carried by a test that did not fail, or missing: {wrong}"
 
-    def test_a_committed_real_host_record_parses_into_the_model(self):
+    def test_a_committed_real_host_record_parses_into_the_model(self) -> None:
         """A scrubbed record of a real `bench test` reads back as the run model.
 
         Stage states, sha, build output left on the stage, the setup row and the bracketed

@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from contract.pytester_suite import SuiteCase
@@ -37,15 +38,30 @@ class TestARecordInAJob(SuiteCase):
     """
 
     @pytest.fixture(autouse=True)
-    def _job(self, _suite):
+    def _job(self, _suite: None) -> None:
+        """Run as a job does: `BENCH_RECORD_DIR` names the record folder.
+
+        Args:
+            _suite: Orders this fixture after the suite case's own fixture.
+        """
         self.record_dir = self.in_a_job()
 
-    def run_json(self):
-        """The suite's `run.json`, parsed."""
+    def run_json(self) -> dict[str, Any]:
+        """The suite's `run.json`, parsed.
+
+        Returns:
+            The parsed `run.json`.
+        """
         return json.loads((self.record_dir / "run.json").read_text())
 
     @pytest.mark.parametrize(("body", "exit_status"), [(PASSING, 0), (FAILING, 1)])
-    def test_run_json_has_the_named_fields(self, body, exit_status):
+    def test_run_json_has_the_named_fields(self, body: str, exit_status: int) -> None:
+        """Run json has the named fields.
+
+        Args:
+            body: The suite's module text.
+            exit_status: The exit status pytest ends with.
+        """
         result = self.run(body)
 
         data = self.run_json()
@@ -56,7 +72,8 @@ class TestARecordInAJob(SuiteCase):
         assert data["start"] < data["end"], f"it starts before it ends: {data}"
         assert data["exit_status"] == exit_status, f"run.json's exit status: {data}"
 
-    def test_the_records_land_directly_in_the_record_dir_with_no_stamp_folder(self):
+    def test_the_records_land_directly_in_the_record_dir_with_no_stamp_folder(self) -> None:
+        """The records land directly in the record dir with no stamp folder."""
         self.run(PASSING)
 
         names = sorted(path.name for path in self.record_dir.iterdir())
@@ -65,7 +82,7 @@ class TestARecordInAJob(SuiteCase):
         assert names == ["report.jsonl", "run.json"], f"the record dir holds: {names}"
         assert written == expected, f"the records are written there and nowhere else: {written}"
 
-    def test_run_json_carries_the_bench_fields_that_are_set(self):
+    def test_run_json_carries_the_bench_fields_that_are_set(self) -> None:
         """`test_commit` and `set` come from their variables.
 
         A field whose variable is unset is left out.
@@ -81,7 +98,8 @@ class TestARecordInAJob(SuiteCase):
             f"only the set variables, under their field names: {bench}"
         )
 
-    def test_run_json_carries_skip_build_when_set(self):
+    def test_run_json_carries_skip_build_when_set(self) -> None:
+        """Run json carries skip build when set."""
         self.monkeypatch.setenv("BENCH_SKIP_BUILD", "true")
 
         self.run(PASSING)
@@ -89,7 +107,7 @@ class TestARecordInAJob(SuiteCase):
         data = self.run_json()
         assert data.get("skip_build") == "true", f"skip_build from BENCH_SKIP_BUILD: {data}"
 
-    def test_a_fixture_setup_error_substitutes_the_exit_status(self):
+    def test_a_fixture_setup_error_substitutes_the_exit_status(self) -> None:
         """Pytest's own status is replaced, in the exit code and in run.json."""
         result = self.run(BROKEN_FIXTURE)
 
@@ -100,7 +118,7 @@ class TestARecordInAJob(SuiteCase):
 
     def test_the_marker_hooks_mark_a_test_queued_and_started_and_only_candidate_fixtures_set_up(
         self,
-    ):
+    ) -> None:
         """Each test is marked queued and started.
 
         A fixture's setup is marked only when it takes `bench_candidate`.
@@ -143,7 +161,8 @@ class TestARecordInAJob(SuiteCase):
 class TestOutsideAJob(SuiteCase):
     """README "The record": run on its own, the plugin writes no record and prints no `bench:`."""
 
-    def test_a_run_outside_a_job_writes_no_record_and_prints_no_bench_line(self):
+    def test_a_run_outside_a_job_writes_no_record_and_prints_no_bench_line(self) -> None:
+        """A run outside a job writes no record and prints no bench line."""
         result = self.run(PASSING, "-s")
 
         written = self.written("report.jsonl", "run.json")
@@ -152,7 +171,8 @@ class TestOutsideAJob(SuiteCase):
         assert written == [], f"a run outside a job wrote {written}; it must write no record"
         assert bench == [], f"no bench: line prints: {bench}"
 
-    def test_a_fixture_setup_error_outside_a_job_still_exits_with_the_substituted_status(self):
+    def test_a_fixture_setup_error_outside_a_job_still_exits_with_the_substituted_status(self) -> None:
+        """A fixture setup error outside a job still exits with the substituted status."""
         result = self.run(BROKEN_FIXTURE)
 
         written = self.written("report.jsonl", "run.json")
@@ -178,7 +198,16 @@ class TestTheFixtures(SuiteCase):
         ],
         ids=["candidate unset", "candidate", "image unset", "image as a path"],
     )
-    def test_a_fixture_is_its_command_line_option_and_none_without_it(self, fixture, args, expected):
+    def test_a_fixture_is_its_command_line_option_and_none_without_it(
+        self, fixture: str, args: tuple[str, ...], expected: str | Path | None
+    ) -> None:
+        """A fixture is its command line option and none without it.
+
+        Args:
+            fixture: The fixture's name.
+            args: The command-line arguments given to pytest.
+            expected: The value the fixture has.
+        """
         body = f"def test_value({fixture}):\n    print('VALUE=' + repr({fixture}))\n"
 
         result = self.run(body, "-s", *args)

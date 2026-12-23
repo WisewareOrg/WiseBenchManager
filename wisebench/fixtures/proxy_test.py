@@ -2,6 +2,8 @@
 
 import subprocess
 import time
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -11,19 +13,25 @@ from wisebench.fixtures import proxy
 class NeverListens:
     """A `Popen` mock that never exits and never accepts a connection; it records what is done."""
 
-    def __init__(self):
+    def __init__(self) -> None:
+        """Start with no calls recorded."""
         self.calls = []
 
-    def poll(self):
+    def poll(self) -> None:
         """Still running."""
         return None
 
-    def kill(self):
+    def kill(self) -> None:
         """Record the kill."""
         self.calls.append("kill")
 
-    def wait(self, *_args, **_kwargs):
-        """Record the wait."""
+    def wait(self, *_args: Any, **_kwargs: Any) -> None:
+        """Record the wait.
+
+        Args:
+            *_args: Ignored.
+            **_kwargs: Ignored.
+        """
         self.calls.append("wait")
 
 
@@ -34,20 +42,27 @@ class TestStarting:
     """
 
     @pytest.fixture(autouse=True)
-    def _setup(self, tmp_path, monkeypatch):
+    def _setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Give the test an empty `PATH` folder and a `Proxy` over files in its temporary folder.
+
+        Args:
+            tmp_path: The test's temporary folder.
+            monkeypatch: pytest's monkeypatch fixture.
+        """
         self.folder, self.monkeypatch = tmp_path, monkeypatch
         self.bin = tmp_path / "bin"
         self.bin.mkdir()
         monkeypatch.setenv("PATH", str(self.bin))
         self.server = proxy.Proxy(tmp_path / "recording.har", tmp_path / "proxy.log", tmp_path / "proxy.flows")
 
-    def put_mitmdump_on_path(self):
+    def put_mitmdump_on_path(self) -> None:
         """An executable `mitmdump` on `PATH`; it is never run, `Popen` being the mock."""
         mitmdump = self.bin / "mitmdump"
         mitmdump.write_text("#!/bin/sh\nexit 1\n")
         mitmdump.chmod(0o755)
 
-    def test_start_kills_a_process_that_never_starts_listening(self):
+    def test_start_kills_a_process_that_never_starts_listening(self) -> None:
+        """`start` gives up at the listen bound and kills, then reaps, the process."""
         self.put_mitmdump_on_path()
         process = NeverListens()
         self.monkeypatch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: process)
@@ -62,7 +77,8 @@ class TestStarting:
         assert took < 2, f"it gives up at the listen bound of 0.3 s, not {took:.1f} s"
         assert process.calls == ["kill", "wait"], f"the process is killed, then reaped: {process.calls}"
 
-    def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(self):
+    def test_start_without_mitmdump_on_path_raises_the_message_naming_mise_toml(self) -> None:
+        """`start` without mitmdump on `PATH` raises the message that names mise.toml."""
         with pytest.raises(OSError) as raised:
             self.server.start()
 

@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from bench_host import LayerProject
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,8 +15,13 @@ class TestTheWheel:
     """ADR 0007 rev 1: `wisebench`'s wheel, as a layer's `uv sync` builds it from the path source."""
 
     @pytest.fixture(autouse=True)
-    def _wheel(self, tmp_path, layer_project):
-        """Build the wheel offline from the worker's uv cache, into `tmp_path/dist`."""
+    def _wheel(self, tmp_path: Path, layer_project: LayerProject) -> None:
+        """Build the wheel offline from the worker's uv cache, into `tmp_path/dist`.
+
+        Args:
+            tmp_path: The test's own temporary directory.
+            layer_project: The session's locked project, whose uv cache is read.
+        """
         build = subprocess.run(
             ["mise", "exec", "--", "uv", "build", "--wheel", "--out-dir", "dist", str(ROOT)],
             cwd=tmp_path,
@@ -28,7 +34,8 @@ class TestTheWheel:
         assert len(wheels) == 1, f"one wheel is built: {wheels}"
         (self.wheel,) = wheels
 
-    def test_the_wheel_holds_the_package_and_no_test_file(self):
+    def test_the_wheel_holds_the_package_and_no_test_file(self) -> None:
+        """The wheel lists `wisebench/cli.py` and no `*_test.py`."""
         names = zipfile.ZipFile(self.wheel).namelist()
 
         assert "wisebench/cli.py" in names, f"the package is in the wheel: {names}"

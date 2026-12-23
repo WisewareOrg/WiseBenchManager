@@ -11,10 +11,12 @@ field whose environment variable is set.
 import json
 import os
 import shlex
+from collections.abc import Generator
 from datetime import UTC, datetime
 from importlib.metadata import version
 from os import environ
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -47,14 +49,14 @@ BENCH_FIELDS = {
 SETUP_ERROR_EXIT_STATUS = 90
 
 
-def write_mark(fd, event):
+def write_mark(fd: int, event: str) -> None:
     """Append one `bench: <iso> <event>` line to the file behind `fd`.
 
     A leading newline goes first if the file does not already end in one.
 
     Args:
-        fd (int): A file descriptor open for reading and appending.
-        event (str): The marker's text after the timestamp.
+        fd: A file descriptor open for reading and appending.
+        event: The marker's text after the timestamp.
     """
     size = os.fstat(fd).st_size
     if size and os.pread(fd, 1, size - 1) != b"\n":
@@ -63,7 +65,7 @@ def write_mark(fd, event):
     os.write(fd, f"bench: {timestamp} {event}\n".encode())
 
 
-def _run_dir():
+def _run_dir() -> Path | None:
     """The directory this run's records go in.
 
     Returns:
@@ -73,24 +75,24 @@ def _run_dir():
     return Path(record_dir) if record_dir else None
 
 
-def pytest_addoption(parser):
+def pytest_addoption(parser: pytest.Parser) -> None:
     """Registers the --bench-candidate and --bench-image command-line options.
 
     Args:
-        parser (pytest.Parser): pytest's own command-line parser.
+        parser: pytest's own command-line parser.
     """
     parser.addoption(BENCH_CANDIDATE_OPTION, default=None)
     parser.addoption(BENCH_IMAGE_OPTION, default=None)
 
 
 @pytest.fixture(scope="session")
-def bench_candidate(request):
+def bench_candidate(request: pytest.FixtureRequest) -> str | None:
     """The commit this run built, or `None` without one.
 
     A layer's own session fixture reads this to install the candidate on the board.
 
     Args:
-        request (pytest.FixtureRequest): The requesting test's fixture request.
+        request: The requesting test's fixture request.
 
     Returns:
         str | None: The commit this run built from, or `None` outside a built run.
@@ -99,13 +101,13 @@ def bench_candidate(request):
 
 
 @pytest.fixture(scope="session")
-def bench_image(request):
+def bench_image(request: pytest.FixtureRequest) -> Path | None:
     """The kept image of the commit under test, or `None` without one.
 
     A layer's own session fixture reads this to install the image on the board.
 
     Args:
-        request (pytest.FixtureRequest): The requesting test's fixture request.
+        request: The requesting test's fixture request.
 
     Returns:
         pathlib.Path | None: The kept image file, or `None` outside a built run.
@@ -115,11 +117,11 @@ def bench_image(request):
 
 
 @pytest.hookimpl(tryfirst=True)
-def pytest_configure(config):
+def pytest_configure(config: pytest.Config) -> None:
     """Sets the run's start and folder and, inside a job, points pytest-reportlog at its report.
 
     Args:
-        config (pytest.Config): The session's pytest configuration.
+        config: The session's pytest configuration.
     """
     config._wisebench_start = datetime.now(UTC)
     config._wisebench_run_dir = _run_dir()
@@ -127,12 +129,12 @@ def pytest_configure(config):
         config.option.report_log = str(config._wisebench_run_dir / "report.jsonl")
 
 
-def pytest_sessionfinish(session, exitstatus):
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int | pytest.ExitCode) -> None:
     """Substitutes SETUP_ERROR_EXIT_STATUS on any session error, then inside a job writes run.json.
 
     Args:
-        session (pytest.Session): The finished session.
-        exitstatus (int | pytest.ExitCode): pytest's own exit status for the session.
+        session: The finished session.
+        exitstatus: pytest's own exit status for the session.
     """
     config = session.config
     terminalreporter = config.pluginmanager.get_plugin("terminalreporter")
@@ -156,11 +158,11 @@ def pytest_sessionfinish(session, exitstatus):
     (run_dir / "run.json").write_text(json.dumps(data) + "\n")
 
 
-def pytest_collection_finish(session):
+def pytest_collection_finish(session: pytest.Session) -> None:
     """With BENCH_RECORD_DIR set, marks each test the session will run as queued.
 
     Args:
-        session (pytest.Session): The session whose collection finished.
+        session: The session whose collection finished.
     """
     if session.config._wisebench_run_dir is not None:
         for item in session.items:
@@ -168,12 +170,15 @@ def pytest_collection_finish(session):
 
 
 @pytest.hookimpl(wrapper=True)
-def pytest_fixture_setup(fixturedef, request):
+def pytest_fixture_setup(fixturedef: pytest.FixtureDef, request: pytest.FixtureRequest) -> Generator[None, Any, Any]:
     """With BENCH_RECORD_DIR set, marks the setup of each fixture that takes `bench_candidate`.
 
     Args:
-        fixturedef (pytest.FixtureDef): The fixture being set up.
-        request (pytest.FixtureRequest): The request that needs it.
+        fixturedef: The fixture being set up.
+        request: The request that needs it.
+
+    Returns:
+        The wrapped fixture setup's result, passed through.
     """
     if request.config._wisebench_run_dir is not None and "bench_candidate" in fixturedef.argnames:
         write_mark(_STDOUT_FD, f"setup {fixturedef.argname} started")
@@ -181,11 +186,14 @@ def pytest_fixture_setup(fixturedef, request):
 
 
 @pytest.hookimpl(wrapper=True)
-def pytest_runtest_call(item):
+def pytest_runtest_call(item: pytest.Item) -> Generator[None, Any, Any]:
     """With BENCH_RECORD_DIR set, marks the test whose body is about to run.
 
     Args:
-        item (pytest.Item): The test about to run.
+        item: The test about to run.
+
+    Returns:
+        The wrapped test call's result, passed through.
     """
     if item.config._wisebench_run_dir is not None:
         write_mark(_STDOUT_FD, f"test started {item.nodeid}")

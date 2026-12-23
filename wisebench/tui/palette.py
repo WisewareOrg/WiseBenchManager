@@ -37,13 +37,13 @@ _CONTROLS = {
 }
 
 
-def clean(text):
+def clean(text: str):
     """`text` safe to put on a terminal: tabs expanded, controls and line separators shown as text.
 
     See ADR 0006 rev 1.
 
     Args:
-        text (str): Text read from a log, a record name, git or GitHub.
+        text: Text read from a log, a record name, git or GitHub.
 
     Returns:
         str: The text with no character a terminal acts on.
@@ -51,13 +51,13 @@ def clean(text):
     return text.expandtabs(8).translate(_CONTROLS)
 
 
-def styled(text, meaning=None, bold=False):
+def styled(text: str, meaning: str | None = None, bold: bool = False):
     """Text safe to draw, in the colour of its meaning.
 
     Args:
-        text (str): The text, from anywhere.
-        meaning (str | None): A key of `COLOURS`, or None for the text colour.
-        bold (bool): Draw it bold.
+        text: The text, from anywhere.
+        meaning: A key of `COLOURS`, or None for the text colour.
+        bold: Draw it bold.
 
     Returns:
         Text: The cleaned text.
@@ -65,11 +65,11 @@ def styled(text, meaning=None, bold=False):
     return Text(clean(text), Style(color=COLOURS.get(meaning), bold=bold))
 
 
-def line(*parts):
+def line(*parts: tuple):
     """One line of several colours.
 
     Args:
-        *parts (tuple): Arguments of `styled`.
+        *parts: Arguments of `styled`.
 
     Returns:
         Text: The parts joined.
@@ -77,11 +77,11 @@ def line(*parts):
     return Text.assemble(*(styled(*part) for part in parts), no_wrap=True, overflow="ellipsis")
 
 
-def table(rows):
+def table(rows: list[tuple]):
     """Table rows with every cell padded to its column, so a row's ground has no gaps.
 
     Args:
-        rows (list[tuple]): Per row, its key and its cells.
+        rows: Per row, its key and its cells.
 
     Returns:
         list[tuple]: The rows.
