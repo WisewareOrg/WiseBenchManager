@@ -2,7 +2,9 @@
 
 import argparse
 import inspect
+import runpy
 import subprocess
+import sys
 from types import ModuleType, SimpleNamespace
 from unittest import mock
 
@@ -154,6 +156,49 @@ class TestTheTestCommand(CliCase):
         captured = self.capsys.readouterr()
         assert captured.err == says, f"the one refusal line is {says!r}: {captured.err!r}"
         assert captured.out == "", f"nothing is said started: {captured.out!r}"
+
+
+class TestTheExecCommand(CliCase):
+    """README "Commands", `bench exec`: the place and the command after `--` reach the exec.
+
+    The exec's status is the exit code; a refusal is exit 2 saying why.
+    """
+
+    def test_the_place_and_the_command_reach_the_exec_and_its_status_is_the_exit_code(self) -> None:
+        """The place and the command after `--` reach the exec, whose status is the exit code."""
+        self.exec.return_value = 5
+
+        exited = cli.main(["exec", "zero", "--", "make", "-j2"])
+
+        assert exited == 5, f"bench exec exits with the command's 5, not {exited}"
+        calls = self.exec.call_args_list
+        assert calls == [mock.call(self.root, "zero", ["make", "-j2"])], f"the place and the command: {calls}"
+
+    def test_an_exec_that_raises_exits_2_saying_why(self) -> None:
+        """An exec that is refused exits 2 and says why."""
+        self.exec.side_effect = RuntimeError("nowhere is neither build nor a board with an env.yaml")
+
+        exited = cli.main(["exec", "nowhere", "--", "true"])
+
+        assert exited == 2, f"a refused exec exits 2, not {exited}"
+        err = self.capsys.readouterr().err
+        says = "BENCH ERROR: nowhere is neither build nor a board with an env.yaml\n"
+        assert err == says, f"the one refusal line is {says!r}: {err!r}"
+
+
+class TestRunAsAProgram(CliCase):
+    """README "Commands": `python -m wisebench.cli` exits with the code `main` returns."""
+
+    def test_the_exit_code_of_the_program_is_the_code_main_returns(self) -> None:
+        """Run as a program, `status --watch` exits with the watch's code."""
+        self.monkeypatch.setattr(sys, "argv", ["bench", "status", "--watch"])
+
+        with pytest.raises(SystemExit) as raised:
+            runpy.run_path(inspect.getfile(cli), run_name="__main__")
+
+        assert raised.value.code == 7, f"the program exits with the watch's 7, not {raised.value.code}"
+        calls = self.watch.call_args_list
+        assert calls == [mock.call(self.root)], f"one watch of the state folder: {calls}"
 
 
 class TestTheStatusCommand(CliCase):

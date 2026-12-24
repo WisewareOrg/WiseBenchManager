@@ -240,8 +240,8 @@ class StagePane(Vertical):
                 self.match = at
                 if isinstance(output, Tests) and isinstance(place, tuple):
                     output.go_to(place)
-                elif isinstance(output, Log) and isinstance(place, int):
-                    output.scroll_to(y=place, animate=False)
+                else:
+                    output.scroll_to(y=at, animate=False)
                 return ""
         return self.pattern
 

@@ -19,13 +19,16 @@ from tests.status_helpers import (
     job,
     output,
     parsed,
+    queued,
+    reports,
     run_log,
     stage_of,
+    started_log,
 )
 from wisebench.lab import bench_state
 from wisebench.lab.bench_state import Bench
 from wisebench.tui import palette, rules, view
-from wisebench.tui.runlog import Run
+from wisebench.tui.runlog import Run, Section
 
 BY_HAND = parsed(run_log(kind="test", ref="feature-a", pr=None))
 HAND_3 = job("test", "T3", "hand-zero-3333333")
@@ -227,6 +230,26 @@ class TestTheRunTab:
         head = view.head(run, stage_of(run, "build"), True, NOW).plain
 
         assert "parsing recipes 0 of 0  0%" in head, f"nothing counted is nothing done: {head!r}"
+
+    def test_a_setup_row_is_marked_setup_before_its_name(self) -> None:
+        """A setup row is marked setup before its name."""
+        section = Section(("target_suite", "setup", "fx", 0), "setup", "fx", "passed", None, (), ())
+
+        label = view.section_label(section, None, False, None).plain
+
+        assert label.strip() == "✓ setup fx", f"the glyph, `setup`, then the fixture: {label!r}"
+
+    def test_the_summary_counts_a_suites_failed_tests_beside_its_passed(self) -> None:
+        """The summary counts a suites failed tests beside its passed."""
+        body = queued("t.py::a", "t.py::b") + started_log("t.py::a", 26, "x") + started_log("t.py::b", 27, "y")
+        run = parsed(
+            run_log("target_suite", target_suite=body),
+            [*reports("t.py::a"), *reports("t.py::b", "failed")],
+        )
+
+        lines = view.summary(run, False, NOW).plain.splitlines()
+
+        assert lines[-1].split() == ["target", "suite", "1", "passed", "1", "failed"], f"both counted: {lines!r}"
 
 
 class TestTheHistoryTab:

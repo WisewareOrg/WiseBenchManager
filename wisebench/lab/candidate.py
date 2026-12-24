@@ -817,7 +817,14 @@ class Candidate:
             CandidateFailureError: `build` or `bundle` exited nonzero.
         """
         failure_cls = BenchFailureError if name == "precondition" else CandidateFailureError
-        code = _run_step(command, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT)  # noqa: S604 - the step is a shell command line the repository configures
+        code = _run_step(  # noqa: S604 - the step is a shell command line the repository configures
+            command,
+            shell=True,
+            cwd=tree,
+            env=env,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
         if code:
             raise failure_cls(f"{name} exited {code}")
 

@@ -33,12 +33,10 @@ class _Run(Protocol):
     @property
     def result(self) -> str | None:
         """The run's result; None without a result line."""
-        ...
 
     @property
     def name(self) -> str | None:
         """The job's labgrid name; None for a record without one."""
-        ...
 
 
 def is_live(run: _Run, users: set[str]) -> bool:

@@ -334,6 +334,47 @@ class TestTheMarkerGrammar:
         assert bad.failure == expected, f"the crash line, then the last entry: {bad.failure}"
         assert good.failure == (), f"a passed test carries no failure: {good.failure}"
 
+    @pytest.mark.parametrize(
+        ("longrepr", "expected"),
+        [
+            pytest.param(
+                {"reprtraceback": {"reprentries": [{"data": {"lines": ["only entry"]}}]}},
+                ("only entry",),
+                id="no crash line",
+            ),
+            pytest.param(
+                {"reprcrash": {"path": "/w/t.py", "lineno": 3, "message": "boom"}},
+                ("/w/t.py:3: boom",),
+                id="no traceback",
+            ),
+        ],
+    )
+    def test_a_failure_carries_only_the_parts_its_report_has(self, longrepr: dict, expected: tuple[str, ...]) -> None:
+        """A failure carries only the parts its report has.
+
+        Args:
+            longrepr: The failed phase's representation, with one of its two parts.
+            expected: The failure lines.
+        """
+        stage = target(
+            queued("t.py::bad", minute=1, second=1),
+            mark("test started t.py::bad", 1, 2),
+            reports=[rep("t.py::bad", "call", "failed", longrepr), rep("t.py::bad", "teardown", "passed")],
+        )
+
+        (bad,) = stage.sections
+        assert bad.failure == expected, f"only what the report has: {bad.failure}, not {expected}"
+
+    def test_a_marker_whose_time_does_not_parse_is_an_output_line_not_an_event(self) -> None:
+        """A marker whose time does not parse is an output line, not an event."""
+        garbled = "bench: not-a-time stage build passed\n"
+
+        run = parse(log(TEST_STARTED, mark("stage build started", 1), garbled))
+
+        build = stage_of(run, "build")
+        assert build.state == "open", f"the garbled marker ends nothing: {build.state}"
+        assert build.lines == (garbled.rstrip("\n"),), f"it is read as output: {build.lines}"
+
 
 KAS = "2026-11-10 03:10:00 - INFO     - NOTE: "
 
