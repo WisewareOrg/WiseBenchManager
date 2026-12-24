@@ -32,7 +32,7 @@ class HistoryView(Vertical):
         yield Rows("record", "what", "sha", "result", "took", "", id="history-rows")
         yield Static(id="count")
 
-    def watch_seen(self):
+    def watch_seen(self) -> None:
         """Fill the table while it shows, and when a record comes or goes."""
         rows = self.query_one(Rows)
         if self.tab == self.id or len(self.seen.runs) != len(rows.rows_shown):

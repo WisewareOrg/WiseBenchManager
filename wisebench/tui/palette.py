@@ -37,7 +37,7 @@ _CONTROLS = {
 }
 
 
-def clean(text: str):
+def clean(text: str) -> str:
     """`text` safe to put on a terminal: tabs expanded, controls and line separators shown as text.
 
     See ADR 0006 rev 1.
@@ -51,7 +51,7 @@ def clean(text: str):
     return text.expandtabs(8).translate(_CONTROLS)
 
 
-def styled(text: str, meaning: str | None = None, bold: bool = False):
+def styled(text: str, meaning: str | None = None, bold: bool = False) -> Text:
     """Text safe to draw, in the colour of its meaning.
 
     Args:
@@ -65,7 +65,7 @@ def styled(text: str, meaning: str | None = None, bold: bool = False):
     return Text(clean(text), Style(color=COLOURS.get(meaning), bold=bold))
 
 
-def line(*parts: tuple):
+def line(*parts: tuple) -> Text:
     """One line of several colours.
 
     Args:
@@ -77,7 +77,7 @@ def line(*parts: tuple):
     return Text.assemble(*(styled(*part) for part in parts), no_wrap=True, overflow="ellipsis")
 
 
-def table(rows: list[tuple]):
+def table(rows: list[tuple]) -> list[tuple]:
     """Table rows with every cell padded to its column, so a row's ground has no gaps.
 
     Args:

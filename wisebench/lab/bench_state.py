@@ -7,7 +7,7 @@ import subprocess
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Protocol
 
 from wisebench.lab.config import settings_path
 
@@ -27,7 +27,21 @@ class Bench:
     timer: str
 
 
-def is_live(run: Any, users: set[str]) -> bool:
+class _Run(Protocol):
+    """The attributes of a run that this module reads."""
+
+    @property
+    def result(self) -> str | None:
+        """The run's result; None without a result line."""
+        ...
+
+    @property
+    def name(self) -> str | None:
+        """The job's labgrid name; None for a record without one."""
+        ...
+
+
+def is_live(run: _Run, users: set[str]) -> bool:
     """Whether `run` is executing: it has no result line and its name holds the board's place.
 
     Args:
@@ -134,7 +148,7 @@ def read_run_unit() -> str | None:
         return None
 
 
-def read_bench(newest: Any, run_unit: str | None, users: set[str]) -> Bench:
+def read_bench(newest: _Run | None, run_unit: str | None, users: set[str]) -> Bench:
     """Read whether the newest run is live and the timer's state.
 
     Args:

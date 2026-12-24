@@ -1,7 +1,6 @@
 """The line a command, a search or an answer is typed on."""
 
 from collections.abc import Iterator
-from typing import Any
 
 from textual.containers import Horizontal
 from textual.widget import Widget
@@ -11,13 +10,13 @@ from textual.widgets import Input, Static
 class CommandLine(Horizontal):
     """The line a command, a search or an answer is typed on, and the hint beside it."""
 
-    def __init__(self, **kwargs: Any):
+    def __init__(self, id: str | None = None) -> None:
         """A closed line.
 
         Args:
-            **kwargs: For `Horizontal`.
+            id: The widget's id.
         """
-        super().__init__(**kwargs)
+        super().__init__(id=id)
         self.target = None
         self.asked = False
 
@@ -30,7 +29,7 @@ class CommandLine(Horizontal):
         yield Input(id="command", compact=True, select_on_focus=False)
         yield Static("Enter queue it  Esc cancel", id="runhint")
 
-    def open(self, text: str, target: dict | None = None, question: str = ""):
+    def open(self, text: str, target: dict | None = None, question: str = "") -> None:
         """Show the line holding `text`, and give it the focus.
 
         Args:
@@ -45,7 +44,7 @@ class CommandLine(Horizontal):
         command.value, command.cursor_position = text, len(text)
         self.screen.set_focus(command)
 
-    def on_input_changed(self, event: Input.Changed):
+    def on_input_changed(self, event: Input.Changed) -> None:
         """Hint at what Enter does while a `:run` is typed.
 
         Args:

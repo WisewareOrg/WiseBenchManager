@@ -29,7 +29,7 @@ if _TERM_AS_FORKED:
     _SEAM = json.loads(_TERM_AS_FORKED)
     _REAL_FORK_EXEC = vars(subprocess)["_fork_exec"]
 
-    def _fork_exec(args: Sequence[Any], *rest: Any) -> int:
+    def _fork_exec(args: Sequence[Any], *rest: object) -> int:
         """Fork and exec as `subprocess` does; on the seam's argv, touch `fired` and send SIGTERM.
 
         Args:

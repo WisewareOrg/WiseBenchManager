@@ -382,7 +382,8 @@ def queue_rows(waiting: list[Waiting]) -> list[tuple]:
         )
         if running:
             for cell in cells:
-                cell.style += Style(bgcolor=palette.COLOURS["running-ground"])
+                base = Style.parse(cell.style) if isinstance(cell.style, str) else cell.style
+                cell.style = base + Style(bgcolor=palette.COLOURS["running-ground"])
         rows.append((each.key, cells))
     return palette.table(rows)
 

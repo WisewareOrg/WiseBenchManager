@@ -217,7 +217,7 @@ class TestAJob(HostCase):
         assert posted == expected, f"the check is completed as {expected}: {posted}"
         tail = text.split(" run ")[-1]
         assert ("Traceback" in tail) == fault, f"a traceback ends the log iff a fault: {tail!r}"
-        assert ("BenchFailure" in tail) == fault, f"the fault's type iff a fault: {tail!r}"
+        assert ("BenchFailureError" in tail) == fault, f"the fault's type iff a fault: {tail!r}"
         self.assert_nothing_left("prod")
         touched = self.bench.systemctl_calls()
         assert touched == [], f"the timer is never touched: {touched}"

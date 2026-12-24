@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the secret scan walks every commit
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
@@ -64,7 +65,7 @@ jobs:
         run: uv run --locked wise-ci --codeql-matrix >> "$GITHUB_OUTPUT"
 
   codeql:
-    name: codeql
+    name: codeql (${{ matrix.language }}, ${{ matrix.build-mode }})
     needs: codeql-matrix
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -84,6 +85,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          config: ${{ matrix.config }}
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:

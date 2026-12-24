@@ -3,10 +3,10 @@
 import os
 import subprocess
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import cast
 from unittest import mock
 
 import pytest
@@ -135,13 +135,13 @@ class Systemctl:
         """
         self._answers[verb] = (returncode, stderr, raises)
 
-    def forget(self):
+    def forget(self) -> None:
         """Forget every call recorded and every answer set, as a fresh mock."""
         self.calls.clear()
         self.invocations.clear()
         self._answers.clear()
 
-    def run(self, command: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
+    def run(self, command: list[str], **kwargs: object) -> subprocess.CompletedProcess:
         """Record the call and answer it; the mock of `subprocess.run`.
 
         Args:
@@ -185,9 +185,9 @@ def systemctl(monkeypatch: pytest.MonkeyPatch) -> Systemctl:
         The recorder.
     """
     systemctl = Systemctl()
-    real_run = subprocess.run
+    real_run = cast(Callable[..., subprocess.CompletedProcess], subprocess.run)
 
-    def run(command: list[str], *args: Any, **kwargs: Any) -> subprocess.CompletedProcess:
+    def run(command: list[str], *args: object, **kwargs: object) -> subprocess.CompletedProcess:
         """Answer `systemctl` commands with the recorder and pass any other command on.
 
         Args:

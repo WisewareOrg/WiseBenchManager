@@ -596,7 +596,7 @@ REAL_RUNS = {
         expected=states(P, P, P, P, "failed", N, P),
         sections={"host_suite": one("host_suite", "failed")},
         result="failed",
-        raises=candidate.CandidateFailure,
+        raises=candidate.CandidateFailureError,
     ),
     "fixture taking bench_candidate": RealRun(
         setup=candidate_fixture,
@@ -611,7 +611,7 @@ REAL_RUNS = {
         expected=states(P, "error", N, N, N, N, N),
         sections={},
         result="error",
-        raises=candidate.BenchFailure,
+        raises=candidate.BenchFailureError,
         precondition="false",
         post=None,
     ),

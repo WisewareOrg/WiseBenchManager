@@ -1,7 +1,5 @@
 """`Rows`: the table Run, Queue and History draw their rows in."""
 
-from typing import Any
-
 from textual.binding import Binding
 from textual.coordinate import Coordinate
 from textual.reactive import var
@@ -21,28 +19,28 @@ class Rows(DataTable):
     BINDINGS = [Binding("home", "scroll_top", "top"), Binding("end", "scroll_bottom", "bottom")]
     rows_shown = var(list, init=False)
 
-    def __init__(self, *columns: str, **kwargs: Any):
+    def __init__(self, *columns: str, id: str | None = None) -> None:
         """An empty table.
 
         Args:
             *columns: The column headings.
-            **kwargs: For `DataTable`.
+            id: The table's id.
         """
         super().__init__(
             cursor_type="row",
             cell_padding=0,
             cursor_foreground_priority="renderable",
             cursor_background_priority="css",
-            **kwargs,
+            id=id,
         )
         self.add_columns(*columns)
 
     @property
-    def key(self):
+    def key(self) -> str | None:
         """Str | None: The selected row's key."""
         return self.rows_shown[self.cursor_row][0] if self.rows_shown else None
 
-    def watch_rows_shown(self, old: list[tuple], new: list[tuple]):
+    def watch_rows_shown(self, old: list[tuple], new: list[tuple]) -> None:
         """Update the cells that changed, or fill the table when its rows did.
 
         Args:

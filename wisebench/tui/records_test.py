@@ -98,7 +98,7 @@ class TestRecords:
         """
         return stage_of(self.records.runs()[0], "build")
 
-    def refs(self) -> list[str]:
+    def refs(self) -> list[str | None]:
         """The ref of each run, newest first.
 
         Returns:

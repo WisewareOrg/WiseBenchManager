@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import create_autospec
 
 import jwt
@@ -16,6 +16,7 @@ from github.Requester import Requester
 
 from tests.helpers import FIXTURES
 from wisebench.lab import check
+from wisebench.lab.check import Check
 
 INVALID_CONCLUSIONS = ["pending", "neutral", "skipped", "cancelled"]
 
@@ -48,7 +49,7 @@ class CheckCase:
         self.key = tmp_path / "app.pem"
         self.key.write_text("not-a-real-key")
 
-    def check(self, name: str = "bench", machine: str = "zero-w") -> check.Check:
+    def check(self, name: str = "bench", machine: str = "zero-w") -> Check:
         """The `Check` of `machine`'s type, named `name`, of the repository acme/layer.
 
         Args:
@@ -81,7 +82,7 @@ class TestTheCheckSettings(CheckCase):
         ],
     )
     def test_init_raises_valueerror_naming_a_none_argument(
-        self, repo: Any, app_id: Any, private_key: Any, check_name: Any, missing: str
+        self, repo: str | None, app_id: int | None, private_key: str | None, check_name: str | None, missing: str
     ) -> None:
         """`Check` raises `ValueError` naming the argument that is None.
 
@@ -93,7 +94,8 @@ class TestTheCheckSettings(CheckCase):
             missing: The name of the argument that is None.
         """
         with pytest.raises(ValueError) as raised:
-            check.Check(repo, app_id, private_key, check_name, "m")
+            arguments = cast("tuple[str, int, str, str]", (repo, app_id, private_key, check_name))
+            check.Check(*arguments, "m")
 
         said = str(raised.value)
         assert f"[github] {missing} is required" in said, f"it names {missing}: {said!r}"
@@ -263,7 +265,7 @@ class TestTheMergeQueue(CheckCase):
         """
         self.sent = []
 
-        def request(_: Any, verb: str, url: str, input: Any = None, **_kwargs: Any) -> tuple[dict, Any]:
+        def request(_: object, verb: str, url: str, input: object = None, **_kwargs: object) -> tuple[dict, Any]:
             """Record the request body and answer with the test's response.
 
             Args:
@@ -292,14 +294,14 @@ class TestTheMergeQueue(CheckCase):
         class Integration:
             """An integration that finds the installation without a network."""
 
-            def __init__(self, **_kwargs: Any) -> None:
+            def __init__(self, **_kwargs: object) -> None:
                 """Accept the keyword arguments `GithubIntegration` takes.
 
                 Args:
                     **_kwargs: Ignored.
                 """
 
-            def get_repo_installation(self, *_args: Any) -> Installation:
+            def get_repo_installation(self, *_args: object) -> Installation:
                 """The installation.
 
                 Args:

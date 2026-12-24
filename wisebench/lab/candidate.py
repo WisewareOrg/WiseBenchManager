@@ -7,7 +7,7 @@ import shutil
 import signal
 import subprocess
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,7 +25,7 @@ from wisebench.fixtures.plugin import (
     write_mark,
 )
 from wisebench.lab.config import Config
-from wisebench.lab.labgrid_adapter import Cancelled
+from wisebench.lab.labgrid_adapter import CancelledError
 
 _NETWORK_TIMEOUT = 30
 STOP_WAIT = 300
@@ -34,14 +34,14 @@ BENCH_PRIORITY = "BENCH_PRIORITY"
 BENCH_HOLDS_BUILD = "BENCH_HOLDS_BUILD"
 
 
-class BenchFailure(Exception):
+class BenchFailureError(Exception):
     """A failure that is this runner's own.
 
     A precondition hook, pytest faulting, or a fixture erroring during setup or teardown.
     """
 
 
-class CandidateFailure(Exception):
+class CandidateFailureError(Exception):
     """A failure that is the candidate's: a `build`/`bundle` hook, or a test's own call failing."""
 
 
@@ -54,13 +54,13 @@ def _git(args: list[str], cwd: Path | str, network: bool = False) -> str:
         network: Whether the command reaches another repository (`origin`, or the
             directory `bench test -C` names). A network call is bounded by `_NETWORK_TIMEOUT`; a
             timeout kills git and every process it started. Its failure or timeout is raised as
-            `BenchFailure("git <command>: <first stderr line>")`.
+            `BenchFailureError("git <command>: <first stderr line>")`.
 
     Returns:
         The command's standard output.
 
     Raises:
-        BenchFailure: A network call failed or timed out.
+        BenchFailureError: A network call failed or timed out.
         subprocess.CalledProcessError: Any other call failed.
     """
     with subprocess.Popen(
@@ -78,11 +78,11 @@ def _git(args: list[str], cwd: Path | str, network: bool = False) -> str:
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)
             process.communicate()
-            raise BenchFailure(f"git {args[0]}: timed out after {_NETWORK_TIMEOUT}s") from exc
+            raise BenchFailureError(f"git {args[0]}: timed out after {_NETWORK_TIMEOUT}s") from exc
     if process.returncode:
         if network:
             lines = err.strip().splitlines()
-            raise BenchFailure(f"git {args[0]}: {lines[0] if lines else f'exit status {process.returncode}'}")
+            raise BenchFailureError(f"git {args[0]}: {lines[0] if lines else f'exit status {process.returncode}'}")
         raise subprocess.CalledProcessError(process.returncode, ["git", *args], out, err)
     return out
 
@@ -95,7 +95,7 @@ def make_clone(clone: Path, repo: str | None) -> None:
         repo: The GitHub repository as "owner/name", cloned over ssh.
 
     Raises:
-        BenchFailure: The clone failed or timed out.
+        BenchFailureError: The clone failed or timed out.
     """
     if not clone.exists():
         _git(
@@ -114,12 +114,20 @@ def fetch_origin(clone: Path) -> None:
         clone: The project's clone.
 
     Raises:
-        BenchFailure: The fetch failed or timed out.
+        BenchFailureError: The fetch failed or timed out.
     """
     _git(["fetch", "--no-auto-maintenance", "origin"], clone, network=True)
 
 
-def _run_step(*args: Any, **kwargs: Any) -> int:
+def _run_step(
+    command: str | Sequence[str],
+    *,
+    cwd: Path,
+    shell: bool = False,
+    env: dict[str, str] | None = None,
+    stdout: BinaryIO | int | None = None,
+    stderr: BinaryIO | int | None = None,
+) -> int:
     """Run a hook or suite in its own process group and wait for it.
 
     If an exception ends the wait (`SIGALRM`, `SIGTERM`), the group gets `SIGTERM`, then up to
@@ -127,8 +135,12 @@ def _run_step(*args: Any, **kwargs: Any) -> int:
     releases its place only once nothing its step started is still running.
 
     Args:
-        *args: For `subprocess.Popen`.
-        **kwargs: For `subprocess.Popen`.
+        command: The command, or with `shell` its shell line.
+        cwd: The working directory.
+        shell: Run `command` through the shell.
+        env: The environment; None inherits this process's.
+        stdout: Where its stdout goes.
+        stderr: Where its stderr goes.
 
     Returns:
         The step's exit status.
@@ -136,7 +148,9 @@ def _run_step(*args: Any, **kwargs: Any) -> int:
     Raises:
         BaseException: Whatever ended the wait, after the group is stopped.
     """
-    with subprocess.Popen(*args, start_new_session=True, **kwargs) as process:
+    with subprocess.Popen(
+        command, cwd=cwd, shell=shell, env=env, stdout=stdout, stderr=stderr, start_new_session=True
+    ) as process:
         try:
             return process.wait()
         except BaseException:
@@ -216,7 +230,7 @@ def keep_bundles(tree: Path, machine: str, folder: Path) -> None:
         folder: Where the copy goes.
 
     Raises:
-        CandidateFailure: No bundle is published, or bundles of different content are; nothing is
+        CandidateFailureError: No bundle is published, or bundles of different content are; nothing is
             copied then.
     """
     by_content = {}
@@ -230,9 +244,9 @@ def keep_bundles(tree: Path, machine: str, folder: Path) -> None:
                 if path.is_file():
                     by_content.setdefault(_sha256(path), path)
     if not by_content:
-        raise CandidateFailure(f"the tree publishes no .raucb file in deploy/images/{machine}")
+        raise CandidateFailureError(f"the tree publishes no .raucb file in deploy/images/{machine}")
     if len(by_content) > 1:
-        raise CandidateFailure(f"the tree publishes {len(by_content)} different bundles for {machine}")
+        raise CandidateFailureError(f"the tree publishes {len(by_content)} different bundles for {machine}")
     (path,) = by_content.values()
     shutil.copy2(path, folder / path.name)
 
@@ -319,7 +333,7 @@ def fetch_from(clone: Path, source: str, sha: str) -> None:
         sha: The commit.
 
     Raises:
-        BenchFailure: The fetch failed or timed out.
+        BenchFailureError: The fetch failed or timed out.
     """
     _git(
         ["fetch", "--no-write-fetch-head", "--no-auto-maintenance", str(_source_dir(source)), sha],
@@ -469,7 +483,7 @@ class Candidate:
                 its context wraps that phase.
             post: Called in a `posted`
                 stage, with the run's own folder, before the `run ...` line: with `None` when the
-                run passes, with the `CandidateFailure` that ends it, or with the exception of a
+                run passes, with the `CandidateFailureError` that ends it, or with the exception of a
                 bench fault that ends it. A verdict of the board phase is posted while the board
                 is held; a verdict of the builder phase, and every bench fault, after the place is
                 released. A verdict post that raises ends the run as a bench fault, which is then
@@ -479,11 +493,11 @@ class Candidate:
                 run-started line, before anything else.
 
         Raises:
-            BenchFailure: A precondition hook faulted, or pytest itself faulted, including a
+            BenchFailureError: A precondition hook faulted, or pytest itself faulted, including a
                 fixture erroring during setup or teardown.
-            CandidateFailure: A `build`/`bundle` hook, or a test's own call (pytest exit 1),
+            CandidateFailureError: A `build`/`bundle` hook, or a test's own call (pytest exit 1),
                 failed.
-            Cancelled: `holding` raised it: the run ends with no `run <outcome>` line.
+            CancelledError: `holding` raised it: the run ends with no `run <outcome>` line.
             Exception: Any other step raised (a dirty tree, git itself), or `post` raised (the
                 run ends as `run error`), propagated unwrapped. A bench fault is re-raised after it
                 is posted; a fault post that raises is logged and does not replace it.
@@ -501,21 +515,21 @@ class Candidate:
                 try:
                     with holding("builder"):
                         builds = self._build(log, run_dir)
-                except CandidateFailure as failure:
+                except CandidateFailureError as failure:
                     self._post(log, post, failure, run_dir)
                     raise
             with holding("board"):
                 try:
                     self._test_on_board(log, run_dir, lg_env, pytest_args, builds)
-                except CandidateFailure as failure:
+                except CandidateFailureError as failure:
                     self._post(log, post, failure, run_dir)
                     raise
                 self._post(log, post, None, run_dir)
             outcome = "passed"
-        except CandidateFailure:
+        except CandidateFailureError:
             outcome = "failed"
             raise
-        except Cancelled:
+        except CancelledError:
             outcome = None
             raise
         except Exception as fault:
@@ -653,7 +667,7 @@ class Candidate:
             The interpreter of the tree's own environment, `<tree>/.venv/bin/python`.
 
         Raises:
-            CandidateFailure: The sync or the probe exited nonzero.
+            CandidateFailureError: The sync or the probe exited nonzero.
         """
         env = _candidate_env(env)
         python = str(tree / ".venv" / "bin" / "python")
@@ -670,12 +684,12 @@ class Candidate:
             env: The subprocess environment.
 
         Raises:
-            CandidateFailure: It exited nonzero.
+            CandidateFailureError: It exited nonzero.
         """
         command = ["mise", "exec", "--", "uv", "sync", "--locked"]
         code = _run_step(command, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT)
         if code:
-            raise CandidateFailure(f"the candidate's environment did not sync: exited {code}")
+            raise CandidateFailureError(f"the candidate's environment did not sync: exited {code}")
 
     def _probe(self, log: BinaryIO, tree: Path, env: dict[str, str], python: str) -> None:
         """Run `pytest --help` of the tree's environment, which loads every plugin.
@@ -689,7 +703,7 @@ class Candidate:
             python: The interpreter of the tree's own environment.
 
         Raises:
-            CandidateFailure: It exited nonzero.
+            CandidateFailureError: It exited nonzero.
         """
         command = [
             "mise",
@@ -706,7 +720,7 @@ class Candidate:
         ]
         code = _run_step(command, cwd=tree, env=env, stdout=subprocess.DEVNULL, stderr=log)
         if code:
-            raise CandidateFailure(f"pytest did not start in the candidate's environment: exited {code}")
+            raise CandidateFailureError(f"pytest did not start in the candidate's environment: exited {code}")
 
     def _post(
         self,
@@ -779,7 +793,7 @@ class Candidate:
         try:
             yield info
         except BaseException as exc:
-            outcome = "failed" if isinstance(exc, CandidateFailure) else "error"
+            outcome = "failed" if isinstance(exc, CandidateFailureError) else "error"
             reason = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
             self._mark(log, f"stage {name} {outcome} reason={reason}")
             raise
@@ -799,11 +813,11 @@ class Candidate:
             log: The run's bench.log.
 
         Raises:
-            BenchFailure: `precondition` exited nonzero.
-            CandidateFailure: `build` or `bundle` exited nonzero.
+            BenchFailureError: `precondition` exited nonzero.
+            CandidateFailureError: `build` or `bundle` exited nonzero.
         """
-        failure_cls = BenchFailure if name == "precondition" else CandidateFailure
-        code = _run_step(command, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT)
+        failure_cls = BenchFailureError if name == "precondition" else CandidateFailureError
+        code = _run_step(command, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT)  # noqa: S604 - the step is a shell command line the repository configures
         if code:
             raise failure_cls(f"{name} exited {code}")
 
@@ -834,8 +848,8 @@ class Candidate:
                 `mise exec`.
 
         Raises:
-            CandidateFailure: pytest exited 1 -- a test's own call failed.
-            BenchFailure: pytest exited anything else nonzero -- interrupted, internal error,
+            CandidateFailureError: pytest exited 1 -- a test's own call failed.
+            BenchFailureError: pytest exited anything else nonzero -- interrupted, internal error,
                 usage error, no tests collected, or a fixture erroring during setup or teardown
                 (`plugin.py` substitutes its own exit status whenever the session reports an
                 error).
@@ -863,6 +877,6 @@ class Candidate:
         }
         code = _run_step(command, cwd=tree, env=suite_env, stdout=log, stderr=subprocess.STDOUT)
         if code == 1:
-            raise CandidateFailure(f"{suite} failed")
+            raise CandidateFailureError(f"{suite} failed")
         if code != 0:
-            raise BenchFailure(f"{suite} pytest exited {code}")
+            raise BenchFailureError(f"{suite} pytest exited {code}")

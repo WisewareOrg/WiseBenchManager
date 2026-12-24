@@ -1,7 +1,7 @@
 """`status.Watch` under Textual's Pilot, over real records and git, with a mock of labgrid.
 
 labgrid answers from `labgrid_mock.Labgrid`, backed against a real coordinator in
-`tests/contract/test_labgrid_adapter.py`. `BenchIO.jobs`, `BenchIO.preview` and
+`tests/contract/labgrid_adapter_test.py`. `BenchIO.jobs`, `BenchIO.preview` and
 `bench_run.start_by_hand` are replaced, by autospecs, only where a test needs a call blocked,
 failing or counted.
 """
@@ -29,6 +29,7 @@ from textual import events
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Static, Tab, Tree
 
+from conftest import Systemctl
 from tests.helpers import (
     MACHINE,
     add_settings,
@@ -132,7 +133,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     """
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone: SimpleNamespace, systemctl: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _bench(self, bench_clone: SimpleNamespace, systemctl: Systemctl, monkeypatch: pytest.MonkeyPatch) -> None:
         """Make the bench with its builder place and one board, and slow the periodic reads.
 
         Args:
@@ -328,7 +329,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
                 assert holds(value), f"{meaning}: {value!r}"
 
     @property
-    def records_read(self):
+    def records_read(self) -> int:
         """How many runs the view has read."""
         return len(self.app.seen.runs)
 
@@ -379,27 +380,27 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return str(widget.content) if self.displayed(widget) else ""
 
     @property
-    def message(self):
+    def message(self) -> str:
         """The message under the status bar."""
         return self.shown("#message")
 
     @property
-    def tab(self):
+    def tab(self) -> str | None:
         """The view showing."""
         return self.app.query_one(ContentSwitcher).current
 
     @property
-    def stage(self):
+    def stage(self) -> str:
         """The stage the list is on."""
         return self.row_of("#stages")
 
     @property
-    def log(self):
+    def log(self) -> Log:
         """The log of a stage without tests."""
         return self.app.query_one(Log)
 
     @property
-    def tests(self):
+    def tests(self) -> list[SuiteRow]:
         """The suite stage's rows, in order."""
         rows = []
         for node in self.app.query_one(Tree).root.children:
@@ -408,7 +409,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return rows
 
     @property
-    def cursor_row(self):
+    def cursor_row(self) -> str:
         """What the cursor is on among the tests: a test's name, or a line of output."""
         cursor = self.app.query_one(Tree).cursor_node
         assert cursor is not None, "the cursor is on a node"
@@ -471,13 +472,13 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return self.keys_of(selector)[self.app.query_one(selector, DataTable).cursor_row]
 
     @property
-    def typed(self):
+    def typed(self) -> str | None:
         """The text of the command line; None while it is closed."""
         line = self.app.query_one(Input)
         return line.value if self.displayed(line) else None
 
     @property
-    def question(self):
+    def question(self) -> str:
         """What the command line asks; blank while it is closed or holds text."""
         return self.app.query_one(Input).placeholder if self.typed == "" else ""
 
@@ -788,7 +789,7 @@ class TestHistory(WatchCase):
     """
 
     @property
-    def run_shown(self):
+    def run_shown(self) -> tuple[str, list[str]]:
         """The record the title names, and whether its tab names one."""
         named = [name for name in (STAMP, OLDER, OLDEST) if name in self.shown("#title")]
         return named[0], str(self.app.query_one("#tab-run", Tab).label).split()[2:]
@@ -819,7 +820,7 @@ class TestHistory(WatchCase):
             assert ended == "passed", f"it ended: {ended!r}"
 
     @property
-    def result_shown(self):
+    def result_shown(self) -> str:
         """The result History shows for the newest run."""
         (_, newest), *_ = self.table("#history-rows")
         return newest["result"]
@@ -891,7 +892,7 @@ class TestQueue(WatchCase):
 
     async def test_a_failed_read_says_why_keeps_the_rows_and_the_next_recovers(self) -> None:
         """A failed read says why keeps the rows and the next recovers."""
-        io = self.mock_io([job(token="T3", sha="3333333")])
+        io = self.mock_io([job(ticket="T3", sha="3333333")])
         self.periods(queue=OFTEN)
 
         async with self.watch():
@@ -902,7 +903,7 @@ class TestQueue(WatchCase):
                 lambda: self.message, lambda value: value == "labgrid is down", "why it failed"
             )
             kept = self.shas_shown()
-            io.jobs.side_effect = [[job(token="T4", sha="4444444")]] * 1000
+            io.jobs.side_effect = [[job(ticket="T4", sha="4444444")]] * 1000
             await self.assert_eventually(lambda: self.shas_shown(), lambda value: value == ["4444444"], "the next")
 
             assert kept == ["3333333"], f"the rows there were: {kept!r}"
@@ -927,7 +928,7 @@ class TestQueue(WatchCase):
             Returns:
                 The jobs.
             """
-            return [job(token=f"T{sha}", name=f"hand-zero-{sha}", sha=sha) for sha in shas]
+            return [job(ticket=f"T{sha}", name=f"hand-zero-{sha}", sha=sha) for sha in shas]
 
         io = self.mock_io(waiting("3333333", "4444444", "9999999"))
         self.periods(queue=OFTEN)
@@ -1320,13 +1321,13 @@ class TestBoards(WatchCase):
         self.record(run_log())
 
     @property
-    def board_box(self):
+    def board_box(self) -> BoardBox:
         """The bottom bar's first box: its text, and whether it is outlined."""
         box = self.app.query_one("#bottom").children[0]
         return BoardBox(str(box.render()).strip(), bool(box.styles.border_left[0]))
 
     @property
-    def history_whats(self):
+    def history_whats(self) -> list[str]:
         """The what cell of each History row."""
         return [cells["what"] for _, cells in self.table("#history-rows")]
 

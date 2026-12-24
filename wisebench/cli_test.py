@@ -4,7 +4,6 @@ import argparse
 import inspect
 import subprocess
 from types import ModuleType, SimpleNamespace
-from typing import Any
 from unittest import mock
 
 import pytest
@@ -50,7 +49,7 @@ class CliCase:
         self.exec = self.record(bench_run, "exec_command", 0)
         self.watch = self.record(status, "watch", 7)
 
-    def record(self, module: ModuleType, name: str, answer: Any) -> mock.MagicMock:
+    def record(self, module: ModuleType, name: str, answer: object) -> mock.MagicMock:
         """Replace `module.name` with a recorder answering `answer`; the recorder.
 
         Args:
@@ -88,7 +87,7 @@ class TestTheTick(CliCase):
 
     def test_a_cycle_that_raises_exits_2_saying_why(self) -> None:
         """A tick that raises exits 2 and says why."""
-        self.tick.side_effect = candidate.BenchFailure("precondition exited 9")
+        self.tick.side_effect = candidate.BenchFailureError("precondition exited 9")
 
         ticked = cli.main(["run"])
 
@@ -132,7 +131,7 @@ class TestTheTestCommand(CliCase):
                 "BENCH ERROR: no-such-ref does not resolve to a commit\n",
             ),
             (
-                candidate.BenchFailure("git fetch: fatal: could not read from remote repository"),
+                candidate.BenchFailureError("git fetch: fatal: could not read from remote repository"),
                 "BENCH ERROR: git fetch: fatal: could not read from remote repository\n",
             ),
         ],

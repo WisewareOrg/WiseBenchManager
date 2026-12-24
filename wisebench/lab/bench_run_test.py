@@ -40,7 +40,7 @@ from tests.helpers import (
 )
 from tests.labgrid_mock import install
 from wisebench.lab import bench_run, candidate, labgrid_adapter, state
-from wisebench.lab.candidate import BenchFailure, CandidateFailure
+from wisebench.lab.candidate import BenchFailureError, CandidateFailureError
 from wisebench.lab.labgrid_adapter import LabgridError
 
 LAUNCH = bench_run.launch
@@ -242,10 +242,10 @@ class TestBenchEnv(BenchRunCase):
         assert read == "from it", f"bench.env's value, unquoted, over the caller's: {read!r}"
 
     def test_a_missing_file_is_a_bench_failure_naming_it(self) -> None:
-        """A missing `bench.env` is a `BenchFailure` naming the file."""
+        """A missing `bench.env` is a `BenchFailureError` naming the file."""
         self.bench_env.unlink()
 
-        with pytest.raises(BenchFailure) as raised:
+        with pytest.raises(BenchFailureError) as raised:
             bench_run._load_bench_env()
 
         said = str(raised.value)
@@ -286,7 +286,7 @@ class TestPost(BenchRunCase):
         [
             (None, "success", "PASS"),
             (
-                CandidateFailure("target_suite failed\nE   assert False"),
+                CandidateFailureError("target_suite failed\nE   assert False"),
                 "failure",
                 "target_suite failed",
             ),
@@ -556,7 +556,7 @@ class TestGitQuietly(BenchRunCase):
         assert refused.returncode != 0, f"git refuses the checkout: {refused}"
         assert len(lines) > 1, f"git's refusal runs to more than one line: {lines}"
 
-        with pytest.raises(BenchFailure) as raised:
+        with pytest.raises(BenchFailureError) as raised:
             bench_run._git_quietly(candidate.checkout_commit, tree, second)
 
         said = str(raised.value)
@@ -651,9 +651,9 @@ class TestStartByHand(BenchRunCase):
             pytest.param(the_place_has_no_machine_tag, RuntimeError, id="no machine tag"),
             pytest.param(the_board_is_closed, RuntimeError, id="the board is closed"),
             pytest.param(the_ref_is_not_a_commit, subprocess.CalledProcessError, id="the ref is not a commit"),
-            pytest.param(the_clone_cannot_be_made, BenchFailure, id="no clone can be made"),
-            pytest.param(origin_cannot_be_fetched, BenchFailure, id="origin cannot be fetched"),
-            pytest.param(the_source_cannot_be_fetched_from, BenchFailure, id="-C cannot be fetched from"),
+            pytest.param(the_clone_cannot_be_made, BenchFailureError, id="no clone can be made"),
+            pytest.param(origin_cannot_be_fetched, BenchFailureError, id="origin cannot be fetched"),
+            pytest.param(the_source_cannot_be_fetched_from, BenchFailureError, id="-C cannot be fetched from"),
         ],
     )
     def test_a_job_that_cannot_be_started_is_refused_and_nothing_is_launched(
@@ -856,7 +856,7 @@ class TestTick(BenchRunCase):
         clone = self.make_the_clone()
         git(clone, "remote", "set-url", "origin", str(self.tmp / "gone.git"))
 
-        with pytest.raises(BenchFailure) as raised:
+        with pytest.raises(BenchFailureError) as raised:
             bench_run.tick(self.root)
 
         said = str(raised.value)
@@ -880,7 +880,7 @@ class TestTick(BenchRunCase):
         """A tick whose clone cannot be made starts no check."""
         self.cannot_clone()
 
-        with pytest.raises(BenchFailure) as raised:
+        with pytest.raises(BenchFailureError) as raised:
             bench_run.tick(self.root)
 
         said = str(raised.value)
@@ -965,7 +965,7 @@ class TestExec(BenchRunCase):
             pytest.param(neither_build_nor_a_board, RuntimeError, id="neither build nor a board"),
             pytest.param(no_command, RuntimeError, id="no command"),
             pytest.param(a_caller_outside_any_checkout, RuntimeError, id="outside a checkout"),
-            pytest.param(an_unreadable_bench_env_for_build, BenchFailure, id="no bench.env"),
+            pytest.param(an_unreadable_bench_env_for_build, BenchFailureError, id="no bench.env"),
             pytest.param(a_place_labgrid_does_not_have, RuntimeError, id="unlisted"),
         ],
     )
@@ -1051,7 +1051,7 @@ class TestExec(BenchRunCase):
         refused = subprocess.run(["git", "status", "--porcelain"], cwd=tree, capture_output=True, text=True)
         assert refused.returncode != 0, f"git cannot use {tree}: {refused}"
 
-        with pytest.raises(BenchFailure) as raised:
+        with pytest.raises(BenchFailureError) as raised:
             bench_run.exec_command(self.root, "zero", touching(self.ran))
 
         said = str(raised.value)

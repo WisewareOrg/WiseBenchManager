@@ -14,7 +14,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import FunctionType
-from typing import Any
+from typing import Any, Protocol
 
 import pytest
 from tenacity import (
@@ -376,7 +376,9 @@ def a_job(
     *,
     sha: str | None = None,
     syncs: bool = False,
-    **options: Any,
+    skip_build: bool = False,
+    kind: str = "test",
+    pr: int | None = None,
 ) -> candidate.Candidate:
     """A `Candidate` as a job builds it, its builder the same repository as `checkout`.
 
@@ -392,7 +394,9 @@ def a_job(
             a mock returns the test's own interpreter instead, as the lock-less repositories the
             unit tests make cannot be synced. When it syncs, whether anything is really synced or
             probed depends on what answers the subprocess calls.
-        **options: `skip_build`, `kind` or `pr`, as the job passes them.
+        skip_build: Whether the job skips the build.
+        kind: The job's kind.
+        pr: The pull request the job is for; None for none.
 
     Returns:
         The run; its records go in `checkout/records`.
@@ -411,7 +415,9 @@ def a_job(
         priority=-1,
         name=f"hand-zero-{sha[:7]}",
         sha=sha,
-        **options,
+        skip_build=skip_build,
+        kind=kind,
+        pr=pr,
     )
     if not syncs:
         job._environment = lambda *args, **kwargs: sys.executable
@@ -502,7 +508,7 @@ class GitHub:
         self.monkeypatch, self.rules = monkeypatch, None
         github = self
 
-        def __init__(self: Any, repo: str, app_id: int, private_key: str, check: str, machine: str) -> None:
+        def init(self: _NamedCheck, repo: str, app_id: int, private_key: str, check: str, machine: str) -> None:
             """Mock `Check.__init__`: only the check's name is kept.
 
             Args:
@@ -515,7 +521,7 @@ class GitHub:
             """
             self.name = f"{check} ({machine})"
 
-        def merge_queue(self: Any) -> list[dict]:
+        def merge_queue(self: _NamedCheck) -> list[dict]:
             """Mock `Check.merge_queue`: a copy of the entries.
 
             Args:
@@ -526,7 +532,7 @@ class GitHub:
             """
             return [dict(entry) for entry in github.entries]
 
-        def posted(self: Any, sha: str) -> bool:
+        def posted(self: _NamedCheck, sha: str) -> bool:
             """Mock `Check.posted`: whether a run of this check is on `sha`.
 
             Args:
@@ -538,7 +544,7 @@ class GitHub:
             """
             return (sha, self.name) in github.runs
 
-        def start(self: Any, sha: str) -> int:
+        def start(self: _NamedCheck, sha: str) -> int:
             """Mock `Check.start`: record a run on `sha`.
 
             Args:
@@ -552,7 +558,7 @@ class GitHub:
             github.started.append((sha, self.name))
             return len(github.runs)
 
-        def complete(self: Any, check_id: int, conclusion: str, title: str, summary: str) -> None:
+        def complete(self: _NamedCheck, check_id: int, conclusion: str, title: str, summary: str) -> None:
             """Mock `Check.complete`: record the completion.
 
             Args:
@@ -564,8 +570,9 @@ class GitHub:
             """
             github.completed.append((self.name, check_id, conclusion, title, summary))
 
-        for mock in (__init__, merge_queue, posted, start, complete):
-            monkeypatch.setattr(check.Check, mock.__name__, _bound_to_the_real(mock), raising=False)
+        mocks = {"__init__": init, "merge_queue": merge_queue, "posted": posted, "start": start, "complete": complete}
+        for name, mock in mocks.items():
+            monkeypatch.setattr(check.Check, name, _bound_to_the_real(name, mock), raising=False)
 
     def serve_jobs(self, directory: Path, pause: float = 0, fails: str | None = None) -> None:
         """Mock GitHub inside the jobs the bench starts from here on, as `job_process` describes.
@@ -591,19 +598,30 @@ class GitHub:
         return [tuple(json.loads(line)) for line in log.read_text().splitlines()]
 
 
-def _bound_to_the_real(mock: FunctionType) -> Callable[..., Any]:
+class _NamedCheck(Protocol):
+    """A `Check` as the mock methods see it: the name they keep or read.
+
+    Attributes:
+        name: The check's name, `<check> (<machine>)`.
+    """
+
+    name: str
+
+
+def _bound_to_the_real(name: str, mock: FunctionType) -> Callable[..., Any]:
     """`mock`, refusing any call the real `Check` method of its name would refuse.
 
     Args:
+        name: The name of the real `Check` method.
         mock: The mock method.
 
     Returns:
         `mock`, checked against the real signature.
     """
-    real = inspect.signature(getattr(REAL_CHECK, mock.__name__))
+    real = inspect.signature(getattr(REAL_CHECK, name))
 
     @functools.wraps(mock)
-    def bound(*args: Any, **kwargs: Any) -> Any:
+    def bound(*args: object, **kwargs: object) -> object:
         """Check the call against the real signature, then make it.
 
         Args:

@@ -3,7 +3,6 @@
 import subprocess
 import time
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -25,7 +24,7 @@ class NeverListens:
         """Record the kill."""
         self.calls.append("kill")
 
-    def wait(self, *_args: Any, **_kwargs: Any) -> None:
+    def wait(self, *_args: object, **_kwargs: object) -> None:
         """Record the wait.
 
         Args:

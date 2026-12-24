@@ -322,7 +322,7 @@ handed a checkout and a `bench.toml` at run time; that file and the suites in it
 contract.
 
 **Dependencies run one way.** `tui` imports `lab`, `lab` imports `fixtures`, and `fixtures` imports
-nothing else from `wisebench`; `tests/test_layering.py` holds each direction in CI.
+nothing else from `wisebench`; `tests/layering_test.py` holds each direction in CI.
 
 **Python, one language, written to be read.** Small classes with one job each; a `just` recipe or a
 shell line is glue only. Python is read here; shell is not.

@@ -309,7 +309,7 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
     A stopped coordinator is `LabgridError`.
 
     A call made once the coordinator has stopped raises `LabgridError`, not a labgrid error,
-    entering a line included; a wait it stops raises `Cancelled`.
+    entering a line included; a wait it stops raises `CancelledError`.
     """
 
     @pytest.mark.parametrize(
@@ -360,7 +360,7 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
     def test_a_line_waiting_for_the_place_when_the_coordinator_stops_raises_cancelled(self) -> None:
         """A line waiting for the place when the coordinator stops raises cancelled."""
         with (
-            pytest.raises(labgrid_adapter.Cancelled),
+            pytest.raises(labgrid_adapter.CancelledError),
             labgrid_adapter.line(PLACE, 0, on_wait=self.coordinator.stop),
         ):
             pytest.fail("the place is held though the coordinator stopped while the line waited")
