@@ -236,7 +236,10 @@ class TestRecords:
         assert grown == ["bbbb"], f"a change of size is read: {grown}"
 
     def test_a_records_folder_that_does_not_exist_holds_no_runs(self) -> None:
-        """A records folder that does not exist holds no runs."""
+        """A records folder that does not exist holds no runs.
+
+        Guards against the views failing when the records folder does not exist yet (`Records.runs`).
+        """
         records = Records(self.folder / "absent")
 
         found = records.runs()
@@ -244,7 +247,10 @@ class TestRecords:
         assert found == [], f"a missing folder is an empty board: {found}"
 
     def test_a_bench_log_without_a_run_started_line_is_not_a_run(self) -> None:
-        """A bench.log without a run started line is not a run, and a run with one beside it is."""
+        """A bench.log without a run started line is not a run, and a run with one beside it is.
+
+        Guards against a log with no run started line being listed as a run (`Records.runs`).
+        """
         self.write("20261111T000000Z", "no marker here\n")
         self.write(STAMP, TEST_STARTED)
 

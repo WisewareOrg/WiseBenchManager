@@ -517,7 +517,11 @@ class TestAncestors(BenchRunCase):
     """README "Commands": the process ids above this process, read from `/proc`."""
 
     def test_the_walk_ends_at_an_ancestor_whose_stat_cannot_be_read(self) -> None:
-        """The walk gives an ancestor whose `/proc/<pid>/stat` is unreadable, then ends."""
+        """The walk gives an ancestor whose `/proc/<pid>/stat` is unreadable, then ends.
+
+        Guards against `bench exec` raising when an ancestor's `/proc/<pid>/stat` has gone while the walk is
+        on it (`_ancestors`).
+        """
         no_such_process = 2_000_000_000
         self.monkeypatch.setattr(os, "getppid", lambda: no_such_process)
 
@@ -607,7 +611,10 @@ class TestTheHoldLimit(BenchRunCase):
         assert last.holder == self.job.name, f"it is cleared while the place is still held: {last}"
 
     def test_a_board_closed_when_the_job_gets_it_is_cancelled_with_its_reason_and_the_alarm_cleared(self) -> None:
-        """A board closed by the time the job holds it is a cancel giving the reason, with the alarm cleared."""
+        """A board closed by the time the job holds it is a cancel giving the reason, with the alarm cleared.
+
+        Guards against a job running on a board closed while it waited its turn (`Job._holding`).
+        """
         self.board("prod", closed=True)
 
         with pytest.raises(ReservationCancelledError) as cancelled, self.job._holding("board"):
@@ -974,7 +981,10 @@ class TestTick(BenchRunCase):
         assert launched == [], f"no job is launched: {launched}"
 
     def test_a_tick_with_no_open_ci_board_starts_no_check_and_no_job(self) -> None:
-        """A tick with no open CI board starts no check and no job."""
+        """A tick with no open CI board starts no check and no job.
+
+        Guards against a tick creating check runs on GitHub when no board is open to run them (`tick`).
+        """
         for board in ("zero", "three"):
             (state.board(self.root, board) / "env.yaml").unlink()
 
@@ -1183,7 +1193,11 @@ class TestExec(BenchRunCase):
         assert not record.exists(), f"no hold record is left: {record}"
 
     def test_labgrid_failing_before_the_place_is_held_is_raised_and_the_signals_are_put_back(self) -> None:
-        """A labgrid failure before the command starts is raised, with the caller's signal handlers put back."""
+        """A labgrid failure before the command starts is raised, with the caller's signal handlers put back.
+
+        Guards against `bench exec` leaving its signal handlers installed when labgrid fails before the
+        command starts (`exec_command`).
+        """
         real_tags = labgrid_adapter.tags
 
         def tags_then_labgrid_stops() -> dict[str, dict[str, str]]:
@@ -1211,6 +1225,9 @@ class TestExec(BenchRunCase):
 
     def test_an_exec_under_its_holder_replaces_the_process_with_the_command_reserving_nothing(self) -> None:
         """An exec under its holder enters the place's tree, resets SIGPIPE, then replaces the process.
+
+        This is the one home of the lines before the replacement: `os.execvp` ends the process before coverage
+        is saved, so no real run is measured there.
 
         Only the replacing call is mocked: the real call ends the test process, and the system test
         shows it ends the exec's own process in the place's tree.

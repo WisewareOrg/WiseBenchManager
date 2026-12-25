@@ -598,7 +598,11 @@ class TestRun(WatchCase):
             assert followed == at_end + 2, f"G follows the log as it grows: {followed!r}, expected {at_end + 2!r}"
 
     async def test_a_read_that_works_after_a_failed_one_clears_what_it_said(self) -> None:
-        """A read that works after a failed one clears what it said."""
+        """A read that works after a failed one clears what it said.
+
+        Guards against the labgrid-is-down message staying on screen once labgrid answers again
+        (`Watch.read_now`).
+        """
         self.periods(read=OFTEN)
         self.record(run_log("build"))
         self.live()
@@ -747,7 +751,11 @@ class TestSuite(WatchCase):
             ], f"output, then the failure, as either grows: {shown!r}"
 
     async def test_a_test_list_that_closes_and_opens_again_keeps_its_rows(self) -> None:
-        """A test list that closes and opens again keeps its rows."""
+        """A test list that closes and opens again keeps its rows.
+
+        Guards against a test list being filled a second time, doubling its rows, when it is expanded again
+        (`Tests.on_tree_node_expanded`).
+        """
         self.suite(queued("a"), started_log("a", 26, "out a"))
         self.live()
 
@@ -843,7 +851,11 @@ class TestSearch(WatchCase):
             assert self.cursor_row == before, f"the cursor stays: {self.cursor_row!r}, not {before!r}"
 
     async def test_search_goes_to_a_tests_name_without_opening_it(self) -> None:
-        """Search goes to a tests name without opening it."""
+        """Search goes to a tests name without opening it.
+
+        Guards the search's match on a test's own name, which moves the cursor to the test and does not expand
+        it (`Tests.go_to`).
+        """
         body = queued("t.py::alpha", "t.py::beta")
         body += started_log("t.py::alpha", 26, "boot") + started_log("t.py::beta", 27, "boot")
         self.record(
@@ -922,7 +934,11 @@ class TestHistory(WatchCase):
             assert named == [], f"the newest is unnamed on its tab: {named!r}"
 
     async def test_a_run_that_goes_from_the_disk_while_shown_gives_way_to_the_newest(self) -> None:
-        """A run that goes from the disk while shown gives way to the newest."""
+        """A run that goes from the disk while shown gives way to the newest.
+
+        Guards against the Run tab staying on a run whose folder has gone, instead of following the newest
+        (`Watch.watch_seen`).
+        """
         self.three_runs()
 
         async with self.watch():
@@ -936,7 +952,10 @@ class TestHistory(WatchCase):
             assert left == (STAMP, []), f"the newest shows, unnamed: {left!r}"
 
     async def test_a_run_that_is_not_among_those_read_is_not_shown(self) -> None:
-        """A run that is not among those read is not shown."""
+        """A run that is not among those read is not shown.
+
+        Guards against opening a run the read does not hold, which would blank the Run tab (`Watch.open_run`).
+        """
         self.three_runs()
 
         async with self.watch():
@@ -948,7 +967,10 @@ class TestHistory(WatchCase):
             assert self.app.record is None, f"no run is named: {self.app.record!r}"
 
     async def test_a_row_with_no_record_opens_nothing(self) -> None:
-        """A row with no record opens nothing."""
+        """A row with no record opens nothing.
+
+        Guards against Enter on a History row with no record raising or opening a run (`Watch.show_record`).
+        """
         self.three_runs()
 
         async with self.watch():
@@ -961,7 +983,10 @@ class TestHistory(WatchCase):
             assert self.app.record is None, f"no run is named: {self.app.record!r}"
 
     async def test_older_and_newer_stop_at_the_ends_of_the_runs_and_act_only_on_the_run_tab(self) -> None:
-        """Older and newer stop at the ends of the runs and act only on the run tab."""
+        """Older and newer stop at the ends of the runs and act only on the run tab.
+
+        Guards against stepping past the oldest or newest run, or acting on another tab (`Watch.action_step`).
+        """
         self.three_runs()
 
         async with self.watch():
@@ -1518,7 +1543,11 @@ class TestBoards(WatchCase):
             assert started == [("zero", "HEAD", None)], f"on zero, the board shown: {started!r}"
 
     async def test_a_read_of_a_board_no_longer_shown_is_dropped(self) -> None:
-        """A read of a board no longer shown is dropped, whether it failed or not."""
+        """A read of a board no longer shown is dropped, whether it failed or not.
+
+        Guards against a read of the board shown before the switch overwriting the board now shown
+        (`Watch.read_now`).
+        """
         look = bench_io.BenchIO.look
         for failing in (True, False):
             with self.subTest(failing=failing):
@@ -1555,7 +1584,11 @@ class TestBoards(WatchCase):
                     assert self.message == "", f"alpha's failure is not said: {self.message!r}"
 
     async def test_b_with_no_board_open_leaves_the_board_shown(self) -> None:
-        """B with no board open leaves the board shown."""
+        """B with no board open leaves the board shown.
+
+        Guards against `B` raising or blanking the view when no board has an `env.yaml`
+        (`Watch.action_board`).
+        """
         async with self.watch():
             (self.alpha.parent / "env.yaml").unlink()
             (self.records.parent / "env.yaml").unlink()
@@ -2075,7 +2108,11 @@ class TestAfterTheViewEnds(WatchCase):
                 assert reads.call_count <= at_stop + 1, f"no read follows the stop: {at_stop}, {reads.call_count}"
 
     async def test_a_change_that_returns_after_the_view_ended_says_nothing(self) -> None:
-        """A change that returns after the view ended says nothing."""
+        """A change that returns after the view ended says nothing.
+
+        ADR 0006 rev 1 states the drop; this holds the `is_running` check that makes it, so a change's outcome
+        is not said after the view ends (`Watch.write`).
+        """
         held = Held("timer stopped")
         self.monkeypatch.setattr(bench_io.BenchIO, "disable", held)
         said = self.say_to_mock()
@@ -2089,7 +2126,11 @@ class TestAfterTheViewEnds(WatchCase):
             )
 
     async def test_a_queue_read_that_returns_after_the_view_ended_shows_nothing(self) -> None:
-        """A queue read that returns after the view ended shows nothing."""
+        """A queue read that returns after the view ended shows nothing.
+
+        ADR 0006 rev 1 states the drop; this holds the `is_running` check that makes it, so a queue read is
+        not shown after the view ends (`Watch.read_queue`).
+        """
         held = Held([job()])
         self.mock_io().jobs.side_effect = held
 
@@ -2100,7 +2141,11 @@ class TestAfterTheViewEnds(WatchCase):
             assert self.app.entries == [], f"the jobs read are not shown: {self.app.entries!r}"
 
     async def test_a_preview_that_returns_after_the_view_ended_shows_nothing(self) -> None:
-        """A preview that returns after the view ended shows nothing."""
+        """A preview that returns after the view ended shows nothing.
+
+        ADR 0006 rev 1 states the drop; this holds the `is_running` check that makes it, so a preview is not
+        shown after the view ends (`Watch.read_preview`).
+        """
         held = Held({"sha": "5" * 40, "subject": "Fix it", "clean": True})
         self.mock_io().preview.side_effect = held
 
@@ -2113,7 +2158,11 @@ class TestAfterTheViewEnds(WatchCase):
     async def test_a_read_of_the_disk_that_returns_after_the_view_ended_replaces_nothing_and_says_nothing(
         self,
     ) -> None:
-        """A read of the disk that returns after the view ended replaces nothing and says nothing."""
+        """A read of the disk that returns after the view ended replaces nothing and says nothing.
+
+        ADR 0006 rev 1 states the drop; this holds the `is_running` checks that make it, so a read of the disk
+        is not shown after the view ends (`Watch.read_now`).
+        """
         self.record(run_log())
         async with self.watch():
             before = self.app.seen
@@ -2129,7 +2178,11 @@ class TestAfterTheViewEnds(WatchCase):
                 assert said.call_args_list == [], f"nothing is said: {said.call_args_list!r}"
 
     async def test_the_periodic_read_ends_with_the_view(self) -> None:
-        """The periodic read ends with the view."""
+        """The periodic read ends with the view.
+
+        ADR 0006 rev 1: no read follows the view's stop. Without the `is_running` check the loop never ends
+        (`Watch.read_disk`).
+        """
         self.periods(read=OFTEN)
         with mock.patch.object(bench_io.BenchIO, "look", autospec=True, side_effect=bench_io.BenchIO.look) as reads:
             await self.read_until_stopped(reads)

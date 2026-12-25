@@ -139,7 +139,10 @@ class TestInDaemonThread(unittest.IsolatedAsyncioTestCase):
     """ADR 0006 rev 1, `bench status --watch`: a call runs on a daemon thread, so quitting never waits for it."""
 
     async def test_a_call_cancelled_before_its_thread_runs_is_never_made(self) -> None:
-        """A call cancelled before its thread runs is never made."""
+        """A call cancelled before its thread runs is never made.
+
+        Guards against a call the view cancelled being made once its thread starts (`in_daemon_thread`).
+        """
         call = mock.Mock(return_value="read")
         started = []
         with mock.patch.object(

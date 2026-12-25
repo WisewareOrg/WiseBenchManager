@@ -352,6 +352,8 @@ class TestTheMarkerGrammar:
     def test_a_failure_carries_only_the_parts_its_report_has(self, longrepr: dict, expected: tuple[str, ...]) -> None:
         """A failure carries only the parts its report has.
 
+        Guards against a failure report with no crash line or no traceback raising (`_failure`).
+
         Args:
             longrepr: The failed phase's representation, with one of its two parts.
             expected: The failure lines.
@@ -366,7 +368,10 @@ class TestTheMarkerGrammar:
         assert bad.failure == expected, f"only what the report has: {bad.failure}, not {expected}"
 
     def test_a_marker_whose_time_does_not_parse_is_an_output_line_not_an_event(self) -> None:
-        """A marker whose time does not parse is an output line, not an event."""
+        """A marker whose time does not parse is an output line, not an event.
+
+        Guards against a marker with an unreadable time raising, or being read as an event (`parse_run`).
+        """
         garbled = "bench: not-a-time stage build passed\n"
 
         run = parse(log(TEST_STARTED, mark("stage build started", 1), garbled))
