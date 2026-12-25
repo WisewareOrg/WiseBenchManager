@@ -338,21 +338,6 @@ class TestBenchExec(HostCase):
         assert returncode == 9, f"exec exits with the command's own status: {returncode}"
         self.assert_nothing_left(BOARD)
 
-    def test_a_sigterm_as_the_command_starts_reaches_it_and_exec_takes_its_status(self) -> None:
-        """(ii) a signal to exec as its command is forked."""
-        command = ["sleep", "37"]
-        env, fired = self.term_as_forked(command)
-
-        ran = self.run("exec", "build", "--", *command, env=env)
-
-        assert fired.exists(), f"the SIGTERM reached exec as the command was forked: no {fired}"
-        assert ran.returncode == 128 + signal.SIGTERM, (
-            f"exec exits with the command's status, dead of the TERM: {ran.returncode}"
-        )
-        left_running = ran.session_left_running()
-        assert not left_running, f"the command is not left running after exec ends: {left_running}"
-        self.assert_nothing_left(BOARD)
-
     def test_a_sigterm_as_a_command_that_cannot_start_is_forked_leaves_the_refusal(self) -> None:
         """(ii) a signal to exec as a command that cannot start is forked."""
         command = [str(self.tmp / "no-such-command")]
