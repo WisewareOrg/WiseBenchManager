@@ -91,7 +91,11 @@ class TestStopping:
     """The `proxy` fixture's teardown ends a mitmdump that ignores SIGTERM."""
 
     def test_stop_kills_and_reaps_a_process_that_does_not_exit_when_terminated(self, tmp_path: Path) -> None:
-        """`stop` kills, then reaps, a process that outlives its terminate."""
+        """`stop` kills, then reaps, a process that outlives its terminate.
+
+        Args:
+            tmp_path: The test's temporary folder.
+        """
         server = proxy.Proxy(tmp_path / "recording.har", tmp_path / "proxy.log", tmp_path / "proxy.flows")
         process = mock.Mock(spec=subprocess.Popen)
         process.wait.side_effect = [subprocess.TimeoutExpired("mitmdump", 5), 0]
