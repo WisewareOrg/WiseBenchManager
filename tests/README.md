@@ -36,11 +36,11 @@ and state folder. Plumbing more than one tier uses lives at the top of `tests/`;
 uses lives in that tier's folder; a helper with one consumer lives beside that consumer. Test data is
 in `tests/fixtures/`, found through `helpers.FIXTURES`.
 
-The measured run is the unit, contract and view tiers. `wise-ci.toml` states `tests/system` under
-`[tests] system`, so the shared check leaves it out of the measured run and runs it on its own, where a
-failing system test still fails the check. A line no measured test reaches gets a unit test beside its
-module, never a system test. Only `os.execvp` ends a process without its coverage being saved, so the
-one function that calls it, `bench_run._pass_through`, is also run in a unit test with that one call
-mocked.
+The measured run is the unit, contract and view tiers; `[tests] system` in `wise-ci.toml` names the
+system tier, which the shared check runs on its own, unmeasured, and where a failing system test still
+fails the check. A line no measured test reaches gets a unit test beside its module, never a system
+test. A process that ends by `exec` skips coverage's exit save, so the function that execs has a unit
+test with the exec mocked.
 
-Every tier runs on every pull request, in parallel (`-n auto`; `-n0` runs serially).
+Every tier runs on every pull request. The measured run and the system run each take `-n auto`
+from `addopts` in `pyproject.toml`; `-n0` runs either serially.

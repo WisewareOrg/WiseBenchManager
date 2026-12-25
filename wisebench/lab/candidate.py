@@ -817,7 +817,7 @@ class Candidate:
             CandidateFailureError: `build` or `bundle` exited nonzero.
         """
         failure_cls = BenchFailureError if name == "precondition" else CandidateFailureError
-        code = _run_step(  # noqa: S604 -- the bench.toml hook of the tree under test: a pull request author's
+        code = _run_step(  # noqa: S604 -- the hook is a shell line its tree's bench.toml author wrote
             command,
             shell=True,
             cwd=tree,

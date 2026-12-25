@@ -99,7 +99,10 @@ def _open() -> ClientSession:
                 The started session.
             """
             address = proxymanager.get_grpc_address(_address(), default_port=20408)
-            session = ClientSession(address, loop)  # ty: ignore[too-many-positional-arguments] -- attrs' attr.s
+            session = ClientSession(
+                address,  # ty: ignore[too-many-positional-arguments] -- labgrid's attr.s __init__ is unreadable to ty
+                loop,
+            )
             await session.start()
             return session
 
