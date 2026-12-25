@@ -10,6 +10,11 @@ on:
 
 permissions: {}
 
+# docs/CI.md, Tools: the shell default.
+defaults:
+  run:
+    shell: bash
+
 # A superseded pull-request run is cancelled; a merge-group, push or schedule run never is.
 concurrency:
   group: wise-ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
