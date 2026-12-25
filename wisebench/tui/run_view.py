@@ -233,17 +233,31 @@ class StagePane(Vertical):
         if pattern is not None:
             self.pattern, self.match = pattern, -1
         output = self.output
-        places = output.places() if isinstance(output, Tests) else []
-        texts = [text for _, text in places] if isinstance(output, Tests) else list(output.lines)
+        if isinstance(output, Tests):
+            places = output.places()
+            at = self._next_match([text for _, text in places])
+            if at is not None:
+                output.go_to(places[at][0])
+        else:
+            at = self._next_match(list(output.lines))
+            if at is not None:
+                output.scroll_to(y=at, animate=False)
+        return "" if at is not None else self.pattern
+
+    def _next_match(self, texts: list[str]) -> int | None:
+        """The index of the next text holding the search, going round; it becomes the last match.
+
+        Args:
+            texts: The lines of the output, in order.
+
+        Returns:
+            int | None: The index, or None when no text holds the search.
+        """
         for at in (k % len(texts) for k in range(self.match + 1, self.match + 1 + len(texts))):
             if self.pattern and self.pattern in texts[at]:
                 self.match = at
-                if isinstance(output, Tests):
-                    output.go_to(places[at][0])
-                else:
-                    output.scroll_to(y=at, animate=False)
-                return ""
-        return self.pattern
+                return at
+        return None
 
 
 class RunView(Vertical):

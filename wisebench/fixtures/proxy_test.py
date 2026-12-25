@@ -1,9 +1,10 @@
-"""`proxy.Proxy.start` where mitmdump is missing or never listens."""
+"""`proxy.Proxy.start` where mitmdump is missing or never listens, and `stop` where it ignores SIGTERM."""
 
+import os
 import subprocess
+import sys
 import time
 from pathlib import Path
-from unittest import mock
 
 import pytest
 
@@ -88,21 +89,42 @@ class TestStarting:
 
 
 class TestStopping:
-    """The `proxy` fixture's teardown ends a mitmdump that ignores SIGTERM."""
+    """The `proxy` fixture's teardown ends a mitmdump that ignores SIGTERM.
 
-    def test_stop_kills_and_reaps_a_process_that_does_not_exit_when_terminated(self, tmp_path: Path) -> None:
-        """`stop` kills, then reaps, a process that outlives its terminate.
+    The mitmdump is a script that listens as the real one does and ignores SIGTERM; `stop` waits
+    its five seconds for it, so this case takes that long. The call is defensive code of ADR 0002
+    rev 1's teardown: a left-over mitmdump holds the port and the flow file.
+    """
+
+    def test_stop_kills_and_reaps_a_process_that_does_not_exit_when_terminated(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """`stop` ends, and reaps, a mitmdump that outlives its terminate.
 
         Args:
             tmp_path: The test's temporary folder.
+            monkeypatch: pytest's monkeypatch fixture.
         """
+        bin_folder = tmp_path / "bin"
+        bin_folder.mkdir()
+        pid_file = tmp_path / "pid"
+        mitmdump = bin_folder / "mitmdump"
+        mitmdump.write_text(
+            f"#!{sys.executable}\n"
+            "import pathlib, os, signal, socket, sys, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "port = int(sys.argv[sys.argv.index('--listen-port') + 1])\n"
+            "server = socket.create_server(('127.0.0.1', port))\n"
+            f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
+            "time.sleep(60)\n"
+        )
+        mitmdump.chmod(0o755)
+        monkeypatch.setenv("PATH", str(bin_folder))
         server = proxy.Proxy(tmp_path / "recording.har", tmp_path / "proxy.log", tmp_path / "proxy.flows")
-        process = mock.Mock(spec=subprocess.Popen)
-        process.wait.side_effect = [subprocess.TimeoutExpired("mitmdump", 5), 0]
-        server._process = process
+        server.start()
+        pid = int(pid_file.read_text())
 
         server.stop()
 
-        assert [call[0] for call in process.method_calls] == ["terminate", "wait", "kill", "wait"], (
-            f"terminated, waited out, killed, reaped: {process.method_calls}"
-        )
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)

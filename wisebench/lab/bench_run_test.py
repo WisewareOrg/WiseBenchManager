@@ -8,8 +8,12 @@ import contextlib
 import inspect
 import os
 import re
+import runpy
 import signal
 import subprocess
+import sys
+import threading
+import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
@@ -366,6 +370,60 @@ class TestJobRun(BenchRunCase):
         assert ran["lg_env"] == env, f"the target suite gets the board's {env}: {ran}"
         post = post_of(job)
         assert ran["post"] == post, f"a {kind} job's run posts through {post}: {ran}"
+
+    @pytest.mark.parametrize(
+        "ended",
+        [ReservationCancelledError("reservation was cancelled"), CandidateFailureError("build exited 3")],
+        ids=["cancelled", "the candidate's failure"],
+    )
+    def test_a_run_that_ends_cancelled_or_in_the_candidates_failure_ends_the_job_quietly(
+        self, ended: Exception
+    ) -> None:
+        """A run ended by a cancel or by the candidate's own failure ends the job without raising.
+
+        Args:
+            ended: What the candidate's run raises.
+        """
+        self.candidate.return_value.run.side_effect = ended
+
+        job_ended = self.a_job().run()
+
+        assert job_ended is None, f"the job ends quietly after {ended!r}: {job_ended!r}"
+
+    def test_a_sigterm_while_the_job_waits_cancels_it_quietly(self) -> None:
+        """`SIGTERM` that arrives before the place is held ends the job as a cancel, without raising."""
+        self.candidate.return_value.run.side_effect = lambda *args, **kwargs: signal.raise_signal(signal.SIGTERM)
+
+        job_ended = self.a_job().run()
+
+        assert job_ended is None, f"the job ends quietly after SIGTERM: {job_ended!r}"
+
+    def test_the_record_begins_by_pointing_stdout_and_stderr_at_the_log_and_reading_bench_env(
+        self, tmp_path: Path
+    ) -> None:
+        """The job's begin points stdout and stderr at the record's log, then reads `bench.env`.
+
+        Args:
+            tmp_path: The test's temporary folder.
+        """
+        self.bench_env.write_text("BENCH_FROM_FILE=read\n")
+        kept = os.dup(1), os.dup(2)
+        try:
+            with (tmp_path / "bench.log").open("ab+") as log:
+                self.a_job()._begin(log)
+                os.write(1, b"out;")
+                os.write(2, b"err;")
+                log.seek(0)
+                written = log.read()
+        finally:
+            os.dup2(kept[0], 1)
+            os.dup2(kept[1], 2)
+            os.close(kept[0])
+            os.close(kept[1])
+
+        assert written == b"out;err;", f"stdout and stderr go to the log: {written!r}"
+        read = os.environ["BENCH_FROM_FILE"]
+        assert read == "read", f"bench.env is read: {read!r}"
 
     def test_the_set_skip_build_and_pytest_arguments_launched_reach_the_run(self) -> None:
         """The set, skip-build and pytest arguments given to `launch` reach the candidate's run."""
@@ -1188,8 +1246,92 @@ class TestExec(BenchRunCase):
 
 
 class TestRunningTheCommand(BenchRunCase):
-    """README "Commands": `SIGTERM` and `SIGHUP` reach the command, from before it exists or while it runs."""
+    """README "Commands": `SIGTERM` and `SIGHUP` reach the command, from before it exists or while it runs.
+
+    The command is a real child process that would sleep for five seconds, so a signal that is not
+    passed on shows as a status of 0, not as a hang.
+    """
+
+    SLEEP = "import pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text('up'); time.sleep(5)"
+
+    @pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGHUP], ids=["SIGTERM", "SIGHUP"])
+    def test_a_signal_that_arrives_while_the_command_starts_is_passed_on_once_it_exists(self, sent: int) -> None:
+        """A signal that arrives before the command exists is passed on to it once it does.
+
+        Args:
+            sent: The signal sent to this process while the command is being started.
+        """
+        real = subprocess.Popen
+
+        def start(command: list[str], cwd: Path) -> subprocess.Popen[bytes]:
+            """Receive the signal as the command is being started, then start it.
+
+            Args:
+                command: The command.
+                cwd: Where it runs.
+
+            Returns:
+                The child.
+            """
+            signal.raise_signal(sent)
+            return real(command, cwd=cwd)
+
+        with mock.patch.object(subprocess, "Popen", side_effect=start):
+            status = bench_run._run(self.tmp, [sys.executable, "-c", self.SLEEP, str(self.tmp / "up")])
+
+        assert status == 128 + sent, f"the command is ended by the signal: {status}"
+
+    @pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGHUP], ids=["SIGTERM", "SIGHUP"])
+    def test_a_signal_that_arrives_while_the_command_runs_is_passed_on_to_it(self, sent: int) -> None:
+        """A signal that arrives while the command runs is passed on to it.
+
+        Args:
+            sent: The signal sent to this process while the command runs.
+        """
+        up = self.tmp / "up"
+        main = threading.main_thread().ident
+        assert main is not None, "the main thread has an id"
+
+        def send_when_up() -> None:
+            """Signal this process's main thread once the command has said it is running."""
+            deadline = time.monotonic() + 10
+            while not up.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            signal.pthread_kill(main, sent)
+
+        sender = self.meanwhile(send_when_up)
+
+        status = bench_run._run(self.tmp, [sys.executable, "-c", self.SLEEP, str(up)])
+
+        sender.result()
+        assert status == 128 + sent, f"the command is ended by the signal: {status}"
 
 
 class TestRunAsAProgram(BenchRunCase):
     """README "The job": `python -m wisebench.lab.bench_run '<job json>'` runs that job."""
+
+    def test_the_program_runs_the_job_its_argument_describes(self) -> None:
+        """Run as a program, it runs the job of the JSON it is given."""
+        real = candidate.Candidate
+        made = mock.create_autospec(real)
+        self.monkeypatch.setattr(candidate, "Candidate", made)
+        with mock.patch.object(subprocess, "Popen", autospec=True) as popen:
+            LAUNCH(
+                root=self.root,
+                board="prod",
+                machine=MACHINE,
+                sha=A_SHA,
+                ref=A_SHA,
+                kind="test",
+                pytest_args=["-x"],
+            )
+        command = popen.call_args.args[0]
+        self.monkeypatch.setattr(sys, "argv", ["bench_run", *command[command.index(bench_run.__name__) + 1 :]])
+
+        runpy.run_path(inspect.getfile(bench_run), run_name="__main__")
+
+        call, ran_call = made.call_args, made.return_value.run.call_args
+        built = inspect.signature(real).bind(*call.args, **call.kwargs).arguments
+        ran = inspect.signature(real.run).bind(None, *ran_call.args, **ran_call.kwargs).arguments
+        assert built["sha"] == A_SHA, f"the job of the JSON ran: {built}"
+        assert ran["pytest_args"] == ["-x"], f"with its pytest arguments: {ran}"

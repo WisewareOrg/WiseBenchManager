@@ -1,4 +1,12 @@
-"""`flows.py`: one JSON line per flow, and what a read error does, with mitmproxy's reader mocked."""
+"""`flows.py`: one JSON line per flow, and what a read error does, with mitmproxy's reader mocked.
+
+This file is a unit file, not a duplicate of the contract case, for one reason: `flows.py` runs in
+mitmdump's own interpreter under `python -I`, where coverage is not installed, so a real run cannot
+be measured. The behaviour of the real reader on a growing or corrupt flow file (what `Reader`
+mocks here as `error` and `consume_before_error`) is proved against mitmproxy itself by
+`TestTheFlowFile` in `tests/contract/proxy_test.py`; the cases here prove only `flows.py`'s own
+logic given those answers.
+"""
 
 import importlib.util
 import json
@@ -185,7 +193,7 @@ class TestMain:
         ids=["an http flow", "a flow that is not http", "file order"],
     )
     def test_a_flow_prints_its_method_url_and_replay_state_in_file_order(
-        self, read: list[Flow], printed: list[tuple], capsys: pytest.CaptureFixture[str]
+        self, read: list[Flow], printed: list[tuple[str | None, str, str | None]], capsys: pytest.CaptureFixture[str]
     ) -> None:
         """A flow's line carries its method (null if not HTTP), its URL (`tcp://host:port` if not HTTP) and `is_replay`.
 
@@ -200,41 +208,44 @@ class TestMain:
 
         assert [(line["method"], line["url"], line["is_replay"]) for line in self.lines(capsys)] == printed
 
-    @pytest.mark.parametrize(
-        ("options", "consumed_before_the_error", "printed"),
-        [
-            (["--growing"], None, ["http://a.test/x"]),
-            ([], None, None),
-            (["--growing"], 1, None),
-        ],
-        ids=["growing, error at the end", "not growing", "growing, error before the end"],
-    )
-    def test_a_read_error_drops_only_a_partly_written_trailing_record_and_only_when_growing(
-        self,
-        options: list[str],
-        consumed_before_the_error: int | None,
-        printed: list[str] | None,
-        capsys: pytest.CaptureFixture[str],
+    def test_a_read_error_after_every_byte_is_consumed_drops_the_trailing_record_when_growing(
+        self, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """A read error is raised unless `--growing` and every byte is consumed: then the flows before it print.
+        """With `--growing`, an error after the last byte is the record still being written: the flows before it print.
+
+        Args:
+            capsys: pytest's capture fixture.
+        """
+        Reader.flows = [HTTPFlow("GET", "http://a.test/x", None)]
+        Reader.error = True
+
+        self.run("--growing")
+
+        assert [line["url"] for line in self.lines(capsys)] == ["http://a.test/x"]
+
+    @pytest.mark.parametrize(
+        ("options", "consumed_before_the_error"),
+        [([], None), (["--growing"], 1)],
+        ids=["not growing", "growing, error before the end"],
+    )
+    def test_a_read_error_is_raised_unless_growing_and_every_byte_was_consumed(
+        self, options: list[str], consumed_before_the_error: int | None, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A read error is raised, and no line printed, without `--growing` or before the end of the snapshot.
 
         Args:
             options: The options placed before the path.
             consumed_before_the_error: Bytes of the snapshot the reader consumes before it fails; None is all of them.
-            printed: The URLs printed; None when the error is raised and nothing is printed.
             capsys: pytest's capture fixture.
         """
         Reader.flows = [HTTPFlow("GET", "http://a.test/x", None)]
         Reader.error = True
         Reader.consume_before_error = consumed_before_the_error
 
-        if printed is None:
-            with pytest.raises(FlowReadError):
-                self.run(*options)
-            assert capsys.readouterr().out == "", "no line is printed for a failed read"
-        else:
+        with pytest.raises(FlowReadError):
             self.run(*options)
-            assert [line["url"] for line in self.lines(capsys)] == printed
+
+        assert capsys.readouterr().out == "", "no line is printed for a failed read"
 
     def test_run_as_a_script_prints_the_flows_of_the_file_named_on_the_command_line(
         self, capsys: pytest.CaptureFixture[str]

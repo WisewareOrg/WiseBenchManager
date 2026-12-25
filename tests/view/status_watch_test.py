@@ -829,6 +829,19 @@ class TestSearch(WatchCase):
             assert opened is True, f"the match's test opens: {opened!r}"
             assert found == ["boot one", "boot two", "boot three"], f"each in turn: {found!r}"
 
+    async def test_search_says_when_no_test_or_line_of_a_test_list_holds_it(self) -> None:
+        """A search of a test list that nothing in it matches says so, and the cursor stays."""
+        body = queued("t.py::alpha") + started_log("t.py::alpha", 26, "boot")
+        self.record(run_log("target_suite", target_suite=body), target_suite=reports("t.py::alpha"))
+        self.live()
+
+        async with self.watch():
+            before = self.cursor_row
+            await self.command("/nothing")
+
+            assert self.message == "no match for nothing", f"it says nothing matches: {self.message!r}"
+            assert self.cursor_row == before, f"the cursor stays: {self.cursor_row!r}, not {before!r}"
+
     async def test_search_goes_to_a_tests_name_without_opening_it(self) -> None:
         """Search goes to a tests name without opening it."""
         body = queued("t.py::alpha", "t.py::beta")
@@ -2041,7 +2054,10 @@ class TestAfterTheViewEnds(WatchCase):
                 await self.finished(worker)
 
     async def read_until_stopped(self, reads: mock.Mock) -> None:
-        """Let the view read on its period, stop it, and assert that no read follows.
+        """Let the view read on its period, stop it, and assert that the periodic read ends.
+
+        At most one more read follows the stop: one in flight, or the one a sleeping loop makes as it
+        wakes. A loop that ignores the stop never ends, and the wait for it to end fails.
 
         Args:
             reads: The mock of `BenchIO.look` that counts the reads.
@@ -2050,7 +2066,11 @@ class TestAfterTheViewEnds(WatchCase):
             await self.assert_eventually(lambda: reads.call_count, lambda value: value >= 3, "reads go on")
             with self.view_stopped():
                 at_stop = reads.call_count
-                await self.finished("read_disk")
+                await self.assert_eventually(
+                    lambda: [each for each in self.app.workers if each.name == "read_disk" and each.is_running],
+                    lambda running: running == [],
+                    "the periodic read ends",
+                )
 
                 assert reads.call_count <= at_stop + 1, f"no read follows the stop: {at_stop}, {reads.call_count}"
 
