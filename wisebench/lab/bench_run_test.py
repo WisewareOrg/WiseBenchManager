@@ -64,6 +64,7 @@ class Start(NamedTuple):
     source: str | None = None
 
 
+SLEEP_FIVE_SECONDS = "import pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text('up'); time.sleep(5)"
 SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGALRM)
 
 
@@ -1269,8 +1270,6 @@ class TestRunningTheCommand(BenchRunCase):
     passed on shows as a status of 0, not as a hang.
     """
 
-    SLEEP = "import pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text('up'); time.sleep(5)"
-
     @pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGHUP], ids=["SIGTERM", "SIGHUP"])
     def test_a_signal_that_arrives_while_the_command_starts_is_passed_on_once_it_exists(self, sent: int) -> None:
         """A signal that arrives before the command exists is passed on to it once it does.
@@ -1294,7 +1293,7 @@ class TestRunningTheCommand(BenchRunCase):
             return real(command, cwd=cwd)
 
         with mock.patch.object(subprocess, "Popen", side_effect=start):
-            status = bench_run._run(self.tmp, [sys.executable, "-c", self.SLEEP, str(self.tmp / "up")])
+            status = bench_run._run(self.tmp, [sys.executable, "-c", SLEEP_FIVE_SECONDS, str(self.tmp / "up")])
 
         assert status == 128 + sent, f"the command is ended by the signal: {status}"
 
@@ -1318,7 +1317,7 @@ class TestRunningTheCommand(BenchRunCase):
 
         sender = self.meanwhile(send_when_up)
 
-        status = bench_run._run(self.tmp, [sys.executable, "-c", self.SLEEP, str(up)])
+        status = bench_run._run(self.tmp, [sys.executable, "-c", SLEEP_FIVE_SECONDS, str(up)])
 
         sender.result()
         assert status == 128 + sent, f"the command is ended by the signal: {status}"

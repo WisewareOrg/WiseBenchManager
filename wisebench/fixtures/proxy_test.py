@@ -89,11 +89,11 @@ class TestStarting:
 
 
 class TestStopping:
-    """The `proxy` fixture's teardown ends a mitmdump that ignores SIGTERM.
+    """ADR 0002 rev 1, replay with mitmproxy: the fixture's teardown ends a mitmdump that ignores SIGTERM.
 
     The mitmdump is a script that listens as the real one does and ignores SIGTERM; `stop` waits
-    its five seconds for it, so this case takes that long. The call is defensive code of ADR 0002
-    rev 1's teardown: a left-over mitmdump holds the port and the flow file.
+    its five seconds for it, so this case takes that long. A left-over mitmdump holds the port and
+    the flow file.
     """
 
     def test_stop_kills_and_reaps_a_process_that_does_not_exit_when_terminated(
