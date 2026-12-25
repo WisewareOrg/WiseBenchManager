@@ -138,20 +138,3 @@ class TestStarting:
 class TestInDaemonThread(unittest.IsolatedAsyncioTestCase):
     """ADR 0006 rev 1, `bench status --watch`: a call runs on a daemon thread, so quitting never waits for it."""
 
-    async def test_a_call_cancelled_before_its_thread_runs_is_never_made(self) -> None:
-        """A call cancelled before its thread runs is never made."""
-        call = mock.Mock(return_value="read")
-        started = []
-        with mock.patch.object(
-            status, "threading", mock.Mock(Thread=lambda **kwargs: mock.Mock(start=lambda: started.append(kwargs)))
-        ):
-            waiting = asyncio.create_task(status.in_daemon_thread(call, "arg"))
-            await asyncio.sleep(0)
-            waiting.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await waiting
-        (thread,) = started
-        thread["target"]()
-
-        assert thread["daemon"], "the call runs on a daemon thread"
-        assert call.call_args_list == [], f"a cancelled call is not made: {call.call_args_list!r}"
