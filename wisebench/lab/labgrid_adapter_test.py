@@ -15,7 +15,7 @@ RESERVATION = "reservation-1"
 
 
 class TestAnAnswerTheCoordinatorGives:
-    """ADR 0005 rev 4 item 1: the adapter's own handling: it ends a wait or raises on an answer that is neither allocated nor waiting.
+    """ADR 0005 rev 4 item 1: a wait ends in an error on a poll answer that is neither allocated nor waiting.
 
     The answers are mocked: no real coordinator is observed to give them.
     """
