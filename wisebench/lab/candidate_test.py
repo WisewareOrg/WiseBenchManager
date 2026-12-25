@@ -18,10 +18,12 @@ import sysconfig
 import tempfile
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import Enum, auto
 from pathlib import Path
 from types import FunctionType
 from typing import Any, BinaryIO, Literal, NamedTuple, Self, cast
+from unittest import mock
 
 import pytest
 
@@ -992,6 +994,18 @@ class TestTheRecord(CheckoutCase):
         assert queued_at < setup_at, f"the queue, line {queued_at}, comes before setup, {setup_at}"
         assert setup_at < started_at, f"setup, line {setup_at}, comes before the test, {started_at}"
         assert started_at < output_at, f"the test's output, {output_at}, follows its start, {started_at}"
+
+    def test_runs_started_in_the_same_second_each_get_a_run_folder_of_their_own(self) -> None:
+        """Runs started in the same second get run folders `<stamp>`, `<stamp>-2` and `<stamp>-3`."""
+        moment = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
+        self.monkeypatch.setattr(candidate, "datetime", mock.Mock(**{"now.return_value": moment}))
+
+        for _ in range(3):
+            self.run()
+
+        stamp = moment.strftime(candidate.TIMESTAMP)
+        made = sorted(log.parent.name for log in self.record.records.rglob("bench.log"))
+        assert made == [stamp, f"{stamp}-2", f"{stamp}-3"], f"each run has a folder of its own: {made}"
 
 
 class TestThePost(CheckoutCase):
@@ -2265,5 +2279,26 @@ class TestKeepBundles:
 
         said = str(failure.value)
         assert says in said, f"the failure says {says!r}: {said!r}"
+        kept = self.kept_names()
+        assert kept == [], f"nothing is copied: {kept}"
+
+    def test_a_dangling_link_named_like_a_bundle_is_not_a_bundle(self) -> None:
+        """A dangling link named like a bundle is ignored; the one real bundle is kept."""
+        self.holding(f"{PUBLISHED}/update-bundle-board.raucb")
+        (self.tree / PUBLISHED / "update-bundle-board-old.raucb").symlink_to("no-such-file.raucb")
+
+        candidate.keep_bundles(self.tree, "board", self.kept)
+
+        kept = self.kept_names()
+        assert kept == ["update-bundle-board.raucb"], f"only the real bundle is kept: {kept}"
+
+    def test_a_tree_whose_only_bundle_is_a_dangling_link_publishes_none(self) -> None:
+        """A tree whose only `.raucb` is a dangling link fails as publishing no bundle."""
+        (self.tree / PUBLISHED).mkdir(parents=True)
+        (self.tree / PUBLISHED / "update-bundle-board.raucb").symlink_to("no-such-file.raucb")
+
+        with pytest.raises(candidate.CandidateFailureError, match="publishes no .raucb file"):
+            candidate.keep_bundles(self.tree, "board", self.kept)
+
         kept = self.kept_names()
         assert kept == [], f"nothing is copied: {kept}"

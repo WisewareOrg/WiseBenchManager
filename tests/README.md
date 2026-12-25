@@ -36,4 +36,10 @@ and state folder. Plumbing more than one tier uses lives at the top of `tests/`;
 uses lives in that tier's folder; a helper with one consumer lives beside that consumer. Test data is
 in `tests/fixtures/`, found through `helpers.FIXTURES`.
 
+The bench host (`tests/bench_host.py`) puts the package under test on the jobs' `PYTHONPATH` through a
+symlink to it, never a copy, because coverage names a file by its real path and drops what a child
+process runs from a copy elsewhere. Only `os.execvp` ends a process without its coverage being saved,
+so the one function that calls it, `bench_run._pass_through`, is also run in a unit test with that one
+call mocked.
+
 Every tier runs on every pull request, in parallel (`-n auto`; `-n0` runs serially).

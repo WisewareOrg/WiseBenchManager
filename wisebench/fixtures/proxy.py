@@ -6,6 +6,7 @@ import os
 import shutil
 import socket
 import subprocess
+from collections import Counter
 from collections.abc import Callable, Generator
 from pathlib import Path
 
@@ -118,14 +119,8 @@ class Proxy:
         Raises:
             subprocess.CalledProcessError: The HAR could not be read, or see `_read_flows`.
         """
-        recorded = [(f["method"], f["url"]) for f in _flows(self.har)]
-        counts = dict.fromkeys(recorded, 0)
-        for f in self._read_flows():
-            if f["is_replay"] == "response":
-                key = (f["method"], f["url"])
-                if key in counts:
-                    counts[key] += 1
-        return counts
+        replayed = Counter((f["method"], f["url"]) for f in self._read_flows() if f["is_replay"] == "response")
+        return {key: replayed[key] for key in ((f["method"], f["url"]) for f in _flows(self.har))}
 
     def killed(self) -> list[str]:
         """List every flow mitmdump did not serve from the recording, by what it named.

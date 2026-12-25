@@ -41,7 +41,7 @@ from tests.helpers import (
 from tests.labgrid_mock import install
 from wisebench.lab import bench_run, candidate, labgrid_adapter, state
 from wisebench.lab.candidate import BenchFailureError, CandidateFailureError
-from wisebench.lab.labgrid_adapter import LabgridError
+from wisebench.lab.labgrid_adapter import LabgridError, ReservationCancelledError
 
 LAUNCH = bench_run.launch
 
@@ -458,6 +458,15 @@ class TestHeldByAnAncestor(BenchRunCase):
 class TestAncestors(BenchRunCase):
     """README "Commands": the process ids above this process, read from `/proc`."""
 
+    def test_the_walk_ends_at_an_ancestor_whose_stat_cannot_be_read(self) -> None:
+        """The walk gives an ancestor whose `/proc/<pid>/stat` is unreadable, then ends."""
+        no_such_process = 2_000_000_000
+        self.monkeypatch.setattr(os, "getppid", lambda: no_such_process)
+
+        ancestors = list(bench_run._ancestors())
+
+        assert ancestors == [no_such_process], f"the unreadable parent is the last ancestor: {ancestors}"
+
 
 class Alarm(NamedTuple):
     """One `signal.alarm` call: the seconds asked for, and who held the builder then.
@@ -538,6 +547,18 @@ class TestTheHoldLimit(BenchRunCase):
         last = self.alarms[-1]
         assert last.seconds == 0, f"the last alarm clears it: {last}"
         assert last.holder == self.job.name, f"it is cleared while the place is still held: {last}"
+
+    def test_a_board_closed_when_the_job_gets_it_is_cancelled_with_its_reason_and_the_alarm_cleared(self) -> None:
+        """A board closed by the time the job holds it is a cancel giving the reason, with the alarm cleared."""
+        self.board("prod", closed=True)
+
+        with pytest.raises(ReservationCancelledError) as cancelled, self.job._holding("board"):
+            pytest.fail("a closed board is held for the job")
+
+        said = str(cancelled.value)
+        assert said == "prod has no env.yaml", f"the cancel gives the reason: {said!r}"
+        last = self.alarms[-1]
+        assert last.seconds == 0, f"the alarm is cleared on the way out: {last}"
 
 
 class TestGitQuietly(BenchRunCase):
@@ -894,6 +915,18 @@ class TestTick(BenchRunCase):
         launched = self.launched()
         assert launched == [], f"no job is launched: {launched}"
 
+    def test_a_tick_with_no_open_ci_board_starts_no_check_and_no_job(self) -> None:
+        """A tick with no open CI board starts no check and no job."""
+        for board in ("zero", "three"):
+            (state.board(self.root, board) / "env.yaml").unlink()
+
+        bench_run.tick(self.root)
+
+        started = self.github.started
+        assert started == [], f"no check is started: {started}"
+        jobs = self.jobs()
+        assert jobs == [], f"no job is launched: {jobs}"
+
 
 class TestExec(BenchRunCase):
     """README "Commands", `bench exec`: a command run holding a place, at the caller's commit."""
@@ -1090,6 +1123,68 @@ class TestExec(BenchRunCase):
         assert len(errors) == 1, f"one BENCH ERROR line: {err!r}"
         record = state.hold_record(self.root, "build")
         assert not record.exists(), f"no hold record is left: {record}"
+
+    def test_labgrid_failing_before_the_place_is_held_is_raised_and_the_signals_are_put_back(self) -> None:
+        """A labgrid failure before the command starts is raised, with the caller's signal handlers put back."""
+        real_tags = labgrid_adapter.tags
+
+        def tags_then_labgrid_stops() -> dict[str, dict[str, str]]:
+            """The places labgrid has, and then labgrid stops.
+
+            Returns:
+                The places' tags.
+            """
+            tags = real_tags()
+            self.labgrid.stop()
+            return tags
+
+        self.monkeypatch.setattr(labgrid_adapter, "tags", tags_then_labgrid_stops)
+        before = {each: signal.getsignal(each) for each in (signal.SIGTERM, signal.SIGHUP)}
+
+        with pytest.raises(LabgridError):
+            bench_run.exec_command(self.root, "build", touching(self.ran))
+
+        after = {each: signal.getsignal(each) for each in before}
+        assert after == before, f"the caller's handlers are back: {after}"
+        ran = self.ran.exists()
+        assert not ran, f"the command never ran: ran={ran}"
+        record = state.hold_record(self.root, "build")
+        assert not record.exists(), f"no hold record is left: {record}"
+
+    def test_an_exec_under_its_holder_replaces_the_process_with_the_command_reserving_nothing(self) -> None:
+        """An exec under its holder enters the place's tree, resets SIGPIPE, then replaces the process.
+
+        Only the replacing call is mocked: the real call ends the test process, and the system test
+        shows it ends the exec's own process in the place's tree.
+        """
+        record = state.hold_record(self.root, "build")
+        record.parent.mkdir(parents=True)
+        record.write_text(f"{os.getppid()}\n")
+        tree = state.builder(self.root)
+        tree.mkdir(parents=True, exist_ok=True)
+        seen: list[tuple[str, list[str], Path, signal.Handlers]] = []
+
+        def execvp(file: str, args: list[str]) -> None:
+            """Record the state the process is in when it would be replaced.
+
+            Args:
+                file: The program.
+                args: Its arguments.
+            """
+            seen.append((file, args, Path.cwd(), signal.getsignal(signal.SIGPIPE)))
+
+        before = signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+        try:
+            with mock.patch.object(os, "execvp", side_effect=execvp):
+                bench_run.exec_command(self.root, "build", ["make", "-j2"])
+        finally:
+            signal.signal(signal.SIGPIPE, before)
+
+        assert seen == [("make", ["make", "-j2"], tree.resolve(), signal.SIG_DFL)], (
+            f"the command, replacing a process in the place's tree with SIGPIPE reset: {seen}"
+        )
+        entries = self.labgrid.entries
+        assert entries == [], f"nothing is reserved: {entries}"
 
 
 class TestRunningTheCommand(BenchRunCase):

@@ -80,7 +80,10 @@ class Reader:
         yield from self.flows
         if self.error:
             consume = self.consume_before_error
-            self.buf.read() if consume is None else self.buf.read(consume)
+            if consume is None:
+                self.buf.read()
+            else:
+                self.buf.read(consume)
             raise FlowReadError("truncated")
 
 
@@ -169,77 +172,69 @@ class TestMain:
         """
         return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
 
-    def test_an_http_flow_prints_its_method_url_and_replay_state(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """An HTTP flow's line carries `request.method`, `request.url` and `is_replay`.
-
-        Args:
-            capsys: pytest's capture fixture.
-        """
-        Reader.flows = [HTTPFlow("GET", "http://a.test/x", "response")]
-
-        self.run()
-
-        assert self.lines(capsys) == [{"method": "GET", "url": "http://a.test/x", "is_replay": "response"}]
-
-    def test_a_non_http_flow_prints_a_tcp_url_and_a_null_method(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """A flow that is not HTTP prints `tcp://<host>:<port>` with a null method.
-
-        Args:
-            capsys: pytest's capture fixture.
-        """
-        Reader.flows = [Flow(None, ("b.test", 443))]
-
-        self.run()
-
-        assert self.lines(capsys) == [{"method": None, "url": "tcp://b.test:443", "is_replay": None}]
-
-    def test_flows_print_in_file_order(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """Lines come in the order the reader yields the flows.
-
-        Args:
-            capsys: pytest's capture fixture.
-        """
-        Reader.flows = [HTTPFlow("GET", "http://a.test/1", None), Flow(None, ("c.test", 1)), HTTPFlow("POST", "u", "x")]
-
-        self.run()
-
-        assert [line["url"] for line in self.lines(capsys)] == ["http://a.test/1", "tcp://c.test:1", "u"]
-
-    def test_growing_prints_the_flows_before_a_read_error_at_the_end_of_the_snapshot(
-        self, capsys: pytest.CaptureFixture[str]
+    @pytest.mark.parametrize(
+        ("read", "printed"),
+        [
+            ([HTTPFlow("GET", "http://a.test/x", "response")], [("GET", "http://a.test/x", "response")]),
+            ([Flow(None, ("b.test", 443))], [(None, "tcp://b.test:443", None)]),
+            (
+                [HTTPFlow("GET", "http://a.test/1", None), Flow(None, ("c.test", 1)), HTTPFlow("POST", "u", "x")],
+                [("GET", "http://a.test/1", None), (None, "tcp://c.test:1", None), ("POST", "u", "x")],
+            ),
+        ],
+        ids=["an http flow", "a flow that is not http", "file order"],
+    )
+    def test_a_flow_prints_its_method_url_and_replay_state_in_file_order(
+        self, read: list[Flow], printed: list[tuple], capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """With `--growing`, an error once the whole snapshot is consumed drops only the trailing record.
+        """A flow's line carries its method (null if not HTTP), its URL (`tcp://host:port` if not HTTP) and `is_replay`.
 
         Args:
+            read: The flows the mock reader yields.
+            printed: The method, URL and replay state printed for each, in order.
+            capsys: pytest's capture fixture.
+        """
+        Reader.flows = read
+
+        self.run()
+
+        assert [(line["method"], line["url"], line["is_replay"]) for line in self.lines(capsys)] == printed
+
+    @pytest.mark.parametrize(
+        ("options", "consumed_before_the_error", "printed"),
+        [
+            (["--growing"], None, ["http://a.test/x"]),
+            ([], None, None),
+            (["--growing"], 1, None),
+        ],
+        ids=["growing, error at the end", "not growing", "growing, error before the end"],
+    )
+    def test_a_read_error_drops_only_a_partly_written_trailing_record_and_only_when_growing(
+        self,
+        options: list[str],
+        consumed_before_the_error: int | None,
+        printed: list[str] | None,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """A read error is raised unless `--growing` and every byte is consumed: then the flows before it print.
+
+        Args:
+            options: The options placed before the path.
+            consumed_before_the_error: Bytes of the snapshot the reader consumes before it fails; None is all of them.
+            printed: The URLs printed; None when the error is raised and nothing is printed.
             capsys: pytest's capture fixture.
         """
         Reader.flows = [HTTPFlow("GET", "http://a.test/x", None)]
         Reader.error = True
+        Reader.consume_before_error = consumed_before_the_error
 
-        self.run("--growing")
-
-        assert [line["url"] for line in self.lines(capsys)] == ["http://a.test/x"]
-
-    def test_a_read_error_without_growing_raises(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """Without `--growing`, the reader's error propagates, so the process exits non-zero.
-
-        Args:
-            capsys: pytest's capture fixture.
-        """
-        Reader.error = True
-
-        with pytest.raises(FlowReadError):
-            self.run()
-
-        assert capsys.readouterr().out == "", "no line is printed for a failed read"
-
-    def test_growing_raises_on_a_read_error_before_the_end_of_the_snapshot(self) -> None:
-        """With `--growing`, an error with bytes left unread is corruption, not a partial tail."""
-        Reader.error = True
-        Reader.consume_before_error = 1
-
-        with pytest.raises(FlowReadError):
-            self.run("--growing")
+        if printed is None:
+            with pytest.raises(FlowReadError):
+                self.run(*options)
+            assert capsys.readouterr().out == "", "no line is printed for a failed read"
+        else:
+            self.run(*options)
+            assert [line["url"] for line in self.lines(capsys)] == printed
 
     def test_run_as_a_script_prints_the_flows_of_the_file_named_on_the_command_line(
         self, capsys: pytest.CaptureFixture[str]
