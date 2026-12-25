@@ -26,7 +26,7 @@ from wisebench.lab import bench_state, candidate, labgrid_adapter, state
 from wisebench.lab.candidate import BenchFailureError, Candidate, CandidateFailureError
 from wisebench.lab.check import Check
 from wisebench.lab.config import host_settings, settings_path
-from wisebench.lab.labgrid_adapter import CancelledError, LabgridError
+from wisebench.lab.labgrid_adapter import LabgridError, ReservationCancelledError
 
 HOLD_LIMIT = 6 * 3600
 PRIORITY = {"test": -1, "run": -2}
@@ -300,7 +300,7 @@ def hold(root: Path, place: str, prio: float, on_wait: Callable[[], None] | None
         None: While the place is held and recorded.
 
     Raises:
-        CancelledError: The reservation was cancelled, or the coordinator went away, while waiting.
+        ReservationCancelledError: The reservation was cancelled, or the coordinator went away, while waiting.
     """
     record = state.hold_record(root, place)
     with labgrid_adapter.line(place, prio, on_wait):
@@ -413,7 +413,7 @@ def _pass_through(tree: Path, command: list[str]) -> NoReturn:
     for name in ("SIGPIPE", "SIGXFZ", "SIGXFSZ"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), signal.SIG_DFL)
-    os.execvp(command[0], command)  # noqa: S606 - the caller is replaced by the command, as the docstring states
+    os.execvp(command[0], command)  # noqa: S606 -- `bench exec` replaces the caller by its command
 
 
 def _hold_and_run(root: Path, place: str, tree: Path, command: list[str]) -> int:
@@ -438,7 +438,7 @@ def _hold_and_run(root: Path, place: str, tree: Path, command: list[str]) -> int
     """
     saved = {each: signal.getsignal(each) for each in STOPS}
     for each in STOPS:
-        signal.signal(each, _raising(CancelledError(f"{each.name} before the command started")))
+        signal.signal(each, _raising(ReservationCancelledError(f"{each.name} before the command started")))
     try:
         clone = state.clone(root)
         cwd = os.getcwd()
@@ -585,7 +585,7 @@ class Job:
         A cancel and a candidate's failure end it normally; a bench fault is re-raised.
         """
         os.environ["LG_USERNAME"] = self.name
-        signal.signal(signal.SIGTERM, _raising(CancelledError("terminated while waiting")))
+        signal.signal(signal.SIGTERM, _raising(ReservationCancelledError("terminated while waiting")))
         signal.signal(
             signal.SIGALRM,
             _raising(BenchFailureError(f"terminated: held its place longer than {HOLD_LIMIT // 3600}h")),
@@ -615,7 +615,7 @@ class Job:
                 holding=self._holding,
                 begin=self._begin,
             )
-        except (CancelledError, CandidateFailureError):
+        except (ReservationCancelledError, CandidateFailureError):
             return
 
     def _begin(self, log: BinaryIO) -> None:
@@ -641,7 +641,7 @@ class Job:
             None: While the place is held.
 
         Raises:
-            CancelledError: The reservation was cancelled, or the board is closed when the job gets it.
+            ReservationCancelledError: The reservation was cancelled, or the board is closed when the job gets it.
         """
         place = BUILDER_PLACE if phase == "builder" else self.board
         with hold(self.root, place, PRIORITY[self.kind]):
@@ -649,7 +649,7 @@ class Job:
             signal.alarm(HOLD_LIMIT)
             try:
                 if phase == "board" and (reason := bench_state.closed(self.folder)):
-                    raise CancelledError(reason)
+                    raise ReservationCancelledError(reason)
                 yield
             finally:
                 signal.alarm(0)

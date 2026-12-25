@@ -233,13 +233,13 @@ class StagePane(Vertical):
         if pattern is not None:
             self.pattern, self.match = pattern, -1
         output = self.output
-        places = output.places() if isinstance(output, Tests) else list(enumerate(output.lines))
-        for at in (k % len(places) for k in range(self.match + 1, self.match + 1 + len(places))):
-            place, text = places[at]
-            if self.pattern and self.pattern in text:
+        places = output.places() if isinstance(output, Tests) else []
+        texts = [text for _, text in places] if isinstance(output, Tests) else list(output.lines)
+        for at in (k % len(texts) for k in range(self.match + 1, self.match + 1 + len(texts))):
+            if self.pattern and self.pattern in texts[at]:
                 self.match = at
-                if isinstance(output, Tests) and isinstance(place, tuple):
-                    output.go_to(place)
+                if isinstance(output, Tests):
+                    output.go_to(places[at][0])
                 else:
                     output.scroll_to(y=at, animate=False)
                 return ""

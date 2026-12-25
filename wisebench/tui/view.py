@@ -6,6 +6,7 @@ widgets.
 
 import re
 from datetime import datetime
+from typing import cast
 
 from rich.style import Style
 from rich.text import Text
@@ -382,8 +383,7 @@ def queue_rows(waiting: list[Waiting]) -> list[tuple]:
         )
         if running:
             for cell in cells:
-                base = Style.parse(cell.style) if isinstance(cell.style, str) else cell.style
-                cell.style = base + Style(bgcolor=palette.COLOURS["running-ground"])
+                cell.style = cast(Style, cell.style) + Style(bgcolor=palette.COLOURS["running-ground"])
         rows.append((each.key, cells))
     return palette.table(rows)
 

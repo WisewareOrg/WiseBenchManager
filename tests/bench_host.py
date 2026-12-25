@@ -580,12 +580,8 @@ class BenchHost:
         self.marker = f"{name}={value}"
         package = installed_origin().parent
         copy = scratch / "job-package"
-        shutil.copytree(
-            package,
-            copy / "wisebench",
-            dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("__pycache__"),
-        )
+        copy.mkdir()
+        (copy / "wisebench").symlink_to(package, target_is_directory=True)
         mocks = scratch / "mock-bin"
         mocks.mkdir()
         self.systemctl = mocks / "systemctl"

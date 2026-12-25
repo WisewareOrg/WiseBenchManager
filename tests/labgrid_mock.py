@@ -3,7 +3,7 @@
 `install` puts it in place of `labgrid_adapter.holder`, `waiting`, `cancel`, `tags` and `line`, each
 an autospec of the real function, so a call the real one would refuse fails here too. Every answer
 it gives is one `tests/contract/labgrid_adapter_test.py` observes from a real coordinator, in the
-class named for that call; `line` raising `CancelledError` when its reservation is cancelled is observed
+class named for that call; `line` raising `ReservationCancelledError` when its reservation is cancelled is observed
 by the system tier's cancelled waiting job.
 
 Where the mock cannot say what labgrid does, it fails the test through `pytest.fail`, which the code
@@ -23,7 +23,7 @@ from unittest import mock
 import pytest
 
 from wisebench.lab import labgrid_adapter
-from wisebench.lab.labgrid_adapter import CancelledError, LabgridError, Waiter
+from wisebench.lab.labgrid_adapter import LabgridError, ReservationCancelledError, Waiter
 
 ANSWERS = ("holder", "waiting", "cancel", "tags", "line")
 PATIENCE = 30
@@ -185,7 +185,7 @@ class Labgrid:
 
         Raises:
             LabgridError: labgrid is down when the line is joined, or when the place is released.
-            CancelledError: The reservation was cancelled, or labgrid went down, while waiting.
+            ReservationCancelledError: The reservation was cancelled, or labgrid went down, while waiting.
         """
         user = os.environ.get("LG_USERNAME") or getpass.getuser()
         with self._changed:
@@ -206,9 +206,9 @@ class Labgrid:
                 if not settled:
                     pytest.fail(f"{place} was still held after {PATIENCE} s in its line")
                 if not self._waits(token):
-                    raise CancelledError(f"reservation {token} was cancelled")
+                    raise ReservationCancelledError(f"reservation {token} was cancelled")
                 if self.down:
-                    raise CancelledError("the coordinator went away while waiting")
+                    raise ReservationCancelledError("the coordinator went away while waiting")
                 self.holders[place] = user
                 self.acquired.add(token)
                 self.entries.append(place)

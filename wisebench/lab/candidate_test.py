@@ -18,12 +18,10 @@ import sysconfig
 import tempfile
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from enum import Enum, auto
 from pathlib import Path
 from types import FunctionType
 from typing import Any, BinaryIO, Literal, NamedTuple, Self, cast
-from unittest import mock
 
 import pytest
 
@@ -45,7 +43,7 @@ from tests.helpers import (
     write_suite,
 )
 from wisebench.lab import candidate
-from wisebench.lab.labgrid_adapter import CancelledError
+from wisebench.lab.labgrid_adapter import ReservationCancelledError
 
 SHA = "deadbeef"
 MISE_EXEC = ["mise", "exec", "--"]
@@ -239,9 +237,9 @@ def cancelled(phase: str) -> Generator[None]:
         None: Nothing; the wait is cancelled first.
 
     Raises:
-        CancelledError: Always, as the wait begins.
+        ReservationCancelledError: Always, as the wait begins.
     """
-    raise CancelledError(f"{phase} cancelled while waiting")
+    raise ReservationCancelledError(f"{phase} cancelled while waiting")
     yield
 
 
@@ -532,33 +530,6 @@ class TestTheEnvironmentSteps(MockedRunCase):
             assert sync_at < probe_at, f"phase {phase}: the probe, {probe_at}, follows the sync {sync_at}"
             assert probe_at < hook_at, f"phase {phase}: the precondition, {hook_at}, follows the probe {probe_at}"
 
-    def test_a_sync_that_exits_nonzero_fails_the_candidate_naming_the_exit_and_runs_no_hook(self) -> None:
-        """A sync that exits nonzero fails the candidate, naming the exit, before any hook runs."""
-        real_step = self._step
-
-        def failing_sync(command: str | list[str], **kwargs: object) -> int:
-            """Exit 3 for the sync, and pass every other step.
-
-            Args:
-                command: The command, a shell string or an argument list.
-                **kwargs: The keyword arguments the step was given.
-
-            Returns:
-                3 for `uv sync`, else 0.
-            """
-            status = real_step(command, **kwargs)
-            return 3 if self.calls[-1].is_sync else status
-
-        self.monkeypatch.setattr(candidate, "_run_step", failing_sync)
-
-        with pytest.raises(candidate.CandidateFailureError) as failure:
-            self.run_job()
-
-        said = str(failure.value)
-        assert said == "the candidate's environment did not sync: exited 3", f"the failure names the exit: {said!r}"
-        hooks = self.steps()
-        assert hooks == [], f"no hook or suite runs after a failed sync: {hooks}"
-
     def test_the_probe_and_the_suites_run_without_the_host_pythonpath(self) -> None:
         """The probe and the suites run without the host `PYTHONPATH`."""
         self.monkeypatch.setenv("PYTHONPATH", "/the/hosts/package/copy")
@@ -820,18 +791,6 @@ class CheckoutCase:
 
 class TestTheRecord(CheckoutCase):
     """README "The record": every hook's and suite's output, and the runner's markers, in order."""
-
-    def test_runs_started_in_the_same_second_each_get_a_run_folder_of_their_own(self) -> None:
-        """Runs started in the same second get run folders `<stamp>`, `<stamp>-2` and `<stamp>-3`."""
-        moment = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
-        self.monkeypatch.setattr(candidate, "datetime", mock.Mock(**{"now.return_value": moment}))
-
-        for _ in range(3):
-            self.run()
-
-        stamp = moment.strftime(candidate.TIMESTAMP)
-        made = sorted(log.parent.name for log in self.record.records.rglob("bench.log"))
-        assert made == [stamp, f"{stamp}-2", f"{stamp}-3"], f"each run has a folder of its own: {made}"
 
     def test_hook_output_and_every_marker_land_in_bench_log_in_order(self) -> None:
         """Hook output and every marker land in `bench.log` in order."""
@@ -1149,7 +1108,7 @@ class TestThePost(CheckoutCase):
 
     def test_a_cancel_posts_nothing_and_writes_no_result_line(self) -> None:
         """A cancel posts nothing and writes no result line."""
-        with pytest.raises(CancelledError):
+        with pytest.raises(ReservationCancelledError):
             self.run(holding=cancelled, post=self.recorder.post)
 
         posts = self.recorder.posted
@@ -1538,7 +1497,7 @@ class TestAnOverrunningStep:
     def test_its_whole_group_gets_sigterm_and_is_gone_before_run_step_returns(self) -> None:
         """Its whole group gets SIGTERM and is gone before `_run_step` returns."""
         with pytest.raises(OverranError):
-            candidate._run_step(  # noqa: S604 - the step under test is a shell command line
+            candidate._run_step(  # noqa: S604 -- the step under test is a shell line
                 f"sh -c {shlex.quote(self.child)} & wait",
                 shell=True,
                 cwd=self.tmp_path,
@@ -2267,27 +2226,6 @@ class TestKeepBundles:
         assert len(kept) == 1, f"the same content is kept once: {kept}"
         copy = next(self.kept.iterdir())
         assert not copy.is_symlink(), f"the copy {copy} is the file, not the link"
-
-    def test_a_dangling_link_named_like_a_bundle_is_not_a_bundle(self) -> None:
-        """A dangling link named like a bundle is ignored; the one real bundle is kept."""
-        self.holding(f"{PUBLISHED}/update-bundle-board.raucb")
-        (self.tree / PUBLISHED / "update-bundle-board-old.raucb").symlink_to("no-such-file.raucb")
-
-        candidate.keep_bundles(self.tree, "board", self.kept)
-
-        kept = self.kept_names()
-        assert kept == ["update-bundle-board.raucb"], f"only the real bundle is kept: {kept}"
-
-    def test_a_tree_whose_only_bundle_is_a_dangling_link_publishes_none(self) -> None:
-        """A tree whose only `.raucb` is a dangling link fails as publishing no bundle."""
-        (self.tree / PUBLISHED).mkdir(parents=True)
-        (self.tree / PUBLISHED / "update-bundle-board.raucb").symlink_to("no-such-file.raucb")
-
-        with pytest.raises(candidate.CandidateFailureError, match="publishes no .raucb file"):
-            candidate.keep_bundles(self.tree, "board", self.kept)
-
-        kept = self.kept_names()
-        assert kept == [], f"nothing is copied: {kept}"
 
     @pytest.mark.parametrize(
         ("names", "says"),

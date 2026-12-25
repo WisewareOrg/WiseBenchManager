@@ -30,7 +30,7 @@ class LabgridError(Exception):
     """labgrid could not be reached, or refused the call."""
 
 
-class CancelledError(Exception):
+class ReservationCancelledError(Exception):
     """The reservation being waited on no longer exists: it was cancelled."""
 
 
@@ -99,8 +99,7 @@ def _open() -> ClientSession:
                 The started session.
             """
             address = proxymanager.get_grpc_address(_address(), default_port=20408)
-            # labgrid declares ClientSession with attrs' old-style `attr.s`, whose `__init__` ty cannot read.
-            session = ClientSession(address, loop)  # ty: ignore[too-many-positional-arguments]
+            session = ClientSession(address, loop)  # ty: ignore[too-many-positional-arguments] -- attrs' attr.s
             await session.start()
             return session
 
@@ -204,7 +203,7 @@ async def _wait(session: ClientSession, token: str, on_wait: Callable[[], None] 
         on_wait: Called once, on the first poll that comes back waiting.
 
     Raises:
-        CancelledError: The reservation does not exist, or the coordinator went away.
+        ReservationCancelledError: The reservation does not exist, or the coordinator went away.
         RuntimeError: The reservation ended as anything but allocated.
         grpc.aio.AioRpcError: The poll failed for any other reason.
     """
@@ -213,9 +212,9 @@ async def _wait(session: ClientSession, token: str, on_wait: Callable[[], None] 
             response = await session.stub.PollReservation(pb.PollReservationRequest(token=token))
         except grpc.aio.AioRpcError as exc:
             if exc.code() == grpc.StatusCode.FAILED_PRECONDITION:
-                raise CancelledError(f"reservation {token} was cancelled") from exc
+                raise ReservationCancelledError(f"reservation {token} was cancelled") from exc
             if exc.code() == grpc.StatusCode.UNAVAILABLE:
-                raise CancelledError("the coordinator went away while waiting") from exc
+                raise ReservationCancelledError("the coordinator went away while waiting") from exc
             raise
         state = Reservation.from_pb2(response.reservation).state
         if state is ReservationState.allocated:
@@ -297,7 +296,7 @@ def line(place: str, prio: float, on_wait: Callable[[], None] | None = None) -> 
         None: While the place is held.
 
     Raises:
-        CancelledError: The reservation was cancelled, or the coordinator went away, while waiting.
+        ReservationCancelledError: The reservation was cancelled, or the coordinator went away, while waiting.
     """
     token = _call(_reserve, place, prio)
     try:

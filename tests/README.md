@@ -16,7 +16,9 @@ a permanent test. A unit test is not part of its module's layer and may import a
 layering gate reads production modules only.
 
 A unit test file is named after its module, `<module>_test.py`, so the two sort side by side; a
-contract, view or system test file is `test_<what it covers>.py` in its tier's folder.
+contract, view or system test file is `<what it covers>_test.py` in its tier's folder. Only files of
+that form are collected (`python_files` in `pyproject.toml`), because the shared coverage check
+collects no other.
 
 A system case's docstring says which of (i)–(iii) it is there for.
 

@@ -5,6 +5,7 @@ from datetime import datetime
 
 import pytest
 from rich.console import Console
+from rich.style import Style
 from rich.text import Text
 
 from tests.status_helpers import (
@@ -304,6 +305,17 @@ class TestTheQueueTab:
         ], f"place, source, a blank what, the name's sha7, added, the running stage: {rows}"
         places = [cells[0] for _, cells in idle]
         assert places == ["1", "2"], f"nothing running, no place taken: {places}"
+
+    @pytest.mark.usefixtures("local_zone")
+    def test_the_running_row_alone_is_drawn_on_the_running_ground(self) -> None:
+        """The running row alone is drawn on the running ground."""
+        jobs = [job("test", "T3", "hand-zero-1111111", "1111111")]
+
+        (_, running), (_, waiting) = view.queue_rows(rules.queue(seen([BUILDING], LIVE), jobs))
+
+        ground = Style(bgcolor=palette.COLOURS["running-ground"]).bgcolor
+        assert all(cell.style.bgcolor == ground for cell in running), f"every cell of the running row: {running}"
+        assert all(cell.style.bgcolor != ground for cell in waiting), f"no cell of a waiting row: {waiting}"
 
     def test_a_running_run_by_hand_says_so(self) -> None:
         """A running run by hand says so."""

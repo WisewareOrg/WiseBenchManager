@@ -25,7 +25,7 @@ from wisebench.fixtures.plugin import (
     write_mark,
 )
 from wisebench.lab.config import Config
-from wisebench.lab.labgrid_adapter import CancelledError
+from wisebench.lab.labgrid_adapter import ReservationCancelledError
 
 _NETWORK_TIMEOUT = 30
 STOP_WAIT = 300
@@ -497,7 +497,7 @@ class Candidate:
                 fixture erroring during setup or teardown.
             CandidateFailureError: A `build`/`bundle` hook, or a test's own call (pytest exit 1),
                 failed.
-            CancelledError: `holding` raised it: the run ends with no `run <outcome>` line.
+            ReservationCancelledError: `holding` raised it: the run ends with no `run <outcome>` line.
             Exception: Any other step raised (a dirty tree, git itself), or `post` raised (the
                 run ends as `run error`), propagated unwrapped. A bench fault is re-raised after it
                 is posted; a fault post that raises is logged and does not replace it.
@@ -529,7 +529,7 @@ class Candidate:
         except CandidateFailureError:
             outcome = "failed"
             raise
-        except CancelledError:
+        except ReservationCancelledError:
             outcome = None
             raise
         except Exception as fault:
@@ -817,7 +817,7 @@ class Candidate:
             CandidateFailureError: `build` or `bundle` exited nonzero.
         """
         failure_cls = BenchFailureError if name == "precondition" else CandidateFailureError
-        code = _run_step(  # noqa: S604 - the step is a shell command line the repository configures
+        code = _run_step(  # noqa: S604 -- the bench.toml hook of the tree under test: a pull request author's
             command,
             shell=True,
             cwd=tree,

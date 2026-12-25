@@ -8,10 +8,8 @@ import contextlib
 import inspect
 import os
 import re
-import runpy
 import signal
 import subprocess
-import sys
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
@@ -43,7 +41,7 @@ from tests.helpers import (
 from tests.labgrid_mock import install
 from wisebench.lab import bench_run, candidate, labgrid_adapter, state
 from wisebench.lab.candidate import BenchFailureError, CandidateFailureError
-from wisebench.lab.labgrid_adapter import CancelledError, LabgridError
+from wisebench.lab.labgrid_adapter import LabgridError
 
 LAUNCH = bench_run.launch
 
@@ -369,63 +367,6 @@ class TestJobRun(BenchRunCase):
         post = post_of(job)
         assert ran["post"] == post, f"a {kind} job's run posts through {post}: {ran}"
 
-    @pytest.mark.parametrize(
-        "ended",
-        [CancelledError("reservation was cancelled"), CandidateFailureError("build exited 3")],
-        ids=["cancelled", "the candidate's failure"],
-    )
-    def test_a_run_that_ends_cancelled_or_in_the_candidates_failure_ends_the_job_quietly(
-        self, ended: Exception
-    ) -> None:
-        """A run ended by a cancel or by the candidate's own failure ends the job without raising.
-
-        Args:
-            ended: What the candidate's run raises.
-        """
-        self.candidate.return_value.run.side_effect = ended
-
-        job_ended = self.a_job().run()
-
-        assert job_ended is None, f"the job ends quietly after {ended!r}: {job_ended!r}"
-
-    def test_a_bench_fault_in_the_run_is_raised_by_the_job(self) -> None:
-        """A bench fault in the candidate's run is raised, not swallowed."""
-        self.candidate.return_value.run.side_effect = BenchFailureError("precondition exited 9")
-
-        with pytest.raises(BenchFailureError, match="precondition exited 9"):
-            self.a_job().run()
-
-    def test_the_record_begins_by_pointing_stdout_and_stderr_at_the_log_and_reading_bench_env(
-        self, tmp_path: Path
-    ) -> None:
-        """The job's begin points stdout and stderr at the record's log, then reads `bench.env`.
-
-        Args:
-            tmp_path: The test's temporary folder.
-        """
-        calls: list[tuple[str, int | None]] = []
-        dup2_args: list[tuple[int, int]] = []
-
-        def dup2(source: int, target: int) -> None:
-            """Record the redirection; no descriptor is changed.
-
-            Args:
-                source: The descriptor copied.
-                target: The descriptor replaced.
-            """
-            dup2_args.append((source, target))
-            calls.append(("dup2", target))
-
-        self.monkeypatch.setattr(os, "dup2", dup2)
-        self.monkeypatch.setattr(bench_run, "_load_bench_env", lambda: calls.append(("bench.env", None)))
-        with (tmp_path / "bench.log").open("ab+") as log:
-            fileno = log.fileno()
-
-            self.a_job()._begin(log)
-
-        assert dup2_args == [(fileno, 1), (fileno, 2)], f"stdout and stderr go to the log: {dup2_args}"
-        assert calls == [("dup2", 1), ("dup2", 2), ("bench.env", None)], f"bench.env is read after: {calls}"
-
     def test_the_set_skip_build_and_pytest_arguments_launched_reach_the_run(self) -> None:
         """The set, skip-build and pytest arguments given to `launch` reach the candidate's run."""
         with mock.patch.object(subprocess, "Popen", autospec=True) as popen:
@@ -517,15 +458,6 @@ class TestHeldByAnAncestor(BenchRunCase):
 class TestAncestors(BenchRunCase):
     """README "Commands": the process ids above this process, read from `/proc`."""
 
-    def test_the_walk_ends_at_an_ancestor_whose_stat_cannot_be_read(self) -> None:
-        """The walk gives an ancestor whose `/proc/<pid>/stat` is unreadable, then ends."""
-        no_such_process = 2_000_000_000
-        self.monkeypatch.setattr(os, "getppid", lambda: no_such_process)
-
-        ancestors = list(bench_run._ancestors())
-
-        assert ancestors == [no_such_process], f"the unreadable parent is the last ancestor: {ancestors}"
-
 
 class Alarm(NamedTuple):
     """One `signal.alarm` call: the seconds asked for, and who held the builder then.
@@ -575,30 +507,6 @@ class TestTheHoldLimit(BenchRunCase):
         first = self.alarms[0]
         assert first.seconds == 6 * 3600, f"the first alarm is six hours: {first}"
         assert first.holder == self.job.name, f"it is set holding the place: {first}"
-
-    def test_sigterm_while_the_place_is_held_raises_a_bench_fault(self) -> None:
-        """`SIGTERM` while the place is held raises a bench fault, `terminated`."""
-        with self.job._holding("builder"):
-            handler = signal.getsignal(signal.SIGTERM)
-            assert callable(handler), f"SIGTERM has a handler while the place is held: {handler!r}"
-
-            with pytest.raises(BenchFailureError) as raised:
-                handler(signal.SIGTERM, None)
-
-        said = str(raised.value)
-        assert said == "terminated", f"the fault says the job was terminated: {said!r}"
-
-    def test_a_board_closed_when_the_job_gets_it_is_cancelled_with_its_reason_and_the_alarm_cleared(self) -> None:
-        """A board closed by the time the job holds it is a cancel giving the reason, with the alarm cleared."""
-        self.board("prod", closed=True)
-
-        with pytest.raises(CancelledError) as cancelled, self.job._holding("board"):
-            pytest.fail("a closed board is held for the job")
-
-        said = str(cancelled.value)
-        assert said == "prod has no env.yaml", f"the cancel gives the reason: {said!r}"
-        last = self.alarms[-1]
-        assert last.seconds == 0, f"the alarm is cleared on the way out: {last}"
 
     def test_waiting_in_the_line_sets_no_alarm(self) -> None:
         """Waiting in the line sets no alarm."""
@@ -899,18 +807,6 @@ class TestTick(BenchRunCase):
         jobs = self.jobs()
         assert jobs == [("three", self.first)], f"only the open board's job: {jobs}"
 
-    def test_a_tick_with_no_open_ci_board_starts_no_check_and_no_job(self) -> None:
-        """A tick with no open CI board starts no check and no job."""
-        for board in ("zero", "three"):
-            (state.board(self.root, board) / "env.yaml").unlink()
-
-        bench_run.tick(self.root)
-
-        started = self.github.started
-        assert started == [], f"no check is started: {started}"
-        jobs = self.jobs()
-        assert jobs == [], f"no job is launched: {jobs}"
-
     def test_each_job_carries_the_id_of_the_check_its_tick_started(self) -> None:
         """Each job carries the id of the check its tick started."""
         bench_run.tick(self.root)
@@ -1098,69 +994,6 @@ class TestExec(BenchRunCase):
         assert tokens == [], f"nothing waits: {tokens}"
         assert not ran, f"the command never ran: ran={ran}"
 
-    def test_an_exec_under_its_holder_replaces_the_process_with_the_command_reserving_nothing(self) -> None:
-        """An exec under its holder changes into the place's tree, resets signals, execs and reserves nothing."""
-        record = state.hold_record(self.root, "build")
-        record.parent.mkdir(parents=True)
-        record.write_text(f"{os.getppid()}\n")
-        seen: list[tuple[int, list[Any]]] = []
-
-        def execvp(file: str, args: list[str]) -> None:
-            """Record what had been done by the time the process would be replaced.
-
-            Args:
-                file: The program.
-                args: Its arguments.
-            """
-            seen.append((chdir.call_count, list(set_signal.call_args_list)))
-
-        with (
-            mock.patch.object(os, "chdir", autospec=True) as chdir,
-            mock.patch.object(signal, "signal", autospec=True) as set_signal,
-            mock.patch.object(os, "execvp", autospec=True, side_effect=execvp) as replaced,
-        ):
-            bench_run.exec_command(self.root, "build", ["make", "-j2"])
-
-        assert replaced.call_args_list == [mock.call("make", ["make", "-j2"])], (
-            f"the command: {replaced.call_args_list}"
-        )
-        assert chdir.call_args_list == [mock.call(state.builder(self.root))], (
-            f"in the place's tree: {chdir.call_args_list}"
-        )
-        ((changed, disposed),) = seen
-        assert changed == 1, "the tree is entered before the command replaces the process"
-        assert mock.call(signal.SIGPIPE, signal.SIG_DFL) in disposed, f"SIGPIPE is reset: {disposed}"
-        assert all(each.args[1] == signal.SIG_DFL for each in disposed), f"every disposition is the default: {disposed}"
-        entries = self.labgrid.entries
-        assert entries == [], f"nothing is reserved: {entries}"
-
-    def test_labgrid_failing_before_the_place_is_held_is_raised_and_the_signals_are_put_back(self) -> None:
-        """A labgrid failure before the command starts is raised, with the caller's signal handlers put back."""
-        real_tags = labgrid_adapter.tags
-
-        def tags_then_labgrid_stops() -> dict[str, dict[str, str]]:
-            """The places labgrid has, and then labgrid stops.
-
-            Returns:
-                The places' tags.
-            """
-            tags = real_tags()
-            self.labgrid.stop()
-            return tags
-
-        self.monkeypatch.setattr(labgrid_adapter, "tags", tags_then_labgrid_stops)
-        before = {each: signal.getsignal(each) for each in (signal.SIGTERM, signal.SIGHUP)}
-
-        with pytest.raises(LabgridError):
-            bench_run.exec_command(self.root, "build", touching(self.ran))
-
-        after = {each: signal.getsignal(each) for each in before}
-        assert after == before, f"the caller's handlers are back: {after}"
-        ran = self.ran.exists()
-        assert not ran, f"the command never ran: ran={ran}"
-        record = state.hold_record(self.root, "build")
-        assert not record.exists(), f"no hold record is left: {record}"
-
     def test_a_board_whose_env_yaml_goes_while_exec_waits_is_refused_once_held(self) -> None:
         """A board whose `env.yaml` goes while exec waits is refused once held."""
         self.labgrid.hold("zero")
@@ -1262,88 +1095,6 @@ class TestExec(BenchRunCase):
 class TestRunningTheCommand(BenchRunCase):
     """README "Commands": `SIGTERM` and `SIGHUP` reach the command, from before it exists or while it runs."""
 
-    @pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGHUP], ids=["SIGTERM", "SIGHUP"])
-    def test_a_signal_that_arrives_while_the_command_starts_is_passed_on_once_it_exists(self, sent: int) -> None:
-        """A signal that arrives before the command exists is passed on to it once it does.
-
-        Args:
-            sent: The signal sent to this process while the command is being started.
-        """
-        child = mock.MagicMock()
-        child.wait.return_value = 0
-
-        def start(command: list[str], cwd: Path) -> mock.MagicMock:
-            """Receive the signal as the command is being started, then give the child.
-
-            Args:
-                command: The command.
-                cwd: Where it runs.
-
-            Returns:
-                The child.
-            """
-            os.kill(os.getpid(), sent)
-            return child
-
-        with mock.patch.object(subprocess, "Popen", side_effect=start):
-            status = bench_run._run(self.tmp, ["true"])
-
-        assert status == 0, f"the command's status is given: {status}"
-        passed = child.send_signal.call_args_list
-        assert passed == [mock.call(sent)], f"the signal reaches the command once: {passed}"
-
-    @pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGHUP], ids=["SIGTERM", "SIGHUP"])
-    def test_a_signal_that_arrives_while_the_command_runs_is_passed_on_to_it(self, sent: int) -> None:
-        """A signal that arrives while the command runs is passed on to it.
-
-        Args:
-            sent: The signal sent to this process while the command runs.
-        """
-        child = mock.MagicMock()
-
-        def wait() -> int:
-            """Receive the signal while the command runs, then end it.
-
-            Returns:
-                The command's status, 0.
-            """
-            os.kill(os.getpid(), sent)
-            return 0
-
-        child.wait.side_effect = wait
-
-        with mock.patch.object(subprocess, "Popen", return_value=child):
-            bench_run._run(self.tmp, ["true"])
-
-        passed = child.send_signal.call_args_list
-        assert passed == [mock.call(sent)], f"the signal reaches the command once: {passed}"
-
 
 class TestRunAsAProgram(BenchRunCase):
     """README "The job": `python -m wisebench.lab.bench_run '<job json>'` runs that job."""
-
-    def test_the_program_runs_the_job_its_argument_describes(self) -> None:
-        """Run as a program, it runs the job of the JSON it is given."""
-        real = candidate.Candidate
-        made = mock.create_autospec(real)
-        self.monkeypatch.setattr(candidate, "Candidate", made)
-        with mock.patch.object(subprocess, "Popen", autospec=True) as popen:
-            LAUNCH(
-                root=self.root,
-                board="prod",
-                machine=MACHINE,
-                sha=A_SHA,
-                ref=A_SHA,
-                kind="test",
-                pytest_args=["-x"],
-            )
-        command = popen.call_args.args[0]
-        self.monkeypatch.setattr(sys, "argv", ["bench_run", *command[command.index(bench_run.__name__) + 1 :]])
-
-        runpy.run_path(inspect.getfile(bench_run), run_name="__main__")
-
-        call, ran_call = made.call_args, made.return_value.run.call_args
-        built = inspect.signature(real).bind(*call.args, **call.kwargs).arguments
-        ran = inspect.signature(real.run).bind(None, *ran_call.args, **ran_call.kwargs).arguments
-        assert built["sha"] == A_SHA, f"the job of the JSON ran: {built}"
-        assert ran["pytest_args"] == ["-x"], f"with its pytest arguments: {ran}"

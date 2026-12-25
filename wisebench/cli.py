@@ -93,7 +93,3 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(f"started {name} {sha}")
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

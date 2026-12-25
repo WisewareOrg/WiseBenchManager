@@ -25,7 +25,7 @@ class CheckRuns(list):
     """Check runs as PyGithub pages them: iterable, with a `totalCount`."""
 
     @property
-    def totalCount(self) -> int:  # noqa: N802 - PyGithub's spelling
+    def totalCount(self) -> int:  # noqa: N802 -- PyGithub's spelling
         """How many check runs the page holds.
 
         Returns:
