@@ -62,7 +62,7 @@ def _reports(path: Path) -> list[dict]:
 class Records:
     """The runs under a records directory, re-parsed only when a file's (mtime, size) changed."""
 
-    def __init__(self, directory: str | Path):
+    def __init__(self, directory: str | Path) -> None:
         """An empty cache over `directory`.
 
         Args:
@@ -71,7 +71,7 @@ class Records:
         self.directory = Path(directory)
         self._cache = {}
 
-    def runs(self):
+    def runs(self) -> list[Run]:
         """Every run folder holding a `bench.log` that has a `run started` line, newest first.
 
         A folder that vanishes or cannot be read is left out.

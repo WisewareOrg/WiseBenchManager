@@ -76,7 +76,7 @@ class TestTheTreesOwnEnvironment:
         sha = self.locked_project("0.1")
         posted = []
 
-        with pytest.raises(candidate.CandidateFailure) as raised:
+        with pytest.raises(candidate.CandidateFailureError) as raised:
             a_job(self.tmp_path, sha=sha, syncs=True).run(
                 write_lg_env(self.tmp_path),
                 [],

@@ -18,10 +18,12 @@ import sysconfig
 import tempfile
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import Enum, auto
 from pathlib import Path
 from types import FunctionType
-from typing import Any, BinaryIO, Literal, NamedTuple
+from typing import Any, BinaryIO, Literal, NamedTuple, Self, cast
+from unittest import mock
 
 import pytest
 
@@ -43,7 +45,7 @@ from tests.helpers import (
     write_suite,
 )
 from wisebench.lab import candidate
-from wisebench.lab.labgrid_adapter import Cancelled
+from wisebench.lab.labgrid_adapter import ReservationCancelledError
 
 SHA = "deadbeef"
 MISE_EXEC = ["mise", "exec", "--"]
@@ -54,7 +56,7 @@ TIMESTAMP = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00"
 class Record:
     """The one run folder a job writes under `records`, read back."""
 
-    def __init__(self, records: Path):
+    def __init__(self, records: Path) -> None:
         """Keep `records`, the folder the job writes its one run folder in.
 
         Args:
@@ -63,11 +65,11 @@ class Record:
         self.records = records
 
     @property
-    def folder(self):
+    def folder(self) -> Path:
         """The run's own folder, the one holding `bench.log`."""
         return next(self.records.rglob("bench.log")).parent
 
-    def lines(self):
+    def lines(self) -> list[str]:
         """Every line of the run's `bench.log`.
 
         Returns:
@@ -75,7 +77,7 @@ class Record:
         """
         return (self.folder / "bench.log").read_text().splitlines()
 
-    def markers(self):
+    def markers(self) -> list[str]:
         """The run's `bench:` lines, their timestamps stripped.
 
         Returns:
@@ -89,48 +91,48 @@ class Call(NamedTuple):
 
     Attributes:
         command: The hook's shell string, or the argument list.
-        env: The environment the call was given; None when it had none.
+        env: The environment the call was given; empty when it had none.
     """
 
     command: str | list
-    env: dict | None
+    env: dict[str, str]
 
     @property
-    def is_git(self):
+    def is_git(self) -> bool:
         """Whether it is a git command."""
         return isinstance(self.command, list) and self.command[:1] == ["git"]
 
     @property
-    def under_mise(self):
+    def under_mise(self) -> list | None:
         """The command `mise exec --` runs; None when it is not run under `mise exec`."""
         if isinstance(self.command, list) and self.command[:3] == MISE_EXEC:
             return self.command[len(MISE_EXEC) :]
         return None
 
     @property
-    def is_sync(self):
+    def is_sync(self) -> bool:
         """Whether it is the candidate environment's `uv sync`, under `mise exec`."""
         return (self.under_mise or [])[:2] == ["uv", "sync"]
 
     @property
-    def is_probe(self):
+    def is_probe(self) -> bool:
         """Whether it is the start probe: the candidate's `pytest --help`, under `mise exec`."""
         return self.pytest_python is not None and "--help" in self.command
 
     @property
-    def pytest_python(self):
+    def pytest_python(self) -> str | None:
         """The interpreter of `mise exec -- <python> -m pytest …`; None for any other command."""
         program = self.under_mise or []
         return program[0] if program[1:3] == ["-m", "pytest"] else None
 
     @property
-    def name(self):
+    def name(self) -> str:
         """A hook's command, or the suite directory pytest is given."""
         if isinstance(self.command, str):
             return self.command
         return self.command[self.command.index("pytest") + 1]
 
-    def given(self, flag: str):
+    def given(self, flag: str) -> str | None:
         """The value the command gives `flag`; None when it is not given.
 
         Args:
@@ -144,7 +146,7 @@ class Call(NamedTuple):
         return self.command[self.command.index(flag) + 1]
 
 
-def own_python(tree: Path):
+def own_python(tree: Path) -> str:
     """ADR 0007 rev 1's interpreter of `tree`'s own locked environment, `<tree>/.venv/bin/python`.
 
     Args:
@@ -180,7 +182,7 @@ class PostRecorder:
     `raises` is whether every post raises `OSError("post failed <n>")`.
     """
 
-    def __init__(self, record: Record):
+    def __init__(self, record: Record) -> None:
         """Record the posts of the run whose record is `record`; posts succeed.
 
         Args:
@@ -189,7 +191,7 @@ class PostRecorder:
         self.record = record
         self.events, self.phases, self.posted, self.failures, self.raises = [], [], [], [], False
 
-    def post(self, outcome: BaseException | None, run_dir: Path):
+    def post(self, outcome: BaseException | None, run_dir: Path) -> None:
         """Record the call, then raise if `raises` is set.
 
         Args:
@@ -237,9 +239,9 @@ def cancelled(phase: str) -> Generator[None]:
         None: Nothing; the wait is cancelled first.
 
     Raises:
-        Cancelled: Always, as the wait begins.
+        ReservationCancelledError: Always, as the wait begins.
     """
-    raise Cancelled(f"{phase} cancelled while waiting")
+    raise ReservationCancelledError(f"{phase} cancelled while waiting")
     yield
 
 
@@ -250,7 +252,7 @@ class MockedRunCase:
     """
 
     @pytest.fixture(autouse=True)
-    def _mocked(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    def _mocked(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """Run in `tmp_path`, with every subprocess call recorded and none run.
 
         Args:
@@ -264,7 +266,7 @@ class MockedRunCase:
         monkeypatch.setattr(candidate.subprocess, "run", self._run)
         monkeypatch.setattr(candidate, "_run_step", self._step)
 
-    def _run(self, command: str | list[str], **kwargs: Any):
+    def _run(self, command: str | list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         """Record the call and answer it as a passing git or other command.
 
         Args:
@@ -275,14 +277,14 @@ class MockedRunCase:
             The completed process, with the commit in its output for `git rev-parse`.
         """
         recorded = command if isinstance(command, str) else list(command)
-        self.calls.append(Call(recorded, kwargs.get("env")))
+        self.calls.append(Call(recorded, cast("dict[str, str]", kwargs.get("env") or {})))
         if isinstance(command, list) and command[:2] == ["git", "rev-parse"]:
             return subprocess.CompletedProcess(command, 0, stdout=f"{SHA}\n")
         if isinstance(command, list) and command[:2] == ["git", "status"]:
             return subprocess.CompletedProcess(command, 0, stdout="")
         return subprocess.CompletedProcess(command, 0)
 
-    def _step(self, command: str | list[str], **kwargs: Any):
+    def _step(self, command: str | list[str], **kwargs: object) -> int:
         """Record the step and pass it.
 
         Args:
@@ -292,28 +294,41 @@ class MockedRunCase:
         Returns:
             The exit status, always 0.
         """
-        self.calls.append(Call(command if isinstance(command, str) else list(command), kwargs.get("env")))
+        self.calls.append(
+            Call(
+                command if isinstance(command, str) else list(command), cast("dict[str, str]", kwargs.get("env") or {})
+            )
+        )
         return 0
 
-    def mocked_job(self, hooks: dict[str, str] | None = None, **options: Any):
+    def mocked_job(
+        self,
+        hooks: dict[str, str] | None = None,
+        *,
+        set_name: str | None = None,
+        syncs: bool = False,
+        skip_build: bool = False,
+    ) -> candidate.Candidate:
         """A job whose `bench.toml` runs `hooks`, each `true` by default.
 
         Args:
             hooks: The commands of `bench.toml`'s hooks.
-            **options: As `a_job` takes them.
+            set_name: As `a_job` takes it.
+            syncs: As `a_job` takes it.
+            skip_build: As `a_job` takes it.
 
         Returns:
             The job.
         """
         write_bench_toml(self.tmp_path, **(hooks or {}))
-        return a_job(self.tmp_path, sha=SHA, **options)
+        return a_job(self.tmp_path, sha=SHA, set_name=set_name, syncs=syncs, skip_build=skip_build)
 
     def run(
         self,
         job: candidate.Candidate,
         args: Sequence[str] = (),
         holding: Callable[[str], contextlib.AbstractContextManager[None]] = already_held,
-    ):
+    ) -> None:
         """Run `job` with the board's env file, `<tmp_path>/env.yaml`, and the pytest `args`.
 
         Args:
@@ -323,7 +338,7 @@ class MockedRunCase:
         """
         job.run(str(self.tmp_path / "env.yaml"), list(args), holding=holding)
 
-    def steps(self):
+    def steps(self) -> list[Call]:
         """The recorded hooks and suites, without the git calls and the environment's.
 
         Returns:
@@ -331,7 +346,7 @@ class MockedRunCase:
         """
         return [call for call in self.calls if not (call.is_git or call.is_sync or call.is_probe)]
 
-    def named_steps(self):
+    def named_steps(self) -> dict[str, Call]:
         """Each recorded hook and suite by its name in `STEPS`.
 
         Returns:
@@ -339,7 +354,7 @@ class MockedRunCase:
         """
         return dict(zip(STEPS, self.steps(), strict=True))
 
-    def git_calls(self, subcommand: str):
+    def git_calls(self, subcommand: str) -> list[int]:
         """The places in `calls` of each `git <subcommand>`.
 
         Args:
@@ -355,7 +370,7 @@ class TestAMockedRun(MockedRunCase):
     """README "The job": a run checks out each phase, then runs its hooks and its suite."""
 
     @pytest.fixture(autouse=True)
-    def _job(self, _mocked: None):
+    def _job(self, _mocked: None) -> None:
         """Run without `PYTHONUNBUFFERED` in the environment.
 
         Args:
@@ -363,15 +378,15 @@ class TestAMockedRun(MockedRunCase):
         """
         self.monkeypatch.delenv("PYTHONUNBUFFERED", raising=False)
 
-    def run_with_arguments(self, **options: Any):
+    def run_with_arguments(self, skip_build: bool = False) -> None:
         """Run a job with the pytest arguments `-k x`, its own environment method running.
 
         Args:
-            **options: As `a_job` takes them.
+            skip_build: As `a_job` takes it.
         """
-        self.run(self.mocked_job(syncs=True, **options), args=["-k", "x"])
+        self.run(self.mocked_job(syncs=True, skip_build=skip_build), args=["-k", "x"])
 
-    def test_each_phase_checks_out_its_commit_then_runs_its_steps_in_order(self):
+    def test_each_phase_checks_out_its_commit_then_runs_its_steps_in_order(self) -> None:
         """Each phase checks out its commit then runs its steps in order."""
         self.run_with_arguments()
 
@@ -393,7 +408,7 @@ class TestAMockedRun(MockedRunCase):
             f"the board's checkout, call {checkouts[1]}, comes before its precondition, {board}"
         )
 
-    def test_each_hook_runs_its_configured_command(self):
+    def test_each_hook_runs_its_configured_command(self) -> None:
         """Each hook runs its configured command."""
         self.run_with_arguments()
 
@@ -402,7 +417,7 @@ class TestAMockedRun(MockedRunCase):
             ran = steps[name].command
             assert ran == "true", f"{name} runs the configured `true`, not {ran!r}"
 
-    def test_only_the_target_suite_gets_the_board_the_candidate_and_the_arguments(self):
+    def test_only_the_target_suite_gets_the_board_the_candidate_and_the_arguments(self) -> None:
         """Only the target suite gets the board the candidate and the arguments."""
         self.run_with_arguments()
 
@@ -415,7 +430,7 @@ class TestAMockedRun(MockedRunCase):
         assert candidate_given == SHA, f"it gets the candidate {SHA}, not {candidate_given}"
         assert target.command[-2:] == ["-k", "x"], f"the arguments come last: {target.command}"
 
-    def test_each_suite_runs_pytest_on_the_trees_own_interpreter_under_mise(self):
+    def test_each_suite_runs_pytest_on_the_trees_own_interpreter_under_mise(self) -> None:
         """Each suite runs pytest on the tree's own interpreter under mise."""
         self.run_with_arguments()
 
@@ -424,7 +439,7 @@ class TestAMockedRun(MockedRunCase):
             suite = self.named_steps()[name]
             assert suite.pytest_python == python, f"{name} runs `mise exec -- {python} -m pytest`: {suite.command}"
 
-    def test_both_suites_tee_their_output_unbuffered(self):
+    def test_both_suites_tee_their_output_unbuffered(self) -> None:
         """Both suites tee their output unbuffered."""
         self.run_with_arguments()
 
@@ -437,7 +452,7 @@ class TestAMockedRun(MockedRunCase):
         tee, arguments = target.index("--capture=tee-sys"), target.index("-k")
         assert tee < arguments, f"the given arguments, at {arguments}, follow the tee, {tee}"
 
-    def test_the_target_suite_gets_the_commit_and_no_step_is_told_the_build_was_skipped(self):
+    def test_the_target_suite_gets_the_commit_and_no_step_is_told_the_build_was_skipped(self) -> None:
         """The target suite gets the commit and no step is told the build was skipped."""
         self.run_with_arguments()
 
@@ -447,7 +462,7 @@ class TestAMockedRun(MockedRunCase):
         sha = steps["target_suite"].env["BENCH_SHA"]
         assert sha == SHA, f"the target suite gets BENCH_SHA={SHA}, not {sha}"
 
-    def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(self):
+    def test_each_suite_gets_its_own_record_dir_inside_the_run_folder(self) -> None:
         """Each suite gets its own record dir inside the run folder."""
         self.run_with_arguments()
 
@@ -458,7 +473,7 @@ class TestAMockedRun(MockedRunCase):
             given = steps[name].env["BENCH_RECORD_DIR"]
             assert given == str(run_dir / name), f"{name} records in {run_dir / name}, not {given}"
 
-    def test_skip_build_skips_build_bundle_and_the_host_suite_and_gives_no_candidate(self):
+    def test_skip_build_skips_build_bundle_and_the_host_suite_and_gives_no_candidate(self) -> None:
         """A skipped build skips the build, the bundle and the host suite, and gives no candidate."""
         self.run_with_arguments(skip_build=True)
 
@@ -478,7 +493,7 @@ class TestAMockedRun(MockedRunCase):
             skipped = step.env["BENCH_SKIP_BUILD"]
             assert skipped == "true", f"{step.name} gets BENCH_SKIP_BUILD=true, not {skipped!r}"
 
-    def test_a_phase_never_fetches(self):
+    def test_a_phase_never_fetches(self) -> None:
         """A phase never fetches."""
         git = MockGit(self.monkeypatch, lambda command: ("", "", 0))
 
@@ -491,11 +506,11 @@ class TestAMockedRun(MockedRunCase):
 class TestTheEnvironmentSteps(MockedRunCase):
     """README "The job" and ADR 0007 rev 1: each phase syncs, then probes, its candidate's environment."""
 
-    def run_job(self):
+    def run_job(self) -> None:
         """Run a job whose own environment method runs."""
         self.run(self.mocked_job(syncs=True))
 
-    def test_each_phase_syncs_then_probes_before_its_precondition(self):
+    def test_each_phase_syncs_then_probes_before_its_precondition(self) -> None:
         """Each phase syncs then probes before its precondition."""
         self.run_job()
 
@@ -517,7 +532,7 @@ class TestTheEnvironmentSteps(MockedRunCase):
             assert sync_at < probe_at, f"phase {phase}: the probe, {probe_at}, follows the sync {sync_at}"
             assert probe_at < hook_at, f"phase {phase}: the precondition, {hook_at}, follows the probe {probe_at}"
 
-    def test_the_probe_and_the_suites_run_without_the_host_pythonpath(self):
+    def test_the_probe_and_the_suites_run_without_the_host_pythonpath(self) -> None:
         """The probe and the suites run without the host `PYTHONPATH`."""
         self.monkeypatch.setenv("PYTHONPATH", "/the/hosts/package/copy")
 
@@ -547,7 +562,7 @@ class TestTheBuilderPhase(MockedRunCase):
     """
 
     @pytest.fixture(autouse=True)
-    def _builder(self, _mocked: None):
+    def _builder(self, _mocked: None) -> None:
         """Make a job with hooks of its own, a recorder, and the image and bundle paths.
 
         Args:
@@ -560,7 +575,7 @@ class TestTheBuilderPhase(MockedRunCase):
         self.partial = self.image.with_name(f"{self.image.name}.partial")
         self.bundle = leave_bundle(self.tmp_path).name
 
-    def run_job(self, holding: Callable[[str], contextlib.AbstractContextManager[None]] | None = None):
+    def run_job(self, holding: Callable[[str], contextlib.AbstractContextManager[None]] | None = None) -> None:
         """Run the job, the recorder's holds by default.
 
         Args:
@@ -568,7 +583,7 @@ class TestTheBuilderPhase(MockedRunCase):
         """
         self.run(self.job, holding=holding or self.recorder.holding)
 
-    def named(self, names: list[str]):
+    def named(self, names: list[str]) -> list[str]:
         """`names`, with `BUILT` as the name of the bundle the build leaves.
 
         Args:
@@ -579,7 +594,7 @@ class TestTheBuilderPhase(MockedRunCase):
         """
         return [self.bundle if name == BUILT else name for name in names]
 
-    def ran(self):
+    def ran(self) -> list[str]:
         """Each hook's command and each suite's path, in the order they ran.
 
         Returns:
@@ -587,7 +602,7 @@ class TestTheBuilderPhase(MockedRunCase):
         """
         return [step.name for step in self.steps()]
 
-    def files_in(self, folder: Path):
+    def files_in(self, folder: Path) -> list[str] | None:
         """The names in `folder`, sorted; None when it does not exist.
 
         Args:
@@ -609,7 +624,7 @@ class TestTheBuilderPhase(MockedRunCase):
     )
     def test_the_build_runs_holding_the_builder_only_when_no_image_is_kept(
         self, before: dict[str, list[str]], holds_the_builder: bool, steps: list[str], kept: list[str]
-    ):
+    ) -> None:
         """The build runs holding the builder only when no image is kept.
 
         Args:
@@ -636,7 +651,7 @@ class TestTheBuilderPhase(MockedRunCase):
         partial = self.files_in(self.partial)
         assert partial is None, f"no partial image is left: {partial}"
 
-    def test_a_waiter_that_finds_the_image_kept_once_it_holds_the_builder_skips_its_build(self):
+    def test_a_waiter_that_finds_the_image_kept_once_it_holds_the_builder_skips_its_build(self) -> None:
         """A waiter that finds the image kept once it holds the builder skips its build."""
 
         @contextlib.contextmanager
@@ -663,7 +678,7 @@ class TestTheBuilderPhase(MockedRunCase):
         markers = self.record.markers()
         assert "stage build skipped" in markers, f"the record says it skipped: {markers}"
 
-    def test_the_builder_is_released_before_the_board_is_held(self):
+    def test_the_builder_is_released_before_the_board_is_held(self) -> None:
         """The builder is released before the board is held."""
         self.run_job()
 
@@ -697,7 +712,7 @@ class TestTheBuilderPhase(MockedRunCase):
     )
     def test_each_phases_steps_get_that_phases_environment(
         self, names: tuple[str, ...], environment: dict[str, str | None], options: dict[str, Callable[[Any], Path]]
-    ):
+    ) -> None:
         """Each phase's steps get that phase's environment.
 
         Args:
@@ -714,6 +729,7 @@ class TestTheBuilderPhase(MockedRunCase):
                 given = step.env.get(variable)
                 assert given == value, f"{name} gets {variable}={value}, not {given!r}"
             priority = step.env.get("BENCH_PRIORITY")
+            assert priority is not None, f"{name} gets a priority"
             assert float(priority) == -1, f"{name} gets the job's priority -1, not {priority!r}"
             for flag, path_of in options.items():
                 path, given = str(path_of(self)), step.given(flag)
@@ -727,7 +743,7 @@ class CheckoutCase:
     """
 
     @pytest.fixture(autouse=True)
-    def _checkout(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    def _checkout(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         """Make the checkout in `tmp_path`, with hooks and suites that pass.
 
         Args:
@@ -750,18 +766,20 @@ class CheckoutCase:
         self,
         job: candidate.Candidate | None = None,
         holding: Callable[[str], contextlib.AbstractContextManager[None]] = already_held,
-        **given: Any,
-    ):
+        post: Callable[[Exception | None, Path], None] | None = None,
+        begin: Callable[[BinaryIO], None] | None = None,
+    ) -> None:
         """Run `job`, the checkout's own by default, with the board's env file.
 
         Args:
             job: The job to run; the checkout's own when None.
             holding: The `holding` the run is given.
-            **given: The other keyword arguments of the run.
+            post: The `post` the run is given.
+            begin: The `begin` the run is given.
         """
-        (job or a_job(self.tmp_path)).run(self.lg_env, [], holding=holding, **given)
+        (job or a_job(self.tmp_path)).run(self.lg_env, [], holding=holding, post=post, begin=begin)
 
-    def name(self, sha: str | None = None):
+    def name(self, sha: str | None = None) -> str:
         """The job's labgrid name for `sha`, the checkout's HEAD by default.
 
         Args:
@@ -776,7 +794,7 @@ class CheckoutCase:
 class TestTheRecord(CheckoutCase):
     """README "The record": every hook's and suite's output, and the runner's markers, in order."""
 
-    def test_hook_output_and_every_marker_land_in_bench_log_in_order(self):
+    def test_hook_output_and_every_marker_land_in_bench_log_in_order(self) -> None:
         """Hook output and every marker land in `bench.log` in order."""
         write_bench_toml(self.tmp_path, precondition="echo precondition-output")
 
@@ -819,7 +837,7 @@ class TestTheRecord(CheckoutCase):
             "run passed",
         ], f"every marker, in order: {markers}"
 
-    def test_the_run_started_line_carries_the_pr_number_when_one_is_given(self):
+    def test_the_run_started_line_carries_the_pr_number_when_one_is_given(self) -> None:
         """The `run started` line carries the PR number when one is given."""
         self.run(a_job(self.tmp_path, kind="run", pr=7))
 
@@ -827,7 +845,7 @@ class TestTheRecord(CheckoutCase):
         expected = f"run started kind=run ref=HEAD pr=7 name={self.name()}"
         assert first == expected, f"the first marker is {expected!r}, not {first!r}"
 
-    def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(self):
+    def test_a_pinned_sha_is_built_though_the_ref_now_names_another_commit(self) -> None:
         """A pinned SHA is built though the ref now names another commit."""
         pinned = head_sha(self.tmp_path)
         commit_work(self.tmp_path, "second")
@@ -845,12 +863,12 @@ class TestTheRecord(CheckoutCase):
         assert f"stage checkout passed sha={pinned}" in markers, f"{pinned} is checked out: {markers}"
         assert markers[-1] == "run passed", f"the run passes, not {markers[-1]!r}"
 
-    def test_begin_gets_the_log_after_run_started_and_before_the_first_hook(self):
+    def test_begin_gets_the_log_after_run_started_and_before_the_first_hook(self) -> None:
         """`begin` gets the log after `run started` and before the first hook."""
         write_bench_toml(self.tmp_path, precondition="touch precondition-ran")
         seen = []
 
-        def begin(log: BinaryIO):
+        def begin(log: BinaryIO) -> None:
             """Note the log's file, the record's markers and whether the hook ran.
 
             Args:
@@ -870,7 +888,7 @@ class TestTheRecord(CheckoutCase):
         assert markers == expected, f"only {expected} is written before it, not {markers}"
         assert hooked is False, f"no hook has run before it, not hooked={hooked}"
 
-    def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(self):
+    def test_stage_names_are_fixed_regardless_of_the_configured_suite_paths(self) -> None:
         """Stage names are fixed regardless of the configured suite paths."""
         write_bench_toml(self.tmp_path, host_suite="suites/host", target_suite="suites/target")
         write_suite(self.tmp_path, "suites/host", passing=True)
@@ -884,11 +902,11 @@ class TestTheRecord(CheckoutCase):
         configured = [line for line in stages if "suites/" in line]
         assert configured == [], f"no stage is named by its path: {configured}"
 
-    def test_a_keyboardinterrupt_during_a_hook_is_an_error_and_reraises(self):
+    def test_a_keyboardinterrupt_during_a_hook_is_an_error_and_reraises(self) -> None:
         """A KeyboardInterrupt during a hook is an error and reraises."""
-        real_step = candidate._run_step
+        real_step = cast("Callable[..., int]", candidate._run_step)
 
-        def interrupted(command: str | list[str], **kwargs: Any):
+        def interrupted(command: str | list[str], **kwargs: object) -> int:
             """Run the step; a `true` hook is interrupted.
 
             Args:
@@ -916,7 +934,7 @@ class TestTheRecord(CheckoutCase):
         last = self.record.lines()[-1]
         assert last.endswith("run error"), f"the log ends run error, not {last!r}"
 
-    def test_suite_records_land_in_the_run_folder_and_nowhere_else(self):
+    def test_suite_records_land_in_the_run_folder_and_nowhere_else(self) -> None:
         """Suite records land in the run folder and nowhere else."""
         self.run()
 
@@ -931,7 +949,7 @@ class TestTheRecord(CheckoutCase):
         expected = ["bench.log", "host_suite", "target_suite"]
         assert held == expected, f"the run folder holds {expected}, not {held}"
 
-    def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(self):
+    def test_a_suite_writes_queued_setup_and_started_markers_around_its_live_output(self) -> None:
         """A suite writes queued setup and started markers around its live output."""
         target = self.tmp_path / "target_suite"
         (target / "test_one.py").unlink()
@@ -977,6 +995,22 @@ class TestTheRecord(CheckoutCase):
         assert setup_at < started_at, f"setup, line {setup_at}, comes before the test, {started_at}"
         assert started_at < output_at, f"the test's output, {output_at}, follows its start, {started_at}"
 
+    def test_runs_started_in_the_same_second_each_get_a_run_folder_of_their_own(self) -> None:
+        """Runs started in the same second get run folders `<stamp>`, `<stamp>-2` and `<stamp>-3`.
+
+        Guards against a run overwriting, or failing on, the folder of a run started in the same second
+        (`Candidate._open_log`).
+        """
+        moment = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
+        self.monkeypatch.setattr(candidate, "datetime", mock.Mock(**{"now.return_value": moment}))
+
+        for _ in range(3):
+            self.run()
+
+        stamp = moment.strftime(candidate.TIMESTAMP)
+        made = sorted(log.parent.name for log in self.record.records.rglob("bench.log"))
+        assert made == [stamp, f"{stamp}-2", f"{stamp}-3"], f"each run has a folder of its own: {made}"
+
 
 class TestThePost(CheckoutCase):
     """README "The job": the verdict and a CI job's bench fault are posted in a posted stage.
@@ -988,24 +1022,24 @@ class TestThePost(CheckoutCase):
         self,
         holding: Callable[[str], contextlib.AbstractContextManager[None]],
         post: Callable[[BaseException | None, Path], None] | None,
-        **options: Any,
-    ):
-        """Run a job whose precondition faults; the `BenchFailure` it raised.
+        skip_build: bool = False,
+    ) -> candidate.BenchFailureError:
+        """Run a job whose precondition faults; the `BenchFailureError` it raised.
 
         Args:
             holding: The `holding` the run is given.
             post: The `post` the run is given.
-            **options: As `a_job` takes them.
+            skip_build: As `a_job` takes it.
 
         Returns:
-            The `BenchFailure` raised.
+            The `BenchFailureError` raised.
         """
         write_bench_toml(self.tmp_path, precondition="exit 9")
-        with pytest.raises(candidate.BenchFailure, match="precondition exited 9") as raised:
-            self.run(a_job(self.tmp_path, **options), holding=holding, post=post)
+        with pytest.raises(candidate.BenchFailureError, match="precondition exited 9") as raised:
+            self.run(a_job(self.tmp_path, skip_build=skip_build), holding=holding, post=post)
         return raised.value
 
-    def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(self):
+    def test_a_passing_run_posts_none_in_a_posted_stage_before_run_passed(self) -> None:
         """A passing run posts None in a `posted` stage before `run passed`."""
         self.run(post=self.recorder.post)
 
@@ -1024,11 +1058,11 @@ class TestThePost(CheckoutCase):
             "run passed",
         ], f"the posted stage passes before run passed: {tail}"
 
-    def test_a_target_suite_failure_is_posted_then_reraised_after_run_failed(self):
+    def test_a_target_suite_failure_is_posted_then_reraised_after_run_failed(self) -> None:
         """A target suite failure is posted, then reraised after `run failed`."""
         write_suite(self.tmp_path, "target_suite", passing=False)
 
-        with pytest.raises(candidate.CandidateFailure, match="target_suite failed") as raised:
+        with pytest.raises(candidate.CandidateFailureError, match="target_suite failed") as raised:
             self.run(post=self.recorder.post)
 
         posts = self.recorder.posted
@@ -1041,7 +1075,7 @@ class TestThePost(CheckoutCase):
         expected = ["stage posted started", "stage posted passed", "run failed"]
         assert tail == expected, f"the record ends {expected}: {tail}"
 
-    def test_a_hand_jobs_bench_fault_posts_nothing(self):
+    def test_a_hand_jobs_bench_fault_posts_nothing(self) -> None:
         """A hand job's bench fault posts nothing."""
         self.run_a_fault(already_held, None)
 
@@ -1050,7 +1084,7 @@ class TestThePost(CheckoutCase):
         assert posted == [], f"a run with no post callable writes no posted stage: {posted}"
         assert markers[-1] == "run error", f"the record ends with run error: {markers[-1]!r}"
 
-    def test_a_ci_jobs_bench_fault_is_posted_with_the_fault_and_the_run_folder(self):
+    def test_a_ci_jobs_bench_fault_is_posted_with_the_fault_and_the_run_folder(self) -> None:
         """A CI job's bench fault is posted with the fault and the run folder."""
         fault = self.run_a_fault(self.recorder.holding, self.recorder.post)
 
@@ -1063,14 +1097,14 @@ class TestThePost(CheckoutCase):
         expected = ["stage posted started", "stage posted passed", "run error"]
         assert tail == expected, f"the fault is posted in a posted stage, {expected}: {tail}"
 
-    def test_a_fault_is_posted_after_the_place_is_released(self):
+    def test_a_fault_is_posted_after_the_place_is_released(self) -> None:
         """A fault is posted after the place is released."""
         self.run_a_fault(self.recorder.holding, self.recorder.post, skip_build=True)
 
         events = self.recorder.events
         assert events == ["released", "posted"], f"released, then posted: {events}"
 
-    def test_a_verdict_post_that_raises_is_followed_by_the_fault_post(self):
+    def test_a_verdict_post_that_raises_is_followed_by_the_fault_post(self) -> None:
         """A verdict post that raises is followed by the fault post."""
         self.recorder.raises = True
 
@@ -1090,9 +1124,9 @@ class TestThePost(CheckoutCase):
             "run error",
         ], f"each post gets its own posted stage, then run error: {tail}"
 
-    def test_a_cancel_posts_nothing_and_writes_no_result_line(self):
+    def test_a_cancel_posts_nothing_and_writes_no_result_line(self) -> None:
         """A cancel posts nothing and writes no result line."""
-        with pytest.raises(Cancelled):
+        with pytest.raises(ReservationCancelledError):
             self.run(holding=cancelled, post=self.recorder.post)
 
         posts = self.recorder.posted
@@ -1101,7 +1135,7 @@ class TestThePost(CheckoutCase):
         assert results == [], f"a cancel writes no result line: {results}"
 
 
-def a_faulting_host_suite(tree: Path):
+def a_faulting_host_suite(tree: Path) -> None:
     """Write a host suite whose pytest exits 3, as pytest faulting does.
 
     Args:
@@ -1124,7 +1158,7 @@ class TestAFailingRun(CheckoutCase):
         [
             pytest.param(
                 lambda tree: write_bench_toml(tree, precondition="exit 9"),
-                candidate.BenchFailure,
+                candidate.BenchFailureError,
                 "stage precondition error",
                 "precondition exited 9",
                 "run error",
@@ -1133,7 +1167,7 @@ class TestAFailingRun(CheckoutCase):
             ),
             pytest.param(
                 lambda tree: write_bench_toml(tree, build="exit 3"),
-                candidate.CandidateFailure,
+                candidate.CandidateFailureError,
                 "stage build failed",
                 "build exited 3",
                 "run failed",
@@ -1142,7 +1176,7 @@ class TestAFailingRun(CheckoutCase):
             ),
             pytest.param(
                 lambda tree: write_suite(tree, "host_suite", passing=False),
-                candidate.CandidateFailure,
+                candidate.CandidateFailureError,
                 "stage host_suite failed",
                 "host_suite failed",
                 "run failed",
@@ -1151,7 +1185,7 @@ class TestAFailingRun(CheckoutCase):
             ),
             pytest.param(
                 a_faulting_host_suite,
-                candidate.BenchFailure,
+                candidate.BenchFailureError,
                 "stage host_suite error",
                 "host_suite pytest exited 3",
                 "run error",
@@ -1160,7 +1194,7 @@ class TestAFailingRun(CheckoutCase):
             ),
             pytest.param(
                 lambda tree: write_suite(tree, "target_suite", passing=False),
-                candidate.CandidateFailure,
+                candidate.CandidateFailureError,
                 "stage target_suite failed",
                 "target_suite failed",
                 "run failed",
@@ -1177,7 +1211,7 @@ class TestAFailingRun(CheckoutCase):
         reason: str,
         result: str,
         kept: bool,
-    ):
+    ) -> None:
         """A failure is raised and recorded and no image is kept before the host suite passes.
 
         Args:
@@ -1201,7 +1235,7 @@ class TestAFailingRun(CheckoutCase):
         image = job.image_dir.exists()
         assert image is kept, f"an image is kept: {image}, not {kept}"
 
-    def test_a_dirty_tree_is_refused(self):
+    def test_a_dirty_tree_is_refused(self) -> None:
         """A dirty tree is refused."""
         modify(self.tmp_path)
 
@@ -1212,7 +1246,7 @@ class TestAFailingRun(CheckoutCase):
         assert said.startswith("tree is dirty: ["), f"the refusal says the tree is dirty: {said!r}"
 
 
-def venv_with_plugin(tree: Path, plugin_dir: Path, *, importable: bool):
+def venv_with_plugin(tree: Path, plugin_dir: Path, *, importable: bool) -> None:
     """Make `tree/.venv` see this interpreter's packages, plus a `pytest11` plugin.
 
     The plugin is the scratch entry point `brokenp`; its module imports, or raises `ImportError`.
@@ -1243,7 +1277,7 @@ class TestTheStartProbe(CheckoutCase):
     The sync is skipped; the probe runs the real pytest of a scratch `.venv`.
     """
 
-    def run_probed(self, importable: bool):
+    def run_probed(self, importable: bool) -> None:
         """Run a job whose environment holds a plugin, importable or not, posting its result.
 
         Args:
@@ -1253,9 +1287,9 @@ class TestTheStartProbe(CheckoutCase):
         venv_with_plugin(self.tmp_path, self.tmp_path / "plugin", importable=importable)
         self.run(a_job(self.tmp_path, syncs=True), post=self.recorder.post)
 
-    def test_a_plugin_that_will_not_import_fails_the_probe_and_is_posted(self):
+    def test_a_plugin_that_will_not_import_fails_the_probe_and_is_posted(self) -> None:
         """A plugin that will not import fails the probe and is posted."""
-        with pytest.raises(candidate.CandidateFailure) as failure:
+        with pytest.raises(candidate.CandidateFailureError) as failure:
             self.run_probed(importable=False)
 
         outcomes = [each.outcome for each in self.recorder.posted]
@@ -1271,7 +1305,7 @@ class TestTheStartProbe(CheckoutCase):
             f"the probe's stderr is in bench.log: {lines}"
         )
 
-    def test_the_probe_passes_when_the_plugin_imports(self):
+    def test_the_probe_passes_when_the_plugin_imports(self) -> None:
         """The probe passes when the plugin imports."""
         self.run_probed(importable=True)
 
@@ -1284,7 +1318,7 @@ class TestTheStartProbe(CheckoutCase):
         usage = [line for line in self.record.lines() if line.startswith("usage:")]
         assert usage == [], f"the probe's stdout, pytest's --help, stays out of bench.log: {usage}"
 
-    def test_a_missing_mise_is_a_bench_fault_not_a_candidate_failure(self):
+    def test_a_missing_mise_is_a_bench_fault_not_a_candidate_failure(self) -> None:
         """A missing mise is a bench fault, not a candidate failure."""
         only_git = self.tmp_path / "only-git"
         only_git.mkdir()
@@ -1313,7 +1347,7 @@ class TestRunSuite:
     """
 
     @pytest.fixture(autouse=True)
-    def _suite(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    def _suite(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """Run subprocesses with a timeout, and make a passing suite in `tmp_path`.
 
         Args:
@@ -1325,7 +1359,7 @@ class TestRunSuite:
         self.log = tmp_path / "bench.log"
         write_suite(tmp_path, "suite", passing=True)
 
-    def run_suite(self, *args: str):
+    def run_suite(self, *args: str) -> str:
         """Run the suite with the extra pytest `args`; what it wrote to the log.
 
         Args:
@@ -1347,7 +1381,7 @@ class TestRunSuite:
             )
         return self.log.read_text()
 
-    def test_the_checkouts_ini_addopts_are_cleared(self):
+    def test_the_checkouts_ini_addopts_are_cleared(self) -> None:
         """The checkout's ini's addopts are cleared."""
         ini = '[tool.pytest.ini_options]\naddopts = "--no-such-option"\n'
         (self.tmp_path / "pyproject.toml").write_text(ini)
@@ -1374,7 +1408,7 @@ class TestRunSuite:
             ),
         ],
     )
-    def test_a_pytest_that_faults_is_a_bench_failure(self, breaks: Callable[[Path], object], args: list[str]):
+    def test_a_pytest_that_faults_is_a_bench_failure(self, breaks: Callable[[Path], object], args: list[str]) -> None:
         """A pytest that faults is a bench failure.
 
         Args:
@@ -1383,18 +1417,18 @@ class TestRunSuite:
         """
         breaks(self.tmp_path / "suite")
 
-        with pytest.raises(candidate.BenchFailure) as failure:
+        with pytest.raises(candidate.BenchFailureError) as failure:
             self.run_suite(*args)
 
         said = str(failure.value)
         assert "pytest exited" in said, f"the bench failure names pytest's exit: {said!r}"
 
 
-class Overran(Exception):
+class OverranError(Exception):
     """What ends a step's wait when its job overruns, as `SIGALRM`'s handler does in a job."""
 
 
-def alive(pid: int | str):
+def alive(pid: int | str) -> bool:
     """Whether `pid` is a running process; a zombie awaiting its reaper is not.
 
     Args:
@@ -1414,7 +1448,7 @@ class TestAnOverrunningStep:
     """README "The job": a job that ends while a step runs stops the step first, before release.
 
     The step is a real `sh` that starts a child in its process group; the child traps `TERM`, notes
-    it, and takes half a second to exit. The step's wait ends in `Overran` once the child has set
+    it, and takes half a second to exit. The step's wait ends in `OverranError` once the child has set
     its trap. The group is given ten seconds to empty, not five minutes, so a defect fails promptly.
     """
 
@@ -1438,7 +1472,7 @@ class TestAnOverrunningStep:
         ready = self.ready
 
         class OverrunningPopen(subprocess.Popen):
-            """A `Popen` whose first wait ends in `Overran` once the child is ready.
+            """A `Popen` whose first wait ends in `OverranError` once the child is ready.
 
             Attributes:
                 overran: Whether the first wait has ended.
@@ -1446,7 +1480,7 @@ class TestAnOverrunningStep:
 
             overran = False
 
-            def wait(self, timeout: float | None = None):
+            def wait(self, timeout: float | None = None) -> int:
                 """Overrun once the child is ready; wait as `Popen` does after.
 
                 Args:
@@ -1456,13 +1490,13 @@ class TestAnOverrunningStep:
                     The return code.
 
                 Raises:
-                    Overran: On the first wait.
+                    OverranError: On the first wait.
                 """
                 if not OverrunningPopen.overran:
                     OverrunningPopen.overran = True
                     trapped = until(ready.exists, bool, 10)
                     assert trapped, f"the child has set its trap: no {ready}"
-                    raise Overran
+                    raise OverranError
                 return super().wait(timeout)
 
         monkeypatch.setattr(subprocess, "Popen", OverrunningPopen)
@@ -1472,16 +1506,20 @@ class TestAnOverrunningStep:
             cleanup.callback(self.kill_the_child)
             yield
 
-    def kill_the_child(self):
+    def kill_the_child(self) -> None:
         """Kill the child if it started and is still there."""
         if self.ready.exists():
             with contextlib.suppress(ProcessLookupError, ValueError):
                 os.kill(int(self.ready.read_text()), signal.SIGKILL)
 
-    def test_its_whole_group_gets_sigterm_and_is_gone_before_run_step_returns(self):
+    def test_its_whole_group_gets_sigterm_and_is_gone_before_run_step_returns(self) -> None:
         """Its whole group gets SIGTERM and is gone before `_run_step` returns."""
-        with pytest.raises(Overran):
-            candidate._run_step(f"sh -c {shlex.quote(self.child)} & wait", shell=True, cwd=self.tmp_path)
+        with pytest.raises(OverranError):
+            candidate._run_step(  # noqa: S604 -- the step under test is a shell line
+                f"sh -c {shlex.quote(self.child)} & wait",
+                shell=True,
+                cwd=self.tmp_path,
+            )
 
         noted = self.events.read_text().split() if self.events.exists() else []
         pid = int(self.ready.read_text())
@@ -1515,7 +1553,7 @@ class MockPopen:
 
     _pids = iter(range(4_300_000, 5_000_000))
 
-    def __init__(self, command: list[str], outcome: Outcome):
+    def __init__(self, command: list[str], outcome: Outcome) -> None:
         """Script `outcome`, a `(stdout, stderr, returncode)` tuple or `TIMES_OUT`.
 
         Args:
@@ -1528,7 +1566,7 @@ class MockPopen:
         self.returncode = None
         self.expired = False
 
-    def communicate(self, input: str | None = None, timeout: float | None = None):
+    def communicate(self, input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
         """The scripted output.
 
         Args:
@@ -1552,7 +1590,7 @@ class MockPopen:
         stdout, stderr, self.returncode = self.outcome
         return stdout, stderr
 
-    def wait(self, timeout: float | None = None):
+    def wait(self, timeout: float | None = None) -> int | None:
         """The return code.
 
         Args:
@@ -1563,7 +1601,7 @@ class MockPopen:
         """
         return self.returncode
 
-    def poll(self):
+    def poll(self) -> int | None:
         """The return code, None until the output was read.
 
         Returns:
@@ -1571,10 +1609,10 @@ class MockPopen:
         """
         return self.returncode
 
-    def kill(self):
+    def kill(self) -> None:
         """Nothing to kill."""
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         """Context-manager use, as `subprocess.run` makes of Popen.
 
         Returns:
@@ -1582,7 +1620,7 @@ class MockPopen:
         """
         return self
 
-    def __exit__(self, *exc: object):
+    def __exit__(self, *exc: object) -> None:
         """Nothing to release.
 
         Args:
@@ -1596,7 +1634,7 @@ class MockGit:
     `commands` holds each command, in order; `kwargs` holds each call's keyword arguments, in order.
     """
 
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, answer: Callable[[list[str]], Outcome]):
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, answer: Callable[[list[str]], Outcome]) -> None:
         """Install the mock until the test ends; `answer` maps a command to its outcome.
 
         Args:
@@ -1608,7 +1646,7 @@ class MockGit:
         monkeypatch.setattr(subprocess, "Popen", self.popen)
         monkeypatch.setattr(os, "killpg", lambda pgid, sig: None)
 
-    def popen(self, command: list[str], **kwargs: Any):
+    def popen(self, command: list[str], **kwargs: object) -> MockPopen:
         """Record the call; a `MockPopen` scripted by `answer`.
 
         Args:
@@ -1623,7 +1661,7 @@ class MockGit:
         return MockPopen(command, self.answer(command))
 
 
-def fetch_only(hung: bool = False):
+def fetch_only(hung: bool = False) -> Callable[[list[str]], Outcome]:
     """An `answer` for `MockGit`: `git fetch` passes, or hangs; any other command fails the test.
 
     Args:
@@ -1633,7 +1671,7 @@ def fetch_only(hung: bool = False):
         The `answer`.
     """
 
-    def answer(command: list[str]):
+    def answer(command: list[str]) -> Outcome:
         """Pass or hang `git fetch`; fail the test for any other command.
 
         Args:
@@ -1649,7 +1687,7 @@ def fetch_only(hung: bool = False):
     return answer
 
 
-def popen_calls(monkeypatch: pytest.MonkeyPatch):
+def popen_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[str], dict[str, object]]]:
     """Record each `subprocess.Popen` call's `(command, kwargs)` and still run it; the record.
 
     Args:
@@ -1658,10 +1696,10 @@ def popen_calls(monkeypatch: pytest.MonkeyPatch):
     Returns:
         The list the calls are recorded in.
     """
-    real_popen = subprocess.Popen
+    real_popen = cast("Callable[..., subprocess.Popen[str] | subprocess.Popen[bytes]]", subprocess.Popen)
     seen = []
 
-    def recorded(command: list[str], **kwargs: Any):
+    def recorded(command: list[str], **kwargs: object) -> subprocess.Popen[str] | subprocess.Popen[bytes]:
         """Record the call, then run it.
 
         Args:
@@ -1678,7 +1716,7 @@ def popen_calls(monkeypatch: pytest.MonkeyPatch):
     return seen
 
 
-def modify(tree: Path):
+def modify(tree: Path) -> None:
     """Change `tree`'s tracked file in its working copy.
 
     Args:
@@ -1687,7 +1725,7 @@ def modify(tree: Path):
     (tree / "tracked.txt").write_text("changed\n")
 
 
-def stage_a_change(tree: Path):
+def stage_a_change(tree: Path) -> None:
     """Change `tree`'s tracked file and stage the change.
 
     Args:
@@ -1697,7 +1735,7 @@ def stage_a_change(tree: Path):
     git(tree, "add", "tracked.txt")
 
 
-def add_untracked(tree: Path):
+def add_untracked(tree: Path) -> None:
     """Add a file git does not track to `tree`.
 
     Args:
@@ -1706,7 +1744,7 @@ def add_untracked(tree: Path):
     (tree / "untracked.txt").write_text("a file git does not track\n")
 
 
-def leave_clean(tree: Path):
+def leave_clean(tree: Path) -> None:
     """Change nothing in `tree`.
 
     Args:
@@ -1735,7 +1773,7 @@ class TestGit:
         with contextlib.ExitStack() as self.cleanup:
             yield
 
-    def git_out(self, *args: str):
+    def git_out(self, *args: str) -> str:
         """The output of a git command in the repo.
 
         Args:
@@ -1748,7 +1786,7 @@ class TestGit:
             ["git", *args], cwd=self.repo, stdout=subprocess.PIPE, text=True, check=True
         ).stdout.strip()
 
-    def refs_and_fetch_head(self):
+    def refs_and_fetch_head(self) -> tuple[str, bool]:
         """The repo's refs, and whether its `FETCH_HEAD` exists.
 
         Returns:
@@ -1756,7 +1794,7 @@ class TestGit:
         """
         return self.git_out("for-each-ref"), (self.repo / ".git" / "FETCH_HEAD").exists()
 
-    def assert_detached_never_prompting_and_captured(self, kwargs: dict[str, Any]):
+    def assert_detached_never_prompting_and_captured(self, kwargs: dict[str, Any]) -> None:
         """Fail unless a git call's keyword arguments detach it, never prompt and capture output.
 
         Args:
@@ -1768,7 +1806,7 @@ class TestGit:
         assert kwargs["stdout"] == subprocess.PIPE, f"stdout captured: {kwargs['stdout']}"
         assert kwargs["stderr"] == subprocess.PIPE, f"stderr captured: {kwargs['stderr']}"
 
-    def test_resolve_takes_an_annotated_tag_to_the_commit_it_points_at(self):
+    def test_resolve_takes_an_annotated_tag_to_the_commit_it_points_at(self) -> None:
         """Resolve takes an annotated tag to the commit it points at."""
         commit = self.git_out("rev-parse", "HEAD")
         self.git_out("tag", "-a", "-m", "release", "v1")
@@ -1779,12 +1817,12 @@ class TestGit:
 
         assert resolved == commit, f"v1 resolves to the commit {commit}, not {resolved}"
 
-    def test_a_failed_fetch_raises_bench_failure_with_the_first_stderr_line(self):
-        """A failed fetch raises `BenchFailure` with the first stderr line."""
+    def test_a_failed_fetch_raises_bench_failure_with_the_first_stderr_line(self) -> None:
+        """A failed fetch raises `BenchFailureError` with the first stderr line."""
         self.monkeypatch.setenv("LC_ALL", "C")
         sha = self.git_out("rev-parse", "HEAD")
 
-        with pytest.raises(candidate.BenchFailure) as failure:
+        with pytest.raises(candidate.BenchFailureError) as failure:
             candidate.fetch_from(self.repo, str(self.tmp_path / "no-such-remote.git"), sha)
 
         message = str(failure.value)
@@ -1803,7 +1841,9 @@ class TestGit:
             pytest.param(lambda command: ("", "\n", 7), "git fetch: exit status 7", id="no stderr"),
         ],
     )
-    def test_a_failed_network_call_says_why_naming_its_command(self, answer: Callable[[list[str]], Outcome], says: str):
+    def test_a_failed_network_call_says_why_naming_its_command(
+        self, answer: Callable[[list[str]], Outcome], says: str
+    ) -> None:
         """A failed network call says why naming its command.
 
         Args:
@@ -1812,13 +1852,13 @@ class TestGit:
         """
         MockGit(self.monkeypatch, answer)
 
-        with pytest.raises(candidate.BenchFailure) as failure:
+        with pytest.raises(candidate.BenchFailureError) as failure:
             candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
 
         said = str(failure.value)
         assert said == says, f"the failure is {says!r}, not {said!r}"
 
-    def test_a_timed_out_network_call_kills_git_and_every_process_it_started(self):
+    def test_a_timed_out_network_call_kills_git_and_every_process_it_started(self) -> None:
         """A timed out network call kills git and every process it started."""
         bin_dir, pid_file = self.tmp_path / "bin", self.tmp_path / "grandchild.pid"
         bin_dir.mkdir()
@@ -1829,7 +1869,7 @@ class TestGit:
         self.monkeypatch.setattr(candidate, "_NETWORK_TIMEOUT", 2)
         self.cleanup.callback(self.kill_named_in, pid_file)
 
-        with pytest.raises(candidate.BenchFailure, match="timed out"):
+        with pytest.raises(candidate.BenchFailureError, match="timed out"):
             candidate.fetch_from(self.repo, str(self.tmp_path), "0" * 40)
         grandchild = int(pid_file.read_text())
 
@@ -1837,7 +1877,7 @@ class TestGit:
 
         assert not living, f"git's child {grandchild} is killed too"
 
-    def kill_named_in(self, pid_file: Path):
+    def kill_named_in(self, pid_file: Path) -> None:
         """Kill the process `pid_file` names, if it does.
 
         Args:
@@ -1847,7 +1887,7 @@ class TestGit:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(int(pid_file.read_text()), signal.SIGKILL)
 
-    def test_every_git_call_is_detached_and_never_prompts(self):
+    def test_every_git_call_is_detached_and_never_prompts(self) -> None:
         """Every git call is detached and never prompts."""
         seen = popen_calls(self.monkeypatch)
 
@@ -1860,14 +1900,14 @@ class TestGit:
         for kwargs in [*(kwargs for _, kwargs in seen), *git.kwargs]:
             self.assert_detached_never_prompting_and_captured(kwargs)
 
-    def test_preview_of_a_clean_checkout_returns_sha_subject_and_clean(self):
+    def test_preview_of_a_clean_checkout_returns_sha_subject_and_clean(self) -> None:
         """Preview of a clean checkout returns SHA subject and clean."""
         preview = candidate.preview(self.repo, "HEAD")
 
         expected = {"sha": self.git_out("rev-parse", "HEAD"), "subject": "first", "clean": True}
         assert preview == expected, f"the commit, its subject, a clean tree, {expected}: {preview}"
 
-    def test_preview_reports_the_subject_of_the_commit_the_ref_names_not_of_head(self):
+    def test_preview_reports_the_subject_of_the_commit_the_ref_names_not_of_head(self) -> None:
         """Preview reports the subject of the commit the ref names not of `HEAD`."""
         first = self.git_out("rev-parse", "HEAD")
         commit_work(self.repo, "second")
@@ -1877,7 +1917,7 @@ class TestGit:
         assert preview["sha"] == first, f"the ref's commit {first}: {preview}"
         assert preview["subject"] == "first", f"the ref's subject, first: {preview}"
 
-    def test_preview_resolves_an_annotated_tag_to_the_commit(self):
+    def test_preview_resolves_an_annotated_tag_to_the_commit(self) -> None:
         """Preview resolves an annotated tag to the commit."""
         commit = self.git_out("rev-parse", "HEAD")
         self.git_out("tag", "-a", "-m", "release", "v1")
@@ -1894,7 +1934,7 @@ class TestGit:
             pytest.param(add_untracked, True, id="untracked"),
         ],
     )
-    def test_preview_is_clean_unless_a_tracked_file_changed(self, change: FunctionType, clean: bool):
+    def test_preview_is_clean_unless_a_tracked_file_changed(self, change: FunctionType, clean: bool) -> None:
         """Preview is clean unless a tracked file changed.
 
         Args:
@@ -1909,12 +1949,12 @@ class TestGit:
             f"after {change.__name__}, the preview's clean is {preview['clean']}, not {clean}"
         )
 
-    def test_preview_of_an_unresolvable_ref_raises_called_process_error(self):
+    def test_preview_of_an_unresolvable_ref_raises_called_process_error(self) -> None:
         """Preview of an unresolvable ref raises `CalledProcessError`."""
         with pytest.raises(subprocess.CalledProcessError):
             candidate.preview(self.repo, "no-such-ref")
 
-    def test_preview_checks_status_without_taking_git_locks(self):
+    def test_preview_checks_status_without_taking_git_locks(self) -> None:
         """Preview checks status without taking git locks."""
         seen = popen_calls(self.monkeypatch)
 
@@ -1924,7 +1964,7 @@ class TestGit:
         assert status[:3] == ["git", "--no-optional-locks", "status"], f"no locks: {status}"
         assert "--porcelain" in status, f"machine-readable: {status}"
 
-    def test_a_ref_resolves_in_the_source_directory_not_the_checkout(self):
+    def test_a_ref_resolves_in_the_source_directory_not_the_checkout(self) -> None:
         """A ref resolves in the source directory not the checkout."""
         source = self.tmp_path / "src"
         source_repo(source)
@@ -1933,7 +1973,7 @@ class TestGit:
         with pytest.raises(subprocess.CalledProcessError):
             candidate.resolve(self.repo, "only-here", str(source))
 
-    def test_a_relative_source_directory_is_taken_against_the_callers_directory(self):
+    def test_a_relative_source_directory_is_taken_against_the_callers_directory(self) -> None:
         """A relative source directory is taken against the caller's directory."""
         unpushed = source_repo(self.tmp_path / "work" / "src")
         (self.tmp_path / "work" / "here").mkdir()
@@ -1943,7 +1983,7 @@ class TestGit:
 
         assert has_commit(self.repo, unpushed), f"../src is the caller's sibling, at {unpushed}"
 
-    def test_a_leading_tilde_in_the_source_directory_names_the_home_directory(self):
+    def test_a_leading_tilde_in_the_source_directory_names_the_home_directory(self) -> None:
         """A leading tilde in the source directory names the home directory."""
         unpushed = source_repo(self.tmp_path / "src")
 
@@ -1953,7 +1993,7 @@ class TestGit:
 
     def test_preview_of_a_source_directory_takes_the_commit_from_it_and_clean_from_the_checkout(
         self,
-    ):
+    ) -> None:
         """Preview of a source directory takes the commit from it and clean from the checkout."""
         unpushed = source_repo(self.tmp_path / "src")
         modify(self.repo)
@@ -1963,7 +2003,7 @@ class TestGit:
         expected = {"sha": unpushed, "subject": "unpushed work", "clean": False}
         assert preview == expected, f"the directory's commit and subject, the checkout's dirty tree: {preview}"
 
-    def test_a_fetch_from_a_directory_writes_the_commit_and_no_ref_and_no_fetch_head(self):
+    def test_a_fetch_from_a_directory_writes_the_commit_and_no_ref_and_no_fetch_head(self) -> None:
         """A fetch from a directory writes the commit and no ref and no `FETCH_HEAD`."""
         unpushed = source_repo(self.tmp_path / "src")
         before = self.refs_and_fetch_head()
@@ -2007,11 +2047,11 @@ class TestTheTreeFunctions:
             self.output = output
             yield
 
-    def add_tree_at_first(self):
+    def add_tree_at_first(self) -> None:
         """Make the tree as a detached worktree of the clone at the first commit, as git does."""
         git(self.clone, "worktree", "add", "-q", "--detach", str(self.tree), self.first)
 
-    def is_detached(self):
+    def is_detached(self) -> bool:
         """Whether the tree's HEAD names a commit, not a branch.
 
         Returns:
@@ -2020,7 +2060,7 @@ class TestTheTreeFunctions:
         branch = subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], cwd=self.tree, capture_output=True)
         return branch.returncode != 0
 
-    def git_output(self):
+    def git_output(self) -> bytes:
         """Everything written to the output file so far.
 
         Returns:
@@ -2029,7 +2069,7 @@ class TestTheTreeFunctions:
         self.output.seek(0)
         return self.output.read()
 
-    def test_a_missing_tree_is_made_as_a_detached_worktree_of_the_clone(self):
+    def test_a_missing_tree_is_made_as_a_detached_worktree_of_the_clone(self) -> None:
         """A missing tree is made as a detached worktree of the clone."""
         present = self.tree.exists()
         assert not present, f"the tree is missing before the call: present={present}"
@@ -2041,11 +2081,11 @@ class TestTheTreeFunctions:
         assert tree in trees, f"{tree} is a worktree of the clone: {trees}"
         assert self.is_detached(), f"{self.tree} is detached, on no branch"
 
-    def make(self):
+    def make(self) -> None:
         """Make the tree, git's output to the file."""
         candidate.make_worktree(self.clone, self.tree, self.output)
 
-    def check_out_second(self):
+    def check_out_second(self) -> None:
         """Check the second commit out in the tree, git's output to the file."""
         candidate.checkout_commit(self.tree, self.second, self.output)
 
@@ -2058,7 +2098,7 @@ class TestTheTreeFunctions:
     )
     def test_gits_output_goes_to_the_file_and_none_to_the_terminal(
         self, arrange: Callable[[Any], object], act: Callable[[Any], object]
-    ):
+    ) -> None:
         """Git's output goes to the file and none to the terminal.
 
         Args:
@@ -2075,7 +2115,7 @@ class TestTheTreeFunctions:
         assert terminal.out == "", f"nothing on stdout: {terminal.out!r}"
         assert terminal.err == "", f"nothing on stderr: {terminal.err!r}"
 
-    def test_a_present_tree_is_left_as_it_is(self):
+    def test_a_present_tree_is_left_as_it_is(self) -> None:
         """A present tree is left as it is."""
         self.add_tree_at_first()
         (self.tree / "left.txt").write_text("a file the tree already had\n")
@@ -2097,7 +2137,7 @@ class TestTheTreeFunctions:
             pytest.param(add_untracked, id="an untracked file"),
         ],
     )
-    def test_the_commit_is_checked_out_in_the_tree(self, change: FunctionType):
+    def test_the_commit_is_checked_out_in_the_tree(self, change: FunctionType) -> None:
         """The commit is checked out in the tree.
 
         Args:
@@ -2112,7 +2152,7 @@ class TestTheTreeFunctions:
         assert head == self.second, f"the tree is at the second commit, not {head}"
 
     @pytest.mark.parametrize("change", [pytest.param(modify, id="modified"), pytest.param(stage_a_change, id="staged")])
-    def test_a_tree_with_a_changed_tracked_file_is_refused_and_left_at_its_commit(self, change: FunctionType):
+    def test_a_tree_with_a_changed_tracked_file_is_refused_and_left_at_its_commit(self, change: FunctionType) -> None:
         """A tree with a changed tracked file is refused and left at its commit.
 
         Args:
@@ -2137,7 +2177,7 @@ class TestKeepBundles:
     """README "The job": the one bundle a build publishes for the machine is kept, once."""
 
     @pytest.fixture(autouse=True)
-    def _folders(self, tmp_path: Path):
+    def _folders(self, tmp_path: Path) -> None:
         """Make the tree and the kept folder.
 
         Args:
@@ -2147,7 +2187,7 @@ class TestKeepBundles:
         self.tree.mkdir()
         self.kept.mkdir()
 
-    def holding(self, *names: str):
+    def holding(self, *names: str) -> None:
         """Put each of `names` in the tree as a file whose content is its own name.
 
         Args:
@@ -2157,7 +2197,7 @@ class TestKeepBundles:
             (self.tree / name).parent.mkdir(parents=True, exist_ok=True)
             (self.tree / name).write_text(f"{name}\n")
 
-    def kept_names(self):
+    def kept_names(self) -> list[str]:
         """The names kept, sorted.
 
         Returns:
@@ -2165,7 +2205,7 @@ class TestKeepBundles:
         """
         return sorted(p.name for p in self.kept.iterdir())
 
-    def test_only_the_bundle_published_for_the_machine_is_kept(self):
+    def test_only_the_bundle_published_for_the_machine_is_kept(self) -> None:
         """Not a RAUC fixture file, another machine's, another type, or a bundle one level down."""
         self.holding(
             f"{PUBLISHED}/update-bundle-board.raucb",
@@ -2180,7 +2220,7 @@ class TestKeepBundles:
         kept = self.kept_names()
         assert kept == ["update-bundle-board.raucb"], f"the published bundle is kept by name: {kept}"
 
-    def test_a_work_directory_copy_of_another_content_is_ignored(self):
+    def test_a_work_directory_copy_of_another_content_is_ignored(self) -> None:
         """A work directory copy of another content is ignored."""
         work = "build/tmp/work/board/update-bundle/1.0/deploy-update-bundle"
         self.holding(f"{PUBLISHED}/update-bundle-board.raucb", f"{work}/update-bundle-board.raucb")
@@ -2192,7 +2232,7 @@ class TestKeepBundles:
         expected = f"{PUBLISHED}/update-bundle-board.raucb\n"
         assert content == expected, f"the published bundle is kept, not the work copy: {content!r}"
 
-    def test_one_bundle_under_two_names_is_kept_once_as_the_file(self):
+    def test_one_bundle_under_two_names_is_kept_once_as_the_file(self) -> None:
         """One bundle under two names is kept once as the file."""
         self.holding(f"{PUBLISHED}/update-bundle-board-20261208.raucb")
         published = self.tree / PUBLISHED
@@ -2229,7 +2269,7 @@ class TestKeepBundles:
     )
     def test_anything_but_one_published_bundle_fails_as_the_candidates_and_keeps_nothing(
         self, names: list[str], says: str
-    ):
+    ) -> None:
         """Anything but one published bundle fails as the candidate's and keeps nothing.
 
         Args:
@@ -2238,10 +2278,23 @@ class TestKeepBundles:
         """
         self.holding(*names)
 
-        with pytest.raises(candidate.CandidateFailure) as failure:
+        with pytest.raises(candidate.CandidateFailureError) as failure:
             candidate.keep_bundles(self.tree, "board", self.kept)
 
         said = str(failure.value)
         assert says in said, f"the failure says {says!r}: {said!r}"
         kept = self.kept_names()
         assert kept == [], f"nothing is copied: {kept}"
+
+    def test_a_dangling_link_named_like_a_bundle_is_not_a_bundle(self) -> None:
+        """A dangling link named like a bundle is ignored; the one real bundle is kept.
+
+        Guards against a dangling `.raucb` link being taken as the build's bundle (`keep_bundles`).
+        """
+        self.holding(f"{PUBLISHED}/update-bundle-board.raucb")
+        (self.tree / PUBLISHED / "update-bundle-board-old.raucb").symlink_to("no-such-file.raucb")
+
+        candidate.keep_bundles(self.tree, "board", self.kept)
+
+        kept = self.kept_names()
+        assert kept == ["update-bundle-board.raucb"], f"only the real bundle is kept: {kept}"

@@ -51,7 +51,7 @@ VIM = {
 }
 
 
-async def in_daemon_thread(call: Callable, *args: Any):
+async def in_daemon_thread[T](call: Callable[..., T], *args: object) -> T:
     """Run `call` on a daemon thread, so quitting never waits for it.
 
     See ADR 0006 rev 1.
@@ -68,7 +68,7 @@ async def in_daemon_thread(call: Callable, *args: Any):
     """
     future = concurrent.futures.Future()
 
-    def run():
+    def run() -> None:
         """Call `call` and put what came of it in the future, unless it was cancelled."""
         if future.set_running_or_notify_cancel():
             try:
@@ -122,10 +122,10 @@ class Watch(App):
     record = var[str | None](None, init=False)
     seen = var(rules.NOTHING, init=False)
     entries = var(list, init=False)
-    typed = var(None, init=False)
-    previewed = var(None, init=False)
+    typed = var[tuple[str | None, str] | None](None, init=False)
+    previewed = var[tuple[str, dict[str, Any] | Exception] | None](None, init=False)
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path) -> None:
         """A view of the first board of the state folder `root` whose `env.yaml` is in.
 
         Args:
@@ -139,7 +139,7 @@ class Watch(App):
         self.unreadable = False
         self.animation_level = "none"
 
-    async def on_event(self, event: events.Event):
+    async def on_event(self, event: events.Event) -> None:
         """Act on a key at once, so that keys read together act in the order typed.
 
         A key posted to a widget acts only after it has bubbled back up, and a key read meanwhile is
@@ -189,18 +189,18 @@ class Watch(App):
         yield Static(id="message")
         yield CommandLine(id="command-row")
 
-    def on_mount(self):
+    def on_mount(self) -> None:
         """Start the clock and the reads."""
         self.query_one("#stages").focus()
         self.query_one("#clock", Static).set_interval(1, self.tick)
         self.tick()
         self.read_disk()
 
-    def tick(self):
+    def tick(self) -> None:
         """Show the time."""
         self.query_one("#clock", Static).update(view.clock(datetime.now(UTC)))
 
-    async def read_now(self):
+    async def read_now(self) -> None:
         """Read the shown board's records and state off the screen's thread, and show them.
 
         A read of a board that is no longer the shown one is dropped. A read that fails because
@@ -224,7 +224,7 @@ class Watch(App):
             self.seen = seen
 
     @work
-    async def read_disk(self):
+    async def read_disk(self) -> None:
         """Read the records and the bench every `READ_EVERY` seconds.
 
         Returns:
@@ -237,7 +237,7 @@ class Watch(App):
             await asyncio.sleep(self.READ_EVERY)
 
     @work(exclusive=True, group="board")
-    async def action_board(self, by: int):
+    async def action_board(self, by: int) -> None:
         """Show the next or previous board whose `env.yaml` is in, and read it at once.
 
         Args:
@@ -258,7 +258,7 @@ class Watch(App):
         await self.read_now()
 
     @work(exclusive=True, group="queue")
-    async def read_queue(self):
+    async def read_queue(self) -> None:
         """Read the waiting jobs every `QUEUE_EVERY` seconds while the Queue shows.
 
         Returns:
@@ -278,7 +278,7 @@ class Watch(App):
             await asyncio.sleep(self.QUEUE_EVERY)
 
     @work(exclusive=True, group="preview")
-    async def read_preview(self):
+    async def read_preview(self) -> None:
         """Read what the `:run` typed would queue, off the screen's thread.
 
         Returns:
@@ -294,23 +294,23 @@ class Watch(App):
         if self.is_running:
             self.previewed = ref, outcome
 
-    def watch_seen(self):
+    def watch_seen(self) -> None:
         """Show the state; leave a run that is gone."""
         if self.record and all(run.record != self.record for run in self.seen.runs):
             self.record = None
         self.query_one("#state", Static).update(view.state_line(self.seen))
 
-    def watch_typed(self):
+    def watch_typed(self) -> None:
         """Preview the run typed."""
         self.previewed = None
         self.read_preview()
 
-    def watch_record(self):
+    def watch_record(self) -> None:
         """Name a past run on its tab."""
         label = palette.styled(f"1 Run  {self.record}" if self.record else "1 Run")
         self.query_one("#tab-run", Tab).label = label
 
-    def say(self, text: object):
+    def say(self, text: object) -> None:
         """Show a message under the status bar.
 
         Args:
@@ -320,13 +320,13 @@ class Watch(App):
         message.update(palette.styled(str(text)))
         message.display = bool(text)
 
-    def watch_tab(self):
+    def watch_tab(self) -> None:
         """Mark the tab, and read the queue when it shows."""
         with self.prevent(Tabs.TabActivated):
             self.query_one(Tabs).active = f"tab-{self.tab}"
         self.read_queue()
 
-    def on_tabs_tab_activated(self, event: Tabs.TabActivated):
+    def on_tabs_tab_activated(self, event: Tabs.TabActivated) -> None:
         """Show the view of the tab chosen.
 
         Args:
@@ -334,7 +334,7 @@ class Watch(App):
         """
         self.tab = event.tab.id.removeprefix("tab-")
 
-    def action_tab(self, name: str):
+    def action_tab(self, name: str) -> None:
         """Show a view and focus its list.
 
         Args:
@@ -343,13 +343,13 @@ class Watch(App):
         self.tab = name
         self.screen.set_focus(self.query_one(f"#{name} Rows"))
 
-    def action_live(self):
+    def action_live(self) -> None:
         """Show the newest run, at the stage the bench's state calls for."""
         self.record = None
         self.query_one(RunView).picked = None
         self.action_tab("run")
 
-    def open_run(self, record: str):
+    def open_run(self, record: str) -> None:
         """Show a run in Run; the newest is followed, not named.
 
         Args:
@@ -360,7 +360,7 @@ class Watch(App):
             self.record = None if record == runs[0].record else record
             self.action_tab("run")
 
-    def action_step(self, by: int):
+    def action_step(self, by: int) -> None:
         """Show the next older or newer run.
 
         Args:
@@ -371,7 +371,7 @@ class Watch(App):
             self.open_run(runs[at].record)
 
     @on(DataTable.RowSelected, "#history-rows")
-    def show_record(self, event: DataTable.RowSelected):
+    def show_record(self, event: DataTable.RowSelected) -> None:
         """Enter in History: show that run.
 
         Args:
@@ -380,14 +380,14 @@ class Watch(App):
         if event.row_key.value is not None:
             self.open_run(event.row_key.value)
 
-    def action_keys(self):
+    def action_keys(self) -> None:
         """Show or hide Textual's keys panel."""
         if self.screen.query(HelpPanel):
             self.action_hide_help_panel()
         else:
             self.action_show_help_panel()
 
-    def action_command(self, text: str, question: str = ""):
+    def action_command(self, text: str, question: str = "") -> None:
         """Open the command line; `:remove` means the queue row selected at this moment.
 
         Args:
@@ -399,14 +399,14 @@ class Watch(App):
         job = next((each for each in self.entries if each["token"] == target), None)
         self.query_one(CommandLine).open(text, job, question)
 
-    def action_close(self):
+    def action_close(self) -> None:
         """Close the command line."""
         self.say("")
         self.query_one(CommandLine).display = False
         self.typed = None
         self.action_tab(self.tab)
 
-    def on_input_changed(self, event: Input.Changed):
+    def on_input_changed(self, event: Input.Changed) -> None:
         """Show the Queue while `:run` is typed, and what it would queue.
 
         Args:
@@ -417,7 +417,7 @@ class Watch(App):
             self.tab = "queue"
         self.typed = rules.typed_run(event.value) if is_open else None
 
-    def on_input_submitted(self, event: Input.Submitted):
+    def on_input_submitted(self, event: Input.Submitted) -> None:
         """Run the command typed, or take the answer to `:enable`.
 
         Args:
@@ -430,7 +430,7 @@ class Watch(App):
         elif text == "y":
             self.write(self.io.enable)
 
-    def command(self, text: str, target: dict | None):
+    def command(self, text: str, target: dict | None) -> None:
         """Do what a command typed says.
 
         Args:
@@ -458,7 +458,7 @@ class Watch(App):
             self.say(f"unknown command {text}")
 
     @work
-    async def write(self, call: Callable[..., str], *args: Any):
+    async def write(self, call: Callable[..., str], *args: object) -> None:
         """Make a change off the screen's thread, say what came of it, and read the queue again.
 
         It runs on asyncio's executor, which the process joins at exit, so `q` waits for a change
@@ -476,7 +476,7 @@ class Watch(App):
             self.say(said)
             self.read_queue()
 
-    def action_find(self, pattern: str | None = None):
+    def action_find(self, pattern: str | None = None) -> None:
         """Go to the next line holding the search.
 
         Args:
@@ -486,7 +486,7 @@ class Watch(App):
             self.say(f"no match for {missing}")
 
 
-def watch(root: Path):
+def watch(root: Path) -> int:
     """Run the watch view until the user quits.
 
     Args:

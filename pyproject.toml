@@ -34,6 +34,7 @@ cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true 
 
 [dependency-groups]
 dev = [
+    "coverage>=7.10",
     "cryptography>=51.0.1",
     "pexpect>=4.9.0",
     "pyjwt>=2.15.1",
@@ -43,14 +44,14 @@ dev = [
 ]
 
 [tool.uv.sources]
-wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "8dfe5b9aa88bc2c0a1b348e6262996beb0f60616" }
+wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "8cab4fe9ce68ed162eed4daf009f42ab63b1695b" }
 
 [tool.hatch.build.targets.wheel]
 exclude = ["*_test.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["wisebench", "tests"]
-python_files = ["*_test.py", "test_*.py"]
+python_files = ["*_test.py"]
 pythonpath = ["."]
 addopts = "-p no:wisebench -p no:labgrid -p pytester -n auto --dist worksteal --import-mode=importlib"
 

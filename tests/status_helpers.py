@@ -47,7 +47,7 @@ def mark(event: str, minute: int = 0, second: int = 0, fraction: str = "") -> st
     return f"bench: 2026-11-10T03:{minute:02d}:{second:02d}{fraction}+00:00 {event}\n"
 
 
-def rep(nodeid: str, when: str, outcome: str, longrepr: Any = None) -> dict[str, Any]:
+def rep(nodeid: str, when: str, outcome: str, longrepr: object = None) -> dict[str, Any]:
     """One pytest-reportlog TestReport line as a dict.
 
     Args:
@@ -59,7 +59,7 @@ def rep(nodeid: str, when: str, outcome: str, longrepr: Any = None) -> dict[str,
     Returns:
         The report.
     """
-    out = {"$report_type": "TestReport", "nodeid": nodeid, "when": when, "outcome": outcome}
+    out: dict[str, Any] = {"$report_type": "TestReport", "nodeid": nodeid, "when": when, "outcome": outcome}
     if longrepr is not None:
         out["longrepr"] = longrepr
     return out
@@ -201,7 +201,7 @@ def stage_of(run: runlog.Run, name: str) -> runlog.Stage:
 
 def job(
     kind: str = "test",
-    token: str = "T3",
+    ticket: str = "T3",
     name: str = "hand-zero-1111111",
     sha: str = "1111111",
     added: str = "2026-11-10T03:15:00+00:00",
@@ -210,7 +210,7 @@ def job(
 
     Args:
         kind: "test" for a hand job, "run" for a CI job; the prefix of its labgrid name.
-        token: Its reservation's token, the row's key and what `:remove` cancels.
+        ticket: Its reservation's token, the row's key and what `:remove` cancels.
         name: Its labgrid name, which `:remove`'s message names.
         sha: The sha7 its labgrid name ends in.
         added: Its reservation's `created`, ISO-8601.
@@ -218,7 +218,7 @@ def job(
     Returns:
         The job's row.
     """
-    return {"kind": kind, "token": token, "name": name, "sha": sha, "added": added}
+    return {"kind": kind, "token": ticket, "name": name, "sha": sha, "added": added}
 
 
 REAL_RUN = FIXTURES / "real_run"

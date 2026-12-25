@@ -1,7 +1,7 @@
 """`status.Watch` under Textual's Pilot, over real records and git, with a mock of labgrid.
 
 labgrid answers from `labgrid_mock.Labgrid`, backed against a real coordinator in
-`tests/contract/test_labgrid_adapter.py`. `BenchIO.jobs`, `BenchIO.preview` and
+`tests/contract/labgrid_adapter_test.py`. `BenchIO.jobs`, `BenchIO.preview` and
 `bench_run.start_by_hand` are replaced, by autospecs, only where a test needs a call blocked,
 failing or counted.
 """
@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import inspect
 import json
+import shutil
 import stat
 import subprocess
 import threading
@@ -28,7 +29,9 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_delay, w
 from textual import events
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, HelpPanel, Input, Log, Static, Tab, Tree
+from textual.widgets.data_table import RowKey
 
+from conftest import Systemctl
 from tests.helpers import (
     MACHINE,
     add_settings,
@@ -53,6 +56,7 @@ from tests.status_helpers import (
     started_log,
 )
 from wisebench.lab import bench_run
+from wisebench.lab.labgrid_adapter import LabgridError
 from wisebench.tui import bench_io, palette, status, view
 from wisebench.tui.records import Records
 from wisebench.tui.runlog import Section
@@ -132,7 +136,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
     """
 
     @pytest.fixture(autouse=True)
-    def _bench(self, bench_clone: SimpleNamespace, systemctl: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _bench(self, bench_clone: SimpleNamespace, systemctl: Systemctl, monkeypatch: pytest.MonkeyPatch) -> None:
         """Make the bench with its builder place and one board, and slow the periodic reads.
 
         Args:
@@ -328,7 +332,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
                 assert holds(value), f"{meaning}: {value!r}"
 
     @property
-    def records_read(self):
+    def records_read(self) -> int:
         """How many runs the view has read."""
         return len(self.app.seen.runs)
 
@@ -379,27 +383,27 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return str(widget.content) if self.displayed(widget) else ""
 
     @property
-    def message(self):
+    def message(self) -> str:
         """The message under the status bar."""
         return self.shown("#message")
 
     @property
-    def tab(self):
+    def tab(self) -> str | None:
         """The view showing."""
         return self.app.query_one(ContentSwitcher).current
 
     @property
-    def stage(self):
+    def stage(self) -> str:
         """The stage the list is on."""
         return self.row_of("#stages")
 
     @property
-    def log(self):
+    def log(self) -> Log:
         """The log of a stage without tests."""
         return self.app.query_one(Log)
 
     @property
-    def tests(self):
+    def tests(self) -> list[SuiteRow]:
         """The suite stage's rows, in order."""
         rows = []
         for node in self.app.query_one(Tree).root.children:
@@ -408,7 +412,7 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return rows
 
     @property
-    def cursor_row(self):
+    def cursor_row(self) -> str:
         """What the cursor is on among the tests: a test's name, or a line of output."""
         cursor = self.app.query_one(Tree).cursor_node
         assert cursor is not None, "the cursor is on a node"
@@ -471,13 +475,13 @@ class WatchCase(unittest.IsolatedAsyncioTestCase):
         return self.keys_of(selector)[self.app.query_one(selector, DataTable).cursor_row]
 
     @property
-    def typed(self):
+    def typed(self) -> str | None:
         """The text of the command line; None while it is closed."""
         line = self.app.query_one(Input)
         return line.value if self.displayed(line) else None
 
     @property
-    def question(self):
+    def question(self) -> str:
         """What the command line asks; blank while it is closed or holds text."""
         return self.app.query_one(Input).placeholder if self.typed == "" else ""
 
@@ -592,6 +596,41 @@ class TestRun(WatchCase):
             assert at_end > 0, f"the log is longer than its pane: {at_end!r}"
             assert held == 0, f"scrolled up, it holds still: {held!r}"
             assert followed == at_end + 2, f"G follows the log as it grows: {followed!r}, expected {at_end + 2!r}"
+
+    async def test_a_read_that_works_after_a_failed_one_clears_what_it_said(self) -> None:
+        """A read that works after a failed one clears what it said.
+
+        Guards against the labgrid-is-down message staying on screen once labgrid answers again
+        (`Watch.read_now`).
+        """
+        self.periods(read=OFTEN)
+        self.record(run_log("build"))
+        self.live()
+        unreadable = threading.Event()
+        look = bench_io.BenchIO.look
+
+        def labgrid_down_while_unreadable(io: bench_io.BenchIO) -> object:
+            """Read as `BenchIO.look` does, or fail as an unreachable labgrid does.
+
+            Args:
+                io: The board's io.
+
+            Returns:
+                What was read.
+
+            Raises:
+                LabgridError: While `unreadable` is set.
+            """
+            if unreadable.is_set():
+                raise LabgridError("labgrid is down")
+            return look(io)
+
+        with mock.patch.object(bench_io.BenchIO, "look", autospec=True, side_effect=labgrid_down_while_unreadable):
+            async with self.watch():
+                unreadable.set()
+                await self.assert_eventually(lambda: self.message, lambda value: value != "", "the failed read is said")
+                unreadable.clear()
+                await self.assert_eventually(lambda: self.message, lambda value: value == "", "the message clears")
 
 
 class TestSuite(WatchCase):
@@ -711,6 +750,24 @@ class TestSuite(WatchCase):
                 ["l1", "l2", "l3", "l4", "t.py:3: boom"],
             ], f"output, then the failure, as either grows: {shown!r}"
 
+    async def test_a_test_list_that_closes_and_opens_again_keeps_its_rows(self) -> None:
+        """A test list that closes and opens again keeps its rows.
+
+        Guards against a test list being filled a second time, doubling its rows, when it is expanded again
+        (`Tests.on_tree_node_expanded`).
+        """
+        self.suite(queued("a"), started_log("a", 26, "out a"))
+        self.live()
+
+        async with self.watch():
+            rows = self.tests
+            root = self.app.query_one(Tree).root
+            root.collapse()
+            root.expand()
+            await self.pilot.pause()
+
+            assert self.tests == rows, f"opening the list again changes no test: {self.tests!r}, not {rows!r}"
+
 
 class TestSearch(WatchCase):
     """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: `/` and `n` search.
@@ -780,6 +837,41 @@ class TestSearch(WatchCase):
             assert opened is True, f"the match's test opens: {opened!r}"
             assert found == ["boot one", "boot two", "boot three"], f"each in turn: {found!r}"
 
+    async def test_search_says_when_no_test_or_line_of_a_test_list_holds_it(self) -> None:
+        """A search of a test list that nothing in it matches says so, and the cursor stays."""
+        body = queued("t.py::alpha") + started_log("t.py::alpha", 26, "boot")
+        self.record(run_log("target_suite", target_suite=body), target_suite=reports("t.py::alpha"))
+        self.live()
+
+        async with self.watch():
+            before = self.cursor_row
+            await self.command("/nothing")
+
+            assert self.message == "no match for nothing", f"it says nothing matches: {self.message!r}"
+            assert self.cursor_row == before, f"the cursor stays: {self.cursor_row!r}, not {before!r}"
+
+    async def test_search_goes_to_a_tests_name_without_opening_it(self) -> None:
+        """Search goes to a tests name without opening it.
+
+        Guards the search's match on a test's own name, which moves the cursor to the test and does not expand
+        it (`Tests.go_to`).
+        """
+        body = queued("t.py::alpha", "t.py::beta")
+        body += started_log("t.py::alpha", 26, "boot") + started_log("t.py::beta", 27, "boot")
+        self.record(
+            run_log("target_suite", target_suite=body), target_suite=[*reports("t.py::alpha"), *reports("t.py::beta")]
+        )
+        self.live()
+
+        async with self.watch():
+            before = self.cursor_row
+            await self.command("/beta")
+            found, opened = self.cursor_row, [row.open for row in self.tests]
+
+            assert before == "t.py::alpha", f"the cursor starts on the first test: {before!r}"
+            assert found == "t.py::beta", f"the cursor goes to the test the name is of: {found!r}"
+            assert opened == [False, False], f"no test is opened by its name: {opened!r}"
+
 
 class TestHistory(WatchCase):
     """README "More than one board" and ADR 0006 rev 1, `bench status --watch`: the History tab.
@@ -788,7 +880,7 @@ class TestHistory(WatchCase):
     """
 
     @property
-    def run_shown(self):
+    def run_shown(self) -> tuple[str, list[str]]:
         """The record the title names, and whether its tab names one."""
         named = [name for name in (STAMP, OLDER, OLDEST) if name in self.shown("#title")]
         return named[0], str(self.app.query_one("#tab-run", Tab).label).split()[2:]
@@ -819,7 +911,7 @@ class TestHistory(WatchCase):
             assert ended == "passed", f"it ended: {ended!r}"
 
     @property
-    def result_shown(self):
+    def result_shown(self) -> str:
         """The result History shows for the newest run."""
         (_, newest), *_ = self.table("#history-rows")
         return newest["result"]
@@ -840,6 +932,77 @@ class TestHistory(WatchCase):
             assert tab == "run", f"Enter shows Run again: {tab!r}"
             assert record == STAMP, f"the newest run shows: {record!r}"
             assert named == [], f"the newest is unnamed on its tab: {named!r}"
+
+    async def test_a_run_that_goes_from_the_disk_while_shown_gives_way_to_the_newest(self) -> None:
+        """A run that goes from the disk while shown gives way to the newest.
+
+        Guards against the Run tab staying on a run whose folder has gone, instead of following the newest
+        (`Watch.watch_seen`).
+        """
+        self.three_runs()
+
+        async with self.watch():
+            await self.press("3", "j", "enter")
+            picked = self.run_shown
+            shutil.rmtree(self.records / OLDER)
+            await self.read()
+            left = self.run_shown
+
+            assert picked == (OLDER, [OLDER]), f"the older run was shown: {picked!r}"
+            assert left == (STAMP, []), f"the newest shows, unnamed: {left!r}"
+
+    async def test_a_run_that_is_not_among_those_read_is_not_shown(self) -> None:
+        """A run that is not among those read is not shown.
+
+        Guards against opening a run the read does not hold, which would blank the Run tab (`Watch.open_run`).
+        """
+        self.three_runs()
+
+        async with self.watch():
+            await self.press("3")
+            self.app.open_run("20200101T000000Z")
+            await self.pilot.pause()
+
+            assert self.tab == "history", f"the view does not move: {self.tab!r}"
+            assert self.app.record is None, f"no run is named: {self.app.record!r}"
+
+    async def test_a_row_with_no_record_opens_nothing(self) -> None:
+        """A row with no record opens nothing.
+
+        Guards against Enter on a History row with no record raising or opening a run (`Watch.show_record`).
+        """
+        self.three_runs()
+
+        async with self.watch():
+            await self.press("3")
+            table = self.app.query_one("#history-rows", DataTable)
+            table.post_message(DataTable.RowSelected(table, 0, RowKey(None)))
+            await self.pilot.pause()
+
+            assert self.tab == "history", f"the view does not move: {self.tab!r}"
+            assert self.app.record is None, f"no run is named: {self.app.record!r}"
+
+    async def test_older_and_newer_stop_at_the_ends_of_the_runs_and_act_only_on_the_run_tab(self) -> None:
+        """Older and newer stop at the ends of the runs and act only on the run tab.
+
+        Guards against stepping past the oldest or newest run, or acting on another tab (`Watch.action_step`).
+        """
+        self.three_runs()
+
+        async with self.watch():
+            await self.press("]")
+            newest = self.run_shown
+            await self.press("[", "[")
+            oldest = self.run_shown
+            await self.press("[")
+            still_oldest = self.run_shown
+            await self.press("3", "]")
+            elsewhere, tab = self.app.record, self.tab
+
+            assert newest == (STAMP, []), f"nothing is newer than the newest: {newest!r}"
+            assert oldest == (OLDEST, [OLDEST]), f"two steps older: {oldest!r}"
+            assert still_oldest == (OLDEST, [OLDEST]), f"nothing is older than the oldest: {still_oldest!r}"
+            assert (elsewhere, tab) == (OLDEST, "history"), f"] on History steps nothing: {elsewhere!r}, {tab!r}"
 
 
 class TestQueue(WatchCase):
@@ -891,7 +1054,7 @@ class TestQueue(WatchCase):
 
     async def test_a_failed_read_says_why_keeps_the_rows_and_the_next_recovers(self) -> None:
         """A failed read says why keeps the rows and the next recovers."""
-        io = self.mock_io([job(token="T3", sha="3333333")])
+        io = self.mock_io([job(ticket="T3", sha="3333333")])
         self.periods(queue=OFTEN)
 
         async with self.watch():
@@ -902,7 +1065,7 @@ class TestQueue(WatchCase):
                 lambda: self.message, lambda value: value == "labgrid is down", "why it failed"
             )
             kept = self.shas_shown()
-            io.jobs.side_effect = [[job(token="T4", sha="4444444")]] * 1000
+            io.jobs.side_effect = [[job(ticket="T4", sha="4444444")]] * 1000
             await self.assert_eventually(lambda: self.shas_shown(), lambda value: value == ["4444444"], "the next")
 
             assert kept == ["3333333"], f"the rows there were: {kept!r}"
@@ -927,7 +1090,7 @@ class TestQueue(WatchCase):
             Returns:
                 The jobs.
             """
-            return [job(token=f"T{sha}", name=f"hand-zero-{sha}", sha=sha) for sha in shas]
+            return [job(ticket=f"T{sha}", name=f"hand-zero-{sha}", sha=sha) for sha in shas]
 
         io = self.mock_io(waiting("3333333", "4444444", "9999999"))
         self.periods(queue=OFTEN)
@@ -1320,13 +1483,13 @@ class TestBoards(WatchCase):
         self.record(run_log())
 
     @property
-    def board_box(self):
+    def board_box(self) -> BoardBox:
         """The bottom bar's first box: its text, and whether it is outlined."""
         box = self.app.query_one("#bottom").children[0]
         return BoardBox(str(box.render()).strip(), bool(box.styles.border_left[0]))
 
     @property
-    def history_whats(self):
+    def history_whats(self) -> list[str]:
         """The what cell of each History row."""
         return [cells["what"] for _, cells in self.table("#history-rows")]
 
@@ -1378,6 +1541,60 @@ class TestBoards(WatchCase):
             started = self.started(io.start)
 
             assert started == [("zero", "HEAD", None)], f"on zero, the board shown: {started!r}"
+
+    async def test_a_read_of_a_board_no_longer_shown_is_dropped(self) -> None:
+        """A read of a board no longer shown is dropped, whether it failed or not.
+
+        Guards against a read of the board shown before the switch overwriting the board now shown
+        (`Watch.read_now`).
+        """
+        look = bench_io.BenchIO.look
+        for failing in (True, False):
+            with self.subTest(failing=failing):
+                async with self.watch():
+                    stale = self.app.seen
+                    held = Held(LabgridError("alpha is down") if failing else stale)
+
+                    def read(io: bench_io.BenchIO, held: Held = held) -> object:
+                        """Hold alpha's read; read any other board as `BenchIO.look` does.
+
+                        Args:
+                            io: The board's io.
+                            held: The held read.
+
+                        Returns:
+                            What was read.
+                        """
+                        return held() if io.board == "alpha" else look(io)
+
+                    with mock.patch.object(bench_io.BenchIO, "look", autospec=True, side_effect=read):
+                        reading = asyncio.create_task(self.app.read_now())
+                        await self.assert_eventually(held.started.is_set, bool, "alpha's read began")
+                        await self.press("b")
+                        await self.assert_eventually(
+                            lambda: [run.ref for run in self.app.seen.runs],
+                            lambda value: value == ["main"],
+                            "the next board's runs are shown",
+                        )
+                        held.released.set()
+                        await reading
+                    await self.pilot.pause()
+
+                    assert [run.ref for run in self.app.seen.runs] == ["main"], "alpha's read does not replace zero's"
+                    assert self.message == "", f"alpha's failure is not said: {self.message!r}"
+
+    async def test_b_with_no_board_open_leaves_the_board_shown(self) -> None:
+        """B with no board open leaves the board shown.
+
+        Guards against `B` raising or blanking the view when no board has an `env.yaml`
+        (`Watch.action_board`).
+        """
+        async with self.watch():
+            (self.alpha.parent / "env.yaml").unlink()
+            (self.records.parent / "env.yaml").unlink()
+            await self.press("b", "B")
+
+            assert self.board_box.name == "alpha", f"the board stays shown: {self.board_box!r}"
 
 
 class TestReads(WatchCase):
@@ -1816,3 +2033,156 @@ class TestCost(WatchCase):
             assert 0 < styled <= bound, f"only drawn rows are styled: {styled}, at most {bound}"
             assert counted_after == 12_001, f"a new line is one row: {counted_after} rows"
             assert after[:-1] == rows, f"the rows before it are the same rows: {after[:-1]!r}, expected {rows!r}"
+
+
+class TestAfterTheViewEnds(WatchCase):
+    """ADR 0006 rev 1, `bench status --watch`: a call in flight when the view ends is dropped.
+
+    A read, a preview or a change that returns after the view has stopped shows nothing, replaces
+    nothing and starts no read.
+    """
+
+    @contextlib.contextmanager
+    def view_stopped(self) -> Generator[None]:
+        """Make the view report that it is no longer running for the block's duration.
+
+        Yields:
+            None: While the view reports it has stopped.
+        """
+        with mock.patch.object(status.Watch, "is_running", new_callable=mock.PropertyMock, return_value=False):
+            yield
+
+    def say_to_mock(self) -> mock.Mock:
+        """Replace `Watch.say` by a mock that records what is said.
+
+        Returns:
+            The mock.
+        """
+        said = mock.Mock()
+        self.monkeypatch.setattr(status.Watch, "say", said)
+        return said
+
+    async def finished(self, worker: str) -> None:
+        """Wait until every worker of the view named `worker` has ended.
+
+        Args:
+            worker: The name of the view's worker method.
+        """
+        for each in [each for each in self.app.workers if each.name == worker]:
+            await each.wait()
+
+    async def release_after_stop(self, held: Held, worker: str | None = None) -> None:
+        """Stop the view, let the held call return, and wait until the view has acted on it.
+
+        Args:
+            held: The blocked call.
+            worker: The name of the view's worker method that made the call; None when the test
+                awaits the call itself.
+        """
+        await self.assert_eventually(held.started.is_set, bool, "the call began")
+        with self.view_stopped():
+            held.released.set()
+            await self.assert_eventually(lambda: held.returned, bool, "the call returned")
+            if worker:
+                await self.finished(worker)
+
+    async def read_until_stopped(self, reads: mock.Mock) -> None:
+        """Let the view read on its period, stop it, and assert that the periodic read ends.
+
+        At most one more read follows the stop: one in flight, or the one a sleeping loop makes as it
+        wakes. A loop that ignores the stop never ends, and the wait for it to end fails.
+
+        Args:
+            reads: The mock of `BenchIO.look` that counts the reads.
+        """
+        async with self.watch():
+            await self.assert_eventually(lambda: reads.call_count, lambda value: value >= 3, "reads go on")
+            with self.view_stopped():
+                at_stop = reads.call_count
+                await self.assert_eventually(
+                    lambda: [each for each in self.app.workers if each.name == "read_disk" and each.is_running],
+                    lambda running: running == [],
+                    "the periodic read ends",
+                )
+
+                assert reads.call_count <= at_stop + 1, f"no read follows the stop: {at_stop}, {reads.call_count}"
+
+    async def test_a_change_that_returns_after_the_view_ended_says_nothing(self) -> None:
+        """A change that returns after the view ended says nothing.
+
+        ADR 0006 rev 1 states the drop; this holds the `is_running` check that makes it, so a change's outcome
+        is not said after the view ends (`Watch.write`).
+        """
+        held = Held("timer stopped")
+        self.monkeypatch.setattr(bench_io.BenchIO, "disable", held)
+        said = self.say_to_mock()
+
+        async with self.watch():
+            await self.command(":disable")
+            await self.release_after_stop(held, "write")
+
+            assert mock.call("timer stopped") not in said.call_args_list, (
+                f"what came of the change is not said: {said.call_args_list!r}"
+            )
+
+    async def test_a_queue_read_that_returns_after_the_view_ended_shows_nothing(self) -> None:
+        """A queue read that returns after the view ended shows nothing.
+
+        ADR 0006 rev 1 states the drop; this holds the `is_running` check that makes it, so a queue read is
+        not shown after the view ends (`Watch.read_queue`).
+        """
+        held = Held([job()])
+        self.mock_io().jobs.side_effect = held
+
+        async with self.watch():
+            await self.press("2")
+            await self.release_after_stop(held, "read_queue")
+
+            assert self.app.entries == [], f"the jobs read are not shown: {self.app.entries!r}"
+
+    async def test_a_preview_that_returns_after_the_view_ended_shows_nothing(self) -> None:
+        """A preview that returns after the view ended shows nothing.
+
+        ADR 0006 rev 1 states the drop; this holds the `is_running` check that makes it, so a preview is not
+        shown after the view ends (`Watch.read_preview`).
+        """
+        held = Held({"sha": "5" * 40, "subject": "Fix it", "clean": True})
+        self.mock_io().preview.side_effect = held
+
+        async with self.watch():
+            await self.press(*":run x")
+            await self.release_after_stop(held, "read_preview")
+
+            assert self.app.previewed is None, f"the preview is not shown: {self.app.previewed!r}"
+
+    async def test_a_read_of_the_disk_that_returns_after_the_view_ended_replaces_nothing_and_says_nothing(
+        self,
+    ) -> None:
+        """A read of the disk that returns after the view ended replaces nothing and says nothing.
+
+        ADR 0006 rev 1 states the drop; this holds the `is_running` checks that make it, so a read of the disk
+        is not shown after the view ends (`Watch.read_now`).
+        """
+        self.record(run_log())
+        async with self.watch():
+            before = self.app.seen
+            said = self.say_to_mock()
+            for outcome in (LabgridError("labgrid is down"), before._replace(runs=[])):
+                held = Held(outcome)
+                with mock.patch.object(bench_io.BenchIO, "look", autospec=True, side_effect=held):
+                    reading = asyncio.create_task(self.app.read_now())
+                    await self.release_after_stop(held)
+                    await reading
+
+                assert self.app.seen is before, f"what was read is not shown: {self.app.seen!r}"
+                assert said.call_args_list == [], f"nothing is said: {said.call_args_list!r}"
+
+    async def test_the_periodic_read_ends_with_the_view(self) -> None:
+        """The periodic read ends with the view.
+
+        ADR 0006 rev 1: no read follows the view's stop. Without the `is_running` check the loop never ends
+        (`Watch.read_disk`).
+        """
+        self.periods(read=OFTEN)
+        with mock.patch.object(bench_io.BenchIO, "look", autospec=True, side_effect=bench_io.BenchIO.look) as reads:
+            await self.read_until_stopped(reads)

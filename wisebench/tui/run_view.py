@@ -2,7 +2,6 @@
 
 from collections.abc import Iterator
 from datetime import datetime
-from typing import Any
 
 from rich.cells import cell_len
 from rich.style import Style
@@ -32,7 +31,7 @@ class Tests(Tree[Section | str]):
     ICON_NODE, ICON_NODE_EXPANDED = "▸ ", "▾ "
 
     @staticmethod
-    def section(node: TreeNode[Section | str]):
+    def section(node: TreeNode[Section | str]) -> Section:
         """The test a node stands for.
 
         Args:
@@ -44,11 +43,11 @@ class Tests(Tree[Section | str]):
         assert isinstance(node.data, Section), "a node under the root is a test"
         return node.data
 
-    def on_mount(self):
+    def on_mount(self) -> None:
         """Draw no root and no guide lines."""
         self.show_root, self.show_guides, self.guide_depth = False, False, 2
 
-    def render_label(self, node: TreeNode[Section | str], base_style: Style, style: Style):
+    def render_label(self, node: TreeNode[Section | str], base_style: Style, style: Style) -> Text:
         """Draw a line; a line of a test's output is styled here, as it is drawn.
 
         Args:
@@ -66,7 +65,7 @@ class Tests(Tree[Section | str]):
             return label
         return super().render_label(node, base_style, ground)
 
-    def get_label_width(self, node: TreeNode[Section | str]):
+    def get_label_width(self, node: TreeNode[Section | str]) -> int:
         """The width of a line, without styling a test's output lines that are not drawn.
 
         Args:
@@ -79,7 +78,7 @@ class Tests(Tree[Section | str]):
             return cell_len(palette.clean(node.data))
         return super().get_label_width(node)
 
-    def show(self, stage: Stage, running: bool, now: datetime | None):
+    def show(self, stage: Stage, running: bool, now: datetime | None) -> None:
         """Show a suite's tests, the running and failed ones open, and land the cursor.
 
         The cursor lands again on every read until the tree has the focus.
@@ -111,7 +110,7 @@ class Tests(Tree[Section | str]):
             self.call_after_refresh(self.move_cursor, node)
 
     @staticmethod
-    def fill(node: TreeNode[Section | str]):
+    def fill(node: TreeNode[Section | str]) -> None:
         """Put a test's output, then its failure lines, under it.
 
         The lines already under it stay when they are the first of the new ones; else all are
@@ -129,7 +128,7 @@ class Tests(Tree[Section | str]):
         for text in rows[len(have) :]:
             node.add_leaf(Text(), text)
 
-    def on_tree_node_expanded(self, event: Tree.NodeExpanded):
+    def on_tree_node_expanded(self, event: Tree.NodeExpanded) -> None:
         """Fill a test as it opens.
 
         Args:
@@ -138,7 +137,7 @@ class Tests(Tree[Section | str]):
         if event.node.data:
             self.fill(event.node)
 
-    def places(self):
+    def places(self) -> list[tuple[tuple[TreeNode[Section | str], int], str]]:
         """Every line of every test, with where it is.
 
         Returns:
@@ -150,7 +149,7 @@ class Tests(Tree[Section | str]):
             ((node, j), text) for node, test in tests for j, text in enumerate((test.name, *test.lines, *test.failure))
         ]
 
-    def go_to(self, place: tuple):
+    def go_to(self, place: tuple) -> None:
         """Move to a line, opening its test.
 
         Args:
@@ -167,13 +166,13 @@ class Tests(Tree[Section | str]):
 class StagePane(Vertical):
     """One stage's output, with the lines over it, and the search through it."""
 
-    def __init__(self, **kwargs: Any):
+    def __init__(self, id: str | None = None) -> None:
         """An empty pane.
 
         Args:
-            **kwargs: For `Vertical`.
+            id: The widget's id.
         """
-        super().__init__(**kwargs)
+        super().__init__(id=id)
         self.showing = None
         self.pattern = ""
         self.match = -1
@@ -190,12 +189,12 @@ class StagePane(Vertical):
         yield Static("Enter into the log   Space fold   Esc back to stages", id="hint")
 
     @property
-    def output(self):
+    def output(self) -> Log | Tests:
         """Log | Tests: where the stage's output is."""
         tests = self.query_one(Tests)
         return tests if tests.display else self.query_one(Log)
 
-    def show(self, seen: Seen, run: Run, stage: Stage | None):
+    def show(self, seen: Seen, run: Run, stage: Stage | None) -> None:
         """Show a stage: the lines over it, and its output.
 
         Args:
@@ -222,7 +221,7 @@ class StagePane(Vertical):
             shown = [view.shown_line(text) for text in stage.lines[log.line_count :]]
             log.write_lines([palette.clean(text) or " " for text in shown])
 
-    def find(self, pattern: str | None = None):
+    def find(self, pattern: str | None = None) -> str:
         """Go to the next line holding the search, opening the test it is in.
 
         Args:
@@ -233,18 +232,32 @@ class StagePane(Vertical):
         """
         if pattern is not None:
             self.pattern, self.match = pattern, -1
-        suite = isinstance(self.output, Tests)
-        places = self.output.places() if suite else list(enumerate(self.output.lines))
-        for at in (k % len(places) for k in range(self.match + 1, self.match + 1 + len(places))):
-            place, text = places[at]
-            if self.pattern and self.pattern in text:
+        output = self.output
+        if isinstance(output, Tests):
+            places = output.places()
+            at = self._next_match([text for _, text in places])
+            if at is not None:
+                output.go_to(places[at][0])
+        else:
+            at = self._next_match(list(output.lines))
+            if at is not None:
+                output.scroll_to(y=at, animate=False)
+        return "" if at is not None else self.pattern
+
+    def _next_match(self, texts: list[str]) -> int | None:
+        """The index of the next text holding the search, going round; it becomes the last match.
+
+        Args:
+            texts: The lines of the output, in order.
+
+        Returns:
+            int | None: The index, or None when no text holds the search.
+        """
+        for at in (k % len(texts) for k in range(self.match + 1, self.match + 1 + len(texts))):
+            if self.pattern and self.pattern in texts[at]:
                 self.match = at
-                if suite:
-                    self.output.go_to(place)
-                else:
-                    self.output.scroll_to(y=place, animate=False)
-                return ""
-        return self.pattern
+                return at
+        return None
 
 
 class RunView(Vertical):
@@ -273,23 +286,25 @@ class RunView(Vertical):
             yield StagePane(id="pane")
 
     @property
-    def run(self):
+    def run(self) -> Run | None:
         """Run | None: The run chosen, else the newest."""
         return next((r for r in self.seen.runs if r.record == self.record), self.seen.newest)
 
     @property
-    def stage(self):
+    def stage(self) -> Stage | None:
         """Stage | None: The stage picked, else the one the bench's state calls for."""
-        picked = next((s for s in self.run.stages if s.name == self.picked), None)
-        newest = self.run is self.seen.newest
-        return picked or rules.auto_stage(self.run, newest, self.seen.bench)
+        run = self.run
+        assert run is not None, "a stage is asked for only while a run is shown"
+        picked = next((s for s in run.stages if s.name == self.picked), None)
+        newest = run is self.seen.newest
+        return picked or rules.auto_stage(run, newest, self.seen.bench)
 
-    def watch_record(self):
+    def watch_record(self) -> None:
         """Show another run, with no stage picked."""
         self.picked = None
         self.watch_seen()
 
-    def watch_seen(self):
+    def watch_seen(self) -> None:
         """Show the run and its stage; with no run, how many records there are.
 
         Returns:
@@ -312,7 +327,7 @@ class RunView(Vertical):
 
     watch_picked = watch_seen
 
-    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted):
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         """Show the stage the operator moved to.
 
         Args:
@@ -320,7 +335,7 @@ class RunView(Vertical):
         """
         self.picked = event.row_key.value
 
-    def on_data_table_row_selected(self, event: DataTable.RowSelected):
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         """Enter on a stage: go into its output.
 
         Args:

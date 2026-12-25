@@ -30,12 +30,12 @@ class Seen(NamedTuple):
     directory_name: str
 
     @property
-    def newest(self):
+    def newest(self) -> Run | None:
         """Run | None: The newest run."""
         return self.runs[0] if self.runs else None
 
     @property
-    def running(self):
+    def running(self) -> Run | None:
         """Run | None: The run the bench is executing."""
         return self.newest if self.bench.live else None
 
@@ -63,7 +63,7 @@ class Waiting(NamedTuple):
     stage: str = ""
 
 
-def queue(seen: Seen, entries: list[dict]):
+def queue(seen: Seen, entries: list[dict]) -> list[Waiting]:
     """The queue: the running run, then the jobs waiting in labgrid's line.
 
     Args:
@@ -83,7 +83,7 @@ def queue(seen: Seen, entries: list[dict]):
     return rows
 
 
-def what(run: Run):
+def what(run: Run) -> str:
     """What a run tested: `PR #n`, else its ref.
 
     Args:
@@ -95,7 +95,7 @@ def what(run: Run):
     return f"PR #{run.pr}" if run.pr is not None else run.ref or ""
 
 
-def sha(run: Run):
+def sha(run: Run) -> str:
     """The commit the run checked out; blank before it has.
 
     Args:
@@ -107,7 +107,7 @@ def sha(run: Run):
     return next((s.sha for s in run.stages if s.name == "checkout"), None) or ""
 
 
-def auto_stage(run: Run, newest: bool, bench: Bench):
+def auto_stage(run: Run, newest: bool, bench: Bench) -> Stage | None:
     """The stage shown when the operator has not chosen one; None is the run's summary.
 
     The open stage of the newest run while the bench runs it; the summary of the newest run while
@@ -128,7 +128,7 @@ def auto_stage(run: Run, newest: bool, bench: Bench):
     return next((s for s in run.stages if s.state in ("failed", "error", "open")), None)
 
 
-def counts(stage: Stage):
+def counts(stage: Stage) -> Counter[str]:
     """A suite's test counts.
 
     Args:
@@ -140,7 +140,7 @@ def counts(stage: Stage):
     return Counter(s.outcome for s in stage.sections if s.kind == "test")
 
 
-def typed_run(text: str):
+def typed_run(text: str) -> tuple[str | None, str] | None:
     """The directory and the ref typed after `:run `.
 
     Args:
@@ -156,10 +156,13 @@ def typed_run(text: str):
     if not ref:
         return None
     with_directory = re.fullmatch(r"-C\s+(\S+)\s+(\S.*)", ref)
-    return with_directory.groups() if with_directory else (None, ref)
+    if with_directory:
+        directory, target = with_directory.groups()
+        return directory, target
+    return None, ref
 
 
-def outline(stage: Stage):
+def outline(stage: Stage) -> list[tuple[Section, datetime | None]]:
     """A suite's sections as its tree shows them, with when each ended.
 
     A suite's own output, when it has any, comes first, as a section that failed when the stage
@@ -183,7 +186,7 @@ def outline(stage: Stage):
     return rows[::-1]
 
 
-def landing(sections: list[Section]):
+def landing(sections: list[Section]) -> int:
     """Where a suite's cursor lands: its first failed section, else its open one, else its first.
 
     Args:

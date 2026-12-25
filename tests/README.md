@@ -16,7 +16,9 @@ a permanent test. A unit test is not part of its module's layer and may import a
 layering gate reads production modules only.
 
 A unit test file is named after its module, `<module>_test.py`, so the two sort side by side; a
-contract, view or system test file is `test_<what it covers>.py` in its tier's folder.
+contract, view or system test file is `<what it covers>_test.py` in its tier's folder. Only files of
+that form are collected (`python_files` in `pyproject.toml`), because the shared coverage check
+collects no other.
 
 A system case's docstring says which of (i)–(iii) it is there for.
 
@@ -34,4 +36,11 @@ and state folder. Plumbing more than one tier uses lives at the top of `tests/`;
 uses lives in that tier's folder; a helper with one consumer lives beside that consumer. Test data is
 in `tests/fixtures/`, found through `helpers.FIXTURES`.
 
-Every tier runs on every pull request, in parallel (`-n auto`; `-n0` runs serially).
+The measured run is the unit, contract and view tiers; `[tests] system` in `wise-ci.toml` names the
+system tier, which the shared check runs on its own, unmeasured, and where a failing system test still
+fails the check. A line no measured test reaches gets a unit test beside its module, never a system
+test. A process that ends by `exec` skips coverage's exit save, so the function that execs has a unit
+test with the exec mocked.
+
+Every tier runs on every pull request. The measured run and the system run each take `-n auto`
+from `addopts` in `pyproject.toml`; `-n0` runs either serially.

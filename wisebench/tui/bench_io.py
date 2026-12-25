@@ -6,6 +6,7 @@ Writes go through `bench_run`, `labgrid_adapter` and `bench_state` only; nothing
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from wisebench.lab import bench_run, bench_state, candidate, labgrid_adapter, state
 from wisebench.tui.records import Records
@@ -15,7 +16,7 @@ from wisebench.tui.rules import Seen
 class BenchIO:
     """One board's records, its waiting jobs and its state."""
 
-    def __init__(self, root: Path, board: str):
+    def __init__(self, root: Path, board: str) -> None:
         """Open the board's records.
 
         Args:
@@ -27,7 +28,7 @@ class BenchIO:
         self.directory, self.checkout = folder / "records", folder / "checkout"
         self.records, self.unit = Records(self.directory), bench_state.read_run_unit()
 
-    def look(self):
+    def look(self) -> Seen:
         """Read the records and the board's holder.
 
         The board's run is the record with no result line whose name holds the board's place; it
@@ -50,7 +51,7 @@ class BenchIO:
         now = datetime.now(UTC) if bench.live else None
         return Seen(runs, bench, now, self.directory.name)
 
-    def jobs(self):
+    def jobs(self) -> list[dict[str, str]]:
         """The jobs of the board that wait, in the builder's line or in its own.
 
         Returns:
@@ -71,7 +72,7 @@ class BenchIO:
             rows.append({"kind": kind, "token": each.token, "name": each.user, "sha": sha, "added": added})
         return rows
 
-    def preview(self, ref: str, source: str | None = None):
+    def preview(self, ref: str, source: str | None = None) -> dict[str, Any]:
         """What a job of `ref` would run on the board.
 
         Args:
@@ -83,7 +84,7 @@ class BenchIO:
         """
         return candidate.preview(self.checkout, ref, source)
 
-    def queue_run(self, source: str | None, ref: str):
+    def queue_run(self, source: str | None, ref: str) -> str:
         """Start a job on the board by hand.
 
         Args:
@@ -99,7 +100,7 @@ class BenchIO:
             return f"{ref} does not resolve to a commit"
         return f"started {name} {sha[:7]}"
 
-    def remove(self, token: str, name: str):
+    def remove(self, token: str, name: str) -> str:
         """Cancel a waiting job's reservation.
 
         Args:
@@ -112,7 +113,7 @@ class BenchIO:
         gone = labgrid_adapter.cancel(token)
         return f"removed waiting job {name}" if gone else f"no waiting job {name}"
 
-    def disable(self):
+    def disable(self) -> str:
         """Stop the CI timer.
 
         Returns:
@@ -121,7 +122,7 @@ class BenchIO:
         assert self.unit is not None, "the status screen refuses :disable without a run unit"
         return bench_state.stop_timer(self.unit) or "timer stopped"
 
-    def enable(self):
+    def enable(self) -> str:
         """Start the CI timer.
 
         Returns:

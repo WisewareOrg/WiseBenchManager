@@ -217,7 +217,7 @@ class _Row:
 class _StageBuilder:
     """Collects one stage's markers and lines while a log is read, then builds its `Stage`."""
 
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         """An empty builder for the stage `name`.
 
         Args:
@@ -229,7 +229,7 @@ class _StageBuilder:
         self.lines, self._queued, self.rows = [], [], []
         self._emitted, self._seen = set(), {}
 
-    def start(self, at: datetime):
+    def start(self, at: datetime) -> None:
         """Record the stage's `started` marker; lines belong to the stage until a row opens.
 
         Args:
@@ -237,7 +237,7 @@ class _StageBuilder:
         """
         self.state, self.started, self._row = "open", at, None
 
-    def finish(self, result: str, at: datetime, sha: str | None):
+    def finish(self, result: str, at: datetime, sha: str | None) -> None:
         """Record the stage's result marker.
 
         Args:
@@ -247,7 +247,7 @@ class _StageBuilder:
         """
         self.state, self.ended, self.sha = result, at, sha
 
-    def queue(self, name: str):
+    def queue(self, name: str) -> None:
         """Record a `test queued` marker.
 
         Args:
@@ -255,7 +255,7 @@ class _StageBuilder:
         """
         self._queued.append(name)
 
-    def add_line(self, line: str):
+    def add_line(self, line: str) -> None:
         """Append an output line to the open row, or to the stage's own before any row opens.
 
         Args:
@@ -263,7 +263,7 @@ class _StageBuilder:
         """
         (self._row.lines if self._row else self.lines).append(line)
 
-    def open_row(self, kind: str, name: str, at: datetime | None):
+    def open_row(self, kind: str, name: str, at: datetime | None) -> None:
         """Add a row; one with a marker takes the lines up to the next marker.
 
         Args:
@@ -278,7 +278,7 @@ class _StageBuilder:
         if at is not None:
             self._row = row
 
-    def start_test(self, name: str, at: datetime):
+    def start_test(self, name: str, at: datetime) -> None:
         """Record a started test: queued tests before it that never started become rows first.
 
         Args:
@@ -290,7 +290,7 @@ class _StageBuilder:
         self._emitted.add(name)
         self.open_row("test", name, at)
 
-    def _emit_unstarted(self, name: str):
+    def _emit_unstarted(self, name: str) -> None:
         """Add a queued test that never started as a row with no marker and no lines.
 
         Args:
@@ -300,7 +300,7 @@ class _StageBuilder:
             self._emitted.add(name)
             self.open_row("test", name, None)
 
-    def build(self, reports: list[dict]):
+    def build(self, reports: list[dict]) -> Stage:
         """Build the `Stage`: rows in display order with their outcomes.
 
         A test is `open` until its teardown report, then the worst of its phases; a test with no
@@ -347,7 +347,7 @@ class _StageBuilder:
         )
 
 
-def parse_run(record: str, text: str, reports: dict[str, list[dict]]):
+def parse_run(record: str, text: str, reports: dict[str, list[dict]]) -> Run:
     """Read one run's `bench.log` text and suite reports into a `Run`.
 
     Args:

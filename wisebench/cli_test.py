@@ -4,7 +4,6 @@ import argparse
 import inspect
 import subprocess
 from types import ModuleType, SimpleNamespace
-from typing import Any
 from unittest import mock
 
 import pytest
@@ -50,7 +49,7 @@ class CliCase:
         self.exec = self.record(bench_run, "exec_command", 0)
         self.watch = self.record(status, "watch", 7)
 
-    def record(self, module: ModuleType, name: str, answer: Any) -> mock.MagicMock:
+    def record(self, module: ModuleType, name: str, answer: object) -> mock.MagicMock:
         """Replace `module.name` with a recorder answering `answer`; the recorder.
 
         Args:
@@ -88,7 +87,7 @@ class TestTheTick(CliCase):
 
     def test_a_cycle_that_raises_exits_2_saying_why(self) -> None:
         """A tick that raises exits 2 and says why."""
-        self.tick.side_effect = candidate.BenchFailure("precondition exited 9")
+        self.tick.side_effect = candidate.BenchFailureError("precondition exited 9")
 
         ticked = cli.main(["run"])
 
@@ -132,7 +131,7 @@ class TestTheTestCommand(CliCase):
                 "BENCH ERROR: no-such-ref does not resolve to a commit\n",
             ),
             (
-                candidate.BenchFailure("git fetch: fatal: could not read from remote repository"),
+                candidate.BenchFailureError("git fetch: fatal: could not read from remote repository"),
                 "BENCH ERROR: git fetch: fatal: could not read from remote repository\n",
             ),
         ],
@@ -155,6 +154,34 @@ class TestTheTestCommand(CliCase):
         captured = self.capsys.readouterr()
         assert captured.err == says, f"the one refusal line is {says!r}: {captured.err!r}"
         assert captured.out == "", f"nothing is said started: {captured.out!r}"
+
+
+class TestTheExecCommand(CliCase):
+    """README "Commands", `bench exec`: the place and the command after `--` reach the exec.
+
+    The exec's status is the exit code; a refusal is exit 2 saying why.
+    """
+
+    def test_the_place_and_the_command_reach_the_exec_and_its_status_is_the_exit_code(self) -> None:
+        """The place and the command after `--` reach the exec, whose status is the exit code."""
+        self.exec.return_value = 5
+
+        exited = cli.main(["exec", "zero", "--", "make", "-j2"])
+
+        assert exited == 5, f"bench exec exits with the command's 5, not {exited}"
+        calls = self.exec.call_args_list
+        assert calls == [mock.call(self.root, "zero", ["make", "-j2"])], f"the place and the command: {calls}"
+
+    def test_an_exec_that_raises_exits_2_saying_why(self) -> None:
+        """An exec that is refused exits 2 and says why."""
+        self.exec.side_effect = RuntimeError("nowhere is neither build nor a board with an env.yaml")
+
+        exited = cli.main(["exec", "nowhere", "--", "true"])
+
+        assert exited == 2, f"a refused exec exits 2, not {exited}"
+        err = self.capsys.readouterr().err
+        says = "BENCH ERROR: nowhere is neither build nor a board with an env.yaml\n"
+        assert err == says, f"the one refusal line is {says!r}: {err!r}"
 
 
 class TestTheStatusCommand(CliCase):

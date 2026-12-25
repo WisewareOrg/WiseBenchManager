@@ -36,7 +36,7 @@ class QueueView(Vertical):
         yield Rows("", "source", "what", "sha", "added", "", id="queue-rows")
         yield Static(id="preview")
 
-    def watch_seen(self):
+    def watch_seen(self) -> None:
         """Show the queue, and the preview while there is one."""
         waiting = rules.queue(self.seen, self.entries)
         self.query_one(Rows).rows_shown = view.queue_rows(waiting)

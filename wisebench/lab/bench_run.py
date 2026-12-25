@@ -20,13 +20,13 @@ from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
-from typing import Any, NoReturn
+from typing import BinaryIO, NoReturn
 
 from wisebench.lab import bench_state, candidate, labgrid_adapter, state
-from wisebench.lab.candidate import BenchFailure, Candidate, CandidateFailure
+from wisebench.lab.candidate import BenchFailureError, Candidate, CandidateFailureError
 from wisebench.lab.check import Check
 from wisebench.lab.config import host_settings, settings_path
-from wisebench.lab.labgrid_adapter import Cancelled, LabgridError
+from wisebench.lab.labgrid_adapter import LabgridError, ReservationCancelledError
 
 HOLD_LIMIT = 6 * 3600
 PRIORITY = {"test": -1, "run": -2}
@@ -149,7 +149,7 @@ def start_by_hand(
         RuntimeError: The board is closed (no `env.yaml`), labgrid has no place of that
             name, or the place has no `machine` tag.
         subprocess.CalledProcessError: `ref` does not resolve to a commit there.
-        BenchFailure: Making the clone, fetching `origin`, or fetching the commit from `source`
+        BenchFailureError: Making the clone, fetching `origin`, or fetching the commit from `source`
             failed or timed out.
     """
     folder = state.board(root, board)
@@ -194,7 +194,7 @@ def tick(root: Path) -> None:
     Raises:
         ValueError: The settings file has no complete `[github]` table.
         RuntimeError: A CI board's labgrid place has no `machine` tag.
-        BenchFailure: Making the clone or fetching `origin` failed.
+        BenchFailureError: Making the clone or fetching `origin` failed.
         Exception: Whatever the read of labgrid or GitHub raised.
     """
     settings = host_settings(settings_path())
@@ -241,13 +241,13 @@ def _load_bench_env() -> None:
     of double quotes around the value is removed.
 
     Raises:
-        BenchFailure: The file cannot be read.
+        BenchFailureError: The file cannot be read.
     """
     path = Path.home() / ".config" / "wisebench" / "bench.env"
     try:
         lines = path.read_text().splitlines()
     except OSError as exc:
-        raise BenchFailure(f"cannot read {path}: {exc}") from exc
+        raise BenchFailureError(f"cannot read {path}: {exc}") from exc
     for line in lines:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -300,7 +300,7 @@ def hold(root: Path, place: str, prio: float, on_wait: Callable[[], None] | None
         None: While the place is held and recorded.
 
     Raises:
-        Cancelled: The reservation was cancelled, or the coordinator went away, while waiting.
+        ReservationCancelledError: The reservation was cancelled, or the coordinator went away, while waiting.
     """
     record = state.hold_record(root, place)
     with labgrid_adapter.line(place, prio, on_wait):
@@ -413,7 +413,7 @@ def _pass_through(tree: Path, command: list[str]) -> NoReturn:
     for name in ("SIGPIPE", "SIGXFZ", "SIGXFSZ"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), signal.SIG_DFL)
-    os.execvp(command[0], command)
+    os.execvp(command[0], command)  # noqa: S606 -- `bench exec` replaces the caller by its command
 
 
 def _hold_and_run(root: Path, place: str, tree: Path, command: list[str]) -> int:
@@ -438,7 +438,7 @@ def _hold_and_run(root: Path, place: str, tree: Path, command: list[str]) -> int
     """
     saved = {each: signal.getsignal(each) for each in STOPS}
     for each in STOPS:
-        signal.signal(each, _raising(Cancelled(f"{each.name} before the command started")))
+        signal.signal(each, _raising(ReservationCancelledError(f"{each.name} before the command started")))
     try:
         clone = state.clone(root)
         cwd = os.getcwd()
@@ -472,7 +472,7 @@ def _hold_and_run(root: Path, place: str, tree: Path, command: list[str]) -> int
             signal.signal(each, handler)
 
 
-def _git_quietly(step: Callable[..., Any], *args: Any) -> None:
+def _git_quietly(step: Callable[..., None], *args: object) -> None:
     """Run `step(*args, output)` with git's output in a file of its own; a git failure as its line.
 
     Args:
@@ -480,7 +480,7 @@ def _git_quietly(step: Callable[..., Any], *args: Any) -> None:
         *args: Its arguments before the output file.
 
     Raises:
-        BenchFailure: Git failed; the message is `git <command>: <git's first line>`.
+        BenchFailureError: Git failed; the message is `git <command>: <git's first line>`.
     """
     with tempfile.TemporaryFile() as output:
         try:
@@ -489,7 +489,7 @@ def _git_quietly(step: Callable[..., Any], *args: Any) -> None:
             output.seek(0)
             lines = output.read().decode(errors="replace").splitlines()
             reason = lines[0] if lines else f"exit status {exc.returncode}"
-            raise BenchFailure(f"git {exc.cmd[1]}: {reason}") from exc
+            raise BenchFailureError(f"git {exc.cmd[1]}: {reason}") from exc
 
 
 def _run(tree: Path, command: list[str]) -> int:
@@ -585,10 +585,10 @@ class Job:
         A cancel and a candidate's failure end it normally; a bench fault is re-raised.
         """
         os.environ["LG_USERNAME"] = self.name
-        signal.signal(signal.SIGTERM, _raising(Cancelled("terminated while waiting")))
+        signal.signal(signal.SIGTERM, _raising(ReservationCancelledError("terminated while waiting")))
         signal.signal(
             signal.SIGALRM,
-            _raising(BenchFailure(f"terminated: held its place longer than {HOLD_LIMIT // 3600}h")),
+            _raising(BenchFailureError(f"terminated: held its place longer than {HOLD_LIMIT // 3600}h")),
         )
         bench = Candidate(
             state.checkout(self.root, self.board),
@@ -615,10 +615,10 @@ class Job:
                 holding=self._holding,
                 begin=self._begin,
             )
-        except (Cancelled, CandidateFailure):
+        except (ReservationCancelledError, CandidateFailureError):
             return
 
-    def _begin(self, log: Any) -> None:
+    def _begin(self, log: BinaryIO) -> None:
         """Point this process's output at the record, then read `bench.env`.
 
         Args:
@@ -641,15 +641,15 @@ class Job:
             None: While the place is held.
 
         Raises:
-            Cancelled: The reservation was cancelled, or the board is closed when the job gets it.
+            ReservationCancelledError: The reservation was cancelled, or the board is closed when the job gets it.
         """
         place = BUILDER_PLACE if phase == "builder" else self.board
         with hold(self.root, place, PRIORITY[self.kind]):
-            waiting = signal.signal(signal.SIGTERM, _raising(BenchFailure("terminated")))
+            waiting = signal.signal(signal.SIGTERM, _raising(BenchFailureError("terminated")))
             signal.alarm(HOLD_LIMIT)
             try:
                 if phase == "board" and (reason := bench_state.closed(self.folder)):
-                    raise Cancelled(reason)
+                    raise ReservationCancelledError(reason)
                 yield
             finally:
                 signal.alarm(0)
@@ -662,7 +662,7 @@ class Job:
         exception.
 
         Args:
-            failure: The exception that ended the run: a `CandidateFailure`, or
+            failure: The exception that ended the run: a `CandidateFailureError`, or
                 any other exception for a bench fault; None if it passed.
             run_dir: The run's folder, whose path under the state folder is posted.
         """
@@ -678,7 +678,7 @@ class Job:
         assert self.check_id is not None, "a run job is launched with the check run it completes"
         if failure is None:
             check.complete(self.check_id, "success", "PASS", summary)
-        elif isinstance(failure, CandidateFailure):
+        elif isinstance(failure, CandidateFailureError):
             check.complete(self.check_id, "failure", str(failure).splitlines()[0], summary)
         else:
             check.complete(self.check_id, "failure", "bench fault", summary)

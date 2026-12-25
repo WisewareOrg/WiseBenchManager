@@ -1,9 +1,10 @@
-"""`proxy.Proxy.start` where mitmdump is missing or never listens."""
+"""`proxy.Proxy.start` where mitmdump is missing or never listens, and `stop` where it ignores SIGTERM."""
 
+import os
 import subprocess
+import sys
 import time
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -25,7 +26,7 @@ class NeverListens:
         """Record the kill."""
         self.calls.append("kill")
 
-    def wait(self, *_args: Any, **_kwargs: Any) -> None:
+    def wait(self, *_args: object, **_kwargs: object) -> None:
         """Record the wait.
 
         Args:
@@ -85,3 +86,45 @@ class TestStarting:
         expected = "mitmdump is not on PATH: declare mitmproxy in the project's mise.toml"
         said = str(raised.value)
         assert said == expected, f"the error reads {said!r}, not {expected!r}"
+
+
+class TestStopping:
+    """ADR 0002 rev 1, replay with mitmproxy: the fixture's teardown ends a mitmdump that ignores SIGTERM.
+
+    The mitmdump is a script that listens as the real one does and ignores SIGTERM; `stop` waits
+    its five seconds for it, so this case takes that long. A left-over mitmdump holds the port and
+    the flow file.
+    """
+
+    def test_stop_kills_and_reaps_a_process_that_does_not_exit_when_terminated(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """`stop` ends, and reaps, a mitmdump that outlives its terminate.
+
+        Args:
+            tmp_path: The test's temporary folder.
+            monkeypatch: pytest's monkeypatch fixture.
+        """
+        bin_folder = tmp_path / "bin"
+        bin_folder.mkdir()
+        pid_file = tmp_path / "pid"
+        mitmdump = bin_folder / "mitmdump"
+        mitmdump.write_text(
+            f"#!{sys.executable}\n"
+            "import pathlib, os, signal, socket, sys, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "port = int(sys.argv[sys.argv.index('--listen-port') + 1])\n"
+            "server = socket.create_server(('127.0.0.1', port))\n"
+            f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
+            "time.sleep(60)\n"
+        )
+        mitmdump.chmod(0o755)
+        monkeypatch.setenv("PATH", str(bin_folder))
+        server = proxy.Proxy(tmp_path / "recording.har", tmp_path / "proxy.log", tmp_path / "proxy.flows")
+        server.start()
+        pid = int(pid_file.read_text())
+
+        server.stop()
+
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)

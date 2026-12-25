@@ -5,6 +5,7 @@ from datetime import datetime
 
 import pytest
 from rich.console import Console
+from rich.style import Style
 from rich.text import Text
 
 from tests.status_helpers import (
@@ -19,13 +20,16 @@ from tests.status_helpers import (
     job,
     output,
     parsed,
+    queued,
+    reports,
     run_log,
     stage_of,
+    started_log,
 )
 from wisebench.lab import bench_state
 from wisebench.lab.bench_state import Bench
 from wisebench.tui import palette, rules, view
-from wisebench.tui.runlog import Run
+from wisebench.tui.runlog import Run, Section
 
 BY_HAND = parsed(run_log(kind="test", ref="feature-a", pr=None))
 HAND_3 = job("test", "T3", "hand-zero-3333333")
@@ -228,6 +232,26 @@ class TestTheRunTab:
 
         assert "parsing recipes 0 of 0  0%" in head, f"nothing counted is nothing done: {head!r}"
 
+    def test_a_setup_row_is_marked_setup_before_its_name(self) -> None:
+        """A setup row is marked setup before its name."""
+        section = Section(("target_suite", "setup", "fx", 0), "setup", "fx", "passed", None, (), ())
+
+        label = view.section_label(section, None, False, None).plain
+
+        assert label.strip() == "✓ setup fx", f"the glyph, `setup`, then the fixture: {label!r}"
+
+    def test_the_summary_counts_a_suites_failed_tests_beside_its_passed(self) -> None:
+        """The summary counts a suites failed tests beside its passed."""
+        body = queued("t.py::a", "t.py::b") + started_log("t.py::a", 26, "x") + started_log("t.py::b", 27, "y")
+        run = parsed(
+            run_log("target_suite", target_suite=body),
+            [*reports("t.py::a"), *reports("t.py::b", "failed")],
+        )
+
+        lines = view.summary(run, False, NOW).plain.splitlines()
+
+        assert lines[-1].split() == ["target", "suite", "1", "passed", "1", "failed"], f"both counted: {lines!r}"
+
 
 class TestTheHistoryTab:
     """README "Running it", the watch view: History lists every run of the board on disk."""
@@ -281,6 +305,17 @@ class TestTheQueueTab:
         ], f"place, source, a blank what, the name's sha7, added, the running stage: {rows}"
         places = [cells[0] for _, cells in idle]
         assert places == ["1", "2"], f"nothing running, no place taken: {places}"
+
+    @pytest.mark.usefixtures("local_zone")
+    def test_the_running_row_alone_is_drawn_on_the_running_ground(self) -> None:
+        """The running row alone is drawn on the running ground."""
+        jobs = [job("test", "T3", "hand-zero-1111111", "1111111")]
+
+        (_, running), (_, waiting) = view.queue_rows(rules.queue(seen([BUILDING], LIVE), jobs))
+
+        ground = Style(bgcolor=palette.COLOURS["running-ground"]).bgcolor
+        assert all(cell.style.bgcolor == ground for cell in running), f"every cell of the running row: {running}"
+        assert all(cell.style.bgcolor != ground for cell in waiting), f"no cell of a waiting row: {waiting}"
 
     def test_a_running_run_by_hand_says_so(self) -> None:
         """A running run by hand says so."""

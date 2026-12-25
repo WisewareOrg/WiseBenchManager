@@ -309,7 +309,7 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
     A stopped coordinator is `LabgridError`.
 
     A call made once the coordinator has stopped raises `LabgridError`, not a labgrid error,
-    entering a line included; a wait it stops raises `Cancelled`.
+    entering a line included; a wait it stops raises `ReservationCancelledError`.
     """
 
     @pytest.mark.parametrize(
@@ -360,7 +360,7 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
     def test_a_line_waiting_for_the_place_when_the_coordinator_stops_raises_cancelled(self) -> None:
         """A line waiting for the place when the coordinator stops raises cancelled."""
         with (
-            pytest.raises(labgrid_adapter.Cancelled),
+            pytest.raises(labgrid_adapter.ReservationCancelledError),
             labgrid_adapter.line(PLACE, 0, on_wait=self.coordinator.stop),
         ):
             pytest.fail("the place is held though the coordinator stopped while the line waited")
@@ -374,3 +374,30 @@ class TestWhileTheCoordinatorIsDown(ReservingCase):
             labgrid_adapter.line(PLACE, 0),
         ):
             self.coordinator.stop()
+
+
+class TestPollingAReservation:
+    """ADR 0005 rev 4 item 1: an assumption the adapter makes of labgrid.
+
+    What a poll of a reservation answers, other than allocated or waiting, ends the wait.
+    """
+
+    def test_a_cancelled_reservation_ends_the_wait_with_cancelled(self, coordinator: Coordinator) -> None:
+        """A reservation cancelled while its line waits ends the wait with `ReservationCancelledError`.
+
+        Args:
+            coordinator: The running labgrid coordinator.
+        """
+        coordinator.create_place(PLACE)
+        coordinator.hold(PLACE)
+
+        def cancel_the_line() -> None:
+            """Cancel the reservation the line made, once the line waits."""
+            (waiting,) = coordinator.reservations()
+            coordinator.cancel(waiting.token)
+
+        with (
+            pytest.raises(labgrid_adapter.ReservationCancelledError, match="was cancelled"),
+            labgrid_adapter.line(PLACE, 0, on_wait=cancel_the_line),
+        ):
+            pytest.fail("the place is held though its reservation was cancelled")
