@@ -1162,7 +1162,7 @@ class TestExec(BenchRunCase):
         record.write_text(f"{os.getppid()}\n")
         tree = state.builder(self.root)
         tree.mkdir(parents=True, exist_ok=True)
-        seen: list[tuple[str, list[str], Path, signal.Handlers]] = []
+        seen: list[tuple[str, list[str], Path, object]] = []
 
         def execvp(file: str, args: list[str]) -> None:
             """Record the state the process is in when it would be replaced.
