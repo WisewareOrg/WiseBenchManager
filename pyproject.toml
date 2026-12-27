@@ -44,7 +44,7 @@ dev = [
 ]
 
 [tool.uv.sources]
-wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "af0d71f218e8d2489fb6e89386f999684e260088" }
+wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "28d8c09bddccf88af5a59f847c5656aab959a77c" }
 
 [tool.hatch.build.targets.wheel]
 exclude = ["*_test.py"]
