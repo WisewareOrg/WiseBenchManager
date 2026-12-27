@@ -1544,7 +1544,7 @@ wheels = [
 [[package]]
 name = "wise-ci"
 version = "0"
-source = { git = "https://github.com/WisewareOrg/wise-ci?rev=e109e4be4ada03aa465c8468f5800b66becd4117#e109e4be4ada03aa465c8468f5800b66becd4117" }
+source = { git = "https://github.com/WisewareOrg/wise-ci?rev=19b9c550f5a59296ffdec06656fca035648e2f82#19b9c550f5a59296ffdec06656fca035648e2f82" }
 dependencies = [
     { name = "doorstop" },
     { name = "interrogate" },
@@ -1599,7 +1599,7 @@ dev = [
     { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "pytest-randomly", specifier = ">=5.1.0" },
     { name = "pytest-xdist", specifier = ">=3.9.0" },
-    { name = "wise-ci", git = "https://github.com/WisewareOrg/wise-ci?rev=e109e4be4ada03aa465c8468f5800b66becd4117" },
+    { name = "wise-ci", git = "https://github.com/WisewareOrg/wise-ci?rev=19b9c550f5a59296ffdec06656fca035648e2f82" },
 ]
 
 [[package]]
