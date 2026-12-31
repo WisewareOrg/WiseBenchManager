@@ -17,11 +17,15 @@ func New(env func(string) string) (*SignIn, error) {
 	}
 	at := env("SOUSCHEF_PUBLIC_URL")
 	if at != "" {
-		if err := safe("SOUSCHEF_PUBLIC_URL", at); err != nil {
+		u, err := safe("SOUSCHEF_PUBLIC_URL", at)
+		if err != nil {
 			return nil, err
 		}
+		s.secure = u.Scheme == "https"
+		if strings.TrimSuffix(u.String(), "/") != u.Scheme+"://"+u.Host {
+			return nil, errors.New("SOUSCHEF_PUBLIC_URL must end after the name of the host")
+		}
 	}
-	s.secure = strings.HasPrefix(at, "https:")
 	if slices.ContainsFunc([]string{
 		"OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_ALLOWED_GROUPS",
 	}, func(name string) bool { return env(name) != "" }) {
@@ -39,6 +43,9 @@ func New(env func(string) string) (*SignIn, error) {
 func providerOf(env func(string) string, at string) (*provider, error) {
 	secret := env("OIDC_CLIENT_SECRET")
 	if file := env("OIDC_CLIENT_SECRET_FILE"); file != "" {
+		if secret != "" {
+			return nil, errors.New("OIDC_CLIENT_SECRET and OIDC_CLIENT_SECRET_FILE are both set")
+		}
 		text, err := os.ReadFile(file) // #nosec G304 -- the server's own setting names it
 		if err != nil {
 			return nil, fmt.Errorf("OIDC_CLIENT_SECRET_FILE: %w", err)
@@ -53,7 +60,7 @@ func providerOf(env func(string) string, at string) (*provider, error) {
 			return nil, errors.New(needed[0] + " is not set")
 		}
 	}
-	if err := safe("OIDC_ISSUER", env("OIDC_ISSUER")); err != nil {
+	if _, err := safe("OIDC_ISSUER", env("OIDC_ISSUER")); err != nil {
 		return nil, err
 	}
 	groups := []string{}
@@ -69,13 +76,13 @@ func providerOf(env func(string) string, at string) (*provider, error) {
 }
 
 // safe refuses an address over which a session or a token would cross the network readable.
-func safe(name, at string) error {
+func safe(name, at string) (*url.URL, error) {
 	u, err := url.Parse(at)
 	if err != nil || u.Host == "" {
-		return errors.New(name + " is not an address")
+		return nil, errors.New(name + " is not an address")
 	}
 	if u.Scheme != "https" && !slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, u.Hostname()) {
-		return errors.New(name + " must begin with https://")
+		return nil, errors.New(name + " must begin with https://")
 	}
-	return nil
+	return u, nil
 }

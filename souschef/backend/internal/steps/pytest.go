@@ -57,7 +57,7 @@ type Pytest struct {
 	Tests    []Test
 	Files    []File
 	Unnamed  []Unnamed
-	// Counts are the closing line's; nil while there is none.
+	// Counts are the closing line's, each word in the singular; nil while there is none.
 	Counts map[string]int
 }
 
@@ -188,7 +188,7 @@ func (s *session) banner(text string) bool {
 	case closing.MatchString(title) || strings.HasPrefix(title, "no tests ran"):
 		s.Counts = map[string]int{}
 		for _, c := range counted.FindAllStringSubmatch(title, -1) {
-			s.Counts[c[2]] = numbers(c)[1]
+			s.Counts[strings.TrimSuffix(c[2], "s")] = numbers(c)[1]
 		}
 	}
 	return true

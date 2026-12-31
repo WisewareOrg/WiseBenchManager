@@ -63,6 +63,7 @@ type Console struct {
 	nodes   map[int]*node
 	outside []Line
 	ended   map[int]bool
+	// skipped are the names of the stages that Jenkins said it skipped; one of the same name can have run.
 	skipped map[string]bool
 	// agents and revisions are kept with the stage they were named in, or the block around it.
 	agents    map[int]string
@@ -181,7 +182,7 @@ func (c *Console) Stages(over bool) []Stage {
 		if !n.isStage() {
 			continue
 		}
-		s := Stage{ID: n.id, Name: n.label, Skipped: c.skipped[n.label], Ended: over || c.ended[n.id]}
+		s := Stage{ID: n.id, Name: n.label, Ended: over || c.ended[n.id]}
 		for up := range c.around(n.id) {
 			s.Agent = cmp.Or(s.Agent, c.agents[up.id])
 			if s.Revision.Commit == "" {
@@ -205,7 +206,10 @@ func (c *Console) Stages(over bool) []Stage {
 				s.First, s.Last = min(cmp.Or(s.First, l.At), l.At), max(s.Last, l.At)
 			}
 		}
-		if n.start == 0 && n.name != "getContext" {
+		// The line about a skipped stage is in no node, so it tells only the name; the stage itself then has this node alone.
+		if n.name == "getContext" {
+			s.Skipped = c.skipped[s.Name]
+		} else if n.start == 0 {
 			s.Steps = append(s.Steps, c.Step(n.id))
 		}
 	}

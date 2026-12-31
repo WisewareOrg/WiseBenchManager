@@ -79,7 +79,7 @@ func stateOf(c *bitbake.Call, failed, open, aborted bool) boundary.State {
 func (p *Pytest) state(failed, open, aborted bool) boundary.State {
 	n := p.Outcomes()
 	// The closing line can count a failure that the console names nowhere else.
-	bad := n[Failed]+n[Errored]+p.Counts["failed"]+p.Counts["error"]+p.Counts["errors"] > 0
+	bad := n[Failed]+n[Errored]+p.Counts["failed"]+p.Counts["error"] > 0
 	switch {
 	case aborted && !open && p.Counts == nil:
 		return boundary.StateAborted

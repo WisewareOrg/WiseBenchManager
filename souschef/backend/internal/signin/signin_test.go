@@ -406,7 +406,7 @@ func TestSigningInLeadsNowhereElse(t *testing.T) {
 
 func TestSettingsThatCannotWorkStopTheProgram(t *testing.T) {
 	good := map[string]string{
-		"OIDC_ISSUER": "https://id.example", "OIDC_CLIENT_ID": "souschef", "OIDC_CLIENT_SECRET": "secret", "SOUSCHEF_PUBLIC_URL": "https://souschef.example/",
+		"OIDC_ISSUER": "https://id.example", "OIDC_CLIENT_ID": "souschef", "OIDC_CLIENT_SECRET": "secret", "SOUSCHEF_PUBLIC_URL": "HTTPS://souschef.example/",
 	}
 	for want, change := range map[string]map[string]string{
 		"SOUSCHEF_DEV_LOGIN is neither 0 nor 1":                          {"SOUSCHEF_DEV_LOGIN": "yes"},
@@ -417,7 +417,9 @@ func TestSettingsThatCannotWorkStopTheProgram(t *testing.T) {
 		"OIDC_ISSUER must begin with https://":                           {"OIDC_ISSUER": "http://id.example"},
 		"OIDC_CLIENT_ID is not set":                                      {"OIDC_CLIENT_ID": ""},
 		"OIDC_CLIENT_SECRET is not set":                                  {"OIDC_CLIENT_SECRET": ""},
-		"OIDC_CLIENT_SECRET_FILE: open /none: no such file or directory": {"OIDC_CLIENT_SECRET_FILE": "/none"},
+		"OIDC_CLIENT_SECRET_FILE: open /none: no such file or directory": {"OIDC_CLIENT_SECRET": "", "OIDC_CLIENT_SECRET_FILE": "/none"},
+		"OIDC_CLIENT_SECRET and OIDC_CLIENT_SECRET_FILE are both set":    {"OIDC_CLIENT_SECRET_FILE": "/none"},
+		"SOUSCHEF_PUBLIC_URL must end after the name of the host":        {"SOUSCHEF_PUBLIC_URL": "https://souschef.example/sub?x=1"},
 		"OIDC_ALLOWED_GROUPS names no group":                             {"OIDC_ALLOWED_GROUPS": " ,"},
 	} {
 		env := maps.Clone(good)

@@ -337,12 +337,12 @@ func count(t *boundary.TestRunItem, p *steps.Pytest) {
 	n.Skipped, n.Done = drawn[boundary.CellStateSkipped], len(t.Cells)-drawn[boundary.CellStateRunning]
 	if p.Counts != nil {
 		n.Failed = p.Counts["failed"] + p.Counts["error"]
-		n.Total = new(len(t.Cells))
 		for word, into := range map[string]*int{"passed": &n.Passed, "skipped": &n.Skipped} {
 			if said, ok := p.Counts[word]; ok {
 				*into = said
 			}
 		}
+		n.Total = new(max(len(t.Cells), n.Passed+n.Failed+n.Skipped))
 	}
 	if p.Selected > 0 {
 		n.Total = &p.Selected

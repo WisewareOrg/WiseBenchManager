@@ -113,10 +113,25 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Block(20, 0, "node", "")
 				c.Line(20, "Running on bigbox in /w")
 				c.Block(21, 20, "{ (deploy)", "deploy")
-				c.Line(21, `Stage "deploy" skipped due to when conditional`)
-				c.Node(22, 20, "// stage", `startId="21"`)
+				c.Line(0, `Stage "deploy" skipped due to when conditional`)
+				c.Node(22, 21, "getContext", "")
+				c.Node(23, 20, "// stage", `startId="21"`)
 			},
 			want: []string{},
+		},
+		"a stage that one branch skips and another runs or waits for": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				for i, lane := range []string{"apple", "pear", "plum"} {
+					c.Block(3+i, 0, "{ (Branch: "+lane+")", "Branch: "+lane)
+					c.Block(10+i, 3+i, "{ (compile)", "compile")
+				}
+				c.Line(0, `Stage "compile" skipped due to when conditional`)
+				c.Node(20, 11, "getContext", "")
+				c.Step(21, 10, mock.Bitbake(false)...)
+				c.Block(22, 12, "node", "")
+			},
+			want: []string{"Build: running, Building, 50% of tasks done", "Build: running, Waiting for the machine"},
 		},
 		"a stage that Jenkins reports as not executed is not shown": {
 			build:    Build{Result: "SUCCESS"},
@@ -224,6 +239,13 @@ func TestWhatARunComesTo(t *testing.T) {
 				"Build: passed, Built, 75% from the cache", "Quick tests in quick: failed, 1 of 4 quick tests failed",
 				"Quick tests in quick~2: unknown, 0 tests passed",
 			},
+		},
+		"pytest that could not read its tests": {
+			build: Build{Result: "FAILURE"},
+			write: func(c *mock.Console) {
+				c.Step(6, c.Stage(4, 0, "check", "bigbox"), "+ pytest checks/quick", start, "collected 0 items / 2 errors", "===== 2 errors in 1s =====")
+			},
+			want: []string{"Quick tests in quick: failed, 2 of 2 quick tests failed"},
 		},
 	} {
 		if got := said(c.build, c.reported, c.write); !reflect.DeepEqual(got, c.want) {
