@@ -1,22 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Changed settings, newer version
-level: 16.5.2
+  Pending: Storage lost
+level: 8.3.1
 links:
-- SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
+- SRS059: X2YWHx6lOv2FIDVmiivCQWT5heTnekPTv-yxZIy17y8=
 normative: true
 rationale: |
-  Souschef is often set up again with a newer version, and an older value must not come back. It
-  waits for its test, due in pull request #236.
+  A copy made while something is being written can turn out to be useless on the day it is needed.
+  It waits for its test, due in pull request #236.
 ref: ''
-reviewed: 0b5bHuTQ7UHeSqIlicfNQUIFVeE4-4JLIW5W_KzGFQg=
+reviewed: 4WvhLJttHiOfP1Zj2VTlBfDYsTrKCdqZdbOY-YH912g=
 status: proposed
 text: |
-  Given a Souschef in which some settings were changed and one was put back to its default after a
-  first copy, and a second copy made since. Set up a newer version of Souschef from the second copy.
-  Expect every setting that both versions have to be as it was when the second copy was made.
+  Given the figures of several runs, some of which the CI server has deleted. While Souschef is
+  taking in another run, and without stopping it, make a copy of its storage as it stands at one
+  moment. Lose the storage and put the copy back. Expect every figure that Souschef held at that
+  moment to be as it was.
 verification-justification: |
-  Test. It settles that the copy holds the latest values and outlives an update; it does not cover
-  every version a copy could come from.
+  Test. It settles that a copy made in use is good; it does not cover a copy made piece by piece
+  while Souschef writes, or one that is damaged afterwards.
 verification-method: test

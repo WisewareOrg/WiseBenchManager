@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Dependencies in either direction
-level: 6.11
+level: 5.11
 links:
-- SYS006: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
   One direction leads from software that was made again to what set that off, and the other shows
   what a change to a piece of software will reach.
 ref: ''
-reviewed: APvyOIf1dfwspAckl7RT5KGoSLTSlLPwSGzOXIGilz8=
+reviewed: bQwg_iiccm9v-m-cfcR4VJQ2rwhpnBGAFN1zKSn3xK8=
 status: proposed
 text: |
   For each build, Souschef shall let a person follow the dependencies between the pieces of software

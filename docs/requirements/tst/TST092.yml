@@ -1,19 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Failure without a reason
-level: 2.9.2
+  Pending: Inside and outside the groups
+level: 7.7.1
 links:
-- SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
+- SRS056: y1JEQl_fxhJEHCN_h5KaTVJBoAK_lL28vPR80Wowlb4=
 normative: true
 rationale: |
-  A test that says nothing has failed all the same. It waits for its test, due in pull request #236.
+  A limit that asks for every group, or takes a similar name for the right one, fails without anyone
+  noticing. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: hMpo_EQC_iGsrRq3jtuCgFtVjnF671m0oLbq65yUfcw=
+reviewed: El5JPY-LAmSgfm57DA0ckJFLtDHk3fXWrDGYcRddz-M=
 status: proposed
 text: |
-  Given a test that failed and gave no reason, among others that gave one. Look at the results.
-  Expect the test to be shown as failed, with no reason that it did not give.
+  Given a Souschef whose operator has named several groups, and people who are in one of them, in
+  all of them, only in another group, only in a group whose name begins like a named one, and in
+  none. Have each sign in through the provider. Expect the first two to be signed in and the others
+  not.
 verification-justification: |
-  Test. It settles that a missing reason hides no failure; it does not help to find the reason.
+  Test. It settles who gets in; it does not show that the operator has named the right groups.
 verification-method: test

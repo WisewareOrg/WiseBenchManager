@@ -1,26 +1,24 @@
 active: false
 derived: false
 header: |
-  Pending: Tests that come and go
-level: 1.6.2
+  Pending: Watched, then looked up
+level: 2.7.1
 links:
-- SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
+- SRS053: Ez0i-nMbUmM0665969onW0NDYRuZZ7s-S2IEmVLSLfY=
 normative: true
 rationale: |
-  A kind of machine that is seldom tested must keep its ranking while the others are tested daily.
-  It waits for its test, due in pull request #236.
+  What is only shown while it happens is lost to whoever was not watching. It waits for its test,
+  due in pull request #236.
 ref: ''
-reviewed: teFoG6eDmMNvBknqiQ7m6ajFyeqTsF5Sf-vkeVxARMc=
+reviewed: NIPMEMICCC7sGdTVfHs55qI9K9utIMPDV1_mSStQeJs=
 status: proposed
 text: |
-  Given a project and one kind of machine whose latest past run with a test is longer ago than the
-  stated time, with runs since that only built or that held tests on another kind of machine
-  alone. Given four tests that failed when last carried out: one last held on the first kind of
-  machine slightly less than the stated time before that latest run; one slightly more, and
-  carried out in the latest run on the other kind as well; one only skipped within that time; and
-  one held on the other kind of machine alone. Look at the ranking for each kind of machine.
-  Expect only the first and the third on the one, and only the second and the fourth on the other.
+  Given a run in progress with a build that has waited first for one thing and then for another and
+  a test run that has waited for that build, and a second run whose build is stopped part of the way
+  through. Note all that is shown of each run while it is in progress, let the test run fail and
+  both runs end, and look each of them up among the finished ones. Expect to find all that was
+  noted, everything each part waited for included.
 verification-justification: |
-  Test. It settles both sides of the stated time; a test that has been removed stays in the ranking
-  until that time has passed.
+  Test. It settles that nothing is dropped when a run ends; a run that took place while Souschef was
+  not running is left to a check of its own.
 verification-method: test

@@ -1,21 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: No measured values
-level: 1.1.3
+  Pending: No results left
+level: 2.2.3
 links:
-- SRS001: oIRxEKLDScN8EM4RO7A53mVMp6IM2hAxjht50HiBbUA=
+- SRS004: 6CsVQz23vAbhB4jQG_loohAeph7Vey763Skcl9qQGYQ=
 normative: true
 rationale: |
-  A test run that measured nothing would otherwise look like one with nothing to worry about. It
-  waits for its test, due in pull request #236.
+  A test run that broke down before it could report is easily taken for a clean one. It waits for
+  its test, due in pull request #236.
 ref: ''
-reviewed: vrDiJ0C8W1YNaut9pZoOkvvZCjO8w_a7mRj81Rdo8Qc=
+reviewed: cMnWcRsuyE6DUr8VAGp6IwHN8LID3U78kbza4ki8Dis=
 status: proposed
 text: |
-  Given a test run that recorded no measured values. Look at the test run. Expect it not to be shown
-  as keeping within its limits.
+  Given a finished test run that left no test results. Look at the test run. Expect it not to be
+  shown as a test run without failures.
 verification-justification: |
-  Test. It settles that nothing measured is not mistaken for nothing wrong; it does not say why the
-  values are missing.
+  Test. It settles that missing results are not mistaken for good ones; it does not say why they are
+  missing.
 verification-method: test

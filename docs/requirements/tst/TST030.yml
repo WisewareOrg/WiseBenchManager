@@ -1,20 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Account not confirmed
-level: 10.2.2
+  Pending: Operator has allowed it
+level: 7.3.1
 links:
-- SRS017: k_3_YD431eksO6SJ0o0IehmgOB_uZHF5yl-GslPa8FE=
+- SRS018: RtBSyWgDD5s6oEyQcrav4HQm6tK_NzdB6srY-RLd7Aw=
 normative: true
 rationale: |
-  A sign-in that gives way when something goes wrong protects nothing. It waits for its test, due in
+  Without it, Souschef could not be used where there is no provider. It waits for its test, due in
   pull request #236.
 ref: ''
-reviewed: m_rnsYfUaX-QNllqe4OpmnASmL1nSyO7RWzyBSpZQxw=
+reviewed: -hGo5LpA-8nSeLL_aDcoUm6XSYTimKDgE4enF9zOJmo=
 status: proposed
 text: |
-  Given a provider that refuses the person, one that does not answer and one whose answer is forged.
-  Have a person try to sign in. Expect them not to be signed in.
+  Given a Souschef whose operator has allowed signing in without a password. Have a person sign in
+  that way. Expect them to be signed in.
 verification-justification: |
-  Test. It settles these failures; it does not replace a security review.
+  Test. It settles that the way in works once allowed; it does not cover whether allowing it was
+  wise.
 verification-method: test

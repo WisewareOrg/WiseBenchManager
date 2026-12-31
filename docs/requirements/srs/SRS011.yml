@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Build timeline
-level: 6.1
+level: 5.1
 links:
-- SYS006: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
   The timeline shows where a build's time went, which is where it can be made faster.
 ref: ''
-reviewed: AdMD-_WwtB-Q9tU87Bd-YR6OWQSBwerZFQ2g8PZtNvI=
+reviewed: lgqUVuFOGk-TaR2qeXu0UsaZ4SIn0q8pYxt53QTiOug=
 status: proposed
 text: |
   For each finished build, Souschef shall show when each of its steps started and how long the step

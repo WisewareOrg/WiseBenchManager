@@ -1,21 +1,25 @@
 active: false
 derived: false
 header: |
-  Pending: Outcomes that are no failure
-level: 4.5.1
+  Pending: Thin and wide margins
+level: 1.7.1
 links:
-- SRS026: B-C4gemxtCB0YtPRxbqiVzmVcXp5p3bdvnhTJq4JH_4=
+- SRS027: c-BZWNoMoHuHo4EhcGeDEAJjaEVvb2WdEpLoF-j3iBI=
 normative: true
 rationale: |
-  Each of these is easily taken for a failure. It waits for its test, due in pull request #236.
+  Values in different units are easily ranked by their bare numbers, which says nothing. It waits
+  for its test, due in pull request #236.
 ref: ''
-reviewed: mYg-3JlN6kv2uSL36FulZgoOHUGJt18MYrCbkkZmiJg=
+reviewed: iZXrXJup4vpZuPEXigyVqBPEH7sghBQvwIYE9_ZpTJc=
 status: proposed
 text: |
-  Given runs, builds and test runs that passed or that someone stopped before anything in them had
-  failed, tests that were skipped, and a test that failed in earlier runs and passed in the latest.
-  Look at every screen that shows them. Expect none of them to stand out, apart from the earlier
-  failures themselves.
+  Given measured values of two projects in different units, some beyond a limit, one exactly at its
+  limit and some inside, for limits that are a maximum, limits that are a minimum, values that have
+  both, one of which has a minimum of zero, values whose only limit is zero, and limits above and
+  below zero, ranked differently on two kinds of machine. Look at the ranking for each project and
+  kind of machine. Expect all of its own values with a limit other than zero and no others, in the
+  order of the share each had left when last measured, least first.
 verification-justification: |
-  Test. It settles that these outcomes stay quiet; it does not try everything a screen can show.
+  Test. It settles the order over known values; it does not settle the order of values with equal
+  shares.
 verification-method: test

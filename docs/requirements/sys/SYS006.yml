@@ -1,24 +1,20 @@
 active: true
 derived: false
 header: |
-  Insight into builds
+  Space in the caches
 level: 6.0
 links: []
 normative: true
 rationale: |
-  Builds tell as much about how to improve a product and its development as its tests do, but they
-  answer other questions, and mixing the two hides both. A slow build can come from a machine that
-  is too small or from work that need not have been done again, and the two call for different
-  action.
+  The caches explain much of how a build behaves and take up much of the space, so they belong
+  beside the runs. Managing them is another program's job, and two managers would work against each
+  other.
 ref: ''
-reviewed: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
+reviewed: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
 status: proposed
 text: |
-  Separately from test runs, Souschef shall show what a project's builds did and made, and why,
-  each by itself and over time.
+  Souschef shall give a read-only view of the space in the caches.
 verification-justification: |
-  Test. It rests on the checks beneath it of the separate lists, the course of a build, what it
-  lacked, what it made again and why, how its software depends on other software, how busy its
-  machine was, what is in its image and how these change; other reasons for a slow build are not
-  covered.
+  Test. It rests on the checks beneath it that the space is shown and kept current and that nothing
+  is changed.
 verification-method: test

@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Settings from a kept copy
-level: 16.5
+level: 8.5
 links:
-- SYS016: UJeZi1RJLUWJy94BdxfC-V-AxNAyvd5bjn_rTPEjoDg=
+- SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
 normative: true
 rationale: |
   One setting that has to be remembered is enough to make the new installation differ from the old
   one.
 ref: ''
-reviewed: kw2RJN8D-ZQgcccpXphzT2wBW51gk8aGkEnw2nccDlM=
+reviewed: vngjwd9TQJmuX3Um8C1jeakCwO8E9V8t7u-T1cDU1Ts=
 status: proposed
 text: |
   Souschef shall take on every setting of an earlier installation from a copy that its operator has

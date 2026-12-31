@@ -1,21 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Commit not known
-level: 2.8.2
+  Pending: Different reasons
+level: 2.9.1
 links:
-- SRS054: Ru4cTtmU42fumo9tGc1jTkaBqpMmYm8q4KZkw4HacXs=
+- SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
 normative: true
 rationale: |
-  A wrong commit would send a person looking for a fault in the wrong change. It waits for its test,
-  due in pull request #236.
+  A reason beside the wrong test misleads more than none. It waits for its test, due in pull request
+  #236.
 ref: ''
-reviewed: GSajy2a2FLvEjTC6h9e13-2ty6Aa9oZgQMh6bADn-lY=
+reviewed: zvg7dcHl8zFt8yuIZVpmLGATFVIxLo_I42AuvGaz2PM=
 status: proposed
 text: |
-  Given a run that failed before it had fetched the project's source, and a run that only tests an
-  image of which nobody recorded what it was built from. Look at each run. Expect no commit to be
-  shown as the one it built or tested.
+  Given a test run with a test that failed because a measured value was beyond its limit, one that
+  failed for another reason, one that stopped on an error, one whose reason runs over many lines,
+  and tests that passed. Look at the results. Expect the whole of each reason beside the test that
+  gave it, and none beside the others.
 verification-justification: |
-  Test. It settles that nothing is made up; it does not say why the commit is not known.
+  Test. It settles that each reason is complete and in its place; it does not show that a person
+  understands it.
 verification-method: test

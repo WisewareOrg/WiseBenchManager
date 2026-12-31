@@ -1,22 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: One and several failed steps
-level: 6.3.1
+  Pending: Storage full, refused and gone
+level: 8.4.1
 links:
-- SRS061: 1BQ_YcSTm8lsgCGdgCyKxQDldhK3LakM4UHpxBr8xCc=
+- SRS061: e7iAcWGqnwBMfJ7QdMzpEvEZUutLPw5sHyzI04ssexA=
 normative: true
 rationale: |
-  When several steps fail, the first reason found is often not the one that matters. It waits for
-  its test, due in pull request #236.
+  Souschef can look healthy while it keeps nothing, because the live screens go on working. It waits
+  for its test, due in pull request #236.
 ref: ''
-reviewed: 022RSrQoN3CsG0uvfj8M2R7C-ihJv5vZcVVsN7ODSpc=
+reviewed: M8QEZhdXqTlhx1zhTFa8He2NbGkRV6qGVsGwpYxmFUY=
 status: proposed
 text: |
-  Given a build in which one step failed, one in which several failed, and one whose failed step
-  gave a reason of many lines. Look at each build. Expect the whole of each reason, with the step
-  that gave it.
+  Given an open screen and a run in progress. Let the storage for the figures be full, then refuse
+  to be written, then be gone altogether. Each time let a build of the run start to wait, let
+  another run finish, and then put the storage right again. Expect the statement each time once the
+  stated time has passed since the build started to wait, and not once figures can be kept again.
 verification-justification: |
-  Test. It settles that each reason is complete and in its place; it does not tell which of several
-  came first.
+  Test. It settles these ways of failing; it does not cover storage that says it has kept something
+  and has not.
 verification-method: test

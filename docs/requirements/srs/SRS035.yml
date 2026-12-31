@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Cache use from build to build
-level: 6.6
+level: 5.6
 links:
-- SYS006: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
   A falling share means that the caches are losing their use, which shows in build times only later.
 ref: ''
-reviewed: koGgWcPpzemLNY56oFfso5QtAiOnVgfXZyvFX_30v-Y=
+reviewed: RJmyNu1AShqVugpmjF-b2oi6pl2nmm2m5u1sO_QMiMQ=
 status: proposed
 text: |
   For each project, kind of machine and build product, Souschef shall show what share of the outputs

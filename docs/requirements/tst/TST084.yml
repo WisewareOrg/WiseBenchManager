@@ -1,24 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Stopped, cut off and updated
-level: 16.2.1
+  Pending: Fewer and more runs than count
+level: 1.2.3
 links:
-- SRS051: h7L0-KRD_piPx7vV4qUSFJzEKEb83vg4e90BZ3d_w4o=
+- SRS002: MBJHUDcrRVkuxyIncedN32t9wP-BodF9vbBTr4Vr5Jo=
 normative: true
 rationale: |
-  A stop at the wrong moment can leave a run half recorded or counted twice. It waits for its test,
-  due in pull request #236.
+  One run too many or too few is not noticed in a share by looking at it. It waits for its test, due
+  in pull request #236.
 ref: ''
-reviewed: 2xUBx73_RCj16FGYamKuJ8LXCj6g2LbnTKGNTZ_JJVs=
+reviewed: Wj15X7JN3Q4w9w_moAABQXlVlEt2b8D53UoPhummyb0=
 status: proposed
 text: |
-  Given the figures of several runs, some of which the CI server has deleted, and a run in progress
-  whose build has already waited for a machine. Stop Souschef and start it again, cut it off without
-  warning while it takes in another, finished run and start it again, and update it to a newer
-  version. Expect every figure to be unchanged each time, what the build waited for included, and
-  those of the finished run to be complete once Souschef has started again.
+  Given a test carried out in one run fewer than the stated number, one carried out in exactly that
+  number and one carried out in one run more, each of which failed only in its first run, and a test
+  skipped in some of its latest runs. Look at their shares. Expect the first failure to count for
+  the first two tests and not for the third, and the skipped runs of the last to be made up for by
+  earlier ones.
 verification-justification: |
-  Test. It settles these ways of stopping; it does not cover every version that Souschef could be
-  updated from.
+  Test. It settles which runs count; it does not settle whether that number is well chosen.
 verification-method: test

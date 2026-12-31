@@ -1,20 +1,21 @@
 active: true
 derived: false
 header: |
-  Space in the caches
+  What Souschef keeps lasts
 level: 8.0
 links: []
 normative: true
 rationale: |
-  The caches explain much of how a build behaves and take up much of the space, so they belong
-  beside the runs. Managing them is another program's job, and two managers would work against each
-  other.
+  The CI server clears out old runs, and a slow change in a product shows only over a longer time
+  than it keeps them. Settings that exist only in a running Souschef are lost with it, and nobody
+  remembers them all.
 ref: ''
-reviewed: 6oeb3O8l_Q_pU6ad3SlXlUE83BKBPMGzJYpDzUL3MsQ=
+reviewed: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
 status: proposed
 text: |
-  Souschef shall give a read-only view of the space in the caches.
+  Souschef shall keep the figures of every run and its own settings for good.
 verification-justification: |
-  Test. It rests on the checks beneath it that the space is shown and kept current and that nothing
-  is changed.
+  Test. It rests on the checks beneath it of what remains after a clean-up of the CI server, a stop,
+  and a copy put back on the same or a new installation, and of what is said when nothing can be
+  kept; making the copies is the operator's concern.
 verification-method: test

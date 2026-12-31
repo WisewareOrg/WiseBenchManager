@@ -1,21 +1,20 @@
 active: false
 derived: false
 header: |
-  Pending: Requirement known and unknown
-level: 1.5.1
+  Pending: Size that cannot be read
+level: 6.3.2
 links:
-- SRS047: U5CPVJ4AqKFJ0qUpujyYVNRKKvdcXT14D2F-RT8MMwk=
+- SRS032: edAznoBAYWX5erRd6N-GzPwe4VEWvSKGpsjhwh5T5SI=
 normative: true
 rationale: |
-  A margin put down to the wrong requirement would send the work to the wrong place. It waits for
-  its test, due in pull request #236.
+  A sum that is quietly too small would hide that the storage is filling. It waits for its test, due
+  in pull request #236.
 ref: ''
-reviewed: 114QNfJ8xrg6a5Gn7mJ5NNXt34iTBmDjWtsRkST2gP8=
+reviewed: eGSdRkShrALkonm57v8CHE92O2zOPfiKUZFCDmUeFY0=
 status: proposed
 text: |
-  Given measured values whose limits come from different requirements, two values that share one, a
-  value whose two limits come from two requirements, and a value whose requirement was not recorded.
-  Look at each limit. Expect the right requirement for each, and none named for the last.
+  Given several kept images, the size of one of which cannot be read. Look at the space they take.
+  Expect no sum that leaves it out to be shown as the whole.
 verification-justification: |
-  Test. It settles that the project's own record is shown; it does not check that record.
+  Test. It settles that a gap in the sum is not hidden; it does not say why the size cannot be read.
 verification-method: test

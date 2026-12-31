@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Signing out
-level: 10.4
+level: 7.4
 links:
-- SYS010: UMiU-l-r47giZAu9fYJs9FAZdUi6wcXWnxAsmW97Yh4=
+- SYS007: ldtqV5H9E1sdcl82n_2SSVFCrC1LEark1Unm6tgOtVY=
 normative: true
 rationale: |
   Someone who leaves a shared computer must be able to close the door behind them.
 ref: ''
-reviewed: WDy9CfAA4uLJ0oGrdlF_H9UId0_9Hdha24AGEDjO8fM=
+reviewed: wHGQU4sMkYOV_82368WZexI58BzcHcOgkV4GHfWzg3U=
 status: proposed
 text: |
   Souschef shall let a person end their own sign-in.

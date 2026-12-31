@@ -1,22 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Figures not quite reached
-level: 4.5.2
+  Pending: Used, unused and left open
+level: 7.6.1
 links:
-- SRS026: B-C4gemxtCB0YtPRxbqiVzmVcXp5p3bdvnhTJq4JH_4=
+- SRS048: Akts_RL-6ifL2kTw8oUAroUR0gGTP7vsoPljcntIX3g=
 normative: true
 rationale: |
-  Each of these is one step away from something that does stand out. It waits for its test, due in
-  pull request #236.
+  A person who only watches a screen is still using it, and would be shut out by a time that counts
+  clicks. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: TbCpzE7KjCjgH876iOlDZsTeLgKizkIP1WK4IdnxZq0=
+reviewed: nCKk2DAY05cVTNMNN17F8Z6LmFxoHeZvwKHB9t615QA=
 status: proposed
 text: |
-  Given measured values with exactly the stated share left and with more, one exactly at a limit of
-  zero, a running build silent for slightly less than the stated time, one that has written again
-  after a longer silence, and a build and a test run that have waited for longer than the stated
-  time to start. Look at every screen that shows them. Expect none of them to stand out.
+  Given sign-ins of the same age, one last used slightly less than the stated time ago, one last
+  used slightly more than the stated time ago, and one with a screen left open and untouched for
+  longer than the stated time. Ask for data with each. Expect the first and the last to get it and
+  the second to get none.
 verification-justification: |
-  Test. It settles the quiet side of each figure; it does not try everything a screen can show.
+  Test. It settles both sides of the stated time and what counts as use; it does not settle whether
+  that time is well chosen.
 verification-method: test

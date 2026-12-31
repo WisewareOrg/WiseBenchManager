@@ -1,21 +1,20 @@
 active: false
 derived: false
 header: |
-  Pending: Full and free memory
-level: 6.10.1
+  Pending: Memory use not recorded
+level: 5.10.2
 links:
 - SRS039: 1yTRwbdlH-EkS5A9KQjSg8vyvJxWUEFjBkyyN01Y9es=
 normative: true
 rationale: |
-  A single average would hide a short time in which memory ran out. It waits for its test, due in
-  pull request #236.
+  Free memory and unknown memory lead to opposite conclusions about the machine. It waits for its
+  test, due in pull request #236.
 ref: ''
-reviewed: RWefqDapo9ro0tIcaYqGVV3abjV3In-x5tjgXe_m-28=
+reviewed: lszbwZH0dXshL6jmDQ1OT-KD3oLCxkdKTRPnVOorj9w=
 status: proposed
 text: |
-  Given a finished build during which the memory was nearly full, partly in use and mostly free at
-  different times. Look at the build. Expect the correct use for each of those times.
+  Given a finished build that kept no record of memory use. Look at the build. Expect the memory not
+  to be shown as free.
 verification-justification: |
-  Test. It settles the use and its place in time; it does not cover peaks shorter than the record
-  can show.
+  Test. It settles that unknown is not mistaken for free; it does not say why the record is missing.
 verification-method: test

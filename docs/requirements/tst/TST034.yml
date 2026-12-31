@@ -1,20 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Value missing from a run
-level: 1.3.2
+  Pending: Results in order
+level: 1.4.1
 links:
-- SRS019: BNxmQ59sxewRwvqLdTMwMkPMkNTdtixxGcdwHVKIQvM=
+- SRS020: z-b2S7INNkcMLrWr8lLGNsGpMaxYAgT5nZaPfSxYkuQ=
 normative: true
 rationale: |
-  A gap filled with a guess would look like a measurement. It waits for its test, due in pull
-  request #236.
+  Results in the wrong order would put the start of a problem at the wrong change. It waits for its
+  test, due in pull request #236.
 ref: ''
-reviewed: cX_PPS6K4WYCJFm1Yxr58D_u2voKeQjy5H49IYWTxds=
+reviewed: P5lj1osgMTpyFvrnT6gPwlVfAcqZYTRm73aUCSjKj-w=
 status: proposed
 text: |
-  Given a value that was measured in some runs and not in one between them. Look at the value.
-  Expect no distance shown for the run that did not measure it.
+  Given a test that passed, failed and was skipped in different runs on two kinds of machine and has
+  just failed in one that is still going, and one with the same name in another project. Look at
+  each test. Expect the result of each past run, in the order the runs took place, with the kinds of
+  machine and the projects kept apart.
 verification-justification: |
-  Test. It settles that a gap stays a gap; it does not say why the value is missing.
+  Test. It settles the results and their order; it does not cover how many runs can be shown at
+  once.
 verification-method: test

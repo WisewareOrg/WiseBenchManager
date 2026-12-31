@@ -1,23 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: No groups to be read
-level: 10.8.1
+  Pending: Set up on another machine
+level: 8.5.1
 links:
-- SRS057: W9OyXJTNKJvcvjbTzIVeqkeK4wWa7xf_QI2RqubTqxY=
+- SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
 normative: true
 rationale: |
-  A limit that gives way when an answer is missing protects nothing. It waits for its test, due in
-  pull request #236.
+  A setting that was forgotten shows only when nothing is there from before. It waits for its test,
+  due in pull request #236.
 ref: ''
-reviewed: WkC4lwstPhFQZG8uXbYkOroO1ccETLCoP8Qx3UT1szk=
+reviewed: 3mNz4M0g0EvhL00w7ju5Y3h2htNCBXTSOug5P3tmWiU=
 status: proposed
 text: |
-  Given a provider that says nothing of a person's groups, one that states them in a form that
-  cannot be understood, and one that states some and says that the rest are to be had elsewhere,
-  each with a Souschef whose operator has named a group and with one whose operator has named none.
-  Have a person who is in the named group sign in through each. Expect them not to be signed in.
+  Given a Souschef in which every setting has a value other than its default, and a copy of its
+  settings. Set Souschef up from that copy on a machine that has never run it. Expect every setting
+  to have the value it had before.
 verification-justification: |
-  Test. It settles that not knowing counts as a refusal; it does not say what is wrong at the
-  provider.
+  Test. It settles every setting that exists when it runs; it does not cover a copy that is damaged.
 verification-method: test

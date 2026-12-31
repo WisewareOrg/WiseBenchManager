@@ -1,22 +1,20 @@
 active: false
 derived: false
 header: |
-  Pending: Short and long chains
-level: 6.11.1
+  Pending: Dependencies not recorded
+level: 5.11.2
 links:
 - SRS040: lc0-WdPlMk7J_Bh1Hz38NzziX6sBvEhgiwszkxnxQ_4=
 normative: true
 rationale: |
-  The longest chains are the hardest to follow by hand, and the shared pieces reach the furthest. It
-  waits for its test, due in pull request #236.
+  Unknown dependencies that look like none would make a change seem harmless. It waits for its test,
+  due in pull request #236.
 ref: ''
-reviewed: Q2_clzJUoK-6MH6pUsAXkStlAAoaiRJnGPfyojzZ-lc=
+reviewed: LXMigl4EhCWJtP-WDJXAhISHoSDuvGC1AKYT7lVf4t4=
 status: proposed
 text: |
-  Given a build with software that depends on nothing, on one other piece and on others through
-  several steps, and with a piece that several others share. From each piece, follow what it depends
-  on and what depends on it. Expect exactly the known dependencies, to the end of every chain.
+  Given a build that did not record its dependencies. Look at them. Expect no piece of software to
+  be shown as depending on nothing.
 verification-justification: |
-  Test. It settles that the dependencies are complete and exact; it does not cover dependencies the
-  build itself records wrongly.
+  Test. It settles that unknown is not mistaken for none; it does not say why the record is missing.
 verification-method: test

@@ -1,22 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Results arriving
-level: 3.4.1
+  Pending: One step and several at once
+level: 3.5.1
 links:
-- SRS029: RAlLkGnl-y6FK575JP_23aUfWjLENFT3XKWp-sSkhPw=
+- SRS030: rxFwzg5JRJKFeYKTLUtLiprZor6cnFOroA-NRtpnhgE=
 normative: true
 rationale: |
-  A failure that shows only at the end costs the time in which it could have been looked at. It
-  waits for its test, due in pull request #236.
+  A build that does several things at once is easily shown as doing one. It waits for its test, due
+  in pull request #236.
 ref: ''
-reviewed: 6Wwv81oD1RQDlz0SnvR1TxKtQ3BJOg_T8klvlLUtdoU=
+reviewed: ixG0gKtblc9JYpQBZ8ufMOh3Z2jPXGzDqoODojVLGaI=
 status: proposed
 text: |
-  Given an open screen that shows a running test run. Let tests pass, fail, stop on an error and be
-  skipped in turn, and leave the screen untouched. Expect each result once the stated time has
-  passed since it came in.
+  Given an open screen that shows a running build. Let it work on one step, then on several at the
+  same time, then on others, and leave the screen untouched. Expect exactly the steps it is working
+  on once the stated time has passed since each change.
 verification-justification: |
-  Test. It settles the stated time for each kind of result; it does not cover a project that reports
-  its results only at the end.
+  Test. It settles which steps are shown; it does not cover steps that last less than the stated
+  time.
 verification-method: test

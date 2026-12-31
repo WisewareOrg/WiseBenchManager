@@ -1,21 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: No step reported yet
-level: 3.5.2
+  Pending: Lookups not reported
+level: 5.2.2
 links:
-- SRS030: rxFwzg5JRJKFeYKTLUtLiprZor6cnFOroA-NRtpnhgE=
+- SRS033: V_SXhAjEawg8DnB6IErCbEbi-R65C8SsrhVjERW7UM0=
 normative: true
 rationale: |
-  A build that has only just begun is easily taken for one that is stuck. It waits for its test, due
-  in pull request #236.
+  An empty list would say that the build caches lacked nothing. It waits for its test, due in pull
+  request #236.
 ref: ''
-reviewed: 68WVRwZ6jeM6V3zzHseGYpfaJC6daIDYANnEVBRUAZc=
+reviewed: Y6n5uQiDka6xxno7YQTaMZNrhKTECOY6dxR2s6-tOAY=
 status: proposed
 text: |
-  Given a running build that has not reported any step yet. Look at the build. Expect no step to be
-  named, and the build not to be shown as doing nothing.
+  Given a finished build that did not report what it looked for in the build caches. Look at the
+  build. Expect it not to be shown as having found everything.
 verification-justification: |
-  Test. It settles the time before the first report; it does not cover a build that stops reporting
-  later.
+  Test. It settles that unknown is not mistaken for complete; it does not say why the report is
+  missing.
 verification-method: test

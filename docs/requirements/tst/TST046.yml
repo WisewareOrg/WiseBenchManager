@@ -1,21 +1,19 @@
 active: false
 derived: false
 header: |
-  Pending: From the first step to the last
-level: 3.6.1
+  Pending: Number of steps not yet known
+level: 3.6.2
 links:
 - SRS031: UZw99q5epumwxIBEoPcS4QwOfLolAHJz6pktQpXfyHM=
 normative: true
 rationale: |
-  A share that is wrong near either end would have a person come back too early or too late. It
-  waits for its test, due in pull request #236.
+  A share of an unknown whole would be made up. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: NYdeplXdHlVlfmIzRBo9Bb6tf6nCXJgwD6DCN6uIB2Y=
+reviewed: SZAKasgO54FAeVh4JW79F1Gip0JbCye-eV3MGcOjb-s=
 status: proposed
 text: |
-  Given an open screen that shows a running build whose number of steps is known. Let it do none,
-  some and all but one of its steps, and leave the screen untouched. Expect the correct share once
-  the stated time has passed since each change.
+  Given a running build that has not yet reported how many steps it has. Look at the build. Expect
+  no share to be shown.
 verification-justification: |
-  Test. It settles the arithmetic and the stated time; it does not show that the share grows evenly.
+  Test. It settles that nothing is made up; it does not cover a build that reports a wrong number.
 verification-method: test

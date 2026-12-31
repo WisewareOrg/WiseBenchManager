@@ -1,20 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Processor use not recorded
-level: 6.9.2
+  Pending: Full and free memory
+level: 5.10.1
 links:
-- SRS038: 623NBaRzJlqCeq3FAmOq11WtAt-ideE7mOLIn8moxMI=
+- SRS039: 1yTRwbdlH-EkS5A9KQjSg8vyvJxWUEFjBkyyN01Y9es=
 normative: true
 rationale: |
-  An idle processor and an unknown one lead to opposite conclusions about the machine. It waits for
-  its test, due in pull request #236.
+  A single average would hide a short time in which memory ran out. It waits for its test, due in
+  pull request #236.
 ref: ''
-reviewed: Z-xz-Z5xXA18fQsh-xmAlUDAGfxV7PwpO_YQbQTEEJw=
+reviewed: 18zvGiCjNZykjk64SoKRj0OPe03NP5BA_zjV1xe8mTg=
 status: proposed
 text: |
-  Given a finished build that kept no record of processor use. Look at the build. Expect the
-  processor not to be shown as idle.
+  Given a finished build during which the memory was nearly full, partly in use and mostly free at
+  different times. Look at the build. Expect the correct use for each of those times.
 verification-justification: |
-  Test. It settles that unknown is not mistaken for idle; it does not say why the record is missing.
+  Test. It settles the use and its place in time; it does not cover peaks shorter than the record
+  can show.
 verification-method: test

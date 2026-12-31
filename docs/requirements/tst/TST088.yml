@@ -1,24 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Watched, then looked up
-level: 2.7.1
+  Pending: Same, older and newer commits
+level: 2.8.1
 links:
-- SRS053: Ez0i-nMbUmM0665969onW0NDYRuZZ7s-S2IEmVLSLfY=
+- SRS054: Ru4cTtmU42fumo9tGc1jTkaBqpMmYm8q4KZkw4HacXs=
 normative: true
 rationale: |
-  What is only shown while it happens is lost to whoever was not watching. It waits for its test,
-  due in pull request #236.
+  The newest commit is easily shown in place of the one that was used. It waits for its test, due in
+  pull request #236.
 ref: ''
-reviewed: aCtvrSbxuS01v2ZkfpxELNE8DsV__SQYPRrG7H9TgGc=
+reviewed: -LUjMrt9hmslbYo4_nYzof5Y6lkQlXl2yRddzffqjOc=
 status: proposed
 text: |
-  Given a run in progress with a build that has waited first for one thing and then for another and
-  a test run that has waited for that build, and a second run whose build is stopped part of the way
-  through. Note all that is shown of each run while it is in progress, let the test run fail and
-  both runs end, and look each of them up among the finished ones. Expect to find all that was
-  noted, everything each part waited for included.
+  Given runs of different commits, two runs of the same commit, a run of an older commit than the
+  run before it, a run whose project gained a commit after the run had started, and a run that only
+  tests an image which an earlier run built from an older commit. Look at each run. Expect each with
+  the commit that it built, and the last with the commit its image was built from.
 verification-justification: |
-  Test. It settles that nothing is dropped when a run ends; a run that took place while Souschef was
-  not running is left to a check of its own.
+  Test. It settles that the commit is the run's own; it does not show what changed between two
+  commits.
 verification-method: test

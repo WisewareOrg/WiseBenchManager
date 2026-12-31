@@ -1,24 +1,24 @@
 active: false
 derived: false
 header: |
-  Pending: Runs and files deleted
-level: 16.1.1
+  Pending: Stopped, cut off and updated
+level: 8.2.1
 links:
-- SRS050: govkb-ERJPVvCPsGBBkTG69q23dB0rLQ0YgM-Xljz7k=
+- SRS051: h7L0-KRD_piPx7vV4qUSFJzEKEb83vg4e90BZ3d_w4o=
 normative: true
 rationale: |
-  A figure that is worked out only when someone asks for it is lost if nobody asks in time. It waits
-  for its test, due in pull request #236.
+  A stop at the wrong moment can leave a run half recorded or counted twice. It waits for its test,
+  due in pull request #236.
 ref: ''
-reviewed: vLEuGjx-f9HKJjjVF1TlK6kOWOz7pY8z4DKyx9rhWHA=
+reviewed: El2VQtonebxCL2NhrFGH97zmyHe705leiZbdYqvfvro=
 status: proposed
 text: |
-  Given finished runs with builds and test runs, one of which nobody has looked at, one that ended
-  while Souschef was not running, and one that was recorded after a copy of the figures was made
-  and before that copy was put back. Once Souschef is running again, have the CI server delete the
-  files of some runs and the whole of others, these three among them. Look at each run and at
-  every view over past runs. Expect every figure to be what it would be had nothing been deleted.
+  Given the figures of several runs, some of which the CI server has deleted, and a run in progress
+  whose build has already waited for a machine. Stop Souschef and start it again, cut it off without
+  warning while it takes in another, finished run and start it again, and update it to a newer
+  version. Expect every figure to be unchanged each time, what the build waited for included, and
+  those of the finished run to be complete once Souschef has started again.
 verification-justification: |
-  Test. It settles that a clean-up costs no figure; it does not settle how soon after its end a run
-  may be deleted.
+  Test. It settles these ways of stopping; it does not cover every version that Souschef could be
+  updated from.
 verification-method: test

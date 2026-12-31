@@ -1,25 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Live work beside a history
-level: 3.7.1
+  Pending: Results arriving
+level: 3.4.1
 links:
-- SRS028: TSZvaiUJtE2tusrxfvNZcPvRCF0SuYe07u6LfXCUXlg=
+- SRS029: RAlLkGnl-y6FK575JP_23aUfWjLENFT3XKWp-sSkhPw=
 normative: true
 rationale: |
-  Both kinds of information have to exist at once for them to be mixed. It waits for its test, due
-  in pull request #236.
+  A failure that shows only at the end costs the time in which it could have been looked at. It
+  waits for its test, due in pull request #236.
 ref: ''
-reviewed: vuSNgmS0MXglO6cEvICmVvi3LIcPMbbAdUv1A_-gNcU=
+reviewed: E9mu5DgISSINad744yv3h2nrIydHq_ien8BVElRsees=
 status: proposed
 text: |
-  Given a project with unfinished runs, finished runs that passed, failed and were stopped, caches
-  that hold something, and enough past runs to give every figure gathered over them. Open every view
-  that shows any of these, let one of the unfinished runs end, and leave the views untouched.
-  Expect, once the stated time has passed, no view that shows an unfinished run or the present state
-  of a cache to show a finished run or a figure gathered over past runs as well, and the run that
-  ended to be among the finished ones.
+  Given an open screen that shows a running test run. Let tests pass, fail, stop on an error and be
+  skipped in turn, and leave the screen untouched. Expect each result once the stated time has
+  passed since it came in.
 verification-justification: |
-  Test. It settles that the two are kept apart; it does not show that a person can tell which view
-  they are in.
+  Test. It settles the stated time for each kind of result; it does not cover a project that reports
+  its results only at the end.
 verification-method: test

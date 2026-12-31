@@ -1,21 +1,20 @@
 active: false
 derived: false
 header: |
-  Pending: Busy and idle processor
-level: 6.9.1
+  Pending: Processor use not recorded
+level: 5.9.2
 links:
 - SRS038: 623NBaRzJlqCeq3FAmOq11WtAt-ideE7mOLIn8moxMI=
 normative: true
 rationale: |
-  A single average would hide a short time in which the processor held everything up. It waits for
+  An idle processor and an unknown one lead to opposite conclusions about the machine. It waits for
   its test, due in pull request #236.
 ref: ''
-reviewed: CNUYFH6rt6AtP85Tlqe3XREFddueeHRu3evQ0lngfRM=
+reviewed: tquaRhf9hU9Vawz9DhslMmm5BDf4M2zrC-c3XAkVfOg=
 status: proposed
 text: |
-  Given a finished build during which the processor was fully in use, partly in use and idle at
-  different times. Look at the build. Expect the correct use for each of those times.
+  Given a finished build that kept no record of processor use. Look at the build. Expect the
+  processor not to be shown as idle.
 verification-justification: |
-  Test. It settles the use and its place in time; it does not cover peaks shorter than the record
-  can show.
+  Test. It settles that unknown is not mistaken for idle; it does not say why the record is missing.
 verification-method: test

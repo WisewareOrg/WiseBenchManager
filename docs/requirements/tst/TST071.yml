@@ -1,21 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Outcome not known
-level: 2.5.3
+  Pending: Build cache lost and back
+level: 6.4.1
 links:
-- SRS041: jsa74DI_eG7L_496jsMofmrt7foKA405icJ0-IO44RQ=
+- SRS042: JIFbsI9ezTUOMXS-Y7UJjVpFNlsRNmcVyS3j2-qFX2M=
 normative: true
 rationale: |
-  An unknown outcome that looks like a pass would hide a failure. It waits for its test, due in pull
-  request #236.
+  Each way of losing it looks different to a program, and all of them look the same to a person. It
+  waits for its test, due in pull request #236.
 ref: ''
-reviewed: GeEB-ks8yvaKTfRnxMH98PA2CR5DHZ6s5DJYnoBdCqE=
+reviewed: dYKlURuHJC3_kmay22Q22BnoJEMv7GPP0Wr9soBQGGY=
 status: proposed
 text: |
-  Given a run that has ended and whose outcome the CI server does not give. Look at the run. Expect
-  it not to be shown as passed.
+  Given an open screen that shows two build caches. Make one of them refuse to be read, then give no
+  answer at all, then give an answer that cannot be understood, and each time bring it back. Expect
+  the statement for that build cache alone, each time once the stated time has passed since the
+  loss, and not once Souschef can read it again.
 verification-justification: |
-  Test. It settles that unknown is not mistaken for good; it does not say why the outcome is
-  missing.
+  Test. It settles these ways of losing it; it does not cover a build cache that reports old figures
+  of its own.
 verification-method: test

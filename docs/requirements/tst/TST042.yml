@@ -1,25 +1,25 @@
 active: false
 derived: false
 header: |
-  Pending: Thin and wide margins
-level: 1.7.1
+  Pending: Live work beside a history
+level: 3.7.1
 links:
-- SRS027: c-BZWNoMoHuHo4EhcGeDEAJjaEVvb2WdEpLoF-j3iBI=
+- SRS028: TSZvaiUJtE2tusrxfvNZcPvRCF0SuYe07u6LfXCUXlg=
 normative: true
 rationale: |
-  Values in different units are easily ranked by their bare numbers, which says nothing. It waits
-  for its test, due in pull request #236.
+  Both kinds of information have to exist at once for them to be mixed. It waits for its test, due
+  in pull request #236.
 ref: ''
-reviewed: y29aj9UOGNfNvRn1GfQYk8V6VrpeLKKdF8fFYkRVIQg=
+reviewed: xlmHPM_JpsV1AqkXn5bmWr3dtOO1Lqam9sn6sTXv6ek=
 status: proposed
 text: |
-  Given measured values of two projects in different units, some beyond a limit, one exactly at its
-  limit and some inside, for limits that are a maximum, limits that are a minimum, values that have
-  both, one of which has a minimum of zero, values whose only limit is zero, and limits above and
-  below zero, ranked differently on two kinds of machine. Look at the ranking for each project and
-  kind of machine. Expect all of its own values with a limit other than zero and no others, in the
-  order of the share each had left when last measured, least first.
+  Given a project with unfinished runs, finished runs that passed, failed and were stopped, caches
+  that hold something, and enough past runs to give every figure gathered over them. Open every view
+  that shows any of these, let one of the unfinished runs end, and leave the views untouched.
+  Expect, once the stated time has passed, no view that shows an unfinished run or the present state
+  of a cache to show a finished run or a figure gathered over past runs as well, and the run that
+  ended to be among the finished ones.
 verification-justification: |
-  Test. It settles the order over known values; it does not settle the order of values with equal
-  shares.
+  Test. It settles that the two are kept apart; it does not show that a person can tell which view
+  they are in.
 verification-method: test

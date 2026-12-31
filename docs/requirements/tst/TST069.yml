@@ -1,22 +1,20 @@
 active: false
 derived: false
 header: |
-  Pending: Each way to end
-level: 2.5.1
+  Pending: Ending while someone watches
+level: 2.5.2
 links:
 - SRS041: jsa74DI_eG7L_496jsMofmrt7foKA405icJ0-IO44RQ=
 normative: true
 rationale: |
-  A run that never got as far as a build, or that carried on after a failure, is one whose outcome
-  is easily lost. It waits for its test, due in pull request #236.
+  A person who is watching waits for exactly this. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: PxLO4B5TSFJxt5EVpRrPLejlH8YPU4hzgjA6bdb2g5E=
+reviewed: FukOmJgAEzlE2QX1Ylaw3W96I8P6wgyKDbLJiRQdmIo=
 status: proposed
 text: |
-  Given runs, builds and test runs that passed, failed and were stopped, a run that failed before
-  any build or test run in it began, a run that carried on to its end after a test run in it had
-  failed, a run that someone stopped after that, and a build that someone stopped after a step in it
-  had failed. Look at each. Expect each with its own outcome, and the last three as failed.
+  Given an open screen that shows one run, with a build and a test run. Let the build pass, the test
+  run fail and the run end, and leave the screen untouched. Expect each outcome once the stated time
+  has passed since that end.
 verification-justification: |
-  Test. It settles that each outcome is shown as it was; it does not say what led to it.
+  Test. It settles the stated time for these endings; it does not cover many at once.
 verification-method: test

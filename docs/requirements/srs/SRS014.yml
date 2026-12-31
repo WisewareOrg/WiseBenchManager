@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Caches left unchanged
-level: 8.2
+level: 6.2
 links:
-- SYS008: 6oeb3O8l_Q_pU6ad3SlXlUE83BKBPMGzJYpDzUL3MsQ=
+- SYS006: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
 normative: true
 rationale: |
   Deleting or adding from a second place could undo what the program in charge is doing, and cost a
   build its time.
 ref: ''
-reviewed: 9Z7Vp-wYPL5O7YrXmzOzHDBMsaFSRh1BIvaOsE9Lgj0=
+reviewed: x25CnCb3ypHVj0YR_99gMxwEGykBDi-7eQKndfUmZU0=
 status: proposed
 text: |
   Souschef shall not change what a cache holds.

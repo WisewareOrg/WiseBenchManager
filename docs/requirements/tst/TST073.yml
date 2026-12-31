@@ -1,25 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Zero among other limits
-level: 1.8.1
+  Pending: Failures after passes
+level: 4.6.1
 links:
-- SRS043: RXym37zgotntr3vdCmum_O1LyLNpRHaTsypfUrhLqB0=
+- SRS044: f1BsK3mMCaR5q_cNEiR3CD5W2aLsZH_ypQ6VqZ2ytNs=
 normative: true
 rationale: |
-  A value that fits nowhere is easily left out without a word. It waits for its test, due in pull
-  request #236.
+  A failure that comes late is the one that a plain list would put last. It waits for its test, due
+  in pull request #236.
 ref: ''
-reviewed: yAvKYcAVYX3zYnVZh76Ex_u-phl1scaq-u07eR9Mrps=
+reviewed: 4lxbJDB5ZYYBNT2Nv_Cr9iZ4PsmdLxVfwTqY3MQf7ec=
 status: proposed
 text: |
-  Given measured values inside, at and beyond a limit of zero, some of which have a second limit,
-  among values with only other limits, in two projects and on two kinds of machine. Given two more
-  values with a limit of zero, whose tests were last held on the first kind of machine slightly
-  less and slightly more than the stated time before the latest past run that held a test there,
-  the second of them also in the latest past run on the other kind. Look at the list for each
-  project and kind of machine. Expect all of its own values that have a limit of zero and no
-  others, and the second of these two on the other kind of machine alone.
+  Given a finished test run and a running one, in both of which tests failed or stopped on an error
+  after others had passed or been skipped. Look at every list of their results. Expect every failure
+  before every other result.
 verification-justification: |
-  Test. It settles that such values are listed; it does not settle their order.
+  Test. It settles that failures come first; it does not settle the order among them.
 verification-method: test

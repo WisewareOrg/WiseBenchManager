@@ -1,20 +1,24 @@
 active: false
 derived: false
 header: |
-  Pending: Lookups that failed
-level: 6.2.1
+  Pending: Builds of different lengths
+level: 5.5.1
 links:
-- SRS033: V_SXhAjEawg8DnB6IErCbEbi-R65C8SsrhVjERW7UM0=
+- SRS034: of17FH82-G45x-BwFmCMA_F_Efc-THwEZuRGziQvK6k=
 normative: true
 rationale: |
-  An output listed wrongly would send a person looking for a fault that is not there. It waits for
-  its test, due in pull request #236.
+  Builds of different products take different times, and mixing them would show changes that never
+  happened. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: J3HOaIGzroBvJpn6aBk3NfdfZpP2hC4lsj_tS20bWxo=
+reviewed: lng6ySVZ2e9u0n4neA30FVqNacT0PmVogtO80qpKkUw=
 status: proposed
 text: |
-  Given finished builds that found all, some and none of the outputs they looked for in the build
-  caches. Look at each build. Expect exactly the outputs that it looked for and did not find.
+  Given finished builds of different lengths, some passed and some failed, for images of different
+  names and a product that is no image, of two projects and for two kinds of machine, with one build
+  that made two of them and one that has finished in a run that is still going. Look at the build
+  times of each product. Expect each of its builds in past runs with its correct time, in the order
+  they ran, and no others.
 verification-justification: |
-  Test. It settles that the list is complete and exact; it does not say why an output was missing.
+  Test. It settles the times and their order; it does not say why one build took longer than
+  another.
 verification-method: test

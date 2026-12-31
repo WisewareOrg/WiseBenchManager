@@ -1,22 +1,24 @@
 active: false
 derived: false
 header: |
-  Pending: Operator has not allowed it
-level: 10.3.2
+  Pending: Margins that move and stay
+level: 1.3.1
 links:
-- SRS018: RtBSyWgDD5s6oEyQcrav4HQm6tK_NzdB6srY-RLd7Aw=
+- SRS019: BNxmQ59sxewRwvqLdTMwMkPMkNTdtixxGcdwHVKIQvM=
 normative: true
 rationale: |
-  If it were open by default, a forgotten setting would let everyone in. It waits for its test, due
-  in pull request #236.
+  A distance worked out against the wrong limit, machine or project would show a change that never
+  happened. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: ll45xfaEjhOpfAXJyQWosQDSkVM7NIfDLoe5s5tsyEg=
+reviewed: G67dBcvX0omOjbgxATaMRqI6r9bvZilZoSCGA1AcN4Q=
 status: proposed
 text: |
-  Given a Souschef whose operator has said nothing about signing in without a password, and one
-  whose operator has refused it. Have a person try to sign in that way. Expect them not to be signed
-  in.
+  Given measured values that moved towards their limits, moved away from them and stayed the same
+  over several runs, one value whose limit was changed between runs, one measured on two kinds of
+  machine, one measured again in a run that is still going, and one with the same name in another
+  project. Look at each value. Expect the correct distance for each past run, in the order of the
+  runs, with the kinds of machine and the projects kept apart.
 verification-justification: |
-  Test. It settles that silence counts as a refusal; it does not cover an operator who allows it by
-  mistake.
+  Test. It settles that the distances and their order are right; it does not show that a slow change
+  is easy to notice.
 verification-method: test

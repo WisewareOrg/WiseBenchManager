@@ -2,13 +2,13 @@ active: true
 derived: false
 header: |
   Only for people let in
-level: 10.0
+level: 7.0
 links: []
 normative: true
 rationale: |
   Logs, images and files can hold things not meant for everyone who can reach the address.
 ref: ''
-reviewed: UMiU-l-r47giZAu9fYJs9FAZdUi6wcXWnxAsmW97Yh4=
+reviewed: ldtqV5H9E1sdcl82n_2SSVFCrC1LEark1Unm6tgOtVY=
 status: proposed
 text: |
   Souschef shall let in only people who have signed in and whom its operator allows.

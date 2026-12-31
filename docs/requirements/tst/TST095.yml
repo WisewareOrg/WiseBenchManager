@@ -1,21 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Set up on another machine
-level: 16.5.1
+  Pending: Changed settings, newer version
+level: 8.5.2
 links:
 - SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
 normative: true
 rationale: |
-  A setting that was forgotten shows only when nothing is there from before. It waits for its test,
-  due in pull request #236.
+  Souschef is often set up again with a newer version, and an older value must not come back. It
+  waits for its test, due in pull request #236.
 ref: ''
-reviewed: jEaojo5cRN7nk7ePfa2uRgmEA6Km5oVPB-MQm9Zeg2I=
+reviewed: 1hz2XHKlsbh8ohPQfYITEp252aLZgNaAU2_hxq00bbk=
 status: proposed
 text: |
-  Given a Souschef in which every setting has a value other than its default, and a copy of its
-  settings. Set Souschef up from that copy on a machine that has never run it. Expect every setting
-  to have the value it had before.
+  Given a Souschef in which some settings were changed and one was put back to its default after a
+  first copy, and a second copy made since. Set up a newer version of Souschef from the second copy.
+  Expect every setting that both versions have to be as it was when the second copy was made.
 verification-justification: |
-  Test. It settles every setting that exists when it runs; it does not cover a copy that is damaged.
+  Test. It settles that the copy holds the latest values and outlives an update; it does not cover
+  every version a copy could come from.
 verification-method: test

@@ -1,22 +1,20 @@
 active: false
 derived: false
 header: |
-  Pending: Images kept and removed
-level: 8.3.1
+  Pending: Lookups that failed
+level: 5.2.1
 links:
-- SRS032: edAznoBAYWX5erRd6N-GzPwe4VEWvSKGpsjhwh5T5SI=
+- SRS033: V_SXhAjEawg8DnB6IErCbEbi-R65C8SsrhVjERW7UM0=
 normative: true
 rationale: |
-  An image that is gone and still counted would hide that space has been freed. It waits for its
-  test, due in pull request #236.
+  An output listed wrongly would send a person looking for a fault that is not there. It waits for
+  its test, due in pull request #236.
 ref: ''
-reviewed: LV8adUcz3FeuXqvss0SJOzGR4VuradXV1ClNmog5PyU=
+reviewed: 0c6klcjHx3CVneOgm0KId39kvFdRJlLZGC8dC_uEqCM=
 status: proposed
 text: |
-  Given an open screen and no kept image. Let images from different runs be kept, then one of them
-  be removed, and leave the screen untouched. Expect the sum of the sizes of the images that are
-  kept, once the stated time has passed since each change.
+  Given finished builds that found all, some and none of the outputs they looked for in the build
+  caches. Look at each build. Expect exactly the outputs that it looked for and did not find.
 verification-justification: |
-  Test. It settles the sum and the stated time; it does not cover files other than images that a run
-  keeps.
+  Test. It settles that the list is complete and exact; it does not say why an output was missing.
 verification-method: test

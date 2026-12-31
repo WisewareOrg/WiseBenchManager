@@ -1,24 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Builds of different lengths
-level: 6.5.1
+  Pending: All, some and none found
+level: 5.6.1
 links:
-- SRS034: of17FH82-G45x-BwFmCMA_F_Efc-THwEZuRGziQvK6k=
+- SRS035: 6rOHRkingxijsi80Xsigi0wCbHun71ZP2O0MBtj48Ho=
 normative: true
 rationale: |
-  Builds of different products take different times, and mixing them would show changes that never
-  happened. It waits for its test, due in pull request #236.
+  Mixing the builds of different products would show changes that never happened. It waits for its
+  test, due in pull request #236.
 ref: ''
-reviewed: b1pVg-m6ck773U3qnr0eNDoMypulgNB956jz2sFnSUo=
+reviewed: z5E_8Euu5nPqAntVZ3BVrBRGyU0X0BJ3b38roH8Y4VU=
 status: proposed
 text: |
-  Given finished builds of different lengths, some passed and some failed, for images of different
-  names and a product that is no image, of two projects and for two kinds of machine, with one build
-  that made two of them and one that has finished in a run that is still going. Look at the build
-  times of each product. Expect each of its builds in past runs with its correct time, in the order
-  they ran, and no others.
+  Given finished builds that found all, some and none of the outputs they looked for in the build
+  caches, for images of different names and a product that is no image, of two projects and for two
+  kinds of machine, with one build that made two of them and one that has finished in a run that is
+  still going. Look at the shares of each product. Expect each of its builds in past runs with its
+  correct share, in the order they ran, and no others.
 verification-justification: |
-  Test. It settles the times and their order; it does not say why one build took longer than
-  another.
+  Test. It settles the shares and their order; it does not say why a share changed.
 verification-method: test

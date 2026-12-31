@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Figures outlive a stop
-level: 16.2
+level: 8.2
 links:
-- SYS016: UJeZi1RJLUWJy94BdxfC-V-AxNAyvd5bjn_rTPEjoDg=
+- SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
 normative: true
 rationale: |
   Once the CI server has deleted a run, nothing is left to work its figures out from again.
 ref: ''
-reviewed: iHN8kkDLUp7R3vOayIQsBzBuqFwiO5Y59KF0zg2K5zQ=
+reviewed: uhi8fH6XxY4ddFZP0NJ37uhjwEJjmlHwjAV-fFDnCvo=
 status: proposed
 text: |
   Souschef shall lose no figure of a recorded run when it stops, for whatever reason, or is updated

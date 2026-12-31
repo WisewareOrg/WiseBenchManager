@@ -1,22 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Values just inside their limits
-level: 4.3.1
+  Pending: Running work that fell silent
+level: 4.4.1
 links:
-- SRS024: aPvJzsAQKBwNIVYe3Ljqanu7dyQQ7dKSeDiWdkbbVQw=
+- SRS025: mP2ASMkh46sb5vX6woBn429itRg0fo1NkL3tg810I58=
 normative: true
 rationale: |
-  These are the two ends of the range that counts as close. It waits for its test, due in pull
-  request #236.
+  Work that is stuck gives no other sign of it, and other work in the same run can hide it. It waits
+  for its test, due in pull request #236.
 ref: ''
-reviewed: UOSTFF7IG0zqN5g1lxgxmwDaAhBJdRcDlHbTZraJY_k=
+reviewed: uVwUUNCTPRN4forHCblWqFPT_0IDil13YNRGa_f5Xew=
 status: proposed
 text: |
-  Given measured values exactly at a limit and values with slightly less than the stated share left,
-  for limits that are a maximum, limits that are a minimum, values that have both, and limits above
-  and below zero. Look at every screen that shows them. Expect each of them to stand out.
+  Given running builds and test runs that have written nothing for exactly the stated time and for
+  longer, one of them in a run whose other parts still write. Look at every screen that shows them.
+  Expect each of them to stand out.
 verification-justification: |
-  Test. It settles the range from the inside; values just outside it are left to the check of what
-  stays quiet.
+  Test. It settles the figure from above; shorter silences are left to the check of what stays
+  quiet.
 verification-method: test

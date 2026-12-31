@@ -1,23 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Same, older and newer commits
-level: 2.8.1
+  Pending: Commit not known
+level: 2.8.2
 links:
 - SRS054: Ru4cTtmU42fumo9tGc1jTkaBqpMmYm8q4KZkw4HacXs=
 normative: true
 rationale: |
-  The newest commit is easily shown in place of the one that was used. It waits for its test, due in
-  pull request #236.
+  A wrong commit would send a person looking for a fault in the wrong change. It waits for its test,
+  due in pull request #236.
 ref: ''
-reviewed: 43uanpSdNOdVDHGcKvQaBA5NV2p4YqXaMbE0hrePivc=
+reviewed: xhFsLaQbQl47OPfqXW03dUfjFmy97hufwisitWG3WHg=
 status: proposed
 text: |
-  Given runs of different commits, two runs of the same commit, a run of an older commit than the
-  run before it, a run whose project gained a commit after the run had started, and a run that only
-  tests an image which an earlier run built from an older commit. Look at each run. Expect each with
-  the commit that it built, and the last with the commit its image was built from.
+  Given a run that failed before it had fetched the project's source, and a run that only tests an
+  image of which nobody recorded what it was built from. Look at each run. Expect no commit to be
+  shown as the one it built or tested.
 verification-justification: |
-  Test. It settles that the commit is the run's own; it does not show what changed between two
-  commits.
+  Test. It settles that nothing is made up; it does not say why the commit is not known.
 verification-method: test

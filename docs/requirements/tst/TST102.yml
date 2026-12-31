@@ -1,21 +1,26 @@
 active: false
 derived: false
 header: |
-  Pending: Run that nobody watched
-level: 2.7.2
+  Pending: Values of older and unfinished runs
+level: 1.7.2
 links:
-- SRS053: Ez0i-nMbUmM0665969onW0NDYRuZZ7s-S2IEmVLSLfY=
+- SRS027: c-BZWNoMoHuHo4EhcGeDEAJjaEVvb2WdEpLoF-j3iBI=
 normative: true
 rationale: |
-  A wait that was missed is easily taken for none. It waits for its test, due in pull request #236.
+  A value that nobody measures any more could otherwise stay the thinnest for good. It waits for its
+  test, due in pull request #236.
 ref: ''
-reviewed: VIlnMfzZOHKSYVNGv5Mp6ftZX07LcQ8I4QvgOg2J8mY=
+reviewed: 55G6HDkb01u0ARcWsJTDKj5vkbORqAPE9YMvaC6tN44=
 status: proposed
 text: |
-  Given a run whose build waited for a machine and that took place from start to end while Souschef
-  was not running. Start Souschef and look at the run. Expect it not to be shown as one that waited
-  for nothing.
+  Given a value whose test was last held on one kind of machine slightly longer than the stated
+  time before the latest past run that held a test there, and was also held in the latest past run
+  on another kind. Given, on the first kind alone, one whose test was last held slightly less than
+  that time before that run, one last measured in that run, and one measured in it and again since
+  in a run that is still going. Look at the ranking for each kind of machine. Expect the first
+  only on the other kind, and the others only on the first, each with the share it had when last
+  measured there in a past run.
 verification-justification: |
-  Test. It settles that not knowing is not taken for no wait; it does not settle whether the wait
-  can still be found out.
+  Test. It settles both sides of the stated time and which measurement counts; it does not cover a
+  value that a test has stopped measuring.
 verification-method: test

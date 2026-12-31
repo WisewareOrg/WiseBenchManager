@@ -1,21 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Values beyond their limits
-level: 4.2.1
+  Pending: Values just inside their limits
+level: 4.3.1
 links:
-- SRS023: jED3eYxf44VB5LT2KXiuZXkeotzn7f31AJo3zqIbJcc=
+- SRS024: aPvJzsAQKBwNIVYe3Ljqanu7dyQQ7dKSeDiWdkbbVQw=
 normative: true
 rationale: |
-  The value just beyond its limit is the one most easily taken for a good one. It waits for its
-  test, due in pull request #236.
+  These are the two ends of the range that counts as close. It waits for its test, due in pull
+  request #236.
 ref: ''
-reviewed: CFLVjxyheaxsqVy9t6sSzayVVw6nWAfyzQmPn7kOIgI=
+reviewed: pD4PRWiHlGNujIGHqSbarBn-jjOqlQ3nvK-t3I4fyfU=
 status: proposed
 text: |
-  Given measured values just beyond and far beyond a limit, for limits that are a maximum, limits
-  that are a minimum, values that have both, and limits above, below and at zero. Look at every
-  screen that shows them. Expect each of them to stand out.
+  Given measured values exactly at a limit and values with slightly less than the stated share left,
+  for limits that are a maximum, limits that are a minimum, values that have both, and limits above
+  and below zero. Look at every screen that shows them. Expect each of them to stand out.
 verification-justification: |
-  Test. It settles each kind of limit; it does not cover a limit that was recorded wrongly.
+  Test. It settles the range from the inside; values just outside it are left to the check of what
+  stays quiet.
 verification-method: test

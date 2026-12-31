@@ -1,23 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Used, unused and left open
-level: 10.6.1
+  Pending: Room, little room and none
+level: 6.5.1
 links:
-- SRS048: Akts_RL-6ifL2kTw8oUAroUR0gGTP7vsoPljcntIX3g=
+- SRS049: 6kzeJVMAbYQx4vVbmJ0xDWkEyuCzPMnpPMkfEJJsAcs=
 normative: true
 rationale: |
-  A person who only watches a screen is still using it, and would be shut out by a time that counts
-  clicks. It waits for its test, due in pull request #236.
+  A build cache shown with room it does not have would let builds stop without warning. It waits for
+  its test, due in pull request #236.
 ref: ''
-reviewed: El42n9Hg-XQzj1QjH2dD5iwZRYcHSDNraUIXztghLqE=
+reviewed: k1SFA3VLFG9DxX7r4WSQUI1Tv5WsYhFCol5hyr3u2hw=
 status: proposed
 text: |
-  Given sign-ins of the same age, one last used slightly less than the stated time ago, one last
-  used slightly more than the stated time ago, and one with a screen left open and untouched for
-  longer than the stated time. Ask for data with each. Expect the first and the last to get it and
-  the second to get none.
+  Given an open screen and several build caches, one with much space left, one with little and one
+  that is full. Look at them, then let the contents of one grow and those of another shrink, and
+  leave the screen untouched. Expect the correct space left for each, and the new space once the
+  stated time has passed since the change.
 verification-justification: |
-  Test. It settles both sides of the stated time and what counts as use; it does not settle whether
-  that time is well chosen.
+  Test. It settles the space left and the stated time; it does not show what a build does when its
+  build cache is full.
 verification-method: test

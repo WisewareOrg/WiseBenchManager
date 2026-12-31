@@ -1,23 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Storage full, refused and gone
-level: 16.4.1
+  Pending: Out of reach or gone too early
+level: 2.6.2
 links:
-- SRS062: X-iL6PRHHqCqYBThkvioR0yDLf_xKZdz8UbM31ck52s=
+- SRS052: aunaKG0-c1-KWXgrhtnr2q1VwEM3iXAMjEsrC1YYsAo=
 normative: true
 rationale: |
-  Souschef can look healthy while it keeps nothing, because the live screens go on working. It waits
-  for its test, due in pull request #236.
+  Only what is known to be deleted may be called so. It waits for its test, due in pull request
+  #236.
 ref: ''
-reviewed: XnSE-bbVHiTfJkVTc9z_3VkEjt8g54X8IBbZFVEnF3M=
+reviewed: vUfL3jIFB7UhJrFDjAfH8krZqTZbOp2LKiRktRbMPbI=
 status: proposed
 text: |
-  Given an open screen and a run in progress. Let the storage for the figures be full, then refuse
-  to be written, then be gone altogether. Each time let a build of the run start to wait, let
-  another run finish, and then put the storage right again. Expect the statement each time once the
-  stated time has passed since the build started to wait, and not once figures can be kept again.
+  Given a run whose files were deleted before Souschef first found the run, and a run whose files
+  are still held by a CI server that cannot be read at present. Look at the files of each. Expect
+  the first not to be shown as a run that kept none, and the files of the second not to be shown as
+  deleted.
 verification-justification: |
-  Test. It settles these ways of failing; it does not cover storage that says it has kept something
-  and has not.
+  Test. It settles that neither case is taken for another; it does not say whether the files of the
+  first can be had elsewhere.
 verification-method: test

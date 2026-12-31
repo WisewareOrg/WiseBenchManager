@@ -1,20 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Share that cannot be known
-level: 6.6.3
+  Pending: Each way to end
+level: 2.5.1
 links:
-- SRS035: 6rOHRkingxijsi80Xsigi0wCbHun71ZP2O0MBtj48Ho=
+- SRS041: jsa74DI_eG7L_496jsMofmrt7foKA405icJ0-IO44RQ=
 normative: true
 rationale: |
-  A made-up share would look like a change in the build caches. It waits for its test, due in pull
-  request #236.
+  A run that never got as far as a build, or that carried on after a failure, is one whose outcome
+  is easily lost. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: _B5lGbGTy-BIwgXLz72zrTNENIdIFqUs8wqgYV189TM=
+reviewed: mW-OIwcbGRMFdDKfijMeO_yKKx1ZW_L_kU9ghaWqJvY=
 status: proposed
 text: |
-  Given a finished build that did not report what it looked for in the build caches. Look at its
-  share. Expect no share to be shown for it.
+  Given runs, builds and test runs that passed, failed and were stopped, a run that failed before
+  any build or test run in it began, a run that carried on to its end after a test run in it had
+  failed, a run that someone stopped after that, and a build that someone stopped after a step in it
+  had failed. Look at each. Expect each with its own outcome, and the last three as failed.
 verification-justification: |
-  Test. It settles that nothing is made up; it does not say why the report is missing.
+  Test. It settles that each outcome is shown as it was; it does not say what led to it.
 verification-method: test

@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Figures from a kept copy
+level: 8.3
+links:
+- SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
+normative: true
+rationale: |
+  Storage fails sooner or later, and for runs that the CI server has deleted there is nothing else
+  to take the figures from.
+ref: ''
+reviewed: HPmVgNySgKSWWt5J7-v1Wvsdx99mCSXOvMcWALIIqIU=
+status: proposed
+text: |
+  After its operator has put back a copy of its storage as it stood at one moment, Souschef shall
+  show every figure that it held at that moment.
+verification-justification: |
+  Test. Its check loses the storage, puts a copy back and compares the figures; making such copies
+  and keeping them is the operator's concern.
+verification-method: test

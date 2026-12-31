@@ -1,23 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: All, some and none found
-level: 6.6.1
+  Pending: Nothing looked for
+level: 5.6.2
 links:
 - SRS035: 6rOHRkingxijsi80Xsigi0wCbHun71ZP2O0MBtj48Ho=
 normative: true
 rationale: |
-  Mixing the builds of different products would show changes that never happened. It waits for its
-  test, due in pull request #236.
+  Shown as none found, it would look as though the caches had failed. It waits for its test, due in
+  pull request #236.
 ref: ''
-reviewed: F0vNIJRKAGW3e35DUIyVmMvJBc-V8_ip0iutiKPU4F8=
+reviewed: eXtLhdXZleXdvemysYilO6DoUY_lfpc9p-SAYP5mO4Y=
 status: proposed
 text: |
-  Given finished builds that found all, some and none of the outputs they looked for in the build
-  caches, for images of different names and a product that is no image, of two projects and for two
-  kinds of machine, with one build that made two of them and one that has finished in a run that is
-  still going. Look at the shares of each product. Expect each of its builds in past runs with its
-  correct share, in the order they ran, and no others.
+  Given a finished build that looked for no output in the build caches. Look at its share. Expect no
+  share to be shown for it.
 verification-justification: |
-  Test. It settles the shares and their order; it does not say why a share changed.
+  Test. It settles that such a build does not distort the picture; it does not say why the build
+  looked for nothing.
 verification-method: test

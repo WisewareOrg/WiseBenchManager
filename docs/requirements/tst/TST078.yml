@@ -1,20 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Size that cannot be read
-level: 8.3.2
+  Pending: Figures not quite reached
+level: 4.5.2
 links:
-- SRS032: edAznoBAYWX5erRd6N-GzPwe4VEWvSKGpsjhwh5T5SI=
+- SRS026: B-C4gemxtCB0YtPRxbqiVzmVcXp5p3bdvnhTJq4JH_4=
 normative: true
 rationale: |
-  A sum that is quietly too small would hide that the storage is filling. It waits for its test, due
-  in pull request #236.
+  Each of these is one step away from something that does stand out. It waits for its test, due in
+  pull request #236.
 ref: ''
-reviewed: D_CriRr4S72IbyCzasmLPJVwguH8CyY7r7hm_bJbOqQ=
+reviewed: iSoOaZ5N3MpS0OjCdTpncnmhIHer_UcsiMM5fu_BReg=
 status: proposed
 text: |
-  Given several kept images, the size of one of which cannot be read. Look at the space they take.
-  Expect no sum that leaves it out to be shown as the whole.
+  Given measured values with exactly the stated share left and with more, one exactly at a limit of
+  zero, a running build silent for slightly less than the stated time, one that has written again
+  after a longer silence, and a build and a test run that have waited for longer than the stated
+  time to start. Look at every screen that shows them. Expect none of them to stand out.
 verification-justification: |
-  Test. It settles that a gap in the sum is not hidden; it does not say why the size cannot be read.
+  Test. It settles the quiet side of each figure; it does not try everything a screen can show.
 verification-method: test

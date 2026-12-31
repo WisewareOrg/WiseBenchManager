@@ -1,22 +1,26 @@
 active: false
 derived: false
 header: |
-  Pending: Deleted, kept and never there
-level: 2.6.1
+  Pending: Tests that come and go
+level: 1.6.2
 links:
-- SRS052: aunaKG0-c1-KWXgrhtnr2q1VwEM3iXAMjEsrC1YYsAo=
+- SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
 normative: true
 rationale: |
-  A file that never was and one that is gone are easily taken for each other. It waits for its test,
-  due in pull request #236.
+  A kind of machine that is seldom tested must keep its ranking while the others are tested daily.
+  It waits for its test, due in pull request #236.
 ref: ''
-reviewed: qwHX3rgpeyXI1vCHABRGF-tHIol-8SwiUxzpUTlUnPc=
+reviewed: jrv_jDLpKIaBI2QmU_AlZKjf6zERqCoIkowT5CcRKgY=
 status: proposed
 text: |
-  Given a run whose files were deleted and whose log is still held, a run that was deleted whole,
-  and a run that never kept a file. Look at the log and the files of each. Expect each deleted log
-  and file to be shown as deleted, and nothing else to be.
+  Given a project and one kind of machine whose latest past run with a test is longer ago than the
+  stated time, with runs since that only built or that held tests on another kind of machine
+  alone. Given four tests that failed when last carried out: one last held on the first kind of
+  machine slightly less than the stated time before that latest run; one slightly more, and
+  carried out in the latest run on the other kind as well; one only skipped within that time; and
+  one held on the other kind of machine alone. Look at the ranking for each kind of machine.
+  Expect only the first and the third on the one, and only the second and the fourth on the other.
 verification-justification: |
-  Test. It settles that what is gone is told from what never was; files that Souschef never found
-  are left to a check of their own.
+  Test. It settles both sides of the stated time; a test that has been removed stays in the ranking
+  until that time has passed.
 verification-method: test

@@ -1,19 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Number of steps not yet known
-level: 3.6.2
+  Pending: Images kept and removed
+level: 6.3.1
 links:
-- SRS031: UZw99q5epumwxIBEoPcS4QwOfLolAHJz6pktQpXfyHM=
+- SRS032: edAznoBAYWX5erRd6N-GzPwe4VEWvSKGpsjhwh5T5SI=
 normative: true
 rationale: |
-  A share of an unknown whole would be made up. It waits for its test, due in pull request #236.
+  An image that is gone and still counted would hide that space has been freed. It waits for its
+  test, due in pull request #236.
 ref: ''
-reviewed: -NFLzS6k7qKueyCTm7lcXbU0NHbwsVBD570S1ow2yhs=
+reviewed: deg8AviI7zyH0RY58kVKcsK3J0p6P2u5Sie2HH6vTW8=
 status: proposed
 text: |
-  Given a running build that has not yet reported how many steps it has. Look at the build. Expect
-  no share to be shown.
+  Given an open screen and no kept image. Let images from different runs be kept, then one of them
+  be removed, and leave the screen untouched. Expect the sum of the sizes of the images that are
+  kept, once the stated time has passed since each change.
 verification-justification: |
-  Test. It settles that nothing is made up; it does not cover a build that reports a wrong number.
+  Test. It settles the sum and the stated time; it does not cover files other than images that a run
+  keeps.
 verification-method: test

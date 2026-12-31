@@ -1,23 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Failures among passes
-level: 4.1.1
+  Pending: Values beyond their limits
+level: 4.2.1
 links:
-- SRS022: omjzHpg4Br3ZHlmEBoCbXKHxKu7tC5hB5w6MRLLyZg8=
+- SRS023: jED3eYxf44VB5LT2KXiuZXkeotzn7f31AJo3zqIbJcc=
 normative: true
 rationale: |
-  A failure that is plain on one screen and missed on another would still be missed. It waits for
-  its test, due in pull request #236.
+  The value just beyond its limit is the one most easily taken for a good one. It waits for its
+  test, due in pull request #236.
 ref: ''
-reviewed: 7ukMgdt5MedOMzRDfj-qpbqr-sfvldaK3I5c0ngD6bY=
+reviewed: cPPv1UQ5zxU0Mf5tO3OLwWTjapNGUj1uEE6TJfyYifs=
 status: proposed
 text: |
-  Given runs, builds, steps of builds and test runs that failed, tests that failed and tests that
-  stopped on an error, a run that failed before any build or test run in it began, and one that
-  carried on to its end after a test run in it had failed, among others that passed. Look at every
-  screen that shows them. Expect each one that failed to stand out.
+  Given measured values just beyond and far beyond a limit, for limits that are a maximum, limits
+  that are a minimum, values that have both, and limits above, below and at zero. Look at every
+  screen that shows them. Expect each of them to stand out.
 verification-justification: |
-  Test. It settles that failures are marked on every screen there is when it runs; it does not show
-  that a person notices them.
+  Test. It settles each kind of limit; it does not cover a limit that was recorded wrongly.
 verification-method: test

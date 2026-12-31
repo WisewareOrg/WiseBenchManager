@@ -1,21 +1,20 @@
 active: true
 derived: false
 header: |
-  Figures from a kept copy
-level: 16.3
+  Reason a build failed
+level: 5.3
 links:
-- SYS016: UJeZi1RJLUWJy94BdxfC-V-AxNAyvd5bjn_rTPEjoDg=
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
-  Storage fails sooner or later, and for runs that the CI server has deleted there is nothing else
-  to take the figures from.
+  The reason tells a person whether the product or something around it is at fault, and without it
+  they have to search the log.
 ref: ''
-reviewed: 1aKuHz3gWvCdJ6ZHw4w0AKKxIlVF7AveUz86FakAuPs=
+reviewed: 0PPPqeRcHigS5ZwCwK0EHlm-WROQOwzZlDJw97CJzIs=
 status: proposed
 text: |
-  After its operator has put back a copy of its storage as it stood at one moment, Souschef shall
-  show every figure that it held at that moment.
+  For each failed build, Souschef shall show the reason that each of its failed steps gave.
 verification-justification: |
-  Test. Its check loses the storage, puts a copy back and compares the figures; making such copies
-  and keeping them is the operator's concern.
+  Test. Its checks compare the reasons shown with those the steps gave; how much a reason explains
+  is the build's own concern.
 verification-method: test

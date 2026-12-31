@@ -1,21 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Nothing looked for
-level: 6.6.2
+  Pending: Software added, removed and changed
+level: 5.7.1
 links:
-- SRS035: 6rOHRkingxijsi80Xsigi0wCbHun71ZP2O0MBtj48Ho=
+- SRS036: z9t7KLD_VZnB9m7R_6X2sImm3twEFQvwuUjuoq6YB-c=
 normative: true
 rationale: |
-  Shown as none found, it would look as though the caches had failed. It waits for its test, due in
-  pull request #236.
+  Compared with the wrong image, nearly everything would seem to have changed. It waits for its
+  test, due in pull request #236.
 ref: ''
-reviewed: PYSwXw3OyNko5nLS6MtrTBdFcRkUWIVYATdw3T89G7E=
+reviewed: xtdahxFtVGxMRjsWzK9JsSUFYK7OZHCTWryh80VBmSE=
 status: proposed
 text: |
-  Given a finished build that looked for no output in the build caches. Look at its share. Expect no
-  share to be shown for it.
+  Given an image to which software was added, one from which software was removed, one with another
+  version of the same software and one without any difference, each with images of other names, of
+  another project and for other kinds of machine in between. Look at each image. Expect exactly its
+  differences from the previous image of its own name, project and kind of machine.
 verification-justification: |
-  Test. It settles that such a build does not distort the picture; it does not say why the build
-  looked for nothing.
+  Test. It settles each kind of difference; it does not cover changes that the list of software does
+  not show.
 verification-method: test

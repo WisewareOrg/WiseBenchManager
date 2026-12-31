@@ -1,23 +1,20 @@
 active: false
 derived: false
 header: |
-  Pending: Software added, removed and changed
-level: 6.7.1
+  Pending: Nothing to compare with
+level: 5.7.2
 links:
 - SRS036: z9t7KLD_VZnB9m7R_6X2sImm3twEFQvwuUjuoq6YB-c=
 normative: true
 rationale: |
-  Compared with the wrong image, nearly everything would seem to have changed. It waits for its
-  test, due in pull request #236.
+  Everything would otherwise seem to be new. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: _id7YUnu2u7R_RhSUr2polC3nJeCZS84xJjQJkuKtxA=
+reviewed: CnDWxpzn8JqslKQtmDbn_k_aAR1qlou4Otedc2wF05g=
 status: proposed
 text: |
-  Given an image to which software was added, one from which software was removed, one with another
-  version of the same software and one without any difference, each with images of other names, of
-  another project and for other kinds of machine in between. Look at each image. Expect exactly its
-  differences from the previous image of its own name, project and kind of machine.
+  Given an image that is the first of its name, and one whose previous image has no recorded
+  contents. Look at each image. Expect its software not to be shown as added.
 verification-justification: |
-  Test. It settles each kind of difference; it does not cover changes that the list of software does
-  not show.
+  Test. It settles that a missing comparison is not mistaken for a change; it does not say why the
+  contents are missing.
 verification-method: test

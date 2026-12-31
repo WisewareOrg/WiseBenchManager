@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: With and without a sign-in
+level: 7.1.1
+links:
+- SRS016: UWDOFeQGlULZJS3V7WRgWjkC5wrMGvIMEkcbAQaIU7Y=
+normative: true
+rationale: |
+  A file or a live update is as easily left open as a page, so each kind is asked for. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: cj-SHTDv15ifWFBDw76K5_FJr3Zqa1MH-2Gzb0mFE7s=
+status: proposed
+text: |
+  Given a person who has not signed in, one with a forged sign-in, one whose sign-in has ended, one
+  whose sign-in ended while a screen was open, and one who is signed in. Have each ask for every
+  kind of data and file, and let what the open screen shows change. Expect only the last person to
+  get any of it, and the open screen to get nothing new.
+verification-justification: |
+  Test. It settles each kind of data that exists when it runs; it does not replace a security
+  review.
+verification-method: test

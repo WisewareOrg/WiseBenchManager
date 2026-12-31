@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Out-of-date cache figures are marked
-level: 8.4
+level: 6.4
 links:
-- SYS008: 6oeb3O8l_Q_pU6ad3SlXlUE83BKBPMGzJYpDzUL3MsQ=
+- SYS006: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
 normative: true
 rationale: |
   An old figure that looks current would hide a build cache that has since filled up or been
   emptied.
 ref: ''
-reviewed: qQ9k1kJ8E3wiOPCj39kqTvGnT9SiGAU4Lnx6siCcjZU=
+reviewed: iYJkSCJeAxXUK8GFjJJwGgI5Rpb1CbCHV6K2kObtU2I=
 status: proposed
 text: |
   Within 10 s of losing sight of a build cache, and until it can read it again, Souschef shall say

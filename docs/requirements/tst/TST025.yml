@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Everything used once
-level: 8.2.1
+level: 6.2.1
 links:
 - SRS014: lGot8HgyzMGSkTT1ftxgx-sY9vEwPp1Y2sauzrLY6fg=
 normative: true

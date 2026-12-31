@@ -1,22 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Inside and outside the groups
-level: 10.7.1
+  Pending: No groups to be read
+level: 7.8.1
 links:
-- SRS056: y1JEQl_fxhJEHCN_h5KaTVJBoAK_lL28vPR80Wowlb4=
+- SRS057: W9OyXJTNKJvcvjbTzIVeqkeK4wWa7xf_QI2RqubTqxY=
 normative: true
 rationale: |
-  A limit that asks for every group, or takes a similar name for the right one, fails without anyone
-  noticing. It waits for its test, due in pull request #236.
+  A limit that gives way when an answer is missing protects nothing. It waits for its test, due in
+  pull request #236.
 ref: ''
-reviewed: 7I0PcWsZIkLekBy11kCvPw9pOMls1f1EPh_7MsF_JW4=
+reviewed: AZSRzTPkED94fGbHiRqOt9GsCP0vnlm9sQFyaM9bR0M=
 status: proposed
 text: |
-  Given a Souschef whose operator has named several groups, and people who are in one of them, in
-  all of them, only in another group, only in a group whose name begins like a named one, and in
-  none. Have each sign in through the provider. Expect the first two to be signed in and the others
-  not.
+  Given a provider that says nothing of a person's groups, one that states them in a form that
+  cannot be understood, and one that states some and says that the rest are to be had elsewhere,
+  each with a Souschef whose operator has named a group and with one whose operator has named none.
+  Have a person who is in the named group sign in through each. Expect them not to be signed in.
 verification-justification: |
-  Test. It settles who gets in; it does not show that the operator has named the right groups.
+  Test. It settles that not knowing counts as a refusal; it does not say what is wrong at the
+  provider.
 verification-method: test

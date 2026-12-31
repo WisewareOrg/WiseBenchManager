@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Sign-in with a provider
-level: 10.2
+level: 7.2
 links:
-- SYS010: UMiU-l-r47giZAu9fYJs9FAZdUi6wcXWnxAsmW97Yh4=
+- SYS007: ldtqV5H9E1sdcl82n_2SSVFCrC1LEark1Unm6tgOtVY=
 normative: true
 rationale: |
   People already have an account there, and one account to look after is safer than two. OpenID
   Connect is named because it is what the provider speaks.
 ref: ''
-reviewed: 4V3yXf7G-388mGBByuqMViOUogZGktHKN5__ag-382c=
+reviewed: lrGUpT2h6WW9nhE6HKmX--1NcPKiKO7gcsNOJB8-6Mw=
 status: proposed
 text: |
   Souschef shall let a person sign in with their account at an OpenID Connect provider where the

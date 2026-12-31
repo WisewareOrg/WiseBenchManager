@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Build cache that cannot be read
-level: 8.1.2
+level: 6.1.2
 links:
 - SRS013: pQP4FyLmL8b70H3P7OZM8RmAVcuhH1j3BFcVr9lXyio=
 normative: true

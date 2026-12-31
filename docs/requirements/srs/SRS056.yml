@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Only the named groups
-level: 10.7
+level: 7.7
 links:
-- SYS010: UMiU-l-r47giZAu9fYJs9FAZdUi6wcXWnxAsmW97Yh4=
+- SYS007: ldtqV5H9E1sdcl82n_2SSVFCrC1LEark1Unm6tgOtVY=
 normative: true
 rationale: |
   A provider can hold accounts of many people who have no business with the product.
 ref: ''
-reviewed: dlhfObtHQg5bQ4JZ6nCaLgIefhPBumY6YlIf-wUxwsE=
+reviewed: iNZHjLy2f8hZln8CnuMcSXAspFhiuUgqR2qJld9fPFs=
 status: proposed
 text: |
   Where its operator has named groups, Souschef shall refuse a sign-in through the provider to

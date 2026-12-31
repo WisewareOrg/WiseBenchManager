@@ -1,23 +1,19 @@
 active: false
 derived: false
 header: |
-  Pending: Different reasons
-level: 2.9.1
+  Pending: Failure without a reason
+level: 2.9.2
 links:
 - SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
 normative: true
 rationale: |
-  A reason beside the wrong test misleads more than none. It waits for its test, due in pull request
-  #236.
+  A test that says nothing has failed all the same. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: eDKVYyFGW8h1as57pe6gE5a55VDxS_QiUQdkl6qb7ME=
+reviewed: igSOmpB94sJroH_wzOTaYVVflrblaKPMNH1hKvuDIvY=
 status: proposed
 text: |
-  Given a test run with a test that failed because a measured value was beyond its limit, one that
-  failed for another reason, one that stopped on an error, one whose reason runs over many lines,
-  and tests that passed. Look at the results. Expect the whole of each reason beside the test that
-  gave it, and none beside the others.
+  Given a test that failed and gave no reason, among others that gave one. Look at the results.
+  Expect the test to be shown as failed, with no reason that it did not give.
 verification-justification: |
-  Test. It settles that each reason is complete and in its place; it does not show that a person
-  understands it.
+  Test. It settles that a missing reason hides no failure; it does not help to find the reason.
 verification-method: test

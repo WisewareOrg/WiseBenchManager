@@ -1,20 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Ending while someone watches
-level: 2.5.2
+  Pending: Outcome not known
+level: 2.5.3
 links:
 - SRS041: jsa74DI_eG7L_496jsMofmrt7foKA405icJ0-IO44RQ=
 normative: true
 rationale: |
-  A person who is watching waits for exactly this. It waits for its test, due in pull request #236.
+  An unknown outcome that looks like a pass would hide a failure. It waits for its test, due in pull
+  request #236.
 ref: ''
-reviewed: -VNOE2rmQhXi8rfB3TVFipnpidmqSKuSwh6HERwBpAU=
+reviewed: ANaRGw3gUV6y0Ar2w1JwbGr_l4zjJyeGf5Wt-CTuhfU=
 status: proposed
 text: |
-  Given an open screen that shows one run, with a build and a test run. Let the build pass, the test
-  run fail and the run end, and leave the screen untouched. Expect each outcome once the stated time
-  has passed since that end.
+  Given a run that has ended and whose outcome the CI server does not give. Look at the run. Expect
+  it not to be shown as passed.
 verification-justification: |
-  Test. It settles the stated time for these endings; it does not cover many at once.
+  Test. It settles that unknown is not mistaken for good; it does not say why the outcome is
+  missing.
 verification-method: test

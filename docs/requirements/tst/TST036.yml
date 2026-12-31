@@ -1,26 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Reliable and unreliable tests
-level: 1.6.1
+  Pending: Failures among passes
+level: 4.1.1
 links:
-- SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
+- SRS022: omjzHpg4Br3ZHlmEBoCbXKHxKu7tC5hB5w6MRLLyZg8=
 normative: true
 rationale: |
-  A ranking that puts a reliable test first would waste the work it is meant to direct. It waits for
+  A failure that is plain on one screen and missed on another would still be missed. It waits for
   its test, due in pull request #236.
 ref: ''
-reviewed: ZN6v2hrfxtJrciHlVzgxLDJ22h_4Ev3H02z80Unjo8c=
+reviewed: rMv8HDbKuUUCQK0ZDPHtY3vMj5j2xsSwV05tb9nDz64=
 status: proposed
 text: |
-  Given tests of two projects that passed in all, some and none of the past runs that carried them
-  out, one that failed only in runs too old to count, one carried out in fewer runs than the
-  stated number, one that has just failed in a run that is still going, one that every run
-  skipped, and one that every run skipped on only one of two kinds of machine, ranked differently
-  on the two. Look at the ranking for each project and kind of machine. Expect all of its own
-  tests that a past run carried out there and no others, in the order of their shares over the
-  runs that count, lowest first.
+  Given runs, builds, steps of builds and test runs that failed, tests that failed and tests that
+  stopped on an error, a run that failed before any build or test run in it began, and one that
+  carried on to its end after a test run in it had failed, among others that passed. Look at every
+  screen that shows them. Expect each one that failed to stand out.
 verification-justification: |
-  Test. It settles the order over known runs; it does not settle the order of tests with equal
-  shares.
+  Test. It settles that failures are marked on every screen there is when it runs; it does not show
+  that a person notices them.
 verification-method: test

@@ -1,21 +1,20 @@
 active: false
 derived: false
 header: |
-  Pending: Accounts accepted
-level: 10.2.1
+  Pending: Account not confirmed
+level: 7.2.2
 links:
 - SRS017: k_3_YD431eksO6SJ0o0IehmgOB_uZHF5yl-GslPa8FE=
 normative: true
 rationale: |
-  It is the everyday way in. It waits for its test, due in pull request #236.
+  A sign-in that gives way when something goes wrong protects nothing. It waits for its test, due in
+  pull request #236.
 ref: ''
-reviewed: IMzDYEBgX4jNPBGCmuVS7CsHk0dVuc-jYuuRv-pripE=
+reviewed: -v2QYmK9ApObpbhROtICmP6DXzQ25S4GRsCYxTXvpV0=
 status: proposed
 text: |
-  Given a Souschef whose operator has named no group, and people with an account at the provider, of
-  whom it states that they are in one group, in several and in none. Have each sign in. Expect each
-  to be signed in to Souschef as themselves.
+  Given a provider that refuses the person, one that does not answer and one whose answer is forged.
+  Have a person try to sign in. Expect them not to be signed in.
 verification-justification: |
-  Test. It settles that the exchange with a provider works; it does not cover every make of
-  provider.
+  Test. It settles these failures; it does not replace a security review.
 verification-method: test

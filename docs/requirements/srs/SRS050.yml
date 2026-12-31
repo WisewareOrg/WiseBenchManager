@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Figures outlive the clean-up
-level: 16.1
+level: 8.1
 links:
-- SYS016: UJeZi1RJLUWJy94BdxfC-V-AxNAyvd5bjn_rTPEjoDg=
+- SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
 normative: true
 rationale: |
   The files that many figures come from are deleted long before the run itself, so the figures would
   otherwise go one by one.
 ref: ''
-reviewed: Xsrm2FUKyz7pAR5qzk7la4I1AkFdWMrIg9grw1_nAZE=
+reviewed: raPs3ihWVBzSLtP2E6rfUZJe4cb3VM8rFS4k-TZ7MG8=
 status: proposed
 text: |
   Souschef shall go on showing the figures of each recorded run after the CI server has deleted the

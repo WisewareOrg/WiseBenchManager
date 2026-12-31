@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   What the build caches lacked
-level: 6.2
+level: 5.2
 links:
-- SYS006: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
   What a build has to make again is what makes it slow, and the list shows what to look into.
 ref: ''
-reviewed: FO349sEPDCvM8dSjHzheUtUKACL-WOyepyeCyAtHPm0=
+reviewed: sYaKSRgrIcwE7w4f-YnbvkIeIojRN4lAhpod9gaso6A=
 status: proposed
 text: |
   For each finished build, Souschef shall list the outputs it looked for in the build caches and did

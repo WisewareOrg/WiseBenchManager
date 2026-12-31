@@ -1,20 +1,24 @@
 active: false
 derived: false
 header: |
-  Pending: Nothing to compare with
-level: 6.7.2
+  Pending: Each cause of a rebuild
+level: 5.8.1
 links:
-- SRS036: z9t7KLD_VZnB9m7R_6X2sImm3twEFQvwuUjuoq6YB-c=
+- SRS037: 4RxqtkXdi6_8ooagC39_wm5daZw7V8Dvs7qtE1TPONY=
 normative: true
 rationale: |
-  Everything would otherwise seem to be new. It waits for its test, due in pull request #236.
+  Naming only the nearest link would leave a person to follow the rest by hand. It waits for its
+  test, due in pull request #236.
 ref: ''
-reviewed: yve3kiOaAamiwIsbNHHk2uGFKZosxmWfuRKvvdgoKl4=
+reviewed: M66CnybgMXVTLRg4kz-AKkZ4Cm0X6d4g_d7aBOYU9nE=
 status: proposed
 text: |
-  Given an image that is the first of its name, and one whose previous image has no recorded
-  contents. Look at each image. Expect its software not to be shown as added.
+  Given builds that made a piece of software again because it had itself changed, because something
+  it is made from had changed, because something further back had changed, because several of these
+  had changed at once, and because the build caches no longer held it although nothing had changed.
+  Look at that software in each build. Expect every change that set it off and no other, or the loss
+  from the build caches.
 verification-justification: |
-  Test. It settles that a missing comparison is not mistaken for a change; it does not say why the
-  contents are missing.
+  Test. It settles the causes it sets up; it does not show that a person could have avoided the
+  work.
 verification-method: test

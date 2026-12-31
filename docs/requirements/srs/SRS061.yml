@@ -1,20 +1,20 @@
 active: true
 derived: false
 header: |
-  Reason a build failed
-level: 6.3
+  Figures that cannot be kept
+level: 8.4
 links:
-- SYS006: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
+- SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
 normative: true
 rationale: |
-  The reason tells a person whether the product or something around it is at fault, and without it
-  they have to search the log.
+  The gap would otherwise be found only when the CI server has deleted what could have filled it.
 ref: ''
-reviewed: fd98-Qn1EDaAm7nx_xuLBDVTbOgWtwChV0qjGXMRLeo=
+reviewed: ThsDKW8rHISMh2kIabcJP2ARW4KtP2fXvILfRMzrEe8=
 status: proposed
 text: |
-  For each failed build, Souschef shall show the reason that each of its failed steps gave.
+  On an open screen, Souschef shall say that it cannot keep the figures of a run, within 10 s of the
+  first figure it could not keep and for as long as that lasts.
 verification-justification: |
-  Test. Its checks compare the reasons shown with those the steps gave; how much a reason explains
-  is the build's own concern.
+  Test. Its check takes the storage away in several ways and looks for the statement; it does not
+  show that a person sees it in time.
 verification-method: test

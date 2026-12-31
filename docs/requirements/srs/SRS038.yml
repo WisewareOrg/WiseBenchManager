@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Processor use during a build
-level: 6.9
+level: 5.9
 links:
-- SYS006: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
   A processor that is busy throughout points to a machine that is too small, and one that is idle
   points elsewhere.
 ref: ''
-reviewed: gXc9Kektsh0vTKpK0ymVWkjbSuN42VX-icbhobarTeE=
+reviewed: B2dnlb-8ia9RBtCa5nV0HkCivkp7raZRueL5gg6-_B4=
 status: proposed
 text: |
   For each finished build, Souschef shall show how much of its machine's processor was in use over

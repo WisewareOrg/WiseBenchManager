@@ -1,23 +1,26 @@
 active: false
 derived: false
 header: |
-  Pending: Results in order
-level: 1.4.1
+  Pending: Reliable and unreliable tests
+level: 1.6.1
 links:
-- SRS020: z-b2S7INNkcMLrWr8lLGNsGpMaxYAgT5nZaPfSxYkuQ=
+- SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
 normative: true
 rationale: |
-  Results in the wrong order would put the start of a problem at the wrong change. It waits for its
-  test, due in pull request #236.
+  A ranking that puts a reliable test first would waste the work it is meant to direct. It waits for
+  its test, due in pull request #236.
 ref: ''
-reviewed: bv_gIrNFEoMkGn2K8IMB0_V2J-8sLEe2BhhwFx_XJMo=
+reviewed: QivL8a7EKQ6rAWSLdtOG9AjWxnzGB6bPQLL7C5QJef8=
 status: proposed
 text: |
-  Given a test that passed, failed and was skipped in different runs on two kinds of machine and has
-  just failed in one that is still going, and one with the same name in another project. Look at
-  each test. Expect the result of each past run, in the order the runs took place, with the kinds of
-  machine and the projects kept apart.
+  Given tests of two projects that passed in all, some and none of the past runs that carried them
+  out, one that failed only in runs too old to count, one carried out in fewer runs than the
+  stated number, one that has just failed in a run that is still going, one that every run
+  skipped, and one that every run skipped on only one of two kinds of machine, ranked differently
+  on the two. Look at the ranking for each project and kind of machine. Expect all of its own
+  tests that a past run carried out there and no others, in the order of their shares over the
+  runs that count, lowest first.
 verification-justification: |
-  Test. It settles the results and their order; it does not cover how many runs can be shown at
-  once.
+  Test. It settles the order over known runs; it does not settle the order of tests with equal
+  shares.
 verification-method: test

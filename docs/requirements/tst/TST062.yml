@@ -1,20 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Dependencies not recorded
-level: 6.11.2
+  Pending: No measured values
+level: 1.1.3
 links:
-- SRS040: lc0-WdPlMk7J_Bh1Hz38NzziX6sBvEhgiwszkxnxQ_4=
+- SRS001: oIRxEKLDScN8EM4RO7A53mVMp6IM2hAxjht50HiBbUA=
 normative: true
 rationale: |
-  Unknown dependencies that look like none would make a change seem harmless. It waits for its test,
-  due in pull request #236.
+  A test run that measured nothing would otherwise look like one with nothing to worry about. It
+  waits for its test, due in pull request #236.
 ref: ''
-reviewed: AlEIZ_ib7IIIRZTmhto87rvRB7ganDe_kDpex_sLOuo=
+reviewed: oefKQ-16TJKQrWkFXoqQHaQ8GNVB5wryJPqJFpdcvKE=
 status: proposed
 text: |
-  Given a build that did not record its dependencies. Look at them. Expect no piece of software to
-  be shown as depending on nothing.
+  Given a test run that recorded no measured values. Look at the test run. Expect it not to be shown
+  as keeping within its limits.
 verification-justification: |
-  Test. It settles that unknown is not mistaken for none; it does not say why the record is missing.
+  Test. It settles that nothing measured is not mistaken for nothing wrong; it does not say why the
+  values are missing.
 verification-method: test
