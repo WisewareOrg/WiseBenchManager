@@ -107,6 +107,23 @@ func TestWhatARunComesTo(t *testing.T) {
 			},
 			want: []string{"Compile: running, Building, 50% of tasks done", "Soak: after the compile"},
 		},
+		"a stage that Jenkins skipped is not shown": {
+			build: Build{Result: "SUCCESS"},
+			write: func(c *mock.Console) {
+				c.Block(20, 0, "node", "")
+				c.Line(20, "Running on bigbox in /w")
+				c.Block(21, 20, "{ (deploy)", "deploy")
+				c.Line(21, `Stage "deploy" skipped due to when conditional`)
+				c.Node(22, 20, "// stage", `startId="21"`)
+			},
+			want: []string{},
+		},
+		"a stage that Jenkins reports as not executed is not shown": {
+			build:    Build{Result: "SUCCESS"},
+			reported: []Reported{{ID: "4", Status: "NOT_EXECUTED"}},
+			write:    func(c *mock.Console) { c.Step(6, c.Stage(4, 0, "bake", "bigbox"), mock.Bitbake(true)...) },
+			want:     []string{},
+		},
 		"a second stage that has not got its machine is still to come, and waits for its turn": {
 			build: Build{Building: true},
 			write: func(c *mock.Console) {
