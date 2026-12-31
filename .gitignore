@@ -9,3 +9,4 @@ builder/
 /images/
 boards/
 /node_modules/
+*.egg-info/
