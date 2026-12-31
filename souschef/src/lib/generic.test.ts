@@ -208,3 +208,51 @@ describe('a run stopped by hand', () => {
     expect(view('FAILURE').tests.map((t) => t.state)).toEqual(['failed']);
   });
 });
+
+describe('the commit of a build and of a test run', () => {
+  const script = 'a'.repeat(40);
+  const checkedOut = 'b'.repeat(40);
+  const events: LogEvent[] = [
+    { type: 'line', node: null, t: null, text: `Checking out Revision ${script} (refs/remotes/origin/main)` },
+    node(1, null, 'echo'),
+    node(2, null, 'parallel', null, true),
+    node(3, 2, '{ (Branch: apple)', 'Branch: apple', true),
+    node(4, 3, '{ (Compile (apple))', 'Compile (apple)', true),
+    node(5, 4, 'node', null, true),
+    line(5, 1000, 'Running on bigbox in /w'),
+    node(6, 5, 'checkout'),
+    line(6, 1001, `Checking out Revision ${checkedOut} (refs/remotes/origin/main)`),
+    line(6, 1002, 'Commit message: "the one that was built"'),
+    node(7, 5, 'sh'),
+    line(7, 2000, '+ bitbake orchard-image'),
+    line(7, 2050, 'NOTE: Running task 1 of 4 (/x/foo.bb:do_fetch)'),
+    node(8, 3, '{ (Unit checks (apple))', 'Unit checks (apple)', true),
+    node(9, 8, 'node', null, true),
+    line(9, 3000, 'Running on bigbox in /w'),
+    node(10, 9, 'checkout'),
+    line(10, 3001, `Checking out Revision ${'c'.repeat(40)} (refs/remotes/origin/main)`),
+    node(11, 9, 'sh'),
+    ...pytest('unit_checks', 2).map((t, i) => line(11, 3010 + i, t)),
+  ];
+
+  it('is the one each stage checked out, not the one the pipeline script was read from', () => {
+    const model = new ConsoleModel();
+    model.apply(events);
+    const meta: Meta = {
+      build: {
+        number: 5,
+        result: null,
+        building: true,
+        timestamp: 0,
+        duration: 0,
+        actions: [{ lastBuiltRevision: { SHA1: script } }],
+      },
+      stages: null,
+      artifacts: [],
+      junit: null,
+    };
+    const d = derive(new Analyser().analyse('orchard-ci', meta, model));
+    expect(d.builds.map((b) => [b.commit, b.commitMessage])).toEqual([[checkedOut, 'the one that was built']]);
+    expect(d.tests.map((t) => t.commit)).toEqual(['c'.repeat(40)]);
+  });
+});

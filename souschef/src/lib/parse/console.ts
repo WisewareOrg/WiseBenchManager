@@ -37,6 +37,8 @@ export interface StageLog {
   /** The parallel branch the stage ran in, if any. */
   branch: string | null;
   agent: string | null;
+  /** What the stage checked out, which is not always what the pipeline script was read from. */
+  revision: Revision | null;
   skipped: boolean;
   steps: StepLog[];
   /** Jenkins closed the stage's block: it is over, whatever the stage summary says. */
@@ -61,6 +63,8 @@ export interface Saved {
   /** Optional: models stored before these were kept lack them. */
   ended?: number[];
   failedNodes?: number[];
+  /** Optional: what each stage or `node` block checked out. */
+  revisions?: Array<[number, Revision]>;
   commit: string | null;
   ref: string | null;
   commitMessage: string | null;
@@ -68,11 +72,18 @@ export interface Saved {
   plan?: string | null;
 }
 
+/** What a stage, or the `node` block around it, checked out: the revision and the message of its commit. */
+export interface Revision {
+  commit: string;
+  message: string | null;
+}
+
 /** The nodes and lines of a console, built up from its events and read back as stages and steps. */
 export class ConsoleModel {
   private nodes = new Map<number, Node>();
   private agents = new Map<number, string>();
   private blockAgents = new Map<number, string>();
+  private revisions = new Map<number, Revision>();
   private skippedNames = new Set<string>();
   private owner = new Map<number, number | null>();
   private ended = new Set<number>();
@@ -122,10 +133,14 @@ export class ConsoleModel {
       const stage = this.stageOf(node.id);
       if (stage !== null) this.agents.set(stage, m.at(1)!);
       else this.blockAgents.set(node.id, m.at(1)!);
-    } else if ((m = /^Checking out Revision (\w{7,40}) \((.*)\)/.exec(text)) && !this.commit) {
-      [this.commit, this.ref] = [m.at(1)!, m.at(2)!];
-    } else if ((m = /^Commit message: "(.*)"$/.exec(text)) && this.commitMessage === null) {
-      this.commitMessage = m.at(1)!;
+    } else if ((m = /^Checking out Revision (\w{7,40}) \((.*)\)/.exec(text)) && node) {
+      // Jenkins reads the pipeline script before any stage runs; only a checkout inside a stage is the build's own.
+      if (!this.commit) [this.commit, this.ref] = [m.at(1)!, m.at(2)!];
+      this.revisions.set(this.revisionKey(node), { commit: m.at(1)!, message: null });
+    } else if ((m = /^Commit message: "(.*)"$/.exec(text)) && node) {
+      const own = this.revisions.get(this.revisionKey(node));
+      if (own) own.message = m.at(1)!;
+      if (this.commitMessage === null) this.commitMessage = m.at(1)!;
     } else if ((m = /^bench-plan (\{.*\})\s*$/.exec(text)) && this.plan === null) {
       this.plan = m.at(1)!;
     } else if ((m = /^Finished: (\w+)/.exec(text))) {
@@ -183,6 +198,35 @@ export class ConsoleModel {
     return null;
   }
 
+  /** Where a checkout is kept: with its stage, or with the nearest block, such as `node`, around it. */
+  private revisionKey(node: Node): number {
+    const stage = this.stageOf(node.id);
+    if (stage !== null) return stage;
+    for (let n = node, hops = 0; hops < 64; hops++) {
+      const up = n.enclosingId === null ? undefined : this.nodes.get(n.enclosingId);
+      if (!up) return node.id;
+      if (up.startId !== null) return up.id;
+      n = up;
+    }
+    return node.id;
+  }
+
+  /** What a stage checked out: its own checkout, else that of a block around it. */
+  private revisionOf(stage: Node): Revision | null {
+    const own = this.revisions.get(stage.id);
+    if (own) return own;
+    for (
+      let n = stage.enclosingId === null ? undefined : this.nodes.get(stage.enclosingId), hops = 0;
+      n && hops < 64;
+      hops++
+    ) {
+      const found = this.revisions.get(n.id);
+      if (found) return found;
+      n = n.enclosingId === null ? undefined : this.nodes.get(n.enclosingId);
+    }
+    return null;
+  }
+
   private branchOf(id: number): string | null {
     for (let n = this.nodes.get(id), hops = 0; n && hops < 64; hops++) {
       if (n.label?.startsWith(BRANCH)) return n.label.slice(BRANCH.length);
@@ -208,6 +252,7 @@ export class ConsoleModel {
       name: s.label!,
       branch: this.branchOf(s.id),
       agent: this.agentOf(s),
+      revision: this.revisionOf(s),
       skipped: this.skippedNames.has(s.label!),
       steps: byStage.get(s.id)!,
       ended: this.complete || this.ended.has(s.id),
@@ -229,6 +274,7 @@ export class ConsoleModel {
       outside: this.outside.map((l) => pack(l)),
       agents: [...this.agents],
       blockAgents: [...this.blockAgents],
+      revisions: [...this.revisions],
       skipped: [...this.skippedNames],
       ended: [...this.ended],
       failedNodes: [...this.failedNodes],
@@ -247,6 +293,7 @@ export class ConsoleModel {
     m.outside = s.outside.map((l) => unpack(l));
     m.agents = new Map(s.agents);
     m.blockAgents = new Map(s.blockAgents ?? []);
+    m.revisions = new Map(s.revisions ?? []);
     m.skippedNames = new Set(s.skipped);
     m.ended = new Set(s.ended ?? []);
     m.failedNodes = new Set(s.failedNodes ?? []);

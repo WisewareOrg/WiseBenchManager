@@ -235,7 +235,8 @@ export class Analyser {
 
     const lanes = laneViews(stages, meta.artifacts);
     const allSteps = stages.flatMap((s) => s.steps);
-    const revision = build.actions.find((a) => a.lastBuiltRevision)?.lastBuiltRevision?.SHA1 ?? model.commit;
+    // The revision Jenkins records for the run is the one the pipeline script was read from; a stage's own checkout can differ.
+    const revision = model.commit ?? build.actions.find((a) => a.lastBuiltRevision)?.lastBuiltRevision?.SHA1 ?? null;
     const failureLines = state === 'failed' ? failureLinesOf(allSteps, model) : [];
 
     return {
@@ -280,6 +281,8 @@ export class Analyser {
       name: s.name,
       lane: s.branch ?? bitbakeMachine,
       agent: s.agent,
+      commit: s.revision?.commit ?? null,
+      commitMessage: s.revision?.message ?? null,
       state,
       ...stageTimes(s, w, steps, state, { reached, branched }),
       steps,

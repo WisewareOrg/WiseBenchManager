@@ -37,6 +37,9 @@ export interface StageView {
   /** The board type this stage works on; null when it cannot be told. */
   lane: string | null;
   agent: string | null;
+  /** What the stage checked out; null when its log does not say. */
+  commit: string | null;
+  commitMessage: string | null;
   state: RunState;
   /** When Jenkins started the stage; it may then wait for a machine. */
   startedAt: number | null;
@@ -229,6 +232,8 @@ export interface TestRunItem {
   progress: number | null;
   counts: { passed: number; failed: number; skipped: number; done: number; total: number | null };
   failing: Array<{ id: string; name: string; tag: string | null }>;
+  /** One entry per test in the order they ran: what the strip in a list draws, width being the time it took. */
+  cells: Array<{ state: 'passed' | 'failed' | 'skipped' | 'running'; ms: number | null }>;
   current: { name: string; tag: string | null; startedAt: number | null } | null;
   /** The build whose image this ran; null when it is not known. */
   build: string | null;

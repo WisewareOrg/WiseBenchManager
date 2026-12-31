@@ -78,6 +78,13 @@ interface Common {
   runRunning: boolean;
 }
 
+/** The commit a stage checked out, or the run's when its log does not say: what the stage built or tested. */
+function ownCommit(stage: StageView, common: Common): Pick<Common, 'commit' | 'commitMessage'> {
+  return stage.commit
+    ? { commit: stage.commit, commitMessage: stage.commitMessage ?? common.commitMessage }
+    : { commit: common.commit, commitMessage: common.commitMessage };
+}
+
 /** One stage of a run, with the parts of it the items are made from. */
 interface StageParts {
   v: BuildView;
@@ -163,6 +170,7 @@ function buildOf(at: StageParts): BuildItem {
   const lane = v.lanes.find((l) => l.machine === board);
   return {
     ...common,
+    ...ownCommit(stage, common),
     board,
     stageId: stage.id,
     state,
@@ -222,6 +230,7 @@ function testRunOf(at: StageParts, step: StepView, times: number): TestRunItem {
   const cur = list.find((t) => t.state === 'running');
   return {
     ...common,
+    ...ownCommit(stage, common),
     board,
     label: `${suiteName(dir)} tests`,
     runsOn: null,
@@ -240,6 +249,8 @@ function testRunOf(at: StageParts, step: StepView, times: number): TestRunItem {
     progress: step.state === 'running' && total ? pct(done, total) : null,
     counts: countsOf(step, list, total, done),
     failing: failingOf(step, list),
+    // A test still "running" in a step that is over was cut off, not under way.
+    cells: list.map((t) => ({ state: t.state === 'running' && step.state !== 'running' ? 'skipped' : t.state, ms: t.ms })),
     current: cur ? { name: cur.name ?? cur.suite, tag: cur.tag, startedAt: cur.t0 } : null,
     build: null,
   };
@@ -252,6 +263,7 @@ function stoppedTestOf(at: StageParts): TestRunItem {
   const last = stage.steps.findLast((s) => s.state === 'running') ?? stage.steps.at(-1);
   return {
     ...common,
+    ...ownCommit(stage, common),
     board,
     label: stageLabel(stage.name),
     runsOn: null,
@@ -273,6 +285,7 @@ function stoppedTestOf(at: StageParts): TestRunItem {
     progress: null,
     counts: { passed: 0, failed: 0, skipped: 0, done: 0, total: null },
     failing: [],
+    cells: [],
     current: null,
     build: null,
   };
