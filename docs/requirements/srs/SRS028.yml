@@ -9,11 +9,11 @@ normative: true
 rationale: |
   A figure about the past beside a run in progress is easily read as being about that run.
 ref: ''
-reviewed: OO7hG8ZhKu7hhPqvjxNuuyOZDVQBKdc1ofNoYfRm2i4=
+reviewed: A2o9ZrjJU2u0Yfzw6_jS_HljAYtUa7AeXbcqT5DkQpc=
 status: proposed
 text: |
-  Souschef shall show the state of unfinished runs and the figures gathered over past runs in
-  separate views.
+  Souschef shall show the present state of runs and caches and the figures gathered over past runs
+  in separate views.
 verification-justification: |
   Test. Its check looks for each kind of information in the views of the other; it does not cover
   where a run that has just finished is shown.

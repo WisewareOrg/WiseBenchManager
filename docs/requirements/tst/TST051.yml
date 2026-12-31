@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: All, some and none found
+level: 13.2.1
+links:
+- SRS035: 9zUuJTGRNd9sKO_j1reitmMxA07kgg0elg8mv8S1f7w=
+normative: true
+rationale: |
+  Mixing the builds of different machines would show changes that never happened. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: kUKLCM1O8bJ8YprVAkJ_AIUpqfD1t8z7QVlgPLrurBU=
+status: proposed
+text: |
+  Given finished builds, of two projects and for two kinds of machine, that found all, some and none
+  of the results they looked for in the build caches. Look at the shares of each project and kind of
+  machine. Expect each of its builds with its correct share, in the order they ran, and no others.
+verification-justification: |
+  Test. It settles the shares and their order; it does not cover builds the CI server has deleted.
+verification-method: test

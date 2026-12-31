@@ -24,9 +24,11 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Build | The part of a run that makes an image or another product |
 | Step of a build | A piece of work that the build itself reports with its own start and end |
 | Test run | The part of a run that carries out one set of tests |
-| Kind of machine | A type of board, or of server, that a test run uses |
+| Kind of machine | A type of board, or of server, that a test run uses or an image is made for |
 | Stand out | To be shown in a way that Souschef keeps for what matters and uses for nothing else |
 | Image | What a build makes to be installed on a device |
+| Build cache | A store of results that later builds can use again |
+| Cache | A build cache, or the built images that are still kept |
 | Cache server | The server that holds and manages the build caches |
 | Operator | Whoever installs Souschef and chooses its settings |
 

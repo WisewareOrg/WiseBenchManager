@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Steps a build is on
+level: 3.5
+links:
+- SYS003: 32-mYWlLH2Rc6w-JNvV5JI5hFQ3kuhd8MRqL0flyG5M=
+normative: true
+rationale: |
+  It shows whether a build is moving and what takes its time at this moment.
+ref: ''
+reviewed: vjZbcxoRtO9kBpqKAgGbEWCxKGg3mAx_GNXYUvbqr_0=
+status: proposed
+text: |
+  On an open screen, Souschef shall show which steps a running build is working on, within 10 s of a
+  change.
+verification-justification: |
+  Test. Its check compares the steps shown with those of a build whose steps start and end at known
+  times.
+verification-method: test

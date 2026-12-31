@@ -4,16 +4,16 @@ header: |
   Caches left unchanged
 level: 8.2
 links:
-- SYS008: ZMffwrLLpBQg_IGH25BjZ4seDlPbL6o0TMtnHx1H4rg=
+- SYS008: qGPejUExK2_ZCpaQ3Z5a8eVGHx6dIvNHIo2vBpLbx3Q=
 normative: true
 rationale: |
-  Deleting or adding from a second place could undo what the cache server is doing, and cost a build
-  its time.
+  Deleting or adding from a second place could undo what the program in charge is doing, and cost a
+  build its time.
 ref: ''
-reviewed: m0-NN_ZQCCmyusfSm2DLz8I51duFm18OFptkwSVklm8=
+reviewed: 9Z7Vp-wYPL5O7YrXmzOzHDBMsaFSRh1BIvaOsE9Lgj0=
 status: proposed
 text: |
-  Souschef shall not change what a build cache holds.
+  Souschef shall not change what a cache holds.
 verification-justification: |
   Test. Its check uses everything Souschef offers and looks at the caches afterwards.
 verification-method: test

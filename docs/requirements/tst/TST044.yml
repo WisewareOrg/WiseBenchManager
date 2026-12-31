@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Passes and failures arriving
+level: 3.4.1
+links:
+- SRS029: gjQfpJ-Z0UJcUIvaBhpcQl_UQgDz5pELQAAUz3rw4Zg=
+normative: true
+rationale: |
+  A failure that comes late is the one that a plain list would put last. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: YgG_5GSOKMj3V3Jq6Qhb2FHDJGWCEhE870sHgLVOLFk=
+status: proposed
+text: |
+  Given an open screen that shows a running test run. Let tests pass, fail and be skipped in turn, a
+  failure coming after passes, and leave the screen untouched. Expect each result once the stated
+  time has passed since it came, and every failure listed before all other results.
+verification-justification: |
+  Test. It settles the order and the stated time; it does not cover a project that reports its
+  results only at the end.
+verification-method: test

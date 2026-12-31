@@ -1,0 +1,19 @@
+active: false
+derived: false
+header: |
+  Pending: Number of steps not yet known
+level: 3.6.2
+links:
+- SRS031: UZw99q5epumwxIBEoPcS4QwOfLolAHJz6pktQpXfyHM=
+normative: true
+rationale: |
+  A share of an unknown whole would be made up. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: -NFLzS6k7qKueyCTm7lcXbU0NHbwsVBD570S1ow2yhs=
+status: proposed
+text: |
+  Given a running build that has not yet reported how many steps it has. Look at the build. Expect
+  no share to be shown.
+verification-justification: |
+  Test. It settles that nothing is made up; it does not cover a build that reports a wrong number.
+verification-method: test

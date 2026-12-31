@@ -4,15 +4,16 @@ header: |
   What each part waits for
 level: 3.2
 links:
-- SYS003: llG7wn1C7CtWHtsQM0KKyo-MRGXDkKCWN1IJOHUAuuM=
+- SYS003: 32-mYWlLH2Rc6w-JNvV5JI5hFQ3kuhd8MRqL0flyG5M=
 normative: true
 rationale: |
   A person who sees only that something waits cannot tell whether to be patient or to step in.
 ref: ''
-reviewed: vf0nra1RHzh27XCvQ2XmciYQMRX6WGa3OWnhiwGttVE=
+reviewed: Wt78fYNlntDUz_QO0OaczPsH7_3IYwrIuj44K7oNEjk=
 status: proposed
 text: |
-  For each build or test run that has not started, Souschef shall show what it is waiting for.
+  On an open screen, Souschef shall show what each build or test run that has not started is waiting
+  for, within 10 s of a change.
 verification-justification: |
   Test. Its checks compare the cause shown with the one that was set up.
 verification-method: test

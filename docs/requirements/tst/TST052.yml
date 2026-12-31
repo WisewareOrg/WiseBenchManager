@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Nothing looked for
+level: 13.2.2
+links:
+- SRS035: 9zUuJTGRNd9sKO_j1reitmMxA07kgg0elg8mv8S1f7w=
+normative: true
+rationale: |
+  Shown as none found, it would look as though the caches had failed. It waits for its test, due in
+  pull request #236.
+ref: ''
+reviewed: dVnqYRLnLwqoxu04iUkCXjkFtbhedmKNHC2OYDGG3yI=
+status: proposed
+text: |
+  Given a finished build that looked for nothing in the build caches. Look at its share. Expect no
+  share to be shown for it.
+verification-justification: |
+  Test. It settles that such a build does not distort the picture; it does not say why the build
+  looked for nothing.
+verification-method: test

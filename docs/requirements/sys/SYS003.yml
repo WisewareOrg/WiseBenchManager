@@ -9,11 +9,11 @@ rationale: |
   Without it, a person cannot tell a run that is working from one that is held up, or see what holds
   it up.
 ref: ''
-reviewed: llG7wn1C7CtWHtsQM0KKyo-MRGXDkKCWN1IJOHUAuuM=
+reviewed: 32-mYWlLH2Rc6w-JNvV5JI5hFQ3kuhd8MRqL0flyG5M=
 status: proposed
 text: |
   Souschef shall show what every unfinished run is doing now.
 verification-justification: |
-  Test. It rests on the checks of running parts, waiting parts and out-of-date data beneath it; how
-  soon a change must appear is not settled.
+  Test. It rests on the checks beneath it of what runs, what waits, how far builds and test runs
+  have got, and what happens when the CI server is lost.
 verification-method: test

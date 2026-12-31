@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Lookups that failed
+level: 6.2.1
+links:
+- SRS033: rGJAgzPnvYBd8ZqpBcAkNkjXakkRWPzPDBZSxCSDEZE=
+normative: true
+rationale: |
+  A result listed wrongly would send a person looking for a fault that is not there. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: Ud-bMU0nHTlSo04uIAa7_mOFpk6YKEHTmoKU12R-VbI=
+status: proposed
+text: |
+  Given finished builds that found all, some and none of the results they looked for in the build
+  caches. Look at each build. Expect exactly the results that it looked for and did not find.
+verification-justification: |
+  Test. It settles that the list is complete and exact; it does not cover a build that did not
+  report its lookups.
+verification-method: test

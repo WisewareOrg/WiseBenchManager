@@ -9,11 +9,11 @@ rationale: |
   How a build spent its time is as useful for improving a product's development as its test results
   are.
 ref: ''
-reviewed: e1MHqJMwMMrRzaTSu6kZe43TpUVR7JtRmk4jfc7ZjgE=
+reviewed: e4Eg6cwphozy-IGq8OhfrcW4k7zU6qfAt1jbYQqNQEg=
 status: proposed
 text: |
   Souschef shall show what each build did.
 verification-justification: |
-  Test. It rests on the checks of the build timeline beneath it; anything else a build could tell is
-  not covered.
+  Test. It rests on the checks beneath it of the timeline and of what the build caches lacked;
+  anything else a build could tell is not covered.
 verification-method: test

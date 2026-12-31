@@ -4,17 +4,19 @@ header: |
   Pending: Each cause of waiting
 level: 3.2.1
 links:
-- SRS008: uRtBDQpX198xufKWXlckS6LrfQ_mb2lqH2ZUkLyqOSw=
+- SRS008: ONRUpjfIA3mZt5JxOuXP1cIYaEgrMaYzEGyrPL2XU_Y=
 normative: true
 rationale: |
-  The two causes call for different action: one passes by itself, the other can depend on someone
-  else's work. It waits for its test, due in pull request #236.
+  The causes call for different action: one passes by itself, the other can depend on someone else's
+  work. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: tytBvoXs3_38gKaqMQFUsLkbw60XeZGFNABJLaT8UBM=
+reviewed: HwHFYOHu0krTvZWec25t3JxDS2j6m9cdHy-hN6KdKv4=
 status: proposed
 text: |
-  Given a test run held by the build of its own run, and a build and a test run held by a machine
-  that another run is using. Look at each. Expect Souschef to name what holds it.
+  Given an open screen, a test run held by the build of its own run, and a build and a test run held
+  by a machine that another run is using. Look at each, then let the build of the first end while
+  another run uses the machine it needs. Expect Souschef to name what holds each, and the new cause
+  once the stated time has passed since the change.
 verification-justification: |
   Test. It settles that these causes are told apart; it does not cover a cause the CI server does
   not report.

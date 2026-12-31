@@ -4,16 +4,17 @@ header: |
   Out-of-date data is marked
 level: 3.3
 links:
-- SYS003: llG7wn1C7CtWHtsQM0KKyo-MRGXDkKCWN1IJOHUAuuM=
+- SYS003: 32-mYWlLH2Rc6w-JNvV5JI5hFQ3kuhd8MRqL0flyG5M=
 normative: true
 rationale: |
   Old data that looks current would have a person believe a run is still going when it has long
   ended.
 ref: ''
-reviewed: ywI0aoveorK9zlC9syrccLHWaG7Gqqu9ZoI_5WW1unc=
+reviewed: eoDyhIYrg9FcnIDnA-EFkQ1LmcJaf-8e1E3QzaDjCBA=
 status: proposed
 text: |
-  While Souschef cannot read the CI server, it shall say that what it shows may be out of date.
+  Within 10 s of losing the CI server, and until it can read it again, Souschef shall say on an open
+  screen that what it shows may be out of date.
 verification-justification: |
   Test. Its check makes the CI server unreadable and looks for the statement.
 verification-method: test

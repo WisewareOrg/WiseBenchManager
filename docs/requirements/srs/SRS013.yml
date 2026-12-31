@@ -4,7 +4,7 @@ header: |
   Contents of each cache
 level: 8.1
 links:
-- SYS008: ZMffwrLLpBQg_IGH25BjZ4seDlPbL6o0TMtnHx1H4rg=
+- SYS008: qGPejUExK2_ZCpaQ3Z5a8eVGHx6dIvNHIo2vBpLbx3Q=
 normative: true
 rationale: |
   The cache server is the one that knows, so its report is what a person should see.

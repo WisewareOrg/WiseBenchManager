@@ -1,20 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Running part that ends
+  Pending: Parts that start and end
 level: 3.1.2
 links:
-- SRS007: SJy4I5G2tAFlF6GHb2Q7zcgIFjCUPL1haMdrTZlIOhc=
+- SRS007: 5WMhfHHYAjZNe4Q58JAPlcXZrlS4xJ8OvMLwJYyVtWM=
 normative: true
 rationale: |
   A part that stays on as running hides that its result is ready. It waits for its test, due in pull
   request #236.
 ref: ''
-reviewed: Q-mjurLzHsvVv2PT9qvHEpx5FLeJGnpv9IMflr0nfnQ=
+reviewed: TK-A_vQc_batflWFxtsQ3KKzHrPlBYbgi8lm2gNKPUc=
 status: proposed
 text: |
-  Given a build and a test run that are running. Let each end. Expect neither to be shown as running
-  any longer.
+  Given an open screen that shows what is running. Let a build and a test run start, and later end,
+  and leave the screen untouched. Expect each to be shown as running once the stated time has passed
+  since its start, and no longer once the stated time has passed since its end.
 verification-justification: |
-  Test. It settles that an end is noticed; it does not settle how soon.
+  Test. It settles the stated time for the changes it makes; it does not cover many changes at once.
 verification-method: test

@@ -10,11 +10,11 @@ rationale: |
   The thinnest margin is where a requirement is most likely to be broken next. Taking a share of the
   limit lets values in different units be compared.
 ref: ''
-reviewed: pdriEBnORkBVAug_FDqoU9WImD3Ka9Bl47Gb-DpPPco=
+reviewed: -v7a1yMeRz-VwW1iu0idZDRQCIrHnJ1Sv51XajiVlkY=
 status: proposed
 text: |
-  For each kind of machine, Souschef shall rank the measured values by the share of its limit that
-  each had left when last measured, least first.
+  For each project and kind of machine, Souschef shall rank the measured values by the share of its
+  limit that each had left when last measured, least first.
 verification-justification: |
   Test. Its check compares the ranking with known values; it does not cover a limit of zero, of
   which there is no share to take.

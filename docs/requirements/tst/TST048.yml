@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Images kept and removed
+level: 8.3.1
+links:
+- SRS032: noWBxGsBLiCQ16hkqi2HBxE7OM0B1m93haOII91nzBI=
+normative: true
+rationale: |
+  An image that is gone and still counted would hide that space has been freed. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: Bv_5IuX56e7FNwMvhYvTBhli8BEBinIGGRfBeyWyZLk=
+status: proposed
+text: |
+  Given no kept image, one, and several from different runs, and then one of them removed. Look at
+  the space they take. Expect the sum of the sizes of the images that are kept at that moment.
+verification-justification: |
+  Test. It settles the sum; it does not cover files other than images that a run keeps.
+verification-method: test

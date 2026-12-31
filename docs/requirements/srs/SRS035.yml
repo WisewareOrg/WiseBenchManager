@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Cache use from build to build
+level: 13.2
+links:
+- SYS013: Vy8V5oHhn3AHS09Xo07ndBH0Yfubd-DjnB3J5F_2LhE=
+normative: true
+rationale: |
+  A falling share means that the caches are losing their use, which shows in build times only later.
+ref: ''
+reviewed: SE4GIhwir9XCWhZvOaWr7s1WZ88tnLCtK_Oh-3x3bjI=
+status: proposed
+text: |
+  For each project and kind of machine, Souschef shall show what share of the results each finished
+  build looked for in the build caches it found there, in the order the builds ran.
+verification-justification: |
+  Test. Its checks compare the shares and their order with those of known builds; they do not
+  explain a change.
+verification-method: test

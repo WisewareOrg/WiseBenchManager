@@ -4,18 +4,20 @@ header: |
   Pending: CI server lost and back
 level: 3.3.1
 links:
-- SRS009: G_R5_VDuGwYkQO0TOmnNhTRPTXZfkmwaCL8Xx49FI24=
+- SRS009: 1BFTe3gksLPkVg8IJ2S_auGTVg121dKbyFCqLo3wMjc=
 normative: true
 rationale: |
   Each way of losing the CI server looks different to a program, and all of them look the same to a
   person. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: R3DK-KkOJXNYbNFd4kCzrrq4fEvM4JUlYGBXKpamQlI=
+reviewed: uPpmpABZ6A9waco0Lt6ycTghjN-8Cpn2bzVfc81r5kk=
 status: proposed
 text: |
-  Given a Souschef that shows runs. Make the CI server refuse to answer, then not answer at all,
+  Given an open screen that shows runs. Make the CI server refuse to answer, then not answer at all,
   then give an answer that cannot be understood, and each time bring it back. Expect the statement
-  each time the CI server cannot be read, and not once it is back.
+  each time once the stated time has passed since the loss, and not once Souschef can read the CI
+  server again.
 verification-justification: |
-  Test. It settles these ways of losing it; it does not settle how soon the statement must appear.
+  Test. It settles these ways of losing it; it does not cover a CI server that answers with old data
+  of its own.
 verification-method: test

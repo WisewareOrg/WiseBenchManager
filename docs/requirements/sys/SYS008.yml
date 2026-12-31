@@ -6,13 +6,15 @@ level: 8.0
 links: []
 normative: true
 rationale: |
-  The caches explain much of how a build behaves, so they belong beside it. Managing them is the
-  cache server's job, and two managers would work against each other.
+  The caches explain much of how a build behaves and take up much of the space, so they belong
+  beside the runs. Managing them is another program's job, and two managers would work against each
+  other.
 ref: ''
-reviewed: ZMffwrLLpBQg_IGH25BjZ4seDlPbL6o0TMtnHx1H4rg=
+reviewed: qGPejUExK2_ZCpaQ3Z5a8eVGHx6dIvNHIo2vBpLbx3Q=
 status: proposed
 text: |
-  Souschef shall give a read-only view of what the build caches hold.
+  Souschef shall give a read-only view of what the caches hold.
 verification-justification: |
-  Test. It rests on the checks beneath it that the contents are shown and are never changed.
+  Test. It rests on the checks beneath it that the contents and the space are shown and that nothing
+  is changed.
 verification-method: test

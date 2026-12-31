@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Change over time
+level: 13.0
+links: []
+normative: true
+rationale: |
+  A build that grows slower or an image that gains software does so in small steps, which no single
+  run shows.
+ref: ''
+reviewed: Vy8V5oHhn3AHS09Xo07ndBH0Yfubd-DjnB3J5F_2LhE=
+status: proposed
+text: |
+  Souschef shall show how a project's builds and images have changed over time.
+verification-justification: |
+  Test. It rests on the checks beneath it of build times, use of the build caches and image
+  contents; whether a change is good or bad stays a person's judgement.
+verification-method: test

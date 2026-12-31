@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Results as they come in
+level: 3.4
+links:
+- SYS003: 32-mYWlLH2Rc6w-JNvV5JI5hFQ3kuhd8MRqL0flyG5M=
+normative: true
+rationale: |
+  A person who sees a failure at once can start on it while the other tests still run.
+ref: ''
+reviewed: mqFkOGgB_hkE8hGBh1Ndsu06oyg0nqV6g0-5XrvvhgE=
+status: proposed
+text: |
+  On an open screen, Souschef shall list the results of a running test run, failures first, within
+  10 s of each result.
+verification-justification: |
+  Test. Its check compares the list with results that arrive at known times.
+verification-method: test
