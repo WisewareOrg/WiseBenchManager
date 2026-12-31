@@ -79,3 +79,29 @@ describe('a project with other names, suites and lanes', () => {
 		expect(plan.lanes[0].steps.map((s) => [s.id, s.kind, s.label, s.after])).toEqual([['build', 'build', 'Build', []], ['host', 'test', 'Host tests', ['build']], ['board', 'test', 'Board tests', ['host']]]);
 	});
 });
+
+describe('a pipeline whose steps are separate stages sharing one agent turn', () => {
+	it('gives each stage the agent of the node block around it, and one item for each declared step', () => {
+		const events: LogEvent[] = [
+			node(1, null, 'echo'), line(1, 0, `bench-plan ${JSON.stringify(PLAN)}`),
+			node(2, null, 'parallel', null, true), node(3, 2, '{ (Branch: apple)', 'Branch: apple', true),
+			// One agent turn around two stages.
+			node(4, 3, 'node', null, true), line(4, 1000, 'Running on bigbox in /w'),
+			node(5, 4, '{ (Compile (apple))', 'Compile (apple)', true), node(6, 5, 'sh'),
+			line(6, 2000, '+ bitbake orchard-image'), line(6, 2050, 'NOTE: Running task 1 of 4 (/x/foo.bb:do_fetch)'),
+			line(6, 2100, "NOTE: Tasks Summary: Attempted 4 tasks of which 3 didn't need to be rerun and all succeeded."),
+			node(7, 4, '{ (Unit checks (apple))', 'Unit checks (apple)', true), node(8, 7, 'sh'),
+			...pytest('unit_checks', 3).map((t, i) => line(8, 3000 + i, t)),
+			node(9, 3, '{ (Soak runs (apple))', 'Soak runs (apple)', true)
+		];
+		const model = new ConsoleModel();
+		model.apply(events);
+		const meta: Meta = { build: { number: 3, result: null, building: true, timestamp: 0, duration: 0, actions: [] }, stages: null, artifacts: [], junit: null };
+		const view = new Analyser().analyse('orchard-ci', meta, model);
+		expect(view.stages.map((s) => [s.name, s.agent, s.lane])).toEqual([['Compile (apple)', 'bigbox', 'apple'], ['Unit checks (apple)', 'bigbox', 'apple'], ['Soak runs (apple)', null, 'apple']]);
+		const d = derive(view);
+		expect(d.builds.map((b) => [b.label, b.agent])).toEqual([['Compile', 'bigbox']]);
+		expect(d.tests.map((t) => [t.label, t.agent])).toEqual([['Unit checks', 'bigbox']]);
+		expect(d.coming.filter((c) => c.board === 'apple').map((c) => [c.label, c.holder.text])).toEqual([['Soak runs', 'Waits for a machine labelled rig-apple'], ['Smoke', 'after the soak runs']]);
+	});
+});

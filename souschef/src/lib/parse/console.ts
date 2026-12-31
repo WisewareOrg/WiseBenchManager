@@ -51,6 +51,8 @@ export interface Saved {
 	nodes: Array<Omit<Node, 'lines'> & { lines: Array<[number | null, string]> }>;
 	outside: Array<[number | null, string]>;
 	agents: Array<[number, string]>;
+	/** Optional: agents named by a `node` block that encloses stages instead of sitting inside one. */
+	blockAgents?: Array<[number, string]>;
 	skipped: string[];
 	/** Optional: models stored before these were kept lack them. */
 	ended?: number[];
@@ -65,6 +67,7 @@ export interface Saved {
 export class ConsoleModel {
 	private nodes = new Map<number, Node>();
 	private agents = new Map<number, string>();
+	private blockAgents = new Map<number, string>();
 	private skippedNames = new Set<string>();
 	private owner = new Map<number, number | null>();
 	private ended = new Set<number>();
@@ -106,6 +109,7 @@ export class ConsoleModel {
 		if ((m = /^Running on (\S+)/.exec(text)) && node) {
 			const stage = this.stageOf(node.id);
 			if (stage !== null) this.agents.set(stage, m[1]);
+			else this.blockAgents.set(node.id, m[1]);
 		} else if ((m = /^Checking out Revision (\w{7,40}) \((.*)\)/.exec(text)) && !this.commit) {
 			[this.commit, this.ref] = [m[1], m[2]];
 		} else if ((m = /^Commit message: "(.*)"$/.exec(text)) && this.commitMessage === null) {
@@ -151,6 +155,18 @@ export class ConsoleModel {
 		return found;
 	}
 
+	/** The agent of a stage: named inside it, or by the `node` block that encloses it. */
+	private agentOf(stage: Node): string | null {
+		const own = this.agents.get(stage.id);
+		if (own) return own;
+		for (let n = stage.enclosingId === null ? undefined : this.nodes.get(stage.enclosingId), hops = 0; n && hops < 64; hops++) {
+			const found = this.blockAgents.get(n.id);
+			if (found) return found;
+			n = n.enclosingId === null ? undefined : this.nodes.get(n.enclosingId);
+		}
+		return null;
+	}
+
 	private branchOf(id: number): string | null {
 		for (let n = this.nodes.get(id), hops = 0; n && hops < 64; hops++) {
 			if (n.label?.startsWith(BRANCH)) return n.label.slice(BRANCH.length);
@@ -171,7 +187,7 @@ export class ConsoleModel {
 			id: s.id,
 			name: s.label!,
 			branch: this.branchOf(s.id),
-			agent: this.agents.get(s.id) ?? null,
+			agent: this.agentOf(s),
 			skipped: this.skippedNames.has(s.label!),
 			steps: byStage.get(s.id)!,
 			ended: this.complete || this.ended.has(s.id),
@@ -192,6 +208,7 @@ export class ConsoleModel {
 			nodes: [...this.nodes.values()].map((n) => ({ ...n, lines: n.lines.map(pack) })),
 			outside: this.outside.map(pack),
 			agents: [...this.agents],
+			blockAgents: [...this.blockAgents],
 			skipped: [...this.skippedNames],
 			ended: [...this.ended],
 			failedNodes: [...this.failedNodes],
@@ -205,6 +222,7 @@ export class ConsoleModel {
 		for (const n of s.nodes) m.nodes.set(n.id, { ...n, lines: n.lines.map(unpack) });
 		m.outside = s.outside.map(unpack);
 		m.agents = new Map(s.agents);
+		m.blockAgents = new Map(s.blockAgents ?? []);
 		m.skippedNames = new Set(s.skipped);
 		m.ended = new Set(s.ended ?? []);
 		m.failedNodes = new Set(s.failedNodes ?? []);
