@@ -92,6 +92,7 @@ def _take(call: Call, kind: str, event) -> None:
         task = {
             "pn": str(event.pn), "pv": str(getattr(event, "pv", "")), "pf": str(getattr(event, "_package", "")),
             "task": str(event.taskname), "start": float(event.time), "end": None, "outcome": None, "pid": getattr(event, "pid", None),
+            "file": str(getattr(event, "taskfile", "")),
         }
         call.started[task["pid"]] = task
         call.by_pid[task["pid"]] = task
@@ -145,3 +146,12 @@ def chain(call: Call, ends: dict, limit: int = 500) -> list:
         node = max(deps, key=lambda d: ends[d][1])
     out.reverse()
     return out
+
+
+def layer_of(recipe_file: str) -> str:
+    """The layer a recipe file belongs to: the directory above its first `recipes*` directory (a Yocto layout convention)."""
+    parts = [p for p in recipe_file.split("/") if p and p != ".."]
+    for index, part in enumerate(parts):
+        if part.startswith("recipes") and index > 0:
+            return parts[index - 1]
+    return ""

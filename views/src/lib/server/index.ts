@@ -32,7 +32,8 @@ export function getHub(): Hub {
 			historyDepth: Number(env.HISTORY_DEPTH ?? 30),
 			watchedMs: Number(env.WATCHED_POLL_MS ?? 3000),
 			idleMs: Number(env.IDLE_POLL_MS ?? 30000),
-			cachesMs: 60000
+			cachesMs: 60000,
+			recordsDir: env.VIEWS_RECORDS_DIR || undefined
 		},
 		jenkins,
 		bakery,

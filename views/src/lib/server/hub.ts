@@ -7,6 +7,9 @@ import { Analyser, analyseStep, applyJunit, junitFailureText, type JenkinsBuild,
 import { ConsoleModel } from '../parse/console';
 import { HtmlLogParser } from '../parse/html';
 import { derive, boardOf, boardParam, type Derived } from '../entities';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { BuildRecord, PreviousBuild, RecordState } from '../records';
 import type { AgentView, Artifact, BuildPage, BuildView, CacheSnapshot, Health, QueueItem, Snapshot, StepDetail, StepView, TestPage } from '../types';
 import type { Bakery } from './bakery';
 import type { Jenkins } from './jenkins';
@@ -22,6 +25,8 @@ export interface HubConfig {
 	watchedMs: number;
 	idleMs: number;
 	cachesMs: number;
+	/** A folder of `<job>/<number>/build-<machine>.json`, read before Jenkins' own archive: for trying the pages without a pipeline. */
+	recordsDir?: string;
 }
 
 type Listed = { number: number; building: boolean; result: string | null; timestamp: number; duration: number };
@@ -318,6 +323,7 @@ export class Hub {
 		await this.store.save(e.job, e.number, { parser: PARSER_VERSION, model: MODEL_VERSION, meta: rest, view: e.view!, hasJunit: junit !== null }, e.model!.save(), junit);
 		e.settled = true;
 		e.model = null;
+		void this.keepRecords(e);
 		e.meta = null;
 		this.analyser.forget(e.job, e.number);
 	}
@@ -497,6 +503,80 @@ export class Hub {
 		if (!row) return null;
 		const failure = row.failure.length ? row.failure : (junit ? (junitFailureText(junit, testId) ?? []) : []);
 		return { lines: row.output.slice(after), total: row.output.length, failure };
+	}
+
+	/**
+	 * The record a finished build's run archived (`records/build-<machine>.json`). It is read from Jenkins once, when the
+	 * run is over, and kept on disk; before that, or when the run archived none, the answer says so.
+	 */
+	async record(job: string, number: number, board: string): Promise<RecordState> {
+		const machine = boardOf(board);
+		const e = this.entries.get(key(job, number));
+		if (!e?.view || !machine) return { status: 'none' };
+		const file = `build-${machine}.json`;
+		const parse = (text: string): RecordState => {
+			try {
+				const record = JSON.parse(text);
+				return record?.schema === 1 ? ({ status: 'ready', record, previous: null } as RecordState) : { status: 'error', message: 'The record is of a kind this page does not read' };
+			} catch {
+				return { status: 'error', message: 'The record could not be read' };
+			}
+		};
+		if (this.cfg.recordsDir) {
+			const path = join(this.cfg.recordsDir, job, String(number), file);
+			if (existsSync(path)) return this.withPrevious(parse(readFileSync(path, 'utf8')), job, number, machine);
+		}
+		if (e.view.state === 'running' || !e.settled) return { status: 'pending' };
+		const kept = await this.store.loadRecord(job, number, machine);
+		if (kept) return this.withPrevious(parse(kept), job, number, machine);
+		const artifact = e.view.artifacts.find((a) => a.path === `records/${file}` || a.path.endsWith(`/records/${file}`));
+		if (!artifact) return { status: 'none' };
+		try {
+			const res = await this.download(job, number, artifact.path);
+			if (!res) return { status: 'none' };
+			const text = await res.text();
+			const state = parse(text);
+			if (state.status === 'ready') await this.store.saveRecord(job, number, machine, text);
+			return this.withPrevious(state, job, number, machine);
+		} catch (err) {
+			return { status: 'error', message: describeFailure('Jenkins', err) };
+		}
+	}
+
+	private async withPrevious(state: RecordState, job: string, number: number, machine: string): Promise<RecordState> {
+		if (state.status !== 'ready') return state;
+		const earlier = [...this.entries.values()].filter((x) => x.job === job && x.number < number && x.view).map((x) => x.number).sort((a, b) => b - a).slice(0, 10);
+		for (const n of earlier) {
+			let text = await this.store.loadRecord(job, n, machine);
+			if (!text && this.cfg.recordsDir) {
+				const path = join(this.cfg.recordsDir, job, String(n), `build-${machine}.json`);
+				if (existsSync(path)) text = readFileSync(path, 'utf8');
+			}
+			if (!text) continue;
+			try {
+				const r = JSON.parse(text) as BuildRecord;
+				const last = r.calls.findLast((c) => c.image);
+				const layers = r.calls.findLast((c) => c.layers)?.layers ?? null;
+				return { ...state, previous: { job, number: n, layers, packages: last?.image?.packages ?? null, rootfs_kib: last?.image?.rootfs_kib ?? null } satisfies PreviousBuild };
+			} catch {
+				continue;
+			}
+		}
+		return state;
+	}
+
+	/** A finished run's records are read once, when it settles, so a page never waits for Jenkins to show them. */
+	private async keepRecords(e: Entry): Promise<void> {
+		for (const a of e.view?.artifacts ?? []) {
+			const m = /(?:^|\/)records\/build-(.+)\.json$/.exec(a.path);
+			if (!m || (await this.store.loadRecord(e.job, e.number, m[1]))) continue;
+			try {
+				const res = await this.download(e.job, e.number, a.path);
+				if (res) await this.store.saveRecord(e.job, e.number, m[1], await res.text());
+			} catch {
+				/* the page asks again when it is opened */
+			}
+		}
 	}
 
 	// ---- bakery ---------------------------------------------------------------------------------------------------

@@ -80,6 +80,11 @@ class Call(Base):
         self.assertIsNotNone(qa["recipe"])
         self.assertEqual(len(self.call["issues"]), 2)
 
+    def test_each_recipe_is_placed_in_its_layer_by_where_its_file_lives(self):
+        layers = self.call["recipe_layers"]
+        self.assertEqual(layers["core-image-base"], "meta")
+        self.assertTrue(all(layers.values()))
+
     def test_load_is_per_five_seconds(self):
         self.assertEqual(self.call["load"]["bucket_s"], 5)
         self.assertGreater(len(self.call["load"]["tasks"]), 0)
@@ -179,3 +184,13 @@ class History(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Layers(unittest.TestCase):
+    def test_the_layer_is_the_directory_above_recipes(self):
+        from build_records.eventlog import layer_of
+
+        self.assertEqual(layer_of("/b/../sources/poky/meta/recipes-core/images/core-image-base.bb"), "meta")
+        self.assertEqual(layer_of("/b/../sources/meta-x/meta-x-core/recipes-core/a/a.bb"), "meta-x-core")
+        self.assertEqual(layer_of("/b/../sources/meta-y/recipes-bsp/a.bb"), "meta-y")
+        self.assertEqual(layer_of("/nowhere/a.bb"), "")

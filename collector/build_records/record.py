@@ -45,6 +45,12 @@ def call_record(path: Path, build_dir: Path, machine: str, history: Path, snapsh
     steps = eventlog.chain(call, ends)
     chain = [[node.partition(".")[0], node.partition(".")[2].removeprefix("do_"), _ms(s, origin), _ms(e, origin)] for node, (s, e) in steps]
 
+    layers_of = {}
+    for task in call.tasks:
+        layer = eventlog.layer_of(task["file"])
+        if layer:
+            layers_of.setdefault(task["pn"], layer)
+
     by_pid = {t["pid"]: t for t in call.tasks}
     issues = []
     for issue in call.issues:
@@ -72,7 +78,7 @@ def call_record(path: Path, build_dir: Path, machine: str, history: Path, snapsh
     record = {
         "id": call.name, "targets": call.targets, "outcome": call.outcome, "settings": call.settings,
         "started_ms": int(started * 1000) if started else None, "duration_ms": _ms(ended, origin) if ended else 0,
-        "sstate": call.sstate, "task_columns": TASK_COLUMNS, "tasks": rows, "restored": restored, "chain": chain,
+        "recipe_layers": layers_of, "sstate": call.sstate, "task_columns": TASK_COLUMNS, "tasks": rows, "restored": restored, "chain": chain,
         "load": load, "issues": issues, "image": None, "layers": None, "history": "not taken",
     }
     target = next((t.partition(":")[0] for t in call.targets), "")

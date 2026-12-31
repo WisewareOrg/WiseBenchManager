@@ -82,7 +82,7 @@ def main(real: Path, machine: str, log_name: str) -> None:
     events = []
     for t in chosen:
         pid += 1
-        base = dict(pn=clean(t["pn"]), pv=t["pv"], _package=clean(t["pf"]), taskname=t["task"], _task=t["task"], pid=pid, logfile=f"/ws/work/{clean(t['pn'])}/temp/log.{t['task']}.{pid}")
+        base = dict(pn=clean(t["pn"]), pv=t["pv"], _package=clean(t["pf"]), taskname=t["task"], _task=t["task"], pid=pid, taskfile=clean(t["file"]), logfile=f"/ws/work/{clean(t['pn'])}/temp/log.{t['task']}.{pid}")
         events.append((t["start"] + shift, "bb.build.TaskStarted", {**base, "time": t["start"] + shift}))
         events.append((t["end"] + shift, "bb.build.TaskSucceeded", {**base, "time": t["end"] + shift}))
     for _, cls, attrs in sorted(events, key=lambda e: e[0]):

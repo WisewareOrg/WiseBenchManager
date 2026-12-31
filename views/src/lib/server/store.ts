@@ -66,6 +66,20 @@ export class Store {
 		}
 	}
 
+	async saveRecord(job: string, number: number, machine: string, text: string): Promise<void> {
+		const dir = this.where(job, number);
+		await mkdir(dir, { recursive: true });
+		await this.put(join(dir, `record-${encodeURIComponent(machine)}.json`), text);
+	}
+
+	async loadRecord(job: string, number: number, machine: string): Promise<string | null> {
+		try {
+			return await readFile(join(this.where(job, number), `record-${encodeURIComponent(machine)}.json`), 'utf8');
+		} catch {
+			return null;
+		}
+	}
+
 	async list(): Promise<Array<[string, number]>> {
 		if (!existsSync(this.dir)) return [];
 		const out: Array<[string, number]> = [];
