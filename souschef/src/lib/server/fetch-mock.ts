@@ -2,6 +2,6 @@
 export function fetchMock(answer: (url: string) => Response): typeof fetch {
   return (input: Parameters<typeof fetch>[0]): Promise<Response> =>
     new Promise((resolve) => {
-      resolve(answer(input instanceof Request ? input.url : input.toString()));
+      resolve(answer(new Request(input).url));
     });
 }
