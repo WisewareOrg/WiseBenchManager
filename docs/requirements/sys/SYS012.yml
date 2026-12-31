@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Live apart from history
+level: 12.0
+links: []
+normative: true
+rationale: |
+  Someone keeping an eye on the machines asks what is happening this minute, and someone improving a
+  product asks what the results say over time. One view that tries to answer both answers neither
+  well.
+ref: ''
+reviewed: UbAxDqtd-QLuflHGL6J4fJeNopdVbvXwwKyIsb7FCZc=
+status: proposed
+text: |
+  Souschef shall keep following live work apart from studying past results.
+verification-justification: |
+  Test. It rests on the check of the separate views beneath it; whether each view serves its purpose
+  stays a person's judgement.
+verification-method: test

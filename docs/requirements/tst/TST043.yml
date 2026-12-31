@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Live work beside a history
+level: 12.1.1
+links:
+- SRS028: DMKbN07tUt_s6p3AHrfXVwJt54mz6rMr5Mapemugo9o=
+normative: true
+rationale: |
+  Both kinds of information have to exist at once for them to be mixed. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: 0wgHyEdapDEKp1gV47GW3rC3HcXH93eF6vLOSjzEUz0=
+status: proposed
+text: |
+  Given a project with unfinished runs, and with enough past runs to give pass rates, margins from
+  run to run and rankings. Look at every view that shows either. Expect no view that shows the state
+  of an unfinished run to show a figure gathered over past runs as well.
+verification-justification: |
+  Test. It settles that the two are kept apart; it does not show that a person can tell which view
+  they are in.
+verification-method: test
