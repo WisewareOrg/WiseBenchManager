@@ -1,19 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Runs that fell silent
+  Pending: Running work that fell silent
 level: 4.4.1
 links:
-- SRS025: nbA3I_ivEdKOnjKd_G9MEcvMvoeBXyQV2t_tBxdVMA0=
+- SRS025: Feu7gDwDChdsBQ7cKAv4_OaO-AX4z26p4Hmib3tXQuM=
 normative: true
 rationale: |
-  A stuck run gives no other sign of being stuck. It waits for its test, due in pull request #236.
+  Work that is stuck gives no other sign of it, and other work in the same run can hide it. It waits
+  for its test, due in pull request #236.
 ref: ''
-reviewed: 9FsBGxIIKm4dH-Qu4AvLIZ7dCpWW3IIJCQl4Y6luRJ8=
+reviewed: _XWgEFkaRZi8ucPSY1pGjARRSun5xWaLxNxxWElD-sU=
 status: proposed
 text: |
-  Given unfinished runs that have written nothing for exactly the stated time and for longer. Look
-  at every screen that shows them. Expect each of them to stand out.
+  Given running builds and test runs that have written nothing for exactly the stated time and for
+  longer, one of them in a run whose other parts still write. Look at every screen that shows them.
+  Expect each of them to stand out.
 verification-justification: |
   Test. It settles the figure from above; shorter silences are left to the check of what stays
   quiet.
