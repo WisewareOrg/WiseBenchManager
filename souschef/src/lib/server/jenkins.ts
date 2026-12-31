@@ -40,6 +40,19 @@ export class Jenkins {
     this.paths.set(job, path.startsWith(root) ? path.slice(root.length) : path);
   }
 
+  /** The full name of the job an address names, `folder/job`, as `register` was given it; null when it names none. */
+  nameOf(absoluteUrl: string): string | null {
+    const segments = new URL(absoluteUrl).pathname.split('/').filter(Boolean);
+    const names: string[] = [];
+    for (let i = 0; i + 1 < segments.length; i++) {
+      if (segments[i] === 'job') {
+        names.push(decodeURIComponent(segments[i + 1] ?? ''));
+        i++;
+      }
+    }
+    return names.length ? names.join('/') : null;
+  }
+
   /** Where a job lives under the Jenkins root. */
   jobPath(job: string): string {
     return (

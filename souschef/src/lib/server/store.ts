@@ -1,4 +1,5 @@
 /** Finished builds on disk, so a restart never reads them from Jenkins again. Writes go to a temporary file first. */
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -36,8 +37,10 @@ export class Store {
   }
 
   private async put(path: string, data: string | Buffer): Promise<void> {
-    await writeFile(`${path}.tmp`, data);
-    await rename(`${path}.tmp`, path);
+    // Two writers of one file must not share a temporary name, or the second rename finds the first's gone.
+    const tmp = `${path}.${randomUUID()}.tmp`;
+    await writeFile(tmp, data);
+    await rename(tmp, path);
   }
 
   async save(job: string, number: number, stored: StoredBuild, model: Saved, junit: JunitReport | null): Promise<void> {

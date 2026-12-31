@@ -522,10 +522,16 @@ function laneCache(steps: StepView[]): LaneView['cache'] {
   };
 }
 
-/** The artifacts of a lane: all of them when it is the only one, else those named for its machine. */
-function laneArtifacts(machine: string | null, lanes: number, artifacts: Artifact[]): Artifact[] {
-  if (lanes === 1 || machine === null) return artifacts;
-  return artifacts.filter((a) => a.name.includes(machine) || a.path.includes(machine));
+/**
+ * The artifacts of a lane: all of them when it is the only one, else those named for its machine. A file naming two
+ * machines, one the start of the other (`board4` and `board4-64`), belongs to the longer.
+ */
+function laneArtifacts(machine: string | null, machines: string[], artifacts: Artifact[]): Artifact[] {
+  if (machines.length <= 1 || machine === null) return artifacts;
+  const names = (a: Artifact, m: string): boolean => a.name.includes(m) || a.path.includes(m);
+  return artifacts.filter(
+    (a) => names(a, machine) && !machines.some((o) => o.length > machine.length && o.includes(machine) && names(a, o)),
+  );
 }
 
 function laneViews(stages: StageView[], artifacts: Artifact[]): LaneView[] {
@@ -543,7 +549,11 @@ function laneViews(stages: StageView[], artifacts: Artifact[]): LaneView[] {
       stages: mine.map((s) => s.name),
       cache: laneCache(steps),
       tests: laneTests(steps),
-      artifacts: laneArtifacts(machine, names.length, artifacts),
+      artifacts: laneArtifacts(
+        machine,
+        names.filter((n): n is string => n !== null),
+        artifacts,
+      ),
       agents: mine.filter((s) => s.agent).map((s) => ({ stage: s.name, agent: s.agent!, state: s.state })),
     };
   });

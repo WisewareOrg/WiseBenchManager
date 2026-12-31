@@ -336,12 +336,18 @@ export class Hub {
     );
     this.agents = (computers?.computer ?? []).filter((c) => c.numExecutors > 0).map((c) => agentView(c));
     const q = await this.jenkins.json<{
-      items: Array<{ id: number; why: string | null; inQueueSince: number; stuck: boolean; task: { name: string } }>;
-    }>('/queue/api/json?tree=items[id,why,inQueueSince,stuck,task[name]]');
+      items: Array<{
+        id: number;
+        why: string | null;
+        inQueueSince: number;
+        stuck: boolean;
+        task: { name: string; url?: string };
+      }>;
+    }>('/queue/api/json?tree=items[id,why,inQueueSince,stuck,task[name,url]]');
     this.nodesRead = true;
     this.queue = (q?.items ?? []).map((i) => ({
       id: i.id,
-      job: i.task.name,
+      job: (i.task.url ? this.jenkins.nameOf(i.task.url) : null) ?? i.task.name,
       why: i.why ?? '',
       since: i.inQueueSince,
       stuck: i.stuck,
