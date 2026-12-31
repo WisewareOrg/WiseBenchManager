@@ -45,6 +45,9 @@ type Run struct {
 	Project string
 	Ended   *time.Time
 	State   boundary.PartState
+	Commit  *string
+	Builds  []boundary.Build
+	Tests   []boundary.TestRun
 	// Complete says that all that Jenkins had of the run has been read.
 	Complete bool
 }
@@ -112,6 +115,15 @@ func (s *Store) Save(ctx context.Context, run Run) error {
 			Job: job, Number: int64(run.Number), Started: run.Started, Ended: run.Ended, State: string(run.State), Complete: run.Complete,
 		}))
 	})
+}
+
+// Run gives a past run by what it goes by in addresses, or ErrUnknown.
+func (s *Store) Run(context.Context, string, string) (*boundary.Run, error) { return nil, ErrUnknown }
+
+// Tests is a page of a project's past test runs on one kind of machine, from the one that before names on, or
+// ErrUnknown.
+func (s *Store) Tests(context.Context, string, string, string) (*boundary.TestRows, error) {
+	return nil, ErrUnknown
 }
 
 // Projects lists the projects that have a past run.

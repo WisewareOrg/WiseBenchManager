@@ -23,15 +23,6 @@ func Name(s string) string {
 	return Capital(strings.ReplaceAll(strings.TrimPrefix(s, "test_"), "_", " "))
 }
 
-// Test is `path/test_a.py::TestC::test_d_e[TAG]` as the suite "A", the name "D e" and the tag.
-func Test(id string) (suite, name string, tag *string) {
-	if i := strings.IndexByte(id, '['); i >= 0 && strings.HasSuffix(id, "]") {
-		id, tag = id[:i], new(id[i+1:len(id)-1])
-	}
-	file, _, _ := strings.Cut(id, "::")
-	return Name(strings.TrimSuffix(file[strings.LastIndex(file, "/")+1:], ".py")), Name(id[strings.LastIndex(id, ":")+1:]), tag
-}
-
 var (
 	pytestAt = regexp.MustCompile(`\bpytest\b((?:\s+\S+)*)`)
 	// takesValue are pytest's short options whose value is a word of its own.
@@ -55,17 +46,6 @@ func Suite(command string) string {
 		before = word
 	}
 	return ""
-}
-
-// Command is a command as the pages name it: what follows a wrapper's last ` -- `, and a pytest run by its directory.
-func Command(command string) string {
-	if i := strings.LastIndex(command, " -- "); i >= 0 {
-		command = command[i+len(" -- "):]
-	}
-	if suite := Suite(command); suite != "" {
-		return Name(suite)
-	}
-	return command
 }
 
 // Stage is `image (board-a)` as "Image".

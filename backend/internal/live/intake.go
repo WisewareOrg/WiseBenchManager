@@ -8,10 +8,9 @@ import (
 	"log"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/runs"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 )
@@ -137,7 +136,7 @@ func (i *Intake) find(in folder) {
 		run := store.Run{
 			Key:   store.Key{Job: in.Name, Number: r.Number, Started: started},
 			Ended: new(started.Add(time.Duration(r.Ms) * time.Millisecond)),
-			State: stateOf(r.Result),
+			State: runs.Ended(r.Result),
 		}
 		if !r.Building && !i.complete[run.Key] {
 			i.open[run.Key] = run
@@ -148,19 +147,6 @@ func (i *Intake) find(in folder) {
 	}
 }
 
-// stateOf is how a run ended, by what Jenkins says of it.
-func stateOf(result string) boundary.PartState {
-	switch result {
-	case "SUCCESS":
-		return boundary.PartStatePassed
-	case "FAILURE", "UNSTABLE":
-		return boundary.PartStateFailed
-	case "ABORTED":
-		return boundary.PartStateStopped
-	}
-	return boundary.PartStateUnknown
-}
-
 // take reads the rest of a run and stores it. A run that cannot be read stays open; one that Jenkins no longer has does
 // not. Only a storage that fails is an error.
 func (i *Intake) take(ctx context.Context, run store.Run) error {
@@ -168,7 +154,7 @@ func (i *Intake) take(ctx context.Context, run store.Run) error {
 	if err != nil {
 		return err
 	}
-	source, err := i.source(ctx, run.Key)
+	from, err := newReading().more(ctx, i.jenkins, run.Job, run.Number)
 	if errors.Is(err, upstream.ErrNotFound) {
 		delete(i.open, run.Key)
 		delete(i.unread, run.Key)
@@ -181,7 +167,9 @@ func (i *Intake) take(ctx context.Context, run store.Run) error {
 		i.unread[run.Key] = err.Error()
 		return nil
 	}
-	run.Project, run.Complete = cmp.Or(source, stored.Project), true
+	read := runs.Read(from)
+	run.Project, run.Complete = cmp.Or(from.Build.Source(), stored.Project), true
+	run.State, run.Commit, run.Builds, run.Tests = read.State, read.Commit, read.Builds, read.Tests
 	if err := i.save(ctx, run); err != nil {
 		return err
 	}
@@ -197,34 +185,4 @@ func (i *Intake) save(ctx context.Context, run store.Run) error {
 		i.stored()
 	}
 	return err
-}
-
-// source is the address that a run checked its source out from, without the user and password in it; empty when it
-// checked nothing out. Of several checkouts it is the first that Jenkins lists. A shared library that is fetched before
-// the source would be taken for the source.
-func (i *Intake) source(ctx context.Context, run store.Key) (string, error) {
-	var build struct {
-		Actions []struct {
-			Remotes []string `json:"remoteUrls"`
-		} `json:"actions"`
-	}
-	path := fmt.Sprintf("%s/%d/api/json?tree=actions[remoteUrls]", upstream.JobPath(run.Job), run.Number)
-	if err := i.jenkins.JSON(ctx, path, &build); err != nil {
-		return "", err
-	}
-	for _, action := range build.Actions {
-		if len(action.Remotes) > 0 {
-			return withoutUser(action.Remotes[0]), nil
-		}
-	}
-	return "", nil
-}
-
-func withoutUser(address string) string {
-	scheme, rest, found := strings.Cut(address, "://")
-	if !found {
-		return address
-	}
-	host, _, _ := strings.Cut(rest, "/")
-	return scheme + "://" + rest[strings.LastIndex(host, "@")+1:]
 }

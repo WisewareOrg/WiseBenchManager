@@ -6,35 +6,17 @@ info:
   title: Souschef
   version: 0.1.0
 paths:
-  /api/overview:
-    get:
-      operationId: getOverview
-      summary: Every build and test run, the machines and the queue.
-      responses:
-        '200': { description: The overview, content: { application/json: { schema: { $ref: '#/components/schemas/Snapshot' } } } }
-  /api/builds/{job}/{number}/{board}:
+  /api/runs/{job}/{run}:
     parameters:
       - { $ref: '#/components/parameters/Job' }
-      - { $ref: '#/components/parameters/Number' }
-      - { $ref: '#/components/parameters/Board' }
+      - { $ref: '#/components/parameters/WithRun' }
     get:
-      operationId: getBuild
-      summary: One build of one board type.
+      operationId: getRun
+      summary: One run, whether it goes on or has ended.
       responses:
-        '200': { description: The build, content: { application/json: { schema: { $ref: '#/components/schemas/BuildPage' } } } }
+        '200': { description: The run, content: { application/json: { schema: { $ref: '#/components/schemas/Run' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
-  /api/tests/{job}/{number}/{board}/{dir}:
-    parameters:
-      - { $ref: '#/components/parameters/Job' }
-      - { $ref: '#/components/parameters/Number' }
-      - { $ref: '#/components/parameters/Board' }
-      - { $ref: '#/components/parameters/Dir' }
-    get:
-      operationId: getTests
-      summary: One test run.
-      responses:
-        '200': { description: The test run, content: { application/json: { schema: { $ref: '#/components/schemas/TestPage' } } } }
-        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
   /api/caches/missing:
     get:
       operationId: getMissing
@@ -72,12 +54,22 @@ paths:
         '200': { description: 'Up to 100 of them, the newest first.', content: { application/json: { schema: { $ref: '#/components/schemas/BuildRows' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/machines/{machine}/tests/{before}:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
+      - { $ref: '#/components/parameters/Before' }
+    get:
+      operationId: getTests
+      summary: The past test runs on one kind of machine.
+      responses:
+        '200': { description: 'Up to 100 of them, the newest first.', content: { application/json: { schema: { $ref: '#/components/schemas/TestRows' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
 components:
   parameters:
     Job: { name: job, in: path, required: true, description: The full name of the Jenkins job., schema: { type: string } }
-    Number: { name: number, in: path, required: true, description: The number of the run., schema: { type: integer } }
-    Board: { name: board, in: path, required: true, description: 'The `page` of a build, or the board type of a test run or `unknown`.', schema: { type: string } }
-    Dir: { name: dir, in: path, required: true, description: The `dir` of the test run., schema: { type: string } }
+    WithRun: { name: run, in: path, required: true, description: The `run` of a Run or of a row., schema: { type: string } }
     InProject: { name: project, in: path, required: true, description: The `project` of a ProjectEntry., schema: { type: string } }
     OnMachine: { name: machine, in: path, required: true, description: 'The kind of machine; `-` where it is not known.', schema: { type: string } }
     Before: { name: before, in: path, required: true, description: '`0` for the newest rows, or the `next` of the page before.', schema: { type: string } }
@@ -94,49 +86,10 @@ components:
       x-go-type: console.Time
       x-go-type-skip-optional-pointer: true
       x-go-type-import: { path: github.com/WisewareOrg/WiseBenchManager/backend/internal/console }
-    State:
-      description: Where a run, a stage or a step stands. `notreached` never began, as an earlier stage failed or it is still to come.
-      type: string
-      enum: [running, passed, failed, unstable, aborted, skipped, notreached, unknown]
-    CellState:
-      description: How a test is drawn.
-      type: string
-      enum: [passed, failed, skipped, running]
-    HolderKind:
-      description: 'What holds a coming step: a step it follows (after), its own turn (turn) or a failure (skipped).'
-      type: string
-      enum: [after, turn, skipped]
-    AgentState:
-      description: What a machine is doing.
-      type: string
-      enum: [busy, idle, offline]
     CallOutcome:
       description: How a BitBake call ended.
       type: string
       enum: [succeeded, failed, unfinished]
-    Phase:
-      description: What BitBake is doing.
-      type: string
-      enum: [starting, parsing recipes, initialising tasks, setscene, running tasks, finished]
-    Kind:
-      description: What a declared step does.
-      type: string
-      enum: [build, test]
-
-    # A step of a run.
-    Count:
-      description: How far something has got.
-      type: object
-      required: [done, total]
-      properties:
-        done: { type: integer }
-        total: { type: integer }
-    Parse:
-      description: What reading the recipes took.
-      type: object
-      required: [parsed]
-      properties:
-        parsed: { type: integer }
     Sstate:
       description: What a BitBake call wanted from the cache and where it found it.
       type: object
@@ -146,244 +99,6 @@ components:
         local: { type: integer }
         mirrors: { type: integer }
         missed: { type: integer }
-    Summary:
-      description: BitBake's closing count of its tasks.
-      type: object
-      required: [attempted, notRerun, failed]
-      properties:
-        attempted: { type: integer }
-        notRerun: { type: integer }
-        failed: { type: integer }
-    RunningTask:
-      description: A task that has started and not ended.
-      type: object
-      required: [recipe, task, since]
-      properties:
-        recipe: { type: string }
-        task: { type: string }
-        since: { $ref: '#/components/schemas/Time' }
-    CachePush:
-      description: What a push of new objects to the cache reported.
-      type: object
-      required: [uploaded]
-      properties:
-        uploaded: { type: integer }
-    BitBake:
-      description: Where a BitBake call stands, as far as its console says.
-      type: object
-      required: [phase, parse, sstate, setscene, tasks, summary, running, failedTasks, errors, errorCount]
-      properties:
-        phase: { $ref: '#/components/schemas/Phase' }
-        parse: { nullable: true, allOf: [{ $ref: '#/components/schemas/Parse' }] }
-        sstate: { nullable: true, allOf: [{ $ref: '#/components/schemas/Sstate' }] }
-        setscene: { nullable: true, allOf: [{ $ref: '#/components/schemas/Count' }] }
-        tasks: { nullable: true, allOf: [{ $ref: '#/components/schemas/Count' }] }
-        summary: { nullable: true, allOf: [{ $ref: '#/components/schemas/Summary' }] }
-        running: { type: array, items: { $ref: '#/components/schemas/RunningTask' } }
-        failedTasks: { type: array, items: { type: string } }
-        errors: { type: array, items: { type: string }, description: 'The first few, each once; errorCount is of all.' }
-        errorCount: { type: integer }
-    Failure:
-      description: 'A failure in brief: the docstring of the test, the line that failed and where.'
-      type: object
-      required: [doc, call, at, lines]
-      properties:
-        doc: { type: string, nullable: true }
-        call: { type: string, nullable: true }
-        at: { type: string, nullable: true }
-        lines: { type: integer }
-    TestRow:
-      description: One test of a run that names its tests.
-      type: object
-      required: [id, suite, name, tag, state, t0, ms, message, summary]
-      properties:
-        id: { type: string }
-        suite: { type: string, description: The name of its file. }
-        name: { type: string }
-        tag: { type: string, nullable: true, description: The parameters in its id. }
-        state: { $ref: '#/components/schemas/CellState' }
-        t0: { $ref: '#/components/schemas/Time' }
-        ms: { type: integer, format: int64, nullable: true }
-        message: { type: string, nullable: true, description: 'The failure, or the reason for a skip.' }
-        summary: { nullable: true, allOf: [{ $ref: '#/components/schemas/Failure' }] }
-    TestFile:
-      description: A test file and its results, from a run that names only files.
-      type: object
-      required: [file, suite, results]
-      properties:
-        file: { type: string }
-        suite: { type: string }
-        results: { type: array, items: { $ref: '#/components/schemas/CellState' } }
-    UnnamedFailure:
-      description: A failure that no listed test claims.
-      type: object
-      required: [id, name, tag, message, summary]
-      properties:
-        id: { type: string, description: The heading pytest gave it. }
-        name: { type: string }
-        tag: { type: string, nullable: true }
-        message: { type: string, nullable: true }
-        summary: { $ref: '#/components/schemas/Failure' }
-    Pytest:
-      description: What a pytest session has shown so far.
-      type: object
-      required: [deselected, selected, tests, files, unnamed, counts]
-      properties:
-        deselected: { type: integer }
-        selected: { type: integer, description: How many tests the session will run; zero until it says. }
-        tests: { type: array, items: { $ref: '#/components/schemas/TestRow' } }
-        files: { type: array, items: { $ref: '#/components/schemas/TestFile' } }
-        unnamed: { type: array, items: { $ref: '#/components/schemas/UnnamedFailure' } }
-        counts:
-          description: The counts of the closing line; null while there is none.
-          type: object
-          nullable: true
-          additionalProperties: { type: integer }
-    StepView:
-      description: One step of a run.
-      type: object
-      required: [id, name, lineCount, startedAt, endedAt, lastAt, state, bitbake, pytest]
-      properties:
-        id: { type: integer, description: The pipeline node id; stable for the life of the run. }
-        name: { type: string, description: 'What it ran, as the pages name it.' }
-        lineCount: { type: integer }
-        startedAt: { $ref: '#/components/schemas/Time' }
-        endedAt: { $ref: '#/components/schemas/Time' }
-        lastAt: { description: 'When it last printed something, running or not.', allOf: [{ $ref: '#/components/schemas/Time' }] }
-        state: { $ref: '#/components/schemas/State' }
-        bitbake: { nullable: true, allOf: [{ $ref: '#/components/schemas/BitBake' }] }
-        pytest: { nullable: true, allOf: [{ $ref: '#/components/schemas/Pytest' }] }
-
-    # Builds and test runs.
-    Artifact:
-      description: A file a run archived.
-      type: object
-      required: [name, path, size]
-      properties:
-        name: { type: string }
-        path: { type: string }
-        size: { type: integer, format: int64, nullable: true }
-    Item:
-      description: What a build and a test run have in common.
-      type: object
-      required: [job, number, board, state, label, runsOn, order, startedAt, waitedMs, endedAt, durationMs, agent, commit, commitMessage, progress, runRunning]
-      properties:
-        job: { type: string }
-        number: { type: integer }
-        board: { type: string, nullable: true, description: The board type; null when it cannot be told. }
-        state: { $ref: '#/components/schemas/State' }
-        label: { type: string, description: 'What the pipeline calls it, or a name of its own when the pipeline declared nothing.' }
-        runsOn: { type: string, nullable: true, description: The agent label the pipeline said it needs. }
-        order: { type: integer, description: Its place among the steps the pipeline declared for the board type. }
-        startedAt: { $ref: '#/components/schemas/Time' }
-        waitedMs: { type: integer, format: int64 }
-        endedAt: { $ref: '#/components/schemas/Time' }
-        durationMs: { type: integer, format: int64, nullable: true }
-        agent: { type: string, nullable: true }
-        commit: { type: string, nullable: true }
-        commitMessage: { type: string, nullable: true }
-        progress: { type: number, format: double, nullable: true, description: From 0 to 100; null when there is nothing to count. }
-        runRunning: { type: boolean, description: The Jenkins run it is part of still goes on. }
-    TaskCount:
-      description: How far BitBake has counted.
-      type: object
-      required: [done, total, running]
-      properties:
-        done: { type: integer }
-        total: { type: integer }
-        running: { type: integer }
-    CacheUse:
-      description: What a build wanted from the cache, over all its BitBake calls.
-      type: object
-      required: [hitRate, wanted, reused, missed, push]
-      properties:
-        hitRate: { type: number, format: double, nullable: true, description: From 0 to 1; null when nothing was wanted. }
-        wanted: { type: integer }
-        reused: { type: integer }
-        missed: { type: integer }
-        push: { nullable: true, allOf: [{ $ref: '#/components/schemas/CachePush' }] }
-    BuildPart:
-      description: What only a build has.
-      type: object
-      required: [page, tasks, cache, image, stepIds, tests]
-      properties:
-        page: { type: string, description: 'What addresses its page: the board type, or `unknown`, with ~2 added for a second build of it.' }
-        tasks: { nullable: true, allOf: [{ $ref: '#/components/schemas/TaskCount' }] }
-        cache: { nullable: true, allOf: [{ $ref: '#/components/schemas/CacheUse' }] }
-        image: { nullable: true, allOf: [{ $ref: '#/components/schemas/Artifact' }] }
-        stepIds: { type: array, items: { type: integer } }
-        tests: { type: array, items: { type: string }, description: The `dir` of each test run on this image. }
-    BuildItem:
-      description: One image built for one board type in one Jenkins run.
-      allOf:
-        - $ref: '#/components/schemas/Item'
-        - $ref: '#/components/schemas/BuildPart'
-    TestCounts:
-      description: How the tests of a run went.
-      type: object
-      required: [passed, failed, skipped, done, total]
-      properties:
-        passed: { type: integer }
-        failed: { type: integer }
-        skipped: { type: integer }
-        done: { type: integer }
-        total: { type: integer, nullable: true, description: Null while the suite has not said. }
-    NamedTest:
-      description: A test as the pages name it.
-      type: object
-      required: [id, name, tag]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        tag: { type: string, nullable: true }
-    Cell:
-      description: One test in the strip a list draws.
-      type: object
-      required: [state, ms]
-      properties:
-        state: { $ref: '#/components/schemas/CellState' }
-        ms: { type: integer, format: int64, nullable: true }
-    CurrentTest:
-      description: The test that runs now.
-      type: object
-      required: [name, tag, startedAt]
-      properties:
-        name: { type: string }
-        tag: { type: string, nullable: true }
-        startedAt: { $ref: '#/components/schemas/Time' }
-    TestPart:
-      description: What only a test run has.
-      type: object
-      required: [dir, stepId, counts, failing, cells, current]
-      properties:
-        dir: { type: string, description: 'The directory pytest was pointed at, with ~2 added for a second session on it. It addresses the page.' }
-        stepId: { type: integer, nullable: true, description: Null when the stage stopped before pytest started. }
-        counts: { $ref: '#/components/schemas/TestCounts' }
-        failing: { type: array, items: { $ref: '#/components/schemas/NamedTest' } }
-        cells: { type: array, items: { $ref: '#/components/schemas/Cell' }, description: One for each test in the order they ran. }
-        current: { nullable: true, allOf: [{ $ref: '#/components/schemas/CurrentTest' }] }
-    TestRunItem:
-      description: 'One pytest session against one image, on the builder or on a board.'
-      allOf:
-        - $ref: '#/components/schemas/Item'
-        - $ref: '#/components/schemas/TestPart'
-    ComingItem:
-      description: A declared step that has not started.
-      type: object
-      required: [job, number, board, step, kind, label, order, runsOn, startedAt, holder]
-      properties:
-        job: { type: string }
-        number: { type: integer }
-        board: { type: string }
-        step: { type: string }
-        kind: { $ref: '#/components/schemas/Kind' }
-        label: { type: string }
-        order: { type: integer }
-        runsOn: { type: string, nullable: true }
-        startedAt: { $ref: '#/components/schemas/Time' }
-        holder: { $ref: '#/components/schemas/HolderKind' }
-
-    # The pages.
     Health:
       description: Whether Jenkins answers.
       type: object
@@ -392,81 +107,6 @@ components:
         ok: { type: boolean }
         error: { type: string, nullable: true }
         at: { description: 'When the data shown was read, while the source does not answer.', allOf: [{ $ref: '#/components/schemas/Time' }] }
-    AgentRun:
-      description: The run a machine works on.
-      type: object
-      required: [job, number]
-      properties:
-        job: { type: string }
-        number: { type: integer }
-    AgentView:
-      description: A machine of Jenkins and what it is doing.
-      type: object
-      required: [name, labels, state, offlineReason, running]
-      properties:
-        name: { type: string }
-        labels: { type: array, items: { type: string } }
-        state: { $ref: '#/components/schemas/AgentState' }
-        offlineReason: { type: string, nullable: true }
-        running: { nullable: true, allOf: [{ $ref: '#/components/schemas/AgentRun' }] }
-    QueueItem:
-      description: A run that waits in the queue and why.
-      type: object
-      required: [id, job, why, since, stuck]
-      properties:
-        id: { type: integer }
-        job: { type: string }
-        why: { type: string }
-        since: { $ref: '#/components/schemas/Time' }
-        stuck: { type: boolean }
-    UnreadRun:
-      description: A run that Jenkins lists and that could not be read, and why.
-      type: object
-      required: [job, number, error]
-      properties:
-        job: { type: string }
-        number: { type: integer }
-        error: { type: string }
-    Snapshot:
-      description: Everything the pages show at one moment.
-      type: object
-      required: [jenkins, unread, agents, queue, builds, tests, coming]
-      properties:
-        jenkins: { $ref: '#/components/schemas/Health' }
-        unread: { type: array, items: { $ref: '#/components/schemas/UnreadRun' } }
-        agents: { type: array, items: { $ref: '#/components/schemas/AgentView' } }
-        queue: { type: array, items: { $ref: '#/components/schemas/QueueItem' } }
-        builds: { type: array, items: { $ref: '#/components/schemas/BuildItem' } }
-        tests: { type: array, items: { $ref: '#/components/schemas/TestRunItem' } }
-        coming: { type: array, items: { $ref: '#/components/schemas/ComingItem' } }
-    OtherItem:
-      description: Another build or test run of the same Jenkins run.
-      type: object
-      required: [kind, label, board, at]
-      properties:
-        kind: { $ref: '#/components/schemas/Kind' }
-        label: { type: string }
-        board: { type: string, nullable: true }
-        at: { type: string, description: The `page` of a build or the `dir` of a test run. }
-    BuildPage:
-      description: What the page of one build shows.
-      type: object
-      required: [build, steps, tests, coming]
-      properties:
-        build: { $ref: '#/components/schemas/BuildItem' }
-        steps: { type: array, items: { $ref: '#/components/schemas/StepView' } }
-        tests: { type: array, items: { $ref: '#/components/schemas/TestRunItem' } }
-        coming: { type: array, items: { $ref: '#/components/schemas/ComingItem' }, description: Test runs of this image that have not started. }
-    TestPage:
-      description: What the page of one test run shows.
-      type: object
-      required: [run, step, build, others]
-      properties:
-        run: { $ref: '#/components/schemas/TestRunItem' }
-        step: { nullable: true, allOf: [{ $ref: '#/components/schemas/StepView' }], description: Null when the stage stopped before pytest started. }
-        build: { nullable: true, allOf: [{ $ref: '#/components/schemas/BuildItem' }], description: Null when the run built no image. }
-        others: { type: array, items: { $ref: '#/components/schemas/OtherItem' } }
-
     # What is in the cache.
     Weight:
       description: One recipe's share of the cache.
@@ -554,11 +194,11 @@ components:
     LastBuild:
       description: The newest build that had to build a recipe.
       type: object
-      required: [job, number, page]
+      required: [job, number, part]
       properties:
         job: { type: string }
         number: { type: integer }
-        page: { type: string }
+        part: { type: string }
     How:
       description: 'How a recipe the cache did not hold was made: compiled, built with nothing to compile, or only packaged again.'
       type: string
@@ -597,6 +237,174 @@ components:
       description: Where a run, a build or a test run stands. `notrun` never started; `unknown` ended, and nothing says how.
       type: string
       enum: [waiting, running, passed, failed, stopped, notrun, unknown]
+    HolderKind:
+      description: 'What holds a part that has not started: other parts of its run, a machine, or something only Jenkins can name.'
+      type: string
+      enum: [part, machine, jenkins]
+    HolderMachine:
+      description: A machine that a part waits for, and the part that uses it.
+      type: object
+      required: [name, offline, job, run, part]
+      properties:
+        name: { type: string }
+        offline: { type: boolean }
+        job: { type: string, nullable: true }
+        run: { type: string, nullable: true }
+        part: { type: string, nullable: true }
+    Holder:
+      description: What a part that has not started waits for.
+      type: object
+      required: [kind, text, parts, machines]
+      properties:
+        kind: { $ref: '#/components/schemas/HolderKind' }
+        text: { type: string, description: Jenkins' own words. }
+        parts: { type: array, items: { type: string }, description: The parts of its own run that it follows. }
+        machines: { type: array, items: { $ref: '#/components/schemas/HolderMachine' } }
+    Wait:
+      description: A time in which a part waited, and for what.
+      type: object
+      required: [from, until, holder]
+      properties:
+        from: { type: integer, format: int64, description: Milliseconds since 1970. }
+        until: { $ref: '#/components/schemas/Time' }
+        holder: { $ref: '#/components/schemas/Holder' }
+    Part:
+      description: What a build and a test run have in common.
+      type: object
+      required: [part, label, machine, state, silent, lastOutputAt, startedAt, endedAt, durationMs, commit, holder, waits]
+      properties:
+        part: { type: string, x-go-name: Key, description: 'What it goes by in addresses, unique in its run.' }
+        label: { type: string, description: 'What the pipeline calls it, or a name of its own when the pipeline declared nothing.' }
+        machine: { type: string, nullable: true, description: The kind of machine; null when it is not known. }
+        state: { $ref: '#/components/schemas/PartState' }
+        silent: { type: boolean, description: It runs and has written nothing for 30 minutes. }
+        lastOutputAt: { $ref: '#/components/schemas/Time' }
+        startedAt: { $ref: '#/components/schemas/Time' }
+        endedAt: { $ref: '#/components/schemas/Time' }
+        durationMs: { type: integer, format: int64, nullable: true }
+        commit: { type: string, nullable: true, description: What it built or tested. }
+        holder: { nullable: true, allOf: [{ $ref: '#/components/schemas/Holder' }], description: What it waits for now. }
+        waits: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Wait' }, description: Null when Souschef did not see it before it started. }
+    Progress:
+      description: How many steps of a build are done.
+      type: object
+      required: [done, total]
+      properties:
+        done: { type: integer }
+        total: { type: integer }
+    WorkingStep:
+      description: A step of a build that is on now.
+      type: object
+      required: [software, step, since]
+      properties:
+        software: { type: string }
+        step: { type: string }
+        since: { $ref: '#/components/schemas/Time' }
+    BuildPart:
+      description: What only a build has.
+      type: object
+      required: [inside, products, steps, working, lookups, failures]
+      properties:
+        inside: { type: string, nullable: true, description: The `part` of the test run it was made in. }
+        products: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        steps: { nullable: true, allOf: [{ $ref: '#/components/schemas/Progress' }] }
+        working: { type: array, items: { $ref: '#/components/schemas/WorkingStep' } }
+        lookups: { nullable: true, allOf: [{ $ref: '#/components/schemas/Lookups' }] }
+        failures: { type: array, items: { $ref: '#/components/schemas/StepFailure' } }
+    Build:
+      description: 'One build in a run: all that it made for one kind of machine, or what one test made.'
+      allOf:
+        - $ref: '#/components/schemas/Part'
+        - $ref: '#/components/schemas/BuildPart'
+    ResultOutcome:
+      description: How a test ended; `error` stopped before it could tell, and `unfinished` was cut off with its run.
+      type: string
+      enum: [passed, failed, error, skipped, running, unfinished]
+    LimitKind:
+      description: Whether a value must stay below its limit or above it.
+      type: string
+      enum: [max, min]
+    Limit:
+      description: A limit of a measured value.
+      type: object
+      required: [kind, bound, requirement, distance]
+      properties:
+        kind: { $ref: '#/components/schemas/LimitKind' }
+        bound: { type: number, format: double }
+        requirement: { type: string, nullable: true }
+        distance: { type: number, format: double, description: What is left to the limit; below zero is beyond it. }
+    Standing:
+      description: Where a value stands to its limits.
+      type: string
+      enum: [beyond, close, within]
+    Value:
+      description: A value that a test measured.
+      type: object
+      required: [name, value, unit, limits, left, standing]
+      properties:
+        name: { type: string }
+        value: { type: number, format: double }
+        unit: { type: string, nullable: true }
+        limits: { type: array, items: { $ref: '#/components/schemas/Limit' }, description: Empty when no limit was recorded. }
+        left: { type: number, format: double, nullable: true, description: The smallest share of a limit that is left; null when there is none or it is zero. }
+        standing: { nullable: true, allOf: [{ $ref: '#/components/schemas/Standing' }] }
+    Result:
+      description: One test of a test run.
+      type: object
+      required: [test, file, name, outcome, order, startedAt, ms, reason, values]
+      properties:
+        test: { type: string, description: What tells it from every other test. }
+        file: { type: string }
+        name: { type: string }
+        outcome: { $ref: '#/components/schemas/ResultOutcome' }
+        order: { type: integer, description: Its place in the order the tests ran. }
+        startedAt: { $ref: '#/components/schemas/Time' }
+        ms: { type: integer, format: int64, nullable: true }
+        reason: { type: string, nullable: true, description: The whole of what a test that failed or stopped on an error said of it. }
+        values: { type: array, items: { $ref: '#/components/schemas/Value' } }
+    TestPart:
+      description: What only a test run has.
+      type: object
+      required: [total, results]
+      properties:
+        total: { type: integer, nullable: true, description: How many tests it has; null while it has not said. }
+        results: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Result' }, description: The failures first; null when it left none. }
+    TestRun:
+      description: One run of a set of tests.
+      allOf:
+        - $ref: '#/components/schemas/Part'
+        - $ref: '#/components/schemas/TestPart'
+    File:
+      description: A file that a run kept.
+      type: object
+      required: [path, size, image, deleted]
+      properties:
+        path: { type: string }
+        size: { type: integer, format: int64, nullable: true }
+        image: { type: boolean, description: It is an image. }
+        deleted: { type: boolean, description: Jenkins no longer has it. }
+    LogState:
+      description: Whether Jenkins still has the log.
+      type: string
+      enum: [kept, deleted]
+    Run:
+      description: A run and its parts.
+      type: object
+      required: [job, run, number, project, state, startedAt, endedAt, commit, builds, tests, files, filesGoneEarly, log]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What it goes by in addresses. }
+        number: { type: integer }
+        project: { type: string, description: The `project` of its ProjectEntry. }
+        state: { $ref: '#/components/schemas/PartState' }
+        startedAt: { type: integer, format: int64, description: Milliseconds since 1970. }
+        endedAt: { $ref: '#/components/schemas/Time' }
+        commit: { type: string, nullable: true }
+        builds: { type: array, items: { $ref: '#/components/schemas/Build' } }
+        tests: { type: array, items: { $ref: '#/components/schemas/TestRun' } }
+        files: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/File' }, description: Null when it is not known what it kept. }
+        filesGoneEarly: { type: boolean, description: It kept files that Jenkins deleted before Souschef saw them. }
+        log: { $ref: '#/components/schemas/LogState' }
     Product:
       description: What a build makes.
       type: object
@@ -667,3 +475,36 @@ components:
       properties:
         rows: { type: array, items: { $ref: '#/components/schemas/BuildRow' } }
         next: { type: string, nullable: true, description: The `before` of the page that follows; null when there is none. }
+    TestRow:
+      description: A past test run.
+      allOf:
+        - $ref: '#/components/schemas/Row'
+        - type: object
+          required: [part, label, strip, failures]
+          properties:
+            part: { type: string }
+            label: { type: string }
+            strip: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Strip' }, description: Its tests in the order they ran; null when it left no results. }
+            failures: { type: array, items: { $ref: '#/components/schemas/TestFailure' } }
+    TestRows:
+      description: A page of test runs.
+      type: object
+      required: [rows, next]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/TestRow' } }
+        next: { type: string, nullable: true, description: The `before` of the page that follows; null when there is none. }
+    Strip:
+      description: One test in the strip that a list draws.
+      type: object
+      required: [outcome, ms]
+      properties:
+        outcome: { $ref: '#/components/schemas/ResultOutcome' }
+        ms: { type: integer, format: int64, nullable: true }
+    TestFailure:
+      description: A test that failed or stopped on an error.
+      type: object
+      required: [test, name, reason]
+      properties:
+        test: { type: string }
+        name: { type: string }
+        reason: { type: string, nullable: true }

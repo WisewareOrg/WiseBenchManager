@@ -18,32 +18,29 @@ import (
 // Period is how often to look for finished builds.
 const Period = 5 * time.Second
 
-// Build is a build that has ended or that one of its tasks already failed.
+// Build is a build whose run is over, so that nothing in it changes again.
 type Build struct {
 	Job    string
 	Number int
-	// Page is what addresses it within its run: its board type, with ~2 added for a second build of it.
-	Page   string
+	// Part is what it goes by in its run.
+	Part   string
 	Calls  []records.Call
 	Commit *string
-	// Archived says that its run archived the build's own files.
-	Archived bool
-	// Over says that its run is over, so that nothing here changes again.
-	Over bool
+	// Archive is where its run archived the build's own files; empty when it archived none.
+	Archive string
 }
 
 type key struct {
 	job    string
 	number int
-	page   string
+	part   string
 }
 
 type held struct {
 	key
 	record *boundary.BuildRecord
-	files  records.Files
-	// read says that the files need not be asked for again, and final that the record cannot change either.
-	read, final bool
+	// read says that the files need not be asked for again.
+	read bool
 }
 
 // Files gives a file a run archived.
@@ -66,7 +63,7 @@ func New(list func() (all []Build, read bool), files Files) *Keeper {
 	return &Keeper{list: list, files: files}
 }
 
-// Refresh makes the record of each build listed, again on every pass until its run is over, and drops those Jenkins no
+// Refresh makes the record of each build listed and drops those Jenkins no
 // longer has. A build whose files cannot be read shows without them, and they are asked for again.
 func (k *Keeper) Refresh(ctx context.Context) {
 	listed, read := k.list()
@@ -78,11 +75,11 @@ func (k *Keeper) Refresh(ctx context.Context) {
 	k.mu.Unlock()
 	var now []held
 	for _, b := range listed {
-		h := held{key: key{b.Job, b.Number, b.Page}}
+		h := held{key: key{b.Job, b.Number, b.Part}}
 		if i := slices.IndexFunc(before, func(o held) bool { return o.key == h.key }); i >= 0 {
 			h = before[i]
 		}
-		if !h.final {
+		if !h.read {
 			k.make(ctx, b, &h)
 		}
 		now = append(now, h)
@@ -93,30 +90,20 @@ func (k *Keeper) Refresh(ctx context.Context) {
 }
 
 func (k *Keeper) make(ctx context.Context, b Build, h *held) {
-	if !h.read {
-		files, err := k.filesOf(ctx, b)
-		if err != nil {
-			log.Printf("the files of %s #%d for %s: %v", b.Job, b.Number, b.Page, err)
-		}
-		h.files, h.read = files, err == nil && (b.Archived || b.Over)
+	files, err := k.filesOf(ctx, b)
+	if err != nil {
+		log.Printf("the files of %s #%d for %s: %v", b.Job, b.Number, b.Part, err)
 	}
-	h.record = records.New(b.Calls, h.files, b.Commit)
-	h.final = h.read && b.Over
-	if h.final {
-		h.files = nil
-	}
+	h.record, h.read = records.New(b.Calls, files, b.Commit), err == nil
 }
-
-// ArchivePath is where a run archives the files of one of its builds.
-func ArchivePath(page string) string { return "records/" + page + ".tar.gz" }
 
 // filesOf is what the run archived of the build's own files. None is no error, and neither is a damaged
 // archive, since asking again would give the same.
 func (k *Keeper) filesOf(ctx context.Context, b Build) (records.Files, error) {
-	if !b.Archived {
+	if b.Archive == "" {
 		return nil, nil
 	}
-	file, _, err := k.files.Artifact(ctx, b.Job, b.Number, ArchivePath(b.Page))
+	file, _, err := k.files.Artifact(ctx, b.Job, b.Number, b.Archive)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +113,7 @@ func (k *Keeper) filesOf(ctx context.Context, b Build) (records.Files, error) {
 	}
 	files, err := records.ReadArchive(packed)
 	if err != nil {
-		log.Printf("%s #%d for %s: %v", b.Job, b.Number, b.Page, err)
+		log.Printf("%s #%d for %s: %v", b.Job, b.Number, b.Part, err)
 	}
 	return files, nil
 }
@@ -152,7 +139,7 @@ func (k *Keeper) missing() []boundary.Missing {
 		for recipe, b := range records.Built(h.record) {
 			m := by[recipe]
 			if m == nil {
-				m = &boundary.Missing{Recipe: recipe, Layer: records.Layer(h.record, recipe), Last: boundary.LastBuild{Job: h.job, Number: h.number, Page: h.page}}
+				m = &boundary.Missing{Recipe: recipe, Layer: records.Layer(h.record, recipe), Last: boundary.LastBuild{Job: h.job, Number: h.number, Part: h.part}}
 				by[recipe] = m
 			}
 			m.Built++

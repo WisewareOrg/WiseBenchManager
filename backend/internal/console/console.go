@@ -13,7 +13,6 @@ type node struct {
 	id, start, parent int
 	label, name       string
 	lines             []Line
-	failed            bool
 }
 
 // Revision is what a stage checked out.
@@ -26,7 +25,6 @@ type Step struct {
 	// Command is what a shell step ran, or the step's own name.
 	Command string
 	Lines   []Line
-	Failed  bool
 }
 
 // Stage is one stage of a run and the steps in it.
@@ -129,8 +127,6 @@ func (c *Console) notice(text string, n *node) {
 			}
 			c.Revision.Message = cmp.Or(c.Revision.Message, m[1])
 		}
-	case strings.HasPrefix(text, "ERROR: script returned exit code "):
-		n.failed = true
 	}
 }
 
@@ -211,7 +207,7 @@ func (c *Console) Stages(over bool) []Stage {
 		if n.name == "getContext" {
 			s.Skipped = c.skipped[s.Name]
 		} else if n.start == 0 {
-			s.Steps = append(s.Steps, Step{ID: n.id, Command: n.command(), Lines: n.lines, Failed: n.failed})
+			s.Steps = append(s.Steps, Step{ID: n.id, Command: n.command(), Lines: n.lines})
 		}
 	}
 	// The line about a skipped stage is in no node, so it tells only the name; the stage itself has a getContext and no step.

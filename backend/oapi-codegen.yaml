@@ -6,8 +6,8 @@ generate:
   models: true
 output-options:
   skip-prune: true
-  # These two are an Item and their own part; doc.go joins them, where the generator would copy Item into both.
-  exclude-schemas: [BuildItem, TestRunItem]
+  # These two are a Part and their own part; doc.go joins them, where the generator would copy Part into both.
+  exclude-schemas: [Build, TestRun]
   skip-enum-validate: true
   name-normalizer: ToCamelCaseWithInitialisms
 compatibility:

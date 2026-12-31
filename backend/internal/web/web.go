@@ -46,23 +46,22 @@ func (s Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", ask(func(*http.Request) (any, error) { return "ok", nil }))
 	mux.HandleFunc("GET /api/live", s.stream)
-	mux.HandleFunc("GET /api/overview", ask(func(r *http.Request) (any, error) {
+	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) {
 		s.ready(r)
-		return s.Live.Overview(), nil
-	}))
-	mux.HandleFunc("GET /api/builds/{job}/{number}/{board}", ask(func(r *http.Request) (any, error) {
-		s.ready(r)
-		return s.Live.Build(r.PathValue("job"), number(r), r.PathValue("board"))
-	}))
-	mux.HandleFunc("GET /api/tests/{job}/{number}/{board}/{dir}", ask(func(r *http.Request) (any, error) {
-		s.ready(r)
-		return s.Live.Tests(r.PathValue("job"), number(r), r.PathValue("board"), r.PathValue("dir"))
+		job, run := r.PathValue("job"), r.PathValue("run")
+		if on := s.Live.OnNow(job, run); on != nil {
+			return on, nil
+		}
+		return past(s.Past.Run(r.Context(), job, run))
 	}))
 	mux.HandleFunc("GET /api/caches/missing", ask(func(*http.Request) (any, error) { return s.Builds.Missing(), nil }))
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
 	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/builds/{before}", ask(func(r *http.Request) (any, error) {
 		return past(s.Past.Builds(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("before")))
+	}))
+	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/tests/{before}", ask(func(r *http.Request) (any, error) {
+		return past(s.Past.Tests(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("before")))
 	}))
 	mux.HandleFunc("GET /download/{job}/{number}/{path...}", s.download)
 	mux.Handle("GET /api/", http.NotFoundHandler())
@@ -107,7 +106,7 @@ func ask(question func(r *http.Request) (any, error)) http.HandlerFunc {
 func answer(w http.ResponseWriter, body any, err error) {
 	if err != nil {
 		status := http.StatusBadGateway
-		if errors.Is(err, live.ErrUnknown) || errors.Is(err, store.ErrUnknown) || errors.Is(err, upstream.ErrNotFound) {
+		if errors.Is(err, store.ErrUnknown) || errors.Is(err, upstream.ErrNotFound) {
 			status = http.StatusNotFound
 		}
 		if errors.Is(err, errStorage) {
@@ -165,7 +164,7 @@ var notInAName = regexp.MustCompile(`[^\w.-]`)
 func (s Server) download(w http.ResponseWriter, r *http.Request) {
 	job, at := r.PathValue("job"), r.PathValue("path")
 	if !s.Live.Archived(job, number(r), at) {
-		answer(w, nil, live.ErrUnknown)
+		answer(w, nil, store.ErrUnknown)
 		return
 	}
 	file, size, err := s.Jenkins.Artifact(r.Context(), job, number(r), at)

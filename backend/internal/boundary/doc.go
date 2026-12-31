@@ -3,15 +3,15 @@ package boundary
 
 //go:generate go tool oapi-codegen -config ../../oapi-codegen.yaml ../../../boundary/openapi.yaml
 
-// BuildItem is one image built for one board type in one Jenkins run.
-type BuildItem struct {
-	Item
+// Build is one build in a run: all that it made for one kind of machine, or what one test made.
+type Build struct {
+	Part
 	BuildPart
 }
 
-// TestRunItem is one pytest session against one image, on the builder or on a board.
-type TestRunItem struct {
-	Item
+// TestRun is one run of a set of tests.
+type TestRun struct {
+	Part
 	TestPart
 }
 

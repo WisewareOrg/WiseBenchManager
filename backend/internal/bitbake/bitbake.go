@@ -30,17 +30,21 @@ type Issue struct {
 	Count        int
 }
 
+// Count is how far BitBake has counted.
+type Count struct{ Done, Total int }
+
+// Summary is BitBake's closing count of its tasks.
+type Summary struct{ Attempted, NotRerun, Failed int }
+
 // Call is one call of BitBake as far as its output tells.
 type Call struct {
-	Phase boundary.Phase
 	// Machine is the board type it builds for.
 	Machine string
-	// Parse, Sstate, Setscene, Tasks and Summary are nil until BitBake prints them.
-	Parse    *boundary.Parse
+	// Sstate, Setscene, Tasks and Summary are nil until BitBake prints them.
 	Sstate   *boundary.Sstate
-	Setscene *boundary.Count
-	Tasks    *boundary.Count
-	Summary  *boundary.Summary
+	Setscene *Count
+	Tasks    *Count
+	Summary  *Summary
 	// Started is when BitBake printed its first line, and Last its latest.
 	Started, Last console.Time
 	// Settings and Layers are what the header lists: the settings, and each layer with its revision.
@@ -58,7 +62,6 @@ var (
 	beginLine   = regexp.MustCompile(`^(Loading cache|Loaded \d+ entries|Parsing recipes|Build Configuration:)`)
 	valueLine   = regexp.MustCompile(`^(\S+)\s*= "(.*)"$`)
 	nameLine    = regexp.MustCompile(`^\S+\s*$`)
-	parsedLine  = regexp.MustCompile(`^Parsing of \d+ \.bb files complete \(\d+ cached, (\d+) parsed\)`)
 	sstateLine  = regexp.MustCompile(`Sstate summary: Wanted (\d+) Local (\d+) Mirrors (\d+) Missed (\d+)`)
 	countLine   = regexp.MustCompile(
 		`^NOTE: Running (setscene |noexec )?task (\d+) of (\d+)(?: \((?:[a-z][\w:-]*:)?(/.*)\.bb:do_\w+\))?`)
@@ -83,7 +86,7 @@ func Ran(lines []console.Line) bool {
 
 // Read reads the output of a step that ran BitBake.
 func Read(lines []console.Line) *Call {
-	c := &Call{Phase: boundary.PhaseStarting, Settings: map[string]string{}, Layers: map[string]string{}, files: map[string]string{}}
+	c := &Call{Settings: map[string]string{}, Layers: map[string]string{}, files: map[string]string{}}
 	r := reader{Call: c, issues: map[string]*Issue{}}
 	for _, l := range lines {
 		r.line(l)
@@ -152,17 +155,9 @@ func (r *reader) configuration(text string) bool {
 
 // setup reads what comes before the tasks.
 func (r *reader) setup(text string) {
-	if strings.HasPrefix(text, "Loading cache...done.") {
-		r.Phase = boundary.PhaseParsingRecipes
-	} else if strings.HasPrefix(text, "Parsing recipes...done.") {
-		r.Phase = boundary.PhaseInitialisingTasks
-	} else if m := parsedLine.FindStringSubmatch(text); m != nil {
-		n := numbers(m)
-		r.Parse, r.Phase = &boundary.Parse{Parsed: n[1]}, boundary.PhaseInitialisingTasks
-	} else if m := sstateLine.FindStringSubmatch(text); m != nil {
+	if m := sstateLine.FindStringSubmatch(text); m != nil {
 		n := numbers(m)
 		r.Sstate = &boundary.Sstate{Wanted: n[1], Local: n[2], Mirrors: n[3], Missed: n[4]}
-		r.Phase = boundary.PhaseInitialisingTasks
 	} else if m := threadsLine.FindStringSubmatch(text); m != nil {
 		r.Settings["BB_NUMBER_THREADS"] = m[1]
 	}
@@ -172,11 +167,11 @@ func (r *reader) setup(text string) {
 func (r *reader) work(text string, at console.Time) {
 	if m := countLine.FindStringSubmatch(text); m != nil {
 		n := numbers(m)
-		count := &boundary.Count{Done: n[2], Total: n[3]}
+		count := &Count{Done: n[2], Total: n[3]}
 		if m[1] == "setscene " {
-			r.Setscene, r.Phase = count, boundary.PhaseSetscene
+			r.Setscene = count
 		} else {
-			r.Tasks, r.Phase = count, boundary.PhaseRunningTasks
+			r.Tasks = count
 		}
 		if m[4] != "" {
 			recipe, _, _ := strings.Cut(path.Base(m[4]), "_")
@@ -186,7 +181,7 @@ func (r *reader) work(text string, at console.Time) {
 		r.task(m[1], m[2], m[3], at)
 	} else if m := summaryLine.FindStringSubmatch(text); m != nil {
 		n := numbers(m)
-		r.Summary, r.Phase = &boundary.Summary{Attempted: n[1], NotRerun: n[2], Failed: n[3]}, boundary.PhaseFinished
+		r.Summary = &Summary{Attempted: n[1], NotRerun: n[2], Failed: n[3]}
 	}
 }
 
@@ -217,8 +212,6 @@ func (r *reader) task(pf, name, event string, at console.Time) {
 // issue takes a warning or an error, whether BitBake says so or the tool that wraps it.
 func (r *reader) issue(text, level string) {
 	switch {
-	case strings.HasPrefix(text, "ERROR: script returned exit code "):
-		return // Jenkins says this of the step.
 	case strings.HasPrefix(text, "ERROR: "), level == "CRITICAL":
 		level = "ERROR"
 	case strings.HasPrefix(text, "WARNING: "):
