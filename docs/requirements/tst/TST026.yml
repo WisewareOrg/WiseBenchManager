@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: New names
+  New names
 level: 2.10.1
 links:
 - SRS015: VI94KHGF2NzIxloNXD46gae_7jWerNIIqlif9Av2S7I=
 normative: true
 rationale: |
-  Names that are built in are the most likely way for a tool to be tied to one project. It waits for
-  its test, due in pull request #236.
+  Names that are built in are the most likely way for a tool to be tied to one project.
 ref: ''
-reviewed: 4t2LaT-b826bHFawQphfM0KisIiwTRrOy_O_009tTLU=
+references:
+- keyword: func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain
+  path: backend/cmd/souschef_test.go
+  sha: b5bd2786e1a4de5420ce1646268d87fe64dbb63dfb8645e4b5333df45656a4a8
+  type: file
+reviewed: 0tNrESIEy4Tix8ZbYeJmFEAkg3N72017BC3mpo3cJNY=
 status: accepted
 text: |
   Given a project whose own name and the names of its steps, tests and machines are all new to

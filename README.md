@@ -63,13 +63,13 @@ At the provider, register a confidential client with the authorization code flow
 ## What it shows
 
 - **Live** will show what is running and waiting. It is empty so far.
-- **History** lists, for each project and kind of machine, the past builds, the newest first. It keeps up by itself when a run ends.
+- **History** lists, for each project and kind of machine, the past builds, the newest first. A run in which nothing started has one row, under every kind of machine of its project. It keeps up by itself when a run ends.
 
 When Souschef does not answer, the page says since when, and keeps what it last showed.
 
 ## What the pipeline tells it
 
-Souschef reads facts from Jenkins and does not infer them from names. Three things come from the pipeline.
+Souschef reads facts from Jenkins and does not infer them from names. Which step failed, and when a stage is over, comes from the stage data, so Jenkins needs the plugin `pipeline-rest-api`. Three things come from the pipeline.
 
 1. **The plan.** As the first thing a run does it prints one console line, `bench-plan {...}`, declaring for each lane (a parallel branch: a board type, a variant) its steps in order:
 
@@ -81,7 +81,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
 
    `kind` is `build` or `test`, and a step of any other kind is not shown; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above), and a step runs unless one of those failed. Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
-3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so nothing more is needed for that (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats` and `buildhistory/images`, both of them text. A second build of the same lane in one run is `<lane>~2`.
+3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so nothing more is needed for that (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats` and `buildhistory/images`, both of them text. A second build of the same lane in one run is `<lane>~2`; a build inside a test has none.
 
    ```groovy
    sh '''
@@ -94,11 +94,11 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
 
 ## How it works
 
-`backend/` is a Go server (`cmd/` starts it) on the standard library, with `go-oidc` and `oauth2` for signing in; the pages, in `frontend/`, are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` puts together what a finished build did; `builds` finds the software that was made again in more than one build, and what fills the caches; `live` keeps everything current and takes ended runs in; `store` keeps the past in PostgreSQL; `web` answers the browser; `signin` stands in front of it; `words` names things.
+`backend/` is a Go server (`cmd/` starts it) on the standard library, with `go-oidc` and `oauth2` for signing in; the pages, in `frontend/`, are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` reads pytest's output and Jenkins' report of the tests; `runs` puts a run together from all of these: its builds and test runs, and how each ended; `records` puts together what a finished build did; `builds` finds the software that was made again in more than one build, and what fills the caches; `live` keeps everything current and takes ended runs in; `store` keeps the past in PostgreSQL; `web` answers the browser; `signin` stands in front of it; `words` names things.
 
 `boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
 
-One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once. A second loop stores every run that has ended, with its state, in the database, so it stays known after Jenkins deletes it. The logs and files stay in Jenkins. When Jenkins stops answering, the last data is kept, and the stream says since when it is old.
+One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once. A second loop stores every run that has ended, with its builds, test runs and results, in the database, so it stays known after Jenkins deletes it. The logs and files stay in Jenkins. When Jenkins stops answering, the last data is kept, and the stream says since when it is old.
 
 ## Develop
 
