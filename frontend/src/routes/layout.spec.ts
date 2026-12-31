@@ -96,7 +96,7 @@ test('says so while the stream is silent', async ({ page, souschef }) => {
   await page.clock.fastForward(16_000);
   await expect(page.getByText(LOST)).toBeVisible();
 
-  souschef.send('status', status({ history: 2 }));
+  souschef.send('beat', 0);
   await expect(page.getByText(LOST)).toBeHidden();
 });
 
