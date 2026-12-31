@@ -1,13 +1,18 @@
 <script lang="ts">
-	import { countOutcomes, type PytestRun } from '$lib/parse/pytest';
+	import { countOutcomes, type PytestRun, type TestRow } from '$lib/parse/pytest';
 	import { duration } from '$lib/format';
 	import Meter from './Meter.svelte';
 	import State from './State.svelte';
 
-	let { run, now }: { run: PytestRun; now: number } = $props();
+	/** `full` carries the output and failure text once fetched; `run` alone has the counts, names and outcomes. */
+	let { run, full, now, want }: { run: PytestRun; full?: PytestRun | null; now: number; want?: () => void } = $props();
 	const counts = $derived(countOutcomes(run));
 	const done = $derived(run.tests.filter((t) => t.outcome !== 'running').length + run.files.reduce((n, f) => n + f.results.length, 0));
 	const stateOf = (o: string) => (o === 'error' ? 'failed' : o === 'xfailed' ? 'skipped' : o === 'xpassed' ? 'unstable' : o);
+	const bodies = $derived(new Map((full?.tests ?? []).map((t) => [t.id + (t.t0 ?? ''), t])));
+	const body = (t: TestRow) => bodies.get(t.id + (t.t0 ?? ''));
+	const open = (t: TestRow) => t.outcome === 'running' || t.outcome === 'failed' || t.outcome === 'error';
+	const ask = (e: Event) => (e.currentTarget as HTMLDetailsElement).open && want?.();
 </script>
 
 <div class="stack">
@@ -29,11 +34,13 @@
 						<tr>
 							<td style="width: 1%"><State state={stateOf(t.outcome)} label={t.outcome} /></td>
 							<td class="mono small" style="word-break: break-all">
-								{#if t.output.length || t.failure.length || t.message}
-									<details open={t.outcome === 'running' || t.outcome === 'failed' || t.outcome === 'error'}>
+								{#if t.more || t.message}
+									<details open={open(t)} ontoggle={ask}>
 										<summary>{t.id}{#if t.message}<span class="muted"> — {t.message}</span>{/if}</summary>
-										{#if t.output.length}<pre class="log">{t.output.join('\n')}</pre>{/if}
-										{#if t.failure.length}<pre class="log">{t.failure.join('\n')}</pre>{/if}
+										{#if body(t)}
+											{#if body(t)!.output.length}<pre class="log">{body(t)!.output.join('\n')}</pre>{/if}
+											{#if body(t)!.failure.length}<pre class="log">{body(t)!.failure.join('\n')}</pre>{/if}
+										{:else if t.more}<span class="faint small">loading…</span>{/if}
 									</details>
 								{:else}{t.id}{/if}
 							</td>
@@ -62,10 +69,10 @@
 				</tbody>
 			</table>
 		</div>
-		{#each run.unnamed as f (f.name)}
-			<details open>
+		{#each run.unnamed as f, i (f.name)}
+			<details open ontoggle={ask}>
 				<summary class="mono small"><span class="chip failed">failed</span> {f.name}{#if f.message}<span class="muted"> — {f.message}</span>{/if}</summary>
-				<pre class="log">{f.lines.join('\n')}</pre>
+				{#if full?.unnamed[i]}<pre class="log">{full.unnamed[i].lines.join('\n')}</pre>{:else}<span class="faint small">loading…</span>{/if}
 			</details>
 		{/each}
 		<p class="faint small" style="margin: 0">

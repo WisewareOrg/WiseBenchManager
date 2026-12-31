@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { clock, duration, jobHref, percent, short } from '$lib/format';
+	import { getLive } from '$lib/live.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import State from '$lib/components/State.svelte';
 	import type { BuildRow } from '$lib/types';
 
-	let { data } = $props();
-	const rows = $derived(data.rows.ok ? data.rows.data : (data.rows.stale?.data ?? []));
+	const live = getLive();
+	const snap = $derived(live.core!);
+	const rows = $derived(snap.rows);
 	const groups = $derived.by(() => {
 		const by = new Map<string, BuildRow[]>();
 		for (const r of rows) by.set(r.machine ?? 'board type unknown', [...(by.get(r.machine ?? 'board type unknown') ?? []), r]);
@@ -17,7 +19,7 @@
 
 <h1>History per board type</h1>
 <p class="muted">Every build Jenkins still holds, grouped by the board type it built for. Bars are scaled within each group.</p>
-<Notice source={data.rows} now={data.now} what="build list" />
+<Notice health={snap.jenkins} now={live.now} what="build list" />
 
 {#each groups as [machine, list] (machine)}
 	{@const done = list.filter(finished)}
@@ -38,22 +40,22 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each list as r (r.job + r.number)}
+				{#each list as r (r.job + r.number + r.machine)}
 					<tr>
 						<td><State state={r.state} /></td>
-						<td><a href={jobHref(r.job, r.number)}>{r.job} #{r.number}</a></td>
+						<td><a href={jobHref(r.job, r.number)} data-sveltekit-preload-data="hover">{r.job} #{r.number}</a>{#if r.shared} <span class="faint small" title="This run also covers other board types">shared run</span>{/if}</td>
 						<td title={r.commitMessage ?? ''}><span class="mono">{short(r.commit)}</span></td>
 						<td class="nowrap">{clock(r.startedAt)}</td>
 						<td style="min-width: 9rem">
-							{#if r.state === 'running'}<span class="muted">running</span>
+							{#if r.state === 'running'}<span class="muted">running {duration(live.now - r.startedAt)}</span>
 							{:else}
 								<div class="small mono">{duration(r.durationMs)}</div>
 								<div class="bar {r.state === 'failed' ? 'err' : ''}"><span style="width: {((r.durationMs ?? 0) / longest) * 100}%"></span></div>
 							{/if}
 						</td>
-						<td>{#if r.stageState.image}<State state={r.stageState.image} label={duration(r.stageMs.image)} />{:else}<span class="faint">–</span>{/if}</td>
+						<td>{#if r.stageState.image}<State state={r.stageState.image} label={r.stageState.image === 'running' ? 'running' : duration(r.stageMs.image)} />{:else}<span class="faint">–</span>{/if}</td>
 						<td>
-							{#if r.boardState}<State state={r.boardState} label={duration(r.stageMs.board ?? null)} />{:else}<span class="faint">not run</span>{/if}
+							{#if r.boardState}<State state={r.boardState} label={r.boardState === 'running' ? 'running' : duration(r.stageMs.board ?? null)} />{:else}<span class="faint">not run</span>{/if}
 						</td>
 						<td style="min-width: 8rem">
 							{#if r.cache?.hitRate != null}
@@ -70,5 +72,5 @@
 		</table>
 	</div>
 {:else}
-	{#if data.rows.ok}<p class="empty">Jenkins holds no builds yet.</p>{/if}
+	{#if snap.jenkins.ok}<p class="empty">Jenkins holds no builds yet.</p>{/if}
 {/each}

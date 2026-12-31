@@ -1,10 +1,11 @@
-/** Builds the one Service from environment variables. Credentials are read here and go no further. */
+/** Builds the one Hub from environment variables. Credentials are read here and go no further. */
 import { env } from '$env/dynamic/private';
 import { Bakery } from './bakery';
+import { Hub } from './hub';
 import { Jenkins } from './jenkins';
-import { Service } from './service';
+import { Store } from './store';
 
-let service: Service | null = null;
+let hub: Hub | null = null;
 
 function required(name: string): string {
 	const v = env[name];
@@ -12,8 +13,8 @@ function required(name: string): string {
 	return v;
 }
 
-export function getService(): Service {
-	if (service) return service;
+export function getHub(): Hub {
+	if (hub) return hub;
 	const jenkins = new Jenkins({ url: required('JENKINS_URL'), user: required('JENKINS_USER'), password: required('JENKINS_PASSWORD') });
 	const bakery = env.BAKERY_URL
 		? new Bakery({
@@ -23,14 +24,19 @@ export function getService(): Service {
 				devLogin: env.BAKERY_DEV_LOGIN === '1'
 			})
 		: null;
-	service = new Service(
+	hub = new Hub(
 		{
 			boardLabelPrefix: env.BOARD_LABEL_PREFIX ?? 'board-',
-			jenkinsPublicUrl: env.JENKINS_PUBLIC_URL ?? env.JENKINS_URL!,
-			historyDepth: Number(env.HISTORY_DEPTH ?? 30)
+			jenkinsPublicUrl: env.JENKINS_PUBLIC_URL || env.JENKINS_URL!,
+			bakeryPublicUrl: env.BAKERY_PUBLIC_URL || env.BAKERY_URL || '',
+			historyDepth: Number(env.HISTORY_DEPTH ?? 30),
+			watchedMs: Number(env.WATCHED_POLL_MS ?? 3000),
+			idleMs: Number(env.IDLE_POLL_MS ?? 30000),
+			cachesMs: 60000
 		},
 		jenkins,
-		bakery
+		bakery,
+		new Store(env.VIEWS_DATA_DIR ?? 'data')
 	);
-	return service;
+	return hub;
 }

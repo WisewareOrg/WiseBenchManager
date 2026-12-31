@@ -1,0 +1,141 @@
+Started by user <a href='/user/ci' class='jenkins-table__link model-link model-link--float'>ci</a>
+Checking out git <a href='https://example.invalid/layer.git'>https://example.invalid/layer.git</a> into /jh/script to read Jenkinsfile
+The recommended git tool is: NONE
+No credentials specified
+ &gt; git rev-parse --resolve-git-dir /jh/script/.git # timeout=10
+Fetching changes from the remote Git repository
+ &gt; git config remote.origin.url <a href='https://example.invalid/layer.git'>https://example.invalid/layer.git</a> # timeout=10
+Fetching upstream changes from <a href='https://example.invalid/layer.git'>https://example.invalid/layer.git</a>
+ &gt; git --version # timeout=10
+ &gt; git --version # 'git version 2.47.3'
+ &gt; git fetch --tags --force --progress -- <a href='https://example.invalid/layer.git'>https://example.invalid/layer.git</a> +refs/heads/*:refs/remotes/origin/* # timeout=10
+ &gt; git rev-parse refs/remotes/origin/jenkins-pipeline^{commit} # timeout=10
+Checking out Revision 60bf9548241ba8b24584db916b8d50ac4a9d47f3 (refs/remotes/origin/jenkins-pipeline)
+ &gt; git config core.sparsecheckout # timeout=10
+ &gt; git checkout -f 60bf9548241ba8b24584db916b8d50ac4a9d47f3 # timeout=10
+Commit message: "test: tests describe kas on the agent, plain ssh, an nginx process and no bench command"
+ &gt; git rev-list --no-walk b94ca0cfb1e1b252720e5fa2182cceb9950bf34b # timeout=10
+<span class="pipeline-new-node" nodeId="2" startId="2">[Pipeline] Start of Pipeline
+</span><span class="pipeline-new-node" nodeId="3" enclosingId="2">[Pipeline] properties
+</span><span class="pipeline-new-node" nodeId="4" startId="4" enclosingId="2">[Pipeline] timestamps
+</span><span class="pipeline-new-node" nodeId="5" startId="5" enclosingId="4">[Pipeline] {
+</span><span class="pipeline-new-node" nodeId="6" startId="6" enclosingId="5">[Pipeline] timeout
+</span><span class="pipeline-node-6"><span class="timestamp"><b>10:06:37</b> </span><span style="display: none">[2026-12-31T10:06:37.896Z]</span> Timeout set to expire in 5 hr 0 min
+</span><span class="pipeline-new-node" nodeId="7" startId="7" enclosingId="6">[Pipeline] {
+</span><span class="pipeline-new-node" nodeId="8" startId="8" enclosingId="7">[Pipeline] parallel
+</span><span class="pipeline-new-node" nodeId="9" startId="9" enclosingId="8" label="Branch: raspberrypi0-wifi">[Pipeline] { (Branch: raspberrypi0-wifi)
+</span><span class="pipeline-new-node" nodeId="10" startId="10" enclosingId="9">[Pipeline] withEnv
+</span><span class="pipeline-new-node" nodeId="11" startId="11" enclosingId="10">[Pipeline] {
+</span><span class="pipeline-new-node" nodeId="12" startId="12" enclosingId="11">[Pipeline] stage
+</span><span class="pipeline-new-node" nodeId="13" startId="13" enclosingId="12" label="image (raspberrypi0-wifi)">[Pipeline] { (image (raspberrypi0-wifi))
+</span><span class="pipeline-new-node" nodeId="14" startId="14" enclosingId="13">[Pipeline] node
+</span><span class="pipeline-node-14"><span class="timestamp"><b>10:06:38</b> </span><span style="display: none">[2026-12-31T10:06:38.055Z]</span> Running on <a href='/computer/build-agent/' class='jenkins-table__link model-link model-link--float'>build-agent</a> in /ws
+</span><span class="pipeline-new-node" nodeId="15" startId="15" enclosingId="14">[Pipeline] {
+</span><span class="pipeline-new-node" nodeId="16" enclosingId="15">[Pipeline] checkout
+</span><span class="pipeline-node-16"><span class="timestamp"><b>10:06:38</b> </span><span style="display: none">[2026-12-31T10:06:38.101Z]</span> The recommended git tool is: NONE
+<span class="timestamp"><b>10:06:38</b> </span><span style="display: none">[2026-12-31T10:06:38.543Z]</span> No credentials specified
+<span class="timestamp"><b>10:06:38</b> </span><span style="display: none">[2026-12-31T10:06:38.637Z]</span> Fetching changes from the remote Git repository
+<span class="timestamp"><b>10:06:38</b> </span><span style="display: none">[2026-12-31T10:06:38.578Z]</span>  &gt; git rev-parse --resolve-git-dir /ws/.git # timeout=10
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.041Z]</span>  &gt; git config remote.origin.url <a href='https://example.invalid/layer.git'>https://example.invalid/layer.git</a> # timeout=10
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.065Z]</span> Fetching upstream changes from <a href='https://example.invalid/layer.git'>https://example.invalid/layer.git</a>
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.065Z]</span>  &gt; git --version # timeout=10
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.068Z]</span>  &gt; git --version # 'git version 2.47.3'
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.069Z]</span>  &gt; git fetch --tags --force --progress -- <a href='https://example.invalid/layer.git'>https://example.invalid/layer.git</a> +refs/heads/*:refs/remotes/origin/* # timeout=10
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.502Z]</span> Checking out Revision 60bf9548241ba8b24584db916b8d50ac4a9d47f3 (refs/remotes/origin/jenkins-pipeline)
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.640Z]</span> Commit message: "test: tests describe kas on the agent, plain ssh, an nginx process and no bench command"
+</span><span class="pipeline-new-node" nodeId="17" enclosingId="15">[Pipeline] sh
+</span><span class="pipeline-node-17"><span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.023Z]</span> + mise trust -q
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.024Z]</span> + mise exec -- uv sync --locked
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.024Z]</span> Resolved 89 packages in 18ms
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.024Z]</span> Checked 87 packages in 8ms
+</span><span class="pipeline-new-node" nodeId="18" enclosingId="15">[Pipeline] sh
+</span><span class="pipeline-node-16"><span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.495Z]</span>  &gt; git rev-parse refs/remotes/origin/jenkins-pipeline^{commit} # timeout=10
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.507Z]</span>  &gt; git config core.sparsecheckout # timeout=10
+<span class="timestamp"><b>10:06:39</b> </span><span style="display: none">[2026-12-31T10:06:39.512Z]</span>  &gt; git checkout -f 60bf9548241ba8b24584db916b8d50ac4a9d47f3 # timeout=10
+</span><span class="pipeline-node-18"><span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.310Z]</span> + mise exec -- uv run --locked just build
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.310Z]</span> tools/kas-run.sh build layer-raspberrypi0-wifi.yaml
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.310Z]</span> build rev: 60bf9548241ba8b24584db916b8d50ac4a9d47f3 -&gt; meta-layer/conf/build-rev.inc
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.565Z]</span> 2026-12-31 10:06:40 - INFO     - kas 5.5 started on Debian GNU/Linux trixie
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.565Z]</span> 2026-12-31 10:06:40 - INFO     - Using /ws as root for repository meta-layer
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.565Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-rauc already contains d63878f20eba7a85ecf53566e7a3377e78bb46ac as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.565Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-autonomos already contains f07174676c0ea702fc1de4379f7bf79967620c25 as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.565Z]</span> 2026-12-31 10:06:40 - INFO     - Repository poky already contains 682da15addebe9292c26e9d0f3877fd2712fa7b5 as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.565Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-openembedded already contains 4cfdccb464215941c86909ed2539908d6e264adb as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.565Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-webkit already contains 2c7f2cabfc1237db992f3f392e256188ec15e6ef as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.565Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-arm already contains 0a4b911d9fd63ab29c4532a907fae3282dbdcfe4 as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.566Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-virtualization already contains d14f92df630ea4d7e77b1fc0504c837db9c72611 as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.566Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-lts-mixins-go already contains 9d6bbf30ae47275db2adc427d08bb3bd6cd14fe5 as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.566Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-raspberrypi already contains 018d44467c4f09eb63f8ea5e86e85d755250cf89 as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.566Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-lts-mixins already contains a44882db02a0ed0f149371831bfbe067665eb42b as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.566Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-rauc-community already contains 319b38400524d4d310e87f188c33a2192a68cfcc as commit
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.566Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-rauc checked out to d63878f20eba7a85ecf53566e7a3377e78bb46ac
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.566Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-autonomos checked out to f07174676c0ea702fc1de4379f7bf79967620c25
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.566Z]</span> 2026-12-31 10:06:40 - INFO     - Repository poky checked out to 682da15addebe9292c26e9d0f3877fd2712fa7b5
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-openembedded checked out to 4cfdccb464215941c86909ed2539908d6e264adb
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-webkit checked out to 2c7f2cabfc1237db992f3f392e256188ec15e6ef
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-arm checked out to 0a4b911d9fd63ab29c4532a907fae3282dbdcfe4
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-virtualization checked out to d14f92df630ea4d7e77b1fc0504c837db9c72611
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-lts-mixins-go checked out to 9d6bbf30ae47275db2adc427d08bb3bd6cd14fe5
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-raspberrypi checked out to 018d44467c4f09eb63f8ea5e86e85d755250cf89
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-lts-mixins checked out to a44882db02a0ed0f149371831bfbe067665eb42b
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Repository meta-rauc-community checked out to 319b38400524d4d310e87f188c33a2192a68cfcc
+<span class="timestamp"><b>10:06:40</b> </span><span style="display: none">[2026-12-31T10:06:40.820Z]</span> 2026-12-31 10:06:40 - INFO     - Patch applied. (patch path: /ws/patches/meta-autonomos/0002-wpa-supplicant-stop-baking-credentials.patch, repo: meta-autonomos, patch entry: 02-wpa)
+<span class="timestamp"><b>10:06:41</b> </span><span style="display: none">[2026-12-31T10:06:41.748Z]</span> 2026-12-31 10:06:41 - INFO     - WARNING: You have included the meta-virtualization layer, but 'virtualization' has not been enabled in your DISTRO_FEATURES. Some bbappend files may not take effect. See the meta-virtualization README for details on enabling virtualization support.
+<span class="timestamp"><b>10:06:41</b> </span><span style="display: none">[2026-12-31T10:06:41.748Z]</span> 2026-12-31 10:06:41 - INFO     - WARNING: Host distribution "debian-13" has not been validated with this version of the build system; you may possibly experience unexpected failures. It is recommended that you use a tested distribution.
+<span class="timestamp"><b>10:06:43</b> </span><span style="display: none">[2026-12-31T10:06:43.111Z]</span> 2026-12-31 10:06:42 - INFO     - Loading cache...done.
+<span class="timestamp"><b>10:06:45</b> </span><span style="display: none">[2026-12-31T10:06:45.625Z]</span> 2026-12-31 10:06:45 - INFO     - Loaded 5056 entries from dependency cache.
+<span class="timestamp"><b>10:06:48</b> </span><span style="display: none">[2026-12-31T10:06:48.910Z]</span> 2026-12-31 10:06:48 - INFO     - Parsing recipes...done.
+<span class="timestamp"><b>10:06:49</b> </span><span style="display: none">[2026-12-31T10:06:49.470Z]</span> 2026-12-31 10:06:49 - INFO     - Parsing of 3075 .bb files complete (3023 cached, 52 parsed). 5056 targets, 748 skipped, 0 masked, 0 errors.
+<span class="timestamp"><b>10:06:49</b> </span><span style="display: none">[2026-12-31T10:06:49.470Z]</span> 2026-12-31 10:06:49 - INFO     - NOTE: Resolving any missing task queue dependencies
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - 
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - Build Configuration:
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - BB_VERSION           = "2.8.1"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - BUILD_SYS            = "x86_64-linux"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - NATIVELSBSTRING      = "universal"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - TARGET_SYS           = "arm-poky-linux-gnueabi"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - MACHINE              = "raspberrypi0-wifi"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - DISTRO               = "autonomos"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - DISTRO_VERSION       = "0.1"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - TUNE_FEATURES        = "arm thumb vfp arm1176jzfs callconvention-hard"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - TARGET_FPU           = "hard"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-arm
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-arm-toolchain   = "scarthgap:0a4b911d9fd63ab29c4532a907fae3282dbdcfe4"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-autonomos-core
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-autonomos-raspberrypi = "patched-f07174676c0ea702fc1de4379f7bf79967620c25:344410acebc26e61cb7d90c351cbc63dd26cabe3"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-lts-mixins      = "scarthgap/u-boot:a44882db02a0ed0f149371831bfbe067665eb42b"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-lts-mixins-go   = "scarthgap/go:9d6bbf30ae47275db2adc427d08bb3bd6cd14fe5"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-filesystems
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-networking
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-oe
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-python          = "scarthgap:4cfdccb464215941c86909ed2539908d6e264adb"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-raspberrypi     = "scarthgap:018d44467c4f09eb63f8ea5e86e85d755250cf89"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-rauc            = "scarthgap:d63878f20eba7a85ecf53566e7a3377e78bb46ac"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-rauc-raspberrypi = "scarthgap:319b38400524d4d310e87f188c33a2192a68cfcc"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-virtualization  = "scarthgap:d14f92df630ea4d7e77b1fc0504c837db9c72611"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-webkit          = "scarthgap-latest:2c7f2cabfc1237db992f3f392e256188ec15e6ef"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-layer       = "HEAD:60bf9548241ba8b24584db916b8d50ac4a9d47f3"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-poky
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - meta-yocto-bsp       = "scarthgap:682da15addebe9292c26e9d0f3877fd2712fa7b5"
+<span class="timestamp"><b>10:06:52</b> </span><span style="display: none">[2026-12-31T10:06:52.734Z]</span> 2026-12-31 10:06:52 - INFO     - 
+<span class="timestamp"><b>10:06:56</b> </span><span style="display: none">[2026-12-31T10:06:56.896Z]</span> 2026-12-31 10:06:56 - INFO     - Initialising tasks...Sstate summary: Wanted 637 Local 629 Mirrors 0 Missed 8 Current 1871 (98% match, 99% complete)
+<span class="timestamp"><b>10:06:57</b> </span><span style="display: none">[2026-12-31T10:06:57.455Z]</span> 2026-12-31 10:06:57 - INFO     - Removing 1 stale sstate objects for arch raspberrypi0_wifi...done.
+<span class="timestamp"><b>10:06:57</b> </span><span style="display: none">[2026-12-31T10:06:57.711Z]</span> 2026-12-31 10:06:57 - INFO     - NOTE: Executing Tasks
+<span class="timestamp"><b>10:07:00</b> </span><span style="display: none">[2026-12-31T10:07:00.222Z]</span> 2026-12-31 10:06:59 - INFO     - NOTE: Running task 5406 of 5469 (/ws/build/../sources/poky/meta/recipes-core/images/core-image-base.bb:do_image)
+<span class="timestamp"><b>10:07:00</b> </span><span style="display: none">[2026-12-31T10:07:00.786Z]</span> 2026-12-31 10:07:00 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_image: Started
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.046Z]</span> 2026-12-31 10:07:03 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_image: Succeeded
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.046Z]</span> 2026-12-31 10:07:03 - INFO     - NOTE: Running task 5461 of 5469 (/ws/build/../sources/poky/meta/recipes-core/images/core-image-base.bb:do_write_wks_template)
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.046Z]</span> 2026-12-31 10:07:03 - INFO     - NOTE: Running task 5462 of 5469 (/ws/build/../sources/poky/meta/recipes-core/images/core-image-base.bb:do_rootfs_wicenv)
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.046Z]</span> 2026-12-31 10:07:03 - INFO     - NOTE: Running task 5463 of 5469 (/ws/build/../sources/poky/meta/recipes-core/images/core-image-base.bb:do_image_ext4)
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.046Z]</span> 2026-12-31 10:07:03 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_write_wks_template: Started
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.046Z]</span> 2026-12-31 10:07:03 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_write_wks_template: Succeeded
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.046Z]</span> 2026-12-31 10:07:03 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_rootfs_wicenv: Started
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.046Z]</span> 2026-12-31 10:07:03 - INFO     - NOTE: Running task 5464 of 5469 (/ws/build/../sources/poky/meta/recipes-core/images/core-image-base.bb:do_image_ext3)
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.301Z]</span> 2026-12-31 10:07:04 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_rootfs_wicenv: Succeeded
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.302Z]</span> 2026-12-31 10:07:04 - INFO     - NOTE: Running task 5465 of 5469 (/ws/build/../sources/poky/meta/recipes-core/images/core-image-base.bb:do_image_wic)
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.302Z]</span> 2026-12-31 10:07:04 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_image_ext4: Started
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.302Z]</span> 2026-12-31 10:07:04 - INFO     - NOTE: Running task 5466 of 5469 (/ws/build/../sources/poky/meta/recipes-core/images/core-image-base.bb:do_image_tar)
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.557Z]</span> 2026-12-31 10:07:04 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_image_ext3: Started
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.557Z]</span> 2026-12-31 10:07:04 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_image_wic: Started
+<span class="timestamp"><b>10:07:04</b> </span><span style="display: none">[2026-12-31T10:07:04.813Z]</span> 2026-12-31 10:07:04 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_image_tar: Started
+<span class="timestamp"><b>10:07:09</b> </span><span style="display: none">[2026-12-31T10:07:09.012Z]</span> 2026-12-31 10:07:08 - INFO     - NOTE: recipe core-image-base-1.0-r0: task do_image_ext3: Succeeded

@@ -3,8 +3,12 @@
 	import { duration, percent } from '$lib/format';
 	import Meter from './Meter.svelte';
 
-	let { p, now, live }: { p: BitbakeProgress; now: number; live: boolean } = $props();
+	/** `full` holds every warning and error once fetched; `p` alone has the first few and the counts. */
+	let { p, full, now, live, want }: { p: BitbakeProgress; full?: BitbakeProgress | null; now: number; live: boolean; want?: () => void } = $props();
 	const hit = $derived(cacheHitRate(p.sstate));
+	const warnings = $derived((full ?? p).warnings);
+	const errors = $derived((full ?? p).errors);
+	const askFor = (e: Event) => (e.currentTarget as HTMLDetailsElement).open && want?.();
 </script>
 
 <div class="stack">
@@ -59,10 +63,18 @@
 		<span class={p.errorCount ? 'chip failed' : 'muted'}>{p.errorCount} errors</span>
 		<span class={p.warningCount ? 'chip unstable' : 'muted'}>{p.warningCount} warnings</span>
 	</div>
-	{#if p.errors.length}
-		<details open><summary class="small">Errors</summary><pre class="log">{p.errors.join('\n')}</pre></details>
+	{#if p.errorCount}
+		<details open ontoggle={askFor}>
+			<summary class="small">Errors</summary>
+			<pre class="log">{errors.join('\n')}</pre>
+			{#if errors.length < p.errorCount && !full}<span class="faint small">loading the rest…</span>{/if}
+		</details>
 	{/if}
-	{#if p.warnings.length}
-		<details><summary class="small">Warnings</summary><pre class="log">{p.warnings.join('\n')}</pre></details>
+	{#if p.warningCount}
+		<details ontoggle={askFor}>
+			<summary class="small">Warnings</summary>
+			<pre class="log">{warnings.join('\n')}</pre>
+			{#if warnings.length < p.warningCount && !full}<span class="faint small">loading the rest…</span>{/if}
+		</details>
 	{/if}
 </div>

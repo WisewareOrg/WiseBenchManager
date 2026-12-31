@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { ago } from '$lib/format';
-	import type { Source } from '$lib/types';
+	import type { Health } from '$lib/types';
 
-	let { source, now, what }: { source: Source<unknown>; now: number; what: string } = $props();
+	let { health, now, what }: { health: Health; now: number; what: string } = $props();
 </script>
 
-{#if !source.ok}
+{#if !health.ok}
 	<p class="notice err" role="alert">
-		{source.error}.
-		{#if source.stale}
-			Showing the last {what} received {ago(source.stale.at, now)}.
+		{health.error ?? 'The source is not answering'}.
+		{#if health.at}
+			Showing the last {what} received {ago(health.at, now)}.
 		{:else}
 			No {what} received yet.
 		{/if}

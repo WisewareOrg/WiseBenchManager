@@ -1,37 +1,22 @@
 import { error } from '@sveltejs/kit';
-import { segment } from '$lib/parse/console';
-import { getService } from '$lib/server';
-import { UpstreamError } from '$lib/server/upstream';
+import { getHub } from '$lib/server';
 
 const SHOWN = 4000;
 
-export const load = async ({ params, url, depends }) => {
-	depends('app:poll');
+export const load = async ({ params, url }) => {
 	const number = Number(params.number);
-	const stage = url.searchParams.get('stage');
-	const step = url.searchParams.get('step');
+	const node = url.searchParams.get('node');
 	const all = url.searchParams.get('all') === '1';
-	try {
-		const text = await getService().rawLog(params.job, number);
-		if (text === null) error(404, `${params.job} #${number} does not exist`);
-		let lines = text.split('\n').map((l) => l.replace(/^\[\d{4}-[^\]]+\] ?/, ''));
-		let scope = 'whole console';
-		if (stage !== null && step !== null) {
-			const log = segment(text);
-			const found = log.stages[Number(stage)]?.steps[Number(step)];
-			if (found) {
-				lines = found.lines.map((l) => l.text);
-				scope = `${log.stages[Number(stage)].name} / ${found.command}`;
-			}
-		}
-		const total = lines.length;
-		return {
-			now: Date.now(), refreshMs: 0, failure: null as string | null,
-			scope, total, truncated: !all && total > SHOWN,
-			text: (all ? lines : lines.slice(-SHOWN)).join('\n')
-		};
-	} catch (e) {
-		if (!(e instanceof UpstreamError)) throw e;
-		return { now: Date.now(), refreshMs: 0, failure: e.message, scope: '', total: 0, truncated: false, text: '' };
-	}
+	const hub = getHub();
+	if (!hub.run(params.job, number)) await hub.open(params.job, number).catch(() => null);
+	const text = await hub.rawLog(params.job, number, node === null ? undefined : Number(node));
+	if (text === null) error(404, `No log held for ${params.job} #${number}`);
+	const lines = text.split('\n');
+	const step = node === null ? null : hub.run(params.job, number)?.stages.flatMap((s) => s.steps).find((s) => s.id === Number(node));
+	return {
+		scope: step ? step.command : 'whole console',
+		total: lines.length,
+		truncated: !all && lines.length > SHOWN,
+		text: (all ? lines : lines.slice(-SHOWN)).join('\n')
+	};
 };

@@ -14,6 +14,8 @@ export interface TestRow {
 	message: string | null;
 	/** The failure section: assertion, traceback and captured output. */
 	failure: string[];
+	/** Output or a failure section exists but was left out to keep the payload small. */
+	more?: boolean;
 }
 
 /** One line of dots from the default reporter: a test file and one character per test. */
@@ -35,7 +37,7 @@ export interface PytestRun {
 	/** The test open right now (verbose output only). */
 	current: string | null;
 	/** Failure sections no listed test claimed: all of them when the run printed no test names. */
-	unnamed: Array<{ name: string; message: string | null; lines: string[] }>;
+	unnamed: Array<{ name: string; message: string | null; lines: string[]; more?: boolean }>;
 }
 
 const RESULT = '(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)';
@@ -91,7 +93,7 @@ export function parsePytest(lines: Line[]): PytestRun {
 			continue;
 		}
 		let m: RegExpExecArray | null;
-		if ((m = /^collected (\d+) items?(?: \/ (\d+) deselected)?(?: \/ (\d+) selected)?/.exec(text))) {
+		if ((m = /^(?:collecting \.\.\. )?collected (\d+) items?(?: \/ (\d+) deselected)?(?: \/ (\d+) selected)?/.exec(text))) {
 			run.collected = +m[1];
 			run.deselected = m[2] ? +m[2] : 0;
 			run.selected = m[3] ? +m[3] : run.collected - run.deselected;

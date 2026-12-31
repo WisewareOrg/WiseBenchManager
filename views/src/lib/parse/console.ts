@@ -1,109 +1,185 @@
-/** Splits a Jenkins pipeline console log into stages and steps. Pure: text in, structure out. */
+/** A pipeline console as a tree of nodes with the lines each wrote; stages, branches and steps are read from it. */
+import type { LogEvent } from './html';
 
 export interface Line {
-	/** Epoch ms from Jenkins' timestamp prefix; null when the line has none. */
+	/** Epoch ms from Jenkins' timestamp; null when the line has none. */
 	t: number | null;
 	text: string;
 }
 
-export interface Step {
-	/** The pipeline step: sh, archiveArtifacts, junit, ... */
+interface Node {
+	id: number;
+	/** Equal to `id` for a block that opens; null for a single step. */
+	startId: number | null;
+	enclosingId: number | null;
+	label: string | null;
+	name: string;
+	lines: Line[];
+}
+
+export interface StepLog {
+	/** The node id; stable for the life of the build. */
+	id: number;
 	tool: string;
-	/** For sh, the first echoed command; otherwise the tool name. */
+	/** For sh, the command that does the work, else the tool name. */
 	command: string;
 	lines: Line[];
 }
 
 export interface StageLog {
+	id: number;
 	name: string;
+	/** The parallel branch the stage ran in, if any. */
+	branch: string | null;
 	agent: string | null;
 	skipped: boolean;
-	/** Lines of the stage outside any step (checkout output, node banners). */
-	lines: Line[];
-	steps: Step[];
+	steps: StepLog[];
 }
 
-export interface ConsoleLog {
-	stages: StageLog[];
-	/** Lines before the first stage and after the last. */
-	outside: Line[];
-	commit: string | null;
-	ref: string | null;
-	commitMessage: string | null;
-	/** Jenkins' own verdict line, e.g. FAILURE; null while the build runs. */
-	verdict: string | null;
-}
-
-const STAMP = /^\[(\d{4}-\d\d-\d\dT[\d:.]+Z)\] ?/;
-const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
 /** A shell step echoes each command it runs; the one that does the work is named by its program. */
 const MAIN_COMMAND = /\b(pytest|bitbake|kas|just)\b/;
 const LEADING = 12;
-const WRAPPERS = new Set(['node', 'timeout', 'timestamps', 'stage', 'script', 'ws', 'dir', 'withEnv', 'getContext', 'retry']);
+const NOT_STEPS = new Set(['getContext']);
+const BRANCH = 'Branch: ';
 
-export function splitLines(text: string): Line[] {
-	const lines = text.split('\n');
-	if (lines.at(-1) === '') lines.pop();
-	return lines.map((raw) => {
-		const clean = raw.replace(/\r$/, '').replace(ANSI, '');
-		const m = STAMP.exec(clean);
-		return m ? { t: Date.parse(m[1]), text: clean.slice(m[0].length) } : { t: null, text: clean };
-	});
+export interface Saved {
+	nodes: Array<Omit<Node, 'lines'> & { lines: Array<[number | null, string]> }>;
+	outside: Array<[number | null, string]>;
+	agents: Array<[number, string]>;
+	skipped: string[];
+	commit: string | null;
+	ref: string | null;
+	commitMessage: string | null;
+	verdict: string | null;
 }
 
-export function segment(text: string): ConsoleLog {
-	const log: ConsoleLog = { stages: [], outside: [], commit: null, ref: null, commitMessage: null, verdict: null };
-	let stage: StageLog | null = null;
-	let step: Step | null = null;
+export class ConsoleModel {
+	private nodes = new Map<number, Node>();
+	private agents = new Map<number, string>();
+	private skippedNames = new Set<string>();
+	private owner = new Map<number, number | null>();
+	outside: Line[] = [];
+	commit: string | null = null;
+	ref: string | null = null;
+	commitMessage: string | null = null;
+	verdict: string | null = null;
 
-	for (const line of splitLines(text)) {
-		const body = line.text;
-		const marker = /^\[Pipeline\] (.*)$/.exec(body);
-		if (marker) {
-			const what = marker[1];
-			const opens = /^\{ \((.+)\)$/.exec(what);
-			if (opens) {
-				stage = { name: opens[1], agent: null, skipped: false, lines: [], steps: [] };
-				log.stages.push(stage);
-				step = null;
-			} else if (what === '// stage') {
-				stage = null;
-				step = null;
-			} else if (stage && !what.startsWith('{') && !what.startsWith('}') && !what.startsWith('//') && !WRAPPERS.has(what)) {
-				step = { tool: what, command: what, lines: [] };
-				stage.steps.push(step);
-			} else {
-				step = null;
+	/** Adds events; returns the ids of the nodes whose lines or existence changed. */
+	apply(events: LogEvent[]): Set<number> {
+		const touched = new Set<number>();
+		for (const e of events) {
+			if (e.type === 'node') {
+				if (this.nodes.has(e.id)) continue;
+				this.nodes.set(e.id, { id: e.id, startId: e.startId, enclosingId: e.enclosingId, label: e.label, name: e.name, lines: [] });
+				touched.add(e.id);
+				continue;
 			}
-			continue;
+			const line = { t: e.t, text: e.text };
+			const node = e.node === null ? undefined : this.nodes.get(e.node);
+			(node ? node.lines : this.outside).push(line);
+			if (node) touched.add(node.id);
+			this.scan(line.text, node);
 		}
+		return touched;
+	}
 
-		const verdict = /^Finished: (\w+)/.exec(body);
-		if (verdict) log.verdict = verdict[1];
-		const skipped = /^Stage "(.+)" skipped/.exec(body);
-		if (skipped) {
-			const target = log.stages.find((s) => s.name === skipped[1]);
-			if (target) target.skipped = true;
-		}
-
-		const revision = /^Checking out Revision (\w{7,40}) \((.*)\)/.exec(body);
-		if (revision && !log.commit) [log.commit, log.ref] = [revision[1], revision[2]];
-		const message = /^Commit message: "(.*)"$/.exec(body);
-		if (message && !log.commitMessage) log.commitMessage = message[1];
-		const agent = /^Running on (\S+)/.exec(body);
-		if (agent && stage) stage.agent = agent[1];
-
-		if (step) {
-			if (step.tool === 'sh' && body.startsWith('+ ') && step.lines.length < LEADING) {
-				const candidate = body.slice(2);
-				if (step.command === 'sh' || (!MAIN_COMMAND.test(step.command) && MAIN_COMMAND.test(candidate))) step.command = candidate;
-			}
-			step.lines.push(line);
-		} else if (stage) {
-			stage.lines.push(line);
-		} else {
-			log.outside.push(line);
+	private scan(text: string, node: Node | undefined): void {
+		let m: RegExpExecArray | null;
+		if ((m = /^Running on (\S+)/.exec(text)) && node) {
+			const stage = this.stageOf(node.id);
+			if (stage !== null) this.agents.set(stage, m[1]);
+		} else if ((m = /^Checking out Revision (\w{7,40}) \((.*)\)/.exec(text)) && !this.commit) {
+			[this.commit, this.ref] = [m[1], m[2]];
+		} else if ((m = /^Commit message: "(.*)"$/.exec(text)) && this.commitMessage === null) {
+			this.commitMessage = m[1];
+		} else if ((m = /^Finished: (\w+)/.exec(text))) {
+			this.verdict = m[1];
+		} else if ((m = /^Stage "(.+)" skipped/.exec(text))) {
+			this.skippedNames.add(m[1]);
 		}
 	}
-	return log;
+
+	private isStage(n: Node): boolean {
+		return n.label !== null && n.startId === n.id && n.name.startsWith('{ (') && !n.label.startsWith(BRANCH);
+	}
+
+	/** The nearest enclosing stage's id, or null. */
+	private stageOf(id: number): number | null {
+		if (this.owner.has(id)) return this.owner.get(id)!;
+		let found: number | null = null;
+		for (let n = this.nodes.get(id), hops = 0; n && hops < 64; hops++) {
+			if (this.isStage(n)) {
+				found = n.id;
+				break;
+			}
+			n = n.enclosingId === null ? undefined : this.nodes.get(n.enclosingId);
+		}
+		this.owner.set(id, found);
+		return found;
+	}
+
+	private branchOf(id: number): string | null {
+		for (let n = this.nodes.get(id), hops = 0; n && hops < 64; hops++) {
+			if (n.label?.startsWith(BRANCH)) return n.label.slice(BRANCH.length);
+			n = n.enclosingId === null ? undefined : this.nodes.get(n.enclosingId);
+		}
+		return null;
+	}
+
+	stages(): StageLog[] {
+		const stages = [...this.nodes.values()].filter((n) => this.isStage(n)).sort((a, b) => a.id - b.id);
+		const byStage = new Map<number, StepLog[]>(stages.map((s) => [s.id, []]));
+		for (const n of [...this.nodes.values()].sort((a, b) => a.id - b.id)) {
+			if (n.startId !== null || NOT_STEPS.has(n.name)) continue;
+			const stage = this.stageOf(n.id);
+			if (stage !== null) byStage.get(stage)!.push({ id: n.id, tool: n.name, command: commandOf(n), lines: n.lines });
+		}
+		return stages.map((s) => ({
+			id: s.id,
+			name: s.label!,
+			branch: this.branchOf(s.id),
+			agent: this.agents.get(s.id) ?? null,
+			skipped: this.skippedNames.has(s.label!),
+			steps: byStage.get(s.id)!
+		}));
+	}
+
+	/** All lines of a step, or of every node when no id is given, oldest first. */
+	linesOf(id?: number): Line[] {
+		if (id !== undefined) return this.nodes.get(id)?.lines ?? [];
+		return [...this.outside, ...[...this.nodes.values()].flatMap((n) => n.lines)];
+	}
+
+	save(): Saved {
+		const pack = (l: Line): [number | null, string] => [l.t, l.text];
+		return {
+			nodes: [...this.nodes.values()].map((n) => ({ ...n, lines: n.lines.map(pack) })),
+			outside: this.outside.map(pack),
+			agents: [...this.agents],
+			skipped: [...this.skippedNames],
+			commit: this.commit, ref: this.ref, commitMessage: this.commitMessage, verdict: this.verdict
+		};
+	}
+
+	static load(s: Saved): ConsoleModel {
+		const m = new ConsoleModel();
+		const unpack = ([t, text]: [number | null, string]): Line => ({ t, text });
+		for (const n of s.nodes) m.nodes.set(n.id, { ...n, lines: n.lines.map(unpack) });
+		m.outside = s.outside.map(unpack);
+		m.agents = new Map(s.agents);
+		m.skippedNames = new Set(s.skipped);
+		Object.assign(m, { commit: s.commit, ref: s.ref, commitMessage: s.commitMessage, verdict: s.verdict });
+		return m;
+	}
+}
+
+function commandOf(n: Node): string {
+	if (n.name !== 'sh') return n.name;
+	let command = 'sh';
+	for (const l of n.lines.slice(0, LEADING)) {
+		if (!l.text.startsWith('+ ')) break;
+		const candidate = l.text.slice(2);
+		if (command === 'sh' || (!MAIN_COMMAND.test(command) && MAIN_COMMAND.test(candidate))) command = candidate;
+	}
+	return command;
 }

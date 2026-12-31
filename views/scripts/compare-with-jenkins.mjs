@@ -20,7 +20,7 @@ const same = (actual, expected, what) => {
 	checks++;
 };
 
-const jobs = (await jenkins('/api/json?tree=jobs[name]')).jobs.map((j) => j.name);
+const jobs = (await jenkins('/api/json?tree=jobs[name,builds[number]]')).jobs.filter((j) => j.builds).map((j) => j.name);
 for (const job of jobs) {
 	const { builds } = await jenkins(`/job/${job}/api/json?tree=builds[number]`);
 	for (const { number } of builds) {
@@ -50,12 +50,12 @@ for (const job of jobs) {
 			same([mine.junit.total, mine.junit.failed, mine.junit.skipped], [total, report.failCount, report.skipCount], `${id}: test report totals`);
 		} else same(mine.junit, null, `${id}: no test report`);
 
-		// Independent read of the console: the first sstate summary line, taken with a plain regex.
+		// Independent read of the console: every sstate summary line, taken with a plain regex. Each lane's numbers must be one of them.
 		const log = await jenkins(`/job/${job}/${number}/consoleText`, true);
-		const m = /Sstate summary: Wanted (\d+) Local (\d+) Mirrors (\d+) Missed (\d+)/.exec(log);
-		if (m) {
-			same([mine.cache.wanted, mine.cache.reused, mine.cache.missed], [+m[1], +m[2] + +m[3], +m[4]], `${id}: cache numbers`);
-			same(Math.abs(mine.cache.hitRate - (+m[2] + +m[3]) / +m[1]) < 1e-9, true, `${id}: hit rate`);
+		const summaries = [...log.matchAll(/Sstate summary: Wanted (\d+) Local (\d+) Mirrors (\d+) Missed (\d+)/g)].map((m) => [+m[1], +m[2] + +m[3], +m[4]].join());
+		for (const lane of mine.lanes.filter((l) => l.cache)) {
+			same(summaries.includes([lane.cache.wanted, lane.cache.reused, lane.cache.missed].join()), true, `${id} (${lane.machine}): cache numbers`);
+			same(Math.abs(lane.cache.hitRate - lane.cache.reused / lane.cache.wanted) < 1e-9, true, `${id} (${lane.machine}): hit rate`);
 		}
 		const failedNames = [...log.matchAll(/^(?:\[[^\]]+\] )?FAILED (\S+::\S+)/gm)].length;
 		if (failedNames) same(mine.junit?.failed ?? failedNames, failedNames, `${id}: failures named in the console`);

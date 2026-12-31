@@ -1,16 +1,23 @@
 <script lang="ts">
 	import { ago, bytes, clock, goDuration, jobHref, percent } from '$lib/format';
+	import { getLive } from '$lib/live.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import State from '$lib/components/State.svelte';
 
 	let { data } = $props();
-	const c = $derived(data.caches.ok ? data.caches.data : (data.caches.stale?.data ?? null));
-	const rows = $derived((data.rows.ok ? data.rows.data : (data.rows.stale?.data ?? [])).filter((r) => r.cache));
+	const live = getLive();
+	$effect(() => live.use('caches'));
+	const snapshot = $derived(live.caches ?? data.caches);
+	const c = $derived(snapshot.data);
+	const rows = $derived(live.core!.rows.filter((r) => r.cache));
 </script>
 
 <h1>Caches</h1>
-<p class="muted">What bakery holds, how recent builds used it, and what its garbage collector has done.</p>
-<Notice source={data.caches} now={data.now} what="bakery data" />
+<p class="muted">
+	What bakery holds, how recent builds used it, and what its garbage collector has done.
+	{#if data.bakeryLink}<a href={data.bakeryLink}>Open bakery</a>{/if}
+</p>
+<Notice health={snapshot.health} now={live.now} what="bakery data" />
 
 {#if c}
 	<h2>Held by bakery</h2>
@@ -28,7 +35,7 @@
 								{#if u.measured_at}
 									<td class="right mono">{u.objects_count?.toLocaleString() ?? '–'}</td>
 									<td class="right mono">{bytes(u.logical_bytes)}</td>
-									<td class="muted">{ago(Date.parse(u.measured_at), data.now)}</td>
+									<td class="muted">{ago(Date.parse(u.measured_at), live.now)}</td>
 								{:else}
 									<td colspan="3" class="unavailable">bakery reports no usage for this cache{u.kind === 'hashserv' ? ' (the hash-equivalence database has no size or count in its API)' : ' yet'}</td>
 								{/if}
@@ -88,7 +95,7 @@
 		<table>
 			<thead><tr><th>Build</th><th>Board type</th><th class="right">Wanted</th><th class="right">Found</th><th class="right">Missed</th><th>Hit rate</th><th class="right">Pushed</th><th class="right">Already there</th><th class="right">Push failed</th></tr></thead>
 			<tbody>
-				{#each rows as r (r.job + r.number)}
+				{#each rows as r (r.job + r.number + r.machine)}
 					<tr>
 						<td><a href={jobHref(r.job, r.number)}>{r.job} #{r.number}</a></td>
 						<td class="mono">{r.machine ?? '–'}</td>

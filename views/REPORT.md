@@ -20,16 +20,16 @@ VIEWS_ENV_FILE=/path/to/views.env views/start.sh
 
 It is running now on `http://127.0.0.1:18090` (started with an env file kept outside the repository).
 
-Commands from `views/`: `npm test` (27 tests), `npm run check` (svelte-check, 0 errors), and `node scripts/compare-with-jenkins.mjs` with the Jenkins variables set (compares the running app with Jenkins itself).
+Commands from `views/`: `npm test`, `npm run check` (svelte-check), and `node scripts/compare-with-jenkins.mjs` with the Jenkins variables set (compares the running app with Jenkins itself).
 
 ## Views, and where each number comes from
 
-**Now (`/`, refreshes every 4s).**
+**Now (`/`, live).**
 - Agents and boards: Jenkins `/computer/api/json` (state, labels, current executable) and `/queue/api/json` (what waits, and why).
 - Running builds: for each, the console is parsed (see below) and shown as stages, plus BitBake progress: phase, setscene done/total, tasks done/total, the tasks compiling now with elapsed time, share found in cache, warnings and errors.
 - Recent builds: the history rows.
 
-**Run (`/runs/<job>/<n>`, refreshes every 3s while running).**
+**Run (`/runs/<job>/<n>`, live while running).**
 - Stage strip, status and timing come from Jenkins `wfapi/describe`. The steps inside each stage come from the console's `[Pipeline]` markers.
 - A step that shows BitBake output (recognised by content, not by command) gets the BitBake panel. A step that shows pytest output gets the test panel:
   - With `-v --capture=tee-sys`, each test is a row with its outcome, timing and its own output, live (the open test is marked running). Failures carry the pytest failure section.
@@ -60,9 +60,7 @@ Commands from `views/`: `npm test` (27 tests), `npm run check` (svelte-check, 0 
 
 ## Behaviour worth knowing
 
-- Jenkins' `progressiveText` leaves the `[Pipeline]` markers out, so the whole `consoleText` is fetched (a running build's log is reused for 3s; a finished build's is fetched once and its parsed view kept, up to 60 builds). A multi-megabyte log re-fetched every few seconds while someone watches a live run is the main cost.
-- Jenkins or bakery down or restarting: each source keeps its last good result. The pages show a red notice saying what is unreachable and how old the data shown is; run pages retry every 5s. Error text names no address or credential (tested).
-- Polling is gentle: server-side cache (agents 3s, build list 5s, job list 10s, bakery 60s), requests coalesced, timeouts of 8s, builds read two at a time. Browser timers are cleared on navigation and paused while the tab is hidden.
+See "Data path" below for how data is fetched, kept and pushed. In short:
 - Bakery's project usage endpoint re-measures usage when read, at most once a minute (that is its own freshness rule). It updates bakery's usage bookkeeping, not cache contents. I called it, so `measured_at` for the project moved to the time of my first read. I never called the measure (POST) endpoint or anything under GC.
 - Bakery sign-in is the dev login only; there is no other bakery credential in this app.
 
@@ -86,3 +84,59 @@ Commands from `views/`: `npm test` (27 tests), `npm run check` (svelte-check, 0 
 - Board benches are agents with a label starting `board-` (made configurable). The stage that ran on one is "the board stage".
 - Board type comes from the `BENCH_MACHINE` build parameter, else BitBake's `MACHINE`.
 - The `cache-push` output line format (`sstate push to ...: scanned N; uploaded N (...); already present N; failed N`) is read by pattern; if that tool's wording changes the push columns turn into "no push step".
+
+## Data path (second round)
+
+Measured on the same machine while a Yocto build ran (curl, warm, server side; before = first version, after = this one):
+
+| | before | after |
+|---|---|---|
+| `/` | 0.30 to 1.05 s, 121 KB | 0.003 to 0.025 s, 11.5 KB (gzip) |
+| `/runs/kiosk/4` (live run) | 0.19 s, 226 KB | 0.005 s, 54 KB (the run's own data is about 25 KB) |
+| `/runs/kiosk/3` | 0.012 s, 94 KB | 0.014 s, 76 KB |
+| `/history`, `/images`, `/caches` | 0.004 to 0.1 s | 0.003 to 0.005 s |
+| idle app, process CPU | about 2% | under 1 s of CPU in 3 minutes (0.9% average) |
+
+How it works:
+- **One loop reads Jenkins; requests only read memory.** A single background loop (`src/lib/server/hub.ts`) refreshes the job and build list, agents and queue, and each running build. No request waits on Jenkins. While someone is watching (an open event stream, or a request in the last 15 s) it runs every 3 s; otherwise every 30 s, and then it reads only the build list, and the agents once. A running build is not followed while nobody watches.
+- **Jenkins' annotated console, read from an offset.** `logText/progressiveHtml` carries pipeline node markers and resumes from a byte offset, so only new bytes are fetched, and each line belongs to the node (step) that wrote it. This fixes parallel runs: a `Branch: <name>` node is a lane, not a stage; output of two branches cannot mix. (The plain `progressiveText` leaves the markers out, which is why version one fetched the whole console each time.)
+- **A finished run is read once.** When a build finishes, its view, Jenkins' stage data, its console (gzip) and its JUnit report are written under the data directory; after a restart they are loaded from disk and Jenkins is not asked. If the parser changes (`PARSER_VERSION`) the view is rebuilt from the stored console; if the console splitting changes (`MODEL_VERSION`) the build is read again. A build Jenkins has discarded is removed from disk.
+- **Pushed, not polled.** The browser holds one event stream (`/api/live`) for the topics it needs: `core` (agents, queue, summaries of running builds, the history rows), `run:<job>#<n>` while a run page is open, `caches` while the Caches page is open. A topic is sent only when its content changed. The layout no longer reloads pages; navigation between Now, History, Images and Caches uses data already in the browser, and links preload on hover. The stream closes while the tab is hidden and re-opens, with a fresh snapshot, when it returns.
+- **Redraw only what changed.** Keyed lists and fine-grained state: a progress number changes one text node; open sections stay open. Elapsed times tick from one clock per second in the browser.
+- **Logs and test output on demand.** The run's data omits test output, failure text and the full warning list (flagged `more`); they are fetched when a section is opened (`/api/runs/<job>/<n>/step/<node>`, `/case/<i>`, raw log `/runs/<job>/<n>/log?node=`) and re-fetched while an open step is still growing.
+- **Outage handling kept**: if Jenkins stops answering the pages keep the last data and show a banner with what failed and how old the data is; the message names no address or credential. The loop keeps trying.
+
+Fixes to what the pages show:
+- A scripted pipeline's parallel branch is no longer a stage called "Branch: ..." marked skipped.
+- "Why it failed" now names the failing tests with their reasons when pytest printed no test names (the failure sections are kept), and uses BitBake errors otherwise.
+- `collecting ... collected 44 items / 13 deselected / 31 selected` (pytest `-v`) is read, so the progress bar has its total.
+- A run is not one board type: it has one lane per board type (a lane is a parallel branch, else the BitBake `MACHINE`, else the `BENCH_MACHINE` parameter). History lists a run in each board type's group with that lane's own result, duration, cache hit and tests, marked "shared run" when it covers several. Archived files are assigned to a lane when their name contains the board type; with one lane all belong to it.
+- Multibranch and nested jobs are found (`kiosk-queue/<branch>`), using the job paths Jenkins reports; the job list is read in one request.
+
+Found by checking against the real running build: Jenkins continues an annotated console without repeating the node markers, so output in later chunks must go to the node that was writing. The first implementation lost it; this is now tested.
+
+Verified in this round: the comparison script passes for builds 1 to 3 (31 checks); the live stream for the running build was compared with Jenkins' own console at the same moment (task counters agree); hub tests use a mock Jenkins to prove a finished build on disk is never requested (including after a restart), nothing is read per build while nobody watches, outage text is clean and recovery works, and a console arriving in several chunks lands in the right step.
+
+## Container
+
+`views/Dockerfile` (multi-stage, base `node:24-alpine` pinned by digest) and `.dockerignore`. The image runs as 1000:100, works with a read-only root filesystem, listens on `0.0.0.0:18090`, and keeps its data only in the volume at `/data`. `HEALTHCHECK` calls `/healthz`, which does not ask Jenkins or bakery, so it says only whether the app is up (tested with Jenkins and bakery unreachable: healthy, and the page shows the outage banner).
+
+Environment variables:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `JENKINS_URL` | Jenkins as the server reaches it | required |
+| `JENKINS_USER`, `JENKINS_PASSWORD` | Jenkins read access | required |
+| `JENKINS_PUBLIC_URL` | Jenkins as the browser reaches it ("Open in Jenkins") | `JENKINS_URL` |
+| `BAKERY_URL` | bakery as the server reaches it; unset hides cache data | unset |
+| `BAKERY_PUBLIC_URL` | bakery as the browser reaches it ("Open bakery") | `BAKERY_URL` |
+| `BAKERY_ORG` | org to read (required with `BAKERY_URL`) | |
+| `BAKERY_PROJECTS` | comma-separated projects | all in the org |
+| `BAKERY_DEV_LOGIN` | `1` signs in with the dev login | off |
+| `BOARD_LABEL_PREFIX` | agent label prefix that marks a board bench | `board-` |
+| `HISTORY_DEPTH` | builds read per job | 30 |
+| `VIEWS_DATA_DIR` | where finished builds are kept | `data` (`/data` in the image) |
+| `WATCHED_POLL_MS`, `IDLE_POLL_MS` | loop period while watched, and idle | 3000, 30000 |
+| `HOST`, `PORT` | listen address | `127.0.0.1`, `18090` (image: `0.0.0.0`, `18090`) |
+
+Volume path: `/data` (must be writable by uid 1000 gid 100; a named volume takes the image's ownership on first use). Tested with `docker run --read-only --user 1000:100` and a named volume, then removed.

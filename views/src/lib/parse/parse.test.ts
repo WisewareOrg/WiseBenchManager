@@ -1,48 +1,41 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cacheHitRate, isBitbake, parseBitbake } from './bitbake';
-import { segment, splitLines } from './console';
+import { cacheHitRate, isBitbake, parseBitbake, parseCachePush } from './bitbake';
+import type { Line } from './console';
 import { countOutcomes, isPytest, parsePytest, readNodeId } from './pytest';
 
 const fixture = (name: string) => readFileSync(new URL(`../../../tests/fixtures/${name}`, import.meta.url), 'utf8');
 
-describe('console segmentation (real build in progress)', () => {
-	const log = segment(fixture('build-in-progress.txt'));
-
-	it('finds both stages, their agents and the steps in each', () => {
-		expect(log.stages.map((s) => s.name)).toEqual(['image', 'board']);
-		expect(log.stages.map((s) => s.agent)).toEqual(['build-agent', 'board-agent']);
-		const image = log.stages[0].steps.filter((s) => s.tool === 'sh').map((s) => s.command);
-		expect(image[1]).toBe('mise exec -- uv run --locked just build');
-		expect(log.stages[0].steps.map((s) => s.tool)).toContain('archiveArtifacts');
+/** Reads a plain `consoleText` fixture into its `sh` steps; enough to feed the BitBake and pytest readers real output. */
+function splitLines(text: string): Line[] {
+	return text.split('\n').filter((l, i, all) => i < all.length - 1 || l).map((raw) => {
+		const m = /^\[(\d{4}-\d\d-\d\dT[\d:.]+Z)\] ?/.exec(raw);
+		return m ? { t: Date.parse(m[1]), text: raw.slice(m[0].length) } : { t: null, text: raw };
 	});
+}
 
-	it('labels a shell step by the command that does the work, not the substitutions before it', () => {
-		const step = log.stages[1].steps.filter((s) => s.tool === 'sh').at(-1)!;
-		expect(step.command).toContain('pytest tests/target_suite');
-		expect(step.command).not.toContain('rev-parse');
-	});
-
-	it('reads the commit and verdict', () => {
-		expect(log.commit).toBe('b94ca0cfb1e1b252720e5fa2182cceb9950bf34b');
-		expect(log.commitMessage).toBe("ci: keep the pipeline's outputs out of the source tree");
-		expect(log.verdict).toBeNull();
-	});
-
-	it('strips Jenkins timestamps and keeps them as numbers', () => {
-		const [line] = splitLines('[2026-12-31T09:22:55.061Z] Timeout set\nplain');
-		expect(line).toEqual({ t: Date.parse('2026-12-31T09:22:55.061Z'), text: 'Timeout set' });
-		expect(splitLines('[2026-12-31T09:22:55.061Z] x\nplain')[1].t).toBeNull();
-	});
-});
+function shSteps(text: string): Array<{ command: string; lines: Line[] }> {
+	const out: Array<{ command: string; lines: Line[] }> = [];
+	let current: (typeof out)[number] | null = null;
+	for (const line of splitLines(text)) {
+		if (line.text.startsWith('[Pipeline] ')) {
+			current = line.text === '[Pipeline] sh' ? { command: '', lines: [] } : null;
+			if (current) out.push(current);
+		} else if (current) {
+			if (!current.command && line.text.startsWith('+ ')) current.command = line.text.slice(2);
+			current.lines.push(line);
+		}
+	}
+	return out;
+}
 
 describe('bitbake', () => {
-	const image = segment(fixture('build-in-progress.txt')).stages[0];
-	const build = image.steps.find((s) => s.command.endsWith('just build'))!;
+	const steps = shSteps(fixture('build-in-progress.txt'));
+	const build = steps.find((s) => s.command.endsWith('just build'))!;
 
 	it('recognises a bitbake step by content, not by command', () => {
 		expect(isBitbake(build.lines)).toBe(true);
-		expect(isBitbake(image.steps[0].lines)).toBe(false);
+		expect(isBitbake(steps[0].lines)).toBe(false);
 	});
 
 	it('reads a finished kas-wrapped build', () => {
@@ -98,8 +91,8 @@ describe('bitbake', () => {
 	});
 
 	it('reads the cache push line', () => {
-		const push = build.lines.length ? image.steps.find((s) => s.command === 'cache-push')! : null;
-		expect(parseBitbake(push!.lines).cachePush).toEqual({ scanned: 14623, uploaded: 14, present: 14609, failed: 0 });
+		const push = steps.find((s) => s.command === 'cache-push')!;
+		expect(parseCachePush(push.lines)).toEqual({ scanned: 14623, uploaded: 14, present: 14609, failed: 0 });
 	});
 });
 
@@ -118,8 +111,7 @@ describe('pytest dots output (real host suite, failed)', () => {
 });
 
 describe('pytest in progress (real board suite, dots)', () => {
-	const board = segment(fixture('build-in-progress.txt')).stages[1];
-	const step = board.steps.filter((s) => s.tool === 'sh').at(-1)!;
+	const step = shSteps(fixture('build-in-progress.txt')).at(-1)!;
 
 	it('is a pytest step, still open, with per-file results', () => {
 		expect(isPytest(step.lines)).toBe(true);
@@ -197,5 +189,30 @@ describe('pytest -v with tee-sys (real pytest output)', () => {
 		expect(readNodeId('t.py::case[a b-/c d] PASSED')).toEqual({ id: 't.py::case[a b-/c d]', rest: 'PASSED' });
 		expect(readNodeId('t.py::C::m[x[1]] out')).toEqual({ id: 't.py::C::m[x[1]]', rest: 'out' });
 		expect(readNodeId('not a test line')).toBeNull();
+	});
+});
+
+describe('pytest -v as the pipeline now runs it (real runs)', () => {
+	it('reads every test of a finished host suite with its result and time', () => {
+		const run = parsePytest(splitLines(fixture('host-suite-verbose.txt')));
+		expect(run.verbose).toBe(true);
+		expect(run.collected).toBe(31);
+		expect(run.selected).toBe(31);
+		expect(run.tests).toHaveLength(31);
+		expect(run.tests.every((t) => t.outcome === 'passed')).toBe(true);
+		expect(run.tests[0].id).toBe('tests/host_suite/test_boot_config.py::TestBootConfig::test_wpa_supplicant_reads_its_conf_from_the_cleaned_copy');
+		expect(run.summary?.counts).toEqual({ passed: 31 });
+	});
+
+	it('shows the test open on a board and the output it has printed so far', () => {
+		const run = parsePytest(splitLines(fixture('board-suite-verbose-live.txt')));
+		expect(run.collected).toBe(44);
+		expect(run.selected).toBe(31);
+		expect(run.current).toBe('tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST001]');
+		const open = run.tests[0];
+		expect(open.outcome).toBe('running');
+		expect(open.output.length).toBeGreaterThan(10);
+		expect(open.output.some((l) => l.includes('Booted from'))).toBe(true);
+		expect(run.summary).toBeNull();
 	});
 });

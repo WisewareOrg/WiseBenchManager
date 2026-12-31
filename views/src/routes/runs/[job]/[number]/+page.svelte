@@ -1,30 +1,36 @@
 <script lang="ts">
 	import { bytes, clock, duration, jobHref, percent, short } from '$lib/format';
+	import { getLive } from '$lib/live.svelte';
+	import JunitRow from '$lib/components/JunitRow.svelte';
 	import State from '$lib/components/State.svelte';
 	import Step from '$lib/components/Step.svelte';
 
 	let { data } = $props();
-	const b = $derived(data.build);
-	const elapsed = $derived(b ? (b.durationMs ?? data.now - b.startedAt) : 0);
-	const logHref = (stage: number, step: number) => `${jobHref(b!.job, b!.number)}/log?stage=${stage}&step=${step}`;
+	const live = getLive();
+	$effect(() => live.use(data.topic));
+	const b = $derived(live.runs[data.topic] ?? data.build);
+	const elapsed = $derived(b ? (b.durationMs ?? live.now - b.startedAt) : 0);
+	const base = $derived(b ? `/api/runs/${encodeURIComponent(b.job)}/${b.number}` : '');
+	const logHref = (id: number) => `${jobHref(b!.job, b!.number)}/log?node=${id}`;
+	const machines = $derived(b ? b.lanes.map((l) => l.machine).filter(Boolean).join(', ') : '');
 	const junitGroups = $derived.by(() => {
 		if (!b?.junit) return [];
-		const groups = new Map<string, typeof b.junit.cases>();
-		for (const c of b.junit.cases) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
-		return [...groups].sort((x, y) => Number(y[1].some((c) => c.state === 'failed')) - Number(x[1].some((c) => c.state === 'failed')));
+		const groups = new Map<string, Array<{ c: (typeof b.junit.cases)[number]; index: number }>>();
+		b.junit.cases.forEach((c, index) => groups.set(c.group, [...(groups.get(c.group) ?? []), { c, index }]));
+		return [...groups].sort((x, y) => Number(y[1].some((e) => e.c.state === 'failed')) - Number(x[1].some((e) => e.c.state === 'failed')));
 	});
 </script>
 
 {#if data.failure || !b}
 	<h1>Run</h1>
-	<p class="notice err" role="alert">{data.failure ?? 'The run could not be loaded.'}. Retrying every few seconds.</p>
+	<p class="notice err" role="alert">{data.failure ?? 'The run could not be loaded.'}.</p>
 {:else}
 	<div class="row spread">
 		<div>
 			<h1>{b.job} #{b.number}</h1>
 			<div class="row">
 				<State state={b.state} />
-				<span class="mono">{b.machine ?? 'board type unknown'}</span>
+				<span class="mono">{machines || 'board type unknown'}</span>
 				<span class="mono muted">commit {short(b.commit)}</span>
 				<span class="muted">{clock(b.startedAt)}</span>
 				<span class="muted">{duration(elapsed)}{#if b.state === 'running' && b.estimatedMs} of about {duration(b.estimatedMs)}{/if}</span>
@@ -51,33 +57,42 @@
 		</div>
 	{/if}
 
-	<h2>Stages</h2>
-	<div class="pipeline">
-		{#each b.stages as s, i (s.name)}
-			<a href="#stage-{i}">
-				<div class="row"><State state={s.state} /> <strong>{s.name}</strong></div>
-				<div class="small muted">{duration(s.durationMs)}{#if s.agent} · {s.agent}{/if}</div>
-			</a>
+	<h2>{b.lanes.length > 1 ? 'Board types' : 'Stages'}</h2>
+	<div class="stack">
+		{#each b.lanes as lane (lane.machine)}
+			<div class="card row" style="gap: 1.5rem">
+				{#if b.lanes.length > 1 || lane.machine}
+					<div class="row"><State state={lane.state} /><strong class="mono">{lane.machine ?? 'board type unknown'}</strong></div>
+				{/if}
+				<div class="pipeline">
+					{#each b.stages.filter((s) => s.lane === lane.machine) as s (s.id)}
+						<a href="#stage-{s.id}">
+							<div class="row"><State state={s.state} /> <strong>{s.name}</strong></div>
+							<div class="small muted">{s.state === 'running' && s.startedAt ? duration(live.now - s.startedAt) : duration(s.durationMs)}{#if s.agent} · {s.agent}{/if}</div>
+						</a>
+					{/each}
+				</div>
+				{#if lane.cache}
+					<div>
+						<div class="faint small">Cache hit rate</div>
+						<div style="font-size: 1.4rem" class="mono">{percent(lane.cache.hitRate)}</div>
+						<div class="small muted">{lane.cache.reused} of {lane.cache.wanted} wanted found, {lane.cache.missed} missed</div>
+					</div>
+				{/if}
+			</div>
 		{/each}
 	</div>
+	{#if b.warnings || b.errors}<p class="small muted">{b.warnings} warnings · {b.errors} errors in the BitBake output.</p>{/if}
 
-	{#if b.cache}
-		<div class="card row" style="margin-top: 1rem; gap: 2rem">
-			<div><div class="faint small">Cache hit rate</div><div style="font-size: 1.6rem" class="mono">{percent(b.cache.hitRate)}</div></div>
-			<div class="small muted">{b.cache.reused} of {b.cache.wanted} wanted objects found without building, {b.cache.missed} missed.</div>
-			<div class="small muted">{b.warnings} warnings · {b.errors} errors</div>
-		</div>
-	{/if}
-
-	{#each b.stages as s, i (s.name)}
-		<h2 id="stage-{i}">{s.name} <State state={s.state} /></h2>
+	{#each b.stages as s (s.id)}
+		<h2 id="stage-{s.id}">{s.name} <State state={s.state} /></h2>
 		{#if s.state === 'skipped'}
 			<p class="empty">This stage did not run{b.state === 'failed' ? ' because an earlier stage failed' : ''}.</p>
 		{:else if !s.steps.length}
 			<p class="empty">No steps recorded yet.</p>
 		{:else}
-			{#each s.steps as step (step.index)}
-				<Step {step} now={data.now} logHref={logHref(i, step.index)} />
+			{#each s.steps as step (step.id)}
+				<Step {step} now={live.now} logHref={logHref(step.id)} detailHref="{base}/step/{step.id}" />
 			{/each}
 		{/if}
 	{/each}
@@ -102,29 +117,17 @@
 	{#if b.junit}
 		<h2>Test report <span class="muted small">({b.junit.total} tests, {b.junit.failed} failed, {b.junit.skipped} skipped; published by Jenkins from JUnit)</span></h2>
 		{#each junitGroups as [group, cases] (group)}
-			<details class="step" open={cases.some((c) => c.state === 'failed')}>
+			<details class="step" open={cases.some((e) => e.c.state === 'failed')}>
 				<summary>
-					<State state={cases.some((c) => c.state === 'failed') ? 'failed' : 'passed'} />
+					<State state={cases.some((e) => e.c.state === 'failed') ? 'failed' : 'passed'} />
 					<code class="small">{group}</code>
 					<span class="faint small">{cases.length} tests</span>
 				</summary>
 				<div class="body">
 					<table>
 						<tbody>
-							{#each cases as c (c.name)}
-								<tr>
-									<td style="width: 1%"><State state={c.state} /></td>
-									<td class="mono small" style="word-break: break-all">
-										{#if c.detail || c.stdout}
-											<details open={c.state === 'failed'}>
-												<summary>{c.name}</summary>
-												{#if c.detail}<pre class="log">{c.detail}</pre>{/if}
-												{#if c.stdout}<pre class="log">{c.stdout}</pre>{/if}
-											</details>
-										{:else}{c.name}{/if}
-									</td>
-									<td class="right small muted nowrap" style="width: 1%">{duration(c.durationMs)}</td>
-								</tr>
+							{#each cases as { c, index } (index)}
+								<JunitRow {c} href="{base}/case/{index}" />
 							{/each}
 						</tbody>
 					</table>
