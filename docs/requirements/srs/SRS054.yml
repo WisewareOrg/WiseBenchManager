@@ -10,10 +10,11 @@ rationale: |
   A failure can only be put down to a change by someone who knows which state of the source it
   happened in.
 ref: ''
-reviewed: ESCL0k3jZ4O-RkDk8mxf-TJVUSl2nqWfXaegI7jGvVA=
+reviewed: E2_n0v8v2vB5AkwhPiC8Am_z6YdRrh9AuyH8CTxmlwc=
 status: proposed
 text: |
-  For each run, Souschef shall show the commit of the project's source that it built or tested.
+  For each run, Souschef shall show the commit of the project's source that it built, or that the
+  image it tested was built from.
 verification-justification: |
   Test. Its checks compare the commit shown with that of known runs; they do not cover source that a
   build fetches from elsewhere.

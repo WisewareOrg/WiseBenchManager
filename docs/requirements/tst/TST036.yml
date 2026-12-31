@@ -4,20 +4,20 @@ header: |
   Pending: Reliable and unreliable tests
 level: 11.1.1
 links:
-- SRS021: ZSboIfyX8Hy--VFjZlVkAiDr9dwU9OF_9Kdt0D_KzaU=
+- SRS021: tAKZKM3gIHIyTSa9aQtx7HWWfIkA-GAe1DRnVbaLP3w=
 normative: true
 rationale: |
   A ranking that puts a reliable test first would waste the work it is meant to direct. It waits for
   its test, due in pull request #236.
 ref: ''
-reviewed: -n1V_3XTURK_chYXJnIb1BC_9CBfdF2wji26h7G8qPA=
+reviewed: dewjEObLs4CfbtnND1BmDl95GoaXr_JjDxaeNzjP8Ok=
 status: proposed
 text: |
-  Given tests of two projects that passed in all, some and none of the recorded runs that carried
-  them out, one that failed only in runs too old to count, and one carried out in fewer runs than
-  the stated number, ranked differently on two kinds of machine. Look at the ranking for each
-  project and kind of machine. Expect all of its own tests and no others, in the order of their
-  shares over the runs that count, lowest first.
+  Given tests of two projects that passed in all, some and none of the past runs that carried them
+  out, one that failed only in runs too old to count, one carried out in fewer runs than the stated
+  number, and one that has just failed in a run that is still going, ranked differently on two kinds
+  of machine. Look at the ranking for each project and kind of machine. Expect all of its own tests
+  and no others, in the order of their shares over the runs that count, lowest first.
 verification-justification: |
   Test. It settles the order over known runs; it does not settle the order of tests with equal
   shares.

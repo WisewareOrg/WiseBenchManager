@@ -10,10 +10,11 @@ rationale: |
   A person often looks into a failed run only after it has ended, and what held it up is then as
   useful to know as it was at the time.
 ref: ''
-reviewed: qkvKGO-Q_oqeHa-zSoY7GwTr-nMrkaW0tXrJ1HQWUFM=
+reviewed: RdyI3Ce-GECMJj-EZL93Ex_48f-J5THiYZop9xoRqlg=
 status: proposed
 text: |
-  Souschef shall show of every finished run all that it shows of a run in progress.
+  Souschef shall show of every finished run all that it knew of that run while the run was in
+  progress.
 verification-justification: |
   Test. Its check compares a run as it was shown in progress with the same run once finished; it
   does not show the run again moment by moment.

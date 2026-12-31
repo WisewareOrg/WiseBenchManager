@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Values of older and unfinished runs
+level: 11.2.2
+links:
+- SRS027: 22GbbRQIIL7Z80mGgqvK9xz5n6jUEHaLxWfNZNRhW24=
+normative: true
+rationale: |
+  A value that nobody measures any more could otherwise stay the thinnest for good. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: lOhjCcFHBzOC--y0DEkVCrgU_kzWdFh9I2iXpv5XGmI=
+status: proposed
+text: |
+  Given a value whose test was last held longer ago than the stated time before the project's latest
+  past run, a value last measured in that latest run, and one measured again since in a run that is
+  still going. Look at the ranking. Expect the first not to be in it, and the other two to be in it
+  with the share they had when last measured in a past run.
+verification-justification: |
+  Test. It settles which measurement counts; it does not cover a value that a test has stopped
+  measuring.
+verification-method: test

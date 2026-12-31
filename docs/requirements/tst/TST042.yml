@@ -4,22 +4,21 @@ header: |
   Pending: Thin and wide margins
 level: 11.2.1
 links:
-- SRS027: P95An-AdgONp2KvPqgSGT3NByMzuSx4gIbl3heR6XFI=
+- SRS027: 22GbbRQIIL7Z80mGgqvK9xz5n6jUEHaLxWfNZNRhW24=
 normative: true
 rationale: |
   Values in different units are easily ranked by their bare numbers, which says nothing. It waits
   for its test, due in pull request #236.
 ref: ''
-reviewed: GmRC43SYDT6unlIEf3ZKBcW0UblopGcG3yw5kHUffIM=
+reviewed: y29aj9UOGNfNvRn1GfQYk8V6VrpeLKKdF8fFYkRVIQg=
 status: proposed
 text: |
   Given measured values of two projects in different units, some beyond a limit, one exactly at its
   limit and some inside, for limits that are a maximum, limits that are a minimum, values that have
-  both, one of which has a minimum of zero, values whose only limit is zero, values of a removed
-  test, and limits above and below zero, ranked differently on two kinds of machine. Look at the
-  ranking for each project and kind of machine. Expect all of its own values with a limit other than
-  zero, save those of the removed test, and no others, in the order of the share each had left when
-  last measured, least first.
+  both, one of which has a minimum of zero, values whose only limit is zero, and limits above and
+  below zero, ranked differently on two kinds of machine. Look at the ranking for each project and
+  kind of machine. Expect all of its own values with a limit other than zero and no others, in the
+  order of the share each had left when last measured, least first.
 verification-justification: |
   Test. It settles the order over known values; it does not settle the order of values with equal
   shares.

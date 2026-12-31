@@ -29,9 +29,10 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Output | What a step of a build makes for other steps, or for later builds, to use |
 | Test run | The part of a run that carries out one set of tests |
 | Recorded run | A run that Souschef has found on the CI server, whether or not the CI server still holds it |
+| Past run | A recorded run that has finished |
 | Figures of a run | Everything Souschef shows of a run except its log and the files it keeps |
 | Test | One check that a test run carries out; tests of two projects are different tests, even with the same name |
-| Removed test | A test that its set no longer contains: since the last test run that contained it, another of the same set has run to its end on that kind of machine without it. A skipped test is still contained |
+| Held | Of a test, by a test run and its run: carried out or skipped in it |
 | Measured value | A quantity that a test measures and records, such as a time or a size; like a test, it belongs to one project |
 | Limit | The largest or the smallest value that a requirement of the project allows; a measured value can have one of each |
 | Share of a limit left | The distance from a measured value to its limit, divided by the size of the limit whatever its sign; below zero when the value is beyond the limit. Of two limits, the one with less left counts. A limit of zero has no share |

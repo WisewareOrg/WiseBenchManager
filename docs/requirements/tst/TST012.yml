@@ -4,7 +4,7 @@ header: |
   Pending: Download that breaks off
 level: 2.4.2
 links:
-- SRS006: _G2-MDyDs9TpwVI5wxEkLjH--NsRHLfmVKtAq6-eh6E=
+- SRS006: NwVhpfcsBHP5Asm3pt9BXFCW0xEMDSone9D7Ti_Dm0A=
 normative: true
 rationale: |
   A partial image that looks complete could be installed. It waits for its test, due in pull request

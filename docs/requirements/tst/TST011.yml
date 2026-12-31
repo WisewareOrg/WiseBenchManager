@@ -4,7 +4,7 @@ header: |
   Pending: Every kept file
 level: 2.4.1
 links:
-- SRS006: _G2-MDyDs9TpwVI5wxEkLjH--NsRHLfmVKtAq6-eh6E=
+- SRS006: NwVhpfcsBHP5Asm3pt9BXFCW0xEMDSone9D7Ti_Dm0A=
 normative: true
 rationale: |
   A file that is missing or altered is of no use, and an altered image could do harm. It waits for

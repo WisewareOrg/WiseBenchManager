@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Run that nobody watched
+level: 2.7.2
+links:
+- SRS053: Ez0i-nMbUmM0665969onW0NDYRuZZ7s-S2IEmVLSLfY=
+normative: true
+rationale: |
+  A wait that was missed is easily taken for none. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: TVKBLewR24BelNS-4zNqxRdhD7GaIrIaDWN1xXEuaTs=
+status: proposed
+text: |
+  Given a run whose build waited for a machine and that took place from start to end while Souschef
+  was not running. Start Souschef and look at the run. Expect it not to be shown as one that waited
+  for nothing, unless what it waited for is shown.
+verification-justification: |
+  Test. It settles that not knowing is not taken for no wait; it does not settle whether the wait
+  can still be found out.
+verification-method: test

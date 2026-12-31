@@ -9,12 +9,12 @@ normative: true
 rationale: |
   A falling share means that the caches are losing their use, which shows in build times only later.
 ref: ''
-reviewed: 5fthNqpHQyF8lgHnUlDZ06h2K5DuGMt0-cwbnPS22V0=
+reviewed: BhF4WzGLxGVgvjP9dr4loGK3Q9kmMD7eSAp9yUdz9Is=
 status: proposed
 text: |
   For each project, kind of machine and build product, Souschef shall show what share of the outputs
-  each finished build of that product looked for in the build caches it found there, in the order
-  the builds ran.
+  each finished build of that product in a past run looked for in the build caches it found there,
+  in the order the builds ran.
 verification-justification: |
   Test. Its checks compare the shares and their order with those of known builds; they do not
   explain a change.

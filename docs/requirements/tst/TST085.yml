@@ -4,7 +4,7 @@ header: |
   Pending: Fewer and more runs than count
 level: 1.2.3
 links:
-- SRS002: T5RAzTFN3PdHR_2RnRJPwdd2vpNWplmrnqfWMOXBae8=
+- SRS002: MBJHUDcrRVkuxyIncedN32t9wP-BodF9vbBTr4Vr5Jo=
 normative: true
 rationale: |
   One run too many or too few is not noticed in a share by looking at it. It waits for its test, due

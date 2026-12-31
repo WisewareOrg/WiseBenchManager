@@ -9,12 +9,12 @@ normative: true
 rationale: |
   Something about the past beside a run in progress is easily read as being about that run.
 ref: ''
-reviewed: q-3BedqLBFJwqtIfjo0d88xvAJmKUV9L3wVxe3rb8Gw=
+reviewed: e6MsF9nCYF0NooBPg9omudiNnQ6lJPiedWDhrPtPmms=
 status: proposed
 text: |
-  Souschef shall show unfinished runs and the present state of the caches in separate views from
-  finished runs and the figures gathered over them.
+  Souschef shall show finished runs, from 10 s after their end, and the figures gathered over them
+  in separate views from unfinished runs and the present state of the caches.
 verification-justification: |
-  Test. Its check looks for each kind of information in the views of the other; it does not cover
-  how soon a run that has ended moves from one to the other.
+  Test. Its check looks for each kind of information in the views of the other; it does not show
+  that a person can tell the views apart.
 verification-method: test

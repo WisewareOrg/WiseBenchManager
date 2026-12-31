@@ -4,7 +4,7 @@ header: |
   Sign-in without a password
 level: 10.3
 links:
-- SYS010: CzhuqveEJqIbmFJli6v32t6wCAaWyd5KZAdn8pN0OcI=
+- SYS010: UMiU-l-r47giZAu9fYJs9FAZdUi6wcXWnxAsmW97Yh4=
 normative: true
 rationale: |
   Souschef is also used where there is no provider to sign in with. The operator has to allow it

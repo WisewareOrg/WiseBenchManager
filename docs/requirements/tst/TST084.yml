@@ -10,13 +10,14 @@ rationale: |
   A stop at the wrong moment can leave a run half recorded or counted twice. It waits for its test,
   due in pull request #236.
 ref: ''
-reviewed: apzF34J5FQ9XhRLz0DgYIutrSrQg_KKWJab8jR9xPsA=
+reviewed: 2xUBx73_RCj16FGYamKuJ8LXCj6g2LbnTKGNTZ_JJVs=
 status: proposed
 text: |
-  Given the figures of several runs, some of which the CI server has deleted. Stop Souschef and
-  start it again, cut it off without warning while it takes in another run and start it again, and
-  update it to a newer version. Expect every figure to be unchanged each time, and those of the
-  other run to be complete once Souschef has started again.
+  Given the figures of several runs, some of which the CI server has deleted, and a run in progress
+  whose build has already waited for a machine. Stop Souschef and start it again, cut it off without
+  warning while it takes in another, finished run and start it again, and update it to a newer
+  version. Expect every figure to be unchanged each time, what the build waited for included, and
+  those of the finished run to be complete once Souschef has started again.
 verification-justification: |
   Test. It settles these ways of stopping; it does not cover every version that Souschef could be
   updated from.

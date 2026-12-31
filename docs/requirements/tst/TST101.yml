@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Storage full, refused and gone
+level: 16.4.1
+links:
+- SRS062: I_RmmIwvjbiDGHNlVH5X2VFQJZ2BRjgI-GAeSL4ByOY=
+normative: true
+rationale: |
+  Souschef can look healthy while it keeps nothing, because the live screens go on working. It waits
+  for its test, due in pull request #236.
+ref: ''
+reviewed: CYI3Q2xyuibxoSqgrx6dUN9iWPupR17qnRCmWA28mQo=
+status: proposed
+text: |
+  Given an open screen. Let the storage for the figures be full, then refuse to be written, then be
+  gone altogether, let a run finish each time, and each time put the storage right again. Expect the
+  statement each time once the stated time has passed since the run finished, and not once the
+  figures can be kept again.
+verification-justification: |
+  Test. It settles these ways of failing; it does not cover storage that says it has kept something
+  and has not.
+verification-method: test

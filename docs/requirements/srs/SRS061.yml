@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Reason a build failed
+level: 6.3
+links:
+- SYS006: CR5FBMRyWhnGpnoBtHk1VzkFClgp-f_NicYTBdG16_g=
+normative: true
+rationale: |
+  The reason tells a person whether the product or something around it is at fault, and without it
+  they have to search the log.
+ref: ''
+reviewed: fd98-Qn1EDaAm7nx_xuLBDVTbOgWtwChV0qjGXMRLeo=
+status: proposed
+text: |
+  For each failed build, Souschef shall show the reason that each of its failed steps gave.
+verification-justification: |
+  Test. Its checks compare the reasons shown with those the steps gave; how much a reason explains
+  is the build's own concern.
+verification-method: test

@@ -9,12 +9,12 @@ rationale: |
   The CI server clears out old runs to save space, and a slow change in a product shows only over a
   longer time than it keeps them.
 ref: ''
-reviewed: r_M9Zy0V0Ib8rXFd0FBMpbEqP1eeEn5wCYNKZf71Rg4=
+reviewed: LxWDj3c2C0p5PKeYxS0kRhurrrpLaid1QAFCtntLMhY=
 status: proposed
 text: |
   Souschef shall keep the figures of every run for good.
 verification-justification: |
   Test. It rests on the checks beneath it of what remains after the CI server has cleared out, after
-  Souschef itself has stopped and after its storage was lost; how the figures fare over years is
-  learned in use.
+  Souschef has stopped and after its storage was lost, and of what is said when nothing can be kept;
+  how the figures fare over years is learned in use.
 verification-method: test

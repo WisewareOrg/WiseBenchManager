@@ -10,10 +10,11 @@ rationale: |
   Images, reports and build records are used outside Souschef, so a person needs the files
   themselves.
 ref: ''
-reviewed: qk3Re49rcCrJR1vEvoAIQ1niGyer_oDAbdIj7oAIJT0=
+reviewed: -mV1OQOgd8Ee-TEcp9nUASHqMWPkbqXaleT4GwpQiw0=
 status: proposed
 text: |
-  Souschef shall let a person download every file a run keeps.
+  Souschef shall let a person download every file a run keeps, for as long as the CI server holds
+  it.
 verification-justification: |
   Test. Its checks compare the downloaded files with the originals.
 verification-method: test

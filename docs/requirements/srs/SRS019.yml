@@ -9,11 +9,11 @@ normative: true
 rationale: |
   A value that creeps towards a limit gives warning long before it crosses it.
 ref: ''
-reviewed: Rentj5KaZAA7gcNcWrHTib6PKrvufXChXq5t5FLAUqA=
+reviewed: VeakPoimfJV_7i_RI82MpjaQKkBBkdpi1bwJxNWh0Fs=
 status: proposed
 text: |
   For each measured value on each kind of machine, Souschef shall show how its distance from each of
-  its limits has changed from run to run.
+  its limits has changed from one past run to the next.
 verification-justification: |
   Test. Its checks compare the distances shown with those of known runs; whether a change is a cause
   for concern stays a person's judgement.

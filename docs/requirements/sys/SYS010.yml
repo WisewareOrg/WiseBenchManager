@@ -8,10 +8,10 @@ normative: true
 rationale: |
   Logs, images and files can hold things not meant for everyone who can reach the address.
 ref: ''
-reviewed: CzhuqveEJqIbmFJli6v32t6wCAaWyd5KZAdn8pN0OcI=
+reviewed: UMiU-l-r47giZAu9fYJs9FAZdUi6wcXWnxAsmW97Yh4=
 status: proposed
 text: |
-  Souschef shall let in only people whom its operator allows, once they have signed in.
+  Souschef shall let in only people who have signed in and whom its operator allows.
 verification-justification: |
   Test. It rests on the checks beneath it of what is refused without a sign-in, of each way to sign
   in, of who is turned away and of how a sign-in ends.

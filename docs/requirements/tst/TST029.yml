@@ -4,7 +4,7 @@ header: |
   Pending: Accounts accepted
 level: 10.2.1
 links:
-- SRS017: ZOFcmBIJkPfi9QjuT8BV5y0Chk2tyvFD0bgGe65skiM=
+- SRS017: ZH4fDaAohD1X53LlRNoFr90uPyd-6HXMYVDxftuI6v8=
 normative: true
 rationale: |
   It is the everyday way in. It waits for its test, due in pull request #236.

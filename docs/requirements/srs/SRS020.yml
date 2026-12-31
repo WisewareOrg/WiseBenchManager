@@ -9,10 +9,10 @@ normative: true
 rationale: |
   The order tells a test that has just started to fail from one that has always failed now and then.
 ref: ''
-reviewed: 8ivu-LVPZpPDnkEzgWQ4J9mU86P_N54rlHf61d_wGfo=
+reviewed: zCTQ-ICfHzlz9x30sR2PyReSiUB8JiOgGinO7WFqy74=
 status: proposed
 text: |
-  For each test on each kind of machine, Souschef shall show the results of its recorded runs in the
+  For each test on each kind of machine, Souschef shall show the results of its past runs in the
   order they ran.
 verification-justification: |
   Test. Its check compares the order and results shown with those of known runs; runs that were
