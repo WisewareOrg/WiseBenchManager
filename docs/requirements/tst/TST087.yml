@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Tests that come and go
-level: 11.1.2
+level: 1.6.2
 links:
 - SRS021: UEhzZFBFlhP9WY6pCdKzAHrk2mDL6Dd96iXp9roscbc=
 normative: true

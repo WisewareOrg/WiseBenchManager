@@ -4,7 +4,7 @@ header: |
   Failed tests come first
 level: 4.6
 links:
-- SYS004: QgSNPVOsvHq5QCu27poTsmbvQ0ZOij0UOUYE2K4fZag=
+- SYS004: ciaQsXDyZdopzQIz0F2FcXI6IlfHINCoyUzTYHvsmAw=
 normative: true
 rationale: |
   A test run can hold hundreds of passes, and a person looks at it for the few failures.

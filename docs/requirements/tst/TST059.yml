@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Full and free memory
-level: 14.3.1
+level: 6.10.1
 links:
 - SRS039: 1yTRwbdlH-EkS5A9KQjSg8vyvJxWUEFjBkyyN01Y9es=
 normative: true

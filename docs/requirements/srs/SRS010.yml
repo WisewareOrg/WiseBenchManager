@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Separate lists
-level: 5.1
+level: 4.7
 links:
-- SYS005: SuUAshFXNc71lKIogA-hulR6JvqHj6yVE4JHgeOaPpQ=
+- SYS004: ciaQsXDyZdopzQIz0F2FcXI6IlfHINCoyUzTYHvsmAw=
 normative: true
 rationale: |
   One run often builds an image and then tests it, and shown as one thing it hides which half
   failed.
 ref: ''
-reviewed: qkWP9uG4jBgkyUSYv0Qo61fQhP9uu_jhoAGbA_ppVS0=
+reviewed: JfAEmz4CYQ9Qo98BXiFRtAD5_FARj9bqmHkPjShpZoM=
 status: proposed
 text: |
   Souschef shall list builds separately from test runs, including when one run did both.

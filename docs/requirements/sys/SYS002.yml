@@ -7,13 +7,15 @@ links: []
 normative: true
 rationale: |
   What a run leaves is otherwise spread over several tools, and a person has to know where to look
-  for each piece.
+  for each piece. The CI server can hold several projects, and those that build in other ways than
+  with Yocto are left out for now.
 ref: ''
-reviewed: Ga6ipCjuxNxjAg8iz4Ik3GG3N0wEHvKEwNefKOcvqtw=
+reviewed: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
 status: proposed
 text: |
-  Souschef shall give the data and files of every run in one place.
+  Souschef shall give the data and files of every run of any Yocto project on the CI server in one
+  place.
 verification-justification: |
-  Test. It rests on the checks beneath it of which runs are there, what is shown of each, and its
-  log and files.
+  Test. It rests on the checks beneath it of which runs are there, what is shown of each, its log
+  and files, and a project never met before; that project samples the ones there could be.
 verification-method: test

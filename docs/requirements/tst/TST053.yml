@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Software added, removed and changed
-level: 13.3.1
+level: 6.7.1
 links:
 - SRS036: z9t7KLD_VZnB9m7R_6X2sImm3twEFQvwuUjuoq6YB-c=
 normative: true

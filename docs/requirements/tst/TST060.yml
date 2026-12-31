@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Memory use not recorded
-level: 14.3.2
+level: 6.10.2
 links:
 - SRS039: 1yTRwbdlH-EkS5A9KQjSg8vyvJxWUEFjBkyyN01Y9es=
 normative: true

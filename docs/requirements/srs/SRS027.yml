@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Thinnest margins first
-level: 11.2
+level: 1.7
 links:
-- SYS011: b2qoLb7RIRTVGfOniLL-U3OByxIfRSLNkHutmrXSu9s=
+- SYS001: KNm3yHGdXD80u9aJWMl5ErEJzFiFF-AfdY0Qghykhyc=
 normative: true
 rationale: |
   The thinnest margin is where a requirement is most likely to be broken next. Taking a share of the
   limit lets values in different units be compared.
 ref: ''
-reviewed: QbIkN-qP8T25vFEOxafMReYS2RpvKrfYDzBziEDYJQc=
+reviewed: uWW4AakB3TKt5CMG90EAdMxwBK9nVbVKN8Da3mioULg=
 status: proposed
 text: |
   For each project and kind of machine, Souschef shall rank the measured values with a limit other

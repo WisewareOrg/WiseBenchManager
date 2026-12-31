@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Builds of different lengths
-level: 13.1.1
+level: 6.5.1
 links:
 - SRS034: of17FH82-G45x-BwFmCMA_F_Efc-THwEZuRGziQvK6k=
 normative: true

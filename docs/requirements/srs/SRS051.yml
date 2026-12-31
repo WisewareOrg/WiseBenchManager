@@ -4,7 +4,7 @@ header: |
   Figures outlive a stop
 level: 16.2
 links:
-- SYS016: LxWDj3c2C0p5PKeYxS0kRhurrrpLaid1QAFCtntLMhY=
+- SYS016: UJeZi1RJLUWJy94BdxfC-V-AxNAyvd5bjn_rTPEjoDg=
 normative: true
 rationale: |
   Once the CI server has deleted a run, nothing is left to work its figures out from again.

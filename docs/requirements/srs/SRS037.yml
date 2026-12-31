@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Cause of each rebuild
-level: 14.1
+level: 6.8
 links:
-- SYS014: nILjF62cu0v0K6bKwrJwHQYH38nAKIOqdCsUzrDJ9po=
+- SYS006: gbvt4NXWOfxf_SoLKMnfP4u1H2Es5IVR6WBjmbs85Og=
 normative: true
 rationale: |
   One small change can set off hours of work on software that seems to have nothing to do with it.
   Knowing where it began is what lets a person prevent it.
 ref: ''
-reviewed: yHeEA-shsw95XjLKlpsXEELV6Z79JrcpZku6tlq7hyY=
+reviewed: n9xSav3l6HFBZ-qeO7pDBE9xhhX1ln5bnPDMlKs9Rcs=
 status: proposed
 text: |
   For each piece of software a build made again, Souschef shall show each original cause of that,

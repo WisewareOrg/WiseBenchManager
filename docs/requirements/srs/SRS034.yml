@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Build time from build to build
-level: 13.1
+level: 6.5
 links:
-- SYS013: Vy8V5oHhn3AHS09Xo07ndBH0Yfubd-DjnB3J5F_2LhE=
+- SYS006: gbvt4NXWOfxf_SoLKMnfP4u1H2Es5IVR6WBjmbs85Og=
 normative: true
 rationale: |
   A build that slowly takes longer costs everyone who waits for it, and no single build shows it.
 ref: ''
-reviewed: xEkT5BMH2P6hXoGe5cGv1lVbN55rjaPxkYzQ6Pij8eQ=
+reviewed: 020GQ-Hxp0q7YCNmo7dPWXzpBt0YDN2vmeuYKLQR7co=
 status: proposed
 text: |
   For each project, kind of machine and build product, Souschef shall show how long each finished

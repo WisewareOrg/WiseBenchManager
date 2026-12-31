@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Reliable and unreliable tests
-level: 11.1.1
+level: 1.6.1
 links:
 - SRS021: UEhzZFBFlhP9WY6pCdKzAHrk2mDL6Dd96iXp9roscbc=
 normative: true

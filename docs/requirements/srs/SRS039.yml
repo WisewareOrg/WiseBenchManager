@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Memory use during a build
-level: 14.3
+level: '6.10'
 links:
-- SYS014: nILjF62cu0v0K6bKwrJwHQYH38nAKIOqdCsUzrDJ9po=
+- SYS006: gbvt4NXWOfxf_SoLKMnfP4u1H2Es5IVR6WBjmbs85Og=
 normative: true
 rationale: |
   A build that runs short of memory slows down or fails without the processor showing why.
 ref: ''
-reviewed: IygXr7lF5SR2avYPH-l59pPulkm6jpi_CtOtVl2t1nc=
+reviewed: Ff1cANLjnJRuuVVvyOXDMW9BswRUqnwZLbjq8RAsGQY=
 status: proposed
 text: |
   For each finished build, Souschef shall show how much of its machine's memory was in use over the

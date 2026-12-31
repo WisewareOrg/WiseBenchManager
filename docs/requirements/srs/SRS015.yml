@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Unfamiliar projects
-level: 9.1
+level: '2.10'
 links:
-- SYS009: 209FQaH9hDGfFmyGXRggLiZR-HXmJG4HR_HdZH4mw5c=
+- SYS002: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
 normative: true
 rationale: |
   If the names one project uses were built in, each new project would have to wait for a change to
   Souschef.
 ref: ''
-reviewed: ggOIdGamNQ7Si3AcUTP8P-OUkbXujBFzsRSl4cUCxJo=
+reviewed: Wj5_Mec2tqHtscH-mIsuznC1JPcMAl6-SjyIlnM_Zhs=
 status: proposed
 text: |
   Souschef shall show the runs of a Yocto project it has never met without needing a new version of

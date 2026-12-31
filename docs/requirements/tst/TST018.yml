@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Runs that build, test and do both
-level: 5.1.1
+level: 4.7.1
 links:
 - SRS010: D2tZ8rbB1_GHaifiVPxR4rxlujhSlvkYzsG09YCwmGQ=
 normative: true

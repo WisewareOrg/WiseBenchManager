@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Changed settings, newer version
-level: 17.1.2
+level: 16.5.2
 links:
 - SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
 normative: true

@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Separate views
-level: 12.1
+level: 4.8
 links:
-- SYS012: 9TIceaqWkPFICjojBr4mpDV1iN1hYlSiBCiOPrNiG7k=
+- SYS004: ciaQsXDyZdopzQIz0F2FcXI6IlfHINCoyUzTYHvsmAw=
 normative: true
 rationale: |
   Something about the past beside a run in progress is easily read as being about that run.
 ref: ''
-reviewed: e6MsF9nCYF0NooBPg9omudiNnQ6lJPiedWDhrPtPmms=
+reviewed: SsEXJxeiXxJaC1QW3VvgvC5RdopqcB03MYXaUKv6FpU=
 status: proposed
 text: |
   Souschef shall show finished runs, from 10 s after their end, and the figures gathered over them

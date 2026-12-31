@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Busy and idle processor
-level: 14.2.1
+level: 6.9.1
 links:
 - SRS038: 623NBaRzJlqCeq3FAmOq11WtAt-ideE7mOLIn8moxMI=
 normative: true

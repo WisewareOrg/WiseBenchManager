@@ -2,14 +2,14 @@ active: true
 derived: false
 header: |
   Image changes
-level: 13.3
+level: 6.7
 links:
-- SYS013: Vy8V5oHhn3AHS09Xo07ndBH0Yfubd-DjnB3J5F_2LhE=
+- SYS006: gbvt4NXWOfxf_SoLKMnfP4u1H2Es5IVR6WBjmbs85Og=
 normative: true
 rationale: |
   When a product starts to behave differently, what changed in its image is the first place to look.
 ref: ''
-reviewed: ibCk6r6RoPXUHg4JkP77oVtQeNjkGBTMs-LTaBkeXeA=
+reviewed: IUkAiK7P2PbqZgGquL3Uz4OgxSKBNE2sABnn1lazzbs=
 status: proposed
 text: |
   For each image, Souschef shall show which software differs from the previous image of the same
