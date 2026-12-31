@@ -382,6 +382,39 @@ describe('a run as the page draws it', () => {
       ]);
     });
 
+    it('gives a file naming two machines, one the start of the other, only to the longer', () => {
+      const m = modelOf([par, ...branch('board4', 10, [[1, 'x']]), ...branch('board4-64', 20, [[1, 'y']])]);
+      const artifacts = [
+        { name: 'board4-image.wic', path: 'out/board4-image.wic', size: 1 },
+        { name: 'board4-64-image.wic', path: 'out/board4-64-image.wic', size: 2 },
+        { name: 'notes.txt', path: 'out/board4-64/notes.txt', size: 3 },
+      ];
+
+      const v = new Analyser().analyse('j', meta({ artifacts }), m);
+
+      expect(v.lanes.map((l) => [l.machine, l.artifacts.map((a) => a.name)])).toEqual([
+        ['board4', ['board4-image.wic']],
+        ['board4-64', ['board4-64-image.wic', 'notes.txt']],
+      ]);
+    });
+
+    it('gives a lane whose machine is not known every artifact, though others are named for theirs', () => {
+      const other = [node(30, null, '{ (board)', 'board'), node(31, 30, 'sh'), say(31, null, 'x')];
+      const m = modelOf([par, ...branch('qemux86', 10, [[1, 'x']]), ...branch('beaglebone', 20, [[1, 'y']]), ...other]);
+      const artifacts = [
+        { name: 'qemux86-image.wic', path: 'out/qemux86-image.wic', size: 1 },
+        { name: 'beaglebone-image.wic', path: 'out/beaglebone-image.wic', size: 2 },
+      ];
+
+      const v = new Analyser().analyse('j', meta({ artifacts }), m);
+
+      expect(v.lanes.map((l) => [l.machine, l.artifacts.length])).toEqual([
+        ['qemux86', 1],
+        ['beaglebone', 1],
+        [null, 2],
+      ]);
+    });
+
     it('holds every artifact when it is the only lane, and when its machine is not known', () => {
       const one = modelOf([par, ...branch('a', 10, [[1, 'x']])]);
       const artifacts = [{ name: 'f', path: 'f', size: null }];

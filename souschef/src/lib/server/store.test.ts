@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -71,6 +71,15 @@ describe('the folder of finished builds', () => {
 
     expect(await store.loadRecord('j', 1, 'board/a')).toBe('{"a":1}');
     expect(await store.loadRecord('j', 1, 'board-b')).toBe('{"b":2}');
+  });
+
+  it('lets two writes of the same file at once both succeed and leaves no temporary file behind', async () => {
+    const writes = [store.saveRecord('j', 1, 'a', 'first'), store.saveRecord('j', 1, 'a', 'second')];
+
+    await expect(Promise.all(writes)).resolves.toHaveLength(2);
+
+    expect(['first', 'second']).toContain(await store.loadRecord('j', 1, 'a'));
+    expect(await readdir(join(dir, 'j', '1'))).toEqual(['record-a.json']);
   });
 
   it('lists the numbered folders of each job and skips what is not one', async () => {

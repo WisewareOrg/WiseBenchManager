@@ -4,6 +4,24 @@ import { build, cleanUpHubs, hubOn } from '../../../tests/support/hub';
 
 cleanUpHubs();
 
+describe('the queue shows a job inside folders by its full name', () => {
+  const item = (id: number, task: object) => ({ id, why: 'Waiting', inQueueSince: id, stuck: false, task });
+
+  it('takes it from the address of the queued task, else from the task name', async () => {
+    const state = freshState();
+    state.queue = [
+      item(1, { name: 'app', url: 'http://jenkins.invalid/job/team/job/app/' }),
+      item(2, { name: 'plain' }),
+      item(3, { name: 'odd', url: 'http://jenkins.invalid/queue/item/3/' }),
+    ];
+    const { hub } = await hubOn(state);
+
+    await hub.refresh();
+
+    expect(hub.snapshot().queue.map((q) => q.job)).toEqual(['team/app', 'plain', 'odd']);
+  });
+});
+
 describe('agents and the queue', () => {
   const computer = (over: Record<string, unknown> & { displayName?: string }) => ({
     displayName: 'box',

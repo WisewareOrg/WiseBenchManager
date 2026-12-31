@@ -109,3 +109,23 @@ describe('the annotated console', () => {
     expect(await jenkins.consoleHtml('j', 7, 0, null)).toBeNull();
   });
 });
+
+describe('the full name of the job an address names', () => {
+  const jenkins = new Jenkins(cfg);
+
+  it.each([
+    ['a job', 'http://jenkins.invalid/ci/job/app/', 'app'],
+    ['a job inside folders', 'http://jenkins.invalid/ci/job/team/job/sub/job/app/12/', 'team/sub/app'],
+    ['names that are percent-encoded', 'http://jenkins.invalid/ci/job/my%20team/job/feature%2Fx/', 'my team/feature/x'],
+  ])('is read from %s', (_name, url, expected) => {
+    expect(jenkins.nameOf(url)).toBe(expected);
+  });
+
+  it.each([
+    ['an address with no job segment', 'http://jenkins.invalid/ci/queue/item/3/'],
+    ['the root', 'http://jenkins.invalid/'],
+    ['a job segment with no name after it', 'http://jenkins.invalid/ci/job'],
+  ])('is none for %s', (_name, url) => {
+    expect(jenkins.nameOf(url)).toBeNull();
+  });
+});
