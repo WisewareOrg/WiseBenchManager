@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  History that lasts
+level: 16.0
+links: []
+normative: true
+rationale: |
+  The CI server clears out old runs to save space, and a slow change in a product shows only over a
+  longer time than it keeps them.
+ref: ''
+reviewed: h-VO3uot0ofl6i3DgmZXI3t8kTVDADGm6eedjeGR-_s=
+status: proposed
+text: |
+  Souschef shall keep the figures of every run for good.
+verification-justification: |
+  Test. It rests on the checks beneath it of what remains after the CI server has cleared out and
+  after Souschef itself has stopped; how the figures fare over years is learned in use.
+verification-method: test

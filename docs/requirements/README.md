@@ -27,7 +27,8 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Step of a build | A piece of work that the build itself reports with its own start and end |
 | Output | What a step of a build makes for other steps, or for later builds, to use |
 | Test run | The part of a run that carries out one set of tests |
-| Recorded run | A run that the CI server still holds |
+| Recorded run | A run that Souschef has found on the CI server, whether or not the CI server still holds it |
+| Figures of a run | Everything Souschef shows of a run except its log and the files it keeps |
 | Test | One check that a test run carries out; tests of two projects are different tests, even with the same name |
 | Measured value | A quantity that a test measures and records, such as a time or a size; like a test, it belongs to one project |
 | Limit | The largest or the smallest value that a requirement of the project allows; a measured value can have one of each |

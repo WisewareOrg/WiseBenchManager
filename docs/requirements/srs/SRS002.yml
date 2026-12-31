@@ -10,12 +10,12 @@ rationale: |
   A test that fails now and then points to a weakness that a single result cannot show. The weakness
   can lie with one kind of machine, which a share over all of them would hide.
 ref: ''
-reviewed: D7ADIwKoabcuRmzJhVFBMSro56ZM-9k91MA4QlB8HPU=
+reviewed: XFAtIHj17yvs130usUCzgPTThUf_3NIyOjdeBDrcX9c=
 status: proposed
 text: |
   For each test on each kind of machine, Souschef shall show the share of passes among the recorded
   runs that carried it out.
 verification-justification: |
-  Test. Its checks compare the share shown with one worked out from known runs; runs the CI server
-  has deleted are not counted.
+  Test. Its checks compare the share shown with one worked out from known runs; runs that were
+  deleted before Souschef could find them are not counted.
 verification-method: test

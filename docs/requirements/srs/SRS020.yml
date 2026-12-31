@@ -9,12 +9,12 @@ normative: true
 rationale: |
   The order tells a test that has just started to fail from one that has always failed now and then.
 ref: ''
-reviewed: wU2f7Ner3oD-N3XPkw64VnoXeQ1RXz_zA2-TF0kYEJ8=
+reviewed: 8ivu-LVPZpPDnkEzgWQ4J9mU86P_N54rlHf61d_wGfo=
 status: proposed
 text: |
   For each test on each kind of machine, Souschef shall show the results of its recorded runs in the
   order they ran.
 verification-justification: |
-  Test. Its check compares the order and results shown with those of known runs; runs the CI server
-  has deleted are not covered.
+  Test. Its check compares the order and results shown with those of known runs; runs that were
+  deleted before Souschef could find them are not covered.
 verification-method: test

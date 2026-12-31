@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Stopped, cut off and updated
+level: 16.2.1
+links:
+- SRS051: h7L0-KRD_piPx7vV4qUSFJzEKEb83vg4e90BZ3d_w4o=
+normative: true
+rationale: |
+  A stop at the wrong moment can leave a run half recorded or counted twice. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: apzF34J5FQ9XhRLz0DgYIutrSrQg_KKWJab8jR9xPsA=
+status: proposed
+text: |
+  Given the figures of several runs, some of which the CI server has deleted. Stop Souschef and
+  start it again, cut it off without warning while it takes in another run and start it again, and
+  update it to a newer version. Expect every figure to be unchanged each time, and those of the
+  other run to be complete once Souschef has started again.
+verification-justification: |
+  Test. It settles these ways of stopping; it does not cover every version that Souschef could be
+  updated from.
+verification-method: test

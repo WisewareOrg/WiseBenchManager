@@ -4,7 +4,7 @@ header: |
   Pending: Log that cannot be read
 level: 2.3.2
 links:
-- SRS005: bcjQhWf3fpirrQi0EmL8BuDTTI3OFEiE_Ged9534FTc=
+- SRS005: 9JRcDFTXYu7qW6gxxvFvVLxUdaJc0L2xKSDRSfCpkZY=
 normative: true
 rationale: |
   An empty log would say that the run printed nothing, which is a different thing. It waits for its

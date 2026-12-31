@@ -4,7 +4,7 @@ header: |
   Pending: Results in order
 level: 1.4.1
 links:
-- SRS020: 8avhswrKSGf3ExFWdc4UKKEvrFLubBShliroayHEzYM=
+- SRS020: 4MUYGsgRqyvBl1Blpep0yljvzV410iBnmCCo5jDwjh8=
 normative: true
 rationale: |
   Results in the wrong order would put the start of a problem at the wrong change. It waits for its

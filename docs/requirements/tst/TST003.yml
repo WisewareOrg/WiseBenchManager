@@ -4,7 +4,7 @@ header: |
   Pending: Tests with different histories
 level: 1.2.1
 links:
-- SRS002: 7poSr5GIDmKnqyk0uJH6bCl9glHqz4bFbsrLtQHJ4Y8=
+- SRS002: NWPf8mZXq4oz1bIfUn9URDDZg991sYpsCeXBNsxfnQQ=
 normative: true
 rationale: |
   A wrong share would send a person after the wrong test. It waits for its test, due in pull request

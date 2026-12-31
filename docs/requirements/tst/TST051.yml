@@ -10,7 +10,7 @@ rationale: |
   Mixing the builds of different products would show changes that never happened. It waits for its
   test, due in pull request #236.
 ref: ''
-reviewed: -YdtYqNaiS37nATztifdvJ6Ql-yK0VNJt0btlbPnENA=
+reviewed: fGqpDdKJfSjumDRpmQD-kD-EBkGPhA_f5ByqdjJUNWY=
 status: proposed
 text: |
   Given finished builds that found all, some and none of the outputs they looked for in the build
@@ -18,5 +18,5 @@ text: |
   kinds of machine, with one build that made two of them. Look at the shares of each product. Expect
   each of its builds with its correct share, in the order they ran, and no others.
 verification-justification: |
-  Test. It settles the shares and their order; it does not cover builds the CI server has deleted.
+  Test. It settles the shares and their order; it does not say why a share changed.
 verification-method: test
