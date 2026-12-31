@@ -15,9 +15,6 @@ type node struct {
 	lines             []Line
 }
 
-// Revision is what a stage checked out.
-type Revision struct{ Commit, Message string }
-
 // Step is one step of a stage and the lines it wrote.
 type Step struct {
 	// ID is the pipeline node's, stable for the life of the run.
@@ -33,11 +30,13 @@ type Stage struct {
 	Name string
 	// Branch is the parallel branch it ran in, and Agent the machine; empty when there is none.
 	Branch, Agent string
-	Revision      Revision
-	Skipped       bool
+	// Commit is what it checked out, or what was checked out around it; empty when there is none.
+	Commit  string
+	Skipped bool
 	// Ended says that Jenkins closed the stage, whatever its stage summary says.
-	Ended       bool
-	Steps       []Step
+	Ended bool
+	Steps []Step
+	// First is when it wrote its first line, or got its machine when it had to ask for one, and Last its latest line.
 	First, Last Time
 }
 
@@ -52,7 +51,6 @@ var (
 	skipLine   = regexp.MustCompile(`^Stage "(.+)" skipped`)
 	agentLine  = regexp.MustCompile(`^Running on (\S+)`)
 	commitLine = regexp.MustCompile(`^Checking out Revision (\w{7,40}) \(.*\)`)
-	wordsLine  = regexp.MustCompile(`^Commit message: "(.*)"$`)
 )
 
 // Console is a run's console as far as it has been read.
@@ -62,11 +60,11 @@ type Console struct {
 	ended  map[int]bool
 	// skipped are the names of the stages that Jenkins said it skipped; one of the same name can have run.
 	skipped map[string]bool
-	// agents and revisions are kept with the stage they were named in, or the block around it.
-	agents    map[int]string
-	revisions map[int]Revision
-	// Revision is the first checkout of the run.
-	Revision Revision
+	// agents and commits are kept with the stage they were named in, or the block around it, and got is when an agent was.
+	agents, commits map[int]string
+	got             map[int]Time
+	// Commits is all that the run checked out, the first one first.
+	Commits []string
 	// Plan is the JSON of the pipeline's bench-plan line.
 	Plan string
 }
@@ -75,7 +73,7 @@ type Console struct {
 func New() *Console {
 	return &Console{
 		nodes: map[int]*node{}, ended: map[int]bool{}, skipped: map[string]bool{}, agents: map[int]string{},
-		revisions: map[int]Revision{},
+		commits: map[int]string{}, got: map[int]Time{},
 	}
 }
 
@@ -95,12 +93,13 @@ func (c *Console) Read(chunk string) {
 		if n != nil {
 			n.lines = append(n.lines, e.Line)
 		}
-		c.notice(e.Text, n)
+		c.notice(e.Line, n)
 	}
 }
 
 // notice keeps what a line says about the run or the stage that wrote it.
-func (c *Console) notice(text string, n *node) {
+func (c *Console) notice(l Line, n *node) {
+	text := l.Text
 	switch {
 	case c.Plan == "" && strings.HasPrefix(text, "bench-plan "):
 		if m := planLine.FindStringSubmatch(text); m != nil {
@@ -110,22 +109,18 @@ func (c *Console) notice(text string, n *node) {
 		if m := skipLine.FindStringSubmatch(text); m != nil {
 			c.skipped[m[1]] = true
 		}
-	case n == nil:
-	case strings.HasPrefix(text, "Running on "):
+	case strings.HasPrefix(text, "Running on ") && n != nil:
 		if m := agentLine.FindStringSubmatch(text); m != nil {
-			c.agents[c.block(n)] = m[1]
+			at := c.block(n)
+			c.agents[at], c.got[at] = m[1], l.At
 		}
 	case strings.HasPrefix(text, "Checking out Revision "):
 		if m := commitLine.FindStringSubmatch(text); m != nil {
-			c.revisions[c.block(n)] = Revision{Commit: m[1]}
-			c.Revision.Commit = cmp.Or(c.Revision.Commit, m[1])
-		}
-	case strings.HasPrefix(text, "Commit message: "):
-		if m := wordsLine.FindStringSubmatch(text); m != nil {
-			if own, ok := c.revisions[c.block(n)]; ok {
-				c.revisions[c.block(n)] = Revision{own.Commit, m[1]}
+			c.Commits = append(c.Commits, m[1])
+			// What Jenkins checks out to read the pipeline is in no node.
+			if n != nil {
+				c.commits[c.block(n)] = m[1]
 			}
-			c.Revision.Message = cmp.Or(c.Revision.Message, m[1])
 		}
 	}
 }
@@ -171,14 +166,26 @@ func (c *Console) stage(n *node, over bool) Stage {
 	s := Stage{ID: n.id, Name: n.label, Ended: over || c.ended[n.id]}
 	for up := range c.around(n.id) {
 		s.Agent = cmp.Or(s.Agent, c.agents[up.id])
-		if s.Revision.Commit == "" {
-			s.Revision = c.revisions[up.id]
-		}
+		s.Commit = cmp.Or(s.Commit, c.commits[up.id])
 		if branch, ok := strings.CutPrefix(up.label, branchLabel); ok && s.Branch == "" {
 			s.Branch = branch
 		}
 	}
 	return s
+}
+
+// Closed says whether Jenkins has closed a parallel branch, however often the run opened one of that name.
+func (c *Console) Closed(branch string) bool {
+	opened, closed := 0, 0
+	for _, n := range c.nodes {
+		if n.label == branchLabel+branch {
+			opened++
+			if c.ended[n.id] {
+				closed++
+			}
+		}
+	}
+	return opened > 0 && opened == closed
 }
 
 // Stages are the run's stages in the order they opened. In a run that is over every stage has ended.
@@ -212,7 +219,8 @@ func (c *Console) Stages(over bool) []Stage {
 	}
 	// The line about a skipped stage is in no node, so it tells only the name; the stage itself has a getContext and no step.
 	for i := range stages {
-		stages[i].Skipped = stages[i].Skipped && len(stages[i].Steps) == 0
+		s := &stages[i]
+		s.Skipped, s.First = s.Skipped && len(s.Steps) == 0, cmp.Or(c.got[s.ID], s.First)
 	}
 	return stages
 }

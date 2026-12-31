@@ -45,8 +45,8 @@ type Call struct {
 	Setscene *Count
 	Tasks    *Count
 	Summary  *Summary
-	// Started is when BitBake printed its first line, and Last its latest.
-	Started, Last console.Time
+	// Started is when BitBake printed its first line, Last its latest, and Closed its closing count.
+	Started, Last, Closed console.Time
 	// Settings and Layers are what the header lists: the settings, and each layer with its revision.
 	Settings, Layers map[string]string
 	// Ran are the tasks that ran to their end, Restored those that came from the cache, and Running those still open.
@@ -76,15 +76,42 @@ var (
 	plainName   = regexp.MustCompile(`^(.+?)-\d`)
 )
 
-// Ran says whether the lines are of a step that ran BitBake.
-func Ran(lines []console.Line) bool {
+// Calls reads each call of BitBake in what a step or a test printed. A call goes on until the next one begins.
+func Calls(lines []console.Line) []*Call {
+	var out []*Call
+	begun := false
+	from := 0
+	take := func(to int) {
+		if ran(lines[from:to]) {
+			out = append(out, Read(lines[from:to]))
+		}
+		from = to
+	}
+	for i, l := range lines {
+		text := l.Text[len(wrapperLine.FindString(l.Text)):]
+		if begun && strings.HasPrefix(text, "Loading cache") {
+			take(i)
+		}
+		begun = begun || beginLine.MatchString(text)
+	}
+	take(len(lines))
+	return out
+}
+
+// Failed says whether a task of the call failed.
+func (c *Call) Failed() bool {
+	return c.Summary != nil && c.Summary.Failed > 0 || slices.ContainsFunc(c.Ran, func(t Task) bool { return t.Failed })
+}
+
+// ran says whether the lines are of a call of BitBake.
+func ran(lines []console.Line) bool {
 	return slices.ContainsFunc(lines, func(l console.Line) bool {
 		return strings.Contains(l.Text, "Sstate summary:") || strings.HasPrefix(l.Text, "BB_VERSION ") ||
 			strings.HasPrefix(l.Text, "NOTE: Running ") && countLine.MatchString(l.Text)
 	})
 }
 
-// Read reads the output of a step that ran BitBake.
+// Read reads the output of one call of BitBake.
 func Read(lines []console.Line) *Call {
 	c := &Call{Settings: map[string]string{}, Layers: map[string]string{}, files: map[string]string{}}
 	r := reader{Call: c, issues: map[string]*Issue{}}
@@ -181,6 +208,7 @@ func (r *reader) work(text string, at console.Time) {
 		r.task(m[1], m[2], m[3], at)
 	} else if m := summaryLine.FindStringSubmatch(text); m != nil {
 		n := numbers(m)
+		r.Closed = at
 		r.Summary = &Summary{Attempted: n[1], NotRerun: n[2], Failed: n[3]}
 	}
 }

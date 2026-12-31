@@ -2,6 +2,12 @@
 package steps
 
 import (
+	"cmp"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/bitbake"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
@@ -31,13 +37,255 @@ type Pytest struct {
 	Counts map[string]int
 	// Calls are the BitBake calls in the output of each test that made any; of the whole session when it names no tests.
 	Calls [][]*bitbake.Call
+	// Building says that the last of them are of the test that is on.
+	Building bool
+
+	// files are the test files it named.
+	files []string
 }
 
+var (
+	testID     = regexp.MustCompile(`^[^\s:\[]+\.py::[^\s\[]+`)
+	resultLine = regexp.MustCompile(
+		`^(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)\b(?: \(.*?\))?\s*(?:\[\s*\d+%\])?\s*$`)
+	collectedLine = regexp.MustCompile(
+		`^(?:collecting \.\.\. )?collected (\d+) items?(?: / (\d+) deselected)?(?: / (\d+) selected)?`)
+	dotsLine    = regexp.MustCompile(`^(\S+\.py) [.FsExX]+\s*(?:\[\s*\d+%\])?$`)
+	bannerLine  = regexp.MustCompile(`^=+ (.+?) =+$`)
+	headingLine = regexp.MustCompile(`^_+ (.+?) _+$`)
+	stageOf     = regexp.MustCompile(`^ERROR at (?:setup|teardown) of `)
+	closing     = regexp.MustCompile(`\bin \d[\d.]*s\b`)
+	counted     = regexp.MustCompile(`(\d+) (\w+)`)
+
+	outcomes = map[string]boundary.ResultOutcome{
+		"PASSED": boundary.ResultOutcomePassed, "XPASS": boundary.ResultOutcomePassed, "FAILED": boundary.ResultOutcomeFailed,
+		"SKIPPED": boundary.ResultOutcomeSkipped, "XFAIL": boundary.ResultOutcomeSkipped, "ERROR": boundary.ResultOutcomeError,
+	}
+)
+
 // Start is the index of the line that a pytest session starts with, or -1.
-func Start([]console.Line) int { return -1 }
+func Start(lines []console.Line) int {
+	return slices.IndexFunc(lines, func(l console.Line) bool { return strings.Contains(l.Text, "test session starts") })
+}
+
+// readID takes a test's id off the start of a line; brackets in it balance, so parameters stay whole.
+func readID(text string) (id, rest string, ok bool) {
+	end := len(testID.FindString(text))
+	if end == 0 {
+		return "", "", false
+	}
+	if strings.HasPrefix(text[end:], "[") {
+		depth := 0
+		closed := strings.IndexFunc(text[end:], func(r rune) bool {
+			switch r {
+			case '[':
+				depth++
+			case ']':
+				depth--
+			}
+			return depth == 0
+		})
+		if closed < 0 {
+			return "", "", false
+		}
+		end += closed + 1
+	}
+	return text[:end], strings.TrimPrefix(text[end:], " "), true
+}
+
+// named is a test of that id, of which nothing else is known.
+func named(id string, outcome boundary.ResultOutcome) Test {
+	file, name, _ := strings.Cut(id, "::")
+	return Test{ID: id, File: file, Name: name, Outcome: outcome}
+}
+
+// session is a pytest run being read.
+type session struct {
+	Pytest
+	section  string
+	failures []failure
+	// short is pytest's closing list of failures.
+	short []Test
+	// output is what was printed since the latest test began.
+	output []console.Line
+}
+
+// failure is what pytest printed of a failure, under the heading it gave it.
+type failure struct {
+	heading string
+	lines   []string
+}
+
+const (
+	inFailures = "failures"
+	inSummary  = "summary"
+	inOther    = "other"
+)
 
 // Read reads a session from the line it starts with.
-func Read([]console.Line) *Pytest { return &Pytest{} }
+func Read(lines []console.Line) *Pytest {
+	s := &session{Pytest: Pytest{Started: lines[0].At}}
+	for _, l := range lines {
+		s.Last = cmp.Or(l.At, s.Last)
+		if s.collected(l.Text) || s.banner(l) {
+			continue
+		}
+		switch s.section {
+		case "":
+			s.run(l)
+		case inFailures:
+			s.fail(l.Text)
+		case inSummary:
+			word, what, _ := strings.Cut(l.Text, " ")
+			outcome, known := outcomes[word]
+			if id, _, ok := readID(what); ok && known {
+				s.short = append(s.short, named(id, outcome))
+			}
+		}
+	}
+	before := len(s.Calls)
+	s.built()
+	s.Building = len(s.Calls) > before && s.section == "" && s.Counts == nil
+	s.attach()
+	return &s.Pytest
+}
 
-// Complete takes names, results, reasons and times from the test report: the console can lose a test or name none.
-func (p *Pytest) Complete([]Case) {}
+func (s *session) collected(text string) bool {
+	m := collectedLine.FindStringSubmatch(text)
+	if m == nil {
+		return false
+	}
+	n := numbers(m)
+	s.Selected = cmp.Or(n[3], n[1]-n[2])
+	return true
+}
+
+func (s *session) banner(l console.Line) bool {
+	m := bannerLine.FindStringSubmatch(l.Text)
+	if m == nil {
+		return false
+	}
+	switch title := m[1]; {
+	case title == "FAILURES" || title == "ERRORS":
+		s.section = inFailures
+	case title == "short test summary info":
+		s.section = inSummary
+	case strings.HasSuffix(title, "summary"):
+		s.section = inOther
+	case closing.MatchString(title) || strings.HasPrefix(title, "no tests ran"):
+		s.Counts, s.Ended = map[string]int{}, l.At
+		for _, c := range counted.FindAllStringSubmatch(title, -1) {
+			s.Counts[strings.TrimSuffix(c[2], "s")] = numbers(c)[1]
+		}
+	}
+	return true
+}
+
+func (s *session) fail(text string) {
+	if m := headingLine.FindStringSubmatch(text); m != nil {
+		s.failures = append(s.failures, failure{heading: m[1]})
+	} else if n := len(s.failures); n > 0 {
+		s.failures[n-1].lines = append(s.failures[n-1].lines, text)
+	}
+}
+
+// run reads a line of the tests themselves: a test, the open test's result or output, or a file's dots.
+func (s *session) run(l console.Line) {
+	id, text, begins := readID(l.Text)
+	if begins {
+		s.begin(id, l.At)
+	} else {
+		text = l.Text
+		s.output = append(s.output, l)
+	}
+	if m := resultLine.FindStringSubmatch(text); m != nil && len(s.Tests) > 0 {
+		s.end(outcomes[m[1]], l.At)
+	} else if m := dotsLine.FindStringSubmatch(text); m != nil {
+		s.files = append(s.files, m[1])
+	}
+}
+
+// begin takes a line that starts with the id of a test: the next one, or the one before once more, which stopped on an
+// error after its result.
+func (s *session) begin(id string, at console.Time) {
+	if n := len(s.Tests); n > 0 && s.Tests[n-1].ID == id {
+		s.Tests[n-1].Outcome = boundary.ResultOutcomeRunning
+		return
+	}
+	s.end(boundary.ResultOutcomeError, at)
+	s.built()
+	test := named(id, boundary.ResultOutcomeRunning)
+	test.Started = at
+	s.Tests, s.files = append(s.Tests, test), append(s.files, test.File)
+}
+
+// end gives the latest test its result, unless it has one.
+func (s *session) end(outcome boundary.ResultOutcome, at console.Time) {
+	n := len(s.Tests)
+	if n == 0 || s.Tests[n-1].Outcome != boundary.ResultOutcomeRunning {
+		return
+	}
+	t := &s.Tests[n-1]
+	t.Outcome = outcome
+	if at != 0 && t.Started != 0 {
+		t.Took = new(int64(at - t.Started))
+	}
+}
+
+// built keeps the BitBake calls in what the latest test printed.
+func (s *session) built() {
+	if calls := bitbake.Calls(s.output); len(calls) > 0 {
+		s.Calls = append(s.Calls, calls)
+	}
+	s.output = nil
+}
+
+// attach gives each failure to the test it belongs to. One that no listed test claims is a test of its own.
+func (s *session) attach() {
+	for _, listed := range s.short {
+		if s.test(func(t Test) bool { return t.ID == listed.ID }) == nil {
+			s.Tests = append(s.Tests, listed)
+		}
+	}
+	for _, f := range s.failures {
+		if strings.HasPrefix(f.heading, "ERROR collecting ") {
+			continue
+		}
+		heading := stageOf.ReplaceAllString(f.heading, "")
+		head, _, _ := strings.Cut(heading, "[")
+		name := strings.ReplaceAll(head, ".", "::") + heading[len(head):]
+		t := s.test(func(t Test) bool { return strings.HasSuffix(t.ID, "::"+name) })
+		if t == nil {
+			s.Tests = append(s.Tests, Test{ID: name, Name: name, Outcome: boundary.ResultOutcomeFailed})
+			t = &s.Tests[len(s.Tests)-1]
+		}
+		if heading != f.heading {
+			t.Outcome = boundary.ResultOutcomeError
+		}
+		t.Reason = reason(strings.Join(f.lines, "\n"))
+	}
+}
+
+// test is the latest test of which something holds, or nil.
+func (s *session) test(holds func(Test) bool) *Test {
+	for i := range slices.Backward(s.Tests) {
+		if holds(s.Tests[i]) {
+			return &s.Tests[i]
+		}
+	}
+	return nil
+}
+
+// reason is a text without the empty lines around it; nil when nothing is left.
+func reason(text string) *string { return boundary.Known(strings.Trim(text, "\n")) }
+
+// numbers are a match's groups as numbers; a group that is absent or no number is zero.
+func numbers(m []string) []int {
+	out := make([]int, len(m))
+	for i := range m {
+		if n, err := strconv.Atoi(m[i]); err == nil {
+			out[i] = n
+		}
+	}
+	return out
+}

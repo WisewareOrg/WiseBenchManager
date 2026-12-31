@@ -4,12 +4,21 @@
 package runs
 
 import (
+	"cmp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/records"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/steps"
+)
+
+const (
+	// failed and aborted are Jenkins' words for a stage or a step that failed or was stopped.
+	failed  = "FAILED"
+	aborted = "ABORTED"
 )
 
 // Build is a run as Jenkins reports it.
@@ -21,9 +30,6 @@ type Build struct {
 	// Duration is in milliseconds; zero while the run goes on.
 	Duration int64 `json:"duration"`
 	Actions  []struct {
-		Revision struct {
-			Commit string `json:"SHA1"`
-		} `json:"lastBuiltRevision"`
 		Remotes []string `json:"remoteUrls"`
 	} `json:"actions"`
 }
@@ -64,10 +70,8 @@ func Ended(result string) boundary.PartState {
 
 // Reported is a stage as Jenkins' own summary has it.
 type Reported struct {
-	ID       string       `json:"id"`
-	Status   string       `json:"status"`
-	Started  console.Time `json:"startTimeMillis"`
-	Duration int64        `json:"durationMillis"`
+	ID     string `json:"id"`
+	Status string `json:"status"`
 	// Steps are known of a stage that ended FAILED or ABORTED.
 	Steps []ReportedStep `json:"stageFlowNodes"`
 }
@@ -89,10 +93,105 @@ type Source struct {
 	Console  *console.Console
 }
 
+// run is a run being read.
+type run struct {
+	Source
+	plan  []lane
+	parts []*part
+}
+
 // Read reads a run.
 func Read(from Source) boundary.Run {
-	return boundary.Run{Job: from.Job, Run: from.Run, Number: from.Build.Number, Builds: []boundary.Build{}, Tests: []boundary.TestRun{}}
+	r := read(from)
+	out := boundary.Run{
+		Job: from.Job, Run: from.Run, Number: from.Build.Number, Project: cmp.Or(from.Build.Source(), from.Job),
+		State: boundary.PartStateRunning, StartedAt: int64(from.Build.Timestamp), Log: boundary.LogStateKept,
+		Builds: []boundary.Build{}, Tests: []boundary.TestRun{},
+	}
+	if !from.Build.Building {
+		out.State, out.EndedAt = Ended(from.Build.Result), from.Build.Timestamp+console.Time(from.Build.Duration)
+	}
+	for _, p := range r.parts {
+		shown := r.shown(p)
+		// The parts are in the order they started, a test run before the builds inside it.
+		out.Commit = cmp.Or(out.Commit, shown.Commit)
+		if p.state == boundary.PartStateFailed && !from.Build.Building {
+			out.State = boundary.PartStateFailed
+		}
+		if p.kind == build {
+			out.Builds = append(out.Builds, boundary.Build{Part: shown, BuildPart: p.build()})
+		} else {
+			out.Tests = append(out.Tests, boundary.TestRun{Part: shown, TestPart: p.tests()})
+		}
+	}
+	return out
 }
 
 // Calls gives the BitBake calls of each build of a run, by part.
-func Calls(Source) map[string][]records.Call { return nil }
+func Calls(from Source) map[string][]records.Call {
+	out := map[string][]records.Call{}
+	for _, p := range read(from).parts {
+		if p.kind == build && p.stage != nil {
+			out[p.key] = p.calls
+		}
+	}
+	return out
+}
+
+func read(from Source) *run {
+	r := &run{Source: from, plan: readPlan(from.Console.Plan)}
+	stages := from.Console.Stages(!from.Build.Building)
+	for _, s := range stages {
+		if at := r.stage(s); at.reached() {
+			r.split(at)
+		}
+	}
+	for _, p := range r.parts {
+		p.judge()
+	}
+	r.unstarted()
+	return r
+}
+
+// stage is a stage of the run and what Jenkins says of it.
+type stage struct {
+	console.Stage
+	// lane is what the pipeline or the parallel branch calls what the stage works on; empty when neither says.
+	lane string
+	// said is what Jenkins' summary says of it; its status is empty when it says nothing.
+	said Reported
+	over bool
+}
+
+func (r *run) stage(s console.Stage) *stage {
+	out := &stage{Stage: s, lane: s.Branch}
+	if out.lane == "" && len(r.plan) == 1 {
+		out.lane = r.plan[0].Lane
+	}
+	if i := slices.IndexFunc(r.Reported, func(w Reported) bool { return w.ID == strconv.Itoa(s.ID) }); i >= 0 {
+		out.said = r.Reported[i]
+	}
+	out.over = !r.Build.Building || s.Ended && out.said.Status != "IN_PROGRESS"
+	return out
+}
+
+// reached says whether the stage was not skipped and has its machine.
+func (s *stage) reached() bool {
+	return !s.Skipped && (s.Agent != "" || len(s.Steps) > 0)
+}
+
+// ends says whether one of the steps ended with a status of Jenkins.
+func (s *stage) ends(status string, among []int) bool {
+	return slices.ContainsFunc(s.said.Steps, func(x ReportedStep) bool {
+		return x.Status == status && slices.ContainsFunc(among, func(id int) bool { return strconv.Itoa(id) == x.ID })
+	})
+}
+
+// unnamed is the status of a stage that failed or was stopped though none of its steps is said to have been; else empty.
+func (s *stage) unnamed() string {
+	if s.said.Status != failed && s.said.Status != aborted ||
+		slices.ContainsFunc(s.said.Steps, func(x ReportedStep) bool { return x.Status == failed || x.Status == aborted }) {
+		return ""
+	}
+	return s.said.Status
+}

@@ -27,7 +27,7 @@ func newReading() *reading {
 func (r *reading) more(ctx context.Context, jenkins upstream.Jenkins, job string, number int) (runs.Source, error) {
 	at := fmt.Sprintf("%s/%d", upstream.JobPath(job), number)
 	from := runs.Source{Job: job, Console: r.console}
-	if err := jenkins.JSON(ctx, at+"/api/json?tree=number,result,building,timestamp,duration,actions[remoteUrls,lastBuiltRevision[SHA1]]", &from.Build); err != nil {
+	if err := jenkins.JSON(ctx, at+"/api/json?tree=number,result,building,timestamp,duration,actions[remoteUrls]", &from.Build); err != nil {
 		return from, err
 	}
 	if !from.Build.Building {

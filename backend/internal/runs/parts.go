@@ -1,0 +1,434 @@
+package runs
+
+import (
+	"cmp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/bitbake"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/records"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/steps"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/words"
+)
+
+// part is a build or a test run.
+type part struct {
+	kind       kind
+	key, label string
+	lane       string
+	state      boundary.PartState
+	// stage is where it ran; nil when it has not started.
+	stage                *stage
+	started, ended, last console.Time
+	// over says that its own work has ended, and open that it went on until its stage ended.
+	over, open bool
+	// steps are the ids of the steps whose failure is its own.
+	steps []int
+	// calls are the BitBake calls of a build, and inside the test run it was made in.
+	calls  []records.Call
+	inside *part
+	// session is what the tests of a test run did, and reported says that the test report has them.
+	session  *steps.Pytest
+	reported bool
+}
+
+// span is a stretch of a stage: what ran up to a pytest session, and that session unless the stage ended before one.
+type span struct {
+	steps []int
+	last  console.Time
+	calls []records.Call
+	// before is how many of the steps ran before the first BitBake call.
+	before  int
+	session *steps.Pytest
+	// at is the step that ran the session.
+	at console.Step
+}
+
+func spans(s *stage) []span {
+	out := []span{{}}
+	for _, x := range s.Steps {
+		now := &out[len(out)-1]
+		own := x.Lines
+		start := steps.Start(own)
+		if start >= 0 {
+			own = own[:start]
+		}
+		for _, c := range bitbake.Calls(own) {
+			now.calls = append(now.calls, records.Call{Step: x.ID, Call: c})
+		}
+		if len(now.calls) == 0 {
+			now.before++
+		}
+		for _, l := range own {
+			now.last = cmp.Or(l.At, now.last)
+		}
+		if start < 0 {
+			now.steps = append(now.steps, x.ID)
+			continue
+		}
+		now.session, now.at = steps.Read(x.Lines[start:]), x
+		out = append(out, span{})
+	}
+	return out
+}
+
+// split finds the builds and test runs in a stage. A build has all of the stage up to a pytest session; one after a
+// session begins with its first BitBake call.
+func (r *run) split(s *stage) {
+	all := spans(s)
+	builds := slices.ContainsFunc(all, func(x span) bool { return len(x.calls) > 0 })
+	if len(all) == 1 && !builds && r.next(s.lane) == test {
+		p := &part{kind: test, stage: s, session: &steps.Pytest{}, steps: all[0].steps, last: all[0].last, open: true, over: s.over}
+		p.started, p.ended = s.First, s.Last
+		r.add(p, words.Stage(s.Name))
+		r.report(s, []*part{p})
+		return
+	}
+	var tests []*part
+	for i, x := range all {
+		if len(x.calls) > 0 || len(all) == 1 {
+			p := &part{kind: build, stage: s, calls: x.calls, steps: x.steps, last: x.last, open: x.session == nil, over: s.over}
+			p.started, p.ended = s.First, s.Last
+			if i > 0 {
+				p.started, p.steps = x.calls[0].Started, x.steps[min(x.before, len(x.steps)):]
+			}
+			if x.session != nil {
+				p.over, p.ended = true, x.session.Started
+			}
+			r.add(p, "Build")
+		}
+		if x.session == nil {
+			continue
+		}
+		p := &part{kind: test, stage: s, session: x.session, steps: []int{x.at.ID}, last: x.session.Last}
+		p.started, p.ended = x.session.Started, cmp.Or(x.session.Ended, x.session.Last)
+		p.over = x.session.Counts != nil || s.over
+		p.open = x.session.Counts == nil && i == len(all)-2 && len(all[i+1].steps) == 0
+		if !builds {
+			p.steps = append(p.steps, x.steps...)
+		}
+		label := words.Stage(s.Name)
+		if suite := words.Suite(x.at.Command); suite != "" {
+			label = words.Name(suite) + " tests"
+		}
+		r.add(p, label)
+		tests = append(tests, p)
+		r.within(p)
+	}
+	r.report(s, tests)
+}
+
+// next is the kind of the declared step that follows the parts already found; without one, a lane's first part is a build.
+func (r *run) next(lane string) kind {
+	have := 0
+	for _, p := range r.parts {
+		if p.lane == lane && p.inside == nil {
+			have++
+		}
+	}
+	if declared := r.declared(lane); have < len(declared) {
+		return declared[have].Kind
+	}
+	if have == 0 {
+		return build
+	}
+	return test
+}
+
+// declared are the builds and tests that the plan names for a lane.
+func (r *run) declared(name string) []planned {
+	for _, l := range r.plan {
+		if l.Lane == name {
+			return l.Steps
+		}
+	}
+	return nil
+}
+
+// add names a part after the first declared step of its kind that has not started, else after its stage.
+func (r *run) add(p *part, label string) {
+	p.lane = p.stage.lane
+	r.parts = append(r.parts, p)
+	declared := r.declared(p.lane)
+	if i := slices.IndexFunc(declared, func(d planned) bool { return d.Kind == p.kind && d.part == nil }); i >= 0 {
+		p.key, p.label, declared[i].part = declared[i].key, declared[i].Label, p
+		return
+	}
+	slug := cmp.Or(words.Slug(words.Stage(p.stage.Name)), "stage")
+	p.key, p.label = r.unused(cmp.Or(p.lane, "-")+"."+slug), label
+}
+
+// unused is a name that neither a part nor a declared step has.
+func (r *run) unused(name string) string {
+	return unused(name, func(key string) bool {
+		return slices.ContainsFunc(r.parts, func(p *part) bool { return p.key == key }) ||
+			slices.ContainsFunc(r.plan, func(l lane) bool {
+				return slices.ContainsFunc(l.Steps, func(d planned) bool { return d.key == key })
+			})
+	})
+}
+
+// unused is the name, or, when it is taken, the name with ~2 or the next number that is free.
+func unused(name string, taken func(string) bool) string {
+	out := name
+	for n := 2; taken(out); n++ {
+		out = name + "~" + strconv.Itoa(n)
+	}
+	return out
+}
+
+// within adds the builds that the tests of a test run made.
+func (r *run) within(p *part) {
+	for i, calls := range p.session.Calls {
+		last := calls[len(calls)-1]
+		b := &part{
+			kind: build, label: "Build", key: r.unused(p.key + ".build"), lane: p.lane, stage: p.stage, inside: p,
+			started: calls[0].Started, ended: cmp.Or(last.Closed, last.Last), last: last.Last,
+			over: last.Summary != nil || p.over || i < len(p.session.Calls)-1 || !p.session.Building,
+		}
+		for _, c := range calls {
+			b.calls = append(b.calls, records.Call{Step: p.steps[0], Call: c})
+		}
+		r.parts = append(r.parts, b)
+	}
+}
+
+// report gives the test runs of a stage the cases that were reported in it. Two sessions are told apart by the files
+// they named.
+func (r *run) report(s *stage, tests []*part) {
+	if r.Report == nil || len(tests) == 0 {
+		return
+	}
+	cases := make([][]steps.Case, len(tests))
+	for _, suite := range r.Report.Suites {
+		if !slices.Contains(suite.Blocks, strconv.Itoa(s.ID)) {
+			continue
+		}
+		for _, c := range suite.Cases {
+			of := max(0, slices.IndexFunc(tests, func(p *part) bool { return p.session.Names(c) }))
+			cases[of] = append(cases[of], c)
+		}
+	}
+	for i, p := range tests {
+		p.reported = len(cases[i]) > 0
+		p.session.Complete(cases[i])
+	}
+}
+
+// judge says how a part stands that has started.
+func (p *part) judge() {
+	unnamed := ""
+	if p.open {
+		unnamed = p.stage.unnamed()
+	}
+	broke := p.stage.ends(failed, p.steps) || unnamed == failed
+	cut := p.stage.ends(aborted, p.steps) || unnamed == aborted
+	switch {
+	case !p.over:
+		p.state = boundary.PartStateRunning
+	case broke, p.bad():
+		p.state = boundary.PartStateFailed
+	case p.kind == build && p.inside == nil && p.stage.said.Status == "":
+		p.state = boundary.PartStateUnknown
+	case cut, slices.ContainsFunc(p.calls, func(c records.Call) bool { return c.Summary == nil }):
+		p.state = boundary.PartStateStopped
+	case p.kind == test && p.session.Counts == nil && !p.reported:
+		p.state = boundary.PartStateUnknown
+	default:
+		p.state = boundary.PartStatePassed
+	}
+}
+
+// bad says whether BitBake or pytest tells of a failure.
+func (p *part) bad() bool {
+	if p.kind == build {
+		return slices.ContainsFunc(p.calls, func(c records.Call) bool { return c.Failed() })
+	}
+	// The closing line can count a failure that is named nowhere.
+	return p.session.Counts["failed"]+p.session.Counts["error"] > 0 || slices.ContainsFunc(p.session.Tests, func(t steps.Test) bool {
+		return fails(t.Outcome)
+	})
+}
+
+func fails(o boundary.ResultOutcome) bool {
+	return o == boundary.ResultOutcomeFailed || o == boundary.ResultOutcomeError
+}
+
+// unstarted adds the declared steps that have not started. One will not start any more once its lane or the run has
+// ended, or when it follows a build that made nothing or a step that will not start either.
+func (r *run) unstarted() {
+	for _, l := range r.plan {
+		ended := !r.Build.Building || r.Console.Closed(l.Lane)
+		never := map[string]bool{}
+		for i := range l.Steps {
+			d := &l.Steps[i]
+			if d.part != nil {
+				never[d.ID] = d.Kind == build && (d.part.state == boundary.PartStateFailed || d.part.state == boundary.PartStateStopped)
+				continue
+			}
+			state := boundary.PartStateWaiting
+			if ended || slices.ContainsFunc(d.After, func(id string) bool { return never[id] }) {
+				state, never[d.ID] = boundary.PartStateNotrun, true
+			}
+			r.parts = append(r.parts, &part{kind: d.Kind, key: d.key, label: d.Label, lane: l.Lane, state: state})
+		}
+	}
+}
+
+// machine is the kind of machine of a part; empty when it is not known.
+func (r *run) machine(p *part) string {
+	if p.lane != "" {
+		return p.lane
+	}
+	known := map[string]bool{}
+	for _, l := range r.plan {
+		known[l.Lane] = true
+	}
+	own := ""
+	for _, o := range r.parts {
+		name := o.lane
+		for _, c := range o.calls {
+			name = cmp.Or(name, c.Machine)
+		}
+		if name == "" {
+			continue
+		}
+		known[name] = true
+		if o == p || o.stage == p.stage {
+			own = cmp.Or(own, name)
+		}
+	}
+	// A part of which nothing names the kind, in a run that has only one, is of that one.
+	if own == "" && len(known) == 1 {
+		for name := range known {
+			return name
+		}
+	}
+	return cmp.Or(own, p.stage.Agent)
+}
+
+// commit is what a part built or tested; empty when nobody recorded it.
+func (r *run) commit(p *part) string {
+	if p.kind == build {
+		return r.built(p)
+	}
+	for _, o := range r.parts {
+		if o.kind == build && o.inside == nil && o.lane == p.lane && o.stage != nil {
+			return r.built(o)
+		}
+	}
+	if r.Report != nil {
+		for _, suite := range r.Report.Suites {
+			if slices.Contains(suite.Blocks, strconv.Itoa(p.stage.ID)) && suite.Properties.ImageCommit != "" {
+				return suite.Properties.ImageCommit
+			}
+		}
+	}
+	return ""
+}
+
+// built is the checkout of the run that BitBake names among its layers, else the one of the build's stage. A pipeline
+// can check a branch out and then move to the commit of the run.
+func (r *run) built(p *part) string {
+	for _, c := range p.calls {
+		for _, commit := range r.Console.Commits {
+			for _, layer := range c.Layers {
+				if strings.Contains(layer, commit) {
+					return commit
+				}
+			}
+		}
+	}
+	return p.stage.Commit
+}
+
+// shown is what the pages are told of any part.
+func (r *run) shown(p *part) boundary.Part {
+	out := boundary.Part{Key: p.key, Label: p.label, State: p.state}
+	if p.stage == nil {
+		out.Machine = &p.lane
+		return out
+	}
+	out.Machine, out.Commit = boundary.Known(r.machine(p)), boundary.Known(r.commit(p))
+	out.StartedAt, out.LastOutputAt = p.started, p.last
+	if p.inside != nil {
+		out.Waits = []boundary.Wait{}
+	}
+	if p.over {
+		out.EndedAt = p.ended
+	}
+	if out.EndedAt != 0 && out.StartedAt != 0 {
+		out.DurationMs = new(int64(out.EndedAt - out.StartedAt))
+	}
+	return out
+}
+
+func (p *part) build() boundary.BuildPart {
+	out := boundary.BuildPart{Products: []boundary.Product{}, Working: []boundary.WorkingStep{}, Failures: []boundary.StepFailure{}}
+	if p.inside != nil {
+		out.Inside = &p.inside.key
+	}
+	for _, c := range p.calls {
+		if n := c.Sstate; n != nil {
+			out.Lookups = cmp.Or(out.Lookups, &boundary.Lookups{})
+			out.Lookups.Wanted += n.Wanted
+			out.Lookups.Found += n.Local + n.Mirrors
+		}
+		for _, t := range c.Ran {
+			if t.Failed {
+				out.Failures = append(out.Failures, boundary.StepFailure{Software: t.Recipe, Step: t.Name})
+			}
+		}
+	}
+	if !p.over && len(p.calls) > 0 {
+		for _, t := range p.calls[len(p.calls)-1].Running {
+			out.Working = append(out.Working, boundary.WorkingStep{Software: t.Recipe, Step: t.Name, Since: t.Start})
+		}
+	}
+	return out
+}
+
+func (p *part) tests() boundary.TestPart {
+	if p.stage == nil {
+		return boundary.TestPart{}
+	}
+	out := boundary.TestPart{Total: p.total()}
+	if !p.over {
+		out.Results = []boundary.Result{}
+	}
+	for i, t := range p.session.Tests {
+		if p.over && t.Outcome == boundary.ResultOutcomeRunning {
+			t.Outcome = boundary.ResultOutcomeUnfinished
+		}
+		out.Results = append(out.Results, boundary.Result{
+			Test: t.ID, File: t.File, Name: t.Name, Outcome: t.Outcome, Order: i, StartedAt: t.Started, Ms: t.Took, Reason: t.Reason,
+			Values: []boundary.Value{},
+		})
+	}
+	slices.SortStableFunc(out.Results, func(a, b boundary.Result) int { return cmp.Compare(rank(a.Outcome), rank(b.Outcome)) })
+	return out
+}
+
+// rank puts the failures first.
+func rank(o boundary.ResultOutcome) int {
+	if fails(o) {
+		return 0
+	}
+	return 1
+}
+
+// total is how many tests there are, as far as the session or its report says.
+func (p *part) total() *int {
+	counted := 0
+	for _, word := range []string{"passed", "failed", "error", "skipped", "xfailed", "xpassed"} {
+		counted += p.session.Counts[word]
+	}
+	n := cmp.Or(p.session.Selected, max(counted, len(p.session.Tests)))
+	if n == 0 || p.session.Selected == 0 && p.session.Counts == nil && !p.reported {
+		return nil
+	}
+	return &n
+}
