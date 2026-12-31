@@ -62,3 +62,49 @@ describe('annotated console (real chunk of a parallel pipeline)', () => {
     );
   });
 });
+
+describe('annotated console (small inputs)', () => {
+  const texts = (html: string) =>
+    new HtmlLogParser().feed(html).map((e) => (e as { text: string }).text);
+
+  it('decodes named and numeric entities', () => {
+    expect(texts('a &lt;b&gt; &amp; &quot;q&quot; &apos;s&apos;&nbsp;x &#65;&#x42;&#X43;\n')).toEqual([
+      'a <b> & "q" \'s\' x ABC',
+    ]);
+  });
+
+  it('breaks the line at a line break tag and drops the other inline tags', () => {
+    expect(texts('one<br>two <b>bold</b> <a href="x">link</a>\n')).toEqual(['one', 'two bold link']);
+  });
+
+  it('strips terminal colour codes and the carriage return of a Windows line end', () => {
+    expect(texts('\u001b[32mgreen\u001b[0m\r\n')).toEqual(['green']);
+  });
+
+  it('keeps text inside a span it does not know with the line around it', () => {
+    expect(texts('a<span class="x">b</span><span>c</span>\n')).toEqual(['abc']);
+  });
+
+  it('gives a line no time when the stamp does not parse, and keeps the text after it whole', () => {
+    const events = new HtmlLogParser().feed('<span style="display: none">[garbage]</span>text\n');
+
+    expect(events).toEqual([{ type: 'line', node: null, t: null, text: 'text' }]);
+  });
+
+  it('gives text after a node closed in the same chunk to no node', () => {
+    const events = new HtmlLogParser().feed('<span class="pipeline-node-3">in\n</span>after\n');
+
+    expect(events).toEqual([
+      { type: 'line', node: 3, t: null, text: 'in' },
+      { type: 'line', node: null, t: null, text: 'after' },
+    ]);
+  });
+
+  it('reads a node name that holds a nested span', () => {
+    const events = new HtmlLogParser().feed(
+      '<span class="pipeline-new-node" nodeId="5" startId="4" enclosingId="2" label="L">[Pipeline] <span>sh</span></span>',
+    );
+
+    expect(events).toEqual([{ type: 'node', id: 5, startId: 4, enclosingId: 2, label: 'L', name: 'sh' }]);
+  });
+});

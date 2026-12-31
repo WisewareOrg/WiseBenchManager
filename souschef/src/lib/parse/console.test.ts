@@ -124,3 +124,155 @@ describe('the plan line', () => {
     expect(readPlan(null)).toBeNull();
   });
 });
+
+describe('console model (what the lines announce)', () => {
+  const open = (id: number, enclosingId: number | null, name: string, label: string | null = null): LogEvent => ({
+    type: 'node',
+    id,
+    startId: label === null ? null : id,
+    enclosingId,
+    label,
+    name,
+  });
+  const said = (node: number | null, text: string, t: number | null = null): LogEvent => ({
+    type: 'line',
+    node,
+    t,
+    text,
+  });
+  const stageIn = (...events: LogEvent[]): ConsoleModel => {
+    const m = new ConsoleModel();
+    m.apply([open(2, null, '{ (image)', 'image'), open(3, 2, 'sh'), ...events]);
+    return m;
+  };
+
+  it('keeps the first commit, commit message and plan and ignores the later ones', () => {
+    const m = stageIn(
+      said(3, 'Checking out Revision 1234567890abcdef (origin/main)'),
+      said(3, 'Checking out Revision fedcba0987654321 (origin/other)'),
+      said(3, 'Commit message: "first"'),
+      said(3, 'Commit message: "second"'),
+      said(3, 'bench-plan {"v":2}'),
+      said(3, 'bench-plan {"v":3}'),
+    );
+
+    expect([m.commit, m.ref, m.commitMessage, m.plan]).toEqual([
+      '1234567890abcdef',
+      'origin/main',
+      'first',
+      '{"v":2}',
+    ]);
+  });
+
+  it('reads the verdict, a skipped stage and a failed step from their lines', () => {
+    const m = stageIn(
+      said(3, 'Finished: FAILURE'),
+      said(3, 'Stage "deploy" skipped due to earlier failure(s)'),
+      said(3, 'ERROR: script returned exit code 2'),
+    );
+
+    expect(m.verdict).toBe('FAILURE');
+    expect(m.stages().map((s) => [s.skipped, s.steps.map((x) => x.failed)])).toEqual([[false, [true]]]);
+  });
+
+  it('marks a stage skipped when a line names it', () => {
+    const m = stageIn(said(null, 'Stage "image" skipped due to when conditional'));
+
+    expect(m.stages().map((s) => s.skipped)).toEqual([true]);
+  });
+
+  it('gives a stage the agent named inside it', () => {
+    const m = stageIn(said(3, 'Running on bench-1 in /ws'));
+
+    expect(m.stages().map((s) => s.agent)).toEqual(['bench-1']);
+  });
+
+  it('gives a stage the agent of the node block that encloses it, however deep, and none when no block names one', () => {
+    const m = new ConsoleModel();
+    m.apply([
+      open(2, null, 'node', 'block'),
+      open(3, 2, '{ (outer)', 'outer'),
+      open(4, 3, '{ (image)', 'image'),
+      said(2, 'Running on bench-2 in /ws'),
+      open(5, null, '{ (lonely)', 'lonely'),
+      open(6, 99, '{ (orphan)', 'orphan'),
+    ]);
+
+    expect(m.stages().map((s) => [s.name, s.agent])).toEqual([
+      ['outer', 'bench-2'],
+      ['image', 'bench-2'],
+      ['lonely', null],
+      ['orphan', null],
+    ]);
+  });
+
+  it('ignores a running-on line that no node wrote', () => {
+    const m = stageIn(said(null, 'Running on bench-1 in /ws'));
+
+    expect(m.stages().map((s) => s.agent)).toEqual([null]);
+  });
+
+  it('ends a stage when its block closes, and the whole model when it is complete', () => {
+    const m = stageIn({ type: 'node', id: 90, startId: 2, enclosingId: null, label: null, name: 'end' });
+    const open2 = stageIn();
+
+    expect(m.stages().map((s) => s.ended)).toEqual([true]);
+    expect(open2.stages().map((s) => s.ended)).toEqual([false]);
+    open2.complete = true;
+    expect(open2.stages().map((s) => s.ended)).toEqual([true]);
+  });
+
+  it('ignores a node it has already seen', () => {
+    const m = stageIn(open(3, 2, 'echo'));
+
+    expect(m.stages().map((s) => s.steps.map((x) => x.tool))).toEqual([['sh']]);
+  });
+
+  it('holds the lines of an unknown or absent node outside every step', () => {
+    const m = stageIn(said(null, 'before'), said(77, 'stray'), said(3, 'inside'));
+
+    expect(m.linesOf().map((l) => l.text)).toEqual(['before', 'stray', 'inside']);
+    expect(m.linesOf(3).map((l) => l.text)).toEqual(['inside']);
+    expect(m.linesOf(404)).toEqual([]);
+  });
+
+  it('times a stage by its own output lines and by none when it wrote none', () => {
+    const m = stageIn(said(3, 'b', 20), said(3, 'a', 10), said(3, 'c', 15));
+    m.apply([open(8, null, '{ (quiet)', 'quiet')]);
+
+    expect(m.stages().map((s) => [s.name, s.firstAt, s.lastAt])).toEqual([
+      ['image', 10, 20],
+      ['quiet', null, null],
+    ]);
+  });
+
+  it('names a shell step by its tool when it echoed no command, and drops the context step', () => {
+    const m = stageIn(said(3, 'plain output'), open(4, 2, 'getContext'), open(5, 2, 'echo'));
+
+    expect(m.stages().map((s) => s.steps.map((x) => [x.tool, x.command]))).toEqual([
+      [
+        ['sh', 'sh'],
+        ['echo', 'echo'],
+      ],
+    ]);
+  });
+
+  it('loads a model stored before the optional parts were kept', () => {
+    const saved = stageIn(said(3, 'x', 5), said(3, 'untimed')).save();
+    const old: Saved = {
+      nodes: saved.nodes,
+      outside: saved.outside,
+      agents: saved.agents,
+      skipped: saved.skipped,
+      commit: null,
+      ref: null,
+      commitMessage: null,
+      verdict: null,
+    };
+
+    const m = ConsoleModel.load(old);
+
+    expect(m.plan).toBeNull();
+    expect(m.stages().map((s) => [s.ended, s.steps.some((x) => x.failed)])).toEqual([[false, false]]);
+  });
+});
