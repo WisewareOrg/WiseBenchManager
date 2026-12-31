@@ -52,7 +52,7 @@
 	 * that ran) last finished. Until that step has finished in the newest run, the run before it that did.
 	 */
 	const standing = (lane: string) => {
-		const mine = [...core.builds.filter((b) => b.board === lane), ...core.tests.filter((t) => t.board === lane)].sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
+		const mine = [...core.builds.filter((b) => b.board === lane), ...core.tests.filter((t) => t.board === lane)].sort((a, b) => (b.startedAt ?? Infinity) - (a.startedAt ?? Infinity));
 		const newest = mine[0];
 		if (!newest) return undefined;
 		const here = (x: { job: string; number: number }) => x.job === newest.job && x.number === newest.number;
