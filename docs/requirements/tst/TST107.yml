@@ -10,13 +10,13 @@ rationale: |
   A build cache with no software to list can still be full. It waits for its test, due in pull
   request #236.
 ref: ''
-reviewed: CPovXr4PxmqVHiG-8izWlDJOtEZI4mOJGjLGSFHXQxI=
+reviewed: EAtH0RtvyegyHu0Qai7iUUZmIR0uTPAWdx4-GLp1gTQ=
 status: proposed
 text: |
   Given a build cache whose space can be read and whose contents cannot, and one that holds only
-  fetched sources. Look at the space of each piece of software in them. Expect neither to be shown
-  as empty.
+  fetched sources. Look at the space of each piece of software in them. Expect the first not to be
+  shown as holding no software, and the second not to be shown as empty.
 verification-justification: |
-  Test. It settles that a list with nothing in it is not mistaken for an empty build cache; it
-  does not say why the contents cannot be read.
+  Test. It settles that unknown contents are not mistaken for none, nor a build cache of sources
+  for an empty one; it does not say why the contents cannot be read.
 verification-method: test
