@@ -10,12 +10,10 @@
   import Lead from '#lib/components/Lead.svelte';
   import Mark from '#lib/components/Mark.svelte';
   import { cachesLead } from '#lib/lead';
-  import type { load } from './+page.server';
 
-  const { data }: { data: Awaited<ReturnType<typeof load>> } = $props();
   const live = getLive();
   $effect(() => live.use('caches'));
-  const snapshot = $derived(live.caches ?? data.caches);
+  const snapshot = $derived(live.caches ?? { health: { ok: true, error: null, at: null }, data: null, link: null });
   const c = $derived(snapshot.data);
   const builds = $derived(live.core!.builds.filter((b) => b.cache));
   const lead = $derived(cachesLead(live.core!, snapshot.health));
@@ -44,7 +42,7 @@
 <div>
   <h1 class="title">Caches</h1>
   <p class="dim">
-    Held by bakery{holders}. {#if data.bakeryLink}<a class="link" href={data.bakeryLink}>Open bakery</a>{/if}
+    Held by bakery{holders}. {#if snapshot.link}<a class="link" href={snapshot.link}>Open bakery</a>{/if}
   </p>
 </div>
 <Lead {lead} />
@@ -61,28 +59,30 @@
   <section class="panel">
     <h2 class="head">What keeps missing</h2>
     <p class="small dim" style="margin: 4px 0 12px">
-      Recipes built or packaged again more than once: the task time in all, and in how many of the {missing?.[0]
-        ?.of ?? 0} builds held.
+      Recipes built or packaged again more than once: the task time in all, and in how many of the {missing?.[0]?.of ??
+        0} builds held.
     </p>
     {#if missing?.length}
       <Built
         list={missing}
-        href={(m) =>
+        href={(m: Missing) =>
           `${buildHref(m.last.job, m.last.number, m.last.board)}/recipes/${encodeURIComponent(m.recipe)}`}
         limit={12}
       />
       <p class="small faint" style="margin-top: 12px">
-        {missing.length > 12 ? `And ${n(missing.length - 12)} more. ` : ''}BitBake records that a recipe missed, not which
-        input changed.
+        {missing.length > 12 ? `And ${n(missing.length - 12)} more. ` : ''}BitBake records that a recipe missed, not
+        which input changed.
       </p>
-    {:else}<p class="dim">{missing ? 'No recipe was built or packaged twice.' : 'Reading what the builds left…'}</p>{/if}
+    {:else}<p class="dim">
+        {missing ? 'No recipe was built or packaged twice.' : 'Reading what the builds left…'}
+      </p>{/if}
   </section>
   <section class="panel">
     <h2 class="head">What takes the space</h2>
     {#if space}
       <p class="small dim" style="margin: 4px 0 12px">
-        {bytes(space.bytes)} of shared state from {plural(space.recipes.length, 'recipe')}. Versions counts the different
-        results held of one task.
+        {bytes(space.bytes)} of shared state from {plural(space.recipes.length, 'recipe')}. Versions counts the
+        different results held of one task.
       </p>
       {#each heaviest as w (w.recipe)}
         <div class="weight small">
@@ -178,8 +178,8 @@
     </span>
   </div>
   <p class="dim" style="margin-top: 8px">
-    {#if c?.gcActivity?.length}
-      {plural(c.gcActivity.length, 'run')} recorded for this organisation.
+    {#if c?.collections}
+      {plural(c.collections, 'run')} recorded for this organisation.
     {:else if c?.instance}
       It has never run here.{#if c.instance.gc_enabled}
         It sweeps every {goDuration(c.instance.gc_interval)} and leaves anything newer than {goDuration(

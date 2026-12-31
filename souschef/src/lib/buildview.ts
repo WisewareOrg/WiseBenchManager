@@ -36,7 +36,7 @@ export function timeline(r: BuildRecord): { origin: number; length: number; offs
   const starts = r.calls.map((c) => c.started_ms);
   const origin = starts.at(0) ?? 0;
   const offsets = starts.map((s) => s - origin);
-  const length = Math.max(0, ...r.calls.map((c) => (c.started_ms) - origin + c.duration_ms));
+  const length = Math.max(0, ...r.calls.map((c) => c.started_ms - origin + c.duration_ms));
   return { origin, length, offsets };
 }
 
@@ -63,19 +63,19 @@ export function tasks(r: BuildRecord): TaskRow[] {
 /** The recipes that ran or were restored, the longest first. */
 export function recipes(r: BuildRecord): RecipeRow[] {
   const by = new Map<string, RecipeRow>();
-  const row = (recipe: string, call: CallRecord, version = ''): RecipeRow => {
+  const row = (recipe: string, call: CallRecord): RecipeRow => {
     let x = by.get(recipe);
     if (!x) {
       by.set(
         recipe,
-        (x = { recipe, version, layer: '', taskMs: 0, cpuMs: 0, ran: 0, restored: 0, compiled: false, tasks: [] }),
+        (x = { recipe, version: '', layer: '', taskMs: 0, cpuMs: 0, ran: 0, restored: 0, compiled: false, tasks: [] }),
       );
     }
     x.layer ||= call.recipe_layers[recipe] ?? '';
     return x;
   };
   for (const t of tasks(r)) {
-    const x = row(t.recipe, r.calls.at(t.call)!, t.version);
+    const x = row(t.recipe, r.calls.at(t.call)!);
     x.version ||= t.version;
     x.taskMs += t.end - t.start;
     x.cpuMs += t.cpuMs ?? 0;
@@ -113,10 +113,12 @@ export function timeSay(r: BuildRecord): string {
     const top = recipes(r).at(0)!;
     return `Nothing was compiled. BitBake took ${dur(first)} to start its first task; ${top.recipe} took most of the rest.`;
   }
-  const [slowest, next] = recipes(r);
+  const list = recipes(r);
+  const slowest = list.at(0)!;
+  const next = list.at(1);
   const full = fullShare(r);
   return [
-    `${slowest!.recipe} took the most: ${plural(slowest!.ran, 'task')}, ${dur(slowest!.taskMs)} added up`,
+    `${slowest.recipe} took the most: ${plural(slowest.ran, 'task')}, ${dur(slowest.taskMs)} added up`,
     next ? `; then ${next.recipe}, ${dur(next.taskMs)}.` : '.',
     full === null ? '' : ` The processor was full for ${String(Math.round(full * 100))}% of the build.`,
   ].join('');
@@ -143,9 +145,7 @@ export interface ImageRecipe {
 }
 
 /** The image by recipe, largest first; what needs a package is read from the dependency edges. */
-export function imageByRecipe(
-  r: BuildRecord,
-): { rootfsKib: number; recipes: ImageRecipe[]; packages: number } | null {
+export function imageByRecipe(r: BuildRecord): { rootfsKib: number; recipes: ImageRecipe[]; packages: number } | null {
   const call = r.calls.findLast((c) => c.image);
   const image = call?.image;
   if (!image) return null;

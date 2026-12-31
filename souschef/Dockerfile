@@ -1,6 +1,6 @@
 # Build from the repository root: docker build -f souschef/Dockerfile .
-# The node version is the one mise.toml pins.
-FROM node:24.19.0-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43 AS build
+# The node and go versions are the ones mise.toml pins.
+FROM node:24.19.0-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43 AS pages
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY souschef/package.json souschef/
@@ -8,16 +8,16 @@ RUN npm ci --ignore-scripts --workspace souschef
 COPY souschef souschef
 RUN npm run build --workspace souschef
 
-FROM node:24.19.0-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=18090 SOUSCHEF_DATA_DIR=/data
-WORKDIR /app
-COPY --from=build /app/souschef/package.json ./
-COPY --from=build /app/souschef/build ./build
-# What the app keeps between restarts. The mounted volume must be writable by 1000:100; the root filesystem can be read-only.
-RUN mkdir /data && chown 1000:100 /data
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS server
+WORKDIR /src
+COPY souschef/backend ./
+RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -o /souschef .
+
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+COPY --from=server /souschef /usr/local/bin/souschef
+COPY --from=pages /app/souschef/build /srv/souschef
 USER 1000:100
-VOLUME /data
 EXPOSE 18090
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
-	CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/healthz`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-CMD ["node", "build"]
+	CMD ["wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:18090/healthz"]
+ENTRYPOINT ["/usr/local/bin/souschef", "-listen", ":18090", "-pages", "/srv/souschef"]

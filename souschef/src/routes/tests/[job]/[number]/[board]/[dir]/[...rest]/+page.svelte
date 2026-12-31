@@ -16,7 +16,7 @@
   import TestOutput from '#lib/components/TestOutput.svelte';
   import { downloadHref, logHref } from '#lib/components/links';
   import type { TestPage } from '#lib/types';
-  import type { load } from './+page.server';
+  import type { load } from './+page';
 
   const { data }: { data: Awaited<ReturnType<typeof load>> } = $props();
   const live = getLive();

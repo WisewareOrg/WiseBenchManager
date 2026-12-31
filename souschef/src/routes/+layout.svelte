@@ -8,7 +8,7 @@
   import Notices from '#lib/components/Notices.svelte';
   import Side from '#lib/components/Side.svelte';
   import { provideLive } from '#lib/live.svelte';
-  import type { load } from './+layout.server';
+  import type { load } from './+layout';
 
   const { data, children }: { data: Awaited<ReturnType<typeof load>>; children: Snippet } = $props();
   // svelte-ignore state_referenced_locally

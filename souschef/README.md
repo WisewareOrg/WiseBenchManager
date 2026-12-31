@@ -8,7 +8,7 @@ A read-only web view of the Yocto builds and board tests Jenkins runs, with what
 SOUSCHEF_ENV_FILE=/path/to/souschef.env souschef/start.sh
 ```
 
-`start.sh` installs (at the repository root) and builds if needed, then serves on `127.0.0.1:18090` (the container listens on all interfaces). `example.env` lists the settings. All of them are environment variables; the server reads them and the browser never sees them.
+`start.sh` installs (at the repository root) and builds the pages if needed, then serves on `127.0.0.1:18090`. It needs node and go, which `mise install` brings. `example.env` lists the settings. All of them are environment variables; the server reads them and the browser never sees them.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -16,22 +16,17 @@ SOUSCHEF_ENV_FILE=/path/to/souschef.env souschef/start.sh
 | `JENKINS_PUBLIC_URL` | Jenkins as the browser reaches it ("Open in Jenkins") | `JENKINS_URL` |
 | `BAKERY_URL` | bakery as the server reaches it; unset hides cache data | unset |
 | `BAKERY_PUBLIC_URL` | bakery as the browser reaches it | `BAKERY_URL` |
-| `BAKERY_ORG`, `BAKERY_PROJECTS`, `BAKERY_DEV_LOGIN` | the org to read, its projects (default all), `1` to sign in with the instance's dev login | |
-| `HISTORY_DEPTH` | builds read per job | 30 |
-| `SOUSCHEF_DATA_DIR` | where finished builds are kept between restarts | `data` (`/data` in the image) |
-| `SOUSCHEF_PAGES_URL` | the server the pages come from, for the Go server in front of it | required by the Go server |
+| `BAKERY_ORG`, `BAKERY_PROJECTS` | the org to read, and its projects (default all); the server signs in with bakery's no-password account | |
 | `SOUSCHEF_RECORDS_DIR` | a folder of `<job>/<number>/<lane>.tar.gz` for runs that archived none | unset |
-| `WATCHED_POLL_MS`, `IDLE_POLL_MS` | how often Jenkins is read while someone is looking, and while nobody is | 3000, 30000 |
-| `HOST`, `PORT` | listen address | `127.0.0.1`, `18090` |
 
-The container (`Dockerfile`, base image pinned by digest, the node version `mise.toml` pins) is built from the repository root, `docker build -f souschef/Dockerfile -t souschef .`, and runs as 1000:100 on a read-only root filesystem and keeps its data only in the volume at `/data`. `/healthz` says whether the app itself is up, whatever Jenkins and bakery are doing.
+`-listen` gives another address and `-pages` another folder of built pages. The container (`Dockerfile`) is built from the repository root, `docker build -f souschef/Dockerfile -t souschef .`; it runs as 1000:100 on a read-only root filesystem, listens on port 18090 and keeps nothing on disk. `/healthz` says whether the app itself is up, whatever Jenkins and bakery are doing.
 
 ## What it shows
 
 A Jenkins run has no page. Its stages become **builds** (the BitBake work of an image stage) and **test runs** (one pytest session each), listed and addressed on their own and linked to each other:
 
 - **Bench**: each machine and what it is doing, a timeline, and where each target stands.
-- **Builds** and **Tests**: lists, then a page for one build or one test run. A test run shows its tests as a tape, the failures with their reasons, and the output of the selected test as it is printed. A finished build shows its time, recipes, image and setup when the build handed over a record (below).
+- **Builds** and **Tests**: lists, then a page for one build or one test run. A test run shows its tests as a tape, the failures with their reasons, and the output of the selected test as it is printed. A finished build shows its time, recipes and setup, and its image when the run kept the files for it (below).
 - **Images**: the files builds archived, with how the image fared on the tests of its own run.
 - **Caches**: what bakery holds and how builds used it.
 
@@ -49,7 +44,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
      {"id":"unit","kind":"test","label":"Unit tests","runs_on":"builder","after":["build"]}]}]}
    ```
 
-   `kind` is `build` or `test`; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above). Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things; a version 1 line (`lanes[].board`, `parts`) still reads.
+   `kind` is `build` or `test`; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above). Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
 3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so a build page needs nothing from the pipeline (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats`, `buildhistory/images` and the `latest` files of `buildhistory/packages`, all of them text. A run that archived none says so.
 
@@ -65,11 +60,9 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
 
 ## How it works
 
-`backend/` is a Go server in front of the one the pages come from. It reads each finished build once, holds what it did in memory, answers what the pages ask about builds and caches, and passes every other request on.
+`backend/` is a Go server, standard library only; the pages are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console`, `steps` and `runs` turn a console into the builds and test runs in it; `records` and `builds` read what finished builds did and compare them; `live` keeps everything current; `web` answers the browser.
 
-One background loop reads Jenkins (the annotated console from a byte offset, the stage data, agents, queue) and holds the result in memory; requests read from there and never wait on Jenkins. It runs every 3 s while someone is looking and every 30 s otherwise. Changes are pushed to the browser over one event stream. A finished build is written to the data directory once (view, stage data, console, test report, record) and not asked for again; a restart loads it from disk. When Jenkins stops answering, the last data stays on screen with a notice saying what is unreachable and how old the data is.
-
-BitBake's progress is read behind one boundary (`src/lib/parse/bitbake-source.ts`), so a source that reads BitBake's own event log can replace the console reader.
+One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once; its console is read again only when someone opens a log or a test's output. Nothing is kept on disk: Jenkins has the originals, and a restart reads them again. When Jenkins stops answering, the last data stays on screen with a notice saying what is unreachable and how old the data is.
 
 ## Develop
 
@@ -78,10 +71,10 @@ BitBake's progress is read behind one boundary (`src/lib/parse/bitbake-source.ts
 ```
 npm ci                                  # at the repository root
 cd souschef
-npm test                                # unit tests
-npm run check                           # svelte-check
-node scripts/compare-with-jenkins.mjs   # compares the running app with Jenkins itself
-sh scripts/ci-pages.sh                  # opens every page in a browser against a mock Jenkins and bakery
+npm test                      # the pages' own logic
+npm run check                 # svelte-check
+go -C backend test ./...      # the server, whole against a mock Jenkins and bakery, and the readers
+sh scripts/ci-pages.sh        # opens every page in a browser against the same mock
 ```
 
-Unit tests read real excerpts of console logs, with names replaced, under `tests/fixtures/`.
+Tests write the data they need.

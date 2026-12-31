@@ -47,7 +47,7 @@ const two = build(
   call({
     started_ms: 1000,
     tasks: [task('kernel', 'compile', 5000, 45_000), task('lib', 'package', 6000, 16_000)],
-    restored: { tool: 3 },
+    restored: { tool: 3, lib: 1 },
     recipe_layers: { kernel: 'upper', lib: 'other' },
     layers: { upper: 'main:abcdef0123', other: 'main:999' },
     sstate: { wanted: 10, local: 6, mirrors: 1, missed: 3, current: 0 },
@@ -76,7 +76,7 @@ describe('a build of two calls', () => {
   it('gives its recipes the slowest first, with those only restored', () => {
     expect(recipes(two).map((r) => [r.recipe, r.layer, r.taskMs, r.ran, r.restored])).toEqual([
       ['kernel', 'upper', 40_000, 1, 0],
-      ['lib', 'other', 10_000, 1, 0],
+      ['lib', 'other', 10_000, 1, 1],
       ['bundle', '', 3000, 1, 0],
       ['tool', '', 0, 0, 3],
     ]);
@@ -133,9 +133,13 @@ describe('the image', () => {
   });
 
   it('fills the map exactly, the smallest recipes together as one tile', () => {
-    const list = [40, 30, 20, 5, 5].map(
-      (sizeKib, i): ImageRecipe => ({ recipe: String(i), version: '', licence: '', sizeKib, packages: [] }),
-    );
+    const list = [40, 30, 20, 5, 5].map((sizeKib, i): ImageRecipe => ({
+      recipe: String(i),
+      version: '',
+      licence: '',
+      sizeKib,
+      packages: [],
+    }));
     const tiles = treemap(list, 3);
 
     expect(tiles.map((t) => t.recipe)).toEqual(['0', '1', '2', 'other']);

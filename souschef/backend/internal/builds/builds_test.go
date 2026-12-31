@@ -22,8 +22,8 @@ func (m *mockJenkins) StepLog(_ context.Context, _ string, number, _ int) (strin
 	return m.logs[number], nil
 }
 
-func (m *mockJenkins) Artifact(context.Context, string, int, string) (io.ReadCloser, error) {
-	return nil, upstream.ErrNotFound
+func (m *mockJenkins) Artifact(context.Context, string, int, string) (io.ReadCloser, int64, error) {
+	return nil, 0, upstream.ErrNotFound
 }
 
 // compiling is the log of a build that compiled each recipe for so many seconds.
@@ -45,13 +45,12 @@ func TestABuildStandsAmongTheOthersOfItsBoard(t *testing.T) {
 		4: compiling(map[string]int{"kernel": 9}),
 	}}
 	list := []Build{
-		{Job: "j", Number: 5, Board: "a", State: "running", Steps: []int{1}},
-		{Job: "j", Number: 4, Board: "b", State: "passed", Steps: []int{1}},
-		{Job: "j", Number: 3, Board: "a", State: "passed", Steps: []int{1}},
-		{Job: "j", Number: 2, Board: "a", State: "passed", Steps: []int{1}},
-		{Job: "j", Number: 1, Board: "a", State: "passed", Steps: []int{1}},
+		{Job: "j", Number: 4, Board: "b", Steps: []int{1}},
+		{Job: "j", Number: 3, Board: "a", Steps: []int{1}},
+		{Job: "j", Number: 2, Board: "a", Steps: []int{1}},
+		{Job: "j", Number: 1, Board: "a", Steps: []int{1}},
 	}
-	k := New(func(context.Context) ([]Build, error) { return list, nil }, jenkins, "")
+	k := New(func(context.Context) []Build { return list }, jenkins, "")
 	if got := k.Of("j", 3, "a").Status; got != "pending" {
 		t.Errorf("before anything was read: %s", got)
 	}
@@ -77,7 +76,7 @@ func TestABuildStandsAmongTheOthersOfItsBoard(t *testing.T) {
 		t.Errorf("compared with %+v, earlier %v", a.Layers, a.EarlierCompiled)
 	}
 	if got := k.Of("j", 5, "a").Status; got != "none" {
-		t.Errorf("a running build: %s", got)
+		t.Errorf("a build that is not over: %s", got)
 	}
 
 	again := []Missing{{Recipe: "kernel", Built: 4, Of: 4, Spent: 99_000, Last: Last{"j", 4, "b"}}}

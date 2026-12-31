@@ -1,4 +1,4 @@
-/** The words the pages use for durations, test ids and steps. Pure, shared by the server (verdicts) and the pages. */
+/** The words the pages use for durations, test ids and steps. Pure. */
 
 /** The text with its first letter upper-cased. */
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -58,9 +58,6 @@ export function stepName(command: string): string {
   const tests = /\bpytest\s+(?:-\S+\s+)*([^\s-]\S*)/.exec(tail);
   return tests ? suiteName(tests.at(1)!.replace(/\/$/, '').split('/').pop()!) : tail;
 }
-
-/** `image (lane-a)` is "Image". */
-export const stageLabel = (name: string): string => cap(name.replace(/ \(.*\)$/, ''));
 
 /** Consecutive equal lines become one line with a count; `== ` lines are marked for emphasis, `E ` lines as errors. */
 export function collapse(lines: string[]): Array<{ text: string; times: number; kind: 'plain' | 'strong' | 'error' }> {

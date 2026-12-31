@@ -4,15 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev --host 127.0.0.1 --port 18090",
+    "dev": "vite dev --host 127.0.0.1",
     "build": "vite build",
-    "start": "HOST=127.0.0.1 PORT=18090 node build",
     "test": "vitest run",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "prepare": "svelte-kit sync"
   },
   "devDependencies": {
-    "@sveltejs/adapter-node": "6.0.9",
+    "@sveltejs/adapter-static": "4.0.3",
     "@sveltejs/kit": "3.7.1",
     "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@types/node": "^24.19.5",
@@ -25,7 +24,6 @@
     "vitest": "4.1.12"
   },
   "imports": {
-    "#lib/server": "./src/lib/server/index.ts",
     "#lib/live.svelte": "./src/lib/live.svelte.ts",
     "#lib/*.svelte": "./src/lib/*.svelte",
     "#lib/*": "./src/lib/*.ts"

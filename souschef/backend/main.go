@@ -1,84 +1,95 @@
-// Souschef's server. It answers what the pages ask about a build's own records and the caches, and passes everything
-// else to the server the pages still come from.
+// Souschef's server: it reads Jenkins and bakery and serves the pages that show what the builds and board tests did.
 package main
 
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"log"
+	"net"
 	"net/http"
-	"net/http/httputil"
-	"net/url"
 	"os"
-	"strconv"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/builds"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/live"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/steps"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/upstream"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/web"
 )
 
 func main() {
-	listen := flag.String("listen", "127.0.0.1:18095", "address to listen on")
+	listen := flag.String("listen", "127.0.0.1:18090", "address to listen on")
+	pages := flag.String("pages", "build", "folder of the built pages")
 	flag.Parse()
-	handler, err := serve(context.Background(), os.Getenv)
-	if err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := serve(ctx, os.Getenv, *listen, *pages); err != nil {
 		log.Fatal(err)
 	}
-	server := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
-	log.Fatal(server.ListenAndServe())
 }
 
-// serve builds the routes from the settings and starts reading.
-func serve(ctx context.Context, env func(string) string) (http.Handler, error) {
-	for _, name := range []string{"JENKINS_URL", "JENKINS_USER", "JENKINS_PASSWORD", "SOUSCHEF_PAGES_URL"} {
-		if env(name) == "" {
-			return nil, errors.New(name + " is not set")
-		}
+// serve reads the settings, starts reading Jenkins and bakery, and answers until the context ends.
+func serve(ctx context.Context, env func(string) string, listen, pages string) error {
+	needed := []string{"JENKINS_URL", "JENKINS_USER", "JENKINS_PASSWORD"}
+	if env("BAKERY_URL") != "" {
+		needed = append(needed, "BAKERY_ORG")
 	}
-	pages, err := url.Parse(env("SOUSCHEF_PAGES_URL"))
-	if err != nil {
-		return nil, errors.New("SOUSCHEF_PAGES_URL is not an address")
+	for _, name := range needed {
+		if env(name) == "" {
+			return errors.New(name + " is not set")
+		}
 	}
 	jenkins := upstream.Jenkins{URL: env("JENKINS_URL"), User: env("JENKINS_USER"), Password: env("JENKINS_PASSWORD")}
-	keeper := builds.New(builds.Listed(pages), jenkins, env("SOUSCHEF_RECORDS_DIR"))
-	go keeper.Run(ctx)
-	bakery := upstream.Bakery{
-		URL: env("BAKERY_URL"), Org: env("BAKERY_ORG"),
-		Projects: strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' }),
+	links := live.Links{Jenkins: cmp.Or(env("JENKINS_PUBLIC_URL"), jenkins.URL)}
+	space := &builds.Scale{Objects: func(context.Context) ([]upstream.Object, error) { return nil, live.ErrUnknown }}
+	var bakery *upstream.Bakery
+	if at := env("BAKERY_URL"); at != "" {
+		only := strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' })
+		bakery = &upstream.Bakery{URL: at, Org: env("BAKERY_ORG"), Only: only}
+		links.Bakery = cmp.Or(env("BAKERY_PUBLIC_URL"), at)
+		space.Objects = bakery.Objects
 	}
-	scale := &builds.Scale{Objects: bakery.Objects}
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/builds/{job}/{number}/{board}/record", func(w http.ResponseWriter, r *http.Request) {
-		number, err := strconv.Atoi(r.PathValue("number"))
-		if err != nil {
-			http.NotFound(w, r)
-			return
+	all := live.New(jenkins, bakery, links)
+	keeper := builds.New(finished(all), jenkins, env("SOUSCHEF_RECORDS_DIR"))
+	server := &http.Server{
+		Handler:           web.Server{Live: all, Builds: keeper, Space: space, Jenkins: jenkins, Pages: pages}.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		// The streams end with the program.
+		BaseContext: func(net.Listener) context.Context { return ctx },
+		Addr:        listen,
+	}
+	go all.Run(ctx)
+	go keeper.Run(ctx)
+	context.AfterFunc(ctx, func() {
+		if err := server.Close(); err != nil {
+			log.Print(err)
 		}
-		answer(w, keeper.Of(r.PathValue("job"), number, r.PathValue("board")))
 	})
-	mux.HandleFunc("GET /api/caches/missing", func(w http.ResponseWriter, _ *http.Request) {
-		answer(w, keeper.Missing())
-	})
-	mux.HandleFunc("GET /api/caches/space", func(w http.ResponseWriter, r *http.Request) {
-		space, err := scale.Weigh(r.Context())
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
-			return
-		}
-		answer(w, space)
-	})
-	mux.Handle("/", httputil.NewSingleHostReverseProxy(pages))
-	return mux, nil
+	log.Print("listening on ", listen)
+	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 
-func answer(w http.ResponseWriter, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(body); err != nil {
-		log.Print(cmp.Or(errors.Unwrap(err), err))
+// finished lists the builds that are over, once Jenkins has been read.
+func finished(all *live.Live) func(context.Context) []builds.Build {
+	return func(ctx context.Context) []builds.Build {
+		all.First(ctx)
+		var out []builds.Build
+		for _, b := range all.Topic("core").(live.Snapshot).Builds {
+			if b.State != steps.StateRunning {
+				out = append(out, builds.Build{
+					Job: b.Job, Number: b.Number, Board: cmp.Or(*cmp.Or(b.Board, new("")), live.NoBoard), Steps: b.Steps,
+					Commit: b.Commit, Running: b.RunRunning,
+				})
+			}
+		}
+		return out
 	}
 }

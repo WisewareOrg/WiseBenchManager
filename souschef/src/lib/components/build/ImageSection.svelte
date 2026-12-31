@@ -35,9 +35,7 @@
   <div class="bake-cols">
     <section class="panel">
       <ImageMap recipes={image.recipes} {base} {open} />
-      <p class="small faint" style="margin-top: 8px">
-        Area is size.
-      </p>
+      <p class="small faint" style="margin-top: 8px">Area is size.</p>
     </section>
     <section class="panel">
       {#if chosen}

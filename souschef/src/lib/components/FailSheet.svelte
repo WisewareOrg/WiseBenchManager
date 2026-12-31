@@ -3,7 +3,7 @@
   import { resolve } from '$app/paths';
   import { testHref } from '#lib/format';
   import { dur } from '#lib/words';
-  import type { FailureSummary, TestRow } from '#lib/parse/pytest';
+  import type { FailureSummary, TestRow } from '#lib/types';
   import type { TestRunItem } from '#lib/types';
   import Mark from './Mark.svelte';
 

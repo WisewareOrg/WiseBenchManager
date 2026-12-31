@@ -55,4 +55,4 @@ jobs:
         run: mise exec node -- npx playwright-core install --with-deps chromium
 
       - name: Open every page
-        run: mise exec node -- sh souschef/scripts/ci-pages.sh
+        run: mise exec node go -- sh souschef/scripts/ci-pages.sh

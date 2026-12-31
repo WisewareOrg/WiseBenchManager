@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { cache, imageByRecipe, timeline, timeSay } from '#lib/buildview';
-  import type { ReadyRecord } from '#lib/records';
+  import type { Missing, ReadyRecord } from '#lib/records';
   import type { Lead as LeadSays } from '#lib/lead';
   import { dur, n, pct, plural, short } from '#lib/words';
   import Lead from '../Lead.svelte';
@@ -53,10 +53,12 @@
 
 <section class="panel">
   <h2 class="head">What the cache did not hold</h2>
-  <p class="dim" style="margin: 4px 0 12px">
-    {split || 'Nothing.'} Each with its task time, and in how many of this target's builds so far the cache did not hold it.
-  </p>
-  <Built list={got.built} href={(m) => `${base}/recipes/${encodeURIComponent(m.recipe)}`} limit={12} />
+  {#if split}
+    <p class="dim" style="margin: 4px 0 12px">
+      {split} Each with its task time, and in how many of this target's builds so far the cache did not hold it.
+    </p>
+  {/if}
+  <Built list={got.built} href={(m: Missing) => `${base}/recipes/${encodeURIComponent(m.recipe)}`} limit={12} />
   {#if got.built.length > 12}<p class="small faint" style="margin-top: 8px">
       and {got.built.length - 12} more, on Recipes
     </p>{:else if !got.built.length}<p class="small dim">Every recipe came from the cache or was already there.</p>{/if}

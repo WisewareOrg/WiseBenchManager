@@ -8,7 +8,7 @@
   import ImageContents from '#lib/components/build/ImageContents.svelte';
   import Mark from '#lib/components/Mark.svelte';
   import { downloadHref } from '#lib/components/links';
-  import { itemKey, type BuildItem } from '#lib/types';
+  import { sameRun, type BuildItem } from '#lib/types';
 
   const live = getLive();
   const core = $derived(live.core!);
@@ -19,7 +19,7 @@
    */
   const tested = (b: BuildItem) => {
     const t = core.tests
-      .filter((x) => x.build === itemKey(b.job, b.number, b.board))
+      .filter((x) => sameRun(x, b))
       .sort((a, c) => c.order - a.order)
       .at(0);
     return t

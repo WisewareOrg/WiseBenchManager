@@ -1,37 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import type { Outcome, PytestRun, TestRow } from './parse/pytest';
 import { count, listTests, totalOf, unnamedFailures } from './tests';
-import type { StepView } from './types';
+import type { Outcome, PytestRun, StepView, TestRow } from './types';
 
 const row = (id: string, outcome: Outcome, extra: Partial<TestRow> = {}): TestRow => ({
   id,
   outcome,
   t0: null,
-  t1: null,
-  output: [],
+  ms: null,
   message: null,
-  failure: [],
+  summary: null,
+  earlier: null,
   ...extra,
 });
 
 const run = (extra: Partial<PytestRun> = {}): PytestRun => ({
-  verbose: true,
-  collected: null,
   deselected: 0,
-  selected: null,
+  selected: 0,
   tests: [],
   files: [],
-  summary: null,
-  current: null,
+  counts: null,
   unnamed: [],
   ...extra,
 });
 
 const step = (pytest: PytestRun | null): StepView => ({
   id: 1,
-  tool: 'sh',
   command: 'pytest tests/host_suite',
-  kind: 'pytest',
   lineCount: 0,
   startedAt: null,
   endedAt: null,
@@ -39,8 +33,6 @@ const step = (pytest: PytestRun | null): StepView => ({
   state: 'running',
   bitbake: null,
   pytest,
-  tail: [],
-  cachePush: null,
 });
 
 describe('listTests', () => {
@@ -99,7 +91,7 @@ describe('listTests', () => {
   it('lists one entry per result when the run printed only per-file results', () => {
     const files = [{ file: 'tests/test_a_b.py', results: ['passed', 'failed'] as Outcome[] }];
 
-    const items = listTests(step(run({ verbose: false, files })), 0);
+    const items = listTests(step(run({ files })), 0);
 
     expect(items).toEqual([
       {
@@ -157,10 +149,10 @@ describe('totalOf', () => {
   });
 
   it('is the length of the list once the run ended and selected nothing', () => {
-    const summary = { counts: { passed: 1 }, duration: '1s', text: '1 passed in 1s' };
-    const list = listTests(step(run({ tests: [row('t.py::a', 'passed')], summary })), 0);
+    const counts = { passed: 1 };
+    const list = listTests(step(run({ tests: [row('t.py::a', 'passed')], counts })), 0);
 
-    expect(totalOf(step(run({ summary })), list)).toBe(1);
+    expect(totalOf(step(run({ counts })), list)).toBe(1);
   });
 
   it('is unknown while the run goes on and has selected nothing, and for a step without pytest', () => {

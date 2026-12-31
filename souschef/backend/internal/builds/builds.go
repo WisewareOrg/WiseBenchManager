@@ -2,21 +2,16 @@
 package builds
 
 import (
-	"bufio"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -27,15 +22,16 @@ import (
 // period is how often finished builds are looked for.
 const period = 15 * time.Second
 
-// Build is one build as the pages' server lists it.
+// Build is a build that is over.
 type Build struct {
-	Job     string  `json:"job"`
-	Number  int     `json:"number"`
-	Board   string  `json:"board"`
-	State   string  `json:"state"`
-	Steps   []int   `json:"stepIds"`
-	Commit  *string `json:"commit"`
-	Running bool    `json:"runRunning"`
+	Job    string
+	Number int
+	Board  string
+	// Steps are the ids of the steps that ran BitBake.
+	Steps  []int
+	Commit *string
+	// Running says that the run it is part of still goes on, so its files may not be archived yet.
+	Running bool
 }
 
 type key struct {
@@ -53,12 +49,12 @@ type held struct {
 // Jenkins is what builds reads from Jenkins.
 type Jenkins interface {
 	StepLog(ctx context.Context, job string, number, step int) (string, error)
-	Artifact(ctx context.Context, job string, number int, path string) (io.ReadCloser, error)
+	Artifact(ctx context.Context, job string, number int, path string) (io.ReadCloser, int64, error)
 }
 
 // Keeper reads each finished build once and keeps its record in memory; Jenkins holds the originals.
 type Keeper struct {
-	list    func(context.Context) ([]Build, error)
+	list    func(context.Context) []Build
 	jenkins Jenkins
 	folder  string
 
@@ -67,39 +63,9 @@ type Keeper struct {
 	ready bool
 }
 
-// New makes a Keeper. The folder holds files kept outside Jenkins, as <job>/<number>/<board>.tar.gz; empty for none.
-func New(list func(context.Context) ([]Build, error), jenkins Jenkins, folder string) *Keeper {
+// New makes a Keeper of the builds that list gives, the newest first. The folder holds files kept outside Jenkins, as <job>/<number>/<board>.tar.gz; empty for none.
+func New(list func(context.Context) []Build, jenkins Jenkins, folder string) *Keeper {
 	return &Keeper{list: list, jenkins: jenkins, folder: folder}
-}
-
-// Listed asks the pages' server which builds there are.
-func Listed(pages *url.URL) func(context.Context) ([]Build, error) {
-	return func(ctx context.Context) ([]Build, error) {
-		ctx, cancel := context.WithTimeout(ctx, period)
-		defer cancel()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, pages.JoinPath("/api/live").String()+"?t=core", nil)
-		if err != nil {
-			return nil, fmt.Errorf("asking for the builds: %w", err)
-		}
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return nil, fmt.Errorf("asking for the builds: %w", err)
-		}
-		defer res.Body.Close() //nolint:errcheck // the stream is left once its first message is read
-		line, err := bufio.NewReader(res.Body).ReadString('\n')
-		if err != nil {
-			return nil, fmt.Errorf("reading the builds: %w", err)
-		}
-		var message struct {
-			Payload struct {
-				Builds []Build `json:"builds"`
-			} `json:"payload"`
-		}
-		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &message); err != nil {
-			return nil, fmt.Errorf("reading the builds: %w", err)
-		}
-		return message.Payload.Builds, nil
-	}
 }
 
 // Run keeps the records current until the context ends.
@@ -117,19 +83,13 @@ func (k *Keeper) Run(ctx context.Context) {
 
 // Refresh reads the finished builds that are not held yet and drops those Jenkins no longer has.
 func (k *Keeper) Refresh(ctx context.Context) error {
-	listed, err := k.list(ctx)
-	if err != nil {
-		return err
-	}
+	listed := k.list(ctx)
 	k.mu.Lock()
 	before := k.held
 	k.mu.Unlock()
 	var now []held
 	var failed error
 	for _, b := range listed {
-		if b.State == "running" {
-			continue
-		}
 		at := key{b.Job, b.Number, b.Board}
 		i := slices.IndexFunc(before, func(h held) bool { return h.key == at })
 		if i >= 0 && before[i].settled {
@@ -153,6 +113,9 @@ func (k *Keeper) read(ctx context.Context, b Build) (*records.Record, error) {
 	calls := []*records.Call{}
 	for _, step := range b.Steps {
 		text, err := k.jenkins.StepLog(ctx, b.Job, b.Number, step)
+		if errors.Is(err, upstream.ErrNotFound) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -170,7 +133,7 @@ func (k *Keeper) read(ctx context.Context, b Build) (*records.Record, error) {
 // kept is what the run archived of the build's own files, or what the folder holds of them; none is no error.
 func (k *Keeper) kept(ctx context.Context, b Build) (records.Files, error) {
 	name := b.Board + ".tar.gz"
-	archive, err := k.jenkins.Artifact(ctx, b.Job, b.Number, "records/"+name)
+	archive, _, err := k.jenkins.Artifact(ctx, b.Job, b.Number, "records/"+name)
 	if errors.Is(err, upstream.ErrNotFound) && k.folder != "" {
 		archive, err = os.OpenInRoot(k.folder, filepath.Join(b.Job, strconv.Itoa(b.Number), name))
 	}
@@ -219,8 +182,23 @@ func (k *Keeper) Of(job string, number int, board string) Answer {
 	}
 	r := k.held[i].record
 	a := Answer{Status: "ready", Record: r, Built: []Missing{}, EarlierCompiled: []int{}}
-	for _, h := range k.held {
-		if h.job != job || h.board != board || h.number >= number || len(h.record.Calls) == 0 {
+	a.compare(k.held, k.held[i].key)
+	own := r.Built()
+	for _, m := range k.missing(func(h held) bool { return h.job == job && h.board == board && h.number <= number }) {
+		if b, built := own[m.Recipe]; built {
+			m.Spent, m.How = b.Spent, b.How
+			a.Built = append(a.Built, m)
+		}
+	}
+	slices.SortStableFunc(a.Built, func(x, y Missing) int { return cmp.Compare(y.Spent, x.Spent) })
+	return a
+}
+
+// compare says what differs from the builds of the same board before this one.
+func (a *Answer) compare(all []held, this key) {
+	r := a.Record
+	for _, h := range all {
+		if h.job != this.job || h.board != this.board || h.number >= this.number || len(h.record.Calls) == 0 {
 			continue
 		}
 		a.EarlierCompiled = append(a.EarlierCompiled, compiled(h.record))
@@ -232,15 +210,6 @@ func (k *Keeper) Of(job string, number int, board string) Answer {
 			a.Image.RootfsKiB = was.RootfsKiB
 		}
 	}
-	own := r.Built()
-	for _, m := range k.missing(func(h held) bool { return h.job == job && h.board == board && h.number <= number }) {
-		if b, built := own[m.Recipe]; built {
-			m.Spent, m.How = b.Spent, b.How
-			a.Built = append(a.Built, m)
-		}
-	}
-	slices.SortStableFunc(a.Built, func(x, y Missing) int { return cmp.Compare(y.Spent, x.Spent) })
-	return a
 }
 
 func since(h held, changes []records.Change) *Since {

@@ -61,15 +61,15 @@ func (f Files) measure(c *Call) map[int64]float64 {
 		return nil
 	}
 	for i := range c.Tasks {
-		c.Tasks[i].measure(f[path.Join(root, c.Tasks[i].pf, "do_"+c.Tasks[i].Name)])
+		measured(&c.Tasks[i], f[path.Join(root, c.Tasks[i].pf, "do_"+c.Tasks[i].Name)])
 	}
 	for i := range c.restores {
-		c.restores[i].measure(f[path.Join(root, c.restores[i].pf, "do_"+c.restores[i].Name+"_setscene")])
+		measured(&c.restores[i], f[path.Join(root, c.restores[i].pf, "do_"+c.restores[i].Name+"_setscene")])
 	}
 	return processor(f[path.Join(root, "reduced_proc_stat.log")])
 }
 
-func (t *Task) measure(text string) {
+func measured(t *Task, text string) {
 	v := fields(text)
 	start, end := seconds(v["Started"]), seconds(v["Ended"])
 	if start == 0 || end == 0 {
@@ -115,16 +115,7 @@ type Package struct {
 // image reads one image from buildhistory; nil when it was not kept. A build that had nothing to do names no recipe: its
 // image is the one already there.
 func (f Files) image(machine, recipe string) *Image {
-	dir := ""
-	for name := range f {
-		at := strings.Split(name, "/")
-		n := len(at)
-		// buildhistory/images/<machine>/<libc>/<image recipe>/<file>
-		if n >= 5 && at[n-1] == "installed-package-info.txt" && (recipe == "" || at[n-2] == recipe) &&
-			at[n-4] == strings.ReplaceAll(machine, "-", "_") && (dir == "" || path.Dir(name) < dir) {
-			dir = path.Dir(name)
-		}
-	}
+	dir := f.imageDir(machine, recipe)
 	if dir == "" {
 		return nil
 	}
@@ -149,6 +140,20 @@ func (f Files) image(machine, recipe string) *Image {
 	}
 	f.licences(i)
 	return i
+}
+
+// imageDir is where buildhistory keeps an image: images/<machine>/<libc>/<image recipe>.
+func (f Files) imageDir(machine, recipe string) string {
+	dir := ""
+	for name := range f {
+		at := strings.Split(name, "/")
+		n := len(at)
+		if n >= 5 && at[n-1] == "installed-package-info.txt" && (recipe == "" || at[n-2] == recipe) &&
+			at[n-4] == strings.ReplaceAll(machine, "-", "_") && (dir == "" || path.Dir(name) < dir) {
+			dir = path.Dir(name)
+		}
+	}
+	return dir
 }
 
 func (f Files) licences(i *Image) {

@@ -1,14 +1,3 @@
-/** A duration as `1h 02m`, `3m 04s` or `28s`; a dash when unknown. */
-export function duration(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined || !Number.isFinite(ms)) return '–';
-  const s = Math.max(0, Math.round(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (h) return `${String(h)}h ${String(m).padStart(2, '0')}m`;
-  if (m) return `${String(m)}m ${String(s % 60).padStart(2, '0')}s`;
-  return `${String(s)}s`;
-}
-
 /** A byte count in the largest binary unit that keeps it readable; a dash when unknown. */
 export function bytes(n: number | null | undefined): string {
   if (n === null || n === undefined) return '–';
@@ -20,11 +9,6 @@ export function bytes(n: number | null | undefined): string {
     i++;
   }
   return `${v >= 100 || i === 0 ? String(Math.round(v)) : v.toFixed(1)} ${units.at(i)!}`;
-}
-
-/** A fraction as a percentage with the given digits; a dash when unknown. */
-export function percent(x: number | null | undefined, digits = 1): string {
-  return x === null || x === undefined ? '–' : `${(x * 100).toFixed(digits)}%`;
 }
 
 /** How long before `now` the time `at` was, in words such as `5m ago`. */

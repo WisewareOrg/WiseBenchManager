@@ -37,7 +37,7 @@ export function listTests(step: StepView, now: number): TestItem[] {
       ...testName(t.id),
       id: t.id,
       state: cell(t.outcome),
-      ms: t.outcome === 'running' ? (t.t0 ? now - t.t0 : null) : (t.ms ?? null),
+      ms: t.outcome === 'running' ? (t.t0 ? now - t.t0 : null) : t.ms,
       t0: t.t0,
       message: t.message,
       row: t,
@@ -80,5 +80,5 @@ export const count = (list: TestItem[], s: CellState): number => list.filter((t)
 export function totalOf(step: StepView, list: TestItem[]): number | null {
   const selected = step.pytest?.selected;
   if (selected) return selected;
-  return step.pytest?.summary ? list.length : null;
+  return step.pytest?.counts ? list.length : null;
 }

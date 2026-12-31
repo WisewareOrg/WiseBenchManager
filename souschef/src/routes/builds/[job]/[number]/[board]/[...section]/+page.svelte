@@ -20,7 +20,7 @@
   import Recipes from '#lib/components/build/Recipes.svelte';
   import Setup from '#lib/components/build/Setup.svelte';
   import Time from '#lib/components/build/Time.svelte';
-  import type { load } from './+page.server';
+  import type { load } from './+page';
 
   const { data }: { data: Awaited<ReturnType<typeof load>> } = $props();
   const live = getLive();
@@ -36,18 +36,18 @@
     const k = key;
     if (!p || !k) return;
     const url = recordUrl(p.build.job, p.build.number, p.build.board);
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
     let alive = true;
     const read = async () => {
       const state = (await ask<RecordState>(url)) ?? { status: 'error', message: 'The record could not be fetched' };
       if (!alive) return;
       found = { key: k, state };
-      if (state.status !== 'ready') timer = setTimeout(() => void read(), 5000);
+      if (state.status !== 'ready') timer = globalThis.setTimeout(() => void read(), 5000);
     };
     void read();
     return () => {
       alive = false;
-      clearTimeout(timer);
+      globalThis.clearTimeout(timer);
     };
   });
   const got = $derived(found?.key === key ? found.state : null);

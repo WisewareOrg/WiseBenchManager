@@ -95,8 +95,10 @@ func New(calls []*Call, files Files, commit *string) *Record {
 		c.Load = c.load(processor)
 		c.offsets()
 	}
-	if n := len(calls); n > 0 && calls[n-1].Outcome == "succeeded" {
-		calls[n-1].Image = files.image(r.Machine, imageRecipe(calls))
+	for i, c := range calls {
+		if i == len(calls)-1 && c.Outcome == "succeeded" {
+			c.Image = files.image(r.Machine, imageRecipe(calls))
+		}
 	}
 	return r
 }

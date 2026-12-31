@@ -1,19 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  clock,
-  cap,
-  collapse,
-  dur,
-  n,
-  pct,
-  plural,
-  short,
-  size,
-  stageLabel,
-  stepName,
-  suiteName,
-  testName,
-} from './words';
+import { clock, cap, collapse, dur, n, pct, plural, short, size, stepName, suiteName, testName } from './words';
 
 describe('words', () => {
   it('upper-cases the first letter only', () => {
@@ -89,11 +75,6 @@ describe('words', () => {
 
   it('names a step that is not pytest by its command', () => {
     expect(stepName('make image')).toBe('make image');
-  });
-
-  it('drops the lane from a stage name', () => {
-    expect(stageLabel('image (lane-a)')).toBe('Image');
-    expect(stageLabel('unit')).toBe('Unit');
   });
 
   it('folds repeated lines into one with a count and marks emphasis and errors', () => {

@@ -5,7 +5,7 @@
   import { buildHref } from '#lib/format';
   import { getLive } from '#lib/live.svelte';
   import { clock, dur, pct, plural, short, size } from '#lib/words';
-  import { itemKey, type BuildItem } from '#lib/types';
+  import { sameRun, type BuildItem } from '#lib/types';
   import Lead from '#lib/components/Lead.svelte';
   import Mark from '#lib/components/Mark.svelte';
   import { buildsLead, newestBuilds } from '#lib/lead';
@@ -16,7 +16,7 @@
   const board = $derived(page.url.searchParams.get('board'));
   const list = $derived(core.builds.filter((b) => !board || b.board === board));
   /** The test runs of a build's image, as the marks beside it. */
-  const tests = (b: BuildItem) => core.tests.filter((t) => t.build === itemKey(b.job, b.number, b.board));
+  const tests = (b: BuildItem) => core.tests.filter((t) => sameRun(t, b));
   const lead = $derived(buildsLead(core, board));
   const nowBad = $derived(newestBuilds(core).filter((b) => b.state === 'failed'));
   const max = $derived(

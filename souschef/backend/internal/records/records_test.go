@@ -23,7 +23,9 @@ type console struct{ strings.Builder }
 func (c *console) at(second int, lines ...string) {
 	for _, l := range lines {
 		stamp := start.Add(time.Duration(second) * time.Second).Format("2006-01-02T15:04:05.000Z")
-		fmt.Fprintf(c, "[%s] %s\n", stamp, l)
+		if _, err := fmt.Fprintf(c, "[%s] %s\n", stamp, l); err != nil {
+			panic(err)
+		}
 	}
 }
 
