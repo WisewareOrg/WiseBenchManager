@@ -1,6 +1,8 @@
 # Souschef
 
-A read-only web view of the Yocto builds and board tests Jenkins runs, with what the build produces (images, caches). It reads Jenkins and bakery and writes nothing to either. Continuous integration does not depend on it: if it is down, builds and tests carry on.
+**Souschef tells you how healthy a product is.** It brings the data and files of every build and every test into one place, and turns them into insight you can improve the product with.
+
+It is named for the cook who checks each plate before it leaves the kitchen. Jenkins does the cooking and [bakery](https://github.com/jsmith212/bakery) keeps the pantry; Souschef watches both, and writes nothing to either. Builds and tests do not depend on it: if it is down, they carry on.
 
 The bench runner this repository once held is at the tag `v0.10.0`; its deprecated decision records are in [`docs/decisions/`](docs/decisions/README.md), the first being [ADR 0001 rev 3](docs/decisions/0001-implement-the-runner-on-pytest.md).
 
