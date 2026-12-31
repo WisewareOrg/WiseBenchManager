@@ -154,21 +154,6 @@ describe('a finished build whose console on disk is missing or different', () =>
   });
 });
 
-describe('the record of a build when the records folder does not hold it', () => {
-  it('goes on to what Jenkins archived', async () => {
-    const state = freshState();
-    state.jobs.ci = [build(1, { artifacts: [{ name: 'build-a.json', path: 'records/build-a.json' }] })];
-    state.files['records/build-a.json'] = JSON.stringify({ schema: 1, calls: [] });
-    const { hub, store } = await hubOn(state, { recordsDir: '/nonexistent-records-folder' });
-    await hub.refresh();
-    await vi.waitFor(async () => {
-      expect(await store.loadRecord('ci', 1, 'a')).not.toBeNull();
-    });
-
-    expect((await hub.record('ci', 1, 'a')).status).toBe('ready');
-  });
-});
-
 describe('the loop', () => {
   it('does not start when it was stopped before it began', async () => {
     const state = freshState();

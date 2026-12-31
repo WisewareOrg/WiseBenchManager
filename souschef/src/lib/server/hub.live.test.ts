@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -73,10 +73,10 @@ async function restoredFrom(fill: (store: Store, dir: string) => Promise<void>) 
 
 describe('builds kept on disk when the process starts', () => {
   it('drops a build whose stored console was split another way, and one with no readable build file', async () => {
-    const { hub, store } = await restoredFrom(async (s) => {
+    const { hub, store } = await restoredFrom(async (s, dir) => {
       await s.save('ci', 1, stored(1, { model: MODEL_VERSION - 1 }), savedModel(), null);
       await s.save('ci', 2, stored(2), savedModel(), null);
-      await s.saveRecord('ci', 3, 'a', '{}');
+      await mkdir(join(dir, 'ci', '3'), { recursive: true });
     });
 
     expect(hub.run('ci', 1)).toBeNull();
@@ -105,25 +105,6 @@ describe('builds kept on disk when the process starts', () => {
 
     expect(hub.run('ci', 6)).toBeNull();
     expect((await store.load('ci', 6))?.parser).toBe(PARSER_VERSION - 1);
-  });
-});
-
-describe('a build whose record is already on disk when it settles', () => {
-  it('does not fetch the record again', async () => {
-    const state = freshState();
-    const artifacts = [{ name: 'build-a.json', path: 'records/build-a.json' }];
-    state.jobs.ci = [build(6, { artifacts })];
-    state.files['records/build-a.json'] = '{"schema":1}';
-    const { hub, store } = await hubOn(state);
-    await store.saveRecord('ci', 6, 'a', '{"schema":1,"kept":true}');
-
-    await hub.refresh();
-    await vi.waitFor(() => {
-      expect(hub.run('ci', 6)).not.toBeNull();
-    });
-
-    expect(state.asked.filter((p) => p.includes('/artifact/'))).toEqual([]);
-    expect(await store.loadRecord('ci', 6, 'a')).toBe('{"schema":1,"kept":true}');
   });
 });
 

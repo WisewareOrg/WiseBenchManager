@@ -61,7 +61,6 @@ describe('the folder of finished builds', () => {
     expect(await store.load('j', 1)).toBeNull();
     expect(await store.loadModel('j', 1)).toBeNull();
     expect(await store.loadJunit('j', 1)).toBeNull();
-    expect(await store.loadRecord('j', 1, 'm')).toBeNull();
   });
 
   it('answers null for a half-written folder', async () => {
@@ -75,21 +74,12 @@ describe('the folder of finished builds', () => {
     expect(await store.loadJunit('j', 1)).toBeNull();
   });
 
-  it('keeps one build record per machine', async () => {
-    await store.saveRecord('j', 1, 'board/a', '{"a":1}');
-    await store.saveRecord('j', 1, 'board-b', '{"b":2}');
-
-    expect(await store.loadRecord('j', 1, 'board/a')).toBe('{"a":1}');
-    expect(await store.loadRecord('j', 1, 'board-b')).toBe('{"b":2}');
-  });
-
   it('lets two writes of the same file at once both succeed and leaves no temporary file behind', async () => {
-    const writes = [store.saveRecord('j', 1, 'a', 'first'), store.saveRecord('j', 1, 'a', 'second')];
+    const writes = [store.save('j', 1, stored, model, null), store.save('j', 1, stored, model, null)];
 
     await expect(Promise.all(writes)).resolves.toHaveLength(2);
 
-    expect(['first', 'second']).toContain(await store.loadRecord('j', 1, 'a'));
-    expect(await readdir(join(dir, 'j', '1'))).toEqual(['record-a.json']);
+    expect((await readdir(join(dir, 'j', '1'))).sort()).toEqual(['build.json', 'model.json.gz']);
   });
 
   it('lists the numbered folders of each job and skips what is not one', async () => {

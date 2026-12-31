@@ -1,6 +1,6 @@
 /** Figures and sentences for a build page, worked out from its record. Pure: the same record gives the same page. */
 import type { BuildRecord, CallRecord } from './records';
-import { dur, n, plural } from './words';
+import { dur, plural } from './words';
 
 /** One task of a build, placed on the build's axis. */
 export interface TaskRow {
@@ -33,10 +33,10 @@ export interface RecipeRow {
 
 /** Every call laid on one axis, in order, with the gaps between them as they were. */
 export function timeline(r: BuildRecord): { origin: number; length: number; offsets: number[] } {
-  const starts = r.calls.map((c) => c.started_ms ?? 0);
+  const starts = r.calls.map((c) => c.started_ms);
   const origin = starts.at(0) ?? 0;
   const offsets = starts.map((s) => s - origin);
-  const length = Math.max(0, ...r.calls.map((c) => (c.started_ms ?? 0) - origin + c.duration_ms));
+  const length = Math.max(0, ...r.calls.map((c) => (c.started_ms) - origin + c.duration_ms));
   return { origin, length, offsets };
 }
 
@@ -87,22 +87,6 @@ export function recipes(r: BuildRecord): RecipeRow[] {
   return [...by.values()].sort((a, b) => b.taskMs - a.taskMs);
 }
 
-/** The recipe's time on the longest chain: neighbouring tasks of one recipe join into one block. */
-export function chainBlocks(
-  c: CallRecord,
-  offset = 0,
-): Array<{ recipe: string; tasks: number; start: number; end: number }> {
-  const out: Array<{ recipe: string; tasks: number; start: number; end: number }> = [];
-  for (const [recipe, , start, end] of c.chain) {
-    const last = out.at(-1);
-    if (last?.recipe === recipe) {
-      last.tasks++;
-      last.end = Math.max(last.end, end + offset);
-    } else out.push({ recipe, tasks: 1, start: start + offset, end: end + offset });
-  }
-  return out;
-}
-
 /** The share of the build during which the processor was full (95% or more), over the time it was measured. */
 export function fullShare(r: BuildRecord): number | null {
   let full = 0;
@@ -117,11 +101,6 @@ export function fullShare(r: BuildRecord): number | null {
   return seen ? full / seen : null;
 }
 
-/** How far behind the next recipe was, in words. */
-function behind(ms: number): string {
-  return ms < 1000 ? 'under a second' : `only ${dur(ms)}`;
-}
-
 /** One sentence that says what the time meant. It is worked out here, never written by hand. */
 export function timeSay(r: BuildRecord): string {
   const ran = tasks(r);
@@ -134,30 +113,11 @@ export function timeSay(r: BuildRecord): string {
     const top = recipes(r).at(0)!;
     return `Nothing was compiled. BitBake took ${dur(first)} to start its first task; ${top.recipe} took most of the rest.`;
   }
-  const { offsets } = timeline(r);
-  const longest = r.calls
-    .map((c, i) => ({ blocks: chainBlocks(c, offsets.at(i)), i }))
-    .sort(
-      (a, b) => b.blocks.reduce((s, x) => s + x.end - x.start, 0) - a.blocks.reduce((s, x) => s + x.end - x.start, 0),
-    )
-    .at(0)!;
-  const byRecipe = new Map<string, { time: number; tasks: number }>();
-  for (const b of longest.blocks) {
-    const x = byRecipe.get(b.recipe) ?? { time: 0, tasks: 0 };
-    byRecipe.set(b.recipe, { time: x.time + b.end - b.start, tasks: x.tasks + b.tasks });
-  }
-  const [name, top] = [...byRecipe].sort((a, b) => b[1].time - a[1].time).at(0)!;
-  const finished = new Map<string, number>();
-  for (const t of ran) finished.set(t.recipe, Math.max(finished.get(t.recipe) ?? 0, t.end));
-  const mine = finished.get(name) ?? 0;
-  const next = [...finished]
-    .filter(([k, e]) => k !== name && e <= mine)
-    .sort((a, b) => b[1] - a[1])
-    .at(0);
+  const [slowest, next] = recipes(r);
   const full = fullShare(r);
   return [
-    `${name} was the longest chain: ${plural(top.tasks, 'task')} one after another, ${dur(top.time)}.`,
-    next ? ` The next recipe to finish, ${next[0]}, was ${behind(mine - next[1])} behind it.` : '',
+    `${slowest!.recipe} took the most: ${plural(slowest!.ran, 'task')}, ${dur(slowest!.taskMs)} added up`,
+    next ? `; then ${next.recipe}, ${dur(next.taskMs)}.` : '.',
     full === null ? '' : ` The processor was full for ${String(Math.round(full * 100))}% of the build.`,
   ].join('');
 }
@@ -185,14 +145,14 @@ export interface ImageRecipe {
 /** The image by recipe, largest first; what needs a package is read from the dependency edges. */
 export function imageByRecipe(
   r: BuildRecord,
-): { rootfsKib: number | null; recipes: ImageRecipe[]; packages: number } | null {
+): { rootfsKib: number; recipes: ImageRecipe[]; packages: number } | null {
   const call = r.calls.findLast((c) => c.image);
   const image = call?.image;
   if (!image) return null;
   const needers = new Map<number, string[]>();
-  for (const [a, b] of image.needs) needers.set(b, [...(needers.get(b) ?? []), image.packages.at(a)![0]]);
+  for (const [a, b] of image.needs) needers.set(b, [...(needers.get(b) ?? []), image.packages.at(a)!.name]);
   const by = new Map<string, ImageRecipe>();
-  image.packages.forEach(([name, recipe, version, size], i) => {
+  image.packages.forEach(({ name, recipe, version, kib: size }, i) => {
     const x = by.get(recipe) ?? { recipe, version, licence: image.licences[recipe] ?? '', sizeKib: 0, packages: [] };
     x.sizeKib += size;
     x.packages.push({ name, sizeKib: size, neededBy: needers.get(i) ?? [] });
@@ -205,15 +165,6 @@ export function imageByRecipe(
 
 /** How many recipes ran a compile task in the build. */
 export const compiledCount = (r: BuildRecord): number => recipes(r).filter((x) => x.compiled).length;
-
-/** A few words for how the build ended. */
-export const outcomeSentence = (r: BuildRecord): string => {
-  const all = recipes(r);
-  const compiled = all.filter((x) => x.compiled).length;
-  if (r.calls.some((c) => c.outcome === 'failed')) return 'BitBake failed';
-  if (!all.length) return 'Nothing to do';
-  return compiled ? `${n(compiled)} recipes compiled` : 'Nothing compiled, image repacked';
-};
 
 /** One recipe's rectangle in the treemap. */
 export interface Tile {
@@ -268,44 +219,6 @@ export function treemap(recipes: ImageRecipe[], limit = 40): Tile[] {
       box.w >= box.h
         ? { x: box.x + thick, y: box.y, w: box.w - thick, h: box.h }
         : { x: box.x, y: box.y + thick, w: box.w, h: box.h - thick };
-  }
-  return out;
-}
-
-/** Layers whose revision differs from the previous build's, and packages added, removed or changed. */
-export function changes(
-  now: BuildRecord,
-  before: {
-    layers: Record<string, string> | null;
-    packages: Array<[string, string, string, number]> | null;
-    rootfs_kib: number | null;
-  } | null,
-): {
-  layers: Array<{ name: string; rev: string; was: string | null }>;
-  added: string[];
-  removed: string[];
-  changed: string[];
-  rootfsDelta: number | null;
-} {
-  const layers = now.calls.findLast((c) => c.layers)?.layers ?? {};
-  const image = now.calls.findLast((c) => c.image)?.image ?? null;
-  const out = {
-    layers: Object.entries(layers)
-      .filter(([k, v]) => before?.layers && before.layers[k] !== v)
-      .map(([name, rev]) => ({ name, rev, was: before!.layers![name] ?? null })),
-    added: [] as string[],
-    removed: [] as string[],
-    changed: [] as string[],
-    rootfsDelta: null as number | null,
-  };
-  if (before?.packages && image) {
-    const old = new Map(before.packages.map((p) => [p[0], p[2]]));
-    const now2 = new Map(image.packages.map((p) => [p[0], p[2]]));
-    out.added = [...now2.keys()].filter((k) => !old.has(k));
-    out.removed = [...old.keys()].filter((k) => !now2.has(k));
-    out.changed = [...now2].filter(([k, v]) => old.has(k) && old.get(k) !== v).map(([k]) => k);
-    out.rootfsDelta =
-      image.rootfs_kib !== null && before.rootfs_kib !== null ? image.rootfs_kib - before.rootfs_kib : null;
   }
   return out;
 }

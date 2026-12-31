@@ -137,7 +137,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12px; line-
 .newest { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s8); align-items: end; }
 .btn { display: inline-flex; align-items: center; height: 36px; padding: 0 var(--s4); border-radius: var(--r-ctl); background: var(--ink); color: var(--ground); font-weight: 600; white-space: nowrap; } .btn:hover { background: #fff; } .btn.quiet { background: var(--raised); color: var(--ink); } .btn.quiet:hover { background: var(--line); }
 .stores { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: var(--s4); } .stores .panel { min-height: 212px; display: flex; flex-direction: column; } .stores .keep { margin-top: auto; }
-.use { display: grid; grid-template-columns: 80px 150px minmax(0, 1fr) 60px 190px; gap: var(--s4); align-items: center; height: 40px; }
+.use { display: grid; grid-template-columns: 130px 150px minmax(0, 1fr) 60px 190px; gap: var(--s4); align-items: center; height: 40px; }
 
 .mono, .log, .tag { font-variant-ligatures: none; }
 
@@ -178,7 +178,7 @@ a.part { border-radius: var(--r-ctl); } a.part:hover { background: var(--raised)
 .chip-link { display: inline-flex; gap: 6px; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--raised); font-size: 12px; color: var(--ink); } .chip-link.dashed { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-2); border-style: dashed; }
 
 /* build data: never green, red or blue; a long task is not a bad one */
-:root { --amount: #62a0ea; --cpu: #6f8396; --chain: #4a5966; --ours: #1a5fb4; --cache-far: #99c1f1; }
+:root { --amount: #62a0ea; --cpu: #6f8396; --chain: #4a5966; --picked: #1a5fb4; --cache-far: #99c1f1; }
 .sections { display: flex; gap: var(--s6); border-bottom: 1px solid var(--line); } .sections a { padding: 8px 0 10px; color: var(--ink-2); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; } .sections a:hover { color: var(--ink); } .sections a[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
 .clock { display: grid; grid-template-columns: 96px minmax(0, 1fr); row-gap: var(--s2); align-items: center; }
 .clock .track-row { position: relative; background: var(--ground); border-radius: var(--r-in); overflow: hidden; }
@@ -188,7 +188,7 @@ a.part { border-radius: var(--r-ctl); } a.part:hover { background: var(--raised)
 .bar-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 96px minmax(80px, 1fr) 72px 60px 60px; gap: var(--s3); align-items: center; min-height: 36px; }
 .amount { height: 10px; border-radius: 2px; background: var(--amount); min-width: 2px; }
 .cache-split { display: flex; gap: 2px; height: 12px; } .cache-split i { border-radius: 2px; min-width: 2px; } .cache-split .builder { background: var(--cache); } .cache-split .bakery { background: var(--cache-far); } .cache-split .miss { background: var(--cache-miss); }
-.map { position: relative; aspect-ratio: 16 / 10; background: var(--ground); border-radius: var(--r-ctl); overflow: hidden; } .map a { position: absolute; box-shadow: 0 0 0 1px var(--surface) inset; background: var(--amount); color: var(--ground); font-size: 12px; line-height: 16px; padding: 2px 4px; overflow: hidden; } .map a.ours { background: var(--ours); color: var(--ink); } .map a:hover, .map a[aria-current] { outline: 2px solid var(--ink); outline-offset: -2px; z-index: 1; }
+.map { position: relative; aspect-ratio: 16 / 10; background: var(--ground); border-radius: var(--r-ctl); overflow: hidden; } .map a { position: absolute; box-shadow: 0 0 0 1px var(--surface) inset; background: var(--amount); color: var(--ground); font-size: 12px; line-height: 16px; padding: 2px 4px; overflow: hidden; } .map a:hover { outline: 2px solid var(--ink); outline-offset: -2px; z-index: 1; }
 .bake-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: var(--s4); align-items: start; }
 .find { background: var(--well); border: 0; color: var(--ink); height: 36px; border-radius: var(--r-ctl); padding: 0 12px; font: inherit; min-width: 240px; }
 @media (max-width: 1000px) { .bake-cols { grid-template-columns: minmax(0, 1fr); } .bar-row { grid-template-columns: minmax(0, 1fr) 80px 60px; } .bar-row > :nth-child(n+4) { display: none; } }
@@ -221,7 +221,7 @@ a.part { border-radius: var(--r-ctl); } a.part:hover { background: var(--raised)
 .bar { background: var(--line); }
 li:not(:last-child) > .part::after { background: var(--off-fill); }
 .runlink .sub, .part .sub { letter-spacing: -0.015em; }
-.map a { background: var(--off-fill); color: var(--ink); } .map a.ours, .dot.ours { background: var(--ours); }
+.map a { background: var(--off-fill); color: var(--ink); } .map a[aria-current] { background: var(--picked); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* ---- what a screen puts first ---- */
 .lead { display: flex; align-items: center; gap: var(--s4) var(--s6); padding: var(--s6); border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
@@ -245,7 +245,7 @@ li:not(:last-child) > .part::after { background: var(--off-fill); }
 .newest.failed { box-shadow: 0 0 0 1px var(--line), inset 4px 0 0 var(--fail); } .newest.passed { box-shadow: 0 0 0 1px var(--line), inset 4px 0 0 var(--ok); }
 /* work that had to be done is orange, how much is blue */
 [data-work='true'] .job.wide .run { background: var(--work); } .costly .run { background: var(--amount); } .costly { display: grid; grid-template-columns: minmax(0, 1fr) 64px 72px; gap: var(--s3); align-items: center; padding: 2px 0; } .costly .run { height: 6px; border-radius: 0 3px 3px 0; }
-.seg.top { background: var(--ours); box-shadow: inset 0 -3px 0 var(--amount), 1px 0 0 var(--surface); } .seg.top.work { background: #7a4310; box-shadow: inset 0 -3px 0 var(--work), 1px 0 0 var(--surface); }
+.seg.top { background: var(--picked); box-shadow: inset 0 -3px 0 var(--amount), 1px 0 0 var(--surface); } .seg.top.work { background: #7a4310; box-shadow: inset 0 -3px 0 var(--work), 1px 0 0 var(--surface); }
 .clock .chain-block { background: #7a4310; border-top-color: var(--work); }
 @media (max-width: 760px) { .lead { flex-wrap: wrap; padding: var(--s4); } .lead-title { font-size: 20px; line-height: 26px; } }
 .sections a[aria-current] { border-bottom-color: var(--accent-mark); font-weight: 600; }

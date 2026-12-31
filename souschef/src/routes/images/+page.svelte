@@ -5,6 +5,7 @@
   import { getLive } from '#lib/live.svelte';
   import { clock, plural, short, size } from '#lib/words';
   import Bar from '#lib/components/Bar.svelte';
+  import ImageContents from '#lib/components/build/ImageContents.svelte';
   import Mark from '#lib/components/Mark.svelte';
   import { downloadHref } from '#lib/components/links';
   import { itemKey, type BuildItem } from '#lib/types';
@@ -74,10 +75,11 @@
           Download, {size(b.image!.size)}
         </a>
       </div>
+      <ImageContents build={b} />
       <div class="rows" style="margin-top: 8px">
         {#each old as o (`${o.job}${String(o.number)}`)}
           {const t = $derived(tested(o))}
-          <div style="grid-template-columns: 16px 90px minmax(0, 1fr) minmax(0, 1.4fr) 80px auto">
+          <div style="grid-template-columns: 16px 130px minmax(0, 1fr) minmax(0, 1.4fr) 80px auto">
             <Mark state={t.state} /><a class="link" href={resolve(buildHref(o.job, o.number, o.board))}>
               {o.job} #{o.number}
             </a><span>{t.text}</span>

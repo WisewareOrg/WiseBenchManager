@@ -67,7 +67,7 @@ export interface LaneView {
   startedAt: number | null;
   durationMs: number | null;
   stages: string[];
-  /** From the lane's first BitBake step: how much of the image came from cache. */
+  /** Over all of the lane's BitBake calls: how much of what the build wanted came from the cache. */
   cache: {
     hitRate: number | null;
     wanted: number;

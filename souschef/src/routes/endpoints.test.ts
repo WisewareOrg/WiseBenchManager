@@ -3,7 +3,6 @@ import type { Hub } from '#lib/server/hub';
 import { UpstreamError } from '#lib/server/upstream';
 import { build, cleanUpHubs, eventOf, hubOf, hubOn } from '../../tests/support/hub';
 import { freshState, HOST_FAILED, imageRun, type MockBuild, type MockState } from '../../tests/support/jenkins';
-import { GET as record } from './api/builds/[job]/[number]/[board]/record/+server';
 import { GET as live } from './api/live/+server';
 import { GET as runs } from './api/runs/[job]/[number]/+server';
 import { GET as testOutput } from './api/tests/[job]/[number]/[board]/[dir]/+server';
@@ -131,16 +130,6 @@ describe('/api/tests', () => {
 
     expect(await thrown(() => ask(''))).toMatchObject({ status: 400 });
     expect(await thrown(() => ask('?id=nope.py::t'))).toMatchObject({ status: 404 });
-  });
-});
-
-describe('/api/builds record', () => {
-  it('gives the state of the record of a build', async () => {
-    await withHub([finished()]);
-
-    const res = await record(eventOf({ params: { job: 'ci', number: '7', board: 'a' } }));
-
-    expect(await res.json()).toEqual({ status: 'none' });
   });
 });
 

@@ -55,7 +55,6 @@ export function getHub(): Hub {
       watchedMs: Number(raw('WATCHED_POLL_MS') ?? 3000),
       idleMs: Number(raw('IDLE_POLL_MS') ?? 30000),
       cachesMs: 60000,
-      recordsDir: filled('SOUSCHEF_RECORDS_DIR'),
     },
     jenkins,
     bakery,

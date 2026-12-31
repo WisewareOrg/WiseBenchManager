@@ -23,7 +23,6 @@ const NAMES = [
   'WATCHED_POLL_MS',
   'IDLE_POLL_MS',
   'SOUSCHEF_DATA_DIR',
-  'SOUSCHEF_RECORDS_DIR',
 ];
 let dir = '';
 const made: Hub[] = [];
@@ -78,7 +77,6 @@ describe('the hub of the process', () => {
       watchedMs: 3000,
       idleMs: 30000,
       cachesMs: 60000,
-      recordsDir: undefined,
     });
     expect(hub.hasBakery).toBe(false);
   });
@@ -92,7 +90,6 @@ describe('the hub of the process', () => {
     vi.stubEnv('HISTORY_DEPTH', '7');
     vi.stubEnv('WATCHED_POLL_MS', '11');
     vi.stubEnv('IDLE_POLL_MS', '22');
-    vi.stubEnv('SOUSCHEF_RECORDS_DIR', '/records');
 
     const hub = await hubFromEnv();
 
@@ -103,7 +100,6 @@ describe('the hub of the process', () => {
       watchedMs: 11,
       idleMs: 22,
       cachesMs: 60000,
-      recordsDir: '/records',
     });
     expect(hub.hasBakery).toBe(true);
   });

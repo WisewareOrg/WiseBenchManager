@@ -19,7 +19,8 @@ SOUSCHEF_ENV_FILE=/path/to/souschef.env souschef/start.sh
 | `BAKERY_ORG`, `BAKERY_PROJECTS`, `BAKERY_DEV_LOGIN` | the org to read, its projects (default all), `1` to sign in with the instance's dev login | |
 | `HISTORY_DEPTH` | builds read per job | 30 |
 | `SOUSCHEF_DATA_DIR` | where finished builds are kept between restarts | `data` (`/data` in the image) |
-| `SOUSCHEF_RECORDS_DIR` | a folder of `<job>/<number>/build-<machine>.json` read before Jenkins' archive, for trying the build pages without a pipeline | unset |
+| `SOUSCHEF_PAGES_URL` | the server the pages come from, for the Go server in front of it | required by the Go server |
+| `SOUSCHEF_RECORDS_DIR` | a folder of `<job>/<number>/<lane>.tar.gz` for runs that archived none | unset |
 | `WATCHED_POLL_MS`, `IDLE_POLL_MS` | how often Jenkins is read while someone is looking, and while nobody is | 3000, 30000 |
 | `HOST`, `PORT` | listen address | `127.0.0.1`, `18090` |
 
@@ -50,9 +51,21 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
 
    `kind` is `build` or `test`; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above). Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things; a version 1 line (`lanes[].board`, `parts`) still reads.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
-3. **The build record.** `collector/` (`build-records`) writes `records/build-<machine>.json` after each BitBake call, and the pipeline archives it. Souschef reads the artifact through Jenkins when the run settles, keeps it in the data directory and never reads the builder. A run that archived none says so and keeps what the console gives.
+3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so a build page needs nothing from the pipeline (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats`, `buildhistory/images` and the `latest` files of `buildhistory/packages`, all of them text. A run that archived none says so.
+
+   ```groovy
+   sh '''
+       mkdir -p records
+       cd build
+       { ls -d "tmp-$MACHINE/buildstats" buildhistory/images; find buildhistory/packages -name latest; } |
+           tar czf "../records/$MACHINE.tar.gz" -T -
+   '''
+   archiveArtifacts artifacts: "records/${MACHINE}.tar.gz", allowEmptyArchive: true
+   ```
 
 ## How it works
+
+`backend/` is a Go server in front of the one the pages come from. It reads each finished build once, holds what it did in memory, answers what the pages ask about builds and caches, and passes every other request on.
 
 One background loop reads Jenkins (the annotated console from a byte offset, the stage data, agents, queue) and holds the result in memory; requests read from there and never wait on Jenkins. It runs every 3 s while someone is looking and every 30 s otherwise. Changes are pushed to the browser over one event stream. A finished build is written to the data directory once (view, stage data, console, test report, record) and not asked for again; a restart loads it from disk. When Jenkins stops answering, the last data stays on screen with a notice saying what is unreachable and how old the data is.
 

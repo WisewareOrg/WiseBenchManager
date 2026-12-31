@@ -12,7 +12,7 @@
   import { clock, dur, short, size, stepName } from '#lib/words';
   import { downloadHref, logHref } from '#lib/components/links';
   import type { BuildPage } from '#lib/types';
-  import type { RecordState } from '#lib/records';
+  import { ask, recordUrl, type RecordState } from '#lib/records';
   import BakeView from '#lib/components/BakeView.svelte';
   import ImageSection from '#lib/components/build/ImageSection.svelte';
   import Mark from '#lib/components/Mark.svelte';
@@ -27,18 +27,7 @@
   $effect(() => live.use(data.topic));
   const p = $derived((live.pages[data.topic] ?? data.page) as BuildPage | null);
 
-  /** The record the build's run archived, or what went wrong fetching it. */
-  const fetchRecord = async (url: string): Promise<RecordState> => {
-    try {
-      const res = await globalThis.fetch(url);
-      return (await res.json()) as RecordState;
-    } catch {
-      return { status: 'error', message: 'The record could not be fetched' };
-    }
-  };
-
-  // What the build's run archived for it. It exists once the run is over; a run that is still going, or one that
-  // archived none, says so.
+  // What the build left. It is asked for again until the server has read it.
   let found = $state<{ key: string; state: RecordState } | null>(null);
   const key = $derived(
     p ? `${p.build.job}#${String(p.build.number)}:${p.build.board ?? ''}:${String(p.build.runRunning)}` : '',
@@ -46,14 +35,19 @@
   $effect(() => {
     const k = key;
     if (!p || !k) return;
-    const board = encodeURIComponent(p.build.board ?? 'unknown');
-    const url = `/api/builds/${encodeURIComponent(p.build.job)}/${String(p.build.number)}/${board}/record`;
+    const url = recordUrl(p.build.job, p.build.number, p.build.board);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let alive = true;
-    void fetchRecord(url).then((state) => {
-      if (alive) found = { key: k, state };
-    });
+    const read = async () => {
+      const state = (await ask<RecordState>(url)) ?? { status: 'error', message: 'The record could not be fetched' };
+      if (!alive) return;
+      found = { key: k, state };
+      if (state.status !== 'ready') timer = setTimeout(() => void read(), 5000);
+    };
+    void read();
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   });
   const got = $derived(found?.key === key ? found.state : null);
@@ -145,14 +139,15 @@
     {#if section[0] === 'time'}<Time {record} {base} />
     {:else if section[0] === 'recipes'}<Recipes {record} open={section[1] ? decodeURIComponent(section[1]) : null} />
     {:else if section[0] === 'image'}<ImageSection
-        {record}
+        {got}
+        job={b.job}
         {base}
         open={section[1] ? decodeURIComponent(section[1]) : null}
       />
-    {:else if section[0] === 'setup'}<Setup {record} previous={got.previous} />
+    {:else if section[0] === 'setup'}<Setup {got} />
     {:else}<Overview
-        {record}
-        previous={got.previous}
+        {got}
+        job={b.job}
         {base}
         lead={overviewLead(b, p.tests, {
           compiled: compiledCount(record),
@@ -160,22 +155,18 @@
           inBitbake: dur(timeline(record).length) || '0 s',
         })}
       />{/if}
-    {#if record.collector.errors.length}<p class="small faint">
-        The collector noted {record.collector.errors.length} fault{record.collector.errors.length === 1 ? '' : 's'} while
-        reading this build; what is shown may be incomplete.
-      </p>{/if}
   {:else}
     {#if !got}
       <p class="empty">Reading what the build left…</p>
     {:else if got.status === 'pending'}
       <p class="notice" style="background: var(--raised)">
-        Reading what the build left. This page fills in when the run is done.
+        Reading what the build left. This page fills in when it is done.
       </p>
     {:else if got.status === 'error'}
       <p class="notice bad">{got.message}.</p>
     {:else}
       <p class="notice" style="background: var(--raised)">
-        Nothing was handed over for this build. What the console says is below.
+        BitBake left nothing to read for this build. What the console says is below.
       </p>
     {/if}
     {#each p.steps.filter((x) => x.bitbake) as step, i (step.id)}

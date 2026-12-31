@@ -1,38 +1,43 @@
 <!--
-  @component The overview of a build page: time, cache, image, what changed since the previous build, and warnings.
-  `base` is the build's page address.
+  @component The overview of a build page: time, what the cache lacked, the image, what changed since the build before,
+  and warnings. `base` is the build's page address.
 -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import { cache, changes, imageByRecipe, outcomeSentence, recipes, timeSay, treemap } from '#lib/buildview';
-  import type { BuildRecord, PreviousBuild } from '#lib/records';
+  import { cache, imageByRecipe, timeline, timeSay } from '#lib/buildview';
+  import type { ReadyRecord } from '#lib/records';
   import type { Lead as LeadSays } from '#lib/lead';
-  import { dur, n, pct, plural, size } from '#lib/words';
+  import { dur, n, pct, plural, short } from '#lib/words';
   import Lead from '../Lead.svelte';
+  import Built from './Built.svelte';
+  import Changes from './Changes.svelte';
   import Clock from './Clock.svelte';
+  import ImageMap from './ImageMap.svelte';
 
-  const {
-    record,
-    previous,
-    base,
-    lead,
-  }: { record: BuildRecord; previous: PreviousBuild | null; base: string; lead: LeadSays } = $props();
-  const all = $derived(recipes(record));
-  const slow = $derived(all.filter((r) => r.compiled).slice(0, 5));
+  const { got, job, base, lead }: { got: ReadyRecord; job: string; base: string; lead: LeadSays } = $props();
+  const record = $derived(got.record);
   const c = $derived(cache(record));
   const image = $derived(imageByRecipe(record));
-  const diff = $derived(changes(record, previous));
   const issues = $derived(
     record.calls.flatMap((x) => x.issues).filter((i, k, a) => a.findIndex((j) => j.message === i.message) === k),
   );
-  const ours = $derived(
-    new Set(
-      Object.entries(record.calls.findLast((x) => x.layers)?.layers ?? {})
-        .filter(([, rev]) => record.commit && rev.includes(record.commit.slice(0, 7)))
-        .map(([name]) => name),
-    ),
+  const how = (h: string) => got.built.filter((m) => m.how === h).length;
+  const split = $derived(
+    [
+      [how('compiled'), 'compiled'],
+      [how('built'), 'built with nothing to compile'],
+      [how('packaged'), 'only packaged again'],
+    ]
+      .filter(([k]) => k)
+      .map(([k, words]) => `${String(k)} ${String(words)}`)
+      .join(', ') + (got.built.length ? '.' : ''),
   );
-  const layerOf = $derived(Object.fromEntries(all.map((r) => [r.recipe, r.layer])));
+  const took = $derived(timeline(record).length);
+  /** How this build's time in BitBake compares with the build before. */
+  const slower = (was: number) => {
+    const d = took - was;
+    if (Math.abs(d) < 1000) return `as long as the build before`;
+    return `${dur(Math.abs(d))} ${d > 0 ? 'longer' : 'shorter'} than the build before`;
+  };
 </script>
 
 <Lead {lead} />
@@ -43,23 +48,21 @@
     <span class="small dim">{plural(record.calls.length, 'call')}</span>
   </div>
   <p class="dim" style="max-width: 80ch; margin-bottom: 20px">{timeSay(record)}</p>
-  <Clock {record} {base} />
+  <Clock {record} />
+</section>
+
+<section class="panel">
+  <h2 class="head">What the cache did not hold</h2>
+  <p class="dim" style="margin: 4px 0 12px">
+    {split || 'Nothing.'} Each with its task time, and in how many of this target's builds so far the cache did not hold it.
+  </p>
+  <Built list={got.built} href={(m) => `${base}/recipes/${encodeURIComponent(m.recipe)}`} limit={12} />
+  {#if got.built.length > 12}<p class="small faint" style="margin-top: 8px">
+      and {got.built.length - 12} more, on Recipes
+    </p>{:else if !got.built.length}<p class="small dim">Every recipe came from the cache or was already there.</p>{/if}
 </section>
 
 <div class="stores">
-  <section class="panel">
-    <h2 class="head">Compiled</h2>
-    <p class="title" style="margin: 8px 0 12px">{outcomeSentence(record)}</p>
-    {#each slow as r (r.recipe)}
-      <div class="spread small">
-        <a class="link" href={resolve(`${base}/recipes/${encodeURIComponent(r.recipe)}`)}>{r.recipe}</a><span
-          class="dim nums"
-        >
-          {dur(r.taskMs)}
-        </span>
-      </div>
-    {:else}<p class="small dim">No recipe ran a compile task.</p>{/each}
-  </section>
   <section class="panel">
     <h2 class="head">Cache</h2>
     <p class="title" style="margin: 8px 0 12px">
@@ -93,41 +96,34 @@
     <h2 class="head">Image</h2>
     {#if image}
       <p class="title" style="margin: 8px 0 12px">
-        {image.rootfsKib ? `${(image.rootfsKib / 1024).toFixed(0)} MiB` : '–'}
+        {(image.rootfsKib / 1024).toFixed(0)} MiB
         <span class="small dim">root filesystem</span>
       </p>
-      <div class="map" style="aspect-ratio: 16 / 7">
-        {#each treemap(image.recipes) as t (t.recipe)}
-          <a
-            class={{ ours: ours.has(layerOf[t.recipe] ?? '') }}
-            href={resolve(`${base}/image/${encodeURIComponent(t.recipe)}`)}
-            style="left: {t.x}%; top: {t.y}%; width: {t.w}%; height: {t.h}%"
-            title="{t.recipe}, {size(t.sizeKib * 1024)}"
-          >
-            {#if t.w > 12 && t.h > 10}{t.recipe}{/if}
-          </a>
-        {/each}
-      </div>
-    {:else}<p class="dim" style="margin-top: 8px">This build made no image.</p>{/if}
+      <ImageMap recipes={image.recipes} {base} open={null} wide />
+    {:else}<p class="dim" style="margin-top: 8px">The run kept no list of what is in the image.</p>{/if}
   </section>
 </div>
 
-{#if previous}
+{#if got.layers}
+  {const before = $derived(got.layers)}
   <section class="panel">
-    <h2 class="head">Since {previous.job} #{previous.number}, the previous build of this target</h2>
-    <div class="small" style="margin-top: 12px">
-      {#each diff.layers as l (l.name)}<div class="spread">
-          <span>{l.name}</span><span class="mono dim">{(l.was ?? 'new').slice(0, 24)} → {l.rev.slice(0, 24)}</span>
-        </div>{/each}
-      {#if !diff.layers.length}<p class="dim">No layer changed.</p>{/if}
-      <p class="dim" style="margin-top: 8px">
-        Packages: {n(diff.added.length)} added, {n(diff.removed.length)} removed, {n(diff.changed.length)} changed.
-        {#if diff.rootfsDelta !== null}Image {diff.rootfsDelta >= 0 ? 'grew' : 'shrank'} by {size(
-            Math.abs(diff.rootfsDelta) * 1024,
-          )}.{/if}
-      </p>
-    </div>
+    <h2 class="head">Since {job} #{before.number}, the build before</h2>
+    <p class="dim" style="margin: 4px 0 12px">
+      BitBake took {slower(before.duration_ms)}.
+      {#if before.commit === record.commit}Same commit, {short(record.commit)}.{:else}Commit {short(before.commit)} → {short(
+          record.commit,
+        )}.{/if}
+    </p>
+    {#each before.changes as l (l.name)}
+      <div class="spread small" style="padding: 3px 0">
+        <span>{l.name}</span>
+        <span class="mono dim">{l.was.slice(0, 32) || 'new'} → {l.now.slice(0, 32) || 'gone'}</span>
+      </div>
+    {:else}<p class="small dim">No layer changed.</p>{/each}
   </section>
+{/if}
+{#if got.image && image}
+  <section class="panel"><Changes since={got.image} {job} rootfs={image.rootfsKib} limit={12} /></section>
 {/if}
 
 {#if issues.length}

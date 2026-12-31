@@ -9,7 +9,7 @@ import type { Saved } from '../parse/console';
 import type { BuildView } from '../types';
 
 /** Bump when the parsers change what a view holds; the stored console is then read again, from disk, not Jenkins. */
-export const PARSER_VERSION = 11;
+export const PARSER_VERSION = 12;
 
 /** Bump when the way a console is split into nodes changes: the stored console is wrong and Jenkins is asked again. */
 export const MODEL_VERSION = 2;
@@ -75,20 +75,6 @@ export class Store {
       return JSON.parse(
         gunzipSync(await readFile(join(this.where(job, number), 'junit.json.gz'))).toString('utf8'),
       ) as JunitReport;
-    } catch {
-      return null;
-    }
-  }
-
-  async saveRecord(job: string, number: number, machine: string, text: string): Promise<void> {
-    const dir = this.where(job, number);
-    await mkdir(dir, { recursive: true });
-    await this.put(join(dir, `record-${encodeURIComponent(machine)}.json`), text);
-  }
-
-  async loadRecord(job: string, number: number, machine: string): Promise<string | null> {
-    try {
-      return await readFile(join(this.where(job, number), `record-${encodeURIComponent(machine)}.json`), 'utf8');
     } catch {
       return null;
     }

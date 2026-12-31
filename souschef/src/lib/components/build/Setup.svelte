@@ -1,12 +1,11 @@
 <!-- @component The setup section of a build page: BitBake's settings and the layers at their revisions. -->
 <script lang="ts">
-  import { changes } from '#lib/buildview';
-  import type { BuildRecord, PreviousBuild } from '#lib/records';
+  import type { ReadyRecord } from '#lib/records';
 
-  const { record, previous }: { record: BuildRecord; previous: PreviousBuild | null } = $props();
-  const settings = $derived(record.calls[0]?.settings ?? {});
-  const layers = $derived(record.calls.findLast((c) => c.layers)?.layers ?? {});
-  const moved = $derived(new Map(changes(record, previous).layers.map((l) => [l.name, l.was])));
+  const { got }: { got: ReadyRecord } = $props();
+  const settings = $derived(got.record.calls[0]?.settings ?? {});
+  const layers = $derived(got.record.calls.at(-1)?.layers ?? {});
+  const moved = $derived(new Map(got.layers?.changes.map((l) => [l.name, l.was])));
 </script>
 
 <section class="panel">
@@ -18,7 +17,7 @@
       </div>{/each}
   </dl>
   <p class="small faint" style="margin-top: 12px">
-    Ten settings by name. Nothing else of BitBake's environment is kept.
+    What BitBake prints before it starts.
   </p>
 </section>
 <section class="panel">
@@ -26,7 +25,7 @@
   {#each Object.entries(layers) as [name, rev] (name)}
     <div class="spread small" style="padding: 3px 0">
       <span>{name}</span><span class="mono">
-        {#if moved.has(name)}<span class="faint">{(moved.get(name) ?? 'new').slice(0, 24)} → </span>{/if}{rev.slice(
+        {#if moved.has(name)}<span class="faint">{(moved.get(name) || 'new').slice(0, 24)} → </span>{/if}{rev.slice(
           0,
           48,
         )}

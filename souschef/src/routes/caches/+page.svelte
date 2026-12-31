@@ -3,6 +3,8 @@
   import { resolve } from '$app/paths';
   import { ago, bytes, goDuration } from '#lib/format';
   import { buildHref } from '#lib/format';
+  import Built from '#lib/components/build/Built.svelte';
+  import { ask, type Missing, type Space } from '#lib/records';
   import { getLive } from '#lib/live.svelte';
   import { n, pct, plural } from '#lib/words';
   import Lead from '#lib/components/Lead.svelte';
@@ -24,6 +26,17 @@
     downloads: ['Downloads', 'Fetched sources'],
     hashserv: ['Hash equivalence', 'Which outputs count as the same'],
   };
+  let missing = $state<Missing[] | null>(null);
+  let space = $state<Space | null>(null);
+  let weighed = $state(false);
+  $effect(() => {
+    void ask<Missing[]>('/api/caches/missing').then((x) => (missing = x));
+    void ask<Space>('/api/caches/space').then((x) => {
+      space = x;
+      weighed = true;
+    });
+  });
+  const heaviest = $derived(space?.recipes.slice(0, 12) ?? []);
 </script>
 
 <svelte:head><title>Caches · Souschef</title></svelte:head>
@@ -43,6 +56,48 @@
     </span>
   </div>
 {/if}
+
+<div class="bake-cols">
+  <section class="panel">
+    <h2 class="head">What keeps missing</h2>
+    <p class="small dim" style="margin: 4px 0 12px">
+      Recipes built or packaged again more than once: the task time in all, and in how many of the {missing?.[0]
+        ?.of ?? 0} builds held.
+    </p>
+    {#if missing?.length}
+      <Built
+        list={missing}
+        href={(m) =>
+          `${buildHref(m.last.job, m.last.number, m.last.board)}/recipes/${encodeURIComponent(m.recipe)}`}
+        limit={12}
+      />
+      <p class="small faint" style="margin-top: 12px">
+        {missing.length > 12 ? `And ${n(missing.length - 12)} more. ` : ''}BitBake records that a recipe missed, not which
+        input changed.
+      </p>
+    {:else}<p class="dim">{missing ? 'No recipe was built or packaged twice.' : 'Reading what the builds left…'}</p>{/if}
+  </section>
+  <section class="panel">
+    <h2 class="head">What takes the space</h2>
+    {#if space}
+      <p class="small dim" style="margin: 4px 0 12px">
+        {bytes(space.bytes)} of shared state from {plural(space.recipes.length, 'recipe')}. Versions counts the different
+        results held of one task.
+      </p>
+      {#each heaviest as w (w.recipe)}
+        <div class="weight small">
+          <span class="cut">{w.recipe}</span>
+          <span class="amount" style="width: {pct(w.bytes, heaviest[0]?.bytes ?? 1)}%"></span>
+          <span class="nums">{bytes(w.bytes)}</span>
+          <span class="nums dim">{plural(w.versions, 'version')}</span>
+        </div>
+      {/each}
+      <p class="small faint" style="margin-top: 12px">
+        Bakery does not say when a file was last used, so what could go cannot be told from this.
+      </p>
+    {:else}<p class="dim">{weighed ? 'Bakery did not list what it holds.' : 'Adding up what bakery holds…'}</p>{/if}
+  </section>
+</div>
 
 <section class="panel">
   <div class="spread" style="margin-bottom: 16px">
@@ -133,3 +188,13 @@
     {:else}This account cannot read the collector's settings.{/if}
   </p>
 </section>
+
+<style>
+  .weight {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) 80px 80px;
+    gap: 12px;
+    align-items: center;
+    padding: 4px 0;
+  }
+</style>

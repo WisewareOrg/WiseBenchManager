@@ -1,5 +1,5 @@
 /** Turns the console model plus Jenkins' own stage data into the view models. Pure, so it is tested on real logs. */
-import { cacheHitRate, type BitbakeProgress } from './parse/bitbake';
+import type { BitbakeProgress } from './parse/bitbake';
 import { consoleSource, type BitbakeSource } from './parse/bitbake-source';
 import type { ConsoleModel, StageLog, StepLog } from './parse/console';
 import {
@@ -505,15 +505,17 @@ function laneTests(steps: StepView[]): LaneView['tests'] {
   return any ? tests : null;
 }
 
-/** How much of the image came from cache, from the lane's first BitBake step. */
+/** What the lane's build wanted from the cache and found there, over all its BitBake calls. */
 function laneCache(steps: StepView[]): LaneView['cache'] {
-  const first = steps.find((s) => s.bitbake)?.bitbake;
-  if (!first) return null;
+  if (!steps.some((s) => s.bitbake)) return null;
+  const calls = steps.map((s) => s.bitbake?.sstate).filter((s) => !!s);
+  const sum = (of: (s: (typeof calls)[number]) => number): number => calls.reduce((n, s) => n + of(s), 0);
+  const [wanted, reused] = [sum((s) => s.wanted), sum((s) => s.local + s.mirrors)];
   return {
-    hitRate: cacheHitRate(first.sstate),
-    wanted: first.sstate?.wanted ?? 0,
-    reused: (first.sstate?.local ?? 0) + (first.sstate?.mirrors ?? 0),
-    missed: first.sstate?.missed ?? 0,
+    hitRate: wanted ? reused / wanted : null,
+    wanted,
+    reused,
+    missed: sum((s) => s.missed),
     push: steps.map((s) => s.cachePush).find(Boolean) ?? null,
   };
 }

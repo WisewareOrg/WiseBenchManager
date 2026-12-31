@@ -119,10 +119,6 @@ function junit() {
   return { suites: [{ cases }, { cases }] };
 }
 
-const record = JSON.parse(fixture('build-record.json'));
-Object.assign(record, { machine: MACHINE, job: FULL, number: 1 });
-const RECORD_PATH = `records/build-${MACHINE}.json`;
-
 const now = Date.now();
 const RUNS = {
   1: { result: 'SUCCESS', building: false, timestamp: now - 90 * MINUTE, duration: 24 * MINUTE, console: consoleOf('done') },
@@ -178,9 +174,8 @@ function jenkins(/** @type {string} */ path, /** @type {URL} */ url, /** @type {
   }
   if (tail === '/wfapi/describe') return json(res, { stages: [] });
   if (tail === '/wfapi/artifacts') {
-    return json(res, path.includes('/1/') ? [{ name: `build-${MACHINE}.json`, path: RECORD_PATH, size: 1000 }] : []);
+    return json(res, []);
   }
-  if (tail === `/artifact/${RECORD_PATH}`) return json(res, record);
   if (tail === '/testReport/api/json') return path.includes('/1/') ? json(res, junit()) : json(res, {}, 404);
   if (tail === '/logText/progressiveHtml') {
     const start = Number(url.searchParams.get('start') ?? 0);

@@ -1,139 +1,145 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   cache,
-  chainBlocks,
-  changes,
+  compiledCount,
   fullShare,
   imageByRecipe,
-  outcomeSentence,
   recipes,
   tasks,
-  timeSay,
   timeline,
+  timeSay,
   treemap,
+  type ImageRecipe,
 } from './buildview';
 import type { BuildRecord, CallRecord } from './records';
 
-// The collector's own output on its fixture build (a real build cut down, names replaced).
-const record = JSON.parse(
-  readFileSync(new URL('../../tests/fixtures/build-record.json', import.meta.url), 'utf8'),
-) as BuildRecord;
-const empty = (over: Partial<CallRecord> = {}): CallRecord => ({
-  ...record.calls.at(0)!,
+const call = (over: Partial<CallRecord> = {}): CallRecord => ({
+  id: '1',
+  outcome: 'succeeded',
+  settings: {},
+  started_ms: 0,
+  duration_ms: 60_000,
+  sstate: null,
+  recipe_layers: {},
   tasks: [],
   restored: {},
-  chain: [],
   load: null,
+  issues: [],
   image: null,
-  sstate: null,
+  layers: {},
   ...over,
 });
-const compiled = (): BuildRecord => ({
-  ...record,
-  calls: [
-    empty({
-      started_ms: 0,
-      duration_ms: 100000,
-      tasks: [
-        ['kernel', '1', 'fetch', 1000, 5000, 0, 10, 100, 0],
-        ['kernel', '1', 'compile', 5000, 65000, 0, 5000, 900, 0],
-        ['kernel', '1', 'package', 65000, 80000, 0, 50, 10, 0],
-        ['glibc', '2', 'compile', 20000, 72000, 0, 2000, 100, 0],
-        ['image', '1', 'rootfs', 80000, 95000, 0, 500, 20, 0],
-      ],
-      chain: [
-        ['kernel', 'fetch', 1000, 5000],
-        ['kernel', 'compile', 5000, 65000],
-        ['kernel', 'package', 65000, 80000],
-        ['image', 'rootfs', 80000, 95000],
-      ],
-      load: { bucket_s: 5, tasks: [1, 2], processor: [1, 0.5, 0.97, null] },
-    }),
-  ],
-});
+const build = (...calls: CallRecord[]): BuildRecord => ({ machine: 'm', commit: 'abcdef0123', calls });
+const task = (recipe: string, name: string, start: number, end: number): CallRecord['tasks'][number] => [
+  recipe,
+  '1.0',
+  name,
+  start,
+  end,
+  0,
+  null,
+  null,
+  null,
+];
 
-describe('a build record', () => {
-  it('puts every task on one axis and every recipe in a row', () => {
-    expect(tasks(record)).toHaveLength(15);
-    const all = recipes(record);
-    expect(all.find((r) => r.recipe === 'core-image-base')).toMatchObject({ layer: 'meta', ran: 8, compiled: false });
-    expect(all.reduce((s, r) => s + r.restored, 0)).toBe(5);
-    expect(all.at(0)!.taskMs).toBeGreaterThanOrEqual(all.at(-1)!.taskMs);
-  });
+/** Two calls: the first compiles a kernel, packages a library and restores a tool, the second bundles them. */
+const two = build(
+  call({
+    started_ms: 1000,
+    tasks: [task('kernel', 'compile', 5000, 45_000), task('lib', 'package', 6000, 16_000)],
+    restored: { tool: 3 },
+    recipe_layers: { kernel: 'upper', lib: 'other' },
+    layers: { upper: 'main:abcdef0123', other: 'main:999' },
+    sstate: { wanted: 10, local: 6, mirrors: 1, missed: 3, current: 0 },
+    load: { bucket_s: 5, tasks: [], processor: [1, 0.5, null] },
+  }),
+  call({
+    started_ms: 71_000,
+    duration_ms: 10_000,
+    tasks: [task('bundle', 'bundle', 2000, 5000)],
+    layers: { upper: 'main:abcdef0123' },
+    sstate: { wanted: 2, local: 1, mirrors: 0, missed: 1, current: 0 },
+  }),
+);
 
-  it('says that nothing was compiled, and what took the time', () => {
-    expect(timeSay(record)).toMatch(
-      /^Nothing was compiled\. BitBake took .+ to start its first task; .+ took most of the rest\.$/,
-    );
-    expect(outcomeSentence(record)).toBe('Nothing compiled, image repacked');
-  });
-
-  it('names the longest chain, how close the next recipe came, and how full the processor was', () => {
-    const r = compiled();
-    expect(timeSay(r)).toBe(
-      'kernel was the longest chain: 3 tasks one after another, 1 m 19 s. ' +
-        'The next recipe to finish, glibc, was only 8 s behind it. The processor was full for 67% of the build.',
-    );
-    expect(fullShare(r)).toBeCloseTo(2 / 3);
-    expect(outcomeSentence(r)).toBe('2 recipes compiled');
-  });
-
-  it('joins neighbouring tasks of one recipe into one block', () => {
-    expect(chainBlocks(compiled().calls.at(0)!).map((b) => [b.recipe, b.tasks])).toEqual([
-      ['kernel', 3],
-      ['image', 1],
+describe('a build of two calls', () => {
+  it('lies on one axis, with the gap between the calls as it was', () => {
+    expect(timeline(two)).toEqual({ origin: 1000, length: 80_000, offsets: [0, 70_000] });
+    expect(tasks(two).map((t) => [t.recipe, t.start, t.end])).toEqual([
+      ['kernel', 5000, 45_000],
+      ['lib', 6000, 16_000],
+      ['bundle', 72_000, 75_000],
     ]);
+    expect(timeline(build())).toEqual({ origin: 0, length: 0, offsets: [] });
   });
 
-  it('does not call an empty call a failure', () => {
-    const r: BuildRecord = { ...record, calls: [empty({ duration_ms: 19000, started_ms: 0 })] };
-    expect(timeSay(r)).toBe(
-      'BitBake found nothing to do. All of the time went on reading recipes and checking the cache.',
-    );
-    expect(outcomeSentence(r)).toBe('Nothing to do');
-    expect(timeline(r).length).toBe(19000);
-  });
-
-  it('splits the cache into builder, bakery and missing', () => {
-    expect(cache(record)).toEqual({ wanted: 40, builder: 30, bakery: 4, missing: 6 });
-  });
-
-  it('shows the image by recipe, with what needs each package', () => {
-    const image = imageByRecipe(record)!;
-    expect(image.rootfsKib).toBe(1234);
-    expect(image.recipes.map((r) => [r.recipe, r.sizeKib, r.licence])).toEqual([
-      ['foo', 125, 'MIT'],
-      ['bar', 50, ''],
+  it('gives its recipes the slowest first, with those only restored', () => {
+    expect(recipes(two).map((r) => [r.recipe, r.layer, r.taskMs, r.ran, r.restored])).toEqual([
+      ['kernel', 'upper', 40_000, 1, 0],
+      ['lib', 'other', 10_000, 1, 0],
+      ['bundle', '', 3000, 1, 0],
+      ['tool', '', 0, 0, 3],
     ]);
-    const lib = image.recipes.at(0)!.packages.find((p) => p.name === 'libfoo')!;
-    expect(lib.neededBy.sort()).toEqual(['bar', 'baz']);
+    expect(compiledCount(two)).toBe(1);
+  });
+
+  it('adds up what it wanted from the cache and how long the processor was full', () => {
+    expect(cache(two)).toEqual({ wanted: 12, builder: 7, bakery: 1, missing: 4 });
+    expect(fullShare(two)).toBe(0.5);
+    expect(fullShare(build(call()))).toBeNull();
   });
 });
 
-describe('the image map and what changed', () => {
-  it('lays the largest recipes out in a box that they fill', () => {
-    const tiles = treemap(imageByRecipe(record)!.recipes);
-    expect(tiles.map((t) => t.recipe)).toEqual(['foo', 'bar']);
-    expect(tiles.reduce((s, t) => s + (t.w * t.h) / 100, 0)).toBeCloseTo(100, 3);
-    expect(tiles.at(0)!.w * tiles.at(0)!.h).toBeGreaterThan(tiles.at(1)!.w * tiles.at(1)!.h);
+describe('the sentences', () => {
+  it('say what took the time', () => {
+    expect(timeSay(two)).toBe(
+      'kernel took the most: 1 task, 40 s added up; then lib, 10 s. The processor was full for 50% of the build.',
+    );
+    expect(timeSay(build(call({ tasks: [task('a', 'compile', 0, 1000)] })))).toBe(
+      'a took the most: 1 task, 1 s added up.',
+    );
+    expect(timeSay(build(call({ tasks: [task('image', 'rootfs', 4000, 9000)] })))).toBe(
+      'Nothing was compiled. BitBake took 4 s to start its first task; image took most of the rest.',
+    );
+    expect(timeSay(build(call()))).toContain('found nothing to do');
   });
+});
 
-  it('lists the layers and packages that differ from the previous build', () => {
-    const before = {
-      layers: { meta: 'main:old', 'proj-layer': 'HEAD:60bf954' },
-      packages: [
-        ['libfoo', 'foo', '0.9', 100],
-        ['gone', 'g', '1', 1],
-      ] as Array<[string, string, string, number]>,
-      rootfs_kib: 1000,
+describe('the image', () => {
+  const pkg = (name: string, recipe: string, kib: number) => ({ name, recipe, version: '1', kib });
+
+  it('is given by recipe, the largest first, with what needs each package', () => {
+    const image = {
+      rootfs_kib: 100,
+      packages: [pkg('app', 'app', 10), pkg('libc', 'libc', 30), pkg('libc-extra', 'libc', 40)],
+      needs: [
+        [0, 1],
+        [2, 1],
+      ] as Array<[number, number]>,
+      licences: { libc: 'LGPL' },
     };
-    const c = changes(record, before);
-    expect(c.layers).toEqual([{ name: 'meta', rev: 'main:abc', was: 'main:old' }]);
-    expect(c.added.sort()).toEqual(['bar', 'baz']);
-    expect(c.removed).toEqual(['gone']);
-    expect(c.changed).toEqual(['libfoo']);
-    expect(c.rootfsDelta).toBe(234);
-    expect(changes(record, null).layers).toEqual([]);
+    const got = imageByRecipe(build(call({ image })))!;
+
+    expect(got.packages).toBe(3);
+    expect(got.recipes.map((r) => [r.recipe, r.sizeKib, r.licence])).toEqual([
+      ['libc', 70, 'LGPL'],
+      ['app', 10, ''],
+    ]);
+    expect(got.recipes.at(0)!.packages).toEqual([
+      { name: 'libc-extra', sizeKib: 40, neededBy: [] },
+      { name: 'libc', sizeKib: 30, neededBy: ['app', 'libc-extra'] },
+    ]);
+    expect(imageByRecipe(two)).toBeNull();
+  });
+
+  it('fills the map exactly, the smallest recipes together as one tile', () => {
+    const list = [40, 30, 20, 5, 5].map(
+      (sizeKib, i): ImageRecipe => ({ recipe: String(i), version: '', licence: '', sizeKib, packages: [] }),
+    );
+    const tiles = treemap(list, 3);
+
+    expect(tiles.map((t) => t.recipe)).toEqual(['0', '1', '2', 'other']);
+    for (const t of tiles) expect(t.w * t.h).toBeCloseTo(t.sizeKib * 100);
+    expect(treemap([])).toEqual([]);
   });
 });
