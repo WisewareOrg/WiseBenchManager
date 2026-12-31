@@ -2,7 +2,8 @@
 import type { BitbakeProgress } from './parse/bitbake';
 import type { PytestRun } from './parse/pytest';
 
-export type RunState = 'queued' | 'running' | 'passed' | 'failed' | 'unstable' | 'aborted' | 'skipped' | 'unknown';
+/** `notreached` is a stage that never got an agent or a step, because an earlier one failed or it is still to come. */
+export type RunState = 'queued' | 'running' | 'passed' | 'failed' | 'unstable' | 'aborted' | 'skipped' | 'notreached' | 'unknown';
 
 /** Everything the run page needs to draw a step, with bulk text (test output, warnings) left out; see `StepDetail`. */
 export interface StepView {
@@ -14,6 +15,8 @@ export interface StepView {
 	lineCount: number;
 	startedAt: number | null;
 	endedAt: number | null;
+	/** Time of the step's last output line, running or not. */
+	lastAt: number | null;
 	state: RunState;
 	bitbake: BitbakeProgress | null;
 	pytest: PytestRun | null;
@@ -33,7 +36,14 @@ export interface StageView {
 	lane: string | null;
 	agent: string | null;
 	state: RunState;
+	/** When Jenkins started the stage; it may then wait for a machine. */
 	startedAt: number | null;
+	/** When the stage's first step began: the work starts here. */
+	firstStepAt: number | null;
+	/** Time between the two when over 20 s, else 0. */
+	waitedMs: number;
+	/** When it ended; null while running or not reached. */
+	endedAt: number | null;
 	durationMs: number | null;
 	steps: StepView[];
 }
@@ -42,20 +52,6 @@ export interface Artifact {
 	name: string;
 	path: string;
 	size: number | null;
-}
-
-export interface JunitCase {
-	group: string;
-	name: string;
-	state: 'passed' | 'failed' | 'skipped';
-	durationMs: number;
-	/** Failure details or captured output exist; fetched when opened. */
-	more: boolean;
-}
-
-export interface JunitCaseDetail {
-	detail: string | null;
-	stdout: string | null;
 }
 
 /** A run's work for one board type. A run holds one lane per board type it covers. */
@@ -88,33 +84,10 @@ export interface BuildView {
 	lanes: LaneView[];
 	stages: StageView[];
 	artifacts: Artifact[];
-	junit: { total: number; failed: number; skipped: number; cases: JunitCase[] } | null;
+	junit: { total: number; failed: number; skipped: number } | null;
 	warnings: number;
 	errors: number;
 	failureLines: string[];
-}
-
-/** The smaller record the history and images pages list: one build's work for one board type. */
-export interface BuildRow {
-	job: string;
-	number: number;
-	/** The lane's state, not the whole run's. */
-	state: RunState;
-	runState: RunState;
-	startedAt: number;
-	durationMs: number | null;
-	machine: string | null;
-	/** True when the run also covers other board types. */
-	shared: boolean;
-	commit: string | null;
-	commitMessage: string | null;
-	stageMs: Record<string, number | null>;
-	stageState: Record<string, RunState>;
-	cache: LaneView['cache'];
-	tests: LaneView['tests'];
-	artifacts: Artifact[];
-	/** State of the lane's stage that ran on a board bench; null when none ran. */
-	boardState: RunState | null;
 }
 
 export interface AgentView {
@@ -133,23 +106,6 @@ export interface QueueItem {
 	stuck: boolean;
 }
 
-/** Where a live build is, in a few words and numbers: all the Now page needs of it. */
-export interface LiveSummary {
-	job: string;
-	number: number;
-	startedAt: number;
-	estimatedMs: number | null;
-	commit: string | null;
-	commitMessage: string | null;
-	lanes: Array<{
-		machine: string | null;
-		stages: Array<{ name: string; state: RunState; agent: string | null }>;
-		/** What the lane is doing right now. */
-		doing: string;
-		bitbake: BitbakeProgress | null;
-	}>;
-}
-
 /** Whether a source answers; the data shown may be older than `at` when it does not. */
 export interface Health {
 	ok: boolean;
@@ -162,10 +118,12 @@ export interface Snapshot {
 	/** Server time when this was made. */
 	now: number;
 	jenkins: Health;
+	/** Null when no bakery is configured. */
+	bakery: Health | null;
 	agents: AgentView[];
 	queue: QueueItem[];
-	running: LiveSummary[];
-	rows: BuildRow[];
+	builds: BuildItem[];
+	tests: TestRunItem[];
 }
 
 export interface CacheData {
@@ -183,4 +141,86 @@ export interface CacheData {
 export interface CacheSnapshot {
 	health: Health;
 	data: CacheData | null;
+}
+
+export type Suite = 'host' | 'board';
+
+/** One image stage for one board type in one Jenkins run: its BitBake steps, cache push and archived image. */
+export interface BuildItem {
+	job: string;
+	number: number;
+	/** The board type; null when it cannot be told. */
+	board: string | null;
+	stageId: number;
+	state: RunState;
+	/** "Stopped at checkout" when the stage stopped before BitBake started. */
+	stoppedAt: string | null;
+	startedAt: number | null;
+	waitedMs: number;
+	endedAt: number | null;
+	durationMs: number | null;
+	agent: string | null;
+	commit: string | null;
+	commitMessage: string | null;
+	/** Words: where it is or how it ended. */
+	verdict: string;
+	/** 0 to 100 while BitBake counts tasks; else null. */
+	progress: number | null;
+	tasks: { done: number; total: number; running: number } | null;
+	cache: LaneView['cache'];
+	image: Artifact | null;
+	stepIds: number[];
+	/** The test runs of the same Jenkins run and board type, which ran on this build's image. */
+	tests: string[];
+	/** The Jenkins run's other board types, as `board` strings. */
+	siblings: Array<{ kind: 'build' | 'test'; key: string; board: string | null }>;
+}
+
+/** One pytest session against one image, on the builder (host) or on a board. */
+export interface TestRunItem {
+	job: string;
+	number: number;
+	board: string | null;
+	suite: Suite;
+	/** The suite's directory, e.g. `target_suite`; `~2` is appended when a run holds it twice. */
+	dir: string;
+	stageId: number;
+	/** Null when the stage stopped before pytest started. */
+	stepId: number | null;
+	state: RunState;
+	stoppedAt: string | null;
+	startedAt: number | null;
+	waitedMs: number;
+	endedAt: number | null;
+	durationMs: number | null;
+	agent: string | null;
+	commit: string | null;
+	commitMessage: string | null;
+	verdict: string;
+	progress: number | null;
+	counts: { passed: number; failed: number; skipped: number; done: number; total: number | null };
+	failing: Array<{ id: string; name: string; tag: string | null }>;
+	current: { name: string; tag: string | null; startedAt: number | null } | null;
+	/** The build whose image this ran; null when it is not known. */
+	build: string | null;
+}
+
+export const itemKey = (job: string, number: number, board: string | null) => `${job}#${number}:${board ?? 'unknown'}`;
+
+/** What the test run page holds. */
+export interface TestPage {
+	run: TestRunItem;
+	step: StepView | null;
+	build: BuildItem | null;
+	/** The Jenkins run's other builds and test runs, to link to. */
+	others: Array<{ kind: 'build' | 'test'; board: string | null; dir: string | null; verdict: string; state: RunState }>;
+	jenkinsLink: string | null;
+}
+
+export interface BuildPage {
+	build: BuildItem;
+	steps: StepView[];
+	tests: TestRunItem[];
+	others: TestPage['others'];
+	jenkinsLink: string | null;
 }

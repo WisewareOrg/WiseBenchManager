@@ -1,8 +1,10 @@
 /** Turns the console model plus Jenkins' own stage data into the view models. Pure, so the parsers are tested on real logs. */
-import { cacheHitRate, isBitbake, parseBitbake, parseCachePush, type BitbakeProgress } from './parse/bitbake';
+import { cacheHitRate, type BitbakeProgress } from './parse/bitbake';
+import { consoleSource, type BitbakeSource } from './parse/bitbake-source';
 import type { ConsoleModel, StageLog, StepLog } from './parse/console';
-import { countOutcomes, isPytest, parsePytest } from './parse/pytest';
-import type { Artifact, BuildView, JunitCase, JunitCaseDetail, LaneView, RunState, StageView, StepView } from './types';
+import { countOutcomes, isPytest, parsePytest, summariseFailure, type TestRow } from './parse/pytest';
+import { testName } from './words';
+import type { Artifact, BuildView, LaneView, RunState, StageView, StepView } from './types';
 
 export interface WorkflowStage {
 	id: string;
@@ -44,6 +46,7 @@ export interface Meta {
 }
 
 const TAIL = 12;
+const WAIT_MS = 20000;
 const BRIEF = 200;
 
 export function resultState(result: string | null, building: boolean): RunState {
@@ -71,13 +74,13 @@ function stageStatus(status: string): RunState {
 }
 
 /** One step read in full: this is what the detail view returns. */
-export function analyseStep(step: StepLog, open: boolean, stageFailed: boolean): StepView {
+export function analyseStep(step: StepLog, open: boolean, stageFailed: boolean, source: BitbakeSource = consoleSource): StepView {
 	const lines = step.lines;
 	const times = lines.map((l) => l.t).filter((t): t is number => t !== null);
-	const base = { id: step.id, tool: step.tool, command: step.command, lineCount: lines.length, startedAt: times[0] ?? null, endedAt: open ? null : (times.at(-1) ?? null) };
+	const base = { id: step.id, tool: step.tool, command: step.command, lineCount: lines.length, startedAt: times[0] ?? null, endedAt: open ? null : (times.at(-1) ?? null), lastAt: times.at(-1) ?? null };
 
-	if (isBitbake(lines)) {
-		const bitbake = parseBitbake(lines);
+	if (source.recognises(lines)) {
+		const bitbake = source.progress(lines);
 		const failed = bitbake.failedTasks.length > 0 || (bitbake.summary?.failed ?? 0) > 0 || (bitbake.errorCount > 0 && !open);
 		const state: RunState = failed ? 'failed' : open && bitbake.phase !== 'finished' ? 'running' : bitbake.summary ? 'passed' : open ? 'running' : 'unknown';
 		return { ...base, kind: 'bitbake', state, bitbake, pytest: null, tail: [], cachePush: null };
@@ -90,7 +93,7 @@ export function analyseStep(step: StepLog, open: boolean, stageFailed: boolean):
 		return { ...base, kind: 'pytest', state, bitbake: null, pytest, tail: [], cachePush: null };
 	}
 	const state: RunState = open ? 'running' : stageFailed ? 'failed' : 'passed';
-	return { ...base, kind: 'other', state, bitbake: null, pytest: null, tail: lines.slice(-TAIL).map((l) => l.text), cachePush: parseCachePush(lines) };
+	return { ...base, kind: 'other', state, bitbake: null, pytest: null, tail: lines.slice(-TAIL).map((l) => l.text), cachePush: source.cachePush(lines) };
 }
 
 const brief = (s: string) => (s.length > BRIEF ? `${s.slice(0, BRIEF)}…` : s);
@@ -135,20 +138,27 @@ export class Analyser {
 		const stages: StageView[] = logStages.map((s: StageLog, i) => {
 			const w = wfById.get(String(s.id)) ?? wfByName.get(s.name);
 			const last = i === logStages.length - 1;
+			const reached = s.agent !== null || s.steps.length > 0;
 			let stageState: RunState;
-			if (w) stageState = stageStatus(w.status);
+			if (!reached) stageState = 'notreached';
+			else if (w) stageState = stageStatus(w.status);
 			else if (s.skipped) stageState = 'skipped';
 			else stageState = build.building && last ? 'running' : s.steps.length ? 'unknown' : 'skipped';
-			const steps = s.steps.map((step, j) =>
-				this.step(job, build.number, step, stageState === 'running' && j === s.steps.length - 1, stageState === 'failed' && j === s.steps.length - 1)
-			);
+			const steps = s.steps.map((step, j) => applyJunit(this.step(job, build.number, step, stageState === 'running' && j === s.steps.length - 1, false), meta.junit));
+			// The recording step is blamed only when nothing else in the stage failed.
+			const tail = steps.at(-1);
+			if (stageState === 'failed' && tail && tail.kind === 'other' && tail.state === 'passed' && !steps.some((x) => x.state === 'failed')) steps[steps.length - 1] = { ...tail, state: 'failed' };
 			const bitbakeMachine = steps.find((x) => x.bitbake?.machine)?.bitbake?.machine ?? null;
 			const lane = s.branch ?? bitbakeMachine ?? (params.BENCH_MACHINE && params.BENCH_MACHINE !== 'all' ? params.BENCH_MACHINE : null);
-			const firstTime = steps.map((x) => x.startedAt).find((t) => t !== null) ?? null;
+			const firstStepAt = steps.map((x) => x.startedAt).filter((t): t is number => t !== null).sort((a, b) => a - b)[0] ?? null;
+			const startedAt = w?.startTimeMillis ?? firstStepAt;
+			const waitedMs = firstStepAt !== null && startedAt !== null && firstStepAt - startedAt > WAIT_MS ? firstStepAt - startedAt : 0;
+			const endedAt = w && stageState !== 'running' && reached ? w.startTimeMillis + w.durationMillis : null;
+			const from = waitedMs ? firstStepAt : startedAt;
 			return {
 				id: s.id, name: s.name, lane, agent: s.agent, state: stageState,
-				startedAt: w?.startTimeMillis ?? firstTime,
-				durationMs: w && stageState !== 'running' ? w.durationMillis : null,
+				startedAt, firstStepAt, waitedMs, endedAt,
+				durationMs: endedAt !== null && from !== null ? endedAt - from : null,
 				steps
 			};
 		});
@@ -187,8 +197,8 @@ export class Analyser {
 }
 
 function worst(states: RunState[]): RunState {
-	const live = states.filter((s) => s !== 'skipped');
-	if (!live.length) return 'skipped';
+	const live = states.filter((s) => s !== 'skipped' && s !== 'notreached');
+	if (!live.length) return states.includes('notreached') ? 'notreached' : 'skipped';
 	for (const s of ['failed', 'aborted', 'running', 'unstable', 'unknown'] as const) if (live.includes(s)) return s;
 	return 'passed';
 }
@@ -235,20 +245,42 @@ function laneViews(stages: StageView[], artifacts: Artifact[]): LaneView[] {
 }
 
 export function junitSummary(report: JunitReport): NonNullable<BuildView['junit']> {
-	const cases: JunitCase[] = report.suites.flatMap((s) =>
-		s.cases.map((c) => ({
-			group: c.className,
-			name: c.name,
-			state: (c.status === 'PASSED' || c.status === 'FIXED' ? 'passed' : c.status === 'SKIPPED' ? 'skipped' : 'failed') as JunitCase['state'],
-			durationMs: Math.round(c.duration * 1000),
-			more: Boolean(c.errorDetails || c.errorStackTrace || c.stdout || c.stderr)
-		}))
-	);
-	return { total: cases.length, failed: cases.filter((c) => c.state === 'failed').length, skipped: cases.filter((c) => c.state === 'skipped').length, cases };
+	const cases = report.suites.flatMap((x) => x.cases);
+	const failed = (c: JunitReport['suites'][number]['cases'][number]) => !['PASSED', 'FIXED', 'SKIPPED'].includes(c.status);
+	return { total: cases.length, failed: cases.filter(failed).length, skipped: cases.filter((c) => c.status === 'SKIPPED').length };
 }
 
-export function junitDetail(report: JunitReport, index: number): JunitCaseDetail | null {
-	const c = report.suites.flatMap((s) => s.cases)[index];
-	if (!c) return null;
-	return { detail: c.errorDetails ?? c.errorStackTrace ?? null, stdout: [c.stdout, c.stderr].filter(Boolean).join('\n') || null };
+/**
+ * A suite whose console named no tests (pytest run without -v) gets its tests, results and times from Jenkins' test
+ * report, matched by the files the suite ran. The mapped step then has one list of tests like any other.
+ */
+export function applyJunit(step: StepView, report: JunitReport | null): StepView {
+	const p = step.pytest;
+	if (!p || !report || p.tests.length || !p.files.length || !p.summary) return step;
+	const groups = p.files.map((f) => f.file.replace(/\.py$/, '').replace(/\//g, '.'));
+	const tests: TestRow[] = [];
+	for (const c of report.suites.flatMap((x) => x.cases)) {
+		const group = groups.find((g) => c.className === g || c.className.startsWith(`${g}.`));
+		if (!group) continue;
+		const cls = c.className.slice(group.length + 1);
+		const u = p.unnamed.find((x) => x.name === (cls ? `${cls}.` : '') + c.name);
+		const outcome = c.status === 'PASSED' || c.status === 'FIXED' ? 'passed' : c.status === 'SKIPPED' ? 'skipped' : 'failed';
+		const detail = c.errorDetails ?? c.errorStackTrace ?? null;
+		tests.push({
+			id: `${group.replace(/\./g, '/')}.py::${cls ? `${cls}::` : ''}${c.name}`, outcome, t0: null, t1: null, ms: Math.round(c.duration * 1000),
+			output: [], failure: u?.lines ?? [], more: outcome === 'failed' || Boolean(c.stdout), summary: u?.summary ?? (outcome === 'failed' && detail ? summariseFailure(detail.split('\n')) : null),
+			message: u?.message ?? (detail ? detail.split('\n')[0] : null)
+		});
+	}
+	if (!tests.length) return step;
+	return { ...step, pytest: { ...p, tests, files: [], unnamed: [] } };
+}
+
+/** The same mapping for a step read in full: failure text comes from the report when the console held none. */
+export function junitFailureText(report: JunitReport, id: string): string[] | null {
+	for (const c of report.suites.flatMap((x) => x.cases)) {
+		const detail = c.errorStackTrace ?? c.errorDetails;
+		if (detail && id.endsWith(`::${c.name}`) && id.includes(c.className.split('.').slice(-1)[0] ?? '')) return detail.split('\n');
+	}
+	return null;
 }

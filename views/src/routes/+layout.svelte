@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
-	import { page } from '$app/state';
+	import Notices from '$lib/components/Notices.svelte';
+	import Side from '$lib/components/Side.svelte';
 	import { provideLive } from '$lib/live.svelte';
 
 	let { data, children } = $props();
@@ -8,23 +9,14 @@
 	const live = provideLive(data.snapshot);
 
 	$effect(() => live.attach());
-
-	const links = [
-		['/', 'Now'],
-		['/history', 'History'],
-		['/images', 'Images'],
-		['/caches', 'Caches']
-	] as const;
-	const here = (href: string) => (href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/runs') : page.url.pathname.startsWith(href));
 </script>
 
-<nav class="top">
-	<span class="brand">Bench views</span>
-	{#each links as [href, label] (href)}
-		<a {href} aria-current={here(href) ? 'page' : undefined} data-sveltekit-preload-data="hover">{label}</a>
-	{/each}
-	<span class="spacer"></span>
-	{#if !live.connected}<span class="chip failed">live updates lost, reconnecting</span>{/if}
-	<span class="faint small">live · read-only</span>
-</nav>
-<main>{@render children()}</main>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="app" class:stale={live.old}>
+	<Side />
+	<main class="main" id="main">
+		<Notices />
+		{@render children()}
+	</main>
+</div>
+<div class="sr-only" role="status" aria-live="polite">{live.announcement}</div>

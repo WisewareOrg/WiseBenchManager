@@ -51,4 +51,9 @@ export function goDuration(text: string | null): string {
 	return [h && `${h}h`, m && `${m}m`, sec && `${sec}s`].filter(Boolean).join(' ') || '0s';
 }
 
-export const jobHref = (job: string, number: number) => `/runs/${encodeURIComponent(job)}/${number}`;
+
+
+/** Addresses of the pages that show one build or one test run. The job is one encoded segment. */
+export const buildHref = (job: string, number: number, board: string | null) => `/builds/${encodeURIComponent(job)}/${number}/${encodeURIComponent(board ?? 'unknown')}`;
+export const testHref = (job: string, number: number, board: string | null, dir: string, test?: string) =>
+	`/tests/${encodeURIComponent(job)}/${number}/${encodeURIComponent(board ?? 'unknown')}/${encodeURIComponent(dir)}${test ? `/t/${encodeURIComponent(test)}` : ''}`;

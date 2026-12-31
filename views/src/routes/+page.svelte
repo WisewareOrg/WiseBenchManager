@@ -1,111 +1,170 @@
 <script lang="ts">
-	import { ago, clock, duration, jobHref, short } from '$lib/format';
+	import { ago } from '$lib/format';
+	import { buildHref, testHref } from '$lib/format';
 	import { getLive } from '$lib/live.svelte';
-	import Bitbake from '$lib/components/Bitbake.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import State from '$lib/components/State.svelte';
+	import { clock, dur, n, pct, plural } from '$lib/words';
+	import Bar from '$lib/components/Bar.svelte';
+	import Mark from '$lib/components/Mark.svelte';
+	import type { BuildItem, TestRunItem } from '$lib/types';
 
+	let { data } = $props();
 	const live = getLive();
-	const snap = $derived(live.core!);
-	const byId = $derived(new Map(snap.running.map((b) => [`${b.job}#${b.number}`, b])));
+	const core = $derived(live.core!);
+	type Item = (BuildItem | TestRunItem) & { kind: 'build' | 'test' };
+	const items = $derived<Item[]>([...core.builds.map((b) => ({ ...b, kind: 'build' as const })), ...core.tests.map((t) => ({ ...t, kind: 'test' as const }))]);
+	const href = (i: Item) => (i.kind === 'build' ? buildHref(i.job, i.number, i.board) : testHref(i.job, i.number, i.board, (i as TestRunItem).dir));
+	const boardOf = (labels: string[]) => labels.find((l) => l.startsWith(data.boardPrefix))?.slice(data.boardPrefix.length) ?? null;
+	const machines = $derived([...core.agents].sort((a, b) => Number(boardOf(a.labels) !== null) - Number(boardOf(b.labels) !== null) || a.name.localeCompare(b.name)));
+	const runsLive = $derived(new Set(items.filter((i) => i.state === 'running').map((i) => `${i.job}#${i.number}`)).size);
+	const next = (board: string | null) => (board ? core.builds.find((b) => b.board === board && b.state === 'running') : undefined);
+
+	// Timeline: one lane per machine; a block starts at the first step, the wait before it is the dotted line above.
+	const stamp = (i: Item) => i.startedAt;
+	const span = $derived.by(() => {
+		const starts = items.map((i) => (stamp(i) ?? live.now) - i.waitedMs);
+		const start = Math.max(Math.min(live.now, ...starts) - 60000, live.now - 24 * 3600 * 1000);
+		return { start, len: Math.max(1, live.now - start) };
+	});
+	const x = (t: number) => ((t - span.start) / span.len) * 100;
+	const ticks = $derived.by(() => {
+		const every = 9e5 * Math.max(1, Math.ceil(90 / ((9e5 / span.len) * 1000)));
+		const out: number[] = [];
+		for (let t = Math.ceil(span.start / every) * every; t < live.now - every / 2; t += every) out.push(t);
+		return out;
+	});
+	const lane = (name: string) => items.filter((i) => i.agent === name && i.startedAt !== null).sort((a, b) => a.startedAt! - b.startedAt!);
+	const endOf = (i: Item) => (i.state === 'running' ? live.now : (i.endedAt ?? i.startedAt! + (i.durationMs ?? 0)));
+	const title = (i: Item) => `${i.job} #${i.number}, ${i.kind === 'build' ? 'build' : `${(i as TestRunItem).suite} tests`}, ${i.board ?? ''}: ${i.state}, ${dur(endOf(i) - i.startedAt!)}${i.waitedMs ? `, after waiting ${dur(i.waitedMs)}` : ''}`;
+	const label = (i: Item) => (i.kind === 'build' ? 'Build' : (i as TestRunItem).suite === 'board' ? 'Board tests' : 'Host tests');
+
+	const lastOn = (agent: string) => items.filter((i) => i.agent === agent && i.state !== 'running' && i.endedAt).sort((a, b) => b.endedAt! - a.endedAt!)[0];
+	const lastFinished = (board: string) => core.tests.find((t) => t.board === board && t.suite === 'board' && t.state !== 'running');
 </script>
 
-<h1>What is happening now</h1>
-<p class="muted">Agents and boards, the builds on them, and what waits.</p>
-<Notice health={snap.jenkins} now={live.now} what="data" />
+<svelte:head><title>Bench · Bench views</title></svelte:head>
 
-<h2>Agents and boards</h2>
-{#if snap.agents.length}
-	<div class="grid">
-		{#each snap.agents as a (a.name)}
-			{@const build = a.running ? byId.get(`${a.running.job}#${a.running.number}`) : null}
-			{@const lane = build?.lanes.find((l) => l.stages.some((s) => s.agent === a.name))}
-			<div class="card stack">
-				<div class="row spread">
-					<h3>{a.name}</h3>
-					<State state={a.state} />
+<div>
+	<h1 class="title">{runsLive ? `${plural(runsLive, 'run')} in progress` : 'Nothing is running'}</h1>
+	{#if core.queue.length}
+		<div class="rows" style="margin-top: 12px">
+			{#each core.queue as q (q.id)}
+				<div class="static" style="grid-template-columns: 16px 120px minmax(0, 1fr) auto">
+					<Mark state={q.stuck ? 'unstable' : 'notreached'} /><b>{q.job}</b>
+					<span class="dim">{q.why}{#if q.stuck} <span class="t-warn">Jenkins says it is stuck.</span>{/if}</span>
+					<span class="dim nums">{dur(live.now - q.since)}</span>
 				</div>
-				<div class="row small">{#each a.labels as l (l)}<span class="faint mono">{l}</span>{/each}</div>
-				{#if a.offlineReason}<p class="small muted" style="margin: 0">{a.offlineReason}</p>{/if}
-				{#if a.running}
-					<div>
-						<a href={jobHref(a.running.job, a.running.number)}>{a.running.display}</a>
-						{#if lane}<div class="small muted">{lane.doing}</div>{/if}
-					</div>
-				{:else if a.state === 'idle'}
-					<p class="muted small" style="margin: 0">Nothing running.</p>
-				{/if}
-			</div>
-		{/each}
-	</div>
-{:else}
-	<p class="empty">{snap.jenkins.ok ? 'Jenkins reports no agents.' : 'No agent data yet.'}</p>
-{/if}
-
-<h2>Waiting</h2>
-{#if snap.queue.length}
-	<div class="table-wrap">
-		<table>
-			<thead><tr><th>Job</th><th>Waiting for</th><th>Queued</th></tr></thead>
-			<tbody>
-				{#each snap.queue as q (q.id)}
-					<tr><td>{q.job}</td><td>{q.why}{#if q.stuck} <span class="chip failed">stuck</span>{/if}</td><td>{ago(q.since, live.now)}</td></tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
-{:else}
-	<p class="empty">Nothing is waiting in the queue.</p>
-{/if}
-
-<h2>Running</h2>
-{#each snap.running as b (b.job + b.number)}
-	<div class="card stack" style="margin-bottom: 1rem">
-		<div class="row spread">
-			<div class="row">
-				<State state="running" />
-				<a href={jobHref(b.job, b.number)}><strong>{b.job} #{b.number}</strong></a>
-				<span class="mono faint">{short(b.commit)}</span>
-			</div>
-			<span class="muted">{duration(live.now - b.startedAt)}{#if b.estimatedMs} of about {duration(b.estimatedMs)}{/if}</span>
+			{/each}
 		</div>
-		{#if b.commitMessage}<div class="small muted">{b.commitMessage}</div>{/if}
-		{#each b.lanes as lane (lane.machine)}
-			<div class="stack" style={b.lanes.length > 1 ? 'border-top: 1px solid var(--line); padding-top: 0.75rem' : ''}>
-				<div class="row">
-					{#if lane.machine}<strong class="mono">{lane.machine}</strong>{/if}
-					{#each lane.stages as s (s.name)}
-						<span class="row small"><State state={s.state} /> {s.name}{#if s.agent} <span class="faint">on {s.agent}</span>{/if}</span>
-					{/each}
+	{:else}
+		<p class="dim">Nothing is waiting in the queue.</p>
+	{/if}
+</div>
+
+<div class="machines">
+	{#each machines as a (a.name)}
+		{@const board = boardOf(a.labels)}
+		{@const cur = items.find((i) => i.agent === a.name && i.state === 'running')}
+		{@const upcoming = !cur && a.state !== 'offline' ? next(board) : undefined}
+		{#if a.state === 'offline'}
+			<div class="panel machine" data-key={a.name}>
+				<div class="spread"><h2 class="head">{a.name}</h2><span class="small t-failed"><Mark state="failed" /> Offline</span></div>
+				<p class="small faint">{board ?? 'Builds images'}</p>
+				<div class="what"><p class="dim">{a.offlineReason ?? 'Jenkins gives no reason.'}</p></div>
+			</div>
+		{:else if !cur}
+			{@const last = lastOn(a.name)}
+			<div class="panel machine idle" data-key={a.name}>
+				<div class="spread"><h2 class="head">{a.name}</h2><span class="small faint">Idle</span></div>
+				<p class="small faint">{board ?? 'Builds images'}</p>
+				<div class="what">
+					<p class="dim">
+						{#if last}Last ran <a class="link" href={href(last)}>{last.job} #{last.number}</a>, ended {clock(last.endedAt!)}{:else}Nothing has run here yet.{/if}
+					</p>
+					{#if upcoming}<p class="dim"><a class="link" href={buildHref(upcoming.job, upcoming.number, upcoming.board)}>{upcoming.job} #{upcoming.number}</a> is building for this board.</p>{/if}
 				</div>
-				<div class="small muted">{lane.doing}</div>
-				{#if lane.bitbake}<Bitbake p={lane.bitbake} now={live.now} live={true} />{/if}
+			</div>
+		{:else}
+			{@const t = cur.kind === 'test' ? (cur as TestRunItem) : null}
+			{@const b = cur.kind === 'build' ? (cur as BuildItem) : null}
+			<a class="panel machine" data-key={a.name} href={href(cur)}>
+				<div class="spread"><h2 class="head">{a.name}</h2><span class="small t-running"><Mark state="running" /> {cur.job} #{cur.number}</span></div>
+				<p class="small faint">{board ?? 'Builds images'}</p>
+				<div class="what">
+					{#if b?.tasks}
+						<p class="display">{Math.floor(pct(b.tasks.done, b.tasks.total))}%</p>
+						<p class="dim cut">{n(b.tasks.done)} of {n(b.tasks.total)} tasks, {b.tasks.running} running now</p>
+					{:else if t && t.counts.total}
+						<p class="display">{t.counts.done} <span class="faint">of {t.counts.total}</span>{#if t.counts.failed} <span class="head t-failed">{t.counts.failed} failed</span>{/if}</p>
+						<p class="dim cut">{#if t.current}{t.current.name} {#if t.current.tag}<span class="tag">{t.current.tag}</span>{/if} {t.current.startedAt ? dur(live.now - t.current.startedAt) : ''}{:else}Between tests{/if}</p>
+					{:else if t && t.stepId !== null}
+						<p class="display">{t.counts.done} <span class="faint">tests done</span></p>
+						<p class="dim cut">{t.current ? t.current.name : 'Between tests'}</p>
+					{:else}
+						<p class="display">{cur.kind === 'build' ? 'Build' : (cur as TestRunItem).suite === 'board' ? 'Board tests' : 'Host tests'}</p>
+						<p class="dim cut">{cur.verdict}</p>
+					{/if}
+					{#if cur.progress != null}<Bar p={cur.progress} />{/if}
+				</div>
+			</a>
+		{/if}
+	{/each}
+</div>
+
+<section class="panel">
+	<div class="spread" style="margin-bottom: 16px">
+		<h2 class="head">Timeline</h2>
+		<span class="key">
+			<span><i style="height: 10px; background: var(--ok)"></i>passed</span>
+			<span><i style="height: 10px; background: var(--fail)"></i>failed</span>
+			<span><i style="height: 10px; background: var(--live)"></i>running</span>
+			<span><i style="height: 3px; vertical-align: 3px; width: 16px; background: repeating-linear-gradient(90deg, var(--live) 0 4px, transparent 4px 8px)"></i>waiting for the machine</span>
+		</span>
+	</div>
+	<div class="lanes">
+		{#each machines as a (a.name)}
+			<div class="lane-name">{a.name}</div>
+			<div class="lane">
+				{#each lane(a.name) as i (`${i.kind}${i.job}${i.number}${i.board}${'dir' in i ? i.dir : ''}`)}
+					{@const w = pct(endOf(i) - i.startedAt!, span.len)}
+					{#if i.waitedMs}<i class="waited" title="{i.job} #{i.number} waited {dur(i.waitedMs)} for {a.name}" style="left: {x(i.startedAt! - i.waitedMs)}%; width: {pct(i.waitedMs, span.len)}%"></i>{/if}
+					<a class="block {i.state}" href={href(i)} title={title(i)} style="left: {x(i.startedAt!)}%; width: {w}%">
+						{#if w > 4}<span>#{i.number}</span>{/if}{#if w > 9}<span class="dim">{label(i)}, {dur(endOf(i) - i.startedAt!)}</span>{/if}
+					</a>
+				{/each}
 			</div>
 		{/each}
+		<div class="axis">
+			{#each ticks as t (t)}<span style="left: {x(t)}%">{clock(t)}</span>{/each}
+			<span class="end" style="left: 100%">{clock(live.now)}</span>
+		</div>
 	</div>
-{:else}
-	<p class="empty">No build is running.</p>
-{/each}
+</section>
 
-<h2>Recent builds</h2>
-{#if snap.rows.length}
-	<div class="table-wrap">
-		<table>
-			<thead><tr><th>Result</th><th>Build</th><th>Board type</th><th>Commit</th><th>Started</th><th class="right">Duration</th></tr></thead>
-			<tbody>
-				{#each snap.rows.slice(0, 8) as r (r.job + r.number + r.machine)}
-					<tr>
-						<td><State state={r.state} /></td>
-						<td><a href={jobHref(r.job, r.number)} data-sveltekit-preload-data="hover">{r.job} #{r.number}</a></td>
-						<td class="mono">{r.machine ?? '–'}</td>
-						<td class="mono">{short(r.commit)}</td>
-						<td>{clock(r.startedAt)}</td>
-						<td class="right">{r.state === 'running' ? duration(live.now - r.startedAt) : duration(r.durationMs)}</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+<section>
+	<h2 class="head" style="margin-bottom: 16px">Last finished run for each board</h2>
+	<div class="machines" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
+		{#each machines.filter((a) => boardOf(a.labels)) as a (a.name)}
+			{@const board = boardOf(a.labels)!}
+			{@const t = lastFinished(board)}
+			{#if !t}
+				<div class="panel">
+					<p class="small faint">{board}</p>
+					<p class="title">No finished run yet</p>
+					<p class="dim" style="margin-top: 8px">{core.tests.some((x) => x.board === board) ? 'The first one is running.' : 'Jenkins holds no run for this board.'}</p>
+				</div>
+			{:else}
+				<div class="panel">
+					<div class="spread"><p class="small faint">{board}</p><a class="small link" href={testHref(t.job, t.number, t.board, t.dir)}>{t.job} #{t.number}</a></div>
+					<p class="title"><Mark state={t.state} /> {t.verdict}</p>
+					<div style="margin-top: 12px">
+						{#each t.failing as f (f.id)}
+							<a class="test" style="grid-template-columns: minmax(0, 1fr) auto; width: auto; margin: 0 -8px" href={testHref(t.job, t.number, t.board, t.dir, f.id)}>
+								<span class="cut">{f.name}</span>{#if f.tag}<span class="tag">{f.tag}</span>{/if}
+							</a>
+						{/each}
+					</div>
+				</div>
+			{/if}
+		{/each}
 	</div>
-{:else if snap.jenkins.ok}
-	<p class="empty">No builds yet.</p>
-{/if}
+</section>

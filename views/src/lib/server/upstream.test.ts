@@ -9,7 +9,7 @@ describe('an upstream that goes away and comes back', () => {
 	it('keeps the last good data, says what is unreachable without any address or credential, then recovers', async () => {
 		let up = true;
 		const mock = (async (url: string) => {
-			if (!up) throw new TypeError('fetch failed: connect ECONNREFUSED 10.1.2.3:8080');
+			if (!up) throw new TypeError('fetch failed: connect ECONNREFUSED 192.0.2.7:8080');
 			if (String(url).includes('/computer/')) return new Response(JSON.stringify({ computer: [{ displayName: 'agent-1', offline: false, numExecutors: 1, assignedLabels: [], executors: [{ currentExecutable: null }] }] }));
 			if (String(url).includes('/queue/')) return new Response(JSON.stringify({ items: [] }));
 			return new Response(JSON.stringify({ jobs: [] }));

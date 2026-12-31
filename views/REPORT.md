@@ -18,11 +18,11 @@ VIEWS_ENV_FILE=/path/to/views.env views/start.sh
 | `HISTORY_DEPTH` | builds read per job (default 30) |
 | `BAKERY_URL`, `BAKERY_ORG`, `BAKERY_PROJECTS` (optional, default every project), `BAKERY_DEV_LOGIN=1` | bakery; leave `BAKERY_URL` out to hide cache data |
 
-It is running now on `http://127.0.0.1:18090` (started with an env file kept outside the repository).
+Development instance: `http://127.0.0.1:18092` (see the end of this report).
 
 Commands from `views/`: `npm test`, `npm run check` (svelte-check), and `node scripts/compare-with-jenkins.mjs` with the Jenkins variables set (compares the running app with Jenkins itself).
 
-## Views, and where each number comes from
+## Views, and where each number comes from (first version; superseded by "Design round" below where they differ)
 
 **Now (`/`, live).**
 - Agents and boards: Jenkins `/computer/api/json` (state, labels, current executable) and `/queue/api/json` (what waits, and why).
@@ -140,3 +140,29 @@ Environment variables:
 | `HOST`, `PORT` | listen address | `127.0.0.1`, `18090` (image: `0.0.0.0`, `18090`) |
 
 Volume path: `/data` (must be writable by uid 1000 gid 100; a named volume takes the image's ownership on first use). Tested with `docker run --read-only --user 1000:100` and a named volume, then removed.
+
+## Design round (builds and test runs; supersedes the page descriptions above)
+
+Built from `views-design/DESIGN.md` and its mockups, with the later change that builds and test runs are separate things. Screenshots of the real pages are in `screenshots/` (`bench`, `builds`, `tests`, `images`, `test3` failed on a board, `test4live` live on a board, `test2` host suite whose log named no tests, `build5`).
+
+What exists: side bar (Bench, Builds, Tests, Images, Caches; running builds and test runs with progress; the last six finished; source status), Bench (machine tiles, timeline, last finished run per board), Builds and Tests lists (board and host/board filters), the test run page (tape, failure sheets, live split with the selected test's output, all tests), a build page, Images, Caches, `/runs/<job>/<n>` and `/history` redirects, a live region announcing a finish, old-data and lost-connection notices, tokens and fonts from the design served from the app.
+
+A Jenkins run has no page. `src/lib/entities.ts` derives from it: a **build** per image stage (state from its BitBake steps only; "Stopped at checkout" when it stopped before BitBake) and a **test run** per pytest session (state from pytest only; a board stage that stopped before pytest is a failed test run "Stopped at unstash"). A stage never reached makes no row. A test run links to the build of the same Jenkins run and board type; otherwise it says the build is not known (no image sha256 is available to match).
+
+Data faults from section 9 of the design: 1 `collecting ... collected` read; 2 stage with no agent and no steps is `notreached` (the compare script now expects that); 3 the recording step is blamed only if nothing else in the stage failed; 4 "why it failed" names tests (earlier round); 5 a stage's work starts at its first step and the wait is reported (`waitedMs`); 6 lists carry builds and test runs with stage, agent, start, wait, progress and failing tests; 7 test output is sent for the selected test only (`/api/tests/<job>/<n>/<board>/<suite dir>?id=&after=`), whole failure text only when its section is opened; 8 a suite whose console named no tests gets its tests, results and times from Jenkins' test report, matched by the files it ran (kiosk #1 to #3 host suites); 9 the fixtures hold no site addresses (an address in a fixture and a test was replaced with a documentation-range one); 10 a build Jenkins answers "not found" for once while restarting keeps its data until the job's list drops it; 11 each step carries the time of its last output line (the "last output" note shows after 3 minutes of silence).
+
+**Event-log boundary**: `src/lib/parse/bitbake-source.ts` defines `BitbakeSource` (recognises, progress, cachePush). `analyse` reads BitBake only through it; the console reader is the one implementation. A source reading the builder's structured event log replaces it without the pages or `analyse` changing.
+
+Differences from the design, and why:
+- **Build sections** (`/time`, `/recipes`, `/image`, `/setup`) are not built. They need BitBake's event log, buildstats and buildhistory, which this service cannot read yet. The section part of the address is accepted and ignored. The build page shows each BitBake call from the console (progress, running tasks, cache found and missing, warnings), the cache split with "from bakery" (Mirrors), links to its test runs and the image. The first few warnings and errors only; the raw log has the rest.
+- Addresses use the suite directory and board type as in the revised design; tape cells and rows link to `/t/<test id>`. A stage-and-step address from the first design is not used.
+- **Between tests**: with `-v` the console shows a test's name only once it prints a line or finishes, so a running board test often cannot be named. The tile and the live list then say "Between tests" while a test is in fact running. The design assumed the running test is always known.
+- First-load skeleton shapes are not drawn (pages arrive with data); the "last output" and stale treatments are drawn.
+- The layouts below 1241 px come from the design's CSS and were not looked at in a browser.
+- Caches: the collector's actions and per-cache management buttons are not drawn (as the design says). "Found" is the builder's own store plus bakery; the build page shows the bakery part (Mirrors is 0 in every run so far).
+- Image to build link is by same Jenkins run and board type only.
+- The coordinator's report that the host suite of kiosk #5 listed 29 of 31 tests could not be reproduced with this version: it lists 31 (checked against the console).
+
+Bugs found while building and fixed: a classification cached before the agents were known made board suites show as host tests until restart (now recomputed when the set of boards changes, with a test); a duplicate list key blanked the Tests page.
+
+The development instance runs on 127.0.0.1:18092 with the same data directory layout (`data/`).

@@ -1,0 +1,25 @@
+<script lang="ts">
+	import { ago } from '$lib/format';
+	import { clock } from '$lib/words';
+	import { getLive } from '$lib/live.svelte';
+	import Mark from './Mark.svelte';
+
+	const live = getLive();
+	const core = $derived(live.core!);
+</script>
+
+{#if live.lost}
+	<div class="notice old" role="status">
+		<Mark state="unstable" />
+		<span><b>Not updating.</b> This page {live.connected ? 'has heard nothing from the service for' : 'lost its connection'} {Math.max(1, Math.round((live.now - live.heard) / 1000))} s and is reconnecting. What you see is from {clock(live.heard)}.</span>
+	</div>
+{/if}
+{#if !core.jenkins.ok}
+	<div class="notice {core.jenkins.at ? 'old' : 'bad'}" role="status">
+		<Mark state={core.jenkins.at ? 'unstable' : 'failed'} />
+		<span>
+			<b>{core.jenkins.error ?? 'Jenkins is not answering'}.</b>
+			{#if core.jenkins.at}Showing what it said at {clock(core.jenkins.at)}, {ago(core.jenkins.at, live.now)}. Trying again every few seconds.{:else}No runs have been read since this service started. Trying again every few seconds.{/if}
+		</span>
+	</div>
+{/if}

@@ -3,10 +3,11 @@
  * Requests read from here and never wait on Jenkins; each change is pushed to whoever is subscribed.
  * Finished builds are read from Jenkins once and kept on disk.
  */
-import { Analyser, analyseStep, junitDetail, type JenkinsBuild, type JunitReport, type Meta, type WorkflowStage } from '../analyse';
+import { Analyser, analyseStep, applyJunit, junitFailureText, type JenkinsBuild, type JunitReport, type Meta, type WorkflowStage } from '../analyse';
 import { ConsoleModel } from '../parse/console';
 import { HtmlLogParser } from '../parse/html';
-import type { AgentView, Artifact, BuildRow, BuildView, CacheSnapshot, Health, JunitCaseDetail, LiveSummary, QueueItem, Snapshot, StepDetail } from '../types';
+import { derive, boardOf, boardParam, type Derived } from '../entities';
+import type { AgentView, Artifact, BuildPage, BuildView, CacheSnapshot, Health, QueueItem, Snapshot, StepDetail, StepView, TestPage } from '../types';
 import type { Bakery } from './bakery';
 import type { Jenkins } from './jenkins';
 import { MODEL_VERSION, PARSER_VERSION, type Store } from './store';
@@ -138,8 +139,10 @@ export class Hub {
 	private payload(topic: string): string {
 		if (topic === 'core') return JSON.stringify(this.snapshot());
 		if (topic === 'caches') return JSON.stringify(this.cachesSnap);
-		const m = /^run:(.+)#(\d+)$/.exec(topic);
-		return JSON.stringify(m ? (this.entries.get(key(m[1], +m[2]))?.view ?? null) : null);
+		const t = /^test:(.+)#(\d+):([^:]+):(.+)$/.exec(topic);
+		if (t) return JSON.stringify(this.testPage(t[1], +t[2], t[3], t[4]));
+		const b = /^build:(.+)#(\d+):([^:]+)$/.exec(topic);
+		return JSON.stringify(b ? this.buildPage(b[1], +b[2], b[3]) : null);
 	}
 
 	private publish(topic: string): void {
@@ -181,6 +184,7 @@ export class Hub {
 			const listed = await this.list();
 			const watched = this.watched;
 			if (watched || !this.nodesRead) await this.loadNodes();
+			if (watched) void this.refreshCaches();
 			for (const [job, builds] of listed) {
 				for (const b of builds) await this.follow(job, b, watched);
 				await this.prune(job, builds);
@@ -268,8 +272,9 @@ export class Hub {
 		const base = `${this.jenkins.jobPath(e.job)}/${e.number}`;
 		e.model ??= new ConsoleModel();
 		const build = await this.jenkins.json<JenkinsBuild>(`${base}/api/json?tree=${BUILD_TREE}`);
+		// One "not found" while Jenkins restarts is not a deletion: a held build stays until the job's list drops it.
 		if (!build) {
-			this.entries.delete(key(e.job, e.number));
+			if (!e.view) this.entries.delete(key(e.job, e.number));
 			return;
 		}
 		const wf = await this.jenkins.json<{ stages: WorkflowStage[] }>(`${base}/wfapi/describe`).catch(() => null);
@@ -303,7 +308,7 @@ export class Hub {
 		if (same) return;
 		e.view = this.analyser.analyse(e.job, meta, e.model);
 		if (!build.building) await this.settle(e, meta, junit);
-		this.publish(`run:${key(e.job, e.number)}`);
+		this.publishAll();
 	}
 
 	/** A finished build is written to disk and its console dropped from memory; it is not read again. */
@@ -329,18 +334,84 @@ export class Hub {
 
 	// ---- reading --------------------------------------------------------------------------------------------------
 
+	private derivations = new WeakMap<BuildView, { boards: string; d: Derived }>();
+
+	private boards(): Set<string> {
+		return new Set(this.agents.filter((a) => a.labels.some((l) => l.startsWith(this.cfg.boardLabelPrefix))).map((a) => a.name));
+	}
+
+	/** Builds and test runs of a view. Which agent is a board decides what a test run is, so it is redone when the boards change. */
+	private derived(v: BuildView): Derived {
+		const boards = this.boards();
+		const sig = [...boards].sort().join();
+		const hit = this.derivations.get(v);
+		if (hit?.boards === sig) return hit.d;
+		const d = derive(v, (agent) => agent !== null && boards.has(agent));
+		this.derivations.set(v, { boards: sig, d });
+		return d;
+	}
+
+	private views(): BuildView[] {
+		return [...this.entries.values()].map((e) => e.view).filter((v): v is BuildView => v !== null);
+	}
+
 	snapshot(): Snapshot {
-		const views = [...this.entries.values()].map((e) => e.view).filter((v): v is BuildView => v !== null);
-		const boards = new Set(this.agents.filter((a) => a.labels.some((l) => l.startsWith(this.cfg.boardLabelPrefix))).map((a) => a.name));
-		const rows = views.flatMap((v) => toRows(v, boards)).sort((a, b) => b.startedAt - a.startedAt || b.number - a.number);
+		const all = this.views().map((v) => this.derived(v));
+		const newest = <T extends { startedAt: number | null; number: number }>(a: T, b: T) => (b.startedAt ?? 0) - (a.startedAt ?? 0) || b.number - a.number;
 		return {
 			now: Date.now(),
 			jenkins: this.health,
+			bakery: this.bakery ? this.cachesSnap.health : null,
 			agents: this.agents,
 			queue: this.queue,
-			running: views.filter((v) => v.state === 'running').map(liveSummary),
-			rows
+			builds: all.flatMap((d) => d.builds).sort(newest),
+			tests: all.flatMap((d) => d.tests).sort(newest)
 		};
+	}
+
+	private pageParts(job: string, number: number) {
+		const view = this.run(job, number);
+		return view ? { view, d: this.derived(view) } : null;
+	}
+
+	private others(d: Derived, skip: { kind: 'build' | 'test'; board: string | null; dir: string | null }, skipBuildOf: string | null | undefined = undefined): TestPage['others'] {
+		return [
+			...d.builds.map((b) => ({ kind: 'build' as const, board: b.board, dir: null, verdict: b.verdict, state: b.state })),
+			...d.tests.map((t) => ({ kind: 'test' as const, board: t.board, dir: t.dir, verdict: t.verdict, state: t.state }))
+		].filter((o) => !(o.kind === skip.kind && o.board === skip.board && o.dir === skip.dir) && !(o.kind === 'build' && skipBuildOf !== undefined && o.board === skipBuildOf));
+	}
+
+	testPage(job: string, number: number, board: string, dir: string): TestPage | null {
+		const p = this.pageParts(job, number);
+		const run = p?.d.tests.find((t) => t.board === boardOf(board) && t.dir === dir);
+		if (!p || !run) return null;
+		const step = run.stepId === null ? null : (p.view.stages.find((s) => s.id === run.stageId)?.steps.find((s) => s.id === run.stepId) ?? null);
+		const build = p.d.builds.find((b) => b.board === run.board) ?? null;
+		return { run, step: step && this.withEarlier(step, p.view, run.board, run.dir), build, others: this.others(p.d, { kind: 'test', board: run.board, dir: run.dir }, run.board), jenkinsLink: this.jenkinsLink(job, number) };
+	}
+
+	buildPage(job: string, number: number, board: string): BuildPage | null {
+		const p = this.pageParts(job, number);
+		const build = p?.d.builds.find((b) => b.board === boardOf(board));
+		if (!p || !build) return null;
+		const stage = p.view.stages.find((s) => s.id === build.stageId);
+		return {
+			build, steps: (stage?.steps ?? []).filter((s) => build.stepIds.includes(s.id)),
+			tests: p.d.tests.filter((t) => t.board === build.board), others: this.others(p.d, { kind: 'build', board: build.board, dir: null }), jenkinsLink: this.jenkinsLink(job, number)
+		};
+	}
+
+	/** For each failed test: the last earlier run of the same board and suite that ran it, and how it went. */
+	private withEarlier(step: StepView, view: BuildView, board: string | null, dir: string): StepView {
+		if (!step.pytest?.tests.some((t) => t.outcome === 'failed' || t.outcome === 'error')) return step;
+		const earlier = this.views().filter((v) => v !== view && v.startedAt < view.startedAt).sort((a, b) => b.startedAt - a.startedAt);
+		const found = new Map<string, { job: string; number: number; failed: boolean }>();
+		for (const v of earlier) {
+			const t = this.derived(v).tests.find((x) => x.board === board && x.dir === dir && x.stepId !== null);
+			const s = t && v.stages.find((x) => x.id === t.stageId)?.steps.find((x) => x.id === t.stepId);
+			for (const row of s?.pytest?.tests ?? []) if (!found.has(row.id)) found.set(row.id, { job: v.job, number: v.number, failed: row.outcome === 'failed' || row.outcome === 'error' });
+		}
+		return { ...step, pytest: { ...step.pytest, tests: step.pytest.tests.map((t) => ((t.outcome === 'failed' || t.outcome === 'error') ? { ...t, earlier: found.get(t.id) ?? null } : t)) } };
 	}
 
 	run(job: string, number: number): BuildView | null {
@@ -394,7 +465,7 @@ export class Hub {
 			const step = stage.steps.find((s) => s.id === id);
 			if (!step) continue;
 			const view = e.view?.stages.flatMap((s) => s.steps).find((s) => s.id === id);
-			return analyseStep(step, view?.state === 'running', false);
+			return applyJunit(analyseStep(step, view?.state === 'running', false), e.settled ? await this.store.loadJunit(job, number) : null);
 		}
 		return null;
 	}
@@ -407,9 +478,22 @@ export class Hub {
 		return model.linesOf(id).map((l) => l.text).join('\n');
 	}
 
-	async junitCase(job: string, number: number, index: number): Promise<JunitCaseDetail | null> {
-		const report = await this.store.loadJunit(job, number);
-		return report ? junitDetail(report, index) : null;
+	/** One test's output from line `after`, and its failure text; read from the live console or the stored one. */
+	async testOutput(job: string, number: number, board: string, dir: string, testId: string, after: number): Promise<{ lines: string[]; total: number; failure: string[] } | null> {
+		const page = this.testPage(job, number, board, dir);
+		const e = this.entries.get(key(job, number));
+		const model = e && (await this.modelOf(e));
+		if (!page || page.run.stepId === null || !model) return null;
+		const stage = model.stages().find((s) => s.id === page.run.stageId);
+		const log = stage?.steps.find((s) => s.id === page.run.stepId);
+		if (!log) return null;
+		let step = analyseStep(log, page.step?.state === 'running', false);
+		const junit = e.settled ? await this.store.loadJunit(job, number) : null;
+		step = applyJunit(step, junit);
+		const row = step.pytest?.tests.find((t) => t.id === testId);
+		if (!row) return null;
+		const failure = row.failure.length ? row.failure : (junit ? (junitFailureText(junit, testId) ?? []) : []);
+		return { lines: row.output.slice(after), total: row.output.length, failure };
 	}
 
 	// ---- bakery ---------------------------------------------------------------------------------------------------
@@ -458,60 +542,4 @@ export class Hub {
 		if (!this.cfg.jenkinsPublicUrl) return null;
 		return `${this.cfg.jenkinsPublicUrl.replace(/\/+$/, '')}${this.jenkins.jobPath(job)}${number ? `/${number}/` : '/'}`;
 	}
-}
-
-export function toRows(v: BuildView, boardAgents: Set<string>): BuildRow[] {
-	return v.lanes.map((lane) => {
-		const mine = v.stages.filter((s) => s.lane === lane.machine);
-		const stageMs: BuildRow['stageMs'] = {};
-		const stageState: BuildRow['stageState'] = {};
-		let boardState: BuildRow['boardState'] = null;
-		for (const s of mine) {
-			const kind = s.name.replace(/\s*\(.*\)$/, '');
-			stageMs[kind] = s.durationMs;
-			stageState[kind] = s.state;
-			if (s.agent && boardAgents.has(s.agent)) boardState = s.state === 'skipped' ? null : s.state;
-		}
-		return {
-			job: v.job, number: v.number, state: lane.state, runState: v.state,
-			startedAt: lane.startedAt ?? v.startedAt, durationMs: lane.durationMs ?? (v.state === 'running' ? null : v.durationMs),
-			machine: lane.machine, shared: v.lanes.length > 1,
-			commit: v.commit, commitMessage: v.commitMessage,
-			stageMs, stageState, cache: lane.cache, tests: lane.tests, artifacts: lane.artifacts, boardState
-		};
-	});
-}
-
-/** What the Now page says about a live build. */
-export function liveSummary(v: BuildView): LiveSummary {
-	return {
-		job: v.job, number: v.number, startedAt: v.startedAt, estimatedMs: v.estimatedMs, commit: v.commit, commitMessage: v.commitMessage,
-		lanes: v.lanes.map((lane) => {
-			const mine = v.stages.filter((s) => s.lane === lane.machine);
-			const stage = [...mine].reverse().find((s) => s.state === 'running') ?? mine.at(-1);
-			const step = stage?.steps.findLast((s) => s.state === 'running');
-			return {
-				machine: lane.machine,
-				stages: mine.map((s) => ({ name: s.name, state: s.state, agent: s.agent })),
-				doing: describeStep(stage?.name, step),
-				bitbake: step?.bitbake ? { ...step.bitbake, warnings: [], errors: [] } : null
-			};
-		})
-	};
-}
-
-function describeStep(stage: string | undefined, step: import('../types').StepView | undefined): string {
-	if (!stage) return 'starting';
-	if (step?.bitbake) {
-		const p = step.bitbake;
-		if (p.phase === 'setscene' && p.setscene) return `${stage}: restoring from cache ${p.setscene.done}/${p.setscene.total}`;
-		if (p.tasks) return `${stage}: task ${p.tasks.done}/${p.tasks.total}`;
-		return `${stage}: bitbake ${p.phase}`;
-	}
-	if (step?.pytest) {
-		const t = step.pytest;
-		const n = t.tests.filter((x) => x.outcome !== 'running').length + t.files.reduce((s, f) => s + f.results.length, 0);
-		return `${stage}: ${t.current ?? `tests ${n}/${t.selected ?? '?'}`}`;
-	}
-	return `${stage}: ${step?.command ?? 'starting'}`;
 }

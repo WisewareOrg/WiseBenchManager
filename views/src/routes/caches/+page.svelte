@@ -1,124 +1,83 @@
 <script lang="ts">
-	import { ago, bytes, clock, goDuration, jobHref, percent } from '$lib/format';
+	import { ago, bytes, goDuration } from '$lib/format';
+	import { buildHref } from '$lib/format';
 	import { getLive } from '$lib/live.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import State from '$lib/components/State.svelte';
+	import { n, pct, plural } from '$lib/words';
+	import Mark from '$lib/components/Mark.svelte';
 
 	let { data } = $props();
 	const live = getLive();
 	$effect(() => live.use('caches'));
 	const snapshot = $derived(live.caches ?? data.caches);
 	const c = $derived(snapshot.data);
-	const rows = $derived(live.core!.rows.filter((r) => r.cache));
+	const builds = $derived(live.core!.builds.filter((b) => b.cache));
+	const most = $derived(Math.max(1, ...builds.map((b) => b.cache!.wanted)));
+	const names: Record<string, [string, string]> = { sstate: ['Shared state', 'Built task output, reused by later builds'], downloads: ['Downloads', 'Fetched sources'], hashserv: ['Hash equivalence', 'Which outputs count as the same'] };
 </script>
 
-<h1>Caches</h1>
-<p class="muted">
-	What bakery holds, how recent builds used it, and what its garbage collector has done.
-	{#if data.bakeryLink}<a href={data.bakeryLink}>Open bakery</a>{/if}
-</p>
-<Notice health={snapshot.health} now={live.now} what="bakery data" />
+<svelte:head><title>Caches · Bench views</title></svelte:head>
+
+<div>
+	<h1 class="title">Caches</h1>
+	<p class="dim">Held by bakery{#if c?.projects[0]}{' '}for {c.projects.map((p) => p.slug).join(', ')}{/if}.{#if data.bakeryLink}{' '}<a class="link" href={data.bakeryLink}>Open bakery</a>{/if}</p>
+</div>
+{#if !snapshot.health.ok}
+	<div class="notice {c ? 'old' : 'bad'}" role="status"><Mark state={c ? 'unstable' : 'failed'} /><span><b>{snapshot.health.error ?? 'Bakery is not answering'}.</b>{#if snapshot.health.at} Showing what it said {ago(snapshot.health.at, live.now)}.{/if}</span></div>
+{/if}
 
 {#if c}
-	<h2>Held by bakery</h2>
 	{#each c.projects as p (p.slug)}
-		<h3 style="margin-top: 1.25rem">{p.slug}{#if p.name !== p.slug} <span class="faint small">{p.name}</span>{/if}</h3>
-		{#if p.usage?.length}
-			<div class="table-wrap" style="margin-top: 0.5rem">
-				<table>
-					<thead><tr><th>Cache</th><th class="right">Objects</th><th class="right">Logical size</th><th>Measured</th><th>Keeps for</th><th>Quota</th></tr></thead>
-					<tbody>
-						{#each p.usage as u (u.kind)}
-							{@const cfg = p.backends?.find((b) => b.kind === u.kind)}
-							<tr>
-								<td><strong>{u.kind}</strong>{#if cfg && !cfg.enabled} <span class="chip skipped">disabled</span>{/if}</td>
-								{#if u.measured_at}
-									<td class="right mono">{u.objects_count?.toLocaleString() ?? '–'}</td>
-									<td class="right mono">{bytes(u.logical_bytes)}</td>
-									<td class="muted">{ago(Date.parse(u.measured_at), live.now)}</td>
-								{:else}
-									<td colspan="3" class="unavailable">bakery reports no usage for this cache{u.kind === 'hashserv' ? ' (the hash-equivalence database has no size or count in its API)' : ' yet'}</td>
-								{/if}
-								<td>{goDuration(u.retention_window)}</td>
-								<td>{u.quota_bytes === null ? 'none set' : bytes(u.quota_bytes)}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{:else}
-			<p class="empty">{p.usage === null ? 'This account cannot read this project\'s usage.' : 'No caches configured for this project.'}</p>
-		{/if}
-	{:else}
-		<p class="empty">No projects found in the organisation.</p>
-	{/each}
-	<p class="faint small">Sizes are bakery's logical sizes, not disk use. Bakery measures usage when a project is read at most once a minute, so figures lag uploads by up to that long.</p>
-
-	<h2>Garbage collection</h2>
-	{#if c.instance}
-		<p class="small muted">
-			Collector {c.instance.gc_enabled ? 'enabled' : 'disabled'} · sweeps every {goDuration(c.instance.gc_interval)} ·
-			grace period {goDuration(c.instance.gc_grace_period)} · bakery {c.instance.version}
-		</p>
-	{:else}
-		<p class="unavailable small">Instance settings need a site administrator; this account cannot read them.</p>
-	{/if}
-	{#if c.gcActivity?.length}
-		<div class="table-wrap">
-			<table>
-				<thead><tr><th>Run</th><th>Status</th><th>Started</th><th>Finished</th><th class="right">Objects deleted</th><th class="right">Bytes freed</th></tr></thead>
-				<tbody>
-					{#each c.gcActivity as g (g.run_id)}
-						<tr>
-							<td class="mono">#{g.run_id}</td>
-							<td><State state={g.status === 'succeeded' ? 'passed' : g.status === 'failed' ? 'failed' : 'running'} label={g.status} /></td>
-							<td>{clock(Date.parse(g.started_at))}</td>
-							<td>{g.finished_at ? clock(Date.parse(g.finished_at)) : '–'}</td>
-							<td class="right mono">{g.backends.reduce((n, b) => n + b.objects_deleted, 0).toLocaleString()}</td>
-							<td class="right mono">{bytes(g.backends.reduce((n, b) => n + b.bytes_freed, 0))}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	{:else if c.gcActivity}
-		<p class="empty">The collector has not run for this organisation.</p>
-	{:else}
-		<p class="unavailable small">This account cannot read the organisation's collection history.</p>
-	{/if}
-{/if}
-
-<h2>Use by recent builds</h2>
-<p class="small muted">What each build's own log says: how many cache objects it wanted, how many it found, and what it pushed back.</p>
-{#if rows.length}
-	<div class="table-wrap">
-		<table>
-			<thead><tr><th>Build</th><th>Board type</th><th class="right">Wanted</th><th class="right">Found</th><th class="right">Missed</th><th>Hit rate</th><th class="right">Pushed</th><th class="right">Already there</th><th class="right">Push failed</th></tr></thead>
-			<tbody>
-				{#each rows as r (r.job + r.number + r.machine)}
-					<tr>
-						<td><a href={jobHref(r.job, r.number)}>{r.job} #{r.number}</a></td>
-						<td class="mono">{r.machine ?? '–'}</td>
-						<td class="right mono">{r.cache!.wanted}</td>
-						<td class="right mono">{r.cache!.reused}</td>
-						<td class="right mono">{r.cache!.missed}</td>
-						<td class="mono">{percent(r.cache!.hitRate)}</td>
-						{#if r.cache!.push}
-							<td class="right mono">{r.cache!.push.uploaded}</td>
-							<td class="right mono">{r.cache!.push.present}</td>
-							<td class="right mono" style={r.cache!.push.failed ? 'color: var(--err)' : ''}>{r.cache!.push.failed}</td>
+		<div class="stores">
+			{#each p.usage ?? [] as u, i (u.kind)}
+				{@const cfg = p.backends?.find((b) => b.kind === u.kind)}
+				{@const [name, what] = names[u.kind] ?? [u.kind, '']}
+				<div class="panel" style={i === 0 ? '' : ''}>
+					<h2 class="head">{name}{#if cfg && !cfg.enabled} <span class="small faint">disabled</span>{/if}</h2>
+					<p class="small faint">{what}</p>
+					<div style="margin: 20px 0">
+						{#if u.measured_at}
+							<p class="display">{u.logical_bytes ? bytes(u.logical_bytes) : 'Empty'}</p>
+							<p class="dim">{n(u.objects_count ?? 0)} objects, measured {ago(Date.parse(u.measured_at), live.now)}</p>
 						{:else}
-							<td colspan="3" class="unavailable">no push step in this build</td>
+							<p class="dim">Bakery does not report a size for this cache.</p>
 						{/if}
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
-{:else}
-	<p class="empty">No build log shows cache use yet.</p>
+					</div>
+					<p class="small faint keep">{u.retention_window ? `Kept ${goDuration(u.retention_window)}.` : 'No expiry.'} {u.quota_bytes === null ? 'No quota.' : `Quota ${bytes(u.quota_bytes)}.`}</p>
+				</div>
+			{:else}
+				<div class="panel"><p class="dim">{p.usage === null ? "This account cannot read this project's usage." : 'No caches configured for this project.'}</p></div>
+			{/each}
+		</div>
+	{/each}
 {/if}
-<p class="faint small">
-	Request counts and hit rates measured by bakery itself are on its metrics endpoint, which this app cannot reach, so they are not shown.
-	"Found" counts local and mirror hits together; bitbake does not say which of them bakery served.
-</p>
+
+<section class="panel">
+	<div class="spread" style="margin-bottom: 16px">
+		<h2 class="head">What each build found</h2>
+		<span class="key"><span><i class="dot" style="height: 10px"></i>Found</span><span><i class="dot miss" style="height: 10px"></i>Missing, so built</span></span>
+	</div>
+	{#each builds as b (`${b.job}${b.number}${b.board}`)}
+		{@const k = b.cache!}
+		<div class="use" title="{n(k.reused)} found, {n(k.missed)} missing, of {n(k.wanted)} wanted">
+			<a class="link" href={buildHref(b.job, b.number, b.board)}>{b.job} #{b.number}</a>
+			<span class="small dim opt">{b.board}</span>
+			<div class="split" style="width: {pct(k.wanted, most)}%"><i style="flex: {k.reused}"></i><i class="miss" style="flex: {k.missed}"></i></div>
+			<span class="nums">{k.hitRate != null ? `${(k.hitRate * 100).toFixed(1)}%` : ''}</span>
+			<span class="small dim nums opt">{k.push ? `${plural(k.push.uploaded, 'object')} uploaded` : `nothing uploaded${b.state === 'running' ? ' yet' : ''}`}</span>
+		</div>
+	{:else}
+		<p class="empty">No build log shows cache use yet.</p>
+	{/each}
+	<p class="small faint" style="margin-top: 12px">Bar length is how many objects the build wanted. Found is the builder's own store plus bakery; each build page gives the split.</p>
+</section>
+
+<section class="panel">
+	<div class="spread"><h2 class="head">Cleaning up</h2><span class="dim">{c?.instance ? (c.instance.gc_enabled ? 'Collector on' : 'Collector off') : 'Collector unknown'}</span></div>
+	<p class="dim" style="margin-top: 8px">
+		{#if c?.gcActivity?.length}
+			{plural(c.gcActivity.length, 'run')} recorded for this organisation.
+		{:else if c?.instance}
+			It has never run here.{#if c.instance.gc_enabled} It sweeps every {goDuration(c.instance.gc_interval)} and leaves anything newer than {goDuration(c.instance.gc_grace_period)}.{/if}
+		{:else}This account cannot read the collector's settings.{/if}
+	</p>
+</section>

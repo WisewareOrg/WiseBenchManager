@@ -16,6 +16,19 @@ export interface TestRow {
 	failure: string[];
 	/** Output or a failure section exists but was left out to keep the payload small. */
 	more?: boolean;
+	/** Time taken, from the console's own markers or from the test report. */
+	ms?: number | null;
+	/** The failure in brief: the test's docstring, the line that failed and where. */
+	summary?: FailureSummary | null;
+	/** Set by the server: the last earlier run of the same board that ran this test. */
+	earlier?: { job: string; number: number; failed: boolean } | null;
+}
+
+export interface FailureSummary {
+	doc: string | null;
+	call: string | null;
+	at: string | null;
+	lines: number;
 }
 
 /** One line of dots from the default reporter: a test file and one character per test. */
@@ -37,7 +50,7 @@ export interface PytestRun {
 	/** The test open right now (verbose output only). */
 	current: string | null;
 	/** Failure sections no listed test claimed: all of them when the run printed no test names. */
-	unnamed: Array<{ name: string; message: string | null; lines: string[]; more?: boolean }>;
+	unnamed: Array<{ name: string; message: string | null; lines: string[]; more?: boolean; summary?: FailureSummary | null }>;
 }
 
 const RESULT = '(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)';
@@ -83,6 +96,7 @@ export function parsePytest(lines: Line[]): PytestRun {
 	const close = (row: TestRow, outcome: Outcome, t: number | null, reason: string | null) => {
 		row.outcome = outcome;
 		row.t1 = t;
+		row.ms = t !== null && row.t0 !== null ? t - row.t0 : null;
 		if (reason) row.message = reason;
 		if (open === row) open = null;
 	};
@@ -157,8 +171,10 @@ export function parsePytest(lines: Line[]): PytestRun {
 		const [head, ...params] = f.name.split('[');
 		const tail = [head.replace(/\./g, '::'), ...params].join('[');
 		const row = [...run.tests].reverse().find((t) => t.id.endsWith(`::${tail}`));
-		if (row) row.failure = f.lines;
-		else run.unnamed.push({ name: f.name, message: shorts.find((s) => s.id.endsWith(`::${tail}`))?.message ?? null, lines: f.lines });
+		if (row) {
+			row.failure = f.lines;
+			row.summary = summariseFailure(f.lines);
+		} else run.unnamed.push({ name: f.name, message: shorts.find((s) => s.id.endsWith(`::${tail}`))?.message ?? null, lines: f.lines, summary: summariseFailure(f.lines) });
 	}
 	for (const s of shorts) {
 		const row = run.tests.find((t) => t.id === s.id);
@@ -172,4 +188,14 @@ export function countOutcomes(run: PytestRun): Record<Outcome, number> {
 	for (const t of run.tests) counts[t.outcome]++;
 	for (const f of run.files) for (const r of f.results) counts[r]++;
 	return counts;
+}
+
+/** The test's own docstring, the marked line and the assertion, taken from pytest's failure section. */
+export function summariseFailure(f: string[]): FailureSummary {
+	const doc = /"""(.+?)(?:"""|$)/.exec(f.find((l) => l.includes('"""')) ?? '')?.[1] ?? null;
+	const marked = f.findIndex((l) => l.startsWith('>'));
+	const own = f.findIndex((l, i) => i > marked && /^tests\/\S+:\d+:/.test(l));
+	const last = f.findLast((l) => /^\S+\.py:\d+: \w+/.test(l));
+	const place = own >= 0 ? f[own] : last;
+	return { doc, call: marked >= 0 ? f[marked].slice(1).trim() : null, at: place ? (/^\S+?:\d+/.exec(place)?.[0] ?? null) : null, lines: f.length };
 }

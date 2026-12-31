@@ -1,6 +1,7 @@
 import { getHub } from '$lib/server';
 
-const HEARTBEAT_MS = 20000;
+/** The page treats 15 s without a message as a lost connection, so something is sent at least every 5 s. */
+const HEARTBEAT_MS = 4000;
 
 /** One event stream carrying the topics asked for in `?t=`: `core`, `caches`, `run:<job>#<n>`. A change is sent once. */
 export const GET = ({ url, request }) => {
@@ -20,7 +21,7 @@ export const GET = ({ url, request }) => {
 			const unsubscribe = topics.map((topic) =>
 				hub.subscribe(topic, (payload) => send(`data: {"topic":${JSON.stringify(topic)},"payload":${payload}}\n\n`))
 			);
-			const beat = setInterval(() => send(': ping\n\n'), HEARTBEAT_MS);
+			const beat = setInterval(() => send(`data: {"topic":"beat","payload":${Date.now()}}\n\n`), HEARTBEAT_MS);
 			cleanup = () => {
 				clearInterval(beat);
 				unsubscribe.forEach((u) => u());

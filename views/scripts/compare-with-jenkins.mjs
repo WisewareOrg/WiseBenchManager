@@ -35,7 +35,9 @@ for (const job of jobs) {
 		const wf = await jenkins(`/job/${job}/${number}/wfapi/describe`);
 		for (const s of wf.stages) {
 			const shown = mine.stages.find((x) => x.name === s.name);
-			same(shown?.state, wfToState[s.status], `${id}: stage ${s.name}`);
+			// A stage Jenkins calls failed or not executed, with no agent and no steps, is shown as not reached.
+			if (shown?.state === 'notreached') same([shown.steps.length, shown.agent, ['FAILED', 'NOT_EXECUTED'].includes(s.status)], [0, null, true], `${id}: stage ${s.name} not reached`);
+			else same(shown?.state, wfToState[s.status], `${id}: stage ${s.name}`);
 		}
 
 		same(mine.artifacts.map((a) => a.path), j.artifacts.map((a) => a.relativePath), `${id}: archived files`);

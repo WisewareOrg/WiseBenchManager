@@ -14,6 +14,7 @@ export const load = async ({ params, url }) => {
 	const lines = text.split('\n');
 	const step = node === null ? null : hub.run(params.job, number)?.stages.flatMap((s) => s.steps).find((s) => s.id === Number(node));
 	return {
+		nodeQuery: node === null ? '' : `&node=${node}`,
 		scope: step ? step.command : 'whole console',
 		total: lines.length,
 		truncated: !all && lines.length > SHOWN,
