@@ -86,10 +86,10 @@ func New(jenkins upstream.Jenkins, bakery *upstream.Bakery, links Links) *Live {
 // Run keeps everything current until the context ends.
 func (l *Live) Run(ctx context.Context) {
 	if l.bakery != nil {
-		go every(ctx, cachePeriod, l.refreshCaches)
+		go Every(ctx, cachePeriod, l.refreshCaches)
 	}
 	once := sync.OnceFunc(func() { close(l.first) })
-	every(ctx, period, func(ctx context.Context) {
+	Every(ctx, period, func(ctx context.Context) {
 		err := l.refresh(ctx)
 		l.set(func() {
 			if err == nil {
@@ -101,7 +101,8 @@ func (l *Live) Run(ctx context.Context) {
 	})
 }
 
-func every(ctx context.Context, wait time.Duration, do func(context.Context)) {
+// Every does something again and again, with a wait between, until the context ends.
+func Every(ctx context.Context, wait time.Duration, do func(context.Context)) {
 	for ctx.Err() == nil {
 		do(ctx)
 		select {

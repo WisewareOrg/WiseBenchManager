@@ -7,6 +7,7 @@
 
   const live = getLive();
   const core = $derived(live.core!);
+  const first = $derived(core.unread.at(0));
 </script>
 
 {#if live.lost}
@@ -31,12 +32,15 @@
     </span>
   </div>
 {/if}
-{#each core.unread as run (`${run.job}#${String(run.number)}`)}
+{#if core.jenkins.ok && first}
   <div class="notice old" role="status">
     <Mark state="unstable" />
     <span>
-      <b>{run.job} #{run.number} cannot be read.</b>
-      {run.error}. It shows as it was last read, or not at all. Trying again every few seconds.
+      <b>
+        {first.job} #{first.number}
+        {core.unread.length > 1 ? `and ${String(core.unread.length - 1)} more` : ''} cannot be read.
+      </b>
+      {first.error}. What cannot be read shows as it last was, or not at all. Trying again every few seconds.
     </span>
   </div>
-{/each}
+{/if}

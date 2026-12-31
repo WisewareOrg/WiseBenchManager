@@ -91,7 +91,7 @@ type stage struct {
 var reportedStates = map[string]boundary.State{
 	"SUCCESS": boundary.StatePassed, "FAILED": boundary.StateFailed, "UNSTABLE": boundary.StateUnstable,
 	"ABORTED": boundary.StateAborted, "IN_PROGRESS": boundary.StateRunning, "PAUSED_PENDING_INPUT": boundary.StateRunning,
-	"NOT_EXECUTED": boundary.StateSkipped,
+	"NOT_EXECUTED": boundary.StateNotreached,
 }
 
 // Read reads a run.
@@ -139,11 +139,9 @@ func summaryOf(from Source, s console.Stage) (Reported, bool) {
 // shown is a stage's state as far as the console tells before its steps are read.
 func shown(s console.Stage, reached bool) boundary.State {
 	switch {
-	case !reached && s.Ended:
+	case s.Skipped, s.Ended && !reached:
 		return boundary.StateNotreached
-	case reached && s.Skipped:
-		return boundary.StateSkipped
-	case reached && s.Ended:
+	case s.Ended:
 		return boundary.StatePassed
 	}
 	return boundary.StateRunning

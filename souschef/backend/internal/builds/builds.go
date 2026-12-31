@@ -18,8 +18,8 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/records"
 )
 
-// period is how often finished builds are looked for.
-const period = 5 * time.Second
+// Period is how often to look for finished builds.
+const Period = 5 * time.Second
 
 // Build is a build that has ended or that one of its tasks already failed.
 type Build struct {
@@ -69,17 +69,6 @@ type Keeper struct {
 // holds files kept outside Jenkins, as <job>/<number>/<board type>.tar.gz; empty for none.
 func New(list func() (all []Build, read bool), files Files, folder string) *Keeper {
 	return &Keeper{list: list, files: files, folder: folder}
-}
-
-// Run keeps the records current until the context ends. A pass that finds nothing new asks for nothing.
-func (k *Keeper) Run(ctx context.Context) {
-	for ctx.Err() == nil {
-		k.Refresh(ctx)
-		select {
-		case <-ctx.Done():
-		case <-time.After(period):
-		}
-	}
 }
 
 // Refresh makes the record of each build listed, again on every pass until its run is over, and drops those Jenkins no

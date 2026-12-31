@@ -74,7 +74,7 @@ func serve(ctx context.Context, env func(string) string, listen, pages string) e
 	go all.Run(ctx)
 	go func() {
 		all.First(ctx)
-		keeper.Run(ctx)
+		live.Every(ctx, builds.Period, keeper.Refresh)
 	}()
 	log.Print("listening on ", listen)
 	stopped := make(chan error, 1)

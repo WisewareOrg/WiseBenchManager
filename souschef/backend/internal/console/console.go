@@ -162,12 +162,14 @@ func (c *Console) block(n *node) int {
 	if stage := c.stageOf(n.id); stage != 0 {
 		return stage
 	}
+	at := n.id
 	for up := range c.around(n.id) {
+		at = up.id
 		if up.start != 0 {
-			return up.id
+			break
 		}
 	}
-	return n.id
+	return at
 }
 
 // Stages are the run's stages in the order they opened. In a run that is over every stage has ended.
