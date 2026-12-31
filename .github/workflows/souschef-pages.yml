@@ -24,6 +24,15 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    # The same image as in deploy/docker-compose.yaml.
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +41,7 @@ jobs:
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           version: 2026.12.20
-          install_args: node go
+          install_args: node go sqlc
           add_shims_to_path: false
           cache: false
 
@@ -40,4 +49,6 @@ jobs:
         run: mise exec node -- npx playwright-core install --with-deps chromium
 
       - name: Open every page
+        env:
+          DB_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
         run: mise exec node go -- sh scripts/ci-pages.sh

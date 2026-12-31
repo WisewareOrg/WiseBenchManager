@@ -2,6 +2,7 @@
 uv = "0.14.0"
 node = "24.19.0"
 go = "1.27.5"
+sqlc = "1.32.0"
 
 [settings]
 experimental = true # the `postinstall` hook below is experimental

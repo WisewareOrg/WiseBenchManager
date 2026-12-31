@@ -19,6 +19,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/live"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 )
 
@@ -35,6 +36,7 @@ type Server struct {
 	Builds  *builds.Keeper
 	Space   *builds.Scale
 	Jenkins upstream.Jenkins
+	Past    *store.Store
 	// Pages is the folder of the built pages.
 	Pages string
 }
@@ -68,6 +70,10 @@ func (s Server) Handler() http.Handler {
 	}))
 	mux.HandleFunc("GET /api/caches/missing", ask(func(*http.Request) (any, error) { return s.Builds.Missing(), nil }))
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
+	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
+	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/builds/{before}", ask(func(r *http.Request) (any, error) {
+		return past(s.Past.Builds(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("before")))
+	}))
 	mux.HandleFunc("GET /download/{job}/{number}/{path...}", s.download)
 	mux.Handle("GET /api/", http.NotFoundHandler())
 	mux.HandleFunc("GET /", s.pages)
@@ -92,6 +98,17 @@ func (s Server) ready(r *http.Request) {
 	s.Live.First(ctx)
 }
 
+// errStorage is all that a browser is told of a storage that fails; the log has the rest.
+var errStorage = errors.New("the storage cannot be read")
+
+func past(body any, err error) (any, error) {
+	if err != nil && !errors.Is(err, store.ErrUnknown) {
+		log.Print("the storage is not read: ", err)
+		err = errStorage
+	}
+	return body, err
+}
+
 func ask(question func(r *http.Request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, err := question(r)
@@ -102,8 +119,11 @@ func ask(question func(r *http.Request) (any, error)) http.HandlerFunc {
 func answer(w http.ResponseWriter, body any, err error) {
 	if err != nil {
 		status := http.StatusBadGateway
-		if errors.Is(err, live.ErrUnknown) || errors.Is(err, upstream.ErrNotFound) {
+		if errors.Is(err, live.ErrUnknown) || errors.Is(err, store.ErrUnknown) || errors.Is(err, upstream.ErrNotFound) {
 			status = http.StatusNotFound
+		}
+		if errors.Is(err, errStorage) {
+			status = http.StatusServiceUnavailable
 		}
 		http.Error(w, err.Error(), status)
 		return

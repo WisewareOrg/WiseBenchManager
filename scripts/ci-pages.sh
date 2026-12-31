@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the app, starts it against the mock Jenkins and bakery, and opens every page in a browser.
-# Run generate.sh first. Needs node, go, and a Chromium that playwright-core finds.
+# Run generate.sh first. Needs node, go, a Chromium that playwright-core finds, and in DB_URL an empty PostgreSQL database.
 set -eu
+: "${DB_URL:?names the database}"
 cd "$(dirname "$0")/.."
 
 out=$(mktemp -d)

@@ -29,6 +29,15 @@ jobs:
       contents: read
       pull-requests: read # the pull-request title check reads the current title
       security-events: read # lets a check read code-scanning alerts
+    # The same image as in deploy/docker-compose.yaml.
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +53,7 @@ jobs:
       - name: Run every check
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          TEST_DB_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable&pool_max_conns=4
         run: uv run --locked wise-ci
 
   codeql-matrix:

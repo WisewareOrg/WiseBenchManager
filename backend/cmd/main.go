@@ -19,6 +19,7 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/live"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/signin"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/web"
 )
@@ -73,7 +74,7 @@ func serve(ctx context.Context, env func(string) string, listen, pages string) e
 // assemble puts the whole server together from its settings, with the folder of the built pages, and starts reading
 // Jenkins and bakery. All that it asks goes over the transport. What it gives beside the server closes it.
 func assemble(ctx context.Context, env func(string) string, pages string, over http.RoundTripper) (http.Handler, func(), error) {
-	needed := []string{"JENKINS_URL", "JENKINS_USER", "JENKINS_PASSWORD"}
+	needed := []string{"JENKINS_URL", "JENKINS_USER", "JENKINS_PASSWORD", "DB_URL"}
 	if env("BAKERY_URL") != "" {
 		needed = append(needed, "BAKERY_ORG")
 	}
@@ -83,6 +84,10 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 		}
 	}
 	guard, err := signin.New(env, over)
+	if err != nil {
+		return nil, nil, err
+	}
+	past, err := store.Open(ctx, env("DB_URL"))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -96,10 +101,11 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 	}
 	all := live.New(jenkins, bakery, links)
 	keeper := builds.New(all.Finished, jenkins, env("SOUSCHEF_RECORDS_DIR"))
-	answers := web.Server{Live: all, Builds: keeper, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Pages: pages}
+	answers := web.Server{Live: all, Builds: keeper, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Past: past, Pages: pages}
 	ctx, cancel := context.WithCancel(ctx)
 	var loops sync.WaitGroup
 	loops.Go(func() { all.Run(ctx) })
+	loops.Go(func() { live.NewIntake(jenkins, past).Run(ctx) })
 	loops.Go(func() {
 		all.First(ctx)
 		live.Every(ctx, builds.Period, keeper.Refresh)
@@ -107,5 +113,6 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 	return guard.Guard(answers.Handler()), func() {
 		cancel()
 		loops.Wait()
+		past.Close()
 	}, nil
 }

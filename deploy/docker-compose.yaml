@@ -1,0 +1,32 @@
+# Souschef and its database. SOUSCHEF_ENV_FILE names the settings, a filled-in copy of example.env.
+name: souschef
+
+services:
+  souschef:
+    build: ..
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "127.0.0.1:18090:18090"
+    env_file:
+      - ${SOUSCHEF_ENV_FILE:?names the file of the settings}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # No port is published: only Souschef needs it.
+  db:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: unless-stopped
+    env_file:
+      - ${SOUSCHEF_ENV_FILE:?names the file of the settings}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    volumes:
+      - db-data:/var/lib/postgresql
+
+volumes:
+  db-data:
