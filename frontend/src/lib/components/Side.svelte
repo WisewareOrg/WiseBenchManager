@@ -33,7 +33,7 @@
     warn?: boolean;
   }
   const asBuild = (b: BuildItem): Row => ({
-    key: `b${b.job}${String(b.number)}${b.board ?? ''}`,
+    key: `b${b.job}${String(b.number)}${b.page}`,
     href: buildHref(b.job, b.number, b.page),
     state: b.state,
     title: `${b.job} #${String(b.number)}`,

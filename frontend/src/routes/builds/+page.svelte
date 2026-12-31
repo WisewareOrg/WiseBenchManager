@@ -52,7 +52,7 @@
           Image
         </span><span>Tested</span>
       </div>
-      {#each list as b (`${b.job}${String(b.number)}${b.board ?? ''}`)}
+      {#each list as b (`${b.job}${String(b.number)}${b.page}`)}
         {const ms = $derived(b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))}
         <a
           class={['build-row', nowBad.includes(b) && 'now-bad']}

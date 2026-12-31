@@ -120,7 +120,7 @@
       </span>
     </span>
   </div>
-  {#each builds as b (`${b.job}${String(b.number)}${b.board ?? ''}`)}
+  {#each builds as b (`${b.job}${String(b.number)}${b.page}`)}
     {const k = $derived(b.cache!)}
     <div class="use" title="{n(k.reused)} found, {n(k.missed)} missing, of {n(k.wanted)} wanted">
       <a class="link" href={resolve(buildHref(b.job, b.number, b.page))}>{b.job} #{b.number}</a>

@@ -84,7 +84,7 @@
     const waited = i.waitedMs ? `, after waiting ${dur(i.waitedMs)}` : '';
     return `${what}: ${i.state}, ${dur(endOf(i) - i.startedAt!)}${waited}`;
   };
-  const blockKey = (i: Item) => `${i.kind}${i.job}${String(i.number)}${i.board ?? ''}${'dir' in i ? i.dir : ''}`;
+  const blockKey = (i: Item) => `${i.kind}${i.job}${String(i.number)}${i.board ?? ''}${'dir' in i ? i.dir : i.page}`;
   const label = (i: Item) => i.label;
 
   const lastOn = (agent: string) =>
