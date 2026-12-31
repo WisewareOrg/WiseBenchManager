@@ -33,7 +33,7 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Limit | The largest or the smallest value that a requirement of the project allows; a measured value can have one of each |
 | Share of a limit left | The distance from a measured value to its limit, divided by the size of the limit whatever its sign; below zero when the value is beyond the limit. Of two limits, the one with less left counts. A limit of zero has no share |
 | Part of a run | A build, a step of a build, a test run or a test |
-| Failed | Of a test: it failed or stopped on an error. Of a test run: a test in it failed, or it broke down. Of a run: a build or a test run in it failed, or it broke down. Of a build or a step: it ended because something went wrong. What was skipped did not fail, nor did what someone stopped before anything in it had failed |
+| Failed | Of a test: it failed or stopped on an error. Of a test run: a test in it failed, or it broke down. Of a run: a build or a test run in it failed, or it broke down. Of a build: it ended because something went wrong, or someone stopped it after a step in it had failed. Of a step: it ended because something went wrong. What was skipped did not fail, nor did what someone stopped before anything in it had failed |
 | Kind of machine | A type of board, or of server, that a test run uses or a build product is made for |
 | Stand out | To be shown in a way that Souschef keeps for what matters and uses for nothing else |
 | Image | What a build makes to be installed on a device |

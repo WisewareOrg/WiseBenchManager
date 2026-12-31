@@ -9,11 +9,11 @@ normative: true
 rationale: |
   A build that slowly takes longer costs everyone who waits for it, and no single build shows it.
 ref: ''
-reviewed: HvY1Eju3JxkmCdLuWLA8bUNvndDWJU0HR_OTnTIu7Jg=
+reviewed: 9sdEKbA3qHjvpmbU7cVQT0qdALu9ahjLtK_16eVlFx0=
 status: proposed
 text: |
   For each project, kind of machine and build product, Souschef shall show how long each finished
-  build took, in the order the builds ran.
+  build of that product took, in the order the builds ran.
 verification-justification: |
   Test. Its check compares the times and their order with those of known builds; it does not explain
   a change.
