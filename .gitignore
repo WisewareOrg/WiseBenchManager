@@ -1,13 +1,4 @@
+.venv/
 __pycache__/
 *.pyc
-.venv/
-.pytest_cache/
-.ruff_cache/
-.coverage
-records/
-!souschef/backend/internal/records/
-builder/
-/images/
-boards/
-/node_modules/
-*.egg-info/
+node_modules/

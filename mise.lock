@@ -35,12 +35,6 @@ url = "https://dl.google.com/go/go1.27.5.darwin-amd64.tar.gz"
 checksum = "sha256:d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847"
 url = "https://dl.google.com/go/go1.27.5.windows-amd64.zip"
 
-[[tools.mitmproxy]]
-version = "12.3.2"
-backend = "pypi:mitmproxy"
-specifiers = ["12.3.2"]
-uv = { path = ".mise/locks/mitmproxy/12.3.2", digest = "sha256:8f7c3189c8902edba3142ba94dc48fd5833ff28f39a748135028024e7015b1d8" }
-
 [[tools.node]]
 version = "24.19.0"
 backend = "core:node"

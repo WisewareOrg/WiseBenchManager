@@ -1,11 +1,12 @@
 # 0006 — Build the watch view on Textual's own widgets, keys and reactive model
 
-**Status:** accepted
+**Status:** deprecated
 **Decided:** 2026-11-25 (WisewareOrg/WiseBenchManager#77 watch view on Textual)
-**Rev:** 1
+**Rev:** 2
 
 ## Revisions
 
+- **rev 2** — 2026-12-31 — deprecated: Jenkins replaced the bench runner and its code is removed (#240 remove the old bench runner); the decision is unchanged and holds for the code at the tag `v0.10.0`.
 - **rev 1** — 2026-11-25 — first written (#77 watch view on Textual).
 
 ## Context

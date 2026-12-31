@@ -1,11 +1,12 @@
 # 0005 — labgrid is the only queue; a job is a process waiting in its lines
 
-**Status:** accepted
+**Status:** deprecated
 **Decided:** 2026-12-04 (WisewareOrg/WiseBenchManager #102 bench exec)
-**Rev:** 4
+**Rev:** 5
 
 ## Revisions
 
+- **rev 5** — 2026-12-31 — deprecated: Jenkins replaced the bench runner and its code is removed (#240 remove the old bench runner); the decision is unchanged and holds for the code at the tag `v0.10.0`.
 - **rev 4** — 2026-12-04 — decision item 2's per-place working tree is used by whoever holds the
   place, a job or `bench exec`, and a reservation in the Queue tab carries its owner's name
   (#102 bench exec).
@@ -71,7 +72,7 @@ are the queue: a person or an agent at a prompt 0, labgrid's default; hand jobs 
 - **A job-queue tool: pueue, task-spooler, nq.** Rejected: one queue swapped for another, a second
   scheduler beside the one that already owns the boards.
 - **A self-hosted GitHub Actions runner.** Rejected: organisation policy forbids a long-lived
-  registered runner on the build host (ADR 0003 rev 4).
+  registered runner on the build host (ADR 0003 rev 5).
 - **Jumpstarter, LAVA, boardfarm3** as the boards' manager. Rejected: Jumpstarter shares a lab
   through Kubernetes; LAVA's footprint is large and it has no over-the-air install; boardfarm3 is
   built for routers.

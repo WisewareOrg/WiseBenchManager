@@ -1,3 +1,0 @@
-[tests]
-product-code = ["wisebench/fixtures"]
-system = ["tests/system"]

@@ -1,11 +1,12 @@
 # 0004 — Install the candidate from the layer's own fixture; the runner owns no device procedure
 
-**Status:** accepted
+**Status:** deprecated
 **Decided:** 2026-10-13 (WisewareOrg/WiseBenchManager#18 remove the runner's install stage)
-**Rev:** 1
+**Rev:** 2
 
 ## Revisions
 
+- **rev 2** — 2026-12-31 — deprecated: Jenkins replaced the bench runner and its code is removed (#240 remove the old bench runner); the decision is unchanged and holds for the code at the tag `v0.10.0`.
 - **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 rev 2 as trade studies).
 
 ## Context

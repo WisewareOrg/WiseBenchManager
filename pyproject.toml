@@ -1,66 +1,14 @@
 [project]
-name = "wisebench"
-dynamic = ["version"]
-description = "A generic pytest hardware-in-the-loop runner for over-the-air updated boards"
-authors = [
-    { name = "Wise", email = "47094117+tjwise99@users.noreply.github.com" }
-]
-requires-python = ">=3.13"
-dependencies = [
-    "labgrid>=26.1",
-    "pygithub>=2.10.0",
-    "pytest>=9.1.1",
-    "pytest-reportlog>=1.0",
-    "rich>=15.0.0",
-    "tenacity>=9.0",
-    "textual>=8.2.8",
-]
-
-[project.entry-points.pytest11]
-wisebench = "wisebench.fixtures.plugin"
-
-[project.scripts]
-bench = "wisebench.cli:main"
-
-[build-system]
-requires = ["hatchling", "hatch-vcs"]
-build-backend = "hatchling.build"
-
-[tool.hatch.version]
-source = "vcs"
+name = "wisebenchmanager"
+version = "0.0.0"
+description = "Home of souschef, a web view of Jenkins' builds and tests"
+requires-python = ">=3.12"
 
 [tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+package = false
 
 [dependency-groups]
-dev = [
-    "coverage>=7.10",
-    "cryptography>=51.0.1",
-    "pexpect>=4.9.0",
-    "pyjwt>=2.15.1",
-    "pytest-randomly>=5.1.0",
-    "pytest-xdist>=3.9.0",
-    "wise-ci",
-]
+dev = ["wise-ci"]
 
 [tool.uv.sources]
 wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "89189971a267699b770c1caf07ac5a841bab83cd" }
-
-[tool.hatch.build.targets.wheel]
-exclude = ["*_test.py"]
-
-[tool.pytest.ini_options]
-testpaths = ["wisebench", "tests"]
-python_files = ["*_test.py"]
-pythonpath = ["."]
-addopts = "-p no:wisebench -p no:labgrid -p pytester -n auto --dist worksteal --import-mode=importlib"
-
-[tool.ruff]
-line-length = 120
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "D", "D417"]
-
-[tool.ruff.lint.pydocstyle]
-convention = "google"
-
