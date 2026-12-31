@@ -1,11 +1,11 @@
 /** Builds the one Hub from environment variables. Credentials are read here and go no further. */
-import { env } from '$env/dynamic/private';
 import { Bakery } from './bakery';
 import { Hub } from './hub';
 import { Jenkins } from './jenkins';
 import { Store } from './store';
 
 let hub: Hub | null = null;
+const env = process.env;
 
 function required(name: string): string {
 	const v = env[name];
