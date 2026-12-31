@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -226,5 +227,89 @@ func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
 	err := serve(t.Context(), func(name string) string { return env[name] }, "127.0.0.1:0", "")
 	if err == nil || err.Error() != "BAKERY_ORG is not set" {
 		t.Error(err)
+	}
+}
+
+func TestTheProgramEndsWithItsStatus(t *testing.T) {
+	up := httptest.NewServer(mock.New(time.Now()))
+	t.Cleanup(up.Close)
+	for name, c := range map[string]struct {
+		args []string
+		env  map[string]string
+		want int
+	}{
+		"an option it does not know": {args: []string{"-bogus"}, want: 2},
+		"a setting that is missing":  {args: nil, env: map[string]string{"JENKINS_URL": ""}, want: 1},
+	} {
+		for k, v := range c.env {
+			t.Setenv(k, v)
+		}
+		if got := run(c.args); got != c.want {
+			t.Errorf("%s: status %d", name, got)
+		}
+	}
+}
+
+func TestTheProgramServesUntilItIsTold(t *testing.T) {
+	up := httptest.NewServer(mock.New(time.Now()))
+	t.Cleanup(up.Close)
+	for k, v := range map[string]string{
+		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret", "BAKERY_URL": "", "BAKERY_ORG": "",
+	} {
+		t.Setenv(k, v)
+	}
+	port, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listen := port.Addr().String()
+	if err := port.Close(); err != nil {
+		t.Fatal(err)
+	}
+	status := make(chan int)
+	go func() { status <- run([]string{"-listen", listen, "-pages", t.TempDir()}) }()
+	for range 100 {
+		if res, err := http.Get("http://" + listen + "/healthz"); err == nil {
+			if err := res.Body.Close(); err != nil {
+				t.Error(err)
+			}
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-status:
+		if got != 0 {
+			t.Errorf("status %d", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the program goes on")
+	}
+}
+
+func TestAnAddressThatIsTakenStopsTheProgram(t *testing.T) {
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close() //nolint:errcheck // the test is over
+	env := map[string]string{"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p"}
+	err = serve(t.Context(), func(name string) string { return env[name] }, taken.Addr().String(), "")
+	if err == nil || !strings.Contains(err.Error(), "address already in use") {
+		t.Error(err)
+	}
+}
+
+func TestMainEndsWithTheStatusOfRun(t *testing.T) {
+	was, args := exit, os.Args
+	t.Cleanup(func() { exit, os.Args = was, args })
+	got := -1
+	exit, os.Args = func(status int) { got = status }, []string{"souschef", "-bogus"}
+	main()
+	if got != 2 {
+		t.Errorf("status %d", got)
 	}
 }

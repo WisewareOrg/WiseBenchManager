@@ -112,3 +112,11 @@ func TestARecipeWithNoVersionKeepsItsWholeName(t *testing.T) {
 		t.Errorf("recipe %q version %q", r.Recipe, r.Version)
 	}
 }
+
+func TestTheEndOfATaskThatWasNeverSeenToStartIsLeftOut(t *testing.T) {
+	o := mock.Output{}
+	o.At(0, "Parsing recipes...done.", "NOTE: recipe lib-1-r0: task do_compile: Succeeded")
+	if c := Read(o); len(c.Ran) != 0 || len(c.Restored) != 0 || len(c.Running) != 0 {
+		t.Errorf("ran %+v, restored %+v, running %+v", c.Ran, c.Restored, c.Running)
+	}
+}

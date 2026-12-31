@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -37,12 +38,42 @@ type run struct {
 
 // Mock is the two upstreams.
 type Mock struct {
-	runs []run
-	down atomic.Bool
+	runs   []run
+	down   atomic.Bool
+	mu     sync.Mutex
+	broken map[string]bool
 }
 
 // Fail makes Jenkins answer nothing but errors from here on.
 func (m *Mock) Fail() { m.down.Store(true) }
+
+// Break makes whatever is asked at a path that ends in suffix answer HTTP 500, until Mend.
+func (m *Mock) Break(suffix string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.broken == nil {
+		m.broken = map[string]bool{}
+	}
+	m.broken[suffix] = true
+}
+
+// Mend undoes Break.
+func (m *Mock) Mend(suffix string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.broken, suffix)
+}
+
+func (m *Mock) isBroken(path string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for suffix := range m.broken {
+		if strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
+	return false
+}
 
 // New is a mock whose runs lie shortly before now.
 func New(now time.Time) *Mock {
@@ -171,7 +202,7 @@ func stopped(c *Console) {
 	c.Step(7, n, Bitbake(true)...)
 	n = c.Stage(10, 3, "unit (apple)", "bigbox")
 	c.Step(12, n, "+ python -m pytest checks/unit_checks -v", "===== test session starts =====", "collected 2 items",
-		"checks/unit_checks/test_x.py::test_a[ORC1] PASSED [ 50%]", "checks/unit_checks/test_x.py::test_b ",
+		"checks/unit_checks/test_x.py::test_a[ORC1] FAILED [ 50%]", "checks/unit_checks/test_x.py::test_b ",
 		"ERROR: script returned exit code 143")
 }
 
@@ -188,6 +219,10 @@ type object = map[string]any
 // ServeHTTP answers for Jenkins under /jenkins and for bakery under /bakery.
 func (m *Mock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
+	if m.isBroken(path) {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	if api, ok := strings.CutPrefix(path, "/bakery/api/v1"); ok {
 		bakery(w, r, api)
 		return
@@ -207,7 +242,7 @@ func (m *Mock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/jenkins/computer/api/json":
 		busy := object{"currentExecutable": object{"url": "http://jenkins" + job + "/3/", "fullDisplayName": "group » orchard #3"}}
 		answer(w, object{"computer": []object{
-			{"displayName": "bigbox", "numExecutors": 1, "assignedLabels": []object{{"name": "big"}, {"name": "bigbox"}}, "executors": []object{busy}},
+			{"displayName": "bigbox", "numExecutors": 1, "assignedLabels": []object{{"name": "big"}, {"name": "bigbox"}}, "executors": []object{busy, {}}},
 			{"displayName": "rig1", "numExecutors": 1, "offline": true, "offlineCauseReason": "Unplugged", "assignedLabels": []object{{"name": "rig"}}},
 			{"displayName": "main", "numExecutors": 0},
 		}})
