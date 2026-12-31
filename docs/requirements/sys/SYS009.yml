@@ -1,19 +1,19 @@
 active: true
 derived: false
 header: |
-  Any project
+  Any Yocto project
 level: 9.0
 links: []
 normative: true
 rationale: |
-  The CI server is shared by projects of different kinds, and a tool that knows only one of them is
-  no use to the others.
+  The CI server can hold several such projects, and a tool that knows only one of them is no use to
+  the others. Projects that build in other ways are left out for now.
 ref: ''
-reviewed: Svzw-WTnYAKWQ71Od7SQYsW4dJkyhn8zhBrG5i0xiik=
+reviewed: 209FQaH9hDGfFmyGXRggLiZR-HXmJG4HR_HdZH4mw5c=
 status: proposed
 text: |
-  Souschef shall serve any project whose runs are on the CI server.
+  Souschef shall serve any project on the CI server that builds with Yocto.
 verification-justification: |
-  Test. It rests on the checks with unfamiliar projects beneath it, which sample the projects there
-  could be.
+  Test. It rests on the check with an unfamiliar project beneath it, which samples the projects
+  there could be.
 verification-method: test

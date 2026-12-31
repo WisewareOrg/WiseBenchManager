@@ -20,6 +20,7 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Word | Meaning |
 |---|---|
 | CI server | The server that starts the builds and tests and keeps what they leave |
+| Project | A product's source with its pipeline on the CI server; one that builds with Yocto, as Souschef serves no other for now |
 | Run | One run of a project's pipeline on the CI server; it can hold builds, test runs or both |
 | Build | The part of a run that makes an image or another product |
 | Step of a build | A piece of work that the build itself reports with its own start and end |

@@ -6,10 +6,9 @@ level: 15.0
 links: []
 normative: true
 rationale: |
-  Much of what happens to a piece of software starts in another one that it depends on, in every
-  kind of project.
+  Much of what happens to a piece of software starts in another one that it depends on.
 ref: ''
-reviewed: soUHSYHCQTEmY8PWpM-4CnCPqSggXOkegnzQJLqXXh8=
+reviewed: bVEZrlAG9tBqgpasIHUXQhuB3dfBsw9ua79h12AI90o=
 status: proposed
 text: |
   Souschef shall show how the pieces of software in a project depend on one another.

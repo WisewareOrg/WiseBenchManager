@@ -4,18 +4,18 @@ header: |
   Dependencies in either direction
 level: 15.1
 links:
-- SYS015: soUHSYHCQTEmY8PWpM-4CnCPqSggXOkegnzQJLqXXh8=
+- SYS015: bVEZrlAG9tBqgpasIHUXQhuB3dfBsw9ua79h12AI90o=
 normative: true
 rationale: |
   One direction shows what a piece of software rests on, and the other shows what a change to it
   will reach.
 ref: ''
-reviewed: YiXz0V_rgS4GyreQfG-jzOgkLaqYUbrmnQdn5pAQAhA=
+reviewed: JtUlFQ69K0g6UIwos7e5ez6BcOJmCpF6v8FMkoalh_Q=
 status: proposed
 text: |
   For each build, Souschef shall let a person follow the dependencies between the pieces of software
   in it, in either direction.
 verification-justification: |
-  Test. Its checks follow known dependencies in different kinds of project; a kind of project they
-  do not try is not covered.
+  Test. Its checks follow known dependencies from both ends; they do not show that a large project
+  is easy to read.
 verification-method: test
