@@ -10,11 +10,11 @@ rationale: |
   Storage fails sooner or later, and for runs that the CI server has deleted there is nothing else
   to take the figures from.
 ref: ''
-reviewed: qw_UkC98760F6XIzlUF5K3WGLKNXk2bqkLOFmxHJya0=
+reviewed: 3DfHC5Z5jq_KCQnQ80jAhEUsEIsUMVwLI51CjfdRrTA=
 status: proposed
 text: |
-  Souschef shall let its operator bring back the figures of every recorded run from a copy made
-  before they were lost.
+  Souschef shall let its operator bring back, from a copy, the figures of every run that was
+  recorded when the copy was made.
 verification-justification: |
   Test. Its check loses the storage and compares the figures brought back; whether copies are made
   often enough is the operator's concern.

@@ -10,11 +10,12 @@ rationale: |
   People already have an account there, and one account to look after is safer than two. OpenID
   Connect is named because it is what the provider speaks.
 ref: ''
-reviewed: e0BUKmVvmPFfMb5SuSAvS-QpP5dhKKwfkkHCz50yMuo=
+reviewed: 4V3yXf7G-388mGBByuqMViOUogZGktHKN5__ag-382c=
 status: proposed
 text: |
   Souschef shall let a person sign in with their account at an OpenID Connect provider where the
-  provider states their groups and the operator has named either none or one of them.
+  provider states their groups and the operator has named no group, or has named at least one of
+  theirs.
 verification-justification: |
   Test. Its checks sign in through a provider and through one that refuses or fails.
 verification-method: test

@@ -4,7 +4,7 @@ header: |
   Pending: Account not confirmed
 level: 10.2.2
 links:
-- SRS017: ZH4fDaAohD1X53LlRNoFr90uPyd-6HXMYVDxftuI6v8=
+- SRS017: k_3_YD431eksO6SJ0o0IehmgOB_uZHF5yl-GslPa8FE=
 normative: true
 rationale: |
   A sign-in that gives way when something goes wrong protects nothing. It waits for its test, due in

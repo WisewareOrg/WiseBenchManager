@@ -4,7 +4,7 @@ header: |
   Pending: Thin and wide margins
 level: 11.2.1
 links:
-- SRS027: 22GbbRQIIL7Z80mGgqvK9xz5n6jUEHaLxWfNZNRhW24=
+- SRS027: 8wysc6xAzESaBJCi2io9lu6xEqyh9CxnF-6SVvW3ctw=
 normative: true
 rationale: |
   Values in different units are easily ranked by their bare numbers, which says nothing. It waits

@@ -9,12 +9,12 @@ normative: true
 rationale: |
   A wait that was missed is easily taken for none. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: TVKBLewR24BelNS-4zNqxRdhD7GaIrIaDWN1xXEuaTs=
+reviewed: VIlnMfzZOHKSYVNGv5Mp6ftZX07LcQ8I4QvgOg2J8mY=
 status: proposed
 text: |
   Given a run whose build waited for a machine and that took place from start to end while Souschef
   was not running. Start Souschef and look at the run. Expect it not to be shown as one that waited
-  for nothing, unless what it waited for is shown.
+  for nothing.
 verification-justification: |
   Test. It settles that not knowing is not taken for no wait; it does not settle whether the wait
   can still be found out.

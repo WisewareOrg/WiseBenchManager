@@ -10,12 +10,13 @@ rationale: |
   The tests that fail most often point to where work on the product is most needed. A failure fixed
   long ago, or a test the project no longer has, would otherwise stay at the top for good.
 ref: ''
-reviewed: kqXjtMlH-zFL16U9UTh1Dvh5Jpv9cZ2bp8R0wF0Jgq8=
+reviewed: bUy13tN8tU4B1iiXKJOL3ZMv6aiR5NbBBK2rm08cNRk=
 status: proposed
 text: |
-  For each project and kind of machine, Souschef shall rank the tests held by any past run in the 30
-  days up to its latest one by their share of passes among the latest 50 past runs that carried them
-  out, or among all of them where there are fewer, lowest first.
+  For each project and kind of machine, Souschef shall rank every test that a past run has carried
+  out, and that one has held in the 30 days up to the latest past run that held a test on that kind
+  of machine, by its share of passes among the latest 50 past runs that carried it out, or among all
+  of them where there are fewer, lowest first.
 verification-justification: |
   Test. Its checks compare the ranking with known shares; it does not tell a weak product from a
   badly written test.
