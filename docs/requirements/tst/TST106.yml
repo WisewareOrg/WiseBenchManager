@@ -4,22 +4,21 @@ header: |
   Pending: Software large, small and gone
 level: 6.6.1
 links:
-- SRS063: lKALYfNAoPMes6ct8PhLVgsCfDkDAt4baRjQfwM8mF4=
+- SRS063: 1MxmzhSMQP_ro3008LtCKYRSEsfgExp6mg47yi6iK5Y=
 normative: true
 rationale: |
   Space counted for the wrong software would send a person after the wrong one. It waits for its
   test, due in pull request #236.
 ref: ''
-reviewed: RkDLuQnB_tvWkkTsO2Hb2ICf57aDFZLLYrsMbcLVQtk=
+reviewed: peQ32HrrOVJAXFmrIsR-d87l8Nol9TAN0YkzjKQaK9U=
 status: proposed
 text: |
   Given an open screen, an empty build cache and two that hold outputs of several pieces of
   software, one piece in both of them, one with outputs of several versions, and some contents
-  that do not tell which software they belong to. Look at them, then let the outputs of a small
-  piece grow past those of a larger one and remove all those of another, and leave the screen
-  untouched. Expect the correct space for each piece in each build cache, most first, with the
-  contents that do not tell counted for none, and the new spaces and order once the stated time
-  has passed since the change.
+  that name no software. Look at them, then let the outputs of a small piece grow past those of a
+  larger one and remove all those of another, and leave the screen untouched. Expect the correct
+  space for each piece in each build cache, most first, with the contents that name none counted
+  for none, and the new spaces and order once the stated time has passed since the change.
 verification-justification: |
   Test. It settles the spaces, their order and the stated time; it does not settle the order of
   software with equal space.
