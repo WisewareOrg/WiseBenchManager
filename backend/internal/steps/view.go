@@ -11,8 +11,7 @@ import (
 )
 
 const (
-	maxWarnings = 3
-	maxErrors   = 5
+	maxErrors = 5
 	// brief is how much of one message is shown, in characters.
 	brief = 200
 )
@@ -35,7 +34,7 @@ func (s *Step) View() boundary.StepView {
 func viewOf(c *bitbake.Call) *boundary.BitBake {
 	v := &boundary.BitBake{
 		Phase: c.Phase, Parse: c.Parse, Sstate: c.Sstate, Setscene: c.Setscene, Tasks: c.Tasks, Summary: c.Summary,
-		Running: []boundary.RunningTask{}, FailedTasks: []string{}, Warnings: []string{}, Errors: []string{},
+		Running: []boundary.RunningTask{}, FailedTasks: []string{}, Errors: []string{},
 	}
 	for _, t := range c.Running {
 		v.Running = append(v.Running, boundary.RunningTask{Recipe: t.Recipe, Task: "do_" + t.Name, Since: t.Start})
@@ -46,13 +45,12 @@ func viewOf(c *bitbake.Call) *boundary.BitBake {
 		}
 	}
 	for _, i := range c.Issues {
-		list, count, most := &v.Warnings, &v.WarningCount, maxWarnings
-		if i.Level == "ERROR" {
-			list, count, most = &v.Errors, &v.ErrorCount, maxErrors
+		if i.Level != "ERROR" {
+			continue
 		}
-		*count++
-		if len(*list) < most {
-			*list = append(*list, cut(i.Text))
+		v.ErrorCount++
+		if len(v.Errors) < maxErrors {
+			v.Errors = append(v.Errors, cut(i.Text))
 		}
 	}
 	return v

@@ -1,5 +1,4 @@
-// Package live holds what the pages show and keeps it current from Jenkins and bakery in one loop. Its answers wait for
-// neither, except where a finished run's console must be read again.
+// Package live holds what the pages show and keeps it current from Jenkins. Its answers do not wait for Jenkins.
 package live
 
 import (
@@ -23,12 +22,10 @@ import (
 )
 
 const (
-	// period is how often Jenkins is asked, and cachePeriod bakery.
-	period      = 3 * time.Second
-	cachePeriod = time.Minute
-	// depth is how many runs of a job are shown, and opened how many finished consoles are kept at hand.
-	depth  = 30
-	opened = 3
+	// period is how often Jenkins is asked.
+	period = 3 * time.Second
+	// depth is how many runs of a job are shown.
+	depth = 30
 )
 
 type key struct {
@@ -40,54 +37,38 @@ type key struct {
 type held struct {
 	run     *runs.Run
 	console *console.Console
-	report  *steps.Report
 	read    upstream.Chunk
 }
 
 // Live holds what the pages show.
 type Live struct {
 	jenkins upstream.Jenkins
-	bakery  *upstream.Bakery
-	// links are the addresses a browser reaches Jenkins and bakery at.
-	links Links
 
-	mu      sync.Mutex
-	runs    map[key]*held
-	agents  []boundary.AgentView
-	queue   []boundary.QueueItem
-	health  boundary.Health
-	good    console.Time
-	caches  boundary.CacheSnapshot
+	mu     sync.Mutex
+	runs   map[key]*held
+	agents []boundary.AgentView
+	queue  []boundary.QueueItem
+	health boundary.Health
+	good   console.Time
+	// history counts the past runs that were stored.
+	history int
 	changed chan struct{}
 	first   chan struct{}
-	// open holds the consoles of finished runs read again, the oldest first.
-	open []key
 	// unread holds why a run could not be read in the last pass.
 	unread map[key]string
 }
 
-// Links are the addresses a browser reaches the upstreams at; empty for no link.
-type Links struct{ Jenkins, Bakery string }
-
-// New makes a Live; bakery is nil when there is none.
-func New(jenkins upstream.Jenkins, bakery *upstream.Bakery, links Links) *Live {
-	l := &Live{
-		jenkins: jenkins, bakery: bakery, links: links, runs: map[key]*held{}, health: boundary.Health{Error: new("Jenkins has not answered yet")},
+// New makes a Live.
+func New(jenkins upstream.Jenkins) *Live {
+	return &Live{
+		jenkins: jenkins, runs: map[key]*held{}, health: boundary.Health{Error: new("Jenkins has not answered yet")},
 		changed: make(chan struct{}), first: make(chan struct{}), agents: []boundary.AgentView{}, queue: []boundary.QueueItem{},
 		unread: map[key]string{},
 	}
-	l.caches = boundary.CacheSnapshot{Health: boundary.Health{Error: new("Bakery is not configured")}}
-	if bakery != nil {
-		l.caches = boundary.CacheSnapshot{Health: boundary.Health{Ok: true}, Link: boundary.Known(links.Bakery)}
-	}
-	return l
 }
 
 // Run keeps everything current until the context ends.
 func (l *Live) Run(ctx context.Context) {
-	if l.bakery != nil {
-		go Every(ctx, cachePeriod, l.refreshCaches)
-	}
 	once := sync.OnceFunc(func() { close(l.first) })
 	Every(ctx, period, func(ctx context.Context) {
 		err := l.refresh(ctx)
@@ -127,6 +108,9 @@ func (l *Live) set(change func()) {
 	close(l.changed)
 	l.changed = make(chan struct{})
 }
+
+// Stored tells the open pages that a past run was stored.
+func (l *Live) Stored() { l.set(func() { l.history++ }) }
 
 // Changed is closed at the next change.
 func (l *Live) Changed() <-chan struct{} {
@@ -298,7 +282,8 @@ func (l *Live) follow(ctx context.Context, k key) error {
 	}
 	if !from.Build.Building {
 		from.Report = &steps.Report{}
-		if err := l.report(ctx, k, from.Report); err != nil {
+		err := l.jenkins.JSON(ctx, at+"/testReport/api/json?tree=suites[cases[className,name,status,duration,errorDetails,errorStackTrace]]", from.Report)
+		if optional(err) != nil {
 			return err
 		}
 	}
@@ -331,13 +316,6 @@ func optional(err error) error {
 	return err
 }
 
-// report reads the test report that a run has once it is over.
-func (l *Live) report(ctx context.Context, k key, into *steps.Report) error {
-	return optional(l.jenkins.JSON(ctx, fmt.Sprintf(
-		"%s/%d/testReport/api/json?tree=suites[cases[className,name,status,duration,errorDetails,errorStackTrace]]",
-		upstream.JobPath(k.job), k.number), into))
-}
-
 // console reads what a run has printed since the last time.
 func (l *Live) console(ctx context.Context, k key, h *held) error {
 	for {
@@ -358,18 +336,6 @@ func (l *Live) console(ctx context.Context, k key, h *held) error {
 			return nil
 		}
 	}
-}
-
-func (l *Live) refreshCaches(ctx context.Context) {
-	data, err := l.bakery.Caches(ctx)
-	l.set(func() {
-		if err == nil {
-			l.caches.Data = data
-			l.caches.Health = boundary.Health{Ok: true, At: console.Time(time.Now().UnixMilli())}
-			return
-		}
-		l.caches.Health = boundary.Health{Error: new(err.Error()), At: l.caches.Health.At}
-	})
 }
 
 // Archived says whether a run that is held archived a file.

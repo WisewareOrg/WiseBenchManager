@@ -2,7 +2,6 @@
 package words
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,22 +16,6 @@ func Capital(s string) string {
 		return s
 	}
 	return string(unicode.ToUpper(first)) + s[size:]
-}
-
-// Plural is a count and its noun.
-func Plural(n int, word string) string {
-	if n != 1 {
-		word += "s"
-	}
-	return grouped(n) + " " + word
-}
-
-// grouped writes a number with its thousands apart.
-func grouped(n int) string {
-	if n < 1000 {
-		return fmt.Sprint(n)
-	}
-	return fmt.Sprintf("%s,%03d", grouped(n/1000), n%1000)
 }
 
 // Name makes the name of a test or a directory readable: test_dry_run is "Dry run".

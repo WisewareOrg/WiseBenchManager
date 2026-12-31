@@ -36,7 +36,7 @@ func start(t *testing.T, upstreams *mock.Mock) string {
 	listen := freePort(t)
 	env := map[string]string{
 		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret",
-		"JENKINS_PUBLIC_URL": "http://jenkins.example", "BAKERY_URL": up.URL + "/bakery", "BAKERY_ORG": "org",
+		"BAKERY_URL": up.URL + "/bakery", "BAKERY_ORG": "org",
 		"BAKERY_PROJECTS": "orchard", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t),
 	}
 	ctx, stop := context.WithCancel(t.Context())
@@ -148,28 +148,27 @@ func TestARunShowsUnderTheNamesItsPipelineGave(t *testing.T) {
 
 	var builds, tests, coming []string
 	for _, b := range core.Builds {
-		builds = append(builds, fmt.Sprintf("%d %s %s on %s: %s, %s", b.Number, text(b.Board), b.Label, text(b.Agent), b.State, b.Verdict))
+		builds = append(builds, fmt.Sprintf("%d %s %s on %s: %s", b.Number, text(b.Board), b.Label, text(b.Agent), b.State))
 		same(t, "commit", text(b.Commit)+" "+text(b.CommitMessage), mock.Commit+" feat: riper")
 	}
 	for _, x := range core.Tests {
-		tests = append(tests, fmt.Sprintf("%d %s %s: %s, %s", x.Number, x.Dir, x.Label, x.State, x.Verdict))
+		tests = append(tests, fmt.Sprintf("%d %s %s: %s", x.Number, x.Dir, x.Label, x.State))
 	}
 	for _, c := range core.Coming {
-		coming = append(coming, fmt.Sprintf("%s %s: %s", c.Board, c.Label, c.Holder.Text))
+		coming = append(coming, fmt.Sprintf("%s %s: %s", c.Board, c.Label, c.Holder))
 	}
 	same(t, "builds", builds, []string{
-		"3 apple Compile on bigbox: running, Building, 50% of tasks done",
-		"2 apple Compile on bigbox: passed, Built, 75% from the cache",
-		"1 apple Compile on bigbox: passed, Built, 75% from the cache",
+		"3 apple Compile on bigbox: running",
+		"2 apple Compile on bigbox: passed",
+		"1 apple Compile on bigbox: passed",
 	})
 	same(t, "tests", tests, []string{
-		"2 unit_checks Unit checks: aborted, Unit checks stopped, 1 of 2 done",
-		"1 soak_dir Soak runs: failed, 1 of 2 soak runs failed",
-		"1 unit_checks Unit checks: passed, 1 test passed",
+		"2 unit_checks Unit checks: aborted",
+		"1 soak_dir Soak runs: failed",
+		"1 unit_checks Unit checks: passed",
 	})
 	same(t, "coming", coming, []string{
-		"apple Unit checks: after the compile", "apple Soak runs: after the unit checks",
-		"pear Compile: Waits for a machine labelled big", "pear Unit checks: after the compile", "pear Soak runs: after the unit checks",
+		"apple Unit checks: after", "apple Soak runs: after", "pear Compile: turn", "pear Unit checks: after", "pear Soak runs: after",
 	})
 	same(t, "queue", core.Queue, []boundary.QueueItem{{ID: 1, Job: "group/orchard", Why: "Waiting for big", Since: 1000}})
 	same(t, "machine", core.Agents[0].Running, &boundary.AgentRun{Job: "group/orchard", Number: 3})
@@ -183,8 +182,6 @@ func TestThePagesOfARun(t *testing.T) {
 	build := ask[boundary.BuildPage](t, run+"builds/group%2Forchard/1/apple")
 	same(t, "image", build.Build.Image.Name, "apple.img")
 	same(t, "uploaded", build.Build.Cache.Push.Uploaded, 2)
-	same(t, "warnings", build.Steps[0].Bitbake.Warnings, []string{"WARNING: the oven is <hot>"})
-	same(t, "link", text(build.JenkinsLink), "http://jenkins.example/job/group/job/orchard/1/")
 
 	soak := ask[boundary.TestPage](t, run+"tests/group%2Forchard/1/apple/soak_dir")
 	same(t, "others", soak.Others, []boundary.OtherItem{{Kind: boundary.KindTest, Label: "Unit checks", Board: new("apple"), At: "unit_checks"}})
@@ -195,19 +192,10 @@ func TestThePagesOfARun(t *testing.T) {
 	unit := ask[boundary.TestPage](t, run+"tests/group%2Forchard/1/apple/unit_checks")
 	same(t, "a test only the report has", unit.Step.Pytest.Tests[0].ID, "checks/unit_checks/test_x.py::test_lost")
 
-	tests := at + "/api/tests/group%2Forchard/1/apple/"
-	ripe := ask[boundary.Output](t, tests+"unit_checks/output/checks%2Funit_checks%2Ftest_x.py::test_a%5BORC1%5D/0")
-	same(t, "output", ripe, boundary.Output{Lines: []string{"it is ripe"}, Total: 1, Failure: []string{}})
-	lost := ask[boundary.Output](t, tests+"unit_checks/output/checks%2Funit_checks%2Ftest_x.py::test_lost/0")
-	same(t, "failure from the report", lost.Failure, []string{"from the tree", "it fell"})
-	log := ask[boundary.Log](t, at+"/api/runs/group%2Forchard/1/log/8/1")
-	same(t, "log", []any{log.Scope, log.Total, strings.Count(log.Text, "\n")}, []any{"push", 2, 0})
-
 	status, body := get(t, at+"/download/group%2Forchard/1/out/apple.img")
 	same(t, "download", []any{status, body}, []any{200, "image"})
 	for _, path := range []string{
-		"/download/group%2Forchard/1/out/other.img", "/api/tests/group%2Forchard/1/apple/unit_checks/output/none/0",
-		"/api/runs/group%2Forchard/99/log/0/0", "/api/nothing",
+		"/download/group%2Forchard/1/out/other.img", "/api/tests/group%2Forchard/1/apple/none", "/api/nothing",
 	} {
 		if status, _ := get(t, at+path); status != http.StatusNotFound {
 			t.Errorf("%s: %d", path, status)
@@ -217,21 +205,15 @@ func TestThePagesOfARun(t *testing.T) {
 	same(t, "page", page, "the pages")
 }
 
-func TestARunIsComparedWithTheOneBefore(t *testing.T) {
+func TestTheCachesAreTold(t *testing.T) {
 	at := start(t, mock.New(time.Now()))
-	var got boundary.RecordState
+	var missing []boundary.Missing
 	for range 100 {
-		if got = ask[boundary.RecordState](t, at+"/api/builds/group%2Forchard/2/apple/record"); got.Status == boundary.RecordStatusReady {
+		if missing = ask[[]boundary.Missing](t, at+"/api/caches/missing"); missing != nil {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	same(t, "changes since run", got.Ready.Image.Number, 1)
-	same(t, "changes", got.Ready.Image.Changes, []boundary.Change{
-		{Name: "kernel-image", Recipe: "kernel", Was: "6.1", Now: "6.1", WasKib: 3000, NowKib: 6000},
-	})
-
-	missing := ask[[]boundary.Missing](t, at+"/api/caches/missing")
 	same(t, "missing", []any{len(missing), missing[0].Recipe, missing[0].Built}, []any{1, "kernel", 2})
 	space := ask[boundary.Space](t, at+"/api/caches/space")
 	same(t, "space", space.Bytes, int64(3<<20))
@@ -241,7 +223,7 @@ func TestAStreamSaysWhenJenkinsStopsAnswering(t *testing.T) {
 	upstreams := mock.New(time.Now())
 	at := start(t, upstreams)
 	ask[boundary.Snapshot](t, at+"/api/overview")
-	res, err := http.Get(at + "/api/live?t=core")
+	res, err := http.Get(at + "/api/live?t=status")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +231,7 @@ func TestAStreamSaysWhenJenkinsStopsAnswering(t *testing.T) {
 	upstreams.Fail("/jenkins", mock.Refuses)
 	for lines := bufio.NewScanner(res.Body); lines.Scan(); {
 		if strings.Contains(lines.Text(), "Jenkins answered HTTP 500") {
-			if !strings.Contains(lines.Text(), `"number":1`) {
+			if len(ask[boundary.Snapshot](t, at+"/api/overview").Builds) == 0 {
 				t.Error("the runs are gone")
 			}
 			return

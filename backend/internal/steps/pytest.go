@@ -30,8 +30,6 @@ type Test struct {
 	Took    *int64
 	Message *string
 	Brief   *boundary.Failure
-
-	output, failure []string
 }
 
 // File is a test file and its results, from a run that names only files.
@@ -45,8 +43,6 @@ type Unnamed struct {
 	Heading string
 	Message *string
 	Brief   boundary.Failure
-
-	lines []string
 }
 
 // Pytest is what a pytest session has shown so far.
@@ -233,8 +229,6 @@ func (s *session) inTest(text string, at console.Time) {
 		s.end(outcomes[m[1]], at, m[2])
 		return
 	}
-	t := &s.Tests[len(s.Tests)-1]
-	t.output = append(t.output, text)
 }
 
 func (s *session) end(outcome string, at console.Time, reason string) {
@@ -258,14 +252,14 @@ func (s *session) attach() {
 		owned := false
 		for i := range slices.Backward(s.Tests) {
 			if t := &s.Tests[i]; strings.HasSuffix(t.ID, tail) {
-				t.failure, t.Brief, owned = f.lines, &brief, true
+				t.Brief, owned = &brief, true
 				break
 			}
 		}
 		if owned {
 			continue
 		}
-		u := Unnamed{Heading: f.name, Brief: brief, lines: f.lines}
+		u := Unnamed{Heading: f.name, Brief: brief}
 		if i := slices.IndexFunc(s.short, func(x section) bool { return strings.HasSuffix(x.name, tail) }); i >= 0 {
 			u.Message = &s.short[i].lines[0]
 		}

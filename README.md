@@ -27,11 +27,8 @@ SOUSCHEF_ENV_FILE=/path/to/souschef.env sh start.sh
 | `DB_URL` | the PostgreSQL database, `postgres://user:password@host:5432/name` | required |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | what the database's container is made with; `DB_URL` names the same | |
 | `JENKINS_URL`, `JENKINS_USER`, `JENKINS_PASSWORD` | Jenkins, read access | required |
-| `JENKINS_PUBLIC_URL` | Jenkins as the browser reaches it ("Open in Jenkins") | `JENKINS_URL` |
-| `BAKERY_URL` | bakery as the server reaches it; unset hides cache data | unset |
-| `BAKERY_PUBLIC_URL` | bakery as the browser reaches it | `BAKERY_URL` |
+| `BAKERY_URL` | bakery as the server reaches it; without it nothing is known of the caches | unset |
 | `BAKERY_ORG`, `BAKERY_PROJECTS` | the org to read, and its projects (default all); the server signs in with bakery's no-password account | |
-| `SOUSCHEF_RECORDS_DIR` | a folder of `<job>/<number>/<lane>.tar.gz` for runs that archived none | unset |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID` | the OpenID Connect provider people sign in with, and Souschef's name there | unset |
 | `OIDC_CLIENT_SECRET_FILE` or `OIDC_CLIENT_SECRET` | a file with the secret agreed with the provider, or the secret | unset |
 | `OIDC_ALLOWED_GROUPS` | the groups let in, separated by commas | everyone the provider signs in |
@@ -65,14 +62,10 @@ At the provider, register a confidential client with the authorization code flow
 
 ## What it shows
 
-A Jenkins run has no page. Its stages become **builds** (the BitBake work of an image stage) and **test runs** (one pytest session each), listed and addressed on their own and linked to each other:
+- **Live** will show what is running and waiting. It is empty so far.
+- **History** lists, for each project and kind of machine, the past builds, the newest first. It keeps up by itself when a run ends.
 
-- **Bench**: each machine and what it is doing, a timeline, and where each target stands.
-- **Builds** and **Tests**: lists, then a page for one build or one test run. A test run shows its tests as a tape, the failures with their reasons, and the output of the selected test as it is printed. A finished build shows its time, recipes and setup, and its image when the run kept the files for it (below).
-- **Images**: the files builds archived, with how the image fared on the tests of its own run.
-- **Caches**: what bakery holds and how builds used it.
-
-The side list groups a running run's parts, what has finished, what is running and what is still to come.
+When Souschef does not answer, the page says since when, and keeps what it last showed.
 
 ## What the pipeline tells it
 
@@ -88,35 +81,35 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
 
    `kind` is `build` or `test`, and a step of any other kind is not shown; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above), and a step runs unless one of those failed. Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
-3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so a build page needs nothing from the pipeline (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats`, `buildhistory/images` and the `latest` files of `buildhistory/packages`, all of them text. A run that archived none says so. A second build of the same lane in one run is `<lane>~2`.
+3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so nothing more is needed for that (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats` and `buildhistory/images`, both of them text. A second build of the same lane in one run is `<lane>~2`.
 
    ```groovy
    sh '''
        mkdir -p records
        cd build
-       { ls -d "tmp-$MACHINE/buildstats" buildhistory/images; find buildhistory/packages -name latest; } |
-           tar czf "../records/$MACHINE.tar.gz" -T -
+       tar czf "../records/$MACHINE.tar.gz" "tmp-$MACHINE/buildstats" buildhistory/images
    '''
    archiveArtifacts artifacts: "records/${MACHINE}.tar.gz", allowEmptyArchive: true
    ```
 
 ## How it works
 
-`backend/` is a Go server (`cmd/` starts it) on the standard library, with `go-oidc` and `oauth2` for signing in; the pages, in `frontend/`, are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` and `builds` put together what finished builds did and compare them; `live` keeps everything current and takes ended runs in; `store` keeps the past in PostgreSQL; `web` answers the browser; `signin` stands in front of it; `words` names things.
+`backend/` is a Go server (`cmd/` starts it) on the standard library, with `go-oidc` and `oauth2` for signing in; the pages, in `frontend/`, are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` puts together what a finished build did; `builds` finds the software that was made again in more than one build, and what fills the caches; `live` keeps everything current and takes ended runs in; `store` keeps the past in PostgreSQL; `web` answers the browser; `signin` stands in front of it; `words` names things.
 
 `boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
 
-One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once; its console is read again only when someone opens a log or a test's output. A second loop stores every run that has ended, with its state, in the database, so it stays known after Jenkins deletes it. The logs and files stay in Jenkins. When Jenkins stops answering, the last data stays on screen with a notice saying what is unreachable and how old the data is.
+One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once. A second loop stores every run that has ended, with its state, in the database, so it stays known after Jenkins deletes it. The logs and files stay in Jenkins. When Jenkins stops answering, the last data is kept, and the stream says since when it is old.
 
 ## Develop
 
 ```
 sh generate.sh                # installs and generates; `mise install` does this too
 npm --prefix frontend run generate   # after a change to boundary/openapi.yaml
-npm --prefix frontend test    # the pages' own logic
+npm --prefix frontend test    # the pages' own functions
 npm --prefix frontend run check      # svelte-check
 go -C backend test ./...      # the server, whole against a mock Jenkins and bakery, and the readers
-sh scripts/ci-pages.sh        # opens every page in a browser against the same mock; DB_URL names an empty database
+npm --prefix frontend run test:pages    # each page in a browser, with the server's answers mocked
+npm --prefix frontend run test:system   # the built pages on the built server; DB_URL names an empty database
 ```
 
 The server's tests need a PostgreSQL server, on which each makes a database of its own:

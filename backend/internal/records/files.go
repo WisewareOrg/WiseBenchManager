@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -109,24 +108,13 @@ func (f Files) image(machine, recipe string) *boundary.ImageRecord {
 	}
 	i := &boundary.ImageRecord{
 		RootfsKib: whole(fields(f[path.Join(dir, "image-info.txt")])["IMAGESIZE"]),
-		Packages:  []boundary.Package{}, Needs: []boundary.Need{}, Licences: map[string]string{},
+		Packages:  []boundary.Package{},
 	}
-	index := map[string]int{}
 	for line := range strings.Lines(f[path.Join(dir, "installed-package-info.txt")]) {
 		if v := strings.Fields(line); len(v) >= 5 {
-			index[v[0]] = len(i.Packages)
 			i.Packages = append(i.Packages, boundary.Package{Name: v[0], Recipe: v[2], Version: v[3], Kib: whole(v[4])})
 		}
 	}
-	for line := range strings.Lines(f[path.Join(dir, "depends.dot")]) {
-		from, to, found := strings.Cut(line, " -> ")
-		needer, known := index[strings.Trim(from, `" `)]
-		needed, held := index[firstQuoted(to)]
-		if found && known && held {
-			i.Needs = append(i.Needs, boundary.Need{Package: needer, Needs: needed})
-		}
-	}
-	f.licences(i)
 	return i
 }
 
@@ -142,24 +130,6 @@ func (f Files) imageDir(machine, recipe string) string {
 		}
 	}
 	return dir
-}
-
-func (f Files) licences(i *boundary.ImageRecord) {
-	for name, text := range f {
-		recipe := path.Base(path.Dir(name))
-		if path.Base(name) == "latest" && slices.ContainsFunc(i.Packages, func(p boundary.Package) bool { return p.Recipe == recipe }) {
-			if l := strings.Trim(fields(text)["LICENSE"], `"`); l != "" {
-				i.Licences[recipe] = l
-			}
-		}
-	}
-}
-
-func firstQuoted(s string) string {
-	if parts := strings.Split(s, `"`); len(parts) > 1 {
-		return parts[1]
-	}
-	return ""
 }
 
 // fields reads lines of "name: value" or "name = value".

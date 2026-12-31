@@ -23,6 +23,8 @@ const latest = 100
 type Intake struct {
 	jenkins upstream.Jenkins
 	past    *store.Store
+	// stored is called after a past run was stored.
+	stored func()
 
 	// complete says of each stored run whether all of it is stored; nil until the storage has been read.
 	complete map[store.Key]bool
@@ -35,9 +37,9 @@ type Intake struct {
 	listed bool
 }
 
-// NewIntake makes an Intake.
-func NewIntake(jenkins upstream.Jenkins, past *store.Store) *Intake {
-	return &Intake{jenkins: jenkins, past: past, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}}
+// NewIntake makes an Intake, which calls stored each time it has stored a past run.
+func NewIntake(jenkins upstream.Jenkins, past *store.Store, stored func()) *Intake {
+	return &Intake{jenkins: jenkins, past: past, stored: stored, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}}
 }
 
 // Run takes runs in until the context ends.
@@ -192,6 +194,7 @@ func (i *Intake) save(ctx context.Context, run store.Run) error {
 	err := i.past.Save(ctx, run)
 	if err == nil {
 		i.complete[run.Key] = run.Complete
+		i.stored()
 	}
 	return err
 }

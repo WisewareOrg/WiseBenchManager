@@ -107,7 +107,6 @@ func records(number int) []byte {
 	for name, text := range map[string]string{
 		at + "image-info.txt":             "IMAGESIZE = 5000\n",
 		at + "installed-package-info.txt": fmt.Sprintf("kernel-image kernel-image kernel 6.1 %d\nlib lib lib 1.0 500\n", 3000*number),
-		at + "depends.dot":                "\"kernel-image\" -> \"lib\"\n",
 	} {
 		must(archive.WriteHeader(&tar.Header{Name: name, Size: int64(len(text)), Mode: 0o600, Typeflag: tar.TypeReg}))
 		_, err := archive.Write([]byte(text))

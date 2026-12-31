@@ -54,19 +54,9 @@ func (s Server) Handler() http.Handler {
 		s.ready(r)
 		return s.Live.Build(r.PathValue("job"), number(r), r.PathValue("board"))
 	}))
-	mux.HandleFunc("GET /api/builds/{job}/{number}/{board}/record", ask(func(r *http.Request) (any, error) {
-		return s.Builds.Of(r.PathValue("job"), number(r), r.PathValue("board")), nil
-	}))
 	mux.HandleFunc("GET /api/tests/{job}/{number}/{board}/{dir}", ask(func(r *http.Request) (any, error) {
 		s.ready(r)
 		return s.Live.Tests(r.PathValue("job"), number(r), r.PathValue("board"), r.PathValue("dir"))
-	}))
-	mux.HandleFunc("GET /api/tests/{job}/{number}/{board}/{dir}/output/{test}/{after}", ask(func(r *http.Request) (any, error) {
-		return s.Live.Output(r.Context(), r.PathValue("job"), number(r), r.PathValue("board"), r.PathValue("dir"),
-			r.PathValue("test"), whole(r, "after"))
-	}))
-	mux.HandleFunc("GET /api/runs/{job}/{number}/log/{step}/{last}", ask(func(r *http.Request) (any, error) {
-		return s.Live.Log(r.Context(), r.PathValue("job"), number(r), whole(r, "step"), whole(r, "last"))
 	}))
 	mux.HandleFunc("GET /api/caches/missing", ask(func(*http.Request) (any, error) { return s.Builds.Missing(), nil }))
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
@@ -80,16 +70,14 @@ func (s Server) Handler() http.Handler {
 	return mux
 }
 
-// whole is a number in the address of a request; zero, which names no run, when it is none.
-func whole(r *http.Request, name string) int {
-	n, err := strconv.Atoi(r.PathValue(name))
+// number is the number of the run in the address of a request; zero, which names no run, when it is none.
+func number(r *http.Request) int {
+	n, err := strconv.Atoi(r.PathValue("number"))
 	if err != nil {
 		return 0
 	}
 	return n
 }
-
-func number(r *http.Request) int { return whole(r, "number") }
 
 // ready waits until Jenkins has been read once, so that a page which opens as the program starts is not empty.
 func (s Server) ready(r *http.Request) {

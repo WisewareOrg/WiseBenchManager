@@ -208,16 +208,13 @@ func worst(list []steps.Step) boundary.State {
 	return boundary.StatePassed
 }
 
-// Step is one step of the run.
+// Step is one step of the run, which has a step of that id.
 func (r *Run) Step(id int) *steps.Step {
-	for i := range r.stages {
-		for j := range r.stages[i].steps {
-			if s := &r.stages[i].steps[j]; s.ID == id {
-				return s
-			}
-		}
+	var all []steps.Step
+	for _, s := range r.stages {
+		all = append(all, s.steps...)
 	}
-	return nil
+	return &all[slices.IndexFunc(all, func(s steps.Step) bool { return s.ID == id })]
 }
 
 // lane is what the pipeline said it would run for one board type.

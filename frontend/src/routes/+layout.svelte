@@ -1,28 +1,27 @@
-<!--
-  @component The frame of every page: the side navigation, the notices about the connection and Jenkins, and the
-  announcements for screen readers.
--->
+<!-- @component The frame of every page: the menu, and the statement that Souschef itself does not answer. -->
 <script lang="ts">
   import '../app.css';
   import type { Snippet } from 'svelte';
-  import Notices from '#lib/components/Notices.svelte';
-  import Side from '#lib/components/Side.svelte';
+  import Menu from '#lib/components/Menu.svelte';
+  import { clock } from '#lib/format';
   import { provideLive } from '#lib/live.svelte';
-  import type { load } from './+layout';
 
-  const { data, children }: { data: Awaited<ReturnType<typeof load>>; children: Snippet } = $props();
-  // svelte-ignore state_referenced_locally
-  const live = provideLive(data.snapshot);
-
-  $effect(() => live.attach());
+  const { children }: { children: Snippet } = $props();
+  const live = provideLive();
+  live.listen();
 </script>
 
 <a class="skip" href="#main">Skip to the page</a>
-<div class={['app', { stale: live.old }]}>
-  <Side />
-  <main class="main" id="main">
-    <Notices />
+<div class="app">
+  <Menu />
+  <main id="main">
+    <div role="status">
+      {#if live.lost}
+        <p class="statement">
+          {`Souschef has not answered since ${clock(live.heard)}. What is shown may be out of date.`}
+        </p>
+      {/if}
+    </div>
     {@render children()}
   </main>
 </div>
-<div class="sr-only" role="status" aria-live="polite">{live.announcement}</div>

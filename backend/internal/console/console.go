@@ -59,10 +59,9 @@ var (
 
 // Console is a run's console as far as it has been read.
 type Console struct {
-	reader  reader
-	nodes   map[int]*node
-	outside []Line
-	ended   map[int]bool
+	reader reader
+	nodes  map[int]*node
+	ended  map[int]bool
 	// skipped are the names of the stages that Jenkins said it skipped; one of the same name can have run.
 	skipped map[string]bool
 	// agents and revisions are kept with the stage they were named in, or the block around it.
@@ -95,9 +94,7 @@ func (c *Console) Read(chunk string) {
 			continue
 		}
 		n := c.nodes[e.by]
-		if n == nil {
-			c.outside = append(c.outside, e.Line)
-		} else {
+		if n != nil {
 			n.lines = append(n.lines, e.Line)
 		}
 		c.notice(e.Text, n)
@@ -214,7 +211,7 @@ func (c *Console) Stages(over bool) []Stage {
 		if n.name == "getContext" {
 			s.Skipped = c.skipped[s.Name]
 		} else if n.start == 0 {
-			s.Steps = append(s.Steps, c.Step(n.id))
+			s.Steps = append(s.Steps, Step{ID: n.id, Command: n.command(), Lines: n.lines, Failed: n.failed})
 		}
 	}
 	// The line about a skipped stage is in no node, so it tells only the name; the stage itself has a getContext and no step.
@@ -222,15 +219,6 @@ func (c *Console) Stages(over bool) []Stage {
 		stages[i].Skipped = stages[i].Skipped && len(stages[i].Steps) == 0
 	}
 	return stages
-}
-
-// node is a node of the console, or one that wrote nothing.
-func (c *Console) node(id int) *node { return cmp.Or(c.nodes[id], &node{id: id}) }
-
-// Step is one step by its id.
-func (c *Console) Step(id int) Step {
-	n := c.node(id)
-	return Step{ID: n.id, Command: n.command(), Lines: n.lines, Failed: n.failed}
 }
 
 // command is what a step ran: a shell step echoes its commands, substitutions first and the command itself last.
@@ -247,23 +235,4 @@ func (n *node) command() string {
 		command = text
 	}
 	return command
-}
-
-// Text is what one step wrote, or the whole console when step is zero.
-func (c *Console) Text(step int) []string {
-	var out []string
-	add := func(lines []Line) {
-		for _, l := range lines {
-			out = append(out, l.Text)
-		}
-	}
-	if step != 0 {
-		add(c.node(step).lines)
-		return out
-	}
-	add(c.outside)
-	for _, id := range slices.Sorted(maps.Keys(c.nodes)) {
-		add(c.nodes[id].lines)
-	}
-	return out
 }

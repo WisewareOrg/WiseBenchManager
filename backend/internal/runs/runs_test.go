@@ -29,13 +29,13 @@ func said(b Build, reported []Reported, write func(c *mock.Console)) []string {
 	r := Read(Source{Job: "orchard", Build: b, Reported: reported, Console: read})
 	out := []string{}
 	for _, x := range r.Builds {
-		out = append(out, fmt.Sprintf("%s: %s, %s", x.Label, x.State, x.Verdict))
+		out = append(out, fmt.Sprintf("%s: %s", x.Label, x.State))
 	}
 	for _, x := range r.Tests {
-		out = append(out, fmt.Sprintf("%s in %s: %s, %s", x.Label, x.Dir, x.State, x.Verdict))
+		out = append(out, fmt.Sprintf("%s in %s: %s", x.Label, x.Dir, x.State))
 	}
 	for _, x := range r.Coming {
-		out = append(out, fmt.Sprintf("%s: %s", x.Label, x.Holder.Text))
+		out = append(out, fmt.Sprintf("%s: %s", x.Label, x.Holder))
 	}
 	return out
 }
@@ -66,8 +66,8 @@ func TestWhatARunComesTo(t *testing.T) {
 			build: Build{Building: true},
 			write: func(c *mock.Console) { branch(c); failing(c, 7, c.Stage(4, 3, "compile (apple)", "bigbox")) },
 			want: []string{
-				"Compile: failed, BitBake: 1 task failed", "Unit checks: will not run, the compile failed",
-				"Soak: will not run, the compile failed",
+				"Compile: failed", "Unit checks: skipped",
+				"Soak: skipped",
 			},
 		},
 		"a stage that stopped before its work is what the plan says it was for": {
@@ -77,12 +77,12 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), mock.Bitbake(true)...)
 				c.Step(12, c.Stage(10, 3, "unit (apple)", "bigbox"), "+ wrap -- uv sync", "ERROR: script returned exit code 2")
 			},
-			want: []string{"Compile: passed, Built, 75% from the cache", "Unit checks in unit_apple: failed, Stopped at uv sync"},
+			want: []string{"Compile: passed", "Unit checks in unit_apple: failed"},
 		},
 		"a stage that waits for its machine": {
 			build: Build{Building: true},
 			write: func(c *mock.Console) { branch(c); c.Block(4, 3, "{ (compile (apple))", "compile (apple)") },
-			want:  []string{"Compile: running, Waiting for the machine", "Unit checks: after the compile", "Soak: after the unit checks"},
+			want:  []string{"Compile: running", "Unit checks: after", "Soak: after"},
 		},
 		"a step runs whatever failed beside it when it does not follow that": {
 			build: Build{Building: true},
@@ -94,8 +94,8 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Node(15, 3, "// stage", `startId="10"`)
 			},
 			want: []string{
-				"Compile: passed, Built, 75% from the cache", "Unit in unit_apple: failed, Stopped at uv sync",
-				"Soak: Waits for its turn", "Ship: will not run, the unit failed",
+				"Compile: passed", "Unit in unit_apple: failed",
+				"Soak: turn", "Ship: skipped",
 			},
 		},
 		"a step follows what is above one that the pages do not show": {
@@ -105,7 +105,7 @@ func TestWhatARunComesTo(t *testing.T) {
 					`{"id":"pack","kind":"other"},{"id":"soak","kind":"test","runs_on":"rig"}]}]}`)
 				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), mock.Bitbake(false)...)
 			},
-			want: []string{"Compile: running, Building, 50% of tasks done", "Soak: after the compile"},
+			want: []string{"Compile: running", "Soak: after"},
 		},
 		"a stage that Jenkins skipped is not shown": {
 			build: Build{Result: "SUCCESS"},
@@ -132,7 +132,7 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Node(23, 10, "getContext", "")
 				c.Block(22, 12, "node", "")
 			},
-			want: []string{"Build: running, Building, 50% of tasks done", "Build: running, Waiting for the machine"},
+			want: []string{"Build: running", "Build: running"},
 		},
 		"a stage that Jenkins reports as not executed is not shown": {
 			build:    Build{Result: "SUCCESS"},
@@ -147,7 +147,7 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), mock.Bitbake(true)...)
 				c.Block(10, 3, "{ (unit (apple))", "unit (apple)")
 			},
-			want: []string{"Compile: passed, Built, 75% from the cache", "Unit checks: Waits for its turn", "Soak: after the unit checks"},
+			want: []string{"Compile: passed", "Unit checks: turn", "Soak: after"},
 		},
 		"a stage that Jenkins ended before it began is not shown": {
 			build: Build{Building: true},
@@ -156,7 +156,7 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Block(4, 3, "{ (compile (apple))", "compile (apple)")
 				c.Node(5, 3, "// stage", `startId="4"`)
 			},
-			want: []string{"Compile: Waits for its turn", "Unit checks: after the compile", "Soak: after the unit checks"},
+			want: []string{"Compile: turn", "Unit checks: after", "Soak: after"},
 		},
 		"without a plan, the first stage is a build and what follows is a test run": {
 			build: Build{Building: true},
@@ -164,56 +164,12 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Step(6, c.Stage(4, 0, "first", "bigbox"), "+ ls")
 				c.Step(12, c.Stage(10, 0, "second", "bigbox"), "+ make")
 			},
-			want: []string{"Build: running, Getting ready to build", "Second in second: running, Getting ready: make"},
+			want: []string{"Build: running", "Second in second: running"},
 		},
 		"a stage that stopped before its first step": {
 			build: Build{Result: "FAILURE"},
 			write: func(c *mock.Console) { branch(c); c.Stage(4, 3, "compile (apple)", "bigbox") },
-			want:  []string{"Compile: failed, Stopped before its first step"},
-		},
-		"BitBake that restores from the cache": {
-			build: Build{Building: true},
-			write: func(c *mock.Console) {
-				branch(c)
-				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.", "NOTE: Running setscene task 1 of 3")
-			},
-			want: []string{"Compile: running, Restoring from the cache", "Unit checks: after the compile", "Soak: after the unit checks"},
-		},
-		"BitBake that has only planned its tasks": {
-			build: Build{Building: true},
-			write: func(c *mock.Console) {
-				branch(c)
-				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.",
-					"Sstate summary: Wanted 1 Local 1 Mirrors 0 Missed 0 Current 0 (100% match, 100% complete)")
-			},
-			want: []string{"Compile: running, BitBake is initialising tasks", "Unit checks: after the compile", "Soak: after the unit checks"},
-		},
-		"BitBake that ended without a word of the cache": {
-			build: Build{Result: "SUCCESS"},
-			write: func(c *mock.Console) {
-				branch(c)
-				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.", "NOTE: Running task 1 of 1",
-					"NOTE: Tasks Summary: Attempted 1 tasks of which 0 didn't need to be rerun and all succeeded.")
-			},
-			want: []string{"Compile: passed, Built"},
-		},
-		"BitBake that failed with an error and no failed task": {
-			build: Build{Result: "FAILURE"},
-			write: func(c *mock.Console) {
-				branch(c)
-				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.", "NOTE: Running task 1 of 1", "ERROR: no space left",
-					"ERROR: script returned exit code 1")
-			},
-			want: []string{"Compile: failed, BitBake: 1 error"},
-		},
-		"BitBake that failed and said nothing of why": {
-			build: Build{Result: "FAILURE"},
-			write: func(c *mock.Console) {
-				branch(c)
-				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.", "NOTE: Running task 1 of 1",
-					"ERROR: script returned exit code 1")
-			},
-			want: []string{"Compile: failed, BitBake failed"},
+			want:  []string{"Compile: failed"},
 		},
 		"a test run that goes on says how far it is": {
 			build: Build{Building: true},
@@ -223,7 +179,7 @@ func TestWhatARunComesTo(t *testing.T) {
 					"checks/quick/test_a.py::test_a PASSED [ 33%]", "checks/quick/test_a.py::test_b FAILED [ 66%]")
 			},
 			want: []string{
-				"Unit checks in quick: running, Unit checks, 2 of 3 done, 1 failed", "Compile: Waits for its turn", "Soak: after the unit checks",
+				"Unit checks in quick: running", "Compile: turn", "Soak: after",
 			},
 		},
 		"without a plan or branches, Jenkins and pytest give the names": {
@@ -237,8 +193,8 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Step(13, n, "+ pytest checks/quick", start, "collected 1200 items", "checks/quick/test_a.py::test_c ")
 			},
 			want: []string{
-				"Build: passed, Built, 75% from the cache", "Quick tests in quick: failed, 1 of 4 quick tests failed",
-				"Quick tests in quick~2: unknown, 0 tests passed",
+				"Build: passed", "Quick tests in quick: failed",
+				"Quick tests in quick~2: unknown",
 			},
 		},
 		"pytest that could not read its tests": {
@@ -246,7 +202,7 @@ func TestWhatARunComesTo(t *testing.T) {
 			write: func(c *mock.Console) {
 				c.Step(6, c.Stage(4, 0, "check", "bigbox"), "+ pytest checks/quick", start, "collected 0 items / 2 errors", "===== 2 errors in 1s =====")
 			},
-			want: []string{"Quick tests in quick: failed, 2 of 2 quick tests failed"},
+			want: []string{"Quick tests in quick: failed"},
 		},
 	} {
 		if got := said(c.build, c.reported, c.write); !reflect.DeepEqual(got, c.want) {

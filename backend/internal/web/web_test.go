@@ -26,11 +26,11 @@ func serving(t *testing.T, m *mock.Mock) (Server, string) {
 	up := httptest.NewServer(m)
 	t.Cleanup(up.Close)
 	jenkins := upstream.Jenkins{URL: up.URL + "/jenkins", User: "reader", Password: "secret"}
-	all := live.New(jenkins, nil, live.Links{})
+	all := live.New(jenkins)
 	go all.Run(t.Context())
 	all.First(t.Context())
 	pages := t.TempDir()
-	return Server{Live: all, Builds: builds.New(all.Finished, jenkins, ""), Space: &builds.Scale{Objects: (*upstream.Bakery)(nil).Objects}, Jenkins: jenkins, Pages: pages}, pages
+	return Server{Live: all, Builds: builds.New(all.Finished, jenkins), Space: &builds.Scale{Objects: (*upstream.Bakery)(nil).Objects}, Jenkins: jenkins, Pages: pages}, pages
 }
 
 // gone is the connection of a browser that has left: nothing can be written to it.
@@ -76,14 +76,12 @@ func TestADownloadJenkinsDoesNotGiveIsABadGateway(t *testing.T) {
 	}
 }
 
-func TestAStepOrLastThatIsNoNumberIsNone(t *testing.T) {
+func TestARunWhoseNumberIsNoneIsUnknown(t *testing.T) {
 	s, _ := serving(t, mock.New(time.Now()))
-	whole := httptest.NewRecorder()
-	s.Handler().ServeHTTP(whole, httptest.NewRequest("GET", "/api/runs/group%2Forchard/1/log/0/0", nil))
-	odd := httptest.NewRecorder()
-	s.Handler().ServeHTTP(odd, httptest.NewRequest("GET", "/api/runs/group%2Forchard/1/log/x/y", nil))
-	if odd.Code != http.StatusOK || odd.Body.String() != whole.Body.String() {
-		t.Errorf("%d %q", odd.Code, odd.Body)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/builds/group%2Forchard/x/apple", nil))
+	if w.Code != http.StatusNotFound {
+		t.Errorf("%d %q", w.Code, w.Body)
 	}
 }
 

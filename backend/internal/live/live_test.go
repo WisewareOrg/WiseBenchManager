@@ -37,11 +37,7 @@ func unread(t *testing.T, m *mock.Mock) *Live {
 	t.Helper()
 	up := httptest.NewServer(m)
 	t.Cleanup(up.Close)
-	return New(
-		upstream.Jenkins{URL: up.URL + "/jenkins", User: "reader", Password: "secret"},
-		&upstream.Bakery{URL: up.URL + "/bakery", Org: "org", Only: []string{"orchard"}},
-		Links{Jenkins: "http://jenkins.example", Bakery: "http://bakery.example"},
-	)
+	return New(upstream.Jenkins{URL: up.URL + "/jenkins", User: "reader", Password: "secret"})
 }
 
 func numbers(l *Live) []int {
@@ -55,10 +51,9 @@ func numbers(l *Live) []int {
 
 func TestATopicIsWhatOnePageKeepsCurrent(t *testing.T) {
 	l := follows(t, mock.New(time.Now()))
-	l.refreshCaches(t.Context())
 	for topic, want := range map[string]string{
 		"core":                                   "boundary.Snapshot",
-		"caches":                                 "boundary.CacheSnapshot",
+		"status":                                 "boundary.Status",
 		"build:group/orchard#1:apple":            "*boundary.BuildPage",
 		"test:group/orchard#1:apple:soak_dir":    "*boundary.TestPage",
 		"":                                       "<nil>",
@@ -77,9 +72,6 @@ func TestATopicIsWhatOnePageKeepsCurrent(t *testing.T) {
 			t.Errorf("%q is %s, want %s", topic, got, want)
 		}
 	}
-	if caches := l.Topic("caches").(boundary.CacheSnapshot); !caches.Health.Ok || caches.Data == nil {
-		t.Errorf("caches %+v", caches)
-	}
 }
 
 func TestAPageOfAnUnknownRunOrBoardIsUnknown(t *testing.T) {
@@ -89,12 +81,6 @@ func TestAPageOfAnUnknownRunOrBoardIsUnknown(t *testing.T) {
 	}
 	if _, err := l.Tests(orchard, 99, "apple", "soak_dir"); !errors.Is(err, ErrUnknown) {
 		t.Errorf("tests: %v", err)
-	}
-	if _, err := l.Output(t.Context(), orchard, 99, "apple", "soak_dir", "x", 0); !errors.Is(err, ErrUnknown) {
-		t.Errorf("output of a run not held: %v", err)
-	}
-	if _, err := l.Output(t.Context(), orchard, 1, "apple", "none", "x", 0); !errors.Is(err, ErrUnknown) {
-		t.Errorf("output of a directory with no test run: %v", err)
 	}
 }
 
@@ -113,21 +99,6 @@ func TestTheBuildPageOfARunThatGoesOnListsTheTestsStillToCome(t *testing.T) {
 	}
 }
 
-func TestAFailedTestShowsHowItWentTheLastTimeTheSuiteRan(t *testing.T) {
-	l := follows(t, mock.New(time.Now()))
-	p, err := l.Tests(orchard, 2, "apple", "unit_checks")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows := p.Step.Pytest.Tests
-	if got := rows[0].Earlier; rows[0].State != boundary.CellStateFailed || got == nil || *got != (boundary.Earlier{Job: orchard, Number: 1}) {
-		t.Errorf("test_a %s, earlier %+v", rows[0].State, got)
-	}
-	if rows[1].Earlier != nil {
-		t.Errorf("a test that did not fail has an earlier: %+v", rows[1].Earlier)
-	}
-}
-
 func TestATestRunLinksToTheBuildsAndTestsOfTheOtherBoards(t *testing.T) {
 	build := func(board string) *boundary.BuildItem {
 		return &boundary.BuildItem{Item: boundary.Item{Board: &board}, BuildPart: boundary.BuildPart{Page: board}}
@@ -143,91 +114,6 @@ func TestATestRunLinksToTheBuildsAndTestsOfTheOtherBoards(t *testing.T) {
 	}
 	if got := others(r, "apple", "unit"); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
-	}
-}
-
-func TestTheWholeConsoleOfARunIsItsLogWithNoStep(t *testing.T) {
-	l := follows(t, mock.New(time.Now()))
-	log, err := l.Log(t.Context(), orchard, 1, 0, 0)
-	if err != nil || log.Scope != "" || log.Total < 20 {
-		t.Errorf("%+v, %v", log, err)
-	}
-}
-
-func TestALogOrOutputThatCannotBeReadAgainIsAnError(t *testing.T) {
-	for _, path := range []string{at + "/1/testReport", at + "/1/logText"} {
-		m := mock.New(time.Now())
-		l := follows(t, m)
-		m.Fail(path, mock.Refuses)
-		if _, err := l.Log(t.Context(), orchard, 1, 0, 0); err == nil || err.Error() != "Jenkins answered HTTP 500" {
-			t.Errorf("%s: %v", path, err)
-		}
-		m.Mend(path)
-		if _, err := l.Log(t.Context(), orchard, 1, 0, 0); err != nil {
-			t.Errorf("%s once mended: %v", path, err)
-		}
-	}
-}
-
-// Whatever a log asks for, nothing is left locked: the next answer comes.
-func TestNothingStaysLockedAfterALog(t *testing.T) {
-	m := mock.New(time.Now())
-	l := follows(t, m)
-	m.Fail(at+"/2/logText", mock.Refuses)
-	asks := []func() error{
-		func() error { _, err := l.Log(t.Context(), orchard, 1, 0, 0); return err },
-		func() error { _, err := l.Log(t.Context(), orchard, 1, 8, 1); return err },
-		func() error { _, err := l.Log(t.Context(), orchard, 3, 0, 0); return err },
-		func() error { _, err := l.Log(t.Context(), orchard, 2, 0, 0); return err },
-		func() error { _, err := l.Log(t.Context(), orchard, 99, 0, 0); return err },
-		func() error { _, err := l.Output(t.Context(), orchard, 1, "apple", "none", "x", 0); return err },
-	}
-	for i, ask := range asks {
-		answered := make(chan struct{})
-		go func() {
-			if err := ask(); err != nil {
-				t.Log(err)
-			}
-			l.Topic("core")
-			l.Overview()
-			close(answered)
-		}()
-		select {
-		case <-answered:
-		case <-time.After(2 * time.Second):
-			t.Fatalf("after ask %d the pages wait for a lock", i)
-		}
-	}
-}
-
-func TestOnlyTheNewestConsolesReadAgainAreKept(t *testing.T) {
-	l := New(upstream.Jenkins{}, nil, Links{})
-	var keys []key
-	for n := range opened + 1 {
-		k := key{orchard, n}
-		keys = append(keys, k)
-		h := &held{run: nil}
-		l.runs[k] = h
-		l.keep(k, h, &held{run: nil, console: nil, report: nil, read: upstream.Chunk{Next: int64(n)}})
-	}
-	if l.runs[keys[0]].read.Next != 0 || l.runs[keys[0]].console != nil {
-		t.Errorf("the oldest was kept: %+v", l.runs[keys[0]])
-	}
-	for _, k := range keys[1:] {
-		if l.runs[k].read.Next != int64(k.number) {
-			t.Errorf("%v was let go", k)
-		}
-	}
-}
-
-func TestAConsoleReadAgainIsKeptOnlyForTheRunItWasReadFor(t *testing.T) {
-	l := New(upstream.Jenkins{}, nil, Links{})
-	k := key{orchard, 1}
-	current, other := &held{}, &held{read: upstream.Chunk{Next: 1}}
-	l.runs[k] = current
-	l.keep(k, other, &held{read: upstream.Chunk{Next: 2}})
-	if l.runs[k] != current || len(l.open) != 0 {
-		t.Errorf("the console of a run that was read again meanwhile took its place: %+v", l.runs[k])
 	}
 }
 
@@ -287,23 +173,6 @@ func TestAPassThatCannotListOrAskTheMachinesIsAnError(t *testing.T) {
 		if err := unread(t, m).refresh(t.Context()); err == nil || err.Error() != "Jenkins answered HTTP 500" {
 			t.Errorf("%s: %v", path, err)
 		}
-	}
-}
-
-func TestTheSnapshotOfBakeryIsNotChangedByTheNextReading(t *testing.T) {
-	m := mock.New(time.Now())
-	l := follows(t, m)
-	l.refreshCaches(t.Context())
-	before := l.Overview()
-	was := *before.Bakery
-	m.Fail("/bakery/api/v1/instance", mock.Refuses)
-	m.Fail("/bakery/api/v1/orgs/org/projects", mock.Refuses)
-	l.refreshCaches(t.Context())
-	if *before.Bakery != was || !was.Ok {
-		t.Errorf("a snapshot taken before changed: %+v, was %+v", *before.Bakery, was)
-	}
-	if now := l.Overview().Bakery; now.Ok || now.Error == nil || now.At != was.At {
-		t.Errorf("the failure is not shown, or the time of the last reading is lost: %+v", now)
 	}
 }
 

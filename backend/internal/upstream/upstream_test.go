@@ -153,27 +153,8 @@ func TestTheListOfProjectsMustBeReadable(t *testing.T) {
 		"Bakery answered HTTP 500":     http.StatusInternalServerError,
 	} {
 		b, _ := bakery(t, map[string]int{"/orgs/o/projects": status})
-		if _, err := b.Caches(t.Context()); err == nil || err.Error() != want {
-			t.Errorf("Caches: want %q, got %v", want, err)
-		}
 		if _, err := b.Objects(t.Context()); err == nil || err.Error() != want {
-			t.Errorf("Objects: want %q, got %v", want, err)
-		}
-	}
-}
-
-func TestWhatAProjectHoldsMayBeHiddenButNotBroken(t *testing.T) {
-	listed := map[string]int{"/orgs/o/projects": 200, "/orgs/o/projects/p/usage": 200, "/orgs/o/projects/p/backends": 200}
-	b, _ := bakery(t, listed)
-	if data, err := b.Caches(t.Context()); err != nil || len(data.Projects) != 1 || data.Projects[0].Usage == nil {
-		t.Errorf("a project shown: %+v, %v", data, err)
-	}
-	for _, path := range []string{"/orgs/o/projects/p/usage", "/orgs/o/projects/p/backends"} {
-		hidden := map[string]int{"/orgs/o/projects": 200, "/orgs/o/projects/p/usage": 403, "/orgs/o/projects/p/backends": 403}
-		hidden[path] = 500
-		b, _ := bakery(t, hidden)
-		if _, err := b.Caches(t.Context()); err == nil || !strings.Contains(err.Error(), "HTTP 500") {
-			t.Errorf("%s: %v", path, err)
+			t.Errorf("want %q, got %v", want, err)
 		}
 	}
 }

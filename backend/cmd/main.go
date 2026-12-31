@@ -2,7 +2,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -92,20 +91,18 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 		return nil, nil, err
 	}
 	jenkins := upstream.Jenkins{URL: env("JENKINS_URL"), User: env("JENKINS_USER"), Password: env("JENKINS_PASSWORD"), Transport: over}
-	links := live.Links{Jenkins: cmp.Or(env("JENKINS_PUBLIC_URL"), jenkins.URL)}
 	var bakery *upstream.Bakery
 	if at := env("BAKERY_URL"); at != "" {
 		only := strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' })
 		bakery = &upstream.Bakery{URL: at, Org: env("BAKERY_ORG"), Only: only, Transport: over}
-		links.Bakery = cmp.Or(env("BAKERY_PUBLIC_URL"), at)
 	}
-	all := live.New(jenkins, bakery, links)
-	keeper := builds.New(all.Finished, jenkins, env("SOUSCHEF_RECORDS_DIR"))
+	all := live.New(jenkins)
+	keeper := builds.New(all.Finished, jenkins)
 	answers := web.Server{Live: all, Builds: keeper, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Past: past, Pages: pages}
 	ctx, cancel := context.WithCancel(ctx)
 	var loops sync.WaitGroup
 	loops.Go(func() { all.Run(ctx) })
-	loops.Go(func() { live.NewIntake(jenkins, past).Run(ctx) })
+	loops.Go(func() { live.NewIntake(jenkins, past, all.Stored).Run(ctx) })
 	loops.Go(func() {
 		all.First(ctx)
 		live.Every(ctx, builds.Period, keeper.Refresh)

@@ -162,7 +162,7 @@ func (p *Pytest) modules() []string {
 }
 
 // Complete takes names, results and times from the test report once a suite is over: the console can lose a test or
-// name none, the report holds them all. A test the console showed keeps what it printed and its place in the order.
+// name none, the report holds them all. A test the console showed keeps its place in the order.
 func (s *Step) Complete(report *Report) {
 	p := s.Pytest
 	if p == nil || p.Counts == nil {
@@ -215,31 +215,9 @@ func (p *Pytest) unlisted(c Case, id, heading string, took *int64) Test {
 	t := Test{ID: id, Outcome: c.outcome(), Took: took, Message: c.message()}
 	if i := slices.IndexFunc(p.Unnamed, func(u Unnamed) bool { return u.Heading == heading }); i >= 0 {
 		u := p.Unnamed[i]
-		t.Message, t.Brief, t.failure = cmp.Or(u.Message, t.Message), &u.Brief, u.lines
+		t.Message, t.Brief = cmp.Or(u.Message, t.Message), &u.Brief
 	} else if text := cmp.Or(c.Details, c.Trace); t.Outcome == Failed && text != "" {
 		t.Brief = new(summarise(strings.Split(text, "\n")))
 	}
 	return t
-}
-
-// Output is what one test printed and its failure, from the console or else from the report.
-func (s *Step) Output(id string, report *Report) (output, failure []string, ok bool) {
-	if s.Pytest == nil {
-		return nil, nil, false
-	}
-	i := slices.IndexFunc(s.Pytest.Tests, func(t Test) bool { return t.ID == id })
-	if i < 0 {
-		return nil, nil, false
-	}
-	t := s.Pytest.Tests[i]
-	if len(t.failure) > 0 {
-		return t.output, t.failure, true
-	}
-	for _, c := range report.cases() {
-		class := c.Class[strings.LastIndex(c.Class, ".")+1:]
-		if text := cmp.Or(c.Trace, c.Details); text != "" && strings.HasSuffix(id, "::"+c.Name) && strings.Contains(id, class) {
-			return t.output, strings.Split(text, "\n"), true
-		}
-	}
-	return t.output, nil, true
 }

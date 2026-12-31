@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store/repository"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -164,7 +163,7 @@ func (s *Store) Builds(ctx context.Context, project, machine, before string) (*b
 	for _, r := range stored {
 		out.Rows = append(out.Rows, boundary.BuildRow{
 			Job: r.Name, Run: strconv.FormatInt(r.Number, 10), Number: int(r.Number), State: boundary.PartState(r.State),
-			StartedAt: console.Time(r.Started.UnixMilli()), DurationMs: new(r.Ended.Sub(r.Started).Milliseconds()),
+			StartedAt: r.Started.UnixMilli(), DurationMs: new(r.Ended.Sub(r.Started).Milliseconds()),
 			Products: []boundary.Product{}, Failures: []boundary.StepFailure{},
 		})
 	}

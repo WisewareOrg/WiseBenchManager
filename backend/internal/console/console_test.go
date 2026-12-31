@@ -1,7 +1,6 @@
 package console_test
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
@@ -26,37 +25,25 @@ func TestAStageThatJenkinsSaysItSkippedIsSkipped(t *testing.T) {
 
 func TestAStepIsInTheNearestBlockOpenAroundIt(t *testing.T) {
 	c := &mock.Console{}
-	c.Block(2, 0, "node", "")
-	c.Node(3, 2, "sh", "")
-	c.Line(3, "+ one")
+	c.Block(2, 0, "{ (compile)", "compile")
+	c.Block(3, 2, "node", "")
+	c.Node(4, 3, "sh", "")
+	c.Line(4, "+ one")
 	read := console.New()
 	read.Read(c.String())
-	if got := read.Step(3).Lines; len(got) != 1 || got[0].Text != "+ one" {
-		t.Errorf("step %+v", got)
-	}
-}
-
-func TestTextIsWhatOneStepWroteOrTheWholeConsoleInOrder(t *testing.T) {
-	c := &mock.Console{}
-	c.Node(1, 0, "echo", "")
-	c.Line(1, "first")
-	c.Node(2, 0, "sh", "")
-	c.Line(2, "second")
-	read := console.New()
-	read.Read(c.String())
-	if got := read.Text(0); !slices.Equal(got, []string{"first", "second"}) {
-		t.Errorf("whole: %q", got)
-	}
-	if got := read.Text(2); !slices.Equal(got, []string{"second"}) {
-		t.Errorf("step: %q", got)
+	stages := read.Stages(true)
+	if len(stages) != 1 || len(stages[0].Steps) != 1 || stages[0].Steps[0].Command != "one" {
+		t.Errorf("stages %+v", stages)
 	}
 }
 
 func TestMarkupThatIsNoNodeAndNoOutputIsPassedOver(t *testing.T) {
+	c := &mock.Console{}
+	c.Block(2, 0, "{ (compile)", "compile")
+	c.Node(3, 2, "sh", "")
 	read := console.New()
-	read.Read(`<span class="pipeline-new-node" nodeId="1">[Pipeline] sh` + "\n</span>" +
-		`<span class="pipeline-node-1"><span class="other">bold</span> text` + "\n</span>")
-	if got := read.Text(1); len(got) != 1 {
-		t.Errorf("text %q", got)
+	read.Read(c.String() + `<span class="pipeline-node-3"><span class="other">bold</span> text` + "\n</span>")
+	if got := read.Stages(true)[0].Steps[0].Lines; len(got) != 1 {
+		t.Errorf("lines %+v", got)
 	}
 }

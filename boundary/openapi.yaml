@@ -13,7 +13,7 @@ paths:
       responses:
         '200': { description: The overview, content: { application/json: { schema: { $ref: '#/components/schemas/Snapshot' } } } }
   /api/builds/{job}/{number}/{board}:
-    parameters: &build
+    parameters:
       - { $ref: '#/components/parameters/Job' }
       - { $ref: '#/components/parameters/Number' }
       - { $ref: '#/components/parameters/Board' }
@@ -22,14 +22,6 @@ paths:
       summary: One build of one board type.
       responses:
         '200': { description: The build, content: { application/json: { schema: { $ref: '#/components/schemas/BuildPage' } } } }
-        '404': { $ref: '#/components/responses/Unknown' }
-  /api/builds/{job}/{number}/{board}/record:
-    parameters: *build
-    get:
-      operationId: getRecord
-      summary: What a finished build did, and how it stands among the others of its board type.
-      responses:
-        '200': { description: The record, content: { application/json: { schema: { $ref: '#/components/schemas/RecordState' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
   /api/tests/{job}/{number}/{board}/{dir}:
     parameters:
@@ -43,34 +35,6 @@ paths:
       responses:
         '200': { description: The test run, content: { application/json: { schema: { $ref: '#/components/schemas/TestPage' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
-  /api/tests/{job}/{number}/{board}/{dir}/output/{test}/{after}:
-    parameters:
-      - { $ref: '#/components/parameters/Job' }
-      - { $ref: '#/components/parameters/Number' }
-      - { $ref: '#/components/parameters/Board' }
-      - { $ref: '#/components/parameters/Dir' }
-      - { name: test, in: path, required: true, description: The `id` of the test., schema: { type: string } }
-      - { name: after, in: path, required: true, description: How many lines the page already has., schema: { type: integer } }
-    get:
-      operationId: getOutput
-      summary: What one test printed from a line on, and its failure.
-      responses:
-        '200': { description: The output, content: { application/json: { schema: { $ref: '#/components/schemas/Output' } } } }
-        '404': { $ref: '#/components/responses/Unknown' }
-        '502': { $ref: '#/components/responses/Upstream' }
-  /api/runs/{job}/{number}/log/{step}/{last}:
-    parameters:
-      - { $ref: '#/components/parameters/Job' }
-      - { $ref: '#/components/parameters/Number' }
-      - { name: step, in: path, required: true, description: The id of a step; 0 for all of the console., schema: { type: integer } }
-      - { name: last, in: path, required: true, description: 'How many of the last lines to give; 0 for all.', schema: { type: integer } }
-    get:
-      operationId: getLog
-      summary: The console of a run, or of one step of it.
-      responses:
-        '200': { description: The log, content: { application/json: { schema: { $ref: '#/components/schemas/Log' } } } }
-        '404': { $ref: '#/components/responses/Unknown' }
-        '502': { $ref: '#/components/responses/Upstream' }
   /api/caches/missing:
     get:
       operationId: getMissing
@@ -139,7 +103,7 @@ components:
       type: string
       enum: [passed, failed, skipped, running]
     HolderKind:
-      description: What a coming step waits for.
+      description: 'What holds a coming step: a step it follows (after), its own turn (turn) or a failure (skipped).'
       type: string
       enum: [after, turn, skipped]
     AgentState:
@@ -150,10 +114,6 @@ components:
       description: How a BitBake call ended.
       type: string
       enum: [succeeded, failed, unfinished]
-    RecordStatus:
-      description: Whether a record can be shown.
-      type: string
-      enum: [pending, none, ready]
     Phase:
       description: What BitBake is doing.
       type: string
@@ -211,7 +171,7 @@ components:
     BitBake:
       description: Where a BitBake call stands, as far as its console says.
       type: object
-      required: [phase, parse, sstate, setscene, tasks, summary, running, failedTasks, warnings, errors, warningCount, errorCount]
+      required: [phase, parse, sstate, setscene, tasks, summary, running, failedTasks, errors, errorCount]
       properties:
         phase: { $ref: '#/components/schemas/Phase' }
         parse: { nullable: true, allOf: [{ $ref: '#/components/schemas/Parse' }] }
@@ -221,9 +181,7 @@ components:
         summary: { nullable: true, allOf: [{ $ref: '#/components/schemas/Summary' }] }
         running: { type: array, items: { $ref: '#/components/schemas/RunningTask' } }
         failedTasks: { type: array, items: { type: string } }
-        warnings: { type: array, items: { type: string }, description: 'The first few, each once; warningCount is of all.' }
         errors: { type: array, items: { type: string }, description: 'The first few, each once; errorCount is of all.' }
-        warningCount: { type: integer }
         errorCount: { type: integer }
     Failure:
       description: 'A failure in brief: the docstring of the test, the line that failed and where.'
@@ -234,18 +192,10 @@ components:
         call: { type: string, nullable: true }
         at: { type: string, nullable: true }
         lines: { type: integer }
-    Earlier:
-      description: How a test went in an earlier run.
-      type: object
-      required: [job, number, failed]
-      properties:
-        job: { type: string }
-        number: { type: integer }
-        failed: { type: boolean }
     TestRow:
       description: One test of a run that names its tests.
       type: object
-      required: [id, suite, name, tag, state, t0, ms, message, summary, earlier]
+      required: [id, suite, name, tag, state, t0, ms, message, summary]
       properties:
         id: { type: string }
         suite: { type: string, description: The name of its file. }
@@ -256,10 +206,6 @@ components:
         ms: { type: integer, format: int64, nullable: true }
         message: { type: string, nullable: true, description: 'The failure, or the reason for a skip.' }
         summary: { nullable: true, allOf: [{ $ref: '#/components/schemas/Failure' }] }
-        earlier:
-          description: The last run of the same suite on the same board type before this one that ran the test.
-          nullable: true
-          allOf: [{ $ref: '#/components/schemas/Earlier' }]
     TestFile:
       description: A test file and its results, from a run that names only files.
       type: object
@@ -320,7 +266,7 @@ components:
     Item:
       description: What a build and a test run have in common.
       type: object
-      required: [job, number, board, state, label, runsOn, order, stoppedAt, startedAt, waitedMs, endedAt, durationMs, agent, commit, commitMessage, verdict, progress, runRunning]
+      required: [job, number, board, state, label, runsOn, order, startedAt, waitedMs, endedAt, durationMs, agent, commit, commitMessage, progress, runRunning]
       properties:
         job: { type: string }
         number: { type: integer }
@@ -329,7 +275,6 @@ components:
         label: { type: string, description: 'What the pipeline calls it, or a name of its own when the pipeline declared nothing.' }
         runsOn: { type: string, nullable: true, description: The agent label the pipeline said it needs. }
         order: { type: integer, description: Its place among the steps the pipeline declared for the board type. }
-        stoppedAt: { type: string, nullable: true, description: 'Where it stopped, when it did so before its work began.' }
         startedAt: { $ref: '#/components/schemas/Time' }
         waitedMs: { type: integer, format: int64 }
         endedAt: { $ref: '#/components/schemas/Time' }
@@ -337,7 +282,6 @@ components:
         agent: { type: string, nullable: true }
         commit: { type: string, nullable: true }
         commitMessage: { type: string, nullable: true }
-        verdict: { type: string, description: 'In words, where it is or how it ended.' }
         progress: { type: number, format: double, nullable: true, description: From 0 to 100; null when there is nothing to count. }
         runRunning: { type: boolean, description: The Jenkins run it is part of still goes on. }
     TaskCount:
@@ -423,17 +367,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/Item'
         - $ref: '#/components/schemas/TestPart'
-    Holder:
-      description: 'What holds a coming step: a step above it (after), its own turn (turn) or a failure (skipped).'
-      type: object
-      required: [kind, text]
-      properties:
-        kind: { $ref: '#/components/schemas/HolderKind' }
-        text: { type: string }
     ComingItem:
       description: A declared step that has not started.
       type: object
-      required: [job, number, board, step, kind, label, order, runsOn, startedAt, reason, holder]
+      required: [job, number, board, step, kind, label, order, runsOn, startedAt, holder]
       properties:
         job: { type: string }
         number: { type: integer }
@@ -444,12 +381,11 @@ components:
         order: { type: integer }
         runsOn: { type: string, nullable: true }
         startedAt: { $ref: '#/components/schemas/Time' }
-        reason: { type: string, description: 'In words, what it waits for.' }
-        holder: { $ref: '#/components/schemas/Holder' }
+        holder: { $ref: '#/components/schemas/HolderKind' }
 
     # The pages.
     Health:
-      description: Whether Jenkins or bakery answers.
+      description: Whether Jenkins answers.
       type: object
       required: [ok, error, at]
       properties:
@@ -494,10 +430,9 @@ components:
     Snapshot:
       description: Everything the pages show at one moment.
       type: object
-      required: [jenkins, bakery, unread, agents, queue, builds, tests, coming]
+      required: [jenkins, unread, agents, queue, builds, tests, coming]
       properties:
         jenkins: { $ref: '#/components/schemas/Health' }
-        bakery: { nullable: true, allOf: [{ $ref: '#/components/schemas/Health' }], description: Null when no bakery is configured. }
         unread: { type: array, items: { $ref: '#/components/schemas/UnreadRun' } }
         agents: { type: array, items: { $ref: '#/components/schemas/AgentView' } }
         queue: { type: array, items: { $ref: '#/components/schemas/QueueItem' } }
@@ -516,91 +451,23 @@ components:
     BuildPage:
       description: What the page of one build shows.
       type: object
-      required: [build, steps, tests, coming, jenkinsLink]
+      required: [build, steps, tests, coming]
       properties:
         build: { $ref: '#/components/schemas/BuildItem' }
         steps: { type: array, items: { $ref: '#/components/schemas/StepView' } }
         tests: { type: array, items: { $ref: '#/components/schemas/TestRunItem' } }
         coming: { type: array, items: { $ref: '#/components/schemas/ComingItem' }, description: Test runs of this image that have not started. }
-        jenkinsLink: { type: string, nullable: true }
     TestPage:
       description: What the page of one test run shows.
       type: object
-      required: [run, step, build, others, jenkinsLink]
+      required: [run, step, build, others]
       properties:
         run: { $ref: '#/components/schemas/TestRunItem' }
         step: { nullable: true, allOf: [{ $ref: '#/components/schemas/StepView' }], description: Null when the stage stopped before pytest started. }
         build: { nullable: true, allOf: [{ $ref: '#/components/schemas/BuildItem' }], description: Null when the run built no image. }
         others: { type: array, items: { $ref: '#/components/schemas/OtherItem' } }
-        jenkinsLink: { type: string, nullable: true }
-    Log:
-      description: A part of a console.
-      type: object
-      required: [scope, total, text]
-      properties:
-        scope: { type: string, description: 'The command of the step whose output it is, or empty for the whole console.' }
-        total: { type: integer, description: 'How many lines there are, shown or not.' }
-        text: { type: string }
-    Output:
-      description: 'What one test printed, from a line on, and its failure.'
-      type: object
-      required: [lines, total, failure]
-      properties:
-        lines: { type: array, items: { type: string } }
-        total: { type: integer }
-        failure: { type: array, items: { type: string } }
 
-    # What bakery holds, under bakery's own names.
-    Usage:
-      description: What one cache of a project holds.
-      type: object
-      required: [kind, objects_count, logical_bytes, measured_at, quota_bytes, retention_window]
-      properties:
-        kind: { type: string }
-        objects_count: { type: integer, format: int64, nullable: true }
-        logical_bytes: { type: integer, format: int64, nullable: true }
-        measured_at: { type: string, nullable: true }
-        quota_bytes: { type: integer, format: int64, nullable: true }
-        retention_window: { type: string, nullable: true }
-    Backend:
-      description: One cache of a project.
-      type: object
-      required: [kind, enabled]
-      properties:
-        kind: { type: string }
-        enabled: { type: boolean }
-    Project:
-      description: A project of the organisation; `usage` and `backends` are null when the account may not read them.
-      type: object
-      required: [slug, usage, backends]
-      properties:
-        slug: { type: string }
-        usage: { type: array, nullable: true, items: { $ref: '#/components/schemas/Usage' } }
-        backends: { type: array, nullable: true, items: { $ref: '#/components/schemas/Backend' } }
-    Instance:
-      description: How the bakery is set up.
-      type: object
-      required: [gc_enabled, gc_interval, gc_grace_period]
-      properties:
-        gc_enabled: { type: boolean }
-        gc_interval: { type: string }
-        gc_grace_period: { type: string }
-    CacheData:
-      description: What bakery reports.
-      type: object
-      required: [projects, instance, collections]
-      properties:
-        projects: { type: array, items: { $ref: '#/components/schemas/Project' } }
-        instance: { nullable: true, allOf: [{ $ref: '#/components/schemas/Instance' }], description: Null when the account may not read it. }
-        collections: { type: integer, description: How many runs of the collector are recorded. }
-    CacheSnapshot:
-      description: Whether bakery answers, what it said last and the address of its own page.
-      type: object
-      required: [health, data, link]
-      properties:
-        health: { $ref: '#/components/schemas/Health' }
-        data: { nullable: true, allOf: [{ $ref: '#/components/schemas/CacheData' }] }
-        link: { type: string, nullable: true }
+    # What is in the cache.
     Weight:
       description: One recipe's share of the cache.
       type: object
@@ -643,16 +510,6 @@ components:
         bucket_s: { type: integer }
         tasks: { type: array, items: { type: number, format: double } }
         processor: { type: array, items: { type: number, format: double, nullable: true } }
-    Issue:
-      description: A warning or an error BitBake printed.
-      type: object
-      required: [level, message, count, recipe, task]
-      properties:
-        level: { type: string }
-        message: { type: string }
-        count: { type: integer }
-        recipe: { type: string, nullable: true }
-        task: { type: string, nullable: true }
     Package:
       description: One installed package.
       type: object
@@ -662,26 +519,17 @@ components:
         recipe: { type: string }
         version: { type: string }
         kib: { type: integer, format: int64 }
-    Need:
-      description: One package needs another; both are positions in the list of packages.
-      type: object
-      required: [package, needs]
-      properties:
-        package: { type: integer }
-        needs: { type: integer }
     ImageRecord:
       description: What a build's image holds.
       type: object
-      required: [rootfs_kib, packages, needs, licences]
+      required: [rootfs_kib, packages]
       properties:
         rootfs_kib: { type: integer, format: int64 }
         packages: { type: array, items: { $ref: '#/components/schemas/Package' } }
-        needs: { type: array, items: { $ref: '#/components/schemas/Need' } }
-        licences: { type: object, additionalProperties: { type: string } }
     CallRecord:
       description: One call of BitBake within a build.
       type: object
-      required: [id, outcome, settings, started_ms, duration_ms, sstate, recipe_layers, tasks, restored, load, issues, image, layers]
+      required: [id, outcome, settings, started_ms, duration_ms, sstate, recipe_layers, tasks, restored, load, image, layers]
       properties:
         id: { type: string }
         outcome: { $ref: '#/components/schemas/CallOutcome' }
@@ -693,7 +541,6 @@ components:
         tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
         restored: { type: object, additionalProperties: { type: integer }, description: How many tasks of each recipe came from the cache. }
         load: { nullable: true, allOf: [{ $ref: '#/components/schemas/Load' }] }
-        issues: { type: array, items: { $ref: '#/components/schemas/Issue' } }
         image: { nullable: true, allOf: [{ $ref: '#/components/schemas/ImageRecord' }] }
         layers: { type: object, additionalProperties: { type: string } }
     BuildRecord:
@@ -704,27 +551,6 @@ components:
         machine: { type: string }
         commit: { type: string, nullable: true }
         calls: { type: array, items: { $ref: '#/components/schemas/CallRecord' } }
-    Change:
-      description: Something that differs between two builds; `was` or `now` is empty when it is only in the other.
-      type: object
-      required: [name, recipe, was, now, was_kib, now_kib]
-      properties:
-        name: { type: string }
-        recipe: { type: string }
-        was: { type: string }
-        now: { type: string }
-        was_kib: { type: integer, format: int64 }
-        now_kib: { type: integer, format: int64 }
-    Since:
-      description: An earlier build of the same board type and what differs from it.
-      type: object
-      required: [number, duration_ms, commit, rootfs_kib, changes]
-      properties:
-        number: { type: integer }
-        duration_ms: { type: integer, format: int64 }
-        commit: { type: string, nullable: true }
-        rootfs_kib: { type: integer, format: int64 }
-        changes: { type: array, items: { $ref: '#/components/schemas/Change' } }
     LastBuild:
       description: The newest build that had to build a recipe.
       type: object
@@ -740,7 +566,7 @@ components:
     Missing:
       description: 'A recipe the cache did not hold: in how many of the builds, and the task time that cost.'
       type: object
-      required: [recipe, layer, built, of, spent_ms, last, how]
+      required: [recipe, layer, built, of, spent_ms, last]
       properties:
         recipe: { type: string }
         layer: { type: string }
@@ -748,24 +574,6 @@ components:
         of: { type: integer }
         spent_ms: { type: integer, format: int64 }
         last: { $ref: '#/components/schemas/LastBuild' }
-        how: { nullable: true, allOf: [{ $ref: '#/components/schemas/How' }], description: How it was made in the build asked about; null over many builds. }
-    ReadyRecord:
-      description: A build's record with its comparisons.
-      type: object
-      required: [record, built, layers, image, earlierCompiled]
-      properties:
-        record: { $ref: '#/components/schemas/BuildRecord' }
-        built: { type: array, items: { $ref: '#/components/schemas/Missing' }, description: 'The recipes this build had to build, the longest first.' }
-        layers: { nullable: true, allOf: [{ $ref: '#/components/schemas/Since' }], description: Compared with the build before. }
-        image: { nullable: true, allOf: [{ $ref: '#/components/schemas/Since' }], description: Compared with the last earlier build whose image contents were kept. }
-        earlierCompiled: { type: array, items: { type: integer }, description: How many recipes each build before had to compile. }
-    RecordState:
-      description: '`pending`: the server is still reading. `none`: the build never got to BitBake, or is not over.'
-      type: object
-      required: [status, ready]
-      properties:
-        status: { $ref: '#/components/schemas/RecordStatus' }
-        ready: { nullable: true, allOf: [{ $ref: '#/components/schemas/ReadyRecord' }] }
 
     # What every open page takes from the stream.
     Keeping:
@@ -820,7 +628,7 @@ components:
         run: { type: string, description: What the run goes by in addresses. }
         number: { type: integer }
         state: { $ref: '#/components/schemas/PartState' }
-        startedAt: { $ref: '#/components/schemas/Time' }
+        startedAt: { type: integer, format: int64, description: Milliseconds since 1970. }
         durationMs: { type: integer, format: int64, nullable: true }
         commit: { type: string, nullable: true }
     Lookups:

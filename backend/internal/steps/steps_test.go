@@ -88,9 +88,6 @@ func TestABitBakeCallIsShownByWhatRunsAndWhatWentWrong(t *testing.T) {
 		"NOTE: recipe app-1.0-r0: task do_compile: Started",
 	}
 	long := "WARNING: " + strings.Repeat("é", 250)
-	for i := range 4 {
-		text = append(text, "WARNING: slow "+string(rune('a'+i)))
-	}
 	text = append(text, long)
 	for i := range 6 {
 		text = append(text, "ERROR: broke "+string(rune('a'+i)))
@@ -102,8 +99,8 @@ func TestABitBakeCallIsShownByWhatRunsAndWhatWentWrong(t *testing.T) {
 	if len(v.FailedTasks) != 1 || v.FailedTasks[0] != "lib:do_compile" {
 		t.Errorf("failed %v", v.FailedTasks)
 	}
-	if v.WarningCount != 5 || len(v.Warnings) != 3 || v.ErrorCount != 6 || len(v.Errors) != 5 {
-		t.Errorf("warnings %d of %d, errors %d of %d", len(v.Warnings), v.WarningCount, len(v.Errors), v.ErrorCount)
+	if v.ErrorCount != 6 || len(v.Errors) != 5 {
+		t.Errorf("errors %d of %d", len(v.Errors), v.ErrorCount)
 	}
 	if got := cut(long); len([]rune(got)) != 201 || !strings.HasSuffix(got, "…") {
 		t.Errorf("a long line is cut to its first 200 characters and an ellipsis: %d", len([]rune(got)))
@@ -203,28 +200,5 @@ func TestTheReportCompletesWhatTheConsoleLost(t *testing.T) {
 	}
 	if x := s.Pytest.Tests[3]; x.Took == nil || *x.Took != 1500 {
 		t.Errorf("the first of two reports of a test is taken: %+v", x.Took)
-	}
-}
-
-func TestOutputOfATestComesFromTheConsoleAndElseTheReport(t *testing.T) {
-	report := &Report{}
-	report.Suites = append(report.Suites, struct {
-		Cases []Case `json:"cases"`
-	}{Cases: []Case{{Class: "t.test_a.TestA", Name: "test_x", Status: "FAILED", Trace: "tree 1\ntree 2"}}})
-	s := read(opens, "t/test_a.py::TestA::test_x ", "it printed", "FAILED [ 50%]", "t/test_a.py::TestA::test_y PASSED",
-		"===== FAILURES =====", "_____ TestA.test_y _____", "E   from the console", "===== 1 failed, 1 passed in 1.00s =====")
-	out, failure, ok := s.Output("t/test_a.py::TestA::test_x", report)
-	if !ok || len(out) != 1 || out[0] != "it printed" || strings.Join(failure, "|") != "tree 1|tree 2" {
-		t.Errorf("from the report: %v %v %v", out, failure, ok)
-	}
-	if _, failure, _ := s.Output("t/test_a.py::TestA::test_y", nil); len(failure) != 1 || failure[0] != "E   from the console" {
-		t.Errorf("from the console: %v", failure)
-	}
-	if _, _, ok := s.Output("t/test_a.py::none", report); ok {
-		t.Error("a test that is not there")
-	}
-	plain := read("+ ls")
-	if _, _, ok := plain.Output("t/test_a.py::test_x", report); ok {
-		t.Error("a step that ran no pytest")
 	}
 }

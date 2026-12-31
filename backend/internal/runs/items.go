@@ -2,8 +2,6 @@ package runs
 
 import (
 	"cmp"
-	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,7 +24,6 @@ func (r *Run) items(lanes []string) {
 	}
 	r.name()
 	for _, t := range r.Tests {
-		t.Verdict = cmp.Or(t.Verdict, verdict(t))
 		if i := slices.IndexFunc(r.Builds, func(b *boundary.BuildItem) bool { return same(b.Board, t.Board) }); i >= 0 {
 			r.Builds[i].Tests = append(r.Builds[i].Tests, t.Dir)
 		}
@@ -123,20 +120,6 @@ func (s *stage) unfinished() boundary.State {
 	return boundary.StateFailed
 }
 
-func (s *stage) stoppedAt() string {
-	if len(s.steps) == 0 {
-		return "Stopped before its first step"
-	}
-	last := s.steps[len(s.steps)-1]
-	for _, x := range slices.Backward(s.steps) {
-		if x.State == boundary.StateFailed || x.State == boundary.StateAborted {
-			last = x
-			break
-		}
-	}
-	return "Stopped at " + words.Command(last.Command)
-}
-
 func (r *Run) build(s *stage, lanes []string) *boundary.BuildItem {
 	b := &boundary.BuildItem{Item: r.item(s), BuildPart: boundary.BuildPart{Tests: []string{}, StepIds: []int{}}}
 	b.Label = "Build"
@@ -175,61 +158,10 @@ func (r *Run) build(s *stage, lanes []string) *boundary.BuildItem {
 	if b.State != boundary.StateRunning {
 		end(&b.Item, cmp.Or(last, s.ended))
 	}
-	b.Verdict = built(b, s, bake, now)
-	if len(bake) == 0 && b.State != boundary.StateRunning {
-		b.StoppedAt = &b.Verdict
-	}
 	return b
 }
 
 func percent(part, whole int) float64 { return float64(part) / float64(max(whole, 1)) * 100 }
-
-// built puts in words where the build is or how it ended.
-func built(b *boundary.BuildItem, s *stage, bake []steps.Step, now *bitbake.Call) string {
-	switch {
-	case b.State == boundary.StateAborted, len(bake) == 0 && b.State == boundary.StateFailed:
-		return s.stoppedAt()
-	case len(bake) == 0 && s.Agent == "" && len(s.steps) == 0:
-		return "Waiting for the machine"
-	case len(bake) == 0:
-		return "Getting ready to build"
-	case now != nil && now.Tasks != nil:
-		return fmt.Sprintf("Building, %.0f%% of tasks done", math.Floor(percent(now.Tasks.Done, now.Tasks.Total)))
-	case now != nil && now.Setscene != nil:
-		return "Restoring from the cache"
-	case now != nil:
-		return "BitBake is " + string(now.Phase)
-	case b.State == boundary.StateFailed:
-		return failed(bake)
-	case b.Cache.HitRate != nil:
-		return fmt.Sprintf("Built, %.0f%% from the cache", *b.Cache.HitRate*100)
-	}
-	return "Built"
-}
-
-// failed counts what went wrong in the BitBake calls: the tasks that failed, else the errors.
-func failed(bake []steps.Step) string {
-	tasks, errors := 0, 0
-	for _, x := range bake {
-		for _, t := range x.BitBake.Ran {
-			if t.Failed {
-				tasks++
-			}
-		}
-		for _, i := range x.BitBake.Issues {
-			if i.Level == "ERROR" {
-				errors++
-			}
-		}
-	}
-	switch {
-	case tasks > 0:
-		return "BitBake: " + words.Plural(tasks, "task") + " failed"
-	case errors > 0:
-		return "BitBake: " + words.Plural(errors, "error")
-	}
-	return "BitBake failed"
-}
 
 // cache adds up what the BitBake calls of a build wanted.
 func cache(bake []steps.Step, push *boundary.CachePush) *boundary.CacheUse {
@@ -357,39 +289,7 @@ func (r *Run) unstarted(s *stage) *boundary.TestRunItem {
 	t := emptyTest(r.item(s), cmp.Or(words.Slug(s.Name), "stage"))
 	t.Label, t.State = words.Stage(s.Name), s.unfinished()
 	end(&t.Item, s.ended)
-	if t.State != boundary.StateRunning {
-		t.Verdict = s.stoppedAt()
-		t.StoppedAt = &t.Verdict
-		return t
-	}
-	t.Verdict = "Getting ready"
-	if n := len(s.steps); n > 0 {
-		t.Verdict += ": " + words.Command(s.steps[n-1].Command)
-	}
 	return t
-}
-
-func verdict(t *boundary.TestRunItem) string {
-	total := "?"
-	if t.Counts.Total != nil {
-		total = strconv.Itoa(*t.Counts.Total)
-	}
-	switch t.State { //nolint:exhaustive // the other states are of a session that ended well
-	case boundary.StateRunning:
-		text := fmt.Sprintf("%s, %d of %s done", words.Capital(t.Label), t.Counts.Done, total)
-		if t.Counts.Failed > 0 {
-			text += fmt.Sprintf(", %d failed", t.Counts.Failed)
-		}
-		return text
-	case boundary.StateAborted:
-		return fmt.Sprintf("%s stopped, %d of %s done", words.Capital(t.Label), t.Counts.Done, total)
-	case boundary.StateFailed:
-		if t.Counts.Total == nil {
-			total = strconv.Itoa(t.Counts.Done)
-		}
-		return fmt.Sprintf("%d of %s %s failed", t.Counts.Failed, total, strings.ToLower(t.Label))
-	}
-	return words.Plural(t.Counts.Passed, "test") + " passed"
 }
 
 // of lists a board type's builds and test runs, the earliest first.
@@ -443,48 +343,33 @@ func (r *Run) coming() {
 			}
 			c := boundary.ComingItem{
 				Job: r.Job, Number: r.Number, Board: l.Lane, Step: d.ID, Kind: d.Kind, Label: d.Label, Order: i,
-				RunsOn: boundary.Known(d.RunsOn), StartedAt: r.Started,
+				RunsOn: boundary.Known(d.RunsOn), StartedAt: r.Started, Holder: holds(declared, states, i),
 			}
-			c.Reason, c.Holder = holds(declared, states, i)
 			r.Coming = append(r.Coming, c)
 		}
 	}
 }
 
 // holds says what a declared step that has not started waits for.
-func holds(declared []planned, states []boundary.State, i int) (reason string, by boundary.Holder) {
-	if broke := brokenBefore(declared, states, i); broke != "" {
-		return "Will not run", boundary.Holder{Kind: boundary.HolderKindSkipped, Text: "will not run, the " + broke + " failed"}
+func holds(declared []planned, states []boundary.State, i int) boundary.HolderKind {
+	if brokenBefore(declared, states, i) {
+		return boundary.HolderKindSkipped
 	}
-	var waits []string
 	for j, o := range declared[:i] {
 		if slices.Contains(declared[i].After, o.ID) && (states[j] == "" || states[j] == boundary.StateRunning) {
-			waits = append(waits, strings.ToLower(o.Label))
+			return boundary.HolderKindAfter
 		}
 	}
-	if n := len(waits); n > 0 {
-		return "Waits for its " + strings.Join(waits, " and "),
-			boundary.Holder{Kind: boundary.HolderKindAfter, Text: "after the " + waits[n-1]}
-	}
-	reason = "Waits for its turn"
-	if on := declared[i].RunsOn; on != "" {
-		reason = "Waits for a machine labelled " + on
-	}
-	return reason, boundary.Holder{Kind: boundary.HolderKindTurn, Text: reason}
+	return boundary.HolderKindTurn
 }
 
-// brokenBefore is the failed step that one follows, directly or through others that have not started; empty for none.
-func brokenBefore(declared []planned, states []boundary.State, i int) string {
+// brokenBefore says whether a step that one follows failed, directly or through others that have not started.
+func brokenBefore(declared []planned, states []boundary.State, i int) bool {
 	for j, o := range declared[:i] {
-		if !slices.Contains(declared[i].After, o.ID) {
-			continue
-		}
-		if states[j] == boundary.StateFailed {
-			return strings.ToLower(o.Label)
-		}
-		if broke := brokenBefore(declared, states, j); states[j] == "" && broke != "" {
-			return broke
+		if slices.Contains(declared[i].After, o.ID) &&
+			(states[j] == boundary.StateFailed || states[j] == "" && brokenBefore(declared, states, j)) {
+			return true
 		}
 	}
-	return ""
+	return false
 }

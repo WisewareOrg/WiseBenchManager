@@ -17,8 +17,7 @@ func TestAStepIsNamedForWhatItRuns(t *testing.T) {
 
 func TestWordsKeepTheirLetters(t *testing.T) {
 	for got, want := range map[string]string{
-		Capital("éclair"): "Éclair", Capital(""): "", Plural(1_234_567, "task"): "1,234,567 tasks", Plural(1, "task"): "1 task",
-		Stage("image (board-a)"): "Image", Slug("Unit (Board 2)"): "unit_board_2",
+		Capital("éclair"): "Éclair", Capital(""): "", Stage("image (board-a)"): "Image", Slug("Unit (Board 2)"): "unit_board_2",
 	} {
 		if got != want {
 			t.Errorf("%s, want %s", got, want)

@@ -44,43 +44,30 @@ func compiling(seconds map[string]int) []records.Call {
 	return []records.Call{{Step: 1, Call: bitbake.Read(o)}}
 }
 
-func TestABuildStandsAmongTheOthersOfItsBoard(t *testing.T) {
+func TestWhatSeveralBuildsMadeIsMissingFromTheCaches(t *testing.T) {
 	list, read := []Build{
 		{Job: "j", Number: 4, Page: "b", Calls: compiling(map[string]int{"kernel": 9})},
 		{Job: "j", Number: 3, Page: "a", Calls: compiling(map[string]int{"kernel": 40, "tool": 2})},
 		{Job: "j", Number: 2, Page: "a", Calls: compiling(map[string]int{"kernel": 20})},
 		{Job: "j", Number: 1, Page: "a", Calls: compiling(map[string]int{"kernel": 30, "app": 5})},
+		{Job: "j", Number: 0, Page: "a"}, // ended before BitBake ran
 	}, false
-	k := New(func() ([]Build, bool) { return list, read }, nil, "")
+	k := New(func() ([]Build, bool) { return list, read }, nil)
 	k.Refresh(t.Context())
-	if got := k.Of("j", 3, "a").Status; got != boundary.RecordStatusPending || k.Missing() != nil {
-		t.Errorf("before Jenkins was read: %s, missing %v", got, k.Missing())
+	if got := k.Missing(); got != nil {
+		t.Errorf("before Jenkins was read: %+v", got)
 	}
+
 	read = true
 	k.Refresh(t.Context())
 
-	a := k.Of("j", 3, "a").Ready
-	last := boundary.LastBuild{Job: "j", Number: 3, Page: "a"}
-	want := []boundary.Missing{
-		{Recipe: "kernel", Built: 3, Of: 3, SpentMs: 40_000, Last: last, How: new(boundary.HowCompiled)},
-		{Recipe: "tool", Built: 1, Of: 3, SpentMs: 2000, Last: last, How: new(boundary.HowCompiled)},
-	}
-	if !reflect.DeepEqual(a.Built, want) {
-		t.Errorf("built %+v", a.Built)
-	}
-	if a.Layers.Number != 2 || a.Layers.DurationMs != 20_000 || !slices.Equal(a.EarlierCompiled, []int{1, 2}) {
-		t.Errorf("compared with %+v, earlier %v", a.Layers, a.EarlierCompiled)
-	}
-	if got := k.Of("j", 5, "a").Status; got != boundary.RecordStatusNone {
-		t.Errorf("a build that is not over: %s", got)
-	}
-	again := []boundary.Missing{{Recipe: "kernel", Built: 4, Of: 4, SpentMs: 99_000, Last: boundary.LastBuild{Job: "j", Number: 4, Page: "b"}}}
-	if got := k.Missing(); !reflect.DeepEqual(got, again) {
+	want := []boundary.Missing{{Recipe: "kernel", Built: 4, Of: 4, SpentMs: 99_000, Last: boundary.LastBuild{Job: "j", Number: 4, Page: "b"}}}
+	if got := k.Missing(); !reflect.DeepEqual(got, want) {
 		t.Errorf("missing %+v", got)
 	}
 }
 
-func TestABuildShowsWhateverItsFilesAre(t *testing.T) {
+func TestABuildCountsWhateverItsFilesAre(t *testing.T) {
 	for name, c := range map[string]struct {
 		files mockFiles
 		reads int
@@ -90,11 +77,11 @@ func TestABuildShowsWhateverItsFilesAre(t *testing.T) {
 		"one that breaks off is retried":            {mockFiles{text: "damaged", cut: true}, 3},
 	} {
 		b := Build{Job: "j", Number: 1, Page: "a", Calls: compiling(map[string]int{"kernel": 3})}
-		k := New(func() ([]Build, bool) { return []Build{b}, true }, &c.files, "")
+		k := New(func() ([]Build, bool) { return []Build{b}, true }, &c.files)
 		for _, b.Archived = range []bool{false, false, true, true, true} {
 			k.Refresh(t.Context())
-			if got := k.Of("j", 1, "a").Status; got != boundary.RecordStatusReady {
-				t.Errorf("%s: %s", name, got)
+			if got := len(k.held[0].record.Calls); got != 1 {
+				t.Errorf("%s: a record of %d calls", name, got)
 			}
 		}
 		if c.files.reads != c.reads {
@@ -154,10 +141,10 @@ func TestABuildThatFailedEarlyIsMadeAgainUntilItsRunIsOver(t *testing.T) {
 
 	files := &mockFiles{text: "damaged"}
 	b := Build{Job: "j", Number: 1, Page: "a", Archived: true, Calls: []records.Call{{Step: 1, Call: bitbake.Read(failing)}}}
-	k := New(func() ([]Build, bool) { return []Build{b}, true }, files, "")
+	k := New(func() ([]Build, bool) { return []Build{b}, true }, files)
 	record := func() boundary.CallRecord {
 		k.Refresh(t.Context())
-		return k.Of("j", 1, "a").Ready.Record.Calls[0]
+		return k.held[0].record.Calls[0]
 	}
 	if c := record(); c.Outcome != boundary.CallOutcomeUnfinished || len(c.Tasks) != 1 {
 		t.Errorf("while the run goes on: %s with %d tasks", c.Outcome, len(c.Tasks))

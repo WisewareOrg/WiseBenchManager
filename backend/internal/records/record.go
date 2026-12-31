@@ -12,12 +12,8 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 )
 
-const (
-	// bucket is the width of one step of a call's load over time.
-	bucket = 5 * time.Second
-	// maxIssues bounds what is shown of a build that prints a warning for everything.
-	maxIssues = 200
-)
+// bucket is the width of one step of a call's load over time.
+const bucket = 5 * time.Second
 
 // Call is a BitBake call and the id of the step that made it.
 type Call struct {
@@ -50,7 +46,7 @@ func record(c Call, files Files) boundary.CallRecord {
 	out := boundary.CallRecord{
 		ID: strconv.Itoa(c.Step), Outcome: boundary.CallOutcomeUnfinished, Settings: c.Settings, Layers: c.Layers,
 		StartedMs: int64(c.Started), DurationMs: int64(c.Last - c.Started), Sstate: c.Sstate, Tasks: tasks(c.Ran),
-		RecipeLayers: map[string]string{}, Restored: map[string]int{}, Issues: []boundary.Issue{},
+		RecipeLayers: map[string]string{}, Restored: map[string]int{},
 	}
 	if c.Summary != nil {
 		out.Outcome = boundary.CallOutcomeSucceeded
@@ -65,11 +61,6 @@ func record(c Call, files Files) boundary.CallRecord {
 		if l := c.Layer(t.Recipe); l != "" {
 			out.RecipeLayers[t.Recipe] = l
 		}
-	}
-	for _, i := range c.Issues[:min(maxIssues, len(c.Issues))] {
-		out.Issues = append(out.Issues, boundary.Issue{
-			Level: i.Level, Message: i.Message, Count: i.Count, Recipe: boundary.Known(i.Recipe), Task: boundary.Known(i.Task),
-		})
 	}
 	restored := tasks(c.Restored)
 	processor := files.measure(c.Call, out.Tasks, restored)
@@ -166,10 +157,4 @@ func Layer(r *boundary.BuildRecord, recipe string) string {
 		}
 	}
 	return ""
-}
-
-// Duration is the time spent in BitBake, from the start of the first call to the end of the last. The record has one.
-func Duration(r *boundary.BuildRecord) int64 {
-	last := r.Calls[len(r.Calls)-1]
-	return last.StartedMs + last.DurationMs - r.Calls[0].StartedMs
 }

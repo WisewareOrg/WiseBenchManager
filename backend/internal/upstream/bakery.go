@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 )
 
 // Bakery is a bakery and the projects to read in it; no projects means all of the organisation's. It signs in with the
@@ -32,36 +30,6 @@ type Object struct {
 
 type list[T any] struct {
 	Items []T `json:"items"`
-}
-
-// Caches reads what the projects' caches hold.
-func (b *Bakery) Caches(ctx context.Context) (*boundary.CacheData, error) {
-	projects, err := b.projects(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := &boundary.CacheData{Projects: []boundary.Project{}}
-	for _, slug := range projects {
-		var usage list[boundary.Usage]
-		var backends list[boundary.Backend]
-		if err := errors.Join(b.allowed(ctx, b.project(slug)+"/usage", &usage),
-			b.allowed(ctx, b.project(slug)+"/backends", &backends)); err != nil {
-			return nil, err
-		}
-		p := boundary.Project{Slug: slug}
-		if usage.Items != nil {
-			p.Usage = &usage.Items
-		}
-		if backends.Items != nil {
-			p.Backends = &backends.Items
-		}
-		out.Projects = append(out.Projects, p)
-	}
-	var collections list[struct{}]
-	err = errors.Join(b.allowed(ctx, "/orgs/"+url.PathEscape(b.Org)+"/gc/activity?limit=20", &collections),
-		b.allowed(ctx, "/instance", &out.Instance))
-	out.Collections = len(collections.Items)
-	return out, err
 }
 
 // Objects lists every file of the projects' shared state caches; no bakery holds none.
@@ -116,15 +84,6 @@ func (b *Bakery) projects(ctx context.Context) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// allowed reads a path of bakery's API; what this account may not see, or bakery does not hold, leaves into as it was.
-func (b *Bakery) allowed(ctx context.Context, path string, into any) error {
-	err := b.get(ctx, path, into)
-	if refused, ok := errors.AsType[refusal](err); ok && refused.status == http.StatusForbidden || errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	return err
 }
 
 // get reads a path of bakery's API, signing in first when there is no session or bakery no longer takes it.

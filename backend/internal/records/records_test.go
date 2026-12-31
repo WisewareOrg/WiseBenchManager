@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -56,8 +55,6 @@ func buildFiles(t *testing.T) Files {
 		"tmp/buildstats/now/reduced_proc_stat.log": fmt.Sprintf("%d\n0.5 0.25 0.1\n\n%d\n1.0 0.0 0.0\n", epoch+11, epoch+13),
 		image + "image-info.txt":                   "DISTRO = x\nIMAGESIZE = 5000\n",
 		image + "installed-package-info.txt":       "kernel-image kernel-image linux-board 6.1 3000\nlib lib lib 2-3 500\n",
-		image + "depends.dot":                      "digraph depends {\n\"kernel-image\" -> \"lib\" [style=dotted]\n\"lib\" -> \"gone\"\n}\n",
-		"buildhistory/packages/arch/lib/latest":    "PV = 2-3\nLICENSE = MIT & Zlib\n",
 	})
 }
 
@@ -85,11 +82,11 @@ func TestKeptFilesGiveMeasuredTimesAndTheImage(t *testing.T) {
 		t.Errorf("tasks at once from 20 s to 25 s: %v", got)
 	}
 	want := &boundary.ImageRecord{
-		RootfsKib: 5000, Needs: []boundary.Need{{Package: 0, Needs: 1}}, Licences: map[string]string{"lib": "MIT & Zlib"},
-		Packages: []boundary.Package{pack("kernel-image", "linux-board", "6.1", 3000), pack("lib", "lib", "2-3", 500)},
+		RootfsKib: 5000,
+		Packages:  []boundary.Package{pack("kernel-image", "linux-board", "6.1", 3000), pack("lib", "lib", "2-3", 500)},
 	}
-	if !reflect.DeepEqual(Image(r), want) {
-		t.Errorf("image %+v", Image(r))
+	if !reflect.DeepEqual(c.Image, want) {
+		t.Errorf("image %+v", c.Image)
 	}
 }
 
@@ -98,7 +95,7 @@ func TestBuiltCountsRecipesTheCacheDidNotHold(t *testing.T) {
 	if got, want := Built(r), map[string]Rebuild{"linux-board": {"compiled", 60_000}, "lib": {"packaged", 10_000}}; !maps.Equal(got, want) {
 		t.Errorf("built %v, want %v", got, want)
 	}
-	if Image(r) != nil {
+	if r.Calls[0].Image != nil {
 		t.Error("an image without its files")
 	}
 }
@@ -121,31 +118,6 @@ func TestReadArchiveRefusesWhatIsNotOne(t *testing.T) {
 
 func pack(name, recipe, version string, kib int64) boundary.Package {
 	return boundary.Package{Name: name, Recipe: recipe, Version: version, Kib: kib}
-}
-
-func TestPackagesListsTheLargestDifferenceFirst(t *testing.T) {
-	was := &boundary.ImageRecord{Packages: []boundary.Package{pack("same", "a", "1", 9), pack("grown", "b", "1", 10), pack("gone", "c", "1", 300), pack("bumped", "d", "1", 5)}}
-	now := &boundary.ImageRecord{Packages: []boundary.Package{pack("same", "a", "1", 9), pack("grown", "b", "1", 50), pack("new", "e", "2", 70), pack("bumped", "d", "2", 5)}}
-	want := []boundary.Change{
-		{Name: "gone", Recipe: "c", Was: "1", WasKib: 300},
-		{Name: "new", Recipe: "e", Now: "2", NowKib: 70},
-		{Name: "grown", Recipe: "b", Was: "1", Now: "1", WasKib: 10, NowKib: 50},
-		{Name: "bumped", Recipe: "d", Was: "1", Now: "2", WasKib: 5, NowKib: 5},
-	}
-	if got := Packages(was, now); !slices.Equal(got, want) {
-		t.Errorf("got %+v", got)
-	}
-}
-
-func TestLayersListsWhatMoved(t *testing.T) {
-	of := func(layers map[string]string) *boundary.BuildRecord {
-		return &boundary.BuildRecord{Calls: []boundary.CallRecord{{Layers: layers}, {}}}
-	}
-	got := Layers(of(map[string]string{"a": "1", "b": "1", "gone": "1"}), of(map[string]string{"a": "1", "b": "2", "new": "1"}))
-	want := []boundary.Change{{Name: "b", Was: "1", Now: "2"}, {Name: "gone", Was: "1"}, {Name: "new", Now: "1"}}
-	if !slices.Equal(got, want) {
-		t.Errorf("got %+v", got)
-	}
 }
 
 func TestACallThatReportedFailedTasksFailed(t *testing.T) {
