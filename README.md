@@ -1,8 +1,93 @@
-# WiseBenchManager
+# Souschef
 
-The home of [souschef](souschef/README.md), a web view of Jenkins' builds and tests. Jenkins runs the builds and the tests;
-bakery and the kiosk layer are in their own repositories.
+A read-only web view of the Yocto builds and board tests Jenkins runs, with what the build produces (images, caches). It reads Jenkins and bakery and writes nothing to either. Continuous integration does not depend on it: if it is down, builds and tests carry on.
 
-The bench runner that this repository once held is at the tag `v0.10.0`. Its deprecated decision
-records are in [`docs/decisions/`](docs/decisions/README.md), the first being
-[ADR 0001 rev 3](docs/decisions/0001-implement-the-runner-on-pytest.md).
+The bench runner this repository once held is at the tag `v0.10.0`; its deprecated decision records are in [`docs/decisions/`](docs/decisions/README.md), the first being [ADR 0001 rev 3](docs/decisions/0001-implement-the-runner-on-pytest.md).
+
+## Run it
+
+```
+SOUSCHEF_ENV_FILE=/path/to/souschef.env sh start.sh
+```
+
+`start.sh` installs, generates and builds what is missing, then serves on `127.0.0.1:18090`. It needs node and go, which `mise install` brings. `deploy/example.env` lists the settings. All of them are environment variables; the server reads them and the browser never sees them.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `JENKINS_URL`, `JENKINS_USER`, `JENKINS_PASSWORD` | Jenkins, read access | required |
+| `JENKINS_PUBLIC_URL` | Jenkins as the browser reaches it ("Open in Jenkins") | `JENKINS_URL` |
+| `BAKERY_URL` | bakery as the server reaches it; unset hides cache data | unset |
+| `BAKERY_PUBLIC_URL` | bakery as the browser reaches it | `BAKERY_URL` |
+| `BAKERY_ORG`, `BAKERY_PROJECTS` | the org to read, and its projects (default all); the server signs in with bakery's no-password account | |
+| `SOUSCHEF_RECORDS_DIR` | a folder of `<job>/<number>/<lane>.tar.gz` for runs that archived none | unset |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID` | the OpenID Connect provider people sign in with, and Souschef's name there | unset |
+| `OIDC_CLIENT_SECRET_FILE` or `OIDC_CLIENT_SECRET` | a file with the secret agreed with the provider, or the secret | unset |
+| `OIDC_ALLOWED_GROUPS` | the groups let in, separated by commas | everyone the provider signs in |
+| `SOUSCHEF_PUBLIC_URL` | Souschef as the browser reaches it; required with a provider | unset |
+| `SOUSCHEF_DEV_LOGIN` | `1` turns on the no-password account: whoever can reach the address gets in | off |
+
+`-listen` gives another address and `-pages` another folder of built pages. The container (`Dockerfile`) is built with `docker build -t souschef .`; it runs as 1000:100 on a read-only root filesystem, listens on port 18090 and keeps nothing on disk. `/healthz` says whether the app itself is up, whatever Jenkins and bakery are doing.
+
+## Signing in
+
+Souschef asks who you are itself, so whoever reaches it past a proxy is asked too. Everything but `/healthz` needs a session, and the server does not start unless a provider or the no-password account is set. A session ends after 12 hours, after 2 hours unused, on "Sign out", and when the server restarts; an open page counts as use. Signing out here does not sign out at the provider.
+
+At the provider, register a confidential client with the authorization code flow, PKCE (S256), the scopes `openid profile groups` and the redirect address `<SOUSCHEF_PUBLIC_URL>/auth/callback`. Souschef reads the claim `groups` from the ID token and from UserInfo. The provider and `SOUSCHEF_PUBLIC_URL` must use HTTPS, except on the machine itself. For a private certificate authority, mount its certificate and name it in `SSL_CERT_FILE`. A proxy in front must pass on the `Host` header and must not buffer `/api/live`.
+
+## What it shows
+
+A Jenkins run has no page. Its stages become **builds** (the BitBake work of an image stage) and **test runs** (one pytest session each), listed and addressed on their own and linked to each other:
+
+- **Bench**: each machine and what it is doing, a timeline, and where each target stands.
+- **Builds** and **Tests**: lists, then a page for one build or one test run. A test run shows its tests as a tape, the failures with their reasons, and the output of the selected test as it is printed. A finished build shows its time, recipes and setup, and its image when the run kept the files for it (below).
+- **Images**: the files builds archived, with how the image fared on the tests of its own run.
+- **Caches**: what bakery holds and how builds used it.
+
+The side list groups a running run's parts, what has finished, what is running and what is still to come.
+
+## What the pipeline tells it
+
+Souschef reads facts from Jenkins and does not infer them from names. Three things come from the pipeline.
+
+1. **The plan.** As the first thing a run does it prints one console line, `bench-plan {...}`, declaring for each lane (a parallel branch: a board type, a variant) its steps in order:
+
+   ```
+   bench-plan {"v":2,"lanes":[{"lane":"a","steps":[
+     {"id":"build","kind":"build","label":"Build","runs_on":"builder"},
+     {"id":"unit","kind":"test","label":"Unit tests","runs_on":"builder","after":["build"]}]}]}
+   ```
+
+   `kind` is `build` or `test`, and a step of any other kind is not shown; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above), and a step runs unless one of those failed. Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
+2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
+3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so a build page needs nothing from the pipeline (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats`, `buildhistory/images` and the `latest` files of `buildhistory/packages`, all of them text. A run that archived none says so. A second build of the same lane in one run is `<lane>~2`.
+
+   ```groovy
+   sh '''
+       mkdir -p records
+       cd build
+       { ls -d "tmp-$MACHINE/buildstats" buildhistory/images; find buildhistory/packages -name latest; } |
+           tar czf "../records/$MACHINE.tar.gz" -T -
+   '''
+   archiveArtifacts artifacts: "records/${MACHINE}.tar.gz", allowEmptyArchive: true
+   ```
+
+## How it works
+
+`backend/` is a Go server (`cmd/` starts it) on the standard library, with `go-oidc` and `oauth2` for signing in; the pages, in `frontend/`, are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` and `builds` put together what finished builds did and compare them; `live` keeps everything current; `web` answers the browser; `signin` stands in front of it; `words` names things.
+
+`boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
+
+One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once; its console is read again only when someone opens a log or a test's output. Nothing is kept on disk: Jenkins has the originals, and a restart reads them again. When Jenkins stops answering, the last data stays on screen with a notice saying what is unreachable and how old the data is.
+
+## Develop
+
+```
+sh generate.sh                # installs and generates; `mise install` does this too
+npm --prefix frontend run generate   # after a change to boundary/openapi.yaml
+npm --prefix frontend test    # the pages' own logic
+npm --prefix frontend run check      # svelte-check
+go -C backend test ./...      # the server, whole against a mock Jenkins and bakery, and the readers
+sh scripts/ci-pages.sh        # opens every page in a browser against the same mock
+```
+
+Tests write the data they need. For `npm --prefix frontend run dev`, sign in at `127.0.0.1:18090` first; the browser sends the same cookie to both ports.

@@ -6,7 +6,6 @@ machinery rather than documentation and has no row.
 
 | Document | Guarantees | Excludes |
 |---|---|---|
-| [`../README.md`](../README.md) | What WiseBenchManager is now and where the removed bench runner is | A decision's rejected alternative (an ADR); how one function works (its docstring) |
+| [`../README.md`](../README.md) | What Souschef shows, how to run and configure it, what a pipeline has to tell it, how it reads Jenkins, and where the removed bench runner is | A page's layout (the code); the plan line's every field (its reader, `backend/internal/runs/run.go`) |
 | [`../CLAUDE.md`](../CLAUDE.md) | The rules an agent follows in this repository | A decision's rejected alternative (an ADR) |
 | [`decisions/`](decisions/README.md) | Each decision with a rejected alternative, as a versioned ADR, with the rules for revising and citing one and the template a new ADR copies | A decision with no real alternative considered (belongs in a commit message) |
-| [`../souschef/README.md`](../souschef/README.md) | What Souschef shows, how to run and configure it, what a pipeline has to tell it, and how it reads Jenkins | A page's layout (the code); the plan line's every field (its reader, `souschef/backend/internal/runs/run.go`) |

@@ -1,0 +1,36 @@
+{
+  "name": "souschef",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --host 127.0.0.1",
+    "build": "vite build",
+    "generate": "orval && go -C ../backend generate ./internal/boundary",
+    "test": "vitest run",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "prepare": "svelte-kit sync"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "4.0.3",
+    "@sveltejs/kit": "3.7.1",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-istanbul": "4.1.12",
+    "orval": "8.54.0",
+    "playwright-core": "1.66.1",
+    "svelte": "5.64.0",
+    "svelte-check": "4.8.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "4.1.12"
+  },
+  "imports": {
+    "#lib/live.svelte": "./src/lib/live.svelte.ts",
+    "#lib/*.svelte": "./src/lib/*.svelte",
+    "#lib/*": "./src/lib/*.ts"
+  },
+  "overrides": {
+    "js-yaml": "4.3.3"
+  }
+}

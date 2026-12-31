@@ -4,20 +4,8 @@ name: souschef-pages
 # can answer 200 and still break once it runs; nothing else here runs one.
 on:
   pull_request:
-    paths:
-      - souschef/**
-      - package.json
-      - package-lock.json
-      - mise.toml
-      - .github/workflows/souschef-pages.yml
   push:
     branches: [main]
-    paths:
-      - souschef/**
-      - package.json
-      - package-lock.json
-      - mise.toml
-      - .github/workflows/souschef-pages.yml
 
 permissions: {}
 
@@ -52,4 +40,4 @@ jobs:
         run: mise exec node -- npx playwright-core install --with-deps chromium
 
       - name: Open every page
-        run: mise exec node go -- sh souschef/scripts/ci-pages.sh
+        run: mise exec node go -- sh scripts/ci-pages.sh

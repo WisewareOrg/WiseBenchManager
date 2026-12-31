@@ -2,3 +2,10 @@
 __pycache__/
 *.pyc
 node_modules/
+/frontend/build/
+/frontend/.svelte-kit/
+/frontend/coverage
+/frontend/src/lib/boundary.ts
+/backend/internal/boundary/boundary.gen.go
+.env
+.env.*

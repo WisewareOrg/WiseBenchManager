@@ -10,4 +10,4 @@ node.compile = false
 
 [hooks]
 # Souschef's types are generated from its contract and not tracked, and the shared checks read a clean checkout.
-postinstall = "sh souschef/generate.sh"
+postinstall = "sh generate.sh"
