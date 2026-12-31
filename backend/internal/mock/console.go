@@ -15,6 +15,8 @@ type Console struct {
 	text strings.Builder
 	at   time.Time
 	now  func() time.Time
+	// last is the highest id of a node so far.
+	last int
 }
 
 // String is what was written.
@@ -31,6 +33,7 @@ func (c *Console) Node(id, in int, name, more string) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.last = max(c.last, id)
 	fmt.Fprintf(&c.text, "<span class=\"pipeline-new-node\" nodeId=\"%d\" %s>[Pipeline] %s\n</span>", id, more, name)
 }
 
@@ -41,6 +44,14 @@ func (c *Console) Block(id, in int, name, label string) {
 		more += ` label="` + label + `"`
 	}
 	c.Node(id, in, name, more)
+}
+
+// End closes a block, such as a branch, while the run goes on.
+func (c *Console) End(block int) {
+	c.mu.Lock()
+	id := c.last + 1
+	c.mu.Unlock()
+	c.Node(id, 0, "}", fmt.Sprintf(`startId="%d"`, block))
 }
 
 // Line writes a line of a step.

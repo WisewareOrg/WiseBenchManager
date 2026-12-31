@@ -67,6 +67,56 @@ func (r *Run) end(result string, at time.Time) {
 	r.result, r.ended = result, at
 }
 
+// Suite is the tests that one step reported, and the ids of the blocks that it is in, the nearest first.
+type Suite struct {
+	In    []int
+	Cases []Case
+}
+
+// Case is a test of a report. Status is Jenkins' word: PASSED, FIXED, FAILED, REGRESSION or SKIPPED.
+type Case struct {
+	Class, Name, Status string
+	Seconds             float64
+	Details, Trace      string
+}
+
+// Report keeps the test report of the run.
+func (r *Run) Report(suites ...Suite) {
+	r.mock.mu.Lock()
+	defer r.mock.mu.Unlock()
+	all := []object{}
+	for _, s := range suites {
+		in := []string{}
+		for _, id := range s.In {
+			in = append(in, strconv.Itoa(id))
+		}
+		cases := []object{}
+		for _, c := range s.Cases {
+			cases = append(cases, object{
+				"className": c.Class, "name": c.Name, "status": c.Status, "duration": c.Seconds,
+				"errorDetails": orNull(c.Details), "errorStackTrace": orNull(c.Trace),
+			})
+		}
+		all = append(all, object{"name": "pytest", "enclosingBlocks": in, "cases": cases})
+	}
+	r.report = object{"suites": all}
+}
+
+// orNull is a text as Jenkins gives it: null where there is none.
+func orNull(text string) any {
+	if text == "" {
+		return nil
+	}
+	return text
+}
+
+// DeleteJob takes a job out of Jenkins with all its runs; one that is made again counts from 1.
+func (m *Mock) DeleteJob(name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.jobs = slices.DeleteFunc(m.jobs, func(j *job) bool { return j.name == name })
+}
+
 // Delete takes the run out of Jenkins, with all it kept.
 func (r *Run) Delete() {
 	r.mock.mu.Lock()
