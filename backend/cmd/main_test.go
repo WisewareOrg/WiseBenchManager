@@ -20,6 +20,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 // start runs the whole program against the mock Jenkins and bakery and gives its address.
@@ -31,18 +32,11 @@ func start(t *testing.T, upstreams *mock.Mock) string {
 	if err := os.WriteFile(filepath.Join(pages, "index.html"), []byte("the pages"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	port, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	listen := port.Addr().String()
-	if err := port.Close(); err != nil {
-		t.Fatal(err)
-	}
+	listen := freePort(t)
 	env := map[string]string{
 		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret",
 		"JENKINS_PUBLIC_URL": "http://jenkins.example", "BAKERY_URL": up.URL + "/bakery", "BAKERY_ORG": "org",
-		"BAKERY_PROJECTS": "orchard", "SOUSCHEF_DEV_LOGIN": "1",
+		"BAKERY_PROJECTS": "orchard", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t),
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error)
@@ -54,18 +48,36 @@ func start(t *testing.T, upstreams *mock.Mock) string {
 		}
 	})
 	at := "http://" + listen
-	for range 100 {
+	waitUntilItAnswers(t, at)
+	signIn(t, at)
+	return at
+}
+
+// freePort is an address of this machine that nothing listens on.
+func freePort(t *testing.T) string {
+	t.Helper()
+	port, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := port.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return port.Addr().String()
+}
+
+func waitUntilItAnswers(t *testing.T, at string) {
+	t.Helper()
+	for range 500 {
 		if res, err := http.Get(at + "/healthz"); err == nil {
 			if err := res.Body.Close(); err != nil {
 				t.Error(err)
 			}
-			signIn(t, at)
-			return at
+			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("the server never answered")
-	return ""
 }
 
 // signIn makes the default client a browser that has signed in.
@@ -233,9 +245,9 @@ func TestAStreamSaysWhenJenkinsStopsAnswering(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer res.Body.Close() //nolint:errcheck // the test is over
-	upstreams.Fail()
+	upstreams.Fail("/jenkins", mock.Refuses)
 	for lines := bufio.NewScanner(res.Body); lines.Scan(); {
-		if strings.Contains(lines.Text(), "Jenkins answered HTTP 503") {
+		if strings.Contains(lines.Text(), "Jenkins answered HTTP 500") {
 			if !strings.Contains(lines.Text(), `"number":1`) {
 				t.Error("the runs are gone")
 			}
@@ -246,15 +258,31 @@ func TestAStreamSaysWhenJenkinsStopsAnswering(t *testing.T) {
 }
 
 func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
-	env := map[string]string{"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "BAKERY_URL": "http://y"}
-	err := serve(t.Context(), func(name string) string { return env[name] }, "127.0.0.1:0", "")
-	if err == nil || err.Error() != "BAKERY_ORG is not set" {
-		t.Error(err)
-	}
-	env["BAKERY_ORG"] = "org"
-	err = serve(t.Context(), func(name string) string { return env[name] }, "127.0.0.1:0", "")
-	if err == nil || !strings.HasPrefix(err.Error(), "there is no way to sign in") {
-		t.Error(err)
+	for name, c := range map[string]struct{ setting, value, says string }{
+		"bakery without its organisation": {"BAKERY_ORG", "", "BAKERY_ORG is not set"},
+		"no way to sign in":               {"SOUSCHEF_DEV_LOGIN", "", "there is no way to sign in"},
+		"no database":                     {"DB_URL", "", "DB_URL is not set"},
+		"a database that does not answer": {"DB_URL", "postgres://souschef:hunter2@127.0.0.1:1/souschef", "connection refused"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := map[string]string{
+				"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "BAKERY_URL": "http://y", "BAKERY_ORG": "org",
+				"SOUSCHEF_DEV_LOGIN": "1", "DB_URL": "postgres://127.0.0.1:1/souschef",
+			}
+			env[c.setting] = c.value
+			// A program that starts all the same ends by itself, and then without an error.
+			ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
+			defer stop()
+
+			err := serve(ctx, func(name string) string { return env[name] }, "127.0.0.1:0", "")
+
+			if err == nil || !strings.Contains(err.Error(), c.says) {
+				t.Errorf("the program ends with %v, want it to say %q", err, c.says)
+			}
+			if strings.Contains(fmt.Sprint(err), "hunter2") {
+				t.Errorf("the password of the database is told: %v", err)
+			}
+		})
 	}
 }
 
@@ -283,29 +311,14 @@ func TestTheProgramServesUntilItIsTold(t *testing.T) {
 	t.Cleanup(up.Close)
 	for k, v := range map[string]string{
 		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret", "BAKERY_URL": "", "BAKERY_ORG": "",
-		"SOUSCHEF_DEV_LOGIN": "1",
+		"SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t),
 	} {
 		t.Setenv(k, v)
 	}
-	port, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	listen := port.Addr().String()
-	if err := port.Close(); err != nil {
-		t.Fatal(err)
-	}
+	listen := freePort(t)
 	status := make(chan int)
 	go func() { status <- run([]string{"-listen", listen, "-pages", t.TempDir()}) }()
-	for range 100 {
-		if res, err := http.Get("http://" + listen + "/healthz"); err == nil {
-			if err := res.Body.Close(); err != nil {
-				t.Error(err)
-			}
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitUntilItAnswers(t, "http://"+listen)
 	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +338,7 @@ func TestAnAddressThatIsTakenStopsTheProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer taken.Close() //nolint:errcheck // the test is over
-	env := map[string]string{"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "SOUSCHEF_DEV_LOGIN": "1"}
+	env := map[string]string{"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t)}
 	err = serve(t.Context(), func(name string) string { return env[name] }, taken.Addr().String(), "")
 	if err == nil || !strings.Contains(err.Error(), "address already in use") {
 		t.Error(err)

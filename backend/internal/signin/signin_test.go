@@ -113,7 +113,7 @@ func browser(t *testing.T, m *mockProvider, groups string) (*http.Client, string
 	s, err := New(settings(map[string]string{
 		"OIDC_ISSUER": m.URL, "OIDC_CLIENT_ID": "souschef", "OIDC_CLIENT_SECRET_FILE": secret, "OIDC_ALLOWED_GROUPS": groups,
 		"SOUSCHEF_PUBLIC_URL": app.URL,
-	}))
+	}), http.DefaultTransport)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestAnAnswerCountsOnlyInTheBrowserThatAsked(t *testing.T) {
 func TestARestartWhileThePersonIsAtAProviderThatThenGoesDown(t *testing.T) {
 	m := newMockProvider(t)
 	m.broken = "/.well-known/openid-configuration"
-	if who, err := newProvider(m.URL, "souschef", "secret", "", nil).identify(t.Context(), "code", url.Values{}); err == nil {
+	if who, err := newProvider(m.URL, "souschef", "secret", "", nil, http.DefaultTransport).identify(t.Context(), "code", url.Values{}); err == nil {
 		t.Errorf("let in %q", who)
 	}
 }
@@ -281,7 +281,7 @@ func visit(h http.Handler, method, at, token string, header ...string) *httptest
 
 func noPassword(t *testing.T, next http.HandlerFunc) http.Handler {
 	t.Helper()
-	s, err := New(settings(map[string]string{"SOUSCHEF_DEV_LOGIN": "1"}))
+	s, err := New(settings(map[string]string{"SOUSCHEF_DEV_LOGIN": "1"}), http.DefaultTransport)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,14 +424,14 @@ func TestSettingsThatCannotWorkStopTheProgram(t *testing.T) {
 	} {
 		env := maps.Clone(good)
 		maps.Copy(env, change)
-		if _, err := New(settings(env)); fmt.Sprint(err) != want {
+		if _, err := New(settings(env), http.DefaultTransport); fmt.Sprint(err) != want {
 			t.Errorf("got %v, want %s", err, want)
 		}
 	}
-	if _, err := New(settings(nil)); err == nil || !strings.HasPrefix(err.Error(), "there is no way to sign in") {
+	if _, err := New(settings(nil), http.DefaultTransport); err == nil || !strings.HasPrefix(err.Error(), "there is no way to sign in") {
 		t.Errorf("nothing set: %v", err)
 	}
-	s, err := New(settings(good))
+	s, err := New(settings(good), http.DefaultTransport)
 	if err != nil {
 		t.Fatal(err)
 	}

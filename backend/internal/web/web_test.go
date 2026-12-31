@@ -68,7 +68,7 @@ func TestADownloadThatBreaksOffIsLogged(t *testing.T) {
 func TestADownloadJenkinsDoesNotGiveIsABadGateway(t *testing.T) {
 	m := mock.New(time.Now())
 	s, _ := serving(t, m)
-	m.Break("/artifact/out/apple.img")
+	m.Fail("/jenkins/job/group/job/orchard/1/artifact", mock.Refuses)
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/download/group%2Forchard/1/out/apple.img", nil))
 	if w.Code != http.StatusBadGateway || strings.Contains(w.Body.String(), "127.0.0.1") {

@@ -48,3 +48,24 @@ func KernelBuild() Output {
 	o.At(200, "copying the image")
 	return o
 }
+
+// Bitbake is the output of a BitBake call that compiles the kernel; one that goes on stops in the middle of it.
+func Bitbake(over bool) []string {
+	out := []string{
+		"+ bitbake orchard-image", "Loading cache...done.", "Build Configuration:", `BB_VERSION           = "2.8.1"`, `MACHINE              = "apple"`,
+		`meta                 = "main:1111111"`, `meta-orchard         = "HEAD:` + Commit + `"`, "",
+		"Parsing of 9 .bb files complete (8 cached, 1 parsed). 9 targets, 0 skipped, 0 masked, 0 errors.",
+		"Sstate summary: Wanted 4 Local 2 Mirrors 1 Missed 1 Current 0 (75% match, 75% complete)",
+		"NOTE: Running setscene task 1 of 3 (/w/meta/recipes-core/lib/lib_1.0.bb:do_package_setscene)",
+		"NOTE: recipe lib-1.0-r0: task do_package_setscene: Started",
+		"NOTE: recipe lib-1.0-r0: task do_package_setscene: Succeeded",
+		"NOTE: Running task 2 of 4 (/w/meta-orchard/recipes-kernel/kernel/kernel_6.1.bb:do_compile)",
+		"NOTE: recipe kernel-6.1-r0: task do_compile: Started",
+		"WARNING: the oven is <hot>",
+	}
+	if !over {
+		return out
+	}
+	return append(out, "NOTE: recipe kernel-6.1-r0: task do_compile: Succeeded",
+		"NOTE: Tasks Summary: Attempted 4 tasks of which 3 didn't need to be rerun and all succeeded.")
+}

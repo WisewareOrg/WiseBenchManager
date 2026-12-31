@@ -16,7 +16,11 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 )
 
-const orchard = "group/orchard"
+const (
+	orchard = "group/orchard"
+	// at is where the job lives in the mock.
+	at = "/jenkins/job/group/job/orchard"
+)
 
 // follows is a Live that reads the mock, and has read it once.
 func follows(t *testing.T, m *mock.Mock) *Live {
@@ -151,16 +155,16 @@ func TestTheWholeConsoleOfARunIsItsLogWithNoStep(t *testing.T) {
 }
 
 func TestALogOrOutputThatCannotBeReadAgainIsAnError(t *testing.T) {
-	for _, suffix := range []string{"/orchard/1/testReport/api/json", "/orchard/1/logText/progressiveHtml"} {
+	for _, path := range []string{at + "/1/testReport", at + "/1/logText"} {
 		m := mock.New(time.Now())
 		l := follows(t, m)
-		m.Break(suffix)
+		m.Fail(path, mock.Refuses)
 		if _, err := l.Log(t.Context(), orchard, 1, 0, 0); err == nil || err.Error() != "Jenkins answered HTTP 500" {
-			t.Errorf("%s: %v", suffix, err)
+			t.Errorf("%s: %v", path, err)
 		}
-		m.Mend(suffix)
+		m.Mend(path)
 		if _, err := l.Log(t.Context(), orchard, 1, 0, 0); err != nil {
-			t.Errorf("%s once mended: %v", suffix, err)
+			t.Errorf("%s once mended: %v", path, err)
 		}
 	}
 }
@@ -169,7 +173,7 @@ func TestALogOrOutputThatCannotBeReadAgainIsAnError(t *testing.T) {
 func TestNothingStaysLockedAfterALog(t *testing.T) {
 	m := mock.New(time.Now())
 	l := follows(t, m)
-	m.Break("/orchard/2/logText/progressiveHtml")
+	m.Fail(at+"/2/logText", mock.Refuses)
 	asks := []func() error{
 		func() error { _, err := l.Log(t.Context(), orchard, 1, 0, 0); return err },
 		func() error { _, err := l.Log(t.Context(), orchard, 1, 8, 1); return err },
@@ -230,7 +234,7 @@ func TestAConsoleReadAgainIsKeptOnlyForTheRunItWasReadFor(t *testing.T) {
 func TestARunThatCannotBeReadIsNamedAndTheOthersGoOn(t *testing.T) {
 	for _, path := range []string{"/2/api/json", "/2/testReport/api/json", "/2/wfapi/describe", "/2/wfapi/artifacts", "/2/logText/progressiveHtml"} {
 		m := mock.New(time.Now())
-		m.Break("/orchard" + path)
+		m.Fail(at+path, mock.Refuses)
 		l := follows(t, m)
 		got := l.Overview().Unread
 		if want := []boundary.UnreadRun{{Job: orchard, Number: 2, Error: "Jenkins answered HTTP 500"}}; !reflect.DeepEqual(got, want) {
@@ -239,7 +243,7 @@ func TestARunThatCannotBeReadIsNamedAndTheOthersGoOn(t *testing.T) {
 		if got := numbers(l); !slices.Equal(got, []int{1, 3}) {
 			t.Errorf("%s: runs read %v", path, got)
 		}
-		m.Mend("/orchard" + path)
+		m.Mend(at + path)
 		if err := l.refresh(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -254,8 +258,8 @@ func TestARunThatCannotBeReadIsNamedAndTheOthersGoOn(t *testing.T) {
 
 func TestTheRunsAreListedHighestNumberFirstAmongTheUnread(t *testing.T) {
 	m := mock.New(time.Now())
-	m.Break("/orchard/1/wfapi/artifacts")
-	m.Break("/orchard/2/wfapi/artifacts")
+	m.Fail(at+"/1/wfapi/artifacts", mock.Refuses)
+	m.Fail(at+"/2/wfapi/artifacts", mock.Refuses)
 	var numbersUnread []int
 	for _, u := range follows(t, m).Overview().Unread {
 		numbersUnread = append(numbersUnread, u.Number)
@@ -267,7 +271,7 @@ func TestTheRunsAreListedHighestNumberFirstAmongTheUnread(t *testing.T) {
 
 func TestJenkinsStaysWellWhileOneRunCannotBeRead(t *testing.T) {
 	m := mock.New(time.Now())
-	m.Break("/orchard/2/wfapi/artifacts")
+	m.Fail(at+"/2/wfapi/artifacts", mock.Refuses)
 	l := unread(t, m)
 	go l.Run(t.Context())
 	l.First(t.Context())
@@ -277,11 +281,11 @@ func TestJenkinsStaysWellWhileOneRunCannotBeRead(t *testing.T) {
 }
 
 func TestAPassThatCannotListOrAskTheMachinesIsAnError(t *testing.T) {
-	for _, suffix := range []string{"/jenkins/api/json", "/computer/api/json", "/queue/api/json"} {
+	for _, path := range []string{"/jenkins/api/json", "/jenkins/computer", "/jenkins/queue"} {
 		m := mock.New(time.Now())
-		m.Break(suffix)
+		m.Fail(path, mock.Refuses)
 		if err := unread(t, m).refresh(t.Context()); err == nil || err.Error() != "Jenkins answered HTTP 500" {
-			t.Errorf("%s: %v", suffix, err)
+			t.Errorf("%s: %v", path, err)
 		}
 	}
 }
@@ -292,8 +296,8 @@ func TestTheSnapshotOfBakeryIsNotChangedByTheNextReading(t *testing.T) {
 	l.refreshCaches(t.Context())
 	before := l.Overview()
 	was := *before.Bakery
-	m.Break("/bakery/api/v1/instance")
-	m.Break("/bakery/api/v1/orgs/org/projects")
+	m.Fail("/bakery/api/v1/instance", mock.Refuses)
+	m.Fail("/bakery/api/v1/orgs/org/projects", mock.Refuses)
 	l.refreshCaches(t.Context())
 	if *before.Bakery != was || !was.Ok {
 		t.Errorf("a snapshot taken before changed: %+v, was %+v", *before.Bakery, was)
