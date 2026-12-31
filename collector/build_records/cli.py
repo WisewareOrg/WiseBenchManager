@@ -12,16 +12,35 @@ from pathlib import Path
 from . import record
 
 
-def _logs(build_dir: Path, machine: str):
+def _logs(build_dir: Path, machine: str) -> list[Path]:
+    """The event logs of a machine's build, oldest name first.
+
+    Args:
+        build_dir: The BitBake build directory.
+        machine: The machine name.
+
+    Returns:
+        The paths of the event logs.
+    """
     return sorted((build_dir / f"tmp-{machine}" / "log" / "eventlog").glob("*.json"))
 
 
-def main(argv=None) -> int:
+def main(argv: list[str] | None = None) -> int:
+    """Run `begin` or `collect`.
+
+    Args:
+        argv: Arguments to parse, defaulting to `sys.argv[1:]`.
+
+    Returns:
+        Always 0: a fault is noted in the record and on stderr, never as a failed build.
+    """
     parser = argparse.ArgumentParser(prog="build-records", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("begin", "collect"):
         p = sub.add_parser(name)
-        p.add_argument("--build-dir", required=True, type=Path, help="the BitBake build directory (holds tmp-<machine>/)")
+        p.add_argument(
+            "--build-dir", required=True, type=Path, help="the BitBake build directory (holds tmp-<machine>/)"
+        )
         p.add_argument("--machine", required=True)
         p.add_argument("--out", required=True, type=Path, help="the record to write, e.g. records/build-<machine>.json")
         p.add_argument("--strict", action="store_true", help="raise instead of noting the fault (for tests)")
@@ -30,7 +49,9 @@ def main(argv=None) -> int:
     collect.add_argument("--job")
     collect.add_argument("--number", type=int)
     collect.add_argument("--commit")
-    collect.add_argument("--image", type=Path, help="the image file the build made; its name, size and sha256 are recorded")
+    collect.add_argument(
+        "--image", type=Path, help="the image file the build made; its name, size and sha256 are recorded"
+    )
     collect.add_argument("--final", action="store_true", help="the build is over; say how it ended with --result")
     collect.add_argument("--result", choices=("passed", "failed"))
     args = parser.parse_args(argv)
@@ -59,7 +80,13 @@ def main(argv=None) -> int:
     return 0
 
 
-def _collect(args, data: dict) -> None:
+def _collect(args: argparse.Namespace, data: dict) -> None:
+    """Add the calls not yet recorded, and the final result, to the record.
+
+    Args:
+        args: The parsed `collect` arguments.
+        data: The record, changed in place.
+    """
     history = args.history or args.build_dir / "buildhistory"
     for key in ("job", "number", "commit"):
         if getattr(args, key) is not None:
@@ -74,7 +101,11 @@ def _collect(args, data: dict) -> None:
                 raise
             data["collector"]["errors"].append(f"{path.name}: {error!r}"[:500])
     if args.image and args.image.is_file():
-        data["image"] = {"name": args.image.name, "size": args.image.stat().st_size, "sha256": record.sha256(args.image)}
+        data["image"] = {
+            "name": args.image.name,
+            "size": args.image.stat().st_size,
+            "sha256": record.sha256(args.image),
+        }
     if args.final:
         data["finished"] = True
         data["result"] = args.result

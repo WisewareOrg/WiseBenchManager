@@ -15,10 +15,31 @@ RECORD_VERSION = 1
 
 
 def _ms(t: float, origin: float) -> int:
+    """Milliseconds from an origin.
+
+    Args:
+        t: A time, in epoch seconds.
+        origin: The origin, in epoch seconds.
+
+    Returns:
+        The offset in milliseconds.
+    """
     return int(round((t - origin) * 1000))
 
 
 def call_record(path: Path, build_dir: Path, machine: str, history: Path, snapshot_history: bool = True) -> dict:
+    """The record of one BitBake call, read from its event log, buildstats and buildhistory.
+
+    Args:
+        path: The call's event log.
+        build_dir: The BitBake build directory.
+        machine: The machine name.
+        history: The buildhistory directory.
+        snapshot_history: Whether to take the image and layers from buildhistory.
+
+    Returns:
+        The call's entry for `calls[]`.
+    """
     call = eventlog.read(path)
     started = min(call.times) if call.times else None
     ended = max(call.times) if call.times else None
@@ -26,9 +47,9 @@ def call_record(path: Path, build_dir: Path, machine: str, history: Path, snapsh
     buildname = call.settings.get("BUILDNAME", "")
     stats = build_dir / f"tmp-{machine}" / "buildstats" / buildname if buildname else None
 
-    ends = {}
+    ends: dict[str, tuple[float, float]] = {}
     rows = []
-    restored: dict = {}
+    restored: dict[str, int] = {}
     for task in call.tasks:
         name = task["task"]
         if name.endswith("_setscene"):
@@ -39,13 +60,28 @@ def call_record(path: Path, build_dir: Path, machine: str, history: Path, snapsh
         ends[f"{task['pn']}.{name}"] = (task["start"], task["end"])
         measured = buildstats.task(stats, task["pf"], name) if stats else None
         cpu, rss, written = measured if measured else (None, None, None)
-        rows.append([task["pn"], task["pv"], name.removeprefix("do_"), _ms(task["start"], origin), _ms(task["end"], origin), task["outcome"], cpu, rss, written])
+        rows.append(
+            [
+                task["pn"],
+                task["pv"],
+                name.removeprefix("do_"),
+                _ms(task["start"], origin),
+                _ms(task["end"], origin),
+                task["outcome"],
+                cpu,
+                rss,
+                written,
+            ]
+        )
     rows.sort(key=lambda r: r[3])
 
     steps = eventlog.chain(call, ends)
-    chain = [[node.partition(".")[0], node.partition(".")[2].removeprefix("do_"), _ms(s, origin), _ms(e, origin)] for node, (s, e) in steps]
+    chain = [
+        [node.partition(".")[0], node.partition(".")[2].removeprefix("do_"), _ms(s, origin), _ms(e, origin)]
+        for node, (s, e) in steps
+    ]
 
-    layers_of = {}
+    layers_of: dict[str, str] = {}
     for task in call.tasks:
         layer = eventlog.layer_of(task["file"])
         if layer:
@@ -64,29 +100,52 @@ def call_record(path: Path, build_dir: Path, machine: str, history: Path, snapsh
         buckets = int((ended - started) // BUCKET) + 1
         tasks_at_once = [0.0] * buckets
         for task in call.tasks:
-            for b in range(int((task["start"] - started) // BUCKET), min(buckets - 1, int((task["end"] - started) // BUCKET)) + 1):
+            first = int((task["start"] - started) // BUCKET)
+            last = min(buckets - 1, int((task["end"] - started) // BUCKET))
+            for b in range(first, last + 1):
                 lo, hi = started + b * BUCKET, started + (b + 1) * BUCKET
                 tasks_at_once[b] += max(0.0, min(hi, task["end"]) - max(lo, task["start"])) / BUCKET
         cpu = [[0.0, 0] for _ in range(buckets)]
-        for second, busy in (buckets and stats and buildstats.processor(stats)) or []:
+        samples = buildstats.processor(stats) if stats else []
+        for second, busy in samples:
             b = int((second - started) // BUCKET)
             if 0 <= b < buckets:
                 cpu[b][0] += busy
                 cpu[b][1] += 1
-        load = {"bucket_s": BUCKET, "tasks": [round(x, 2) for x in tasks_at_once], "processor": [round(s / n, 3) if n else None for s, n in cpu]}
+        load = {
+            "bucket_s": BUCKET,
+            "tasks": [round(x, 2) for x in tasks_at_once],
+            "processor": [round(s / n, 3) if n else None for s, n in cpu],
+        }
 
     record = {
-        "id": call.name, "targets": call.targets, "outcome": call.outcome, "settings": call.settings,
-        "started_ms": int(started * 1000) if started else None, "duration_ms": _ms(ended, origin) if ended else 0,
-        "recipe_layers": layers_of, "sstate": call.sstate, "task_columns": TASK_COLUMNS, "tasks": rows, "restored": restored, "chain": chain,
-        "load": load, "issues": issues, "image": None, "layers": None, "history": "not taken",
+        "id": call.name,
+        "targets": call.targets,
+        "outcome": call.outcome,
+        "settings": call.settings,
+        "started_ms": int(started * 1000) if started else None,
+        "duration_ms": _ms(ended, origin) if ended else 0,
+        "recipe_layers": layers_of,
+        "sstate": call.sstate,
+        "task_columns": TASK_COLUMNS,
+        "tasks": rows,
+        "restored": restored,
+        "chain": chain,
+        "load": load,
+        "issues": issues,
+        "image": None,
+        "layers": None,
+        "history": "not taken",
     }
     target = next((t.partition(":")[0] for t in call.targets), "")
-    where = next(iter(sorted((history / "images" / machine.replace("-", "_")).glob(f"*/{target}"))), None) if target and snapshot_history else None
+    image_root = history / "images" / machine.replace("-", "_")
+    where = next(iter(sorted(image_root.glob(f"*/{target}"))), None) if target and snapshot_history else None
     if where is not None and buildname:
         if buildhistory.current_for(history, str(where.relative_to(history)), buildname):
             record["image"] = buildhistory.image(history, machine, target)
-            record["layers"] = buildhistory.layers(history) if buildhistory.current_for(history, "metadata-revs", buildname) else None
+            record["layers"] = (
+                buildhistory.layers(history) if buildhistory.current_for(history, "metadata-revs", buildname) else None
+            )
             record["history"] = "taken"
         else:
             record["history"] = "overwritten by a later call"
@@ -96,6 +155,14 @@ def call_record(path: Path, build_dir: Path, machine: str, history: Path, snapsh
 
 
 def sha256(path: Path) -> str:
+    """The SHA-256 of a file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The digest in hex.
+    """
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
@@ -104,6 +171,12 @@ def sha256(path: Path) -> str:
 
 
 def write(path: Path, record: dict) -> None:
+    """Write the record atomically, creating its folder.
+
+    Args:
+        path: The record file.
+        record: The record.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -112,6 +185,14 @@ def write(path: Path, record: dict) -> None:
 
 
 def load(path: Path) -> dict:
+    """Read a record written by this schema.
+
+    Args:
+        path: The record file.
+
+    Returns:
+        The record, or an empty dict when the file is missing, unreadable or of another schema.
+    """
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
         if record.get("schema") == SCHEMA:
@@ -122,7 +203,23 @@ def load(path: Path) -> dict:
 
 
 def fresh(machine: str) -> dict:
+    """An empty record.
+
+    Args:
+        machine: The machine name.
+
+    Returns:
+        A record with no calls.
+    """
     return {
-        "schema": SCHEMA, "machine": machine, "job": None, "number": None, "commit": None, "finished": False, "result": None,
-        "image": None, "calls": [], "collector": {"version": RECORD_VERSION, "baseline": [], "errors": [], "updated": int(time.time())},
+        "schema": SCHEMA,
+        "machine": machine,
+        "job": None,
+        "number": None,
+        "commit": None,
+        "finished": False,
+        "result": None,
+        "image": None,
+        "calls": [],
+        "collector": {"version": RECORD_VERSION, "baseline": [], "errors": [], "updated": int(time.time())},
     }

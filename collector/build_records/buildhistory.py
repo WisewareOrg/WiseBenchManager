@@ -15,10 +15,22 @@ def current_for(history: Path, relative: str, buildname: str) -> bool:
 
     Buildhistory is shared and each call overwrites it. It is still this call's if the last commit that touched the
     path was made by this call or an earlier one, and no later call has changed it.
+
+    Args:
+        history: The buildhistory git repository.
+        relative: The path inside it to ask about.
+        buildname: The BUILDNAME of the call.
+
+    Returns:
+        True when the last commit touching the path names this call or an earlier one.
     """
     try:
         subject = subprocess.run(
-            ["git", "-C", str(history), "log", "-1", "--format=%s", "--", relative], capture_output=True, text=True, timeout=30, check=True
+            ["git", "-C", str(history), "log", "-1", "--format=%s", "--", relative],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return False
@@ -26,8 +38,16 @@ def current_for(history: Path, relative: str, buildname: str) -> bool:
     return bool(found) and found.group(1) <= buildname
 
 
-def layers(history: Path) -> dict:
-    out = {}
+def layers(history: Path) -> dict[str, str]:
+    """The layer revisions buildhistory recorded.
+
+    Args:
+        history: The buildhistory directory.
+
+    Returns:
+        Layer name to `branch:revision`; empty when `metadata-revs` cannot be read.
+    """
+    out: dict[str, str] = {}
     try:
         for line in (history / "metadata-revs").read_text(encoding="utf-8", errors="replace").splitlines():
             name, sep, rev = line.partition("=")
@@ -38,7 +58,17 @@ def layers(history: Path) -> dict:
     return out
 
 
-def _image_dir(history: Path, machine: str, target: str):
+def _image_dir(history: Path, machine: str, target: str) -> Path | None:
+    """The buildhistory directory of one image target under whichever libc holds it.
+
+    Args:
+        history: The buildhistory directory.
+        machine: The machine name.
+        target: The image recipe.
+
+    Returns:
+        The directory, or None when there is none.
+    """
     base = history / "images" / machine.replace("-", "_")
     for libc in sorted(base.glob("*")) if base.is_dir() else []:
         candidate = libc / target
@@ -47,8 +77,17 @@ def _image_dir(history: Path, machine: str, target: str):
     return None
 
 
-def _licences(history: Path, recipes: set) -> dict:
-    out = {}
+def _licences(history: Path, recipes: set[str]) -> dict[str, str]:
+    """The licence of each recipe, from the first architecture directory that holds it.
+
+    Args:
+        history: The buildhistory directory.
+        recipes: The recipes to look up.
+
+    Returns:
+        Recipe to licence, for the recipes found.
+    """
+    out: dict[str, str] = {}
     for arch in sorted((history / "packages").glob("*")):
         for recipe in recipes - out.keys():
             latest = arch / recipe / "latest"
@@ -60,8 +99,18 @@ def _licences(history: Path, recipes: set) -> dict:
     return out
 
 
-def image(history: Path, machine: str, target: str):
-    """{rootfs_kib, packages: [[name, recipe, version, size_kib]], needs: [[a, b]], licences} or None."""
+def image(history: Path, machine: str, target: str) -> dict | None:
+    """What buildhistory holds about an image.
+
+    Args:
+        history: The buildhistory directory.
+        machine: The machine name.
+        target: The image recipe.
+
+    Returns:
+        `{rootfs_kib, packages: [[name, recipe, version, size_kib]], needs: [[a, b]], licences}`, or None when there
+        is no such image.
+    """
     directory = _image_dir(history, machine, target)
     if directory is None:
         return None
@@ -72,16 +121,17 @@ def image(history: Path, machine: str, target: str):
                 rootfs = int(line.partition("=")[2].strip())
     except (OSError, ValueError):
         pass
-    packages = []
+    packages: list[list] = []
     try:
-        for line in (directory / "installed-package-info.txt").read_text(encoding="utf-8", errors="replace").splitlines():
+        info = directory / "installed-package-info.txt"
+        for line in info.read_text(encoding="utf-8", errors="replace").splitlines():
             parts = line.split()
             if len(parts) >= 5:
                 packages.append([parts[0], parts[2], parts[3], int(parts[4])])
     except (OSError, ValueError):
         pass
     index = {p[0]: i for i, p in enumerate(packages)}
-    needs = []
+    needs: list[list[int]] = []
     try:
         for line in (directory / "depends.dot").read_text(encoding="utf-8", errors="replace").splitlines():
             found = EDGE.match(line)
@@ -90,6 +140,8 @@ def image(history: Path, machine: str, target: str):
     except OSError:
         pass
     return {
-        "rootfs_kib": rootfs, "packages": packages, "needs": needs,
+        "rootfs_kib": rootfs,
+        "packages": packages,
+        "needs": needs,
         "licences": _licences(history, {p[1] for p in packages}),
     }
