@@ -429,4 +429,20 @@ describe('items with times unknown', () => {
 
     expect(d.builds[0]?.siblings).toEqual([{ kind: 'test', key: 'unknown/lone', board: null }]);
   });
+
+  it('times a stopped test run from its start to its end', () => {
+    const plan = { lanes: [{ lane: 'a', steps: [declared('test', 'T')] }] };
+
+    const t = derive(view([stage({ startedAt: 1000, endedAt: 5000, steps: [] })], { plan })).tests[0];
+
+    expect(t?.durationMs).toBe(4000);
+  });
+
+  it('ends a build that wrote no time at the stage end, however many steps it has', () => {
+    const push = step({ id: 2, lastAt: null, cachePush: { scanned: 1, uploaded: 1, present: 0, failed: 0 } });
+
+    const [build] = derive(view([stage({ startedAt: 1000, endedAt: 6000, steps: [bakeStep({}, { lastAt: null }), push] })])).builds;
+
+    expect(build?.endedAt).toBe(6000);
+  });
 });
