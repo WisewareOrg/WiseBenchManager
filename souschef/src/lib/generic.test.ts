@@ -3,6 +3,7 @@ import { Analyser, readPlan, type Meta } from './analyse';
 import { derive } from './entities';
 import { ConsoleModel } from './parse/console';
 import type { LogEvent } from './parse/html';
+import { revision } from '../../tests/support/views';
 
 // An invented project that shares no name with the one this was built for: other job, other lanes, no board at
 // all, three test suites on two kinds of machine, and a step ("pack") the app has no notion of.
@@ -245,7 +246,7 @@ describe('the commit of a build and of a test run', () => {
         building: true,
         timestamp: 0,
         duration: 0,
-        actions: [{ lastBuiltRevision: { SHA1: script } }],
+        actions: [{ lastBuiltRevision: revision(script) }],
       },
       stages: null,
       artifacts: [],

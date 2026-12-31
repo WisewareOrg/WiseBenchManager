@@ -18,14 +18,15 @@ export function consoleHtml(events: LogEvent[]): string {
       const stamp =
         e.t === null
           ? ''
-          : `<span class="timestamp"><b>00:00:00</b> </span><span style="display: none">[${new Date(e.t).toISOString()}]</span> `;
+          : `<span class="timestamp"><b>00:00:00</b> </span>` +
+            `<span style="display: none">[${new Date(e.t).toISOString()}]</span> `;
       return `<span class="pipeline-node-${String(e.node)}">${stamp}${escape(e.text)}\n</span>`;
     })
     .join('');
 }
 
-/** One build of a fake job. */
-export interface FakeBuild {
+/** One build of a mock job. */
+export interface MockBuild {
   number: number;
   building: boolean;
   result: string | null;
@@ -42,9 +43,9 @@ export interface FakeBuild {
   gone?: boolean;
 }
 
-/** What the fake Jenkins holds and has been asked. */
-export interface FakeState {
-  jobs: Record<string, FakeBuild[]>;
+/** What the mock Jenkins holds and has been asked. */
+export interface MockState {
+  jobs: Partial<Record<'ci' | 'other' | 'team/ci', MockBuild[]>>;
   computers: unknown[];
   queue: unknown[];
   /** The contents of archived files by their path. */
@@ -58,13 +59,24 @@ export interface FakeState {
   asked: string[];
 }
 
-export const freshState = (): FakeState => ({ jobs: {}, computers: [], queue: [], files: {}, unreachable: [], missing: [], asked: [] });
+/**
+ *
+ */
+export const freshState = (): MockState => ({
+  jobs: {},
+  computers: [],
+  queue: [],
+  files: {},
+  unreachable: [],
+  missing: [],
+  asked: [],
+});
 
 const json = (o: unknown, status = 200): Response => new Response(JSON.stringify(o), { status });
 const missing = (): Response => new Response('', { status: 404 });
 
 /** A job as the listing gives it: one level of folder for each part of a name with slashes. */
-function listed(name: string, builds: FakeBuild[]): unknown {
+function listed(name: string, builds: MockBuild[]): unknown {
   const parts = name.split('/');
   const leaf = {
     name: parts.at(-1),
@@ -81,8 +93,45 @@ function listed(name: string, builds: FakeBuild[]): unknown {
   return parts.slice(0, -1).reduceRight<unknown>((inner, folder) => ({ name: folder, jobs: [inner] }), leaf);
 }
 
+/** What Jenkins answers for a request about one build, by the part of the address after its number. */
+function answerBuild(build: MockBuild, rest: string): Response {
+  if (rest.startsWith('api/json')) {
+    const { number, building, result, timestamp, duration } = build;
+    return json({ number, building, result, timestamp, duration, actions: [] } satisfies JenkinsBuild);
+  }
+  if (rest.startsWith('wfapi/describe')) return build.stages ? json({ stages: build.stages }) : missing();
+  if (rest.startsWith('wfapi/artifacts')) return build.artifacts ? json(build.artifacts) : missing();
+  if (rest.startsWith('testReport/')) return build.junit ? json(build.junit) : missing();
+  const html = consoleHtml(build.events);
+  const start = Number(/start=(\d+)/.exec(rest)![1]);
+  return new Response(html.slice(start), {
+    headers: { 'x-text-size': String(html.length), 'x-more-data': String(build.building) },
+  });
+}
+
+/** What Jenkins answers for a request about a job's build or one of its archived files. */
+function answerJob(state: MockState, path: string): Response {
+  const groups = /^(?<jobPath>(?:\/job\/[^/]+)+)\/(?<number>\d+)\/(?<rest>.*)$/.exec(path)!.groups as Record<
+    'jobPath' | 'number' | 'rest',
+    string
+  >;
+  const job = groups.jobPath
+    .split('/')
+    .filter((_, i) => i % 2 === 0 && i > 0)
+    .map((part) => decodeURIComponent(part))
+    .join('/');
+  const { rest } = groups;
+  const file = Object.entries(state.files).find(
+    ([name]) => name === decodeURIComponent(rest.slice('artifact/'.length)),
+  );
+  if (rest.startsWith('artifact/')) return file ? new Response(file[1]) : missing();
+  const builds = Object.entries(state.jobs).find(([name]) => name === job);
+  const build = builds?.[1].find((b) => b.number === Number(groups.number));
+  return build && !build.gone ? answerBuild(build, rest) : missing();
+}
+
 /** The `fetch` of a Jenkins that holds `state`. */
-export function fakeJenkins(state: FakeState): typeof fetch {
+export function mockJenkins(state: MockState): typeof fetch {
   return fetchMock((url) => {
     const path = new URL(url).pathname + new URL(url).search;
     state.asked.push(path);
@@ -94,32 +143,7 @@ export function fakeJenkins(state: FakeState): typeof fetch {
     }
     if (path.startsWith('/computer/')) return json({ computer: state.computers });
     if (path.startsWith('/queue/')) return json({ items: state.queue });
-    const { jobPath, number, rest } = (
-      /^(?<jobPath>(?:\/job\/[^/]+)+)\/(?<number>\d+)\/(?<rest>.*)$/.exec(path) as RegExpExecArray
-    ).groups as Record<'jobPath' | 'number' | 'rest', string>;
-    const job = jobPath
-      .split('/')
-      .filter((_, i) => i % 2 === 0 && i > 0)
-      .map((part) => decodeURIComponent(part))
-      .join('/');
-    const build = state.jobs[job]?.find((b) => b.number === Number(number));
-    if (rest.startsWith('artifact/')) {
-      const file = state.files[decodeURIComponent(rest.slice('artifact/'.length))];
-      return file === undefined ? missing() : new Response(file);
-    }
-    if (!build || build.gone) return missing();
-    if (rest.startsWith('api/json')) {
-      const { number: n, building, result, timestamp, duration } = build;
-      return json({ number: n, building, result, timestamp, duration, actions: [] } satisfies JenkinsBuild);
-    }
-    if (rest.startsWith('wfapi/describe')) return build.stages ? json({ stages: build.stages }) : missing();
-    if (rest.startsWith('wfapi/artifacts')) return build.artifacts ? json(build.artifacts) : missing();
-    if (rest.startsWith('testReport/')) return build.junit ? json(build.junit) : missing();
-    const html = consoleHtml(build.events);
-    const start = Number((/start=(\d+)/.exec(rest) as RegExpExecArray)[1]);
-    return new Response(html.slice(start), {
-      headers: { 'x-text-size': String(html.length), 'x-more-data': String(build.building) },
-    });
+    return answerJob(state, path);
   });
 }
 
@@ -134,7 +158,7 @@ const node = (id: number, enclosing: number | null, name: string, label: string 
 const say = (n: number, t: number, text: string): LogEvent => ({ type: 'line', node: n, t, text });
 
 /** The pytest lines of a host suite with one test that passed and one that failed. */
-export const HOST_FAILED = [
+export const HOST_FAILED: string[] = [
   '= test session starts =',
   'collected 2 items',
   'tests/host_suite/test_x.py::test_a PASSED [ 50%]',
@@ -148,7 +172,7 @@ export const HOST_FAILED = [
 ];
 
 /** The pytest lines of a host suite that passed. */
-export const HOST_PASSED = [
+export const HOST_PASSED: string[] = [
   '= test session starts =',
   'collected 2 items',
   'tests/host_suite/test_x.py::test_a PASSED [ 50%]',
@@ -194,7 +218,11 @@ export function imageRun(
     say(b + 3, t0 + 1200, `MACHINE = "${lane}"`),
     say(b + 3, t0 + 1300, 'Sstate summary: Wanted 10 Local 8 Mirrors 1 Missed 1 Current 0 (90% match, 90% complete)'),
     say(b + 3, t0 + 1400, 'NOTE: Running task 1 of 2 (/x.bb:do_fetch)'),
-    say(b + 3, t0 + 1500, "NOTE: Tasks Summary: Attempted 2 tasks of which 1 didn't need to be rerun and all succeeded."),
+    say(
+      b + 3,
+      t0 + 1500,
+      "NOTE: Tasks Summary: Attempted 2 tasks of which 1 didn't need to be rerun and all succeeded.",
+    ),
   );
   events.push(say(b + 4, t0 + 2000, '+ pytest tests/host_suite -v'));
   (o.host ?? HOST_PASSED).forEach((text, i) => events.push(say(b + 4, t0 + 2100 + i * 100, text)));

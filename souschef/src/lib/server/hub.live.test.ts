@@ -6,7 +6,14 @@ import { ConsoleModel } from '../parse/console';
 import { HtmlLogParser } from '../parse/html';
 import type { BuildView } from '../types';
 import { build, cleanUpHubs, config, hubOn } from '../../../tests/support/hub';
-import { consoleHtml as consoleHtmlOf, fakeJenkins, freshState, HOST_FAILED, imageRun, stoppedStage } from '../../../tests/support/jenkins';
+import {
+  consoleHtml as consoleHtmlOf,
+  mockJenkins,
+  freshState,
+  HOST_FAILED,
+  imageRun,
+  stoppedStage,
+} from '../../../tests/support/jenkins';
 
 import { Hub } from './hub';
 import { Jenkins } from './jenkins';
@@ -33,7 +40,16 @@ const stored = (number: number, over: Partial<StoredBuild> = {}): StoredBuild =>
   parser: PARSER_VERSION,
   model: MODEL_VERSION,
   meta: meta(number),
-  view: { job: 'ci', number, state: 'unknown', startedAt: 1, stages: [], lanes: [], artifacts: [], plan: null } as unknown as BuildView,
+  view: {
+    job: 'ci',
+    number,
+    state: 'unknown',
+    startedAt: 1,
+    stages: [],
+    lanes: [],
+    artifacts: [],
+    plan: null,
+  } as unknown as BuildView,
   hasJunit: false,
   ...over,
 });
@@ -44,7 +60,12 @@ async function restoredFrom(fill: (store: Store, dir: string) => Promise<void>) 
   dirs.push(dir);
   const store = new Store(dir);
   await fill(store, dir);
-  const hub = new Hub(config, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, fakeJenkins(freshState())), null, store);
+  const hub = new Hub(
+    config,
+    new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, mockJenkins(freshState())),
+    null,
+    store,
+  );
   await hub.ready;
   hub.dispose();
   return { hub, store };
@@ -87,10 +108,31 @@ describe('builds kept on disk when the process starts', () => {
   });
 });
 
+describe('a build whose record is already on disk when it settles', () => {
+  it('does not fetch the record again', async () => {
+    const state = freshState();
+    const artifacts = [{ name: 'build-a.json', path: 'records/build-a.json' }];
+    state.jobs.ci = [build(6, { artifacts })];
+    state.files['records/build-a.json'] = '{"schema":1}';
+    const { hub, store } = await hubOn(state);
+    await store.saveRecord('ci', 6, 'a', '{"schema":1,"kept":true}');
+
+    await hub.refresh();
+    await vi.waitFor(() => {
+      expect(hub.run('ci', 6)).not.toBeNull();
+    });
+
+    expect(state.asked.filter((p) => p.includes('/artifact/'))).toEqual([]);
+    expect(await store.loadRecord('ci', 6, 'a')).toBe('{"schema":1,"kept":true}');
+  });
+});
+
 describe('the steps and log of a build', () => {
   const settledHub = async () => {
     const state = freshState();
-    state.jobs.ci = [build(3, { result: 'FAILURE', events: imageRun({ plan: true, host: HOST_FAILED, closed: true }) })];
+    state.jobs.ci = [
+      build(3, { result: 'FAILURE', events: imageRun({ plan: true, host: HOST_FAILED, closed: true }) }),
+    ];
     const made = await hubOn(state);
     await made.hub.refresh();
     return made;
@@ -116,8 +158,26 @@ describe('the steps and log of a build', () => {
           suites: [
             {
               cases: [
-                { className: 'tests.host_suite.test_x', name: 'test_a', status: 'PASSED', duration: 2, errorDetails: null, errorStackTrace: null, stdout: null, stderr: null },
-                { className: 'tests.host_suite.test_x', name: 'test_b', status: 'FAILED', duration: 1, errorDetails: 'reported', errorStackTrace: null, stdout: null, stderr: null },
+                {
+                  className: 'tests.host_suite.test_x',
+                  name: 'test_a',
+                  status: 'PASSED',
+                  duration: 2,
+                  errorDetails: null,
+                  errorStackTrace: null,
+                  stdout: null,
+                  stderr: null,
+                },
+                {
+                  className: 'tests.host_suite.test_x',
+                  name: 'test_b',
+                  status: 'FAILED',
+                  duration: 1,
+                  errorDetails: 'reported',
+                  errorStackTrace: null,
+                  stdout: null,
+                  stderr: null,
+                },
               ],
             },
           ],
@@ -171,7 +231,20 @@ describe('the output of one test', () => {
         junit: junit
           ? {
               suites: [
-                { cases: [{ className: 'tests.host_suite.test_x', name: 'test_b', status: 'FAILED', duration: 1, errorDetails: null, errorStackTrace: 'trace one\ntrace two', stdout: null, stderr: null }] },
+                {
+                  cases: [
+                    {
+                      className: 'tests.host_suite.test_x',
+                      name: 'test_b',
+                      status: 'FAILED',
+                      duration: 1,
+                      errorDetails: null,
+                      errorStackTrace: 'trace one\ntrace two',
+                      stdout: null,
+                      stderr: null,
+                    },
+                  ],
+                },
               ],
             }
           : null,
@@ -181,22 +254,22 @@ describe('the output of one test', () => {
     await made.hub.refresh();
     return made.hub;
   };
-  const B = 'tests/host_suite/test_x.py::test_b';
+  const testB = 'tests/host_suite/test_x.py::test_b';
 
   it('gives the lines of the test from where the page last stopped, how many there are and why it failed', async () => {
     const hub = await failing();
 
-    const got = await hub.testOutput('ci', 3, 'a', 'host_suite', B, 0);
+    const got = await hub.testOutput('ci', 3, 'a', 'host_suite', testB, 0);
 
     expect(got?.failure).toEqual(['E   assert 1 == 2']);
     expect(got).toMatchObject({ lines: expect.any(Array) as string[], total: expect.any(Number) as number });
-    expect((await hub.testOutput('ci', 3, 'a', 'host_suite', B, 99))?.lines).toEqual([]);
+    expect((await hub.testOutput('ci', 3, 'a', 'host_suite', testB, 99))?.lines).toEqual([]);
   });
 
   it('takes the failure from the stored test report when the console held none', async () => {
     const hub = await failing(true);
 
-    const got = await hub.testOutput('ci', 3, 'a', 'host_suite', B, 0);
+    const got = await hub.testOutput('ci', 3, 'a', 'host_suite', testB, 0);
 
     expect(got?.failure.length).toBeGreaterThan(0);
   });
@@ -205,8 +278,8 @@ describe('the output of one test', () => {
     const hub = await failing();
 
     expect(await hub.testOutput('ci', 3, 'a', 'host_suite', 'x.py::nope', 0)).toBeNull();
-    expect(await hub.testOutput('ci', 3, 'a', 'other', B, 0)).toBeNull();
-    expect(await hub.testOutput('ci', 99, 'a', 'host_suite', B, 0)).toBeNull();
+    expect(await hub.testOutput('ci', 3, 'a', 'other', testB, 0)).toBeNull();
+    expect(await hub.testOutput('ci', 99, 'a', 'host_suite', testB, 0)).toBeNull();
   });
 
   it('is empty-handed for a stage that stopped before pytest', async () => {
@@ -216,7 +289,7 @@ describe('the output of one test', () => {
     await hub.refresh();
     const dir = hub.snapshot().tests.find((t) => t.stepId === null)?.dir ?? '';
 
-    expect(await hub.testOutput('ci', 3, 'a', dir, B, 0)).toBeNull();
+    expect(await hub.testOutput('ci', 3, 'a', dir, testB, 0)).toBeNull();
   });
 });
 
@@ -230,7 +303,12 @@ describe('the loop that keeps the pages current', () => {
     state.jobs.ci = [build(1)];
     const dir = await mkdtemp(join(tmpdir(), 'souschef-'));
     dirs.push(dir);
-    const hub = new Hub({ ...config, watchedMs: 5, idleMs: 5 }, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, fakeJenkins(state)), null, new Store(dir));
+    const hub = new Hub(
+      { ...config, watchedMs: 5, idleMs: 5 },
+      new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, mockJenkins(state)),
+      null,
+      new Store(dir),
+    );
 
     await vi.waitFor(() => {
       expect(hub.run('ci', 1)).not.toBeNull();
@@ -251,7 +329,12 @@ describe('the loop that keeps the pages current', () => {
     state.jobs.ci = [build(1)];
     const dir = await mkdtemp(join(tmpdir(), 'souschef-'));
     dirs.push(dir);
-    const hub = new Hub({ ...config, watchedMs: 1, idleMs: 1e9 }, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, fakeJenkins(state)), null, new Store(dir));
+    const hub = new Hub(
+      { ...config, watchedMs: 1, idleMs: 1e9 },
+      new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, mockJenkins(state)),
+      null,
+      new Store(dir),
+    );
     await hub.ready;
     await vi.waitFor(() => {
       expect(hub.run('ci', 1)).not.toBeNull();
@@ -282,10 +365,23 @@ describe('the loop that keeps the pages current', () => {
 
   it('gives up waiting for a Jenkins that does not answer in time', async () => {
     const state = freshState();
-    const slow = fakeJenkins(state);
+    const slow = mockJenkins(state);
     const dir = await mkdtemp(join(tmpdir(), 'souschef-'));
     dirs.push(dir);
-    const hub = new Hub(config, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, (u, i) => new Promise((r) => setTimeout(() => { r(slow(u, i)); }, 200))), null, new Store(dir));
+    const hub = new Hub(
+      config,
+      new Jenkins(
+        { url: 'http://jenkins.invalid', user: 'u', password: 'p' },
+        (u, i) =>
+          new Promise((r) =>
+            setTimeout(() => {
+              r(slow(u, i));
+            }, 200),
+          ),
+      ),
+      null,
+      new Store(dir),
+    );
     await hub.ready;
     hub.dispose();
 

@@ -7,8 +7,7 @@ import { freshState, HOST_FAILED, imageRun } from '../../../tests/support/jenkin
 import { Hub } from './hub';
 import { Jenkins } from './jenkins';
 import { Store } from './store';
-import { fakeJenkins } from '../../../tests/support/jenkins';
-
+import { mockJenkins } from '../../../tests/support/jenkins';
 
 cleanUpHubs();
 
@@ -26,7 +25,7 @@ describe('the job listing', () => {
     expect(hub.jenkinsLink('team/ci', 1)).toBe('http://jenkins.invalid/job/team/job/ci/1/');
   });
 
-  it('remembers where a job lives only when Jenkins gives an address, and takes a job without builds as a folder', async () => {
+  it('remembers where a job lives only when Jenkins gives an address; a job without builds is a folder', async () => {
     const state = freshState();
     state.listing = { jobs: [entry({ url: undefined, builds: [] }), { name: 'folder' }] };
     const { hub } = await hubOn(state, { jenkinsPublicUrl: 'http://jenkins.invalid' });
@@ -91,7 +90,12 @@ describe('a build whose parts Jenkins cannot give', () => {
 describe('the order of what is listed', () => {
   it('puts a run not yet started first, and those started together by their number', async () => {
     const state = freshState();
-    const waiting = (n: number) => build(n, { building: true, result: null, events: [{ type: 'node', id: 2, startId: 2, enclosingId: null, label: 'image (a)', name: '{ (image (a))' }] });
+    const waiting = (n: number) =>
+      build(n, {
+        building: true,
+        result: null,
+        events: [{ type: 'node', id: 2, startId: 2, enclosingId: null, label: 'image (a)', name: '{ (image (a))' }],
+      });
     state.jobs.ci = [waiting(1), waiting(2)];
     state.computers = [];
     const { hub } = await hubOn(state);
@@ -124,7 +128,9 @@ describe('the steps of a build that is running', () => {
 describe('a finished build whose console on disk is missing or different', () => {
   const settled = async () => {
     const state = freshState();
-    state.jobs.ci = [build(1, { events: imageRun({ plan: true, host: HOST_FAILED, closed: true }), result: 'FAILURE' })];
+    state.jobs.ci = [
+      build(1, { events: imageRun({ plan: true, host: HOST_FAILED, closed: true }), result: 'FAILURE' }),
+    ];
     const made = await hubOn(state);
     await made.hub.refresh();
     return made;
@@ -180,7 +186,12 @@ describe('the loop', () => {
   it('never starts when it is stopped as soon as it is made', async () => {
     const state = freshState();
     state.jobs.ci = [build(1)];
-    const hub = new Hub(config, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, fakeJenkins(state)), null, new Store('/nonexistent-dir-for-test'));
+    const hub = new Hub(
+      config,
+      new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, mockJenkins(state)),
+      null,
+      new Store('/nonexistent-dir-for-test'),
+    );
 
     hub.dispose();
     await hub.ready;
@@ -215,7 +226,16 @@ describe('the failure text of a test', () => {
           suites: [
             {
               cases: [
-                { className: 'tests.host_suite.test_x', name: 'test_b', status: 'FAILED', duration: 1, errorDetails: null, errorStackTrace: trace, stdout: null, stderr: null },
+                {
+                  className: 'tests.host_suite.test_x',
+                  name: 'test_b',
+                  status: 'FAILED',
+                  duration: 1,
+                  errorDetails: null,
+                  errorStackTrace: trace,
+                  stdout: null,
+                  stderr: null,
+                },
               ],
             },
           ],

@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { BuildRecord } from '../records';
 import { build, cleanUpHubs, hubOn } from '../../../tests/support/hub';
-import { freshState, type FakeBuild, type FakeState } from '../../../tests/support/jenkins';
+import { freshState, type MockBuild, type MockState } from '../../../tests/support/jenkins';
 
 cleanUpHubs();
 
-const base = JSON.parse(readFileSync(new URL('../../../tests/fixtures/build-record.json', import.meta.url), 'utf8')) as BuildRecord;
+const base = JSON.parse(
+  readFileSync(new URL('../../../tests/fixtures/build-record.json', import.meta.url), 'utf8'),
+) as BuildRecord;
 
 /** The fixture record, changed so that `n` recipes ran a compile task, as text. */
 const recordText = (n: number, over: Partial<BuildRecord> = {}, bare = false): string => {
@@ -28,18 +30,18 @@ const recordText = (n: number, over: Partial<BuildRecord> = {}, bare = false): s
 };
 
 const RECORD = 'records/build-a.json';
-const withRecord = (number: number, text: string | null, over: Partial<FakeBuild> = {}): [FakeBuild, string | null] => [
+const withRecord = (number: number, text: string | null, over: Partial<MockBuild> = {}): [MockBuild, string | null] => [
   build(number, { artifacts: text === null ? [] : [{ name: 'build-a.json', path: RECORD }], ...over }),
   text,
 ];
 
 /** A hub that has read the builds, each with its record archived (or none). */
 async function settledWith(
-  builds: Array<[FakeBuild, string | null]>,
+  builds: Array<[MockBuild, string | null]>,
   files: Record<string, string> = {},
   unreachable: string[] = [],
 ) {
-  const state: FakeState = freshState();
+  const state: MockState = freshState();
   state.jobs.ci = builds.map(([b]) => b);
   state.files[RECORD] = builds.find(([, text]) => text !== null)?.[1] ?? '';
   Object.assign(state.files, files);
@@ -74,20 +76,24 @@ describe('the record of a finished build', () => {
     expect(state.asked.filter((p) => p.includes('/artifact/records')).length).toBe(reads);
   });
 
-  it('says what the nearest earlier build with a record held, and how many recipes the earlier builds compiled', async () => {
+  it('says what the nearest earlier build with a record held, and how many recipes the others compiled', async () => {
     const hubs = await settledWith([
       withRecord(1, recordText(3)),
       withRecord(2, recordText(1)),
       withRecord(3, recordText(5)),
     ]);
-    // the fake serves one file per path; give each build its own copy on disk
+    // the mock serves one file per path; give each build its own copy on disk
     await hubs.store.saveRecord('ci', 1, 'a', recordText(3));
     await hubs.store.saveRecord('ci', 2, 'a', recordText(1));
     await hubs.store.saveRecord('ci', 3, 'a', recordText(5));
 
     const state = await hubs.hub.record('ci', 3, 'a');
 
-    expect(state).toMatchObject({ status: 'ready', earlierCompiled: [1, 3], previous: { job: 'ci', number: 2, rootfs_kib: 1234 } });
+    expect(state).toMatchObject({
+      status: 'ready',
+      earlierCompiled: [1, 3],
+      previous: { job: 'ci', number: 2, rootfs_kib: 1234 },
+    });
   });
 
   it('skips an earlier build whose record is missing or unreadable', async () => {
@@ -154,7 +160,10 @@ describe('the record of a finished build', () => {
     const other = await settledWith([withRecord(1, JSON.stringify({ schema: 2 }))]);
     const nothing = await settledWith([withRecord(1, 'null')]);
 
-    expect(await notJson.hub.record('ci', 1, 'a')).toEqual({ status: 'error', message: 'The record could not be read' });
+    expect(await notJson.hub.record('ci', 1, 'a')).toEqual({
+      status: 'error',
+      message: 'The record could not be read',
+    });
     expect(await other.hub.record('ci', 1, 'a')).toEqual({
       status: 'error',
       message: 'The record is of a kind this page does not read',

@@ -156,12 +156,7 @@ describe('console model (what the lines announce)', () => {
       said(3, 'bench-plan {"v":3}'),
     );
 
-    expect([m.commit, m.ref, m.commitMessage, m.plan]).toEqual([
-      '1234567890abcdef',
-      'origin/main',
-      'first',
-      '{"v":2}',
-    ]);
+    expect([m.commit, m.ref, m.commitMessage, m.plan]).toEqual(['1234567890abcdef', 'origin/main', 'first', '{"v":2}']);
   });
 
   it('reads the verdict, a skipped stage and a failed step from their lines', () => {
@@ -187,7 +182,7 @@ describe('console model (what the lines announce)', () => {
     expect(m.stages().map((s) => s.agent)).toEqual(['bench-1']);
   });
 
-  it('gives a stage the agent of the node block that encloses it, however deep, and none when no block names one', () => {
+  it('gives a stage the agent of the node block around it, however deep, and none without one', () => {
     const m = new ConsoleModel();
     m.apply([
       open(2, null, 'node', 'block'),
@@ -288,8 +283,8 @@ describe('what each stage checked out', () => {
   });
   const said = (node: number | null, text: string): LogEvent => ({ type: 'line', node, t: null, text });
   const checkout = (sha: string, ref = 'origin/main') => `Checking out Revision ${sha} (${ref})`;
-  const A = '1111111111111111';
-  const B = '2222222222222222';
+  const shaA = '1111111111111111';
+  const shaB = '2222222222222222';
   const modelOf = (...events: LogEvent[]): ConsoleModel => {
     const m = new ConsoleModel();
     m.apply(events);
@@ -300,11 +295,11 @@ describe('what each stage checked out', () => {
     const m = modelOf(
       open(2, null, '{ (image)', 'image'),
       open(3, 2, 'checkout'),
-      said(3, checkout(A)),
+      said(3, checkout(shaA)),
       said(3, 'Commit message: "fix the thing"'),
     );
 
-    expect(m.stages().map((s) => s.revision)).toEqual([{ commit: A, message: 'fix the thing' }]);
+    expect(m.stages().map((s) => s.revision)).toEqual([{ commit: shaA, message: 'fix the thing' }]);
   });
 
   it('keeps the build commit from the first checkout, and each stage its own', () => {
@@ -313,16 +308,16 @@ describe('what each stage checked out', () => {
       open(3, 2, 'checkout'),
       open(4, null, '{ (two)', 'two'),
       open(5, 4, 'checkout'),
-      said(3, checkout(A, 'origin/one')),
-      said(5, checkout(B, 'origin/two')),
+      said(3, checkout(shaA, 'origin/one')),
+      said(5, checkout(shaB, 'origin/two')),
     );
 
-    expect([m.commit, m.ref]).toEqual([A, 'origin/one']);
-    expect(m.stages().map((s) => s.revision?.commit)).toEqual([A, B]);
+    expect([m.commit, m.ref]).toEqual([shaA, 'origin/one']);
+    expect(m.stages().map((s) => s.revision?.commit)).toEqual([shaA, shaB]);
   });
 
-  it('ignores a checkout and a commit message that no node wrote, as the pipeline script is read before any stage', () => {
-    const m = modelOf(said(null, checkout(A)), said(null, 'Commit message: "script"'));
+  it('ignores a checkout and a commit message that no node wrote', () => {
+    const m = modelOf(said(null, checkout(shaA)), said(null, 'Commit message: "script"'));
 
     expect([m.commit, m.commitMessage]).toEqual([null, null]);
   });
@@ -345,25 +340,25 @@ describe('what each stage checked out', () => {
       open(11, 10, 'checkout'),
       open(12, 10, '{ (outer)', 'outer'),
       open(13, 12, '{ (inner)', 'inner'),
-      said(11, checkout(A)),
+      said(11, checkout(shaA)),
       said(11, 'Commit message: "from the block"'),
     );
 
     expect(m.stages().map((s) => [s.name, s.revision])).toEqual([
-      ['outer', { commit: A, message: 'from the block' }],
-      ['inner', { commit: A, message: 'from the block' }],
+      ['outer', { commit: shaA, message: 'from the block' }],
+      ['inner', { commit: shaA, message: 'from the block' }],
     ]);
   });
 
-  it('keeps a checkout under the node that wrote it when nothing encloses it, and a stage with nothing around it has none', () => {
+  it('keeps a checkout under its own node when nothing encloses it', () => {
     const m = modelOf(
       open(2, null, 'checkout'),
-      said(2, checkout(A)),
+      said(2, checkout(shaA)),
       open(5, null, '{ (alone)', 'alone'),
       open(6, 99, '{ (orphan)', 'orphan'),
     );
 
-    expect(m.commit).toBe(A);
+    expect(m.commit).toBe(shaA);
     expect(m.stages().map((s) => s.revision)).toEqual([null, null]);
   });
 
@@ -373,28 +368,28 @@ describe('what each stage checked out', () => {
       open(11, 10, 'withEnv'),
       open(12, 11, 'sh'),
       open(13, 10, '{ (image)', 'image'),
-      said(12, checkout(A)),
+      said(12, checkout(shaA)),
     );
 
-    expect(m.stages().map((s) => s.revision?.commit)).toEqual([A]);
+    expect(m.stages().map((s) => s.revision?.commit)).toEqual([shaA]);
   });
 
   it('stops looking up through steps that enclose each other in a ring', () => {
     const ring = (id: number, enclosing: number): LogEvent => open(id, enclosing, 'sh');
-    const m = modelOf(ring(2, 3), ring(3, 2), said(2, checkout(A)));
+    const m = modelOf(ring(2, 3), ring(3, 2), said(2, checkout(shaA)));
 
-    expect(m.commit).toBe(A);
+    expect(m.commit).toBe(shaA);
   });
 
   it('survives being saved and loaded, and loads a model stored before revisions were kept', () => {
-    const m = modelOf(open(2, null, '{ (image)', 'image'), open(3, 2, 'checkout'), said(3, checkout(A)));
+    const m = modelOf(open(2, null, '{ (image)', 'image'), open(3, 2, 'checkout'), said(3, checkout(shaA)));
     const saved = m.save();
 
     const same = ConsoleModel.load(JSON.parse(JSON.stringify(saved)) as Saved);
     const old = Object.fromEntries(Object.entries(saved).filter(([key]) => key !== 'revisions')) as unknown as Saved;
     const older = ConsoleModel.load(old);
 
-    expect(same.stages().map((s) => s.revision?.commit)).toEqual([A]);
+    expect(same.stages().map((s) => s.revision?.commit)).toEqual([shaA]);
     expect(older.stages().map((s) => s.revision)).toEqual([null]);
   });
 });

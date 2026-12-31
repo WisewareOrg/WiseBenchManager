@@ -3,7 +3,7 @@ import { countOutcomes, isPytest, parsePytest, readNodeId, summariseFailure } fr
 
 const session = (...texts: string[]) => [
   { t: null, text: '= test session starts =' },
-  ...texts.map((text, i) => ({ t: i * 1000 as number | null, text })),
+  ...texts.map((text, i) => ({ t: i * 1000, text })),
 ];
 const parse = (...texts: string[]) => parsePytest(session(...texts));
 
@@ -234,5 +234,4 @@ describe('the final banner without a duration', () => {
   it('reads a banner that names no duration', () => {
     expect(parse('=== no tests ran ===').summary).toMatchObject({ counts: {}, duration: '' });
   });
-
 });

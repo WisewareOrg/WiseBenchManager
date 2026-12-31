@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { JunitReport } from '../analyse';
 import type { Saved } from '../parse/console';
-import type { BuildView } from '../types';
+import { view } from '../../../tests/support/views';
 import { MODEL_VERSION, PARSER_VERSION, Store, type StoredBuild } from './store';
 
 const model: Saved = {
@@ -18,7 +18,17 @@ const model: Saved = {
   verdict: null,
 };
 const junit: JunitReport = { suites: [] };
-const stored = { parser: PARSER_VERSION, model: MODEL_VERSION, meta: {}, view: {} as BuildView, hasJunit: true } as StoredBuild;
+const stored: StoredBuild = {
+  parser: PARSER_VERSION,
+  model: MODEL_VERSION,
+  meta: {
+    build: { number: 1, result: 'SUCCESS', building: false, timestamp: 1, duration: 1, actions: [] },
+    stages: null,
+    artifacts: [],
+  },
+  view: view([]),
+  hasJunit: true,
+};
 
 describe('the folder of finished builds', () => {
   let dir = '';

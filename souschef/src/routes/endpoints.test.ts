@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Hub } from '$lib/server/hub';
-import { UpstreamError } from '$lib/server/upstream';
-import { build, cleanUpHubs, hubOn } from '../../tests/support/hub';
-import { freshState, HOST_FAILED, imageRun, type FakeBuild, type FakeState } from '../../tests/support/jenkins';
+import type { Hub } from '#lib/server/hub';
+import { UpstreamError } from '#lib/server/upstream';
+import { build, cleanUpHubs, eventOf, hubOf, hubOn } from '../../tests/support/hub';
+import { freshState, HOST_FAILED, imageRun, type MockBuild, type MockState } from '../../tests/support/jenkins';
 import { GET as record } from './api/builds/[job]/[number]/[board]/record/+server';
 import { GET as live } from './api/live/+server';
 import { GET as runs } from './api/runs/[job]/[number]/+server';
@@ -18,7 +18,7 @@ import { load as loadRun } from './runs/[job]/[number]/+page.server';
 import { load as loadTest } from './tests/[job]/[number]/[board]/[dir]/[...rest]/+page.server';
 
 let current: Hub;
-vi.mock('$lib/server', () => ({ getHub: () => current }));
+vi.mock('#lib/server', () => ({ getHub: () => current }));
 
 cleanUpHubs();
 
@@ -32,11 +32,11 @@ async function thrown(call: () => unknown): Promise<unknown> {
   return undefined;
 }
 
-const finished = (over: Partial<FakeBuild> = {}) =>
+const finished = (over: Partial<MockBuild> = {}) =>
   build(7, { result: 'FAILURE', events: imageRun({ plan: true, host: HOST_FAILED, closed: true }), ...over });
 
 /** A hub that has read the runs given, bound to the routes. */
-async function withHub(builds: FakeBuild[], tweak: (s: FakeState) => void = () => undefined, over = {}) {
+async function withHub(builds: MockBuild[], tweak: (s: MockState) => void = () => undefined, over = {}) {
   const state = freshState();
   state.jobs.ci = builds;
   tweak(state);
@@ -65,10 +65,10 @@ describe('/caches', () => {
   it('gives what the hub holds of bakery and the link to it', async () => {
     await withHub([], () => undefined, { bakeryPublicUrl: 'http://bakery.example' });
 
-    expect(loadCaches()).toEqual({
-      caches: expect.objectContaining({ health: expect.objectContaining({ error: 'Bakery is not configured' }) }) as unknown,
-      bakeryLink: 'http://bakery.example',
-    });
+    const page = loadCaches();
+
+    expect(page.bakeryLink).toBe('http://bakery.example');
+    expect(page.caches.health.error).toBe('Bakery is not configured');
   });
 });
 
@@ -86,35 +86,40 @@ describe('/api/runs', () => {
   it('gives the view of a run', async () => {
     await withHub([finished()]);
 
-    const res = await runs({ params: { job: 'ci', number: '7' } } as never);
+    const res = await runs(eventOf({ params: { job: 'ci', number: '7' } }));
 
     expect(((await res.json()) as { number: number }).number).toBe(7);
   });
 
-  it('answers 404 for a run Jenkins does not know, 502 for a Jenkins that cannot be reached, and passes other errors on', async () => {
+  it('answers 404 for an unknown run, 502 when Jenkins is unreachable, and passes other errors on', async () => {
     await withHub([]);
-    expect(await thrown(() => runs({ params: { job: 'ci', number: '9' } } as never))).toMatchObject({ status: 404 });
-    current = { open: () => Promise.reject(new UpstreamError('Jenkins is unreachable')) } as unknown as Hub;
-    expect(await thrown(() => runs({ params: { job: 'ci', number: '9' } } as never))).toMatchObject({
+    expect(await thrown(() => runs(eventOf({ params: { job: 'ci', number: '9' } })))).toMatchObject({ status: 404 });
+    current = hubOf({ open: () => Promise.reject(new UpstreamError('Jenkins is unreachable')) });
+    expect(await thrown(() => runs(eventOf({ params: { job: 'ci', number: '9' } })))).toMatchObject({
       status: 502,
       body: { message: 'Jenkins is unreachable' },
     });
-    current = { open: () => Promise.reject(new RangeError('bug')) } as unknown as Hub;
-    expect(await thrown(() => runs({ params: { job: 'ci', number: '9' } } as never))).toBeInstanceOf(RangeError);
+    current = hubOf({ open: () => Promise.reject(new RangeError('bug')) });
+    expect(await thrown(() => runs(eventOf({ params: { job: 'ci', number: '9' } })))).toBeInstanceOf(RangeError);
   });
 });
 
 describe('/api/tests', () => {
   const ask = (query: string) =>
-    testOutput({
-      params: { job: 'ci', number: '7', board: 'a', dir: 'host_suite' },
-      url: new URL(`http://x/api/tests/ci/7/a/host_suite${query}`),
-    } as never);
+    testOutput(
+      eventOf({
+        params: { job: 'ci', number: '7', board: 'a', dir: 'host_suite' },
+        url: new URL(`http://x/api/tests/ci/7/a/host_suite${query}`),
+      }),
+    );
 
   it('gives the output and failure of one test, from the line asked for', async () => {
     await withHub([finished()]);
 
-    const whole = (await (await ask('?id=tests/host_suite/test_x.py::test_b')).json()) as { failure: string[]; lines: string[] };
+    const whole = (await (await ask('?id=tests/host_suite/test_x.py::test_b')).json()) as {
+      failure: string[];
+      lines: string[];
+    };
     const after = (await (await ask('?id=tests/host_suite/test_x.py::test_b&after=500')).json()) as { lines: string[] };
 
     expect(whole.failure).toEqual(['E   assert 1 == 2']);
@@ -133,17 +138,17 @@ describe('/api/builds record', () => {
   it('gives the state of the record of a build', async () => {
     await withHub([finished()]);
 
-    const res = await record({ params: { job: 'ci', number: '7', board: 'a' } } as never);
+    const res = await record(eventOf({ params: { job: 'ci', number: '7', board: 'a' } }));
 
     expect(await res.json()).toEqual({ status: 'none' });
   });
 });
 
 describe('/download', () => {
-  const files = (s: FakeState) => {
+  const files = (s: MockState) => {
     s.files['out/my image.wic'] = 'bits';
   };
-  const get = (path: string) => download({ params: { job: 'ci', number: '7', path } } as never);
+  const get = (path: string) => download(eventOf({ params: { job: 'ci', number: '7', path } }));
 
   it('streams a file of the run with a safe name and without Jenkins address or credentials', async () => {
     await withHub([finished({ artifacts: [{ name: 'image', path: 'out/my image.wic' }] })], files);
@@ -159,8 +164,8 @@ describe('/download', () => {
   it('passes on the length Jenkins gave', async () => {
     await withHub([finished({ artifacts: [{ name: 'image', path: 'out/my image.wic' }] })], files);
     const base = current.download.bind(current);
-    current.download = ((...a: Parameters<Hub['download']>) =>
-      base(...a)?.then((r) => new Response(r.body, { headers: { 'content-length': '4' } }))) as Hub['download'];
+    current.download = (job, number, path) =>
+      base(job, number, path)?.then((r) => new Response(r.body, { headers: { 'content-length': '4' } })) ?? null;
 
     expect((await get('out/my image.wic')).headers.get('content-length')).toBe('4');
   });
@@ -173,22 +178,22 @@ describe('/download', () => {
   });
 
   it('answers 404 for an answer without a body', async () => {
-    current = { download: () => Promise.resolve(new Response(null)) } as unknown as Hub;
+    current = hubOf({ download: () => Promise.resolve(new Response(null)) });
 
     expect(await thrown(() => get('x'))).toMatchObject({ status: 404 });
   });
 
   it('answers 502 when Jenkins cannot be reached, and passes other errors on', async () => {
-    current = { download: () => Promise.reject(new UpstreamError('Jenkins is unreachable')) } as unknown as Hub;
+    current = hubOf({ download: () => Promise.reject(new UpstreamError('Jenkins is unreachable')) });
     expect(await thrown(() => get('x'))).toMatchObject({ status: 502 });
-    current = { download: () => Promise.reject(new RangeError('bug')) } as unknown as Hub;
+    current = hubOf({ download: () => Promise.reject(new RangeError('bug')) });
     expect(await thrown(() => get('x'))).toBeInstanceOf(RangeError);
   });
 });
 
 describe('the console of a run', () => {
   const log = (query = '') =>
-    loadLog({ params: { job: 'ci', number: '7' }, url: new URL(`http://x/runs/ci/7/log${query}`) } as never);
+    loadLog(eventOf({ params: { job: 'ci', number: '7' }, url: new URL(`http://x/runs/ci/7/log${query}`) }));
 
   it('is the whole console, its length and what it is the console of', async () => {
     await withHub([finished()]);
@@ -206,7 +211,10 @@ describe('the console of a run', () => {
 
     const page = await log(`?node=${String(hostId)}`);
 
-    expect(page).toMatchObject({ scope: 'pytest tests/host_suite -v'.replace('pytest', 'pytest'), nodeQuery: `&node=${String(hostId)}` });
+    expect(page).toMatchObject({
+      scope: 'pytest tests/host_suite -v'.replace('pytest', 'pytest'),
+      nodeQuery: `&node=${String(hostId)}`,
+    });
   });
 
   it('is the whole console under a step id the run does not have', async () => {
@@ -218,7 +226,12 @@ describe('the console of a run', () => {
   });
 
   it('is cut to its last 4000 lines unless all of it is asked for', async () => {
-    const lines = Array.from({ length: 4100 }, (_, i) => ({ type: 'line' as const, node: 4, t: 1000 + i, text: `l${String(i)}` }));
+    const lines = Array.from({ length: 4100 }, (_, i) => ({
+      type: 'line' as const,
+      node: 4,
+      t: 1000 + i,
+      text: `l${String(i)}`,
+    }));
     await withHub([finished({ events: [...imageRun({ closed: true }), ...lines] })]);
 
     const cut = await log();
@@ -232,11 +245,11 @@ describe('the console of a run', () => {
   });
 
   it('is 404 for a run Jenkins cannot be asked about', async () => {
-    current = {
+    current = hubOf({
       run: () => null,
       open: () => Promise.reject(new UpstreamError('x')),
       rawLog: () => Promise.resolve(null),
-    } as unknown as Hub;
+    });
 
     expect(await thrown(() => log())).toMatchObject({ status: 404 });
   });
@@ -253,7 +266,7 @@ describe('the console of a run', () => {
 });
 
 describe('a Jenkins run, which has no page of its own', () => {
-  const go = (number = '7') => thrown(() => loadRun({ params: { job: 'ci', number } } as never));
+  const go = (number = '7') => thrown(() => loadRun(eventOf({ params: { job: 'ci', number } })));
 
   it('sends you to its first failed test run', async () => {
     await withHub([finished()]);
@@ -262,7 +275,9 @@ describe('a Jenkins run, which has no page of its own', () => {
   });
 
   it('sends you to the test run that is running when none failed', async () => {
-    await withHub([build(7, { building: true, result: null, events: imageRun({ plan: true, host: HOST_FAILED.slice(0, 4) }) })]);
+    await withHub([
+      build(7, { building: true, result: null, events: imageRun({ plan: true, host: HOST_FAILED.slice(0, 4) }) }),
+    ]);
 
     expect(await go()).toMatchObject({ status: 307, location: '/tests/ci/7/a/host_suite' });
   });
@@ -283,7 +298,11 @@ describe('a Jenkins run, which has no page of its own', () => {
   });
 
   it('says 404 for a run Jenkins cannot be asked about', async () => {
-    current = { ready: Promise.resolve(), run: () => null, open: () => Promise.reject(new UpstreamError('x')) } as unknown as Hub;
+    current = hubOf({
+      ready: Promise.resolve(),
+      run: () => null,
+      open: () => Promise.reject(new UpstreamError('x')),
+    });
 
     expect(await go()).toMatchObject({ status: 404 });
   });
@@ -297,8 +316,7 @@ describe('a Jenkins run, which has no page of its own', () => {
 });
 
 describe('the build page', () => {
-  const load = (number = '7', board = 'a') =>
-    loadBuild({ params: { job: 'ci', number, board, section: '' } } as never);
+  const load = (number = '7', board = 'a') => loadBuild(eventOf({ params: { job: 'ci', number, board, section: '' } }));
 
   it('holds the build of one board and the topic to follow it', async () => {
     await withHub([finished()]);
@@ -311,13 +329,22 @@ describe('the build page', () => {
 
   it('opens a run the hub has not met, and shows nothing for one Jenkins cannot be asked about', async () => {
     await withHub([]);
-    current = { ready: Promise.resolve(), run: () => null, open: () => Promise.reject(new UpstreamError('x')), buildPage: () => null } as unknown as Hub;
+    current = hubOf({
+      ready: Promise.resolve(),
+      run: () => null,
+      open: () => Promise.reject(new UpstreamError('x')),
+      buildPage: () => null,
+    });
 
     expect((await load()).page).toBeNull();
   });
 
   it('fails for an error that is not about Jenkins', async () => {
-    current = { ready: Promise.resolve(), run: () => null, open: () => Promise.reject(new RangeError('bug')) } as unknown as Hub;
+    current = hubOf({
+      ready: Promise.resolve(),
+      run: () => null,
+      open: () => Promise.reject(new RangeError('bug')),
+    });
 
     expect(await thrown(() => load())).toBeInstanceOf(RangeError);
   });
@@ -325,7 +352,7 @@ describe('the build page', () => {
 
 describe('the test run page', () => {
   const load = (rest = '') =>
-    loadTest({ params: { job: 'ci', number: '7', board: 'a', dir: 'host_suite', rest } } as never);
+    loadTest(eventOf({ params: { job: 'ci', number: '7', board: 'a', dir: 'host_suite', rest } }));
 
   it('holds the test run, the topic to follow it, and the test picked by the address', async () => {
     await withHub([finished()]);
@@ -339,9 +366,18 @@ describe('the test run page', () => {
   });
 
   it('shows nothing for a run Jenkins cannot be asked about, and fails for any other error', async () => {
-    current = { ready: Promise.resolve(), run: () => null, open: () => Promise.reject(new UpstreamError('x')), testPage: () => null } as unknown as Hub;
+    current = hubOf({
+      ready: Promise.resolve(),
+      run: () => null,
+      open: () => Promise.reject(new UpstreamError('x')),
+      testPage: () => null,
+    });
     expect((await load()).page).toBeNull();
-    current = { ready: Promise.resolve(), run: () => null, open: () => Promise.reject(new RangeError('bug')) } as unknown as Hub;
+    current = hubOf({
+      ready: Promise.resolve(),
+      run: () => null,
+      open: () => Promise.reject(new RangeError('bug')),
+    });
     expect(await thrown(() => load())).toBeInstanceOf(RangeError);
   });
 });
@@ -350,7 +386,7 @@ describe('/api/live', () => {
   const open = (topics: string[]) => {
     const abort = new AbortController();
     const url = new URL(`http://x/api/live?${topics.map((t) => `t=${encodeURIComponent(t)}`).join('&')}`);
-    const res = live({ url, request: new Request(url, { signal: abort.signal }) } as never);
+    const res = live(eventOf({ url, request: new Request(url, { signal: abort.signal }) }));
     return { res, abort, reader: res.body!.getReader() };
   };
   const text = async (reader: ReadableStreamDefaultReader<Uint8Array>) =>
@@ -400,7 +436,7 @@ describe('/api/live', () => {
   it('ends when the process is told to stop', async () => {
     await withHub([]);
     const { reader } = open([]);
-    const { endStreams } = await import('$lib/server/shutdown');
+    const { endStreams } = await import('#lib/server/shutdown');
 
     endStreams();
 
@@ -410,12 +446,12 @@ describe('/api/live', () => {
   it('does not release a stream twice when a message still arrives after the reader cancelled it', async () => {
     const listeners: Array<(payload: string) => void> = [];
     const unsubscribed = vi.fn();
-    current = {
+    current = hubOf({
       subscribe: (_topic: string, listener: (payload: string) => void) => {
         listeners.push(listener);
         return unsubscribed;
       },
-    } as unknown as Hub;
+    });
     const { reader } = open(['core']);
     await reader.cancel();
     unsubscribed.mockClear();

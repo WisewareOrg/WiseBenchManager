@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { build, cleanUpHubs, hubOn } from '../../../tests/support/hub';
-import { freshState, HOST_FAILED, HOST_PASSED, imageRun, stoppedStage, type FakeBuild } from '../../../tests/support/jenkins';
+import {
+  freshState,
+  HOST_FAILED,
+  HOST_PASSED,
+  imageRun,
+  stoppedStage,
+  type MockBuild,
+} from '../../../tests/support/jenkins';
 
 cleanUpHubs();
 
@@ -19,8 +26,8 @@ const FAILED_B_AND_C = [
 ];
 
 /** Builds 5 (all passed), 6 (b failed) and 7 (b and c failed) of one job, two board types each. */
-const history = (): FakeBuild[] => {
-  const run = (number: number, host: string[]): FakeBuild =>
+const history = (): MockBuild[] => {
+  const run = (number: number, host: string[]): MockBuild =>
     build(number, {
       result: 'FAILURE',
       events: [
@@ -50,7 +57,7 @@ describe('the page of a test run', () => {
     expect(page?.jenkinsLink).toBe('http://jenkins.example/ci/job/ci/7/');
   });
 
-  it('says for each failed test how the newest earlier run that ran it went, and nothing for a test no earlier run ran', async () => {
+  it('says how the newest earlier run that ran each failed test went, and nothing for a test none ran', async () => {
     const state = freshState();
     state.jobs.ci = history();
     const { hub } = await hubOn(state);
@@ -88,7 +95,7 @@ describe('the page of a test run', () => {
     expect(tests?.every((t) => t.earlier === undefined)).toBe(true);
   });
 
-  it('has no step for a test run whose stage stopped before pytest, and no link when Jenkins has no public address', async () => {
+  it('has no step for a test run that stopped before pytest, and no link without a public address', async () => {
     const state = freshState();
     state.jobs.ci = [
       build(9, {
@@ -118,8 +125,23 @@ describe('the page of a test run', () => {
   });
 });
 
+describe('the page of a test run whose board has no build', () => {
+  it('holds no build', async () => {
+    const state = freshState();
+    const noBuild = imageRun({ closed: true }).filter((e) => !(e.type === 'line' && e.node === 3));
+    state.jobs.ci = [build(9, { events: noBuild })];
+    const { hub } = await hubOn(state);
+    await hub.refresh();
+
+    const page = hub.testPage('ci', 9, 'unknown', 'host_suite');
+
+    expect(page?.run.dir).toBe('host_suite');
+    expect(page?.build).toBeNull();
+  });
+});
+
 describe('the page of a build', () => {
-  it('holds the build, its steps, its test runs, what is still to come for it and the other parts of the run', async () => {
+  it('holds the build, its steps, its test runs, what is to come for it and the other parts of the run', async () => {
     const state = freshState();
     state.jobs.ci = [{ ...history().at(2)!, building: true, result: null }];
     const { hub } = await hubOn(state);
@@ -139,7 +161,7 @@ describe('the page of a build', () => {
     expect(page?.jenkinsLink).toBeNull();
   });
 
-  it('is nothing for a run or a board that is not there, and unknown names the build whose board cannot be told', async () => {
+  it('is nothing for a run or a board that is not there', async () => {
     const state = freshState();
     state.jobs.ci = history().slice(0, 1);
     const { hub } = await hubOn(state);
@@ -153,7 +175,10 @@ describe('the page of a build', () => {
 
 describe('the links to Jenkins and bakery', () => {
   it('is the public address of the job or the run, none when nothing is configured', async () => {
-    const { hub } = await hubOn(freshState(), { jenkinsPublicUrl: 'http://jenkins.example/', bakeryPublicUrl: 'http://bakery.example' });
+    const { hub } = await hubOn(freshState(), {
+      jenkinsPublicUrl: 'http://jenkins.example/',
+      bakeryPublicUrl: 'http://bakery.example',
+    });
     const none = await hubOn(freshState());
 
     expect(hub.jenkinsLink('folder/ci')).toBe('http://jenkins.example/job/folder/job/ci/');

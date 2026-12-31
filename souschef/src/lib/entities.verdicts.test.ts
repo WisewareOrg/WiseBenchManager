@@ -14,7 +14,7 @@ describe('the board an address names', () => {
 
 describe('the build verdict', () => {
   const verdictOf = (steps = [bakeStep({})], stageOver = {}, viewOver: Partial<BuildView> = {}) =>
-    derive(view([stage({ steps, ...stageOver })], viewOver)).builds[0]?.verdict;
+    derive(view([stage({ steps, ...stageOver })], viewOver)).builds.at(0)!.verdict;
 
   it('says it waits for a machine when the stage has neither an agent nor a step', () => {
     expect(verdictOf([], { agent: null, state: 'running' })).toBe('Waiting for the machine');
@@ -29,9 +29,7 @@ describe('the build verdict', () => {
 
     expect(verdictOf([failed], { state: 'failed' })).toBe('Stopped at checkout');
     expect(verdictOf([], { state: 'failed' })).toBe('Stopped before its first step');
-    expect(verdictOf([step({ command: 'unstash', state: 'passed' })], { state: 'aborted' })).toBe(
-      'Stopped at unstash',
-    );
+    expect(verdictOf([step({ command: 'unstash', state: 'passed' })], { state: 'aborted' })).toBe('Stopped at unstash');
   });
 
   it('gives the percentage of tasks done while BitBake runs them', () => {
@@ -79,23 +77,23 @@ describe('a build in its lane', () => {
     const bake = bakeStep({}, { id: 1, lastAt: 5000 });
     const push = step({ id: 2, lastAt: 7000, cachePush: { scanned: 1, uploaded: 1, present: 0, failed: 0 } });
 
-    const [build] = derive(view([stage({ steps: [bake, push], startedAt: 1000, waitedMs: 0 })])).builds;
+    const build = derive(view([stage({ steps: [bake, push], startedAt: 1000, waitedMs: 0 })])).builds.at(0)!;
 
     expect(build).toMatchObject({ endedAt: 7000, durationMs: 6000, stepIds: [1, 2] });
   });
 
   it('starts when the machine was got, after a wait', () => {
-    const [build] = derive(
+    const build = derive(
       view([stage({ steps: [bakeStep({})], startedAt: 0, firstStepAt: 30_000, waitedMs: 30_000 })]),
-    ).builds;
+    ).builds.at(0)!;
 
-    expect(build?.startedAt).toBe(30_000);
+    expect(build.startedAt).toBe(30_000);
   });
 
   it('has no end while it runs and no progress before tasks are counted', () => {
     const running = bakeStep({ phase: 'parsing recipes' }, { state: 'running' });
 
-    const [build] = derive(view([stage({ state: 'running', steps: [running] })])).builds;
+    const build = derive(view([stage({ state: 'running', steps: [running] })])).builds.at(0)!;
 
     expect(build).toMatchObject({ endedAt: null, durationMs: null, progress: null, tasks: null });
   });
@@ -110,7 +108,7 @@ describe('a build in its lane', () => {
       { state: 'running' },
     );
 
-    const [build] = derive(view([stage({ state: 'running', steps: [running] })])).builds;
+    const build = derive(view([stage({ state: 'running', steps: [running] })])).builds.at(0)!;
 
     expect(build).toMatchObject({ progress: 25, tasks: { done: 1, total: 4, running: 1 } });
   });
@@ -118,58 +116,71 @@ describe('a build in its lane', () => {
 
 describe('the test run verdict', () => {
   const run = (texts: string[], over = {}) =>
-    derive(view([stage({ steps: [pytestStep('pytest tests/host_suite -v', texts, over)] })])).tests[0];
+    derive(view([stage({ steps: [pytestStep('pytest tests/host_suite -v', texts, over)] })])).tests.at(0)!;
 
   it('counts what is done of what is expected while it runs, and the failures so far', () => {
     const t = run([SESSION, 'collected 3 items', 'a.py::t1 FAILED', 'a.py::t2'], { state: 'running' });
 
-    expect(t?.verdict).toBe('Host suite tests, 1 of 3 done, 1 failed');
-    expect(t?.current).toMatchObject({ name: 'T2' });
-    expect(t?.progress).toBeCloseTo(33.3, 0);
+    expect(t.verdict).toBe('Host suite tests, 1 of 3 done, 1 failed');
+    expect(t.current).toMatchObject({ name: 'T2' });
+    expect(t.progress).toBeCloseTo(33.3, 0);
   });
 
   it('puts a question mark where the total is not known', () => {
     const t = run([SESSION, 'a.py::t1'], { state: 'running' });
 
-    expect(t?.verdict).toBe('Host suite tests, 0 of ? done');
-    expect(t?.progress).toBeNull();
+    expect(t.verdict).toBe('Host suite tests, 0 of ? done');
+    expect(t.progress).toBeNull();
   });
 
   it('says it stopped, with what was done', () => {
     const t = run([SESSION, 'collected 3 items', 'a.py::t1 PASSED'], { state: 'aborted' });
 
-    expect(t?.verdict).toBe('Host suite tests stopped, 1 of 3 done');
+    expect(t.verdict).toBe('Host suite tests stopped, 1 of 3 done');
   });
 
   it('says how many of the tests failed, by the final banner', () => {
-    const t = run([SESSION, 'collected 3 items', 'a.py::t1 FAILED', 'a.py::t2 PASSED', 'a.py::t3 ERROR', '= 1 failed, 1 error, 1 passed in 2s ='], {
-      state: 'failed',
-    });
+    const t = run(
+      [
+        SESSION,
+        'collected 3 items',
+        'a.py::t1 FAILED',
+        'a.py::t2 PASSED',
+        'a.py::t3 ERROR',
+        '= 1 failed, 1 error, 1 passed in 2s =',
+      ],
+      {
+        state: 'failed',
+      },
+    );
 
-    expect(t?.verdict).toBe('2 of 3 host suite tests failed');
-    expect(t?.counts).toMatchObject({ passed: 1, failed: 2, done: 3, total: 3 });
+    expect(t.verdict).toBe('2 of 3 host suite tests failed');
+    expect(t.counts).toMatchObject({ passed: 1, failed: 2, done: 3, total: 3 });
   });
 
   it('counts the listed tests when the run has no banner, and the done ones when it has no total', () => {
     const t = run([SESSION, 'a.py::t1 FAILED', 'a.py::t2 SKIPPED (no board)'], { state: 'failed' });
 
-    expect(t?.verdict).toBe('1 of 2 host suite tests failed');
-    expect(t?.counts).toEqual({ passed: 0, failed: 1, skipped: 1, done: 2, total: null });
+    expect(t.verdict).toBe('1 of 2 host suite tests failed');
+    expect(t.counts).toEqual({ passed: 0, failed: 1, skipped: 1, done: 2, total: null });
   });
 
   it('counts the skipped ones from the banner', () => {
-    const t = run([SESSION, 'collected 2 items', 'a.py::t1 PASSED', 'a.py::t2 SKIPPED', '= 1 passed, 1 skipped in 1s ='], {
-      state: 'passed',
-    });
+    const t = run(
+      [SESSION, 'collected 2 items', 'a.py::t1 PASSED', 'a.py::t2 SKIPPED', '= 1 passed, 1 skipped in 1s ='],
+      {
+        state: 'passed',
+      },
+    );
 
-    expect(t?.verdict).toBe('1 test passed');
-    expect(t?.counts).toMatchObject({ skipped: 1, passed: 1, total: 2 });
+    expect(t.verdict).toBe('1 test passed');
+    expect(t.counts).toMatchObject({ skipped: 1, passed: 1, total: 2 });
   });
 
   it('takes the end of the banner as the total of a run that selected nothing', () => {
     const t = run([SESSION, '= 2 passed in 1s ='], { state: 'passed' });
 
-    expect(t?.counts).toMatchObject({ passed: 2, done: 0, total: 0 });
+    expect(t.counts).toMatchObject({ passed: 2, done: 0, total: 0 });
   });
 
   it('names at most five of the failing tests', () => {
@@ -177,22 +188,21 @@ describe('the test run verdict', () => {
 
     const t = run([SESSION, ...rows, '= 7 failed in 1s ='], { state: 'failed' });
 
-    expect(t?.failing.map((f) => f.id)).toEqual(['a.py::t0', 'a.py::t1', 'a.py::t2', 'a.py::t3', 'a.py::t4']);
+    expect(t.failing.map((f) => f.id)).toEqual(['a.py::t0', 'a.py::t1', 'a.py::t2', 'a.py::t3', 'a.py::t4']);
   });
 
   it('names the failures a run printed without test names', () => {
-    const t = run(
-      [SESSION, 'a.py F', '= FAILURES =', '___ mod.test_a_b[TST9] ___', 'E   boom', '= 1 failed in 1s ='],
-      { state: 'failed' },
-    );
+    const t = run([SESSION, 'a.py F', '= FAILURES =', '___ mod.test_a_b[TST9] ___', 'E   boom', '= 1 failed in 1s ='], {
+      state: 'failed',
+    });
 
-    expect(t?.failing).toEqual([{ id: 'mod.test_a_b[TST9]', name: 'A b', tag: 'TST9' }]);
+    expect(t.failing).toEqual([{ id: 'mod.test_a_b[TST9]', name: 'A b', tag: 'TST9' }]);
   });
 });
 
 describe('the directory of a test run', () => {
   const dirOf = (command: string) =>
-    derive(view([stage({ steps: [pytestStep(command, [SESSION, '= 1 passed in 1s =']) ] })])).tests[0]?.dir;
+    derive(view([stage({ steps: [pytestStep(command, [SESSION, '= 1 passed in 1s ='])] })])).tests.at(0)!.dir;
 
   it('is the last part of the directory pytest was pointed at, without a trailing slash', () => {
     expect(dirOf('ssh b -- pytest -v tests/board_suite/')).toBe('board_suite');
@@ -213,8 +223,8 @@ describe('a test run in its stage', () => {
       steps: [bakeStep({}), pytestStep('pytest tests/a', [SESSION], { id: 2 })],
     });
 
-    expect(derive(view([only])).tests[0]?.waitedMs).toBe(30_000);
-    expect(derive(view([after])).tests[0]?.waitedMs).toBe(0);
+    expect(derive(view([only])).tests.at(0)!.waitedMs).toBe(30_000);
+    expect(derive(view([after])).tests.at(0)!.waitedMs).toBe(0);
   });
 
   it('has a duration only when it both began and ended', () => {
@@ -241,11 +251,11 @@ describe('a stage that held neither BitBake nor pytest', () => {
   });
 
   it('is a test run when the plan says so, named for its stage and slugged for its address', () => {
-    const [t] = derive(
+    const t = derive(
       view([stage({ name: 'Board (a)', steps: [step({ command: 'unstash', state: 'running' })], state: 'running' })], {
         plan: planned('test'),
       }),
-    ).tests;
+    ).tests.at(0)!;
 
     expect(t).toMatchObject({
       label: 'Step',
@@ -258,7 +268,9 @@ describe('a stage that held neither BitBake nor pytest', () => {
   });
 
   it('says only that it is getting ready when it has no step, and slugs an unnameable stage as stage', () => {
-    const [t] = derive(view([stage({ name: '!!!', steps: [], state: 'running' })], { plan: planned('test') })).tests;
+    const t = derive(view([stage({ name: '!!!', steps: [], state: 'running' })], { plan: planned('test') })).tests.at(
+      0,
+    )!;
 
     expect(t).toMatchObject({ dir: 'stage', verdict: 'Getting ready' });
   });
@@ -267,7 +279,7 @@ describe('a stage that held neither BitBake nor pytest', () => {
     const states = ['aborted', 'failed', 'passed'] as const;
 
     const got = states.map(
-      (s) => derive(view([stage({ state: s, steps: [] })], { plan: planned('test') })).tests[0]?.state,
+      (s) => derive(view([stage({ state: s, steps: [] })], { plan: planned('test') })).tests.at(0)!.state,
     );
 
     expect(got).toEqual(['aborted', 'failed', 'failed']);
@@ -299,7 +311,13 @@ describe('naming and linking the items of a run', () => {
     lanes: [
       {
         lane: 'a',
-        steps: kinds.map((kind, i) => ({ id: `s${String(i)}`, kind, label: `Part ${String(i)}`, runsOn: 'x', after: [] })),
+        steps: kinds.map((kind, i) => ({
+          id: `s${String(i)}`,
+          kind,
+          label: `Part ${String(i)}`,
+          runsOn: 'x',
+          after: [],
+        })),
       },
     ],
   });
@@ -360,7 +378,9 @@ describe('what is still to come', () => {
       declared('board', 'Board tests', { after: ['build', 'host', 'ghost', 'board'] }),
     ]);
 
-    const d = derive(view([stage({ state: 'running', steps: [bakeStep({}, { state: 'running' })] })], { state: 'running', plan: p }));
+    const d = derive(
+      view([stage({ state: 'running', steps: [bakeStep({}, { state: 'running' })] })], { state: 'running', plan: p }),
+    );
 
     expect(d.coming.map((c) => [c.step, c.reason, c.holder])).toEqual([
       ['host', 'Waits for its build', { kind: 'after', text: 'after the build' }],
@@ -381,28 +401,36 @@ describe('what is still to come', () => {
 });
 
 describe('items with times unknown', () => {
-  const declared = (kind: 'build' | 'test', label: string): PlanStep => ({ id: label, kind, label, runsOn: null, after: [] });
+  const declared = (kind: 'build' | 'test', label: string): PlanStep => ({
+    id: label,
+    kind,
+    label,
+    runsOn: null,
+    after: [],
+  });
 
   it('says stopped with a question mark for the total when the run counted none', () => {
     const t = derive(
       view([stage({ steps: [pytestStep('pytest tests/host_suite', [SESSION, 'a.py::t1'], { state: 'aborted' })] })]),
-    ).tests[0];
+    ).tests.at(0)!;
 
-    expect(t?.verdict).toBe('Host suite tests stopped, 0 of ? done');
+    expect(t.verdict).toBe('Host suite tests stopped, 0 of ? done');
   });
 
   it('ends a build at the stage end when its steps wrote no time', () => {
-    const [build] = derive(view([stage({ startedAt: 1000, endedAt: 6000, steps: [bakeStep({}, { lastAt: null })] })])).builds;
+    const build = derive(
+      view([stage({ startedAt: 1000, endedAt: 6000, steps: [bakeStep({}, { lastAt: null })] })]),
+    ).builds.at(0)!;
 
     expect(build).toMatchObject({ endedAt: 6000, durationMs: 5000 });
   });
 
   it('gives a stopped test run no duration without an end or a start', () => {
     const plan = { lanes: [{ lane: 'a', steps: [declared('test', 'T')] }] };
-    const noEnd = derive(view([stage({ endedAt: null, steps: [] })], { plan })).tests[0];
-    const noStart = derive(view([stage({ startedAt: null, endedAt: 5000, steps: [] })], { plan })).tests[0];
+    const noEnd = derive(view([stage({ endedAt: null, steps: [] })], { plan })).tests.at(0)!;
+    const noStart = derive(view([stage({ startedAt: null, endedAt: 5000, steps: [] })], { plan })).tests.at(0)!;
 
-    expect([noEnd?.durationMs, noStart?.durationMs]).toEqual([null, null]);
+    expect([noEnd.durationMs, noStart.durationMs]).toEqual([null, null]);
   });
 
   it('orders the items of a lane by their stage when none has a start time', () => {
@@ -410,7 +438,9 @@ describe('items with times unknown', () => {
     const t = (id: number) => pytestStep(`pytest tests/s${String(id)}`, [SESSION], { id, startedAt: null });
 
     const d = derive(
-      view([stage({ id: 2, startedAt: null, steps: [t(5)] }), stage({ id: 1, startedAt: null, steps: [t(4)] })], { plan }),
+      view([stage({ id: 2, startedAt: null, steps: [t(5)] }), stage({ id: 1, startedAt: null, steps: [t(4)] })], {
+        plan,
+      }),
     );
 
     expect(d.tests.map((x) => [x.stageId, x.label])).toEqual([
@@ -427,22 +457,24 @@ describe('items with times unknown', () => {
       ]),
     );
 
-    expect(d.builds[0]?.siblings).toEqual([{ kind: 'test', key: 'unknown/lone', board: null }]);
+    expect(d.builds.at(0)!.siblings).toEqual([{ kind: 'test', key: 'unknown/lone', board: null }]);
   });
 
   it('times a stopped test run from its start to its end', () => {
     const plan = { lanes: [{ lane: 'a', steps: [declared('test', 'T')] }] };
 
-    const t = derive(view([stage({ startedAt: 1000, endedAt: 5000, steps: [] })], { plan })).tests[0];
+    const t = derive(view([stage({ startedAt: 1000, endedAt: 5000, steps: [] })], { plan })).tests.at(0)!;
 
-    expect(t?.durationMs).toBe(4000);
+    expect(t.durationMs).toBe(4000);
   });
 
   it('ends a build that wrote no time at the stage end, however many steps it has', () => {
     const push = step({ id: 2, lastAt: null, cachePush: { scanned: 1, uploaded: 1, present: 0, failed: 0 } });
 
-    const [build] = derive(view([stage({ startedAt: 1000, endedAt: 6000, steps: [bakeStep({}, { lastAt: null }), push] })])).builds;
+    const build = derive(
+      view([stage({ startedAt: 1000, endedAt: 6000, steps: [bakeStep({}, { lastAt: null }), push] })]),
+    ).builds.at(0)!;
 
-    expect(build?.endedAt).toBe(6000);
+    expect(build.endedAt).toBe(6000);
   });
 });

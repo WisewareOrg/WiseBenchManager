@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freshState, HOST_FAILED, imageRun, type FakeBuild, type FakeState } from '../../../tests/support/jenkins';
+import { freshState, HOST_FAILED, imageRun, type MockBuild, type MockState } from '../../../tests/support/jenkins';
 import { build, cleanUpHubs, hubOn } from '../../../tests/support/hub';
 
 cleanUpHubs();
@@ -40,14 +40,25 @@ describe('agents and the queue', () => {
         displayName: 'busy',
         executors: [
           { currentExecutable: null },
-          { currentExecutable: { url: 'http://jenkins.invalid/job/folder/job/ci/12/', fullDisplayName: 'folder » ci #12' } },
+          {
+            currentExecutable: {
+              url: 'http://jenkins.invalid/job/folder/job/ci/12/',
+              fullDisplayName: 'folder » ci #12',
+            },
+          },
         ],
       }),
       computer({ displayName: 'off', offline: true, offlineCauseReason: 'cable out' }),
       computer({ displayName: 'off2', offline: true }),
       computer({ displayName: 'master', numExecutors: 0 }),
-      computer({ displayName: 'odd', executors: [{ currentExecutable: { url: 'http://jenkins.invalid/queue/item/3/' } }] }),
-      computer({ displayName: 'bare', executors: [{ currentExecutable: { url: 'http://jenkins.invalid/job/ci/7/' } }] }),
+      computer({
+        displayName: 'odd',
+        executors: [{ currentExecutable: { url: 'http://jenkins.invalid/queue/item/3/' } }],
+      }),
+      computer({
+        displayName: 'bare',
+        executors: [{ currentExecutable: { url: 'http://jenkins.invalid/job/ci/7/' } }],
+      }),
     ];
     const { hub } = await hubOn(state);
 
@@ -92,10 +103,10 @@ describe('agents and the queue', () => {
   });
 });
 
-const asked = (state: FakeState, part: string): number => state.asked.filter((p) => p.includes(part)).length;
+const asked = (state: MockState, part: string): number => state.asked.filter((p) => p.includes(part)).length;
 
 describe('a running build', () => {
-  const running = (over: Partial<FakeBuild> = {}) =>
+  const running = (over: Partial<MockBuild> = {}) =>
     build(5, { building: true, result: null, events: imageRun({ plan: true, t0: 50_000 }), ...over });
 
   it('shows what it has built and run so far and what the plan says is still to come', async () => {
@@ -177,7 +188,9 @@ describe('a running build', () => {
     await hub.refresh();
     const same = asked(state, 'wfapi/artifacts');
 
-    state.jobs.ci = [running({ stages: [{ ...stage, status: 'SUCCESS' }], artifacts: [{ name: 'a.wic', path: 'out/a.wic' }] })];
+    state.jobs.ci = [
+      running({ stages: [{ ...stage, status: 'SUCCESS' }], artifacts: [{ name: 'a.wic', path: 'out/a.wic' }] }),
+    ];
     hub.touch();
     await hub.refresh();
 
@@ -199,7 +212,7 @@ describe('a running build', () => {
 });
 
 describe('a finished build', () => {
-  const finished = (over: Partial<FakeBuild> = {}) =>
+  const finished = (over: Partial<MockBuild> = {}) =>
     build(7, { events: imageRun({ plan: true, host: HOST_FAILED, closed: true }), result: 'FAILURE', ...over });
 
   it('is read once, written to disk and not asked for again', async () => {
@@ -227,7 +240,16 @@ describe('a finished build', () => {
           suites: [
             {
               cases: [
-                { className: 'tests.host_suite.test_x', name: 'test_a', status: 'PASSED', duration: 1, errorDetails: null, errorStackTrace: null, stdout: null, stderr: null },
+                {
+                  className: 'tests.host_suite.test_x',
+                  name: 'test_a',
+                  status: 'PASSED',
+                  duration: 1,
+                  errorDetails: null,
+                  errorStackTrace: null,
+                  stdout: null,
+                  stderr: null,
+                },
               ],
             },
           ],
@@ -276,7 +298,7 @@ describe('Jenkins failing while a build is read', () => {
     expect(hub.snapshot().agents.map((a) => a.name)).toEqual(['box']);
   });
 
-  it('does not take one "not found" for a deletion of a build it holds, and shows nothing for one it never saw', async () => {
+  it('does not take one "not found" for the deletion of a build it holds, and shows none it never saw', async () => {
     const state = freshState();
     state.jobs.ci = [build(1, { building: true, result: null }), build(2, { gone: true })];
     const { hub } = await hubOn(state);

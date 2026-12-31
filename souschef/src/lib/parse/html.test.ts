@@ -64,8 +64,7 @@ describe('annotated console (real chunk of a parallel pipeline)', () => {
 });
 
 describe('annotated console (small inputs)', () => {
-  const texts = (html: string) =>
-    new HtmlLogParser().feed(html).map((e) => (e as { text: string }).text);
+  const texts = (html: string) => new HtmlLogParser().feed(html).map((e) => (e as { text: string }).text);
 
   it('decodes named and numeric entities', () => {
     expect(texts('a &lt;b&gt; &amp; &quot;q&quot; &apos;s&apos;&nbsp;x &#65;&#x42;&#X43;\n')).toEqual([

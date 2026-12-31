@@ -64,8 +64,14 @@ describe('signing in to bakery', () => {
   });
 
   it('says so when bakery refuses the sign-in, or sends no session', async () => {
-    const refused = new Bakery(cfg, fetchMock(() => new Response('', { status: 403 })));
-    const none = new Bakery(cfg, fetchMock(() => new Response('{}', { headers: { 'set-cookie': 'other=1' } })));
+    const refused = new Bakery(
+      cfg,
+      fetchMock(() => new Response('', { status: 403 })),
+    );
+    const none = new Bakery(
+      cfg,
+      fetchMock(() => new Response('{}', { headers: { 'set-cookie': 'other=1' } })),
+    );
 
     await expect(refused.instance()).rejects.toThrow('Bakery refused the sign-in (HTTP 403)');
     await expect(none.instance()).rejects.toThrow('Bakery sent no session');
@@ -95,7 +101,12 @@ describe('what bakery is asked', () => {
     await bakery.gcActivity();
     await bakery.gcRuns();
 
-    expect(asked.slice(1).filter((a) => !a.path.endsWith('dev-login')).map((a) => a.path)).toEqual([
+    expect(
+      asked
+        .slice(1)
+        .filter((a) => !a.path.endsWith('dev-login'))
+        .map((a) => a.path),
+    ).toEqual([
       '/api/v1/orgs/my%20org/projects/p%20q/usage',
       '/api/v1/orgs/my%20org/projects/p/backends',
       '/api/v1/orgs/my%20org/gc/activity?limit=20',

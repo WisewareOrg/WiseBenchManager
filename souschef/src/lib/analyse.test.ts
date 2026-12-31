@@ -13,7 +13,7 @@ import {
 import { ConsoleModel, type StepLog } from './parse/console';
 import type { LogEvent } from './parse/html';
 import { parsePytest } from './parse/pytest';
-import { pytestStep, step } from '../../tests/support/views';
+import { pytestStep, revision, step } from '../../tests/support/views';
 
 const SESSION = '= test session starts =';
 const NOTE_TASK = 'NOTE: Running task 1 of 4 (/x.bb:do_fetch)';
@@ -244,8 +244,8 @@ describe('a run as the page draws it', () => {
     const b = build({
       estimatedDuration: 12000,
       actions: [
-        { parameters: [{ name: 'P', value: 3 }] },
-        { causes: [{ shortDescription: 'Started by user x' }], lastBuiltRevision: { SHA1: 'deadbeef' } },
+        { parameters: [{ name: 'param', value: 3 }] },
+        { causes: [{ shortDescription: 'Started by user x' }], lastBuiltRevision: revision('deadbeef') },
       ],
     });
 
@@ -258,12 +258,12 @@ describe('a run as the page draws it', () => {
       durationMs: 9000,
       estimatedMs: 12000,
       cause: 'Started by user x',
-      params: { P: '3' },
+      params: { param: '3' },
       commit: 'deadbeef',
     });
   });
 
-  it('has no duration while it runs, no estimate when Jenkins gives none or zero, and the console commit as a fallback', () => {
+  it('has no duration while it runs, no estimate when Jenkins gives none or zero, and the console commit', () => {
     const m = modelOf([node(1, null, 'sh'), say(1, null, 'Checking out Revision 1234567890abcdef (origin/x)')]);
 
     const v = new Analyser().analyse('j', meta({}, { building: true, estimatedDuration: 0 }), m);
@@ -305,25 +305,35 @@ describe('a run as the page draws it', () => {
     });
 
     it('finds the Jenkins stage by name when its id differs', () => {
-      const v = new Analyser().analyse(
-        'j',
-        meta({ stages: [wf('FAILED', { id: '99' })] }),
-        plain([[1500, 'out']]),
-      );
+      const v = new Analyser().analyse('j', meta({ stages: [wf('FAILED', { id: '99' })] }), plain([[1500, 'out']]));
 
       expect(v.stages.at(0)?.state).toBe('failed');
     });
 
     it('times a stage from Jenkins, and from the console without it', () => {
       const withWf = new Analyser().analyse('j', meta({ stages: [wf('SUCCESS')] }), plain([[1500, 'out']]));
-      const without = new Analyser().analyse('j', meta(), plain([[1500, 'a'], [4500, 'b']], [end]));
+      const without = new Analyser().analyse(
+        'j',
+        meta(),
+        plain(
+          [
+            [1500, 'a'],
+            [4500, 'b'],
+          ],
+          [end],
+        ),
+      );
 
       expect(withWf.stages.at(0)).toMatchObject({ startedAt: 1000, endedAt: 6000, durationMs: 5000 });
       expect(without.stages.at(0)).toMatchObject({ startedAt: 1500, endedAt: 4500, durationMs: 3000 });
     });
 
     it('counts the time before the first step as waiting for a machine when it was over twenty seconds', () => {
-      const v = new Analyser().analyse('j', meta({ stages: [wf('SUCCESS', { durationMillis: 40_000 })] }), plain([[31_000, 'out']]));
+      const v = new Analyser().analyse(
+        'j',
+        meta({ stages: [wf('SUCCESS', { durationMillis: 40_000 })] }),
+        plain([[31_000, 'out']]),
+      );
 
       expect(v.stages.at(0)).toMatchObject({ waitedMs: 30_000, firstStepAt: 31_000, durationMs: 10_000 });
     });
@@ -458,7 +468,11 @@ describe('a run as the page draws it', () => {
         [3300, 'a.py::u SKIPPED'],
         [3400, '= 1 passed, 1 skipped in 1s ='],
       ];
-      const m = modelOf([par, ...branch('a', 10, bake, tests), { type: 'node', id: 90, startId: 11, enclosingId: null, label: null, name: 'end' }]);
+      const m = modelOf([
+        par,
+        ...branch('a', 10, bake, tests),
+        { type: 'node', id: 90, startId: 11, enclosingId: null, label: null, name: 'end' },
+      ]);
 
       const lane = new Analyser().analyse('j', meta({}, { building: true }), m).lanes.at(0);
 
@@ -492,7 +506,10 @@ describe('a run as the page draws it', () => {
     });
 
     it('reads a step without its final banner, in a build that ended, as unknown', () => {
-      const m = branchRun([[1, SESSION], [2, 'a.py::t PASSED']]);
+      const m = branchRun([
+        [1, SESSION],
+        [2, 'a.py::t PASSED'],
+      ]);
 
       const v = new Analyser().analyse('j', meta({}, { result: 'SUCCESS' }), m);
 
@@ -609,7 +626,7 @@ describe('a run as the page draws it', () => {
   });
 
   it('summarises the test report: total, failed, skipped', () => {
-    const case_ = (status: string) => ({
+    const junitCase = (status: string) => ({
       className: 'a',
       name: status,
       status,
@@ -620,7 +637,7 @@ describe('a run as the page draws it', () => {
       stderr: null,
     });
     const junit: JunitReport = {
-      suites: [{ cases: ['PASSED', 'FIXED', 'SKIPPED', 'FAILED', 'REGRESSION'].map((s) => case_(s)) }],
+      suites: [{ cases: ['PASSED', 'FIXED', 'SKIPPED', 'FAILED', 'REGRESSION'].map((s) => junitCase(s)) }],
     };
 
     const v = new Analyser().analyse('j', meta({ junit }), empty);
@@ -661,7 +678,9 @@ describe('the test report applied to a step', () => {
     const s = finished(['tests/host.py::test_a PASSED']);
     const mapped = applyJunit(s, report(c({ duration: 1.5 })));
 
-    expect(mapped.pytest?.tests.map((t) => [t.id, t.outcome, t.ms])).toEqual([['tests/host.py::test_a', 'passed', 1500]]);
+    expect(mapped.pytest?.tests.map((t) => [t.id, t.outcome, t.ms])).toEqual([
+      ['tests/host.py::test_a', 'passed', 1500],
+    ]);
   });
 
   it('adds a case the console lost, first, with the failure text of the report', () => {
@@ -674,10 +693,13 @@ describe('the test report applied to a step', () => {
     expect(mapped.pytest?.tests.at(0)).toMatchObject({ outcome: 'failed', message: 'AssertionError: no', more: true });
   });
 
-  it('keeps the console order of the tests it saw, after those only the report has, and gives a skipped case its outcome', () => {
+  it('keeps the console order of the tests it saw, after those only the report has', () => {
     const s = finished(['tests/host.py::test_a PASSED', 'tests/host.py::test_b PASSED']);
 
-    const mapped = applyJunit(s, report(c({ name: 'test_b' }), c({ name: 'test_a' }), c({ name: 'test_c', status: 'SKIPPED' })));
+    const mapped = applyJunit(
+      s,
+      report(c({ name: 'test_b' }), c({ name: 'test_a' }), c({ name: 'test_c', status: 'SKIPPED' })),
+    );
 
     expect(mapped.pytest?.tests.map((t) => [t.id.split('::')[1], t.outcome])).toEqual([
       ['test_c', 'skipped'],
@@ -689,7 +711,10 @@ describe('the test report applied to a step', () => {
   it('takes a class into the id and the first of a case that occurs twice', () => {
     const s = finished(['tests/host.py::TestX::test_a PASSED']);
 
-    const mapped = applyJunit(s, report(c({ className: 'tests.host.TestX' }), c({ className: 'tests.host.TestX', status: 'FAILED' })));
+    const mapped = applyJunit(
+      s,
+      report(c({ className: 'tests.host.TestX' }), c({ className: 'tests.host.TestX', status: 'FAILED' })),
+    );
 
     expect(mapped.pytest?.tests.map((t) => [t.id, t.outcome])).toEqual([['tests/host.py::TestX::test_a', 'passed']]);
   });
@@ -697,7 +722,13 @@ describe('the test report applied to a step', () => {
   it('uses the stack trace when the report gives no details, and the console message when the console had one', () => {
     const s = pytestStep(
       'pytest tests/host',
-      [SESSION, 'tests/host.py::test_a FAILED', '= short test summary info =', 'FAILED tests/host.py::test_a - console says', '= 1 failed in 1s ='],
+      [
+        SESSION,
+        'tests/host.py::test_a FAILED',
+        '= short test summary info =',
+        'FAILED tests/host.py::test_a - console says',
+        '= 1 failed in 1s =',
+      ],
       { state: 'failed' },
     );
     const lost = c({ name: 'test_z', status: 'FAILED', errorStackTrace: 'Trace\nline' });
@@ -794,6 +825,8 @@ describe('the failure text of a test in the report', () => {
 
   it('is nothing for a test the report does not name, or one without a failure text', () => {
     expect(junitFailureText(failing(), 'tests/host.py::TestX::test_other')).toBeNull();
-    expect(junitFailureText(failing({ errorStackTrace: null, errorDetails: null }), 'tests/host.py::TestX::test_a')).toBeNull();
+    expect(
+      junitFailureText(failing({ errorStackTrace: null, errorDetails: null }), 'tests/host.py::TestX::test_a'),
+    ).toBeNull();
   });
 });

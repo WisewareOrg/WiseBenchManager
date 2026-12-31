@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { clock, cap, collapse, dur, n, pct, plural, short, size, stageLabel, stepName, suiteName, testName } from './words';
+import {
+  clock,
+  cap,
+  collapse,
+  dur,
+  n,
+  pct,
+  plural,
+  short,
+  size,
+  stageLabel,
+  stepName,
+  suiteName,
+  testName,
+} from './words';
 
 describe('words', () => {
   it('upper-cases the first letter only', () => {

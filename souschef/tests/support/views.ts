@@ -1,6 +1,7 @@
 /** Builders for the view models, so a test states only what it is about. */
 import type { BitbakeProgress } from '../../src/lib/parse/bitbake';
 import { parsePytest } from '../../src/lib/parse/pytest';
+import type { Say } from '../../src/lib/lead';
 import type { BuildItem, BuildView, LaneView, Snapshot, StageView, StepView, TestRunItem } from '../../src/lib/types';
 
 const progress = (over: Partial<BitbakeProgress>): BitbakeProgress => ({
@@ -21,6 +22,9 @@ const progress = (over: Partial<BitbakeProgress>): BitbakeProgress => ({
   ...over,
 });
 
+/**
+ *
+ */
 export const step = (over: Partial<StepView> = {}): StepView => ({
   id: 1,
   tool: 'sh',
@@ -38,6 +42,9 @@ export const step = (over: Partial<StepView> = {}): StepView => ({
   ...over,
 });
 
+/**
+ *
+ */
 export const stage = (over: Partial<StageView>): StageView => ({
   id: 1,
   name: 'image (a)',
@@ -55,6 +62,9 @@ export const stage = (over: Partial<StageView>): StageView => ({
   ...over,
 });
 
+/**
+ *
+ */
 export const lane = (over: Partial<LaneView>): LaneView => ({
   machine: 'a',
   state: 'passed',
@@ -68,6 +78,9 @@ export const lane = (over: Partial<LaneView>): LaneView => ({
   ...over,
 });
 
+/**
+ *
+ */
 export const view = (stages: StageView[], over: Partial<BuildView> = {}): BuildView => ({
   job: 'j',
   number: 1,
@@ -186,3 +199,9 @@ export const snapshot = (over: Partial<Snapshot> = {}): Snapshot => ({
   coming: [],
   ...over,
 });
+
+/** What Jenkins calls the revision a build last built: its own field name, `SHA1`. */
+export const revision = (sha: string): Record<'SHA1', string> => ({ ['SHA1']: sha });
+
+/** A sentence of plain words and links as the text it reads as. */
+export const sayText = (say: Say): string => say.map((part) => (typeof part === 'string' ? part : part.text)).join('');

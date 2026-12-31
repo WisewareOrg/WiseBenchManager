@@ -54,13 +54,17 @@ describe('the axis of a build', () => {
   });
 
   it('puts a call that gives no start at the origin, and places calls by the gaps between them', () => {
-    const t = timeline(recordOf(call({ started_ms: 1000, duration_ms: 500 }), call({ started_ms: null, duration_ms: 200 })));
+    const t = timeline(
+      recordOf(call({ started_ms: 1000, duration_ms: 500 }), call({ started_ms: null, duration_ms: 200 })),
+    );
 
     expect(t).toEqual({ origin: 1000, length: 500, offsets: [0, -1000] });
   });
 
   it('places each task of a later call after the earlier calls', () => {
-    const placed = tasks(recordOf(call({ started_ms: 0 }), call({ started_ms: 5000, tasks: [task('a', 'fetch', 10, 20)] })));
+    const placed = tasks(
+      recordOf(call({ started_ms: 0 }), call({ started_ms: 5000, tasks: [task('a', 'fetch', 10, 20)] })),
+    );
 
     expect(placed.map((t) => [t.start, t.end, t.call])).toEqual([[5010, 5020, 1]]);
   });
@@ -83,7 +87,9 @@ describe('the recipes of a build', () => {
   });
 
   it('counts the recipes that compiled', () => {
-    const r = recordOf(call({ tasks: [task('a', 'compile', 0, 1), task('b', 'fetch', 0, 1), task('c', 'compile', 0, 1)] }));
+    const r = recordOf(
+      call({ tasks: [task('a', 'compile', 0, 1), task('b', 'fetch', 0, 1), task('c', 'compile', 0, 1)] }),
+    );
 
     expect(compiledCount(r)).toBe(2);
   });
@@ -135,7 +141,11 @@ describe('what the time meant', () => {
   it('names the longest chain, the recipe that finished just before it and how close it came, and the processor', () => {
     const r = recordOf(
       chain({
-        tasks: [task('kernel', 'compile', 0, 60_000), task('glibc', 'compile', 0, 59_500), task('late', 'fetch', 0, 70_000)],
+        tasks: [
+          task('kernel', 'compile', 0, 60_000),
+          task('glibc', 'compile', 0, 59_500),
+          task('late', 'fetch', 0, 70_000),
+        ],
         chain: [['kernel', 'compile', 0, 60_000]],
         load: { bucket_s: 5, tasks: [], processor: [1, 1, 0.5, 0.5] },
       }),
@@ -156,12 +166,15 @@ describe('what the time meant', () => {
     );
 
     expect(timeSay(r)).toBe(
-      'kernel was the longest chain: 1 task one after another, 1 m 00 s. The next recipe to finish, glibc, was only 10 s behind it.',
+      'kernel was the longest chain: 1 task one after another, 1 m 00 s.' +
+        ' The next recipe to finish, glibc, was only 10 s behind it.',
     );
   });
 
   it('says nothing of a next recipe when none finished before it', () => {
-    const r = recordOf(chain({ tasks: [task('kernel', 'compile', 0, 60_000)], chain: [['kernel', 'compile', 0, 60_000]] }));
+    const r = recordOf(
+      chain({ tasks: [task('kernel', 'compile', 0, 60_000)], chain: [['kernel', 'compile', 0, 60_000]] }),
+    );
 
     expect(timeSay(r)).toBe('kernel was the longest chain: 1 task one after another, 1 m 00 s.');
   });
@@ -169,7 +182,11 @@ describe('what the time meant', () => {
   it('names the closest of several recipes that finished before the longest chain', () => {
     const r = recordOf(
       chain({
-        tasks: [task('kernel', 'compile', 0, 60_000), task('far', 'compile', 0, 10_000), task('near', 'compile', 0, 55_000)],
+        tasks: [
+          task('kernel', 'compile', 0, 60_000),
+          task('far', 'compile', 0, 10_000),
+          task('near', 'compile', 0, 55_000),
+        ],
         chain: [['kernel', 'compile', 0, 60_000]],
       }),
     );
@@ -239,16 +256,24 @@ describe('the image by recipe', () => {
 });
 
 describe('how the build ended', () => {
-  it('says BitBake failed, that there was nothing to do, how many recipes compiled, or that the image was repacked', () => {
+  it('says BitBake failed, nothing to do, how many recipes compiled, or that the image was repacked', () => {
     expect(outcomeSentence(recordOf(call({ outcome: 'failed' })))).toBe('BitBake failed');
     expect(outcomeSentence(recordOf(call()))).toBe('Nothing to do');
     expect(outcomeSentence(recordOf(call({ tasks: [task('a', 'compile', 0, 1)] })))).toBe('1 recipes compiled');
-    expect(outcomeSentence(recordOf(call({ tasks: [task('a', 'fetch', 0, 1)] })))).toBe('Nothing compiled, image repacked');
+    expect(outcomeSentence(recordOf(call({ tasks: [task('a', 'fetch', 0, 1)] })))).toBe(
+      'Nothing compiled, image repacked',
+    );
   });
 });
 
 describe('the treemap of the image', () => {
-  const recipe = (name: string, sizeKib: number): ImageRecipe => ({ recipe: name, version: '1', licence: '', sizeKib, packages: [] });
+  const recipe = (name: string, sizeKib: number): ImageRecipe => ({
+    recipe: name,
+    version: '1',
+    licence: '',
+    sizeKib,
+    packages: [],
+  });
   const area = (t: Array<{ w: number; h: number }>) => t.reduce((s, x) => s + x.w * x.h, 0);
 
   it('fills the box, each recipe in proportion to its size', () => {
@@ -261,7 +286,11 @@ describe('the treemap of the image', () => {
   it('gathers the recipes beyond the limit into one tile named other, and leaves out those of no size', () => {
     const tiles = treemap([recipe('a', 50), recipe('b', 30), recipe('c', 15), recipe('d', 5), recipe('e', 0)], 2);
 
-    expect(tiles.map((t) => [t.recipe, t.sizeKib]).sort()).toEqual([['a', 50], ['b', 30], ['other', 20]]);
+    expect(tiles.map((t) => [t.recipe, t.sizeKib]).sort()).toEqual([
+      ['a', 50],
+      ['b', 30],
+      ['other', 20],
+    ]);
   });
 
   it('is empty when nothing has a size', () => {
@@ -278,8 +307,11 @@ describe('the treemap of the image', () => {
 });
 
 describe('what changed since the build before', () => {
-  const now = (layers: Record<string, string> | null, packages: Array<[string, string, string, number]>, rootfs: number | null = 10) =>
-    recordOf(call({ layers, image: { rootfs_kib: rootfs, packages, needs: [], licences: {} } }));
+  const now = (
+    layers: Record<string, string> | null,
+    packages: Array<[string, string, string, number]>,
+    rootfs: number | null = 10,
+  ) => recordOf(call({ layers, image: { rootfs_kib: rootfs, packages, needs: [], licences: {} } }));
   const pkg = (name: string, version: string): [string, string, string, number] => [name, 'r', version, 1];
 
   it('lists nothing when there is no build before', () => {

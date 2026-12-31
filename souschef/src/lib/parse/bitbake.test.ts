@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cacheHitRate, isBitbake, parseBitbake, parseCachePush } from './bitbake';
 
-const at = (...texts: string[]) => texts.map((text, i) => ({ t: i * 10 as number | null, text }));
+const at = (...texts: string[]) => texts.map((text, i) => ({ t: i * 10, text }));
 const kas = (level: string, text: string) => `2026-01-02 03:04:05 - ${level}     - ${text}`;
 
 describe('cache hit rate', () => {
@@ -38,12 +38,14 @@ describe('recognising and reading a cache push report', () => {
 });
 
 describe('isBitbake', () => {
-  it.each(['Sstate summary: Wanted 1', 'NOTE: Running task 1 of 2', 'NOTE: Running noexec task 1 of 2', 'BB_VERSION  = "2"'])(
-    'is true for %s',
-    (text) => {
-      expect(isBitbake(at(text))).toBe(true);
-    },
-  );
+  it.each([
+    'Sstate summary: Wanted 1',
+    'NOTE: Running task 1 of 2',
+    'NOTE: Running noexec task 1 of 2',
+    'BB_VERSION  = "2"',
+  ])('is true for %s', (text) => {
+    expect(isBitbake(at(text))).toBe(true);
+  });
 });
 
 describe('phases', () => {
@@ -68,8 +70,12 @@ describe('phases', () => {
 describe('tasks', () => {
   it('lists a started task under its recipe and drops it when it ends any way', () => {
     const running = (outcome: string) =>
-      parseBitbake(at('NOTE: recipe busybox-1.36.1-r0: task do_compile: Started', `NOTE: recipe busybox-1.36.1-r0: task do_compile: ${outcome}`))
-        .running;
+      parseBitbake(
+        at(
+          'NOTE: recipe busybox-1.36.1-r0: task do_compile: Started',
+          `NOTE: recipe busybox-1.36.1-r0: task do_compile: ${outcome}`,
+        ),
+      ).running;
 
     expect(parseBitbake(at('NOTE: recipe busybox-1.36.1-r0: task do_compile: Started')).running).toEqual([
       { recipe: 'busybox', task: 'do_compile', since: 0 },

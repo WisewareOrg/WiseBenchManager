@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { benchLead, buildsLead, cachesLead, newestBuilds, newestTests, overviewLead, testRunLead, testsLead } from './lead';
-import { buildItem, failedItem, snapshot, testItem } from '../../tests/support/views';
+import {
+  benchLead,
+  buildsLead,
+  cachesLead,
+  newestBuilds,
+  newestTests,
+  overviewLead,
+  testRunLead,
+  testsLead,
+} from './lead';
+import { buildItem, failedItem, sayText, snapshot, testItem } from '../../tests/support/views';
 import type { AgentView } from './types';
 
 const agent = (over: Partial<AgentView> = {}): AgentView => ({
@@ -55,7 +64,7 @@ describe('the newest finished run of each target and suite', () => {
     expect(newestBuilds(snapshot({ builds: [early, late, other] }))).toEqual([late]);
   });
 
-  it('falls back to any finished build of a board that has none labelled Build, and skips boards with nothing finished', () => {
+  it('falls back to any finished build of a board with none labelled Build, and skips unfinished boards', () => {
     const only = buildItem({ label: 'Package' });
     const running = buildItem({ board: 'gadget', state: 'running' });
     const unknown = buildItem({ board: null });
@@ -84,7 +93,7 @@ describe('the Bench lead', () => {
     const lead = benchLead(core);
 
     expect(lead.tone).toBe('ok');
-    expect(lead.sub.join('')).toContain('widget has no finished tests yet');
+    expect(sayText(lead.sub)).toContain('widget has no finished tests yet');
   });
 
   it('says nothing has finished when nothing has', () => {
@@ -101,14 +110,14 @@ describe('the Bench lead', () => {
 
     expect(lead.title).toBe('2 things are wrong');
     expect(lead.lines.map((l) => l.title)).toEqual(['rig7 is offline', 'widget fails 1 of 3 unit tests']);
-    expect(lead.lines.at(0)?.sub.join('')).toContain('cable out');
+    expect(sayText(lead.lines.at(0)!.sub)).toContain('cable out');
   });
 
   it('gives an offline machine alone as the lead itself, saying when Jenkins gives no reason', () => {
     const lead = benchLead(snapshot({ agents: [agent({ state: 'offline' })] }));
 
     expect(lead).toMatchObject({ tone: 'fail', title: 'rig7 is offline', lines: [] });
-    expect(lead.sub.join('')).toContain('Jenkins gives no reason.');
+    expect(sayText(lead.sub)).toContain('Jenkins gives no reason.');
   });
 
   it('counts a build that failed among the things wrong', () => {
@@ -128,12 +137,13 @@ describe('the Bench lead', () => {
   });
 
   it('lists each of several failures on a line of its own', () => {
-    const lead = benchLead(
-      snapshot({ tests: [failedItem(1, 3), failedItem(2, 5, { board: 'gadget' })] }),
-    );
+    const lead = benchLead(snapshot({ tests: [failedItem(1, 3), failedItem(2, 5, { board: 'gadget' })] }));
 
     expect(lead.title).toBe('2 things are wrong');
-    expect(lead.lines.map((l) => l.title).sort()).toEqual(['gadget fails 2 of 5 unit tests', 'widget fails 1 of 3 unit tests']);
+    expect(lead.lines.map((l) => l.title).sort()).toEqual([
+      'gadget fails 2 of 5 unit tests',
+      'widget fails 1 of 3 unit tests',
+    ]);
     expect(lead.chips).toEqual([]);
   });
 
@@ -145,22 +155,28 @@ describe('the Bench lead', () => {
 
   it('names a run that is being tested again', () => {
     const failing = failedItem(1, 3);
-    const rerun = testItem({ number: 2, state: 'running', counts: { passed: 1, failed: 0, skipped: 0, done: 1, total: 3 } });
+    const rerun = testItem({
+      number: 2,
+      state: 'running',
+      counts: { passed: 1, failed: 0, skipped: 0, done: 1, total: 3 },
+    });
 
     const lead = benchLead(snapshot({ tests: [failing, rerun] }));
 
-    expect(lead.sub.map((s) => (typeof s === 'string' ? s : s.text)).join('')).toContain(
-      'Being tested again now: 1 of 3 done, none failed so far.',
-    );
+    expect(sayText(lead.sub)).toContain('Being tested again now: 1 of 3 done, none failed so far.');
   });
 
   it('says how a rerun without a known total and with failures stands', () => {
     const failing = failedItem(1, 3);
-    const rerun = testItem({ number: 2, state: 'running', counts: { passed: 0, failed: 2, skipped: 0, done: 2, total: null } });
+    const rerun = testItem({
+      number: 2,
+      state: 'running',
+      counts: { passed: 0, failed: 2, skipped: 0, done: 2, total: null },
+    });
 
     const lead = benchLead(snapshot({ tests: [failing, rerun] }));
 
-    expect(lead.sub.map((s) => (typeof s === 'string' ? s : s.text)).join('')).toContain('2 of ? done, 2 failed so far.');
+    expect(sayText(lead.sub)).toContain('2 of ? done, 2 failed so far.');
   });
 
   it('never counts a stopped run as wrong, or as the newest finished one', () => {
@@ -178,13 +194,13 @@ describe('a lead when a source cannot be read', () => {
 
     expect(lead.tone).toBe('off');
     expect(lead.title).toBe('Jenkins is not answering');
-    expect(lead.sub.join('')).toContain('The last answer came at');
+    expect(sayText(lead.sub)).toContain('The last answer came at');
   });
 
   it('says only that it is not answering when it never answered', () => {
     const lead = benchLead(snapshot({ jenkins: { ok: false, error: 'x', at: null }, tests: [testItem()] }));
 
-    expect(lead.sub.join('')).not.toContain('The last answer');
+    expect(sayText(lead.sub)).not.toContain('The last answer');
   });
 
   it('keeps the red of a failure that still stands', () => {
@@ -209,9 +225,7 @@ describe('the Builds lead', () => {
     const lead = buildsLead(snapshot({ builds: [quick, slow] }), null);
 
     expect(lead).toMatchObject({ tone: 'ok', title: 'Every target builds' });
-    expect(lead.sub.map((s) => (typeof s === 'string' ? s : s.text)).join('')).toBe(
-      'Of the newest builds, pipe #2 took longest: 1 h 2 m, built, 50% from the cache.',
-    );
+    expect(sayText(lead.sub)).toBe('Of the newest builds, pipe #2 took longest: 1 h 2 m, built, 50% from the cache.');
   });
 
   it('names the target when only one is shown', () => {
@@ -237,8 +251,8 @@ describe('the Tests lead', () => {
     const one = testsLead(snapshot({ tests: [testItem()] }), all);
     const several = testsLead(snapshot({ tests: [testItem(), testItem({ dir: 'soak' })] }), all);
 
-    expect([one.title, one.sub.join('')]).toEqual(['Everything passes', 'The newest run of this suite passed.']);
-    expect(several.sub.join('')).toBe('The newest run of all 2 suites passed.');
+    expect([one.title, sayText(one.sub)]).toEqual(['Everything passes', 'The newest run of this suite passed.']);
+    expect(sayText(several.sub)).toBe('The newest run of all 2 suites passed.');
   });
 
   it('gives one failing suite as the lead and several as lines', () => {
@@ -296,7 +310,8 @@ describe('the lead of a build', () => {
     inBitbake: '12 m 03 s',
     ...over,
   });
-  const text = (say: ReadonlyArray<string | { text: string }>) => say.map((s) => (typeof s === 'string' ? s : s.text)).join('');
+  const text = (say: ReadonlyArray<string | { text: string }>) =>
+    say.map((s) => (typeof s === 'string' ? s : s.text)).join('');
 
   it('says nothing had to be compiled, with the time in BitBake on the right', () => {
     expect(overviewLead(buildItem(), [], facts())).toMatchObject({
@@ -307,7 +322,11 @@ describe('the lead of a build', () => {
   });
 
   it('says its image fails tests, which, how many recipes it compiled, and counts the failures beyond six', () => {
-    const lead = overviewLead(buildItem(), [failedItem(8, 20), failedItem(1, 4, { label: 'Soak tests' })], facts({ compiled: 1 }));
+    const lead = overviewLead(
+      buildItem(),
+      [failedItem(8, 20), failedItem(1, 4, { label: 'Soak tests' })],
+      facts({ compiled: 1 }),
+    );
 
     expect(lead.tone).toBe('fail');
     expect(lead.title).toBe('Its image fails 8 of 20 unit tests and 1 of 4 soak tests');
@@ -327,7 +346,7 @@ describe('the lead of a build', () => {
     expect(lead).toMatchObject({ tone: 'work', title: '12 recipes had to be compiled', sub: [] });
   });
 
-  it('says it is far more than usual when it compiled over ten and over three times the median of at least two earlier builds', () => {
+  it('says far more than usual: over ten, over three times the median of at least two earlier builds', () => {
     const lead = overviewLead(buildItem(), [], facts({ compiled: 40, earlierCompiled: [3, 5, 4] }));
 
     expect(text(lead.sub)).toBe('Far more than usual: the 3 builds before it compiled 3, 5 and 4.');
@@ -363,8 +382,12 @@ describe('the Caches lead', () => {
 
     const lead = cachesLead(core, core.bakery);
 
-    expect(lead).toMatchObject({ tone: 'work', title: '40 objects had to be built for gadget', right: { figure: '40.0%', words: 'missing' } });
-    expect(lead.sub.map((s) => (typeof s === 'string' ? s : s.text)).join('')).toBe(
+    expect(lead).toMatchObject({
+      tone: 'work',
+      title: '40 objects had to be built for gadget',
+      right: { figure: '40.0%', words: 'missing' },
+    });
+    expect(sayText(lead.sub)).toBe(
       'The cache had only 60.0% of what pipe #2 wanted. The other builds found 97.0% or more.',
     );
   });
@@ -372,7 +395,7 @@ describe('the Caches lead', () => {
   it('names the only build alone when there is just one', () => {
     const core = snapshot({ builds: [cached('widget', 0.5, 50)] });
 
-    expect(cachesLead(core, core.bakery).sub.join('')).not.toContain('other builds');
+    expect(sayText(cachesLead(core, core.bakery).sub)).not.toContain('other builds');
   });
 
   it('is fine at exactly nine tenths and says the lowest share found', () => {
@@ -387,7 +410,10 @@ describe('the Caches lead', () => {
   it('says no build has reported its cache use when none has', () => {
     const core = snapshot({ builds: [buildItem()] });
 
-    expect(cachesLead(core, core.bakery)).toMatchObject({ tone: 'off', title: 'No build has reported its cache use yet' });
+    expect(cachesLead(core, core.bakery)).toMatchObject({
+      tone: 'off',
+      title: 'No build has reported its cache use yet',
+    });
   });
 
   it('is never fine when bakery is not set up, not answering, or both it and Jenkins are not', () => {
@@ -407,14 +433,30 @@ describe('the Caches lead', () => {
 });
 
 describe('runs whose times or totals are not known', () => {
-  const text = (say: ReadonlyArray<string | { text: string }>) => say.map((s) => (typeof s === 'string' ? s : s.text)).join('');
-
-  it('takes a run not yet started as the newest, and orders those without a start by position', () => {
+  it('takes a test run with no start time as the newest of its suite, in either order', () => {
     const waiting = failedItem(1, 3, { number: 2, startedAt: null });
     const older = testItem({ number: 1, startedAt: 1000 });
 
-    expect(newestTests(snapshot({ tests: [older, waiting] }))).toEqual([older]);
-    expect(newestBuilds(snapshot({ builds: [buildItem({ startedAt: null }), buildItem({ number: 2, startedAt: null })] }))).toHaveLength(1);
+    expect(newestTests(snapshot({ tests: [waiting, older] }))).toEqual([waiting]);
+    expect(newestTests(snapshot({ tests: [older, waiting] }))).toEqual([waiting]);
+  });
+
+  it('says just now for a suite that has no end time on the Tests page too', () => {
+    const lead = testsLead(snapshot({ tests: [failedItem(1, 3, { endedAt: null })] }), all);
+
+    expect(sayText(lead.sub)).toContain('ended just now.');
+  });
+
+  const text = (say: ReadonlyArray<string | { text: string }>) =>
+    say.map((s) => (typeof s === 'string' ? s : s.text)).join('');
+
+  it('takes a build not yet started as the newest of its board, and keeps one of several', () => {
+    const early = buildItem({ number: 1, startedAt: 1000 });
+    const waiting = buildItem({ number: 2, startedAt: null });
+    const alsoWaiting = buildItem({ number: 3, startedAt: null });
+
+    expect(newestBuilds(snapshot({ builds: [early, waiting] }))).toEqual([waiting]);
+    expect(newestBuilds(snapshot({ builds: [waiting, alsoWaiting] }))).toHaveLength(1);
   });
 
   it('says just now for a run that has no end time', () => {
@@ -431,7 +473,10 @@ describe('runs whose times or totals are not known', () => {
   });
 
   it('times a build that never ended as zero', () => {
-    const lead = buildsLead(snapshot({ builds: [buildItem({ durationMs: null }), buildItem({ board: 'gadget', durationMs: null })] }), null);
+    const lead = buildsLead(
+      snapshot({ builds: [buildItem({ durationMs: null }), buildItem({ board: 'gadget', durationMs: null })] }),
+      null,
+    );
 
     expect(lead.title).toBe('Every target builds');
   });

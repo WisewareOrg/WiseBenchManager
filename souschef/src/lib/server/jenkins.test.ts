@@ -6,8 +6,13 @@ import { UpstreamError } from './upstream';
 const cfg = { url: 'http://jenkins.invalid/ci/', user: 'u', password: 'p' };
 
 /** A fetch that answers and remembers what it was asked. */
-function recording(answer: () => Response): { fetch: typeof fetch; asked: Array<{ url: string; init?: RequestInit }> } {
-  const asked: Array<{ url: string; init?: RequestInit }> = [];
+interface Asked {
+  url: string;
+  init: RequestInit | undefined;
+}
+
+function recording(answer: () => Response): { fetch: typeof fetch; asked: Asked[] } {
+  const asked: Asked[] = [];
   const impl = ((url: string, init?: RequestInit) => {
     asked.push({ url, init });
     return Promise.resolve(answer());
@@ -16,7 +21,7 @@ function recording(answer: () => Response): { fetch: typeof fetch; asked: Array<
 }
 
 describe('Jenkins requests', () => {
-  it('asks with basic credentials under the root without doubling its trailing slash, and adds the headers given', async () => {
+  it('asks with basic credentials under the root, without doubling its slash, plus the headers given', async () => {
     const r = recording(() => new Response('{}'));
     const jenkins = new Jenkins(cfg, r.fetch);
 
@@ -40,14 +45,22 @@ describe('Jenkins requests', () => {
   });
 
   it('hands back a 404 and fails any other error with the status only', async () => {
-    const answer = (status: number) => new Jenkins(cfg, fetchMock(() => new Response('', { status })));
+    const answer = (status: number) =>
+      new Jenkins(
+        cfg,
+        fetchMock(() => new Response('', { status })),
+      );
 
     expect((await answer(404).fetch('/x')).status).toBe(404);
     await expect(answer(500).fetch('/x')).rejects.toThrow(new UpstreamError('Jenkins answered HTTP 500'));
   });
 
   it('reads JSON, null for a missing page, and fails a reply that is not JSON', async () => {
-    const reply = (res: Response) => new Jenkins(cfg, fetchMock(() => res));
+    const reply = (res: Response) =>
+      new Jenkins(
+        cfg,
+        fetchMock(() => res),
+      );
 
     expect(await reply(new Response('{"a":1}')).json('/x')).toEqual({ a: 1 });
     expect(await reply(new Response('', { status: 404 })).json('/x')).toBeNull();
@@ -83,9 +96,7 @@ describe('the annotated console', () => {
   const html = (headers: Record<string, string>) => new Response('<b>x</b>', { headers });
 
   it('returns the text with the offset, whether more is coming and the annotator to hand back', async () => {
-    const r = recording(() =>
-      html({ 'x-text-size': '42', 'x-more-data': 'true', 'x-consoleannotator': 'state' }),
-    );
+    const r = recording(() => html({ 'x-text-size': '42', 'x-more-data': 'true', 'x-consoleannotator': 'state' }));
 
     const got = await new Jenkins(cfg, r.fetch).consoleHtml('j', 7, 10, 'prev');
 
@@ -104,7 +115,10 @@ describe('the annotated console', () => {
   });
 
   it('is null for a build Jenkins no longer has', async () => {
-    const jenkins = new Jenkins(cfg, fetchMock(() => new Response('', { status: 404 })));
+    const jenkins = new Jenkins(
+      cfg,
+      fetchMock(() => new Response('', { status: 404 })),
+    );
 
     expect(await jenkins.consoleHtml('j', 7, 0, null)).toBeNull();
   });

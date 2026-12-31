@@ -61,7 +61,7 @@ describe('listTests', () => {
   it('names the suite, name and tag of a test and carries its row and message', () => {
     const r = row('tests/test_a_b.py::test_c_d[TST001]', 'failed', { message: 'boom', t0: 5 });
 
-    const [item] = listTests(step(run({ tests: [r] })), 0);
+    const item = listTests(step(run({ tests: [r] })), 0).at(0)!;
 
     expect(item).toMatchObject({
       id: r.id,
@@ -78,20 +78,22 @@ describe('listTests', () => {
     const started = row('t.py::test_a', 'running', { t0: 1_000 });
     const unstarted = row('t.py::test_b', 'running');
 
-    const [a, b] = listTests(step(run({ tests: [started, unstarted] })), 4_000);
+    const items = listTests(step(run({ tests: [started, unstarted] })), 4_000);
+    const [a, b] = [items.at(0)!, items.at(1)!];
 
-    expect(a?.ms).toBe(3_000);
-    expect(b?.ms).toBeNull();
+    expect(a.ms).toBe(3_000);
+    expect(b.ms).toBeNull();
   });
 
   it('takes the time of a finished test from its row, null when the row has none', () => {
     const timed = row('t.py::test_a', 'passed', { ms: 120 });
     const untimed = row('t.py::test_b', 'passed');
 
-    const [a, b] = listTests(step(run({ tests: [timed, untimed] })), 0);
+    const items = listTests(step(run({ tests: [timed, untimed] })), 0);
+    const [a, b] = [items.at(0)!, items.at(1)!];
 
-    expect(a?.ms).toBe(120);
-    expect(b?.ms).toBeNull();
+    expect(a.ms).toBe(120);
+    expect(b.ms).toBeNull();
   });
 
   it('lists one entry per result when the run printed only per-file results', () => {
@@ -124,7 +126,7 @@ describe('unnamedFailures', () => {
   it('names a failure without a test like a test, dropping the module prefix', () => {
     const unnamed = [{ name: 'mod.test_a_b[TST002]', message: 'boom', lines: [], summary: null }];
 
-    const [f] = unnamedFailures(step(run({ unnamed })));
+    const f = unnamedFailures(step(run({ unnamed }))).at(0)!;
 
     expect(f).toEqual({
       id: 'mod.test_a_b[TST002]',

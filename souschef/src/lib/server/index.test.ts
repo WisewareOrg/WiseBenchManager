@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { build } from '../../../tests/support/hub';
-import { freshState, fakeJenkins } from '../../../tests/support/jenkins';
+import { freshState, mockJenkins } from '../../../tests/support/jenkins';
 import type { Hub } from './hub';
 
 const shutdown = vi.hoisted(() => ({ endStreams: vi.fn(), exitWhenTold: vi.fn() }));
@@ -35,7 +35,7 @@ beforeEach(async () => {
   for (const n of NAMES) vi.stubEnv(n, undefined as unknown as string);
   dir = await mkdtemp(join(tmpdir(), 'souschef-'));
   vi.stubEnv('SOUSCHEF_DATA_DIR', dir);
-  vi.stubGlobal('fetch', fakeJenkins(freshState()));
+  vi.stubGlobal('fetch', mockJenkins(freshState()));
 });
 afterEach(async () => {
   for (const h of made.splice(0)) h.dispose();
@@ -108,7 +108,7 @@ describe('the hub of the process', () => {
     expect(hub.hasBakery).toBe(true);
   });
 
-  it('links to bakery by its own address when no public one is given, and has no bakery when its address is empty', async () => {
+  it('links to bakery by its own address without a public one, and has none when its address is empty', async () => {
     jenkinsEnv();
     vi.stubEnv('BAKERY_URL', 'http://bakery.invalid');
     vi.stubEnv('BAKERY_ORG', 'org');
@@ -135,7 +135,15 @@ describe('the hub of the process', () => {
       return Promise.resolve(
         url.endsWith('/dev-login')
           ? new Response('{}', { headers: { 'set-cookie': 'bakery_session=s' } })
-          : new Response(JSON.stringify({ items: [{ slug: 'a', name: 'A' }, { slug: 'b', name: 'B' }, { slug: 'c', name: 'C' }] })),
+          : new Response(
+              JSON.stringify({
+                items: [
+                  { slug: 'a', name: 'A' },
+                  { slug: 'b', name: 'B' },
+                  { slug: 'c', name: 'C' },
+                ],
+              }),
+            ),
       );
     });
     jenkinsEnv();
@@ -178,7 +186,7 @@ describe('the hub of the process', () => {
   it('keeps finished builds in the data folder it is given', async () => {
     const state = freshState();
     state.jobs.ci = [build(1)];
-    vi.stubGlobal('fetch', fakeJenkins(state));
+    vi.stubGlobal('fetch', mockJenkins(state));
     jenkinsEnv();
     const hub = await hubFromEnv();
     hub.dispose();
