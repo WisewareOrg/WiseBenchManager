@@ -4,7 +4,7 @@ header: |
   Result of every test
 level: 2.2
 links:
-- SYS002: 15TlWZcrkNPldT6ar-t7oVzZxvHeE88JibR-6MxXuLM=
+- SYS002: lJG9Ff409gYlFZTdTHqapJBehoQlE-UatylErbmcj0Q=
 normative: true
 rationale: |
   A total says that something failed, and only the single results say what.

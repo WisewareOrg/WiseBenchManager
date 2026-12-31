@@ -9,11 +9,11 @@ normative: true
 rationale: |
   The tests that fail most often point to where work on the product is most needed.
 ref: ''
-reviewed: pjcMxMhNDjSmQHep9Y2C4aQsOtZ8FRISOWFuABepu_4=
+reviewed: sZuBq8_9kIRvTw-FolhgRMt97yAySQHQkakIyjmeMJI=
 status: proposed
 text: |
-  For each project and kind of machine, Souschef shall rank the tests by the share of their recorded
-  runs that passed, lowest first.
+  For each project and kind of machine, Souschef shall rank every test that a recorded run carried
+  out by its share of passes among those runs, lowest first.
 verification-justification: |
   Test. Its check compares the ranking with known shares; it does not tell a weak product from a
   badly written test.

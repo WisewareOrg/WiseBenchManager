@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  What the caches hold
+  How much the caches hold
 level: 8.0
 links: []
 normative: true
@@ -10,11 +10,11 @@ rationale: |
   beside the runs. Managing them is another program's job, and two managers would work against each
   other.
 ref: ''
-reviewed: qGPejUExK2_ZCpaQ3Z5a8eVGHx6dIvNHIo2vBpLbx3Q=
+reviewed: HoM-58JKj5GxjzXaz-5IlyKSOy8k8MynX1hT2YMJrsE=
 status: proposed
 text: |
-  Souschef shall give a read-only view of what the caches hold.
+  Souschef shall give a read-only view of how much the caches hold.
 verification-justification: |
-  Test. It rests on the checks beneath it that the contents and the space are shown and that nothing
+  Test. It rests on the checks beneath it that the space is shown and kept current and that nothing
   is changed.
 verification-method: test

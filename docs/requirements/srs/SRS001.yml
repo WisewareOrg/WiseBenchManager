@@ -9,10 +9,10 @@ normative: true
 rationale: |
   A test that passes close to its limit is an early warning that a plain pass hides.
 ref: ''
-reviewed: 0utERz6Km1Df9O08DXsxHQiDy1D1UUR7Rvp2OcoBhFA=
+reviewed: KYGUANOwLjmHv-tvZ_Nb7BKhdBomqDBCs_1sP3ruCsk=
 status: proposed
 text: |
-  For each test run, Souschef shall show how far each measured value is from the limit its
+  For each test run, Souschef shall show how far each measured value is from each limit its
   requirement sets.
 verification-justification: |
   Test. Its checks compare what is shown with values and limits known beforehand; that the tests

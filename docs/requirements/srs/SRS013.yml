@@ -1,19 +1,19 @@
 active: true
 derived: false
 header: |
-  Contents of each cache
+  Space of each build cache
 level: 8.1
 links:
-- SYS008: qGPejUExK2_ZCpaQ3Z5a8eVGHx6dIvNHIo2vBpLbx3Q=
+- SYS008: HoM-58JKj5GxjzXaz-5IlyKSOy8k8MynX1hT2YMJrsE=
 normative: true
 rationale: |
-  The cache server is the one that knows, so its report is what a person should see.
+  A build cache that has run empty makes builds slow, and one that is full can stop them.
 ref: ''
-reviewed: V9zKmPvtYIS8N8Ag57GgB2NL_IEXQ_OsgM3Xk86fQng=
+reviewed: 2CWFXAg6-g2VK5hNzPRi9wdAmzxpbzDjiML3yuNhpVY=
 status: proposed
 text: |
-  Souschef shall show what the cache server reports each build cache to hold.
+  On an open screen, Souschef shall show how much space the contents of each build cache take up,
+  within 10 s of a change.
 verification-justification: |
-  Test. Its checks compare what is shown with a known report; that the report is true is the cache
-  server's concern.
+  Test. Its checks compare the space shown with that of build caches of known size.
 verification-method: test

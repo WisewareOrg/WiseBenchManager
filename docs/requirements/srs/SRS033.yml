@@ -9,12 +9,12 @@ normative: true
 rationale: |
   What a build has to make again is what makes it slow, and the list shows what to look into.
 ref: ''
-reviewed: JKboKD48OzJqJH4SPeQgHTOekl2gPED-jVXjJWgPoiM=
+reviewed: FO349sEPDCvM8dSjHzheUtUKACL-WOyepyeCyAtHPm0=
 status: proposed
 text: |
-  For each finished build, Souschef shall list the results it looked for in the build caches and did
+  For each finished build, Souschef shall list the outputs it looked for in the build caches and did
   not find.
 verification-justification: |
-  Test. Its check compares the list with builds whose lookups are known; it does not say why a
-  result was missing.
+  Test. Its checks compare the list with builds whose lookups are known; they do not say why an
+  output was missing.
 verification-method: test

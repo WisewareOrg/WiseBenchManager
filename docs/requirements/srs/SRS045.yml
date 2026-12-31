@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Signing out
+level: 10.4
+links:
+- SYS010: Y3jHIAbAmokAhxEZ8IqHD-p8f1VY0lj5hW5Ux0h6IOM=
+normative: true
+rationale: |
+  Someone who leaves a shared computer must be able to close the door behind them.
+ref: ''
+reviewed: WDy9CfAA4uLJ0oGrdlF_H9UId0_9Hdha24AGEDjO8fM=
+status: proposed
+text: |
+  Souschef shall let a person end their own sign-in.
+verification-justification: |
+  Test. Its check asks for data after signing out; a sign-in at the provider is the provider's own
+  concern.
+verification-method: test

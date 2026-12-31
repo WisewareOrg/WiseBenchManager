@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Requirement known and unknown
+level: 1.5.1
+links:
+- SRS047: cQpZJUZyPGneY7cX8GCxnCRuNRRcrwqW0Y_wRCgQXeg=
+normative: true
+rationale: |
+  A margin put down to the wrong requirement would send the work to the wrong place. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: _RJbrJNQaf6gusY93o62hjGNbazbH_ZJKywfUgiZOnQ=
+status: proposed
+text: |
+  Given measured values whose limits come from different requirements, two values that share one,
+  and a value whose requirement was not recorded. Look at each value. Expect the right requirement
+  for each, and none named for the last.
+verification-justification: |
+  Test. It settles that the project's own record is shown; it does not check that record.
+verification-method: test

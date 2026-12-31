@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Asking after signing out
+level: 10.4.1
+links:
+- SRS045: OECGxt1_nWTUjd2J8rDbcFv3WwyQ7Pcbq6rZHtQEkM4=
+normative: true
+rationale: |
+  A sign-in that only looks ended could still be used by the next person at the screen. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: 4z5qACC0QHUNVkqvmk2lZvw1OXCf2qe3Zve828MyRxY=
+status: proposed
+text: |
+  Given a person who is signed in, once through a provider and once without a password. Have them
+  sign out and then ask for data again with the sign-in they had. Expect them to get none.
+verification-justification: |
+  Test. It settles that the old sign-in is worthless; it does not cover the sign-in at the provider.
+verification-method: test

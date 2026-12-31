@@ -4,18 +4,18 @@ header: |
   Pending: With and without a sign-in
 level: 10.1.1
 links:
-- SRS016: 8F65x1o7Rs6RLsX6lqRbA1_N6aqCJP5c4j_OGW6JP0k=
+- SRS016: UWDOFeQGlULZJS3V7WRgWjkC5wrMGvIMEkcbAQaIU7Y=
 normative: true
 rationale: |
   A file or a live update is as easily left open as a page, so each kind is asked for. It waits for
   its test, due in pull request #236.
 ref: ''
-reviewed: 9NSChf7ztfPb3F234Up9enDp1KAL__VGMtB8XlJKFDo=
+reviewed: mY6xUPXgHbaTkKdBLtP9Y-KyJP9TO7ObryhDviTfWhc=
 status: proposed
 text: |
-  Given a person who has not signed in, one with a forged sign-in and one who has signed in. Have
-  each ask for every kind of data and file. Expect the first two to get none of it and the third to
-  get what they asked for.
+  Given a person who has not signed in, one with a forged sign-in, one whose sign-in has ended and
+  one who is signed in. Have each ask for every kind of data and file. Expect only the last to get
+  any of it.
 verification-justification: |
   Test. It settles each kind of data that exists when it runs; it does not replace a security
   review.

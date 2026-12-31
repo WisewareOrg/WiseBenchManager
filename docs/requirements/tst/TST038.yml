@@ -4,17 +4,18 @@ header: |
   Pending: Values beyond their limits
 level: 4.2.1
 links:
-- SRS023: 5yoEyrioBiIwcEV_z5eyUYq-15QrqHyGcaBAX-WlTIY=
+- SRS023: jED3eYxf44VB5LT2KXiuZXkeotzn7f31AJo3zqIbJcc=
 normative: true
 rationale: |
   The value just beyond its limit is the one most easily taken for a good one. It waits for its
   test, due in pull request #236.
 ref: ''
-reviewed: MUXh_epH1pEALhr5vL6S4qclMULhHO9fiHO8W3iqrns=
+reviewed: CFLVjxyheaxsqVy9t6sSzayVVw6nWAfyzQmPn7kOIgI=
 status: proposed
 text: |
-  Given measured values just beyond and far beyond their limits, for limits that are a maximum and
-  limits that are a minimum. Look at every screen that shows them. Expect each of them to stand out.
+  Given measured values just beyond and far beyond a limit, for limits that are a maximum, limits
+  that are a minimum, values that have both, and limits above, below and at zero. Look at every
+  screen that shows them. Expect each of them to stand out.
 verification-justification: |
-  Test. It settles both kinds of limit; it does not cover a limit that was recorded wrongly.
+  Test. It settles each kind of limit; it does not cover a limit that was recorded wrongly.
 verification-method: test

@@ -1,22 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Passes and failures arriving
+  Pending: Results arriving
 level: 3.4.1
 links:
-- SRS029: gjQfpJ-Z0UJcUIvaBhpcQl_UQgDz5pELQAAUz3rw4Zg=
+- SRS029: RAlLkGnl-y6FK575JP_23aUfWjLENFT3XKWp-sSkhPw=
 normative: true
 rationale: |
-  A failure that comes late is the one that a plain list would put last. It waits for its test, due
-  in pull request #236.
+  A failure that shows only at the end costs the time in which it could have been looked at. It
+  waits for its test, due in pull request #236.
 ref: ''
-reviewed: YgG_5GSOKMj3V3Jq6Qhb2FHDJGWCEhE870sHgLVOLFk=
+reviewed: 6Wwv81oD1RQDlz0SnvR1TxKtQ3BJOg_T8klvlLUtdoU=
 status: proposed
 text: |
-  Given an open screen that shows a running test run. Let tests pass, fail and be skipped in turn, a
-  failure coming after passes, and leave the screen untouched. Expect each result once the stated
-  time has passed since it came, and every failure listed before all other results.
+  Given an open screen that shows a running test run. Let tests pass, fail, stop on an error and be
+  skipped in turn, and leave the screen untouched. Expect each result once the stated time has
+  passed since it came in.
 verification-justification: |
-  Test. It settles the order and the stated time; it does not cover a project that reports its
-  results only at the end.
+  Test. It settles the stated time for each kind of result; it does not cover a project that reports
+  its results only at the end.
 verification-method: test

@@ -4,18 +4,18 @@ header: |
   Pending: Values just inside their limits
 level: 4.3.1
 links:
-- SRS024: _4M5aUn342RV_Q8zABQtoaHuQsPBZQ3S0OKLATNY6U0=
+- SRS024: aPvJzsAQKBwNIVYe3Ljqanu7dyQQ7dKSeDiWdkbbVQw=
 normative: true
 rationale: |
   These are the two ends of the range that counts as close. It waits for its test, due in pull
   request #236.
 ref: ''
-reviewed: tuXv0dZ9tb8ZigCxXW_7Hzq0-29Fd4Qc5XKfFbKxwtc=
+reviewed: UOSTFF7IG0zqN5g1lxgxmwDaAhBJdRcDlHbTZraJY_k=
 status: proposed
 text: |
-  Given measured values exactly at their limits and values with slightly less than the stated share
-  left, for limits that are a maximum and limits that are a minimum. Look at every screen that shows
-  them. Expect each of them to stand out.
+  Given measured values exactly at a limit and values with slightly less than the stated share left,
+  for limits that are a maximum, limits that are a minimum, values that have both, and limits above
+  and below zero. Look at every screen that shows them. Expect each of them to stand out.
 verification-justification: |
   Test. It settles the range from the inside; values just outside it are left to the check of what
   stays quiet.

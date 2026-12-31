@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Zero among other limits
+level: 11.3.1
+links:
+- SRS043: 9wnKvDALCvMNoTXCrJDPLsUA2tlqaL7AA7OdkpMSALE=
+normative: true
+rationale: |
+  A value that fits nowhere is easily left out without a word. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: rIltANHXa238yc-v432bMFqFvcAGVQP47hI7DpuASR0=
+status: proposed
+text: |
+  Given measured values at and beyond a limit of zero, among values with other limits, in two
+  projects and on two kinds of machine. Look at each project and kind of machine. Expect all of its
+  own values with a limit of zero to be listed apart, and none of them in the ranking.
+verification-justification: |
+  Test. It settles that such values are listed; it does not settle their order.
+verification-method: test

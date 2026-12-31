@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Limits of zero apart
+level: 11.3
+links:
+- SYS011: rhyXkLm_U8qiGrtPwoOpvlN4Znn7AJkAxZ1-rO93n_0=
+normative: true
+rationale: |
+  Nothing can be left of a limit of zero, so such a value has no place in the ranking and would
+  otherwise drop out of sight.
+ref: ''
+reviewed: 1s7n3Laea2NmvVTXOSAFHKbvVguJ12wML6cpx-MO2L8=
+status: proposed
+text: |
+  For each project and kind of machine, Souschef shall list the measured values with a limit of zero
+  apart from the ranked ones.
+verification-justification: |
+  Test. Its check looks for such values among ranked ones; the order within the list is not settled.
+verification-method: test

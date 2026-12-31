@@ -1,20 +1,21 @@
 active: false
 derived: false
 header: |
-  Pending: Skipped in some runs
+  Pending: Skipped in some runs or all
 level: 1.2.2
 links:
-- SRS002: iOaknn4NQD1_WsZRDp5gLB2HVPKG_zlDrza7CCNeV8A=
+- SRS002: 7poSr5GIDmKnqyk0uJH6bCl9glHqz4bFbsrLtQHJ4Y8=
 normative: true
 rationale: |
   Counting a skip as a pass or a failure would make the share say something that did not happen. It
   waits for its test, due in pull request #236.
 ref: ''
-reviewed: w_zHHyM6xYo0cMjN-Ar2buawXT9Iw5t1D5uxKNjkim0=
+reviewed: fYtG9am06gr_iSDEm_p_E4NVheSmookTOdyrudChQrs=
 status: proposed
 text: |
-  Given a test that was skipped in some runs and ran in others. Look at its share. Expect the runs
-  that skipped it to be left out.
+  Given a test that was skipped in some runs and carried out in others, and one that every run
+  skipped. Look at their shares. Expect the runs that skipped the first to be left out, and no share
+  for the second.
 verification-justification: |
   Test. It settles that skips do not move the share; it does not cover a run that ended before
   reaching the test.

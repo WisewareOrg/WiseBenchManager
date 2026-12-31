@@ -8,13 +8,13 @@ links:
 normative: true
 rationale: |
   A test that fails now and then points to a weakness that a single result cannot show. The weakness
-  can lie with one kind of board, which a share over all of them would hide.
+  can lie with one kind of machine, which a share over all of them would hide.
 ref: ''
-reviewed: L2708lZ-pMsdG6f85rYIGadURIKdZK77xj6_ZizYHTk=
+reviewed: D7ADIwKoabcuRmzJhVFBMSro56ZM-9k91MA4QlB8HPU=
 status: proposed
 text: |
-  For each test, Souschef shall show the share of its recorded runs that passed on each kind of
-  machine.
+  For each test on each kind of machine, Souschef shall show the share of passes among the recorded
+  runs that carried it out.
 verification-justification: |
   Test. Its checks compare the share shown with one worked out from known runs; runs the CI server
   has deleted are not counted.

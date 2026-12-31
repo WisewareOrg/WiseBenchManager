@@ -8,11 +8,11 @@ normative: true
 rationale: |
   Logs, images and files can hold things not meant for everyone who can reach the address.
 ref: ''
-reviewed: vWkh2_GeEA1IRMeJdN6fLqm8HLehf_YQ7cJD2ptzVOw=
+reviewed: Y3jHIAbAmokAhxEZ8IqHD-p8f1VY0lj5hW5Ux0h6IOM=
 status: proposed
 text: |
   Souschef shall require people to sign in before they use it.
 verification-justification: |
-  Test. It rests on the checks beneath it of what is refused without a sign-in and of each way to
-  sign in.
+  Test. It rests on the checks beneath it of what is refused without a sign-in, of each way to sign
+  in and of how a sign-in ends.
 verification-method: test

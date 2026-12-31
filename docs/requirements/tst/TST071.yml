@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Outcome not known
+level: 2.5.3
+links:
+- SRS041: MbJgR3qCVYP_72PFhJ0pAP-3-ReoZzJBKITT3M468Q8=
+normative: true
+rationale: |
+  An unknown outcome that looks like a pass would hide a failure. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: GeEB-ks8yvaKTfRnxMH98PA2CR5DHZ6s5DJYnoBdCqE=
+status: proposed
+text: |
+  Given a run that has ended and whose outcome the CI server does not give. Look at the run. Expect
+  it not to be shown as passed.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for good; it does not say why the outcome is
+  missing.
+verification-method: test

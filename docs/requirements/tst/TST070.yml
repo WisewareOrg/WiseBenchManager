@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Ending while someone watches
+level: 2.5.2
+links:
+- SRS041: MbJgR3qCVYP_72PFhJ0pAP-3-ReoZzJBKITT3M468Q8=
+normative: true
+rationale: |
+  A person who is watching waits for exactly this. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: qdpr4150JkrShMOjbFCTYpfmk3LA2uf0CZNO7n5L5vQ=
+status: proposed
+text: |
+  Given an open screen that shows a run with a build and a test run. Let the build pass, the test
+  run fail and the run end, and leave the screen untouched. Expect each outcome once the stated time
+  has passed since that end.
+verification-justification: |
+  Test. It settles the stated time for these endings; it does not cover many at once.
+verification-method: test

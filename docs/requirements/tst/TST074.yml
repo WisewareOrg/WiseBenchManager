@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Failures after passes
+level: 4.6.1
+links:
+- SRS044: f1BsK3mMCaR5q_cNEiR3CD5W2aLsZH_ypQ6VqZ2ytNs=
+normative: true
+rationale: |
+  A failure that comes late is the one that a plain list would put last. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: CyJ9mXkGbcePDwM_XnpcaGHgZISKWPgkSSaJd4W7Crg=
+status: proposed
+text: |
+  Given a finished test run and a running one, in both of which tests failed or stopped on an error
+  after others had passed or been skipped. Look at every list of their results. Expect every failure
+  before every other result.
+verification-justification: |
+  Test. It settles that failures come first; it does not settle the order among them.
+verification-method: test

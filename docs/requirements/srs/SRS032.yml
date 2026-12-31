@@ -4,16 +4,16 @@ header: |
   Space the kept images take
 level: 8.3
 links:
-- SYS008: qGPejUExK2_ZCpaQ3Z5a8eVGHx6dIvNHIo2vBpLbx3Q=
+- SYS008: HoM-58JKj5GxjzXaz-5IlyKSOy8k8MynX1hT2YMJrsE=
 normative: true
 rationale: |
   Images are large, and kept ones fill the storage without anyone noticing.
 ref: ''
-reviewed: Q8oLsFyVUoo9LuzfWNrW0blvvn5qH9nRoJyeaa4eLII=
+reviewed: b6jZhS2Elw4jpMA-zlZHp6KnIpqb6yL-4l-6m7GGnOA=
 status: proposed
 text: |
-  Souschef shall show how much space the built images that are still kept take up together.
+  On an open screen, Souschef shall show how much space the built images that are still kept take up
+  together, within 10 s of a change.
 verification-justification: |
-  Test. Its check compares the space shown with that of images of known size; how soon a change must
-  appear is not settled.
+  Test. Its checks compare the space shown with that of images of known size.
 verification-method: test

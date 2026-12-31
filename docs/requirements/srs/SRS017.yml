@@ -4,7 +4,7 @@ header: |
   Sign-in with a provider
 level: 10.2
 links:
-- SYS010: vWkh2_GeEA1IRMeJdN6fLqm8HLehf_YQ7cJD2ptzVOw=
+- SYS010: Y3jHIAbAmokAhxEZ8IqHD-p8f1VY0lj5hW5Ux0h6IOM=
 normative: true
 rationale: |
   People already have an account there, and one account to look after is safer than two. OpenID

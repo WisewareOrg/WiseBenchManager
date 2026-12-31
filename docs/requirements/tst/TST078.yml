@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Size that cannot be read
+level: 8.3.2
+links:
+- SRS032: edAznoBAYWX5erRd6N-GzPwe4VEWvSKGpsjhwh5T5SI=
+normative: true
+rationale: |
+  A sum that is quietly too small would hide that the storage is filling. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: D_CriRr4S72IbyCzasmLPJVwguH8CyY7r7hm_bJbOqQ=
+status: proposed
+text: |
+  Given several kept images, the size of one of which cannot be read. Look at the space they take.
+  Expect no sum that leaves it out to be shown as the whole.
+verification-justification: |
+  Test. It settles that a gap in the sum is not hidden; it does not say why the size cannot be read.
+verification-method: test

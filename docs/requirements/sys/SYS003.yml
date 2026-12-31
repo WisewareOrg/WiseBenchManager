@@ -9,10 +9,10 @@ rationale: |
   Without it, a person cannot tell a run that is working from one that is held up, or see what holds
   it up.
 ref: ''
-reviewed: 6Lt6yQkEh3B-ZYV4di8hJXSzfLsY58W9720BXb5fR2k=
+reviewed: PYokXZ2CC8G4vyUbxEo2buKjJQI3LxwMfeP3F-WivCs=
 status: proposed
 text: |
-  Souschef shall show what every unfinished run is doing now.
+  Souschef shall show what every unfinished run is doing or waiting for now.
 verification-justification: |
   Test. It rests on the checks beneath it of what runs, what waits, which test results are in, how
   far builds have got, and what happens when the CI server is lost.

@@ -4,16 +4,16 @@ header: |
   Results as they come in
 level: 3.4
 links:
-- SYS003: 6Lt6yQkEh3B-ZYV4di8hJXSzfLsY58W9720BXb5fR2k=
+- SYS003: PYokXZ2CC8G4vyUbxEo2buKjJQI3LxwMfeP3F-WivCs=
 normative: true
 rationale: |
   A person who sees a failure at once can start on it while the other tests still run.
 ref: ''
-reviewed: mqFkOGgB_hkE8hGBh1Ndsu06oyg0nqV6g0-5XrvvhgE=
+reviewed: 9i4RrOVh0pZorvAlgrIZgaPx9VCzxh_U6yNhA17_2PE=
 status: proposed
 text: |
-  On an open screen, Souschef shall list the results of a running test run, failures first, within
-  10 s of each result.
+  On an open screen, Souschef shall show each result of a running test run within 10 s of its coming
+  in.
 verification-justification: |
-  Test. Its check compares the list with results that arrive at known times.
+  Test. Its check compares what is shown with results that arrive at known times.
 verification-method: test

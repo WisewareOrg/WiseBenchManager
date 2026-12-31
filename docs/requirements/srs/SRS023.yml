@@ -4,15 +4,16 @@ header: |
   Values beyond a limit stand out
 level: 4.2
 links:
-- SYS004: fGvcuH0to79tCqj0ZoirFzUPS_r28vetqAbESTKxAWE=
+- SYS004: QgSNPVOsvHq5QCu27poTsmbvQ0ZOij0UOUYE2K4fZag=
 normative: true
 rationale: |
   A value beyond its limit means that the product does not meet a requirement.
 ref: ''
-reviewed: 5TXUxN8EfRXEjI45Uk8jKZICmt4CeIOAmDrGN1yBiSE=
+reviewed: EHm63376c8_CXpqs5tTx7ByABk6XEhGZiD_jQblR7wY=
 status: proposed
 text: |
-  Wherever Souschef shows a measured value that is beyond its limit, it shall make it stand out.
+  Wherever Souschef shows a measured value that is beyond a limit set for it, it shall make it stand
+  out.
 verification-justification: |
   Test. Its check looks at such values on every screen that shows them; it does not show that a
   person notices them.

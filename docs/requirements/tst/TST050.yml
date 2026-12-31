@@ -4,18 +4,18 @@ header: |
   Pending: Builds of different lengths
 level: 13.1.1
 links:
-- SRS034: nxAJhVwE8tA-wA8V1MCqvjodvB6-a-Tlu9ujvXekxKw=
+- SRS034: isXHMW1GlMiplB4q_rmpz7Iq8mDefFgoW8ZJyHxd7CY=
 normative: true
 rationale: |
-  Builds for different machines take different times, and mixing them would show changes that never
+  Builds of different images take different times, and mixing them would show changes that never
   happened. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: dXXc_u4p3i3hDbJa7Xh06KdvJ54byUHg79fSzZkxqdE=
+reviewed: SpnIuaus6X_rQNHmuCYga8KijaU53AjcdMcQnxPoIxQ=
 status: proposed
 text: |
-  Given finished builds of different lengths, of two projects and for two kinds of machine, some
-  passed and some failed. Look at the build times of each project and kind of machine. Expect each
-  of its builds with its correct time, in the order they ran, and no others.
+  Given finished builds of different lengths, some passed and some failed, for images of different
+  names, of two projects and for two kinds of machine. Look at the build times of each image. Expect
+  each of its builds with its correct time, in the order they ran, and no others.
 verification-justification: |
   Test. It settles the times and their order; it does not cover builds the CI server has deleted.
 verification-method: test

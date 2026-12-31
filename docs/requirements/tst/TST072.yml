@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Build cache lost and back
+level: 8.4.1
+links:
+- SRS042: JIFbsI9ezTUOMXS-Y7UJjVpFNlsRNmcVyS3j2-qFX2M=
+normative: true
+rationale: |
+  Each way of losing it looks different to a program, and all of them look the same to a person. It
+  waits for its test, due in pull request #236.
+ref: ''
+reviewed: OYBYItV2ZJyDI14cIfT4dbAoWG7WQPrePjcpeGcHmJ8=
+status: proposed
+text: |
+  Given an open screen that shows two build caches. Make one of them refuse to be read, then give no
+  answer at all, then give an answer that cannot be understood, and each time bring it back. Expect
+  the statement for that build cache alone, each time once the stated time has passed since the
+  loss, and not once Souschef can read it again.
+verification-justification: |
+  Test. It settles these ways of losing it; it does not cover a build cache that reports old figures
+  of its own.
+verification-method: test

@@ -9,10 +9,10 @@ rationale: |
   What a run leaves is otherwise spread over several tools, and a person has to know where to look
   for each piece.
 ref: ''
-reviewed: 15TlWZcrkNPldT6ar-t7oVzZxvHeE88JibR-6MxXuLM=
+reviewed: lJG9Ff409gYlFZTdTHqapJBehoQlE-UatylErbmcj0Q=
 status: proposed
 text: |
   Souschef shall give the data and files of every run in one place.
 verification-justification: |
-  Test. It rests on the checks of the runs, results, logs and files beneath it.
+  Test. It rests on the checks of the runs, outcomes, results, logs and files beneath it.
 verification-method: test

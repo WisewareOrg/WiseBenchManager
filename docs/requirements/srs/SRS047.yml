@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Requirement behind each limit
+level: 1.5
+links:
+- SYS001: HIqCy2M15YkeEx5HalRgKvRnG9JHCkzrhhz1BEb6P4Q=
+normative: true
+rationale: |
+  A thin margin matters because of the requirement it endangers, and a bare number does not say
+  which that is.
+ref: ''
+reviewed: -KRWQMjVgeJV2OItafqN3ds8ztze7dv_qfrpmDl7JNI=
+status: proposed
+text: |
+  For each measured value, Souschef shall show which requirement of the project sets its limit.
+verification-justification: |
+  Test. Its check compares the requirement shown with the one the project recorded; it does not
+  cover requirements that no test measures.
+verification-method: test

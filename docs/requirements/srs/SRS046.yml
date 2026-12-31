@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Sign-in runs out
+level: 10.5
+links:
+- SYS010: Y3jHIAbAmokAhxEZ8IqHD-p8f1VY0lj5hW5Ux0h6IOM=
+normative: true
+rationale: |
+  A sign-in that someone forgot to end would otherwise stay open to whoever finds the screen.
+ref: ''
+reviewed: x2TcPhyqCL7yADeWC5j8vLCkcWe-9V9qv6e6SPQn6qc=
+status: proposed
+text: |
+  Souschef shall end every sign-in by itself after a fixed time.
+verification-justification: |
+  Test. Its check asks for data on both sides of the fixed time; how long that time is, is for the
+  design.
+verification-method: test

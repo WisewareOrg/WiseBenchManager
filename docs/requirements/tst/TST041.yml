@@ -4,21 +4,21 @@ header: |
   Pending: Things that nearly stand out
 level: 4.5.1
 links:
-- SRS026: R98RMghIbVhO4vPWq7iUhSXVWieiGGxqgUWpXozrge8=
+- SRS026: 87-vpgho_RmYmsK_1SSvWP_Jp4CR-A6zURvq42s2FX8=
 normative: true
 rationale: |
   Each of these is one step away from something that does stand out. It waits for its test, due in
   pull request #236.
 ref: ''
-reviewed: YiSUs7tDQYFCtSj3eK8TwDZBirB_hyKVvqU0o63wbSE=
+reviewed: A0U04OcVA93yBxr-a9VsTYt-n_kybhpJpk3XzBuJa-c=
 status: proposed
 text: |
-  Given builds and test runs that passed, a test that failed in earlier runs and passed in the
-  latest, measured values with exactly the stated share left and with more, a running build silent
-  for slightly less than the stated time, one that has written again after a longer silence, and a
-  build and a test run that have waited for longer than the stated time to start. Look at every
-  screen that shows them. Expect none of them to stand out, apart from the earlier failures
-  themselves.
+  Given runs, builds and test runs that passed or that someone stopped, tests that were skipped, a
+  test that failed in earlier runs and passed in the latest, measured values with exactly the stated
+  share left and with more, one exactly at a limit of zero, a running build silent for slightly less
+  than the stated time, one that has written again after a longer silence, and a build and a test
+  run that have waited for longer than the stated time to start. Look at every screen that shows
+  them. Expect none of them to stand out, apart from the earlier failures themselves.
 verification-justification: |
   Test. It settles the quiet side of each figure; it does not try everything a screen can show.
 verification-method: test
