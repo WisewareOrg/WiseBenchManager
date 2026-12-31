@@ -5,13 +5,17 @@
   import { buildHref } from '$lib/format';
   import { getLive } from '$lib/live.svelte';
   import { clock, dur, pct, plural, short } from '$lib/words';
+  import Lead from '$lib/components/Lead.svelte';
   import Mark from '$lib/components/Mark.svelte';
+  import { buildsLead, newestBuilds } from '$lib/lead';
 
   const live = getLive();
   const core = $derived(live.core!);
   const boards = $derived([...new Set(core.builds.map((b) => b.board).filter((l): l is string => l !== null))].sort());
   const board = $derived(page.url.searchParams.get('board'));
   const list = $derived(core.builds.filter((b) => !board || b.board === board));
+  const lead = $derived(buildsLead(core, board));
+  const nowBad = $derived(newestBuilds(core).filter((b) => b.state === 'failed'));
   const max = $derived(
     Math.max(1, ...core.builds.map((b) => b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))),
   );
@@ -35,12 +39,17 @@
       </a>{/each}
   </div>
 </div>
+<Lead {lead} />
 <section>
   {#if list.length}
     <div class="rows">
       {#each list as b (`${b.job}${String(b.number)}${b.board ?? ''}`)}
         {const ms = $derived(b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))}
-        <a class="run-row" href={resolve(buildHref(b.job, b.number, b.board))} data-sveltekit-preload-data="hover">
+        <a
+          class={['run-row', nowBad.includes(b) && 'now-bad']}
+          href={resolve(buildHref(b.job, b.number, b.board))}
+          data-sveltekit-preload-data="hover"
+        >
           <Mark state={b.state} />
           <span>
             <b>{b.job} #{b.number}</b><span class="small faint" style="display: block">

@@ -7,6 +7,8 @@
   import { getLive } from '$lib/live.svelte';
   import { clock, dur, n, pct, plural } from '$lib/words';
   import Bar from '$lib/components/Bar.svelte';
+  import Lead from '$lib/components/Lead.svelte';
+  import { benchLead, newestBuilds, newestTests } from '$lib/lead';
   import Mark from '$lib/components/Mark.svelte';
   import type { BuildItem, TestRunItem } from '$lib/types';
 
@@ -48,6 +50,14 @@
   const nTests = $derived(core.tests.filter((t) => t.state === 'running').length);
   const inProgress = $derived(
     [nBuilds > 0 && plural(nBuilds, 'build'), nTests > 0 && plural(nTests, 'test run')].filter(Boolean),
+  );
+  const lead = $derived(benchLead(core));
+  /** What tells one build or test run from another on the timeline. */
+  const keyOf = (x: BuildItem | TestRunItem): string =>
+    `${x.job}#${String(x.number)}:${x.board ?? ''}:${'dir' in x ? x.dir : 'build'}`;
+  /** Blocks of a failure that is still the newest word on its target: the timeline fills these red. */
+  const nowBad = $derived(
+    new Set([...newestBuilds(core), ...newestTests(core)].filter((x) => x.state === 'failed').map((x) => keyOf(x))),
   );
   const heading = $derived(nBuilds + nTests === 0 ? 'Nothing is running' : `${inProgress.join(' and ')} in progress`);
   const nextFor = (labels: string[]) => core.coming.find((c) => c.runsOn !== null && labels.includes(c.runsOn));
@@ -111,10 +121,16 @@
 
 <svelte:head><title>Bench · Souschef</title></svelte:head>
 
+<h1 class="sr-only">Bench</h1>
+<Lead {lead} />
+
 <div>
-  <h1 class="title">{heading}</h1>
+  <div class="spread" style="margin-bottom: 12px">
+    <h2 class="head">{heading}</h2>
+    {#if !core.queue.length}<span class="small dim">Nothing is waiting in the queue.</span>{/if}
+  </div>
   {#if core.queue.length}
-    <div class="rows" style="margin-top: 12px">
+    <div class="rows">
       {#each core.queue as q (q.id)}
         <div class="static" style="grid-template-columns: 16px 120px minmax(0, 1fr) auto">
           <Mark state={q.stuck ? 'unstable' : 'notreached'} /><b>{q.job}</b>
@@ -126,8 +142,6 @@
         </div>
       {/each}
     </div>
-  {:else}
-    <p class="dim">Nothing is waiting in the queue.</p>
   {/if}
 </div>
 
@@ -136,7 +150,7 @@
     {const cur = $derived(items.find((i) => i.agent === a.name && i.state === 'running'))}
     {const upcoming = $derived(!cur && a.state !== 'offline' ? nextFor(a.labels) : undefined)}
     {#if a.state === 'offline'}
-      <div class="panel machine" data-key={a.name}>
+      <div class="panel machine offline" data-key={a.name}>
         <div class="spread">
           <h2 class="head">{a.name}</h2>
           <span class="small t-failed"><Mark state="failed" /> Offline</span>
@@ -170,7 +184,7 @@
     {:else}
       {const t = $derived(cur.kind === 'test' ? (cur as TestRunItem) : null)}
       {const b = $derived(cur.kind === 'build' ? (cur as BuildItem) : null)}
-      <a class="panel machine" data-key={a.name} href={href(cur)}>
+      <a class="panel machine running" data-key={a.name} href={href(cur)}>
         <div class="spread">
           <h2 class="head">{a.name}</h2>
           <span class="small t-running"><Mark state="running" /> {cur.job} #{cur.number}</span>
@@ -230,7 +244,12 @@
               title="{i.job} #{i.number} waited {dur(i.waitedMs)} for {a.name}"
               style="left: {x(i.startedAt! - i.waitedMs)}%; width: {pct(i.waitedMs, span.len)}%"
             ></i>{/if}
-          <a class="block {i.state}" href={href(i)} title={title(i)} style="left: {x(i.startedAt!)}%; width: {w}%">
+          <a
+            class={['block', i.state, nowBad.has(keyOf(i)) && 'now-bad']}
+            href={href(i)}
+            title={title(i)}
+            style="left: {x(i.startedAt!)}%; width: {w}%"
+          >
             {#if w > 4}<span>#{i.number}</span>{/if}{#if w > 9}<span class="dim">
                 {label(i)}, {dur(endOf(i) - i.startedAt!)}
               </span>{/if}

@@ -54,7 +54,7 @@ export type RecordState =
   | { status: 'pending' }
   | { status: 'none' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; record: BuildRecord; previous: PreviousBuild | null };
+  | { status: 'ready'; record: BuildRecord; previous: PreviousBuild | null; earlierCompiled: number[] };
 
 /** The nearest earlier build of the same board type that handed over a record: what a page compares with. */
 export interface PreviousBuild {

@@ -203,6 +203,9 @@ export function imageByRecipe(
   return { rootfsKib: image.rootfs_kib, recipes: list, packages: image.packages.length };
 }
 
+/** How many recipes ran a compile task in the build. */
+export const compiledCount = (r: BuildRecord): number => recipes(r).filter((x) => x.compiled).length;
+
 /** A few words for how the build ended. */
 export const outcomeSentence = (r: BuildRecord): string => {
   const all = recipes(r);

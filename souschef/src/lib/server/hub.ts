@@ -19,6 +19,7 @@ import { derive, boardOf, type Derived } from '../entities';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BuildRecord, PreviousBuild, RecordState } from '../records';
+import { compiledCount } from '../buildview';
 import type {
   AgentView,
   Artifact,
@@ -693,7 +694,7 @@ export class Hub {
       try {
         const record = JSON.parse(text) as { schema?: unknown } | null;
         return record?.schema === 1
-          ? { status: 'ready', record: record as BuildRecord, previous: null }
+          ? { status: 'ready', record: record as BuildRecord, previous: null, earlierCompiled: [] }
           : { status: 'error', message: 'The record is of a kind this page does not read' };
       } catch {
         return { status: 'error', message: 'The record could not be read' };
@@ -727,28 +728,27 @@ export class Hub {
       .map((x) => x.number)
       .sort((a, b) => b - a)
       .slice(0, 10);
+    let previous: PreviousBuild | null = null;
+    const earlierCompiled: number[] = [];
     for (const n of earlier) {
       const text = await this.keptRecord(job, n, machine);
       if (!text) continue;
       try {
         const r = JSON.parse(text) as BuildRecord;
+        earlierCompiled.push(compiledCount(r));
         const last = r.calls.findLast((c) => c.image);
-        const layers = r.calls.findLast((c) => c.layers)?.layers ?? null;
-        return {
-          ...state,
-          previous: {
-            job,
-            number: n,
-            layers,
-            packages: last?.image?.packages ?? null,
-            rootfs_kib: last?.image?.rootfs_kib ?? null,
-          } satisfies PreviousBuild,
+        previous ??= {
+          job,
+          number: n,
+          layers: r.calls.findLast((c) => c.layers)?.layers ?? null,
+          packages: last?.image?.packages ?? null,
+          rootfs_kib: last?.image?.rootfs_kib ?? null,
         };
       } catch {
         continue;
       }
     }
-    return state;
+    return { ...state, previous, earlierCompiled };
   }
 
   /** The text of an earlier build's record: the stored one, else the records folder's; null when neither is there. */

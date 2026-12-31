@@ -54,7 +54,7 @@
       </div>
     {:else}
       {const v = $derived(tested(b))}
-      <div class="panel newest">
+      <div class={['panel', 'newest', v.state === 'failed' && 'failed', v.state === 'passed' && 'passed']}>
         <div>
           <p class="small faint">
             Newest, from <a class="link" href={resolve(buildHref(b.job, b.number, b.board))}>

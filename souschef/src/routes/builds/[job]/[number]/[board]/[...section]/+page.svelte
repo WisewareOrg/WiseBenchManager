@@ -5,7 +5,9 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { compiledCount, timeline } from '$lib/buildview';
   import { buildHref, testHref } from '$lib/format';
+  import { overviewLead } from '$lib/lead';
   import { getLive } from '$lib/live.svelte';
   import { clock, dur, short, size, stepName } from '$lib/words';
   import { downloadHref, logHref } from '$lib/components/links';
@@ -148,7 +150,16 @@
         open={section[1] ? decodeURIComponent(section[1]) : null}
       />
     {:else if section[0] === 'setup'}<Setup {record} previous={got.previous} />
-    {:else}<Overview {record} previous={got.previous} {base} />{/if}
+    {:else}<Overview
+        {record}
+        previous={got.previous}
+        {base}
+        lead={overviewLead(b, p.tests, {
+          compiled: compiledCount(record),
+          earlierCompiled: got.earlierCompiled,
+          inBitbake: dur(timeline(record).length) || '0 s',
+        })}
+      />{/if}
     {#if record.collector.errors.length}<p class="small faint">
         The collector noted {record.collector.errors.length} fault{record.collector.errors.length === 1 ? '' : 's'} while
         reading this build; what is shown may be incomplete.

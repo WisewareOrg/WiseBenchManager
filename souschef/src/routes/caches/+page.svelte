@@ -5,7 +5,9 @@
   import { buildHref } from '$lib/format';
   import { getLive } from '$lib/live.svelte';
   import { n, pct, plural } from '$lib/words';
+  import Lead from '$lib/components/Lead.svelte';
   import Mark from '$lib/components/Mark.svelte';
+  import { cachesLead } from '$lib/lead';
   import type { load } from './+page.server';
 
   const { data }: { data: Awaited<ReturnType<typeof load>> } = $props();
@@ -14,6 +16,7 @@
   const snapshot = $derived(live.caches ?? data.caches);
   const c = $derived(snapshot.data);
   const builds = $derived(live.core!.builds.filter((b) => b.cache));
+  const lead = $derived(cachesLead(live.core!, snapshot.health));
   const most = $derived(Math.max(1, ...builds.map((b) => b.cache!.wanted)));
   const holders = $derived(c?.projects[0] ? ` for ${c.projects.map((p) => p.slug).join(', ')}` : '');
   const names: Partial<Record<string, [string, string]>> = {
@@ -31,6 +34,7 @@
     Held by bakery{holders}. {#if data.bakeryLink}<a class="link" href={data.bakeryLink}>Open bakery</a>{/if}
   </p>
 </div>
+<Lead {lead} />
 {#if !snapshot.health.ok}
   <div class="notice {c ? 'old' : 'bad'}" role="status">
     <Mark state={c ? 'unstable' : 'failed'} /><span>
@@ -39,6 +43,39 @@
     </span>
   </div>
 {/if}
+
+<section class="panel">
+  <div class="spread" style="margin-bottom: 16px">
+    <h2 class="head">What each build found</h2>
+    <span class="key">
+      <span><i class="dot" style="height: 10px"></i>Found</span><span>
+        <i class="dot miss" style="height: 10px"></i>Missing, so built
+      </span>
+    </span>
+  </div>
+  {#each builds as b (`${b.job}${String(b.number)}${b.board ?? ''}`)}
+    {const k = $derived(b.cache!)}
+    <div class="use" title="{n(k.reused)} found, {n(k.missed)} missing, of {n(k.wanted)} wanted">
+      <a class="link" href={resolve(buildHref(b.job, b.number, b.board))}>{b.job} #{b.number}</a>
+      <span class="small dim opt">{b.board}</span>
+      <div class="split" style="width: {pct(k.wanted, most)}%">
+        <i style="flex: {k.reused}"></i><i class="miss" style="flex: {k.missed}"></i>
+      </div>
+      <span class="nums">{k.hitRate !== null ? `${(k.hitRate * 100).toFixed(1)}%` : ''}</span>
+      <span class="small dim nums opt">
+        {k.push
+          ? `${plural(k.push.uploaded, 'object')} uploaded`
+          : `nothing uploaded${b.state === 'running' ? ' yet' : ''}`}
+      </span>
+    </div>
+  {:else}
+    <p class="empty">No build log shows cache use yet.</p>
+  {/each}
+  <p class="small faint" style="margin-top: 12px">
+    Bar length is how many objects the build wanted. Found is the builder's own store plus bakery; each build page gives
+    the split.
+  </p>
+</section>
 
 {#if c}
   {#each c.projects as p (p.slug)}
@@ -77,39 +114,6 @@
     </div>
   {/each}
 {/if}
-
-<section class="panel">
-  <div class="spread" style="margin-bottom: 16px">
-    <h2 class="head">What each build found</h2>
-    <span class="key">
-      <span><i class="dot" style="height: 10px"></i>Found</span><span>
-        <i class="dot miss" style="height: 10px"></i>Missing, so built
-      </span>
-    </span>
-  </div>
-  {#each builds as b (`${b.job}${String(b.number)}${b.board ?? ''}`)}
-    {const k = $derived(b.cache!)}
-    <div class="use" title="{n(k.reused)} found, {n(k.missed)} missing, of {n(k.wanted)} wanted">
-      <a class="link" href={resolve(buildHref(b.job, b.number, b.board))}>{b.job} #{b.number}</a>
-      <span class="small dim opt">{b.board}</span>
-      <div class="split" style="width: {pct(k.wanted, most)}%">
-        <i style="flex: {k.reused}"></i><i class="miss" style="flex: {k.missed}"></i>
-      </div>
-      <span class="nums">{k.hitRate !== null ? `${(k.hitRate * 100).toFixed(1)}%` : ''}</span>
-      <span class="small dim nums opt">
-        {k.push
-          ? `${plural(k.push.uploaded, 'object')} uploaded`
-          : `nothing uploaded${b.state === 'running' ? ' yet' : ''}`}
-      </span>
-    </div>
-  {:else}
-    <p class="empty">No build log shows cache use yet.</p>
-  {/each}
-  <p class="small faint" style="margin-top: 12px">
-    Bar length is how many objects the build wanted. Found is the builder's own store plus bakery; each build page gives
-    the split.
-  </p>
-</section>
 
 <section class="panel">
   <div class="spread">

@@ -4,13 +4,19 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { cache, changes, imageByRecipe, outcomeSentence, recipes, timeSay, timeline, treemap } from '$lib/buildview';
+  import { cache, changes, imageByRecipe, outcomeSentence, recipes, timeSay, treemap } from '$lib/buildview';
   import type { BuildRecord, PreviousBuild } from '$lib/records';
+  import type { Lead as LeadSays } from '$lib/lead';
   import { dur, n, pct, plural, size } from '$lib/words';
+  import Lead from '../Lead.svelte';
   import Clock from './Clock.svelte';
 
-  const { record, previous, base }: { record: BuildRecord; previous: PreviousBuild | null; base: string } = $props();
-  const axis = $derived(timeline(record));
+  const {
+    record,
+    previous,
+    base,
+    lead,
+  }: { record: BuildRecord; previous: PreviousBuild | null; base: string; lead: LeadSays } = $props();
   const all = $derived(recipes(record));
   const slow = $derived(all.filter((r) => r.compiled).slice(0, 5));
   const c = $derived(cache(record));
@@ -29,9 +35,11 @@
   const layerOf = $derived(Object.fromEntries(all.map((r) => [r.recipe, r.layer])));
 </script>
 
+<Lead {lead} />
+
 <section class="panel">
   <div class="spread" style="margin-bottom: 8px">
-    <p class="display">{dur(axis.length) || '0 s'} <span class="faint">in BitBake</span></p>
+    <h2 class="head">Where the time went</h2>
     <span class="small dim">{plural(record.calls.length, 'call')}</span>
   </div>
   <p class="dim" style="max-width: 80ch; margin-bottom: 20px">{timeSay(record)}</p>

@@ -7,7 +7,9 @@
   import { buildHref, testHref } from '$lib/format';
   import { getLive } from '$lib/live.svelte';
   import { clock, dur, pct, plural, short } from '$lib/words';
+  import Lead from '$lib/components/Lead.svelte';
   import Mark from '$lib/components/Mark.svelte';
+  import { newestTests, testsLead } from '$lib/lead';
 
   const live = getLive();
   const core = $derived(live.core!);
@@ -18,6 +20,10 @@
   const list = $derived(core.tests.filter((b) => (!board || b.board === board) && (!label || b.label === label)));
   const link = (b: string | null, sv: string | null) =>
     `/tests?${[b ? `board=${encodeURIComponent(b)}` : '', sv ? `label=${encodeURIComponent(sv)}` : ''].filter(Boolean).join('&')}`;
+  const matches = (t: (typeof core.tests)[number]): boolean =>
+    (!board || t.board === board) && (!label || t.label === label);
+  const lead = $derived(testsLead(core, matches));
+  const nowBad = $derived(newestTests(core).filter((t) => t.state === 'failed' && matches(t)));
   const coming = $derived(
     core.coming.filter((c) => c.kind === 'test' && (!board || c.board === board) && (!label || c.label === label)),
   );
@@ -49,6 +55,7 @@
     </div>
   </div>
 </div>
+<Lead {lead} />
 <section>
   {#if list.length}
     <div class="rows">
@@ -65,7 +72,7 @@
       {#each list as b (`${b.job}${String(b.number)}${b.board ?? ''}${b.dir}`)}
         {const ms = $derived(b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))}
         <a
-          class="run-row"
+          class={['run-row', nowBad.includes(b) && 'now-bad']}
           href={resolve(testHref(b.job, b.number, b.board, b.dir))}
           data-sveltekit-preload-data="hover"
         >

@@ -9,7 +9,9 @@
   import { count, listTests, totalOf, unnamedFailures } from '$lib/tests';
   import { clock, dur, short, size } from '$lib/words';
   import FailSheet from '$lib/components/FailSheet.svelte';
+  import Lead from '$lib/components/Lead.svelte';
   import Mark from '$lib/components/Mark.svelte';
+  import { testRunLead } from '$lib/lead';
   import Tape from '$lib/components/Tape.svelte';
   import TestOutput from '$lib/components/TestOutput.svelte';
   import { downloadHref, logHref } from '$lib/components/links';
@@ -21,6 +23,7 @@
   $effect(() => live.use(data.topic));
   const p = $derived((live.pages[data.topic] ?? data.page) as TestPage | null);
   const r = $derived(p?.run);
+  const lead = $derived(r ? testRunLead(r) : null);
   const step = $derived(p?.step ?? null);
   const list = $derived(step ? listTests(step, live.now) : []);
   const named = $derived((list.at(0)?.name ?? null) !== null);
@@ -116,6 +119,8 @@
     </div>
   </header>
 
+  {#if lead}<Lead {lead} />{/if}
+
   <div class="detail test-run">
     {#if !step}
       <section class="panel">
@@ -129,11 +134,10 @@
     {:else}
       <section class="panel">
         <div class="spread" style="margin-bottom: 20px">
-          <p class="display">
+          <p class={['display', running ? 'n-live' : failed.length || unnamed.length ? 'as-head' : 'n-ok']}>
             {#if running}{#if total}{done} <span class="faint">of {total} {kind} tests</span>{:else}{done}
                 <span class="faint">{kind} tests done</span>{/if}
-            {:else if failed.length || unnamed.length}{failed.length || unnamed.length}
-              <span class="faint">of {list.length} {kind} tests failed</span>
+            {:else if failed.length || unnamed.length}Every test, in order
             {:else}{count(list, 'passed')} <span class="faint">{kind} tests passed</span>{/if}
           </p>
           <span class="small dim nums">{dur((step.endedAt ?? live.now) - (step.startedAt ?? live.now))}</span>
