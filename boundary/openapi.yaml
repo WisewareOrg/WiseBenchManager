@@ -87,15 +87,40 @@ paths:
         '200': { description: The sum, content: { application/json: { schema: { $ref: '#/components/schemas/Space' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '502': { $ref: '#/components/responses/Upstream' }
+  /api/projects:
+    get:
+      operationId: getProjects
+      summary: Every project, with the kinds of machine and the products it has.
+      responses:
+        '200':
+          description: The projects, by name.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ProjectEntry' } } } }
+        '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/machines/{machine}/builds/{before}:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
+      - { $ref: '#/components/parameters/Before' }
+    get:
+      operationId: getBuilds
+      summary: The past builds for one kind of machine, and the past runs in which nothing started.
+      responses:
+        '200': { description: 'Up to 100 of them, the newest first.', content: { application/json: { schema: { $ref: '#/components/schemas/BuildRows' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
 components:
   parameters:
     Job: { name: job, in: path, required: true, description: The full name of the Jenkins job., schema: { type: string } }
     Number: { name: number, in: path, required: true, description: The number of the run., schema: { type: integer } }
     Board: { name: board, in: path, required: true, description: 'The `page` of a build, or the board type of a test run or `unknown`.', schema: { type: string } }
     Dir: { name: dir, in: path, required: true, description: The `dir` of the test run., schema: { type: string } }
+    InProject: { name: project, in: path, required: true, description: The `project` of a ProjectEntry., schema: { type: string } }
+    OnMachine: { name: machine, in: path, required: true, description: 'The kind of machine; `-` where it is not known.', schema: { type: string } }
+    Before: { name: before, in: path, required: true, description: '`0` for the newest rows, or the `next` of the page before.', schema: { type: string } }
   responses:
     Unknown: { description: Souschef holds no such thing., content: { text/plain: { schema: { type: string } } } }
     Upstream: { description: Jenkins or bakery did not answer., content: { text/plain: { schema: { type: string } } } }
+    Storage: { description: Souschef cannot read its storage., content: { text/plain: { schema: { type: string } } } }
   schemas:
     Time:
       description: Milliseconds since 1970, or null when it is not known.
@@ -741,3 +766,79 @@ components:
       properties:
         status: { $ref: '#/components/schemas/RecordStatus' }
         ready: { nullable: true, allOf: [{ $ref: '#/components/schemas/ReadyRecord' }] }
+
+    # The past, from the storage.
+    PartState:
+      description: Where a run, a build or a test run stands. `notrun` never started; `unknown` ended, and nothing says how.
+      type: string
+      enum: [waiting, running, passed, failed, stopped, notrun, unknown]
+    Product:
+      description: What a build makes.
+      type: object
+      required: [name, image]
+      properties:
+        name: { type: string }
+        image: { type: boolean, description: It is an image. }
+    ProjectMachine:
+      description: A kind of machine that a project builds for or tests on.
+      type: object
+      required: [machine, products]
+      properties:
+        machine: { type: string, description: 'Its name, or `-` where it is not known.' }
+        products: { type: array, items: { $ref: '#/components/schemas/Product' } }
+    ProjectEntry:
+      description: A project that Souschef has a past run of.
+      type: object
+      required: [project, name, machines]
+      properties:
+        project: { type: string, description: 'The address of its source, or the name of the job where no source is known.' }
+        name: { type: string, description: 'The last part of that address without `.git`, or the name of the job.' }
+        machines: { type: array, items: { $ref: '#/components/schemas/ProjectMachine' } }
+    Row:
+      description: What the rows of every list of the past begin with.
+      type: object
+      required: [job, run, number, state, startedAt, durationMs, commit]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        number: { type: integer }
+        state: { $ref: '#/components/schemas/PartState' }
+        startedAt: { $ref: '#/components/schemas/Time' }
+        durationMs: { type: integer, format: int64, nullable: true }
+        commit: { type: string, nullable: true }
+    Lookups:
+      description: How many outputs a build looked for in the build caches, and how many it found.
+      type: object
+      required: [wanted, found]
+      properties:
+        wanted: { type: integer }
+        found: { type: integer }
+    StepFailure:
+      description: A step of a build that failed.
+      type: object
+      required: [software, step, reason]
+      properties:
+        software: { type: string }
+        step: { type: string }
+        reason: { type: string, nullable: true }
+    BuildRow:
+      description: A past build, or a past run in which nothing started; `part` is null for such a run.
+      allOf:
+        - $ref: '#/components/schemas/Row'
+        - type: object
+          required: [part, inside, label, products, lookups, rebuilt, failures]
+          properties:
+            part: { type: string, nullable: true }
+            inside: { type: string, nullable: true, description: The test run it was made in. }
+            label: { type: string, nullable: true }
+            products: { type: array, items: { $ref: '#/components/schemas/Product' } }
+            lookups: { nullable: true, allOf: [{ $ref: '#/components/schemas/Lookups' }] }
+            rebuilt: { type: integer, nullable: true, description: How many pieces of software were made again. }
+            failures: { type: array, items: { $ref: '#/components/schemas/StepFailure' } }
+    BuildRows:
+      description: A page of builds.
+      type: object
+      required: [rows, next]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/BuildRow' } }
+        next: { type: string, nullable: true, description: The `before` of the page that follows; null when there is none. }

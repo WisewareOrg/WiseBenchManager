@@ -37,9 +37,9 @@ type provider struct {
 	found *oidc.Provider
 }
 
-func newProvider(issuer, id, secret, back string, groups []string) *provider {
+func newProvider(issuer, id, secret, back string, groups []string, over http.RoundTripper) *provider {
 	return &provider{
-		issuer: issuer, groups: groups, client: &http.Client{Timeout: timeout},
+		issuer: issuer, groups: groups, client: &http.Client{Timeout: timeout, Transport: over},
 		config: oauth2.Config{
 			ClientID: id, ClientSecret: secret, RedirectURL: back, Scopes: []string{oidc.ScopeOpenID, "profile", "groups"},
 		},

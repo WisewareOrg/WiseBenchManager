@@ -7,5 +7,7 @@ node_modules/
 /frontend/coverage
 /frontend/src/lib/boundary.ts
 /backend/internal/boundary/boundary.gen.go
+/backend/internal/store/repository/*
+!/backend/internal/store/repository/doc.go
 .env
 .env.*

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"time"
 )
@@ -21,21 +20,20 @@ const (
 	readTime   = time.Minute
 )
 
-var client = &http.Client{Transport: &http.Transport{
-	DialContext:           (&net.Dialer{Timeout: answerTime}).DialContext,
-	ResponseHeaderTimeout: answerTime,
-}}
-
 // send returns a successful answer. Its errors can be shown: they name the upstream, never its address or credentials.
-func send(ctx context.Context, name, method, address string, prepare func(*http.Request)) (*http.Response, error) {
+// The caller ends the context once it has read the answer.
+func send(ctx context.Context, over http.RoundTripper, name, method, address string, prepare func(*http.Request)) (*http.Response, error) {
+	ctx, giveUp := context.WithCancelCause(ctx)
+	slow := time.AfterFunc(answerTime, func() { giveUp(context.DeadlineExceeded) })
+	defer slow.Stop()
 	req, err := http.NewRequestWithContext(ctx, method, address, nil)
 	if err != nil {
 		return nil, fmt.Errorf("the address of %s cannot be used", name)
 	}
 	prepare(req)
-	res, err := client.Do(req)
+	res, err := (&http.Client{Transport: over}).Do(req)
 	if err != nil {
-		if timeout, ok := errors.AsType[net.Error](err); ok && timeout.Timeout() {
+		if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
 			return nil, fmt.Errorf("%s did not answer in time", name)
 		}
 		return nil, fmt.Errorf("%s is unreachable", name)
@@ -67,8 +65,8 @@ func read(name string, res *http.Response) ([]byte, error) {
 }
 
 // fetch reads an answer in JSON.
-func fetch(ctx context.Context, name, address string, prepare func(*http.Request), into any) error {
-	res, err := send(ctx, name, http.MethodGet, address, prepare)
+func fetch(ctx context.Context, over http.RoundTripper, name, address string, prepare func(*http.Request), into any) error {
+	res, err := send(ctx, over, name, http.MethodGet, address, prepare)
 	if err != nil {
 		return err
 	}

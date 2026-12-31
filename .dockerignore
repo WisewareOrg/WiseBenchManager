@@ -12,3 +12,5 @@ frontend/src/lib/boundary.ts
 frontend/scripts
 frontend/tests
 backend/internal/boundary/boundary.gen.go
+backend/internal/store/repository/*
+!backend/internal/store/repository/doc.go

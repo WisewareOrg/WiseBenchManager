@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -44,44 +45,20 @@ func run(args []string) int {
 	return 0
 }
 
-// serve reads the settings, starts reading Jenkins and bakery, and answers until the context ends.
+// serve answers on an address until the context ends.
 func serve(ctx context.Context, env func(string) string, listen, pages string) error {
-	needed := []string{"JENKINS_URL", "JENKINS_USER", "JENKINS_PASSWORD"}
-	if env("BAKERY_URL") != "" {
-		needed = append(needed, "BAKERY_ORG")
-	}
-	for _, name := range needed {
-		if env(name) == "" {
-			return errors.New(name + " is not set")
-		}
-	}
-	guard, err := signin.New(env)
+	handler, stop, err := assemble(ctx, env, pages, http.DefaultTransport)
 	if err != nil {
 		return err
 	}
-	jenkins := upstream.Jenkins{URL: env("JENKINS_URL"), User: env("JENKINS_USER"), Password: env("JENKINS_PASSWORD")}
-	links := live.Links{Jenkins: cmp.Or(env("JENKINS_PUBLIC_URL"), jenkins.URL)}
-	var bakery *upstream.Bakery
-	if at := env("BAKERY_URL"); at != "" {
-		only := strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' })
-		bakery = &upstream.Bakery{URL: at, Org: env("BAKERY_ORG"), Only: only}
-		links.Bakery = cmp.Or(env("BAKERY_PUBLIC_URL"), at)
-	}
-	all := live.New(jenkins, bakery, links)
-	keeper := builds.New(all.Finished, jenkins, env("SOUSCHEF_RECORDS_DIR"))
-	answers := web.Server{Live: all, Builds: keeper, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Pages: pages}
+	defer stop()
 	server := &http.Server{
-		Handler:           guard.Guard(answers.Handler()),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		// The streams end with the program.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 		Addr:        listen,
 	}
-	go all.Run(ctx)
-	go func() {
-		all.First(ctx)
-		live.Every(ctx, builds.Period, keeper.Refresh)
-	}()
 	log.Print("listening on ", listen)
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.ListenAndServe() }()
@@ -91,4 +68,44 @@ func serve(ctx context.Context, env func(string) string, listen, pages string) e
 	case <-ctx.Done():
 		return server.Close()
 	}
+}
+
+// assemble puts the whole server together from its settings, with the folder of the built pages, and starts reading
+// Jenkins and bakery. All that it asks goes over the transport. What it gives beside the server closes it.
+func assemble(ctx context.Context, env func(string) string, pages string, over http.RoundTripper) (http.Handler, func(), error) {
+	needed := []string{"JENKINS_URL", "JENKINS_USER", "JENKINS_PASSWORD"}
+	if env("BAKERY_URL") != "" {
+		needed = append(needed, "BAKERY_ORG")
+	}
+	for _, name := range needed {
+		if env(name) == "" {
+			return nil, nil, errors.New(name + " is not set")
+		}
+	}
+	guard, err := signin.New(env, over)
+	if err != nil {
+		return nil, nil, err
+	}
+	jenkins := upstream.Jenkins{URL: env("JENKINS_URL"), User: env("JENKINS_USER"), Password: env("JENKINS_PASSWORD"), Transport: over}
+	links := live.Links{Jenkins: cmp.Or(env("JENKINS_PUBLIC_URL"), jenkins.URL)}
+	var bakery *upstream.Bakery
+	if at := env("BAKERY_URL"); at != "" {
+		only := strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' })
+		bakery = &upstream.Bakery{URL: at, Org: env("BAKERY_ORG"), Only: only, Transport: over}
+		links.Bakery = cmp.Or(env("BAKERY_PUBLIC_URL"), at)
+	}
+	all := live.New(jenkins, bakery, links)
+	keeper := builds.New(all.Finished, jenkins, env("SOUSCHEF_RECORDS_DIR"))
+	answers := web.Server{Live: all, Builds: keeper, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Pages: pages}
+	ctx, cancel := context.WithCancel(ctx)
+	var loops sync.WaitGroup
+	loops.Go(func() { all.Run(ctx) })
+	loops.Go(func() {
+		all.First(ctx)
+		live.Every(ctx, builds.Period, keeper.Refresh)
+	})
+	return guard.Guard(answers.Handler()), func() {
+		cancel()
+		loops.Wait()
+	}, nil
 }

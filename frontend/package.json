@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite dev --host 127.0.0.1",
     "build": "vite build",
-    "generate": "orval && go -C ../backend generate ./internal/boundary",
+    "generate": "orval && go -C ../backend generate ./internal/boundary ./internal/store/repository",
     "test": "vitest run",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "prepare": "svelte-kit sync"

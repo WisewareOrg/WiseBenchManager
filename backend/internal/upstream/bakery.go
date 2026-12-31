@@ -17,6 +17,8 @@ import (
 type Bakery struct {
 	URL, Org string
 	Only     []string
+	// Transport carries the requests; nil is the default one.
+	Transport http.RoundTripper
 
 	mu      sync.Mutex
 	session *http.Cookie
@@ -138,7 +140,7 @@ func (b *Bakery) get(ctx context.Context, path string, into any) error {
 				return err
 			}
 		}
-		err := fetch(ctx, "Bakery", root+path, func(r *http.Request) { r.AddCookie(b.session) }, into)
+		err := fetch(ctx, b.Transport, "Bakery", root+path, func(r *http.Request) { r.AddCookie(b.session) }, into)
 		refused, _ := errors.AsType[refusal](err)
 		if refused.status != http.StatusUnauthorized || attempt > 0 {
 			return err
@@ -148,7 +150,7 @@ func (b *Bakery) get(ctx context.Context, path string, into any) error {
 }
 
 func (b *Bakery) signIn(ctx context.Context, root string) error {
-	res, err := send(ctx, "Bakery", http.MethodPost, root+"/auth/dev-login", func(*http.Request) {})
+	res, err := send(ctx, b.Transport, "Bakery", http.MethodPost, root+"/auth/dev-login", func(*http.Request) {})
 	if err != nil {
 		return err
 	}

@@ -12,7 +12,11 @@ import (
 )
 
 // Jenkins is a Jenkins and who reads it.
-type Jenkins struct{ URL, User, Password string }
+type Jenkins struct {
+	URL, User, Password string
+	// Transport carries the requests; nil is the default one.
+	Transport http.RoundTripper
+}
 
 // JobPath is where a job lives under the root of Jenkins.
 func JobPath(job string) string {
@@ -50,7 +54,7 @@ func (j Jenkins) signed(r *http.Request) { r.SetBasicAuth(j.User, j.Password) }
 func (j Jenkins) JSON(ctx context.Context, path string, into any) error {
 	ctx, cancel := context.WithTimeout(ctx, readTime)
 	defer cancel()
-	return fetch(ctx, "Jenkins", j.address(path), j.signed, into)
+	return fetch(ctx, j.Transport, "Jenkins", j.address(path), j.signed, into)
 }
 
 // Chunk is a part of a run's annotated console, and where to go on.
@@ -68,7 +72,7 @@ func (j Jenkins) Console(ctx context.Context, job string, number int, after Chun
 	defer cancel()
 	const state = "X-ConsoleAnnotator"
 	path := fmt.Sprintf("%s/%d/logText/progressiveHtml?start=%d", JobPath(job), number, after.Next)
-	res, err := send(ctx, "Jenkins", http.MethodGet, j.address(path), func(r *http.Request) {
+	res, err := send(ctx, j.Transport, "Jenkins", http.MethodGet, j.address(path), func(r *http.Request) {
 		j.signed(r)
 		if after.State != "" {
 			r.Header.Set(state, after.State)
@@ -95,7 +99,7 @@ func (j Jenkins) Artifact(ctx context.Context, job string, number int, path stri
 		parts[i] = url.PathEscape(parts[i])
 	}
 	at := j.address(fmt.Sprintf("%s/%d/artifact/%s", JobPath(job), number, strings.Join(parts, "/")))
-	res, err := send(ctx, "Jenkins", http.MethodGet, at, j.signed)
+	res, err := send(ctx, j.Transport, "Jenkins", http.MethodGet, at, j.signed)
 	if err != nil {
 		return nil, 0, err
 	}

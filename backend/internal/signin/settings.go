@@ -3,14 +3,16 @@ package signin
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"slices"
 	"strings"
 )
 
-// New reads the settings. Without a way to sign in there is nothing to serve, so that is an error.
-func New(env func(string) string) (*SignIn, error) {
+// New reads the settings. Without a way to sign in there is nothing to serve, so that is an error. The
+// provider is reached over the transport given.
+func New(env func(string) string, over http.RoundTripper) (*SignIn, error) {
 	s := &SignIn{sessions: map[string]*session{}, noPassword: env("SOUSCHEF_DEV_LOGIN") == "1"}
 	if set := env("SOUSCHEF_DEV_LOGIN"); set != "" && set != "0" && set != "1" {
 		return nil, errors.New("SOUSCHEF_DEV_LOGIN is neither 0 nor 1")
@@ -30,7 +32,7 @@ func New(env func(string) string) (*SignIn, error) {
 		"OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_ALLOWED_GROUPS",
 	}, func(name string) bool { return env(name) != "" }) {
 		var err error
-		s.provider, err = providerOf(env, at)
+		s.provider, err = providerOf(env, at, over)
 		return s, err
 	}
 	if !s.noPassword {
@@ -40,7 +42,7 @@ func New(env func(string) string) (*SignIn, error) {
 }
 
 // providerOf is the provider that the settings name; at is Souschef's own address.
-func providerOf(env func(string) string, at string) (*provider, error) {
+func providerOf(env func(string) string, at string, over http.RoundTripper) (*provider, error) {
 	secret := env("OIDC_CLIENT_SECRET")
 	if file := env("OIDC_CLIENT_SECRET_FILE"); file != "" {
 		if secret != "" {
@@ -72,7 +74,7 @@ func providerOf(env func(string) string, at string) (*provider, error) {
 	if env("OIDC_ALLOWED_GROUPS") != "" && len(groups) == 0 {
 		return nil, errors.New("OIDC_ALLOWED_GROUPS names no group")
 	}
-	return newProvider(env("OIDC_ISSUER"), env("OIDC_CLIENT_ID"), secret, strings.TrimRight(at, "/")+"/auth/callback", groups), nil
+	return newProvider(env("OIDC_ISSUER"), env("OIDC_CLIENT_ID"), secret, strings.TrimRight(at, "/")+"/auth/callback", groups, over), nil
 }
 
 // safe refuses an address over which a session or a token would cross the network readable.
