@@ -1,0 +1,14 @@
+*
+!package.json
+!package-lock.json
+!souschef
+souschef/node_modules
+souschef/build
+souschef/.svelte-kit
+souschef/data
+souschef/screenshots
+souschef/scripts
+souschef/tests
+souschef/.env
+souschef/.env.*
+souschef/*.md

@@ -9,7 +9,7 @@ if [ -n "${SOUSCHEF_ENV_FILE:-}" ]; then
   . "$SOUSCHEF_ENV_FILE"
   set +a
 fi
-[ -d node_modules ] || npm ci
+[ -d ../node_modules ] || npm ci --prefix ..
 [ -d build ] || npm run build
 export HOST="${HOST:-127.0.0.1}" PORT="${PORT:-18090}"
 exec node build

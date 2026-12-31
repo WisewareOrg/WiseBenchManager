@@ -1,4 +1,7 @@
 {
   "name": "wisebenchmanager",
-  "private": true
+  "private": true,
+  "workspaces": [
+    "souschef"
+  ]
 }

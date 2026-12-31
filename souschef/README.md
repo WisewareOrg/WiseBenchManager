@@ -8,7 +8,7 @@ A read-only web view of the Yocto builds and board tests Jenkins runs, with what
 SOUSCHEF_ENV_FILE=/path/to/souschef.env souschef/start.sh
 ```
 
-`start.sh` installs and builds if needed, then serves on `127.0.0.1:18090` (the container listens on all interfaces). `example.env` lists the settings. All of them are environment variables; the server reads them and the browser never sees them.
+`start.sh` installs (at the repository root) and builds if needed, then serves on `127.0.0.1:18090` (the container listens on all interfaces). `example.env` lists the settings. All of them are environment variables; the server reads them and the browser never sees them.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -23,7 +23,7 @@ SOUSCHEF_ENV_FILE=/path/to/souschef.env souschef/start.sh
 | `WATCHED_POLL_MS`, `IDLE_POLL_MS` | how often Jenkins is read while someone is looking, and while nobody is | 3000, 30000 |
 | `HOST`, `PORT` | listen address | `127.0.0.1`, `18090` |
 
-The container (`Dockerfile`, base image pinned by digest) runs as 1000:100 on a read-only root filesystem and keeps its data only in the volume at `/data`. `/healthz` says whether the app itself is up, whatever Jenkins and bakery are doing.
+The container (`Dockerfile`, base image pinned by digest, the node version `mise.toml` pins) is built from the repository root, `docker build -f souschef/Dockerfile -t souschef .`, and runs as 1000:100 on a read-only root filesystem and keeps its data only in the volume at `/data`. `/healthz` says whether the app itself is up, whatever Jenkins and bakery are doing.
 
 ## What it shows
 
@@ -60,11 +60,15 @@ BitBake's progress is read behind one boundary (`src/lib/parse/bitbake-source.ts
 
 ## Develop
 
+`souschef/` is an npm workspace of the repository: one lock, at the root, and `node_modules` at the root.
+
 ```
-npm ci
-npm test            # unit tests
-npm run check       # svelte-check
+npm ci                                  # at the repository root
+cd souschef
+npm test                                # unit tests
+npm run check                           # svelte-check
 node scripts/compare-with-jenkins.mjs   # compares the running app with Jenkins itself
+sh scripts/ci-pages.sh                  # opens every page in a browser against a mock Jenkins and bakery
 ```
 
 Unit tests read real excerpts of console logs, with names replaced, under `tests/fixtures/`.
