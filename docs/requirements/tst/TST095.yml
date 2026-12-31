@@ -1,7 +1,7 @@
 active: false
 derived: false
 header: |
-  Pending: New installation from files
+  Pending: Set up on another machine
 level: 17.1.1
 links:
 - SRS058: EPr8n1NUqx9DbPChEuE9pecIDJvnBv6bdSQbU8MM0TA=
@@ -13,10 +13,9 @@ ref: ''
 reviewed: WrMcwktVD5DJsAyHgbUpuXDiA5Vj3VRq0hrwcwxYKqQ=
 status: proposed
 text: |
-  Given files that give every setting a value other than its default, and two machines that have
-  never run Souschef. Set it up on each from these files alone. Expect every setting to have the
-  value from the files on both.
+  Given a Souschef in which every setting has a value other than its default, and a copy of its
+  settings. Set Souschef up from that copy on a machine that has never run it. Expect every setting
+  to have the value it had before.
 verification-justification: |
-  Test. It settles every setting that exists when it runs; it does not cover settings of the CI
-  server, the provider or the caches.
+  Test. It settles every setting that exists when it runs; it does not cover a copy that is damaged.
 verification-method: test

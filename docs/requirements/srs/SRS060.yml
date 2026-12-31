@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Figures from a kept copy
+level: 16.3
+links:
+- SYS016: null
+normative: true
+rationale: |
+  Storage fails sooner or later, and for runs that the CI server has deleted there is nothing else
+  to take the figures from.
+ref: ''
+reviewed: null
+status: proposed
+text: |
+  Souschef shall let its operator bring back the figures of every recorded run from a copy made
+  before they were lost.
+verification-justification: |
+  Test. Its check loses the storage and compares the figures brought back; whether copies are made
+  often enough is the operator's concern.
+verification-method: test

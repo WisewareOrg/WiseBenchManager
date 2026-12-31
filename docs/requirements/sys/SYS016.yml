@@ -14,6 +14,7 @@ status: proposed
 text: |
   Souschef shall keep the figures of every run for good.
 verification-justification: |
-  Test. It rests on the checks beneath it of what remains after the CI server has cleared out and
-  after Souschef itself has stopped; how the figures fare over years is learned in use.
+  Test. It rests on the checks beneath it of what remains after the CI server has cleared out, after
+  Souschef itself has stopped and after its storage was lost; how the figures fare over years is
+  learned in use.
 verification-method: test

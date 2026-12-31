@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Storage lost
+level: 16.3.1
+links:
+- SRS060: null
+normative: true
+rationale: |
+  A copy made while something is being written can turn out to be useless on the day it is needed.
+  It waits for its test, due in pull request #236.
+ref: ''
+reviewed: null
+status: proposed
+text: |
+  Given the figures of several runs, some of which the CI server has deleted, and a copy of them
+  made while Souschef was taking in another run. Let one more run finish, then lose the storage and
+  bring the figures back from the copy. Expect every figure that was there when the copy was made,
+  and those of the last two runs, which the CI server still holds, to be complete as well.
+verification-justification: |
+  Test. It settles that a copy made in use is good; it does not cover a copy that is damaged
+  afterwards.
+verification-method: test

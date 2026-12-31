@@ -1,20 +1,21 @@
 active: true
 derived: false
 header: |
-  Files are enough
+  Settings from a kept copy
 level: 17.1
 links:
 - SYS017: QLvTxRIiGqJpkio1gby5iRyKrmvy23lt8QevZKjsGDE=
 normative: true
 rationale: |
-  One setting that still has to be made by hand is enough to make a new installation differ from the
-  old one.
+  One setting that has to be remembered is enough to make the new installation differ from the old
+  one.
 ref: ''
 reviewed: 9CC3am_IJvMLkNtLWHi4VsUWP7XxKty0jGGG2Rwu_kE=
 status: proposed
 text: |
-  Souschef shall put each of its settings into effect from its operator's files alone.
+  Souschef shall take on every setting of an earlier installation from a copy that its operator has
+  kept, without any of them being entered again by hand.
 verification-justification: |
-  Test. Its checks set up Souschef from files and look at every setting; they do not cover how
-  secrets are kept from being read in the files.
+  Test. Its checks set up Souschef again and compare every setting; they do not cover how a copy
+  with secrets in it is kept safe.
 verification-method: test
