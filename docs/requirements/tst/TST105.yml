@@ -1,22 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Lookups or step times not recorded
+  Pending: Work not recorded
 level: 5.13.3
 links:
-- SRS062: r_lkD3OB9qkWF8cJG9x45atsRAgRd3r_UfJOMUkbip0=
+- SRS062: CmFo0XQRF-icKz7z3ZO050Vpb97r7jGWWXUc0q5hgvk=
 normative: true
 rationale: |
-  A gap in the records would otherwise pass for a build cache that lacked nothing, or for work
-  that cost nothing. It waits for its test, due in pull request #236.
+  A gap in the records would otherwise pass for work that was never done. It waits for its test,
+  due in pull request #236.
 ref: ''
-reviewed: mLH73BZEm5VnMkhmwi2OOIZO2sUAbtJ41Wth6e6YtF0=
+reviewed: qbff_uQXSL1omsOwjlc6z4gAiylYJFbfU0YHb3ExoMU=
 status: proposed
 text: |
-  Given a project none of whose finished builds reported what they looked for in the build caches,
-  and another in which the stated number of builds missed a piece of software and one of these did
-  not record when its steps ran. Look at the list for each project. Expect the first not to be
-  shown as lacking nothing, and the time of that piece in the second not to be shown as the whole.
+  Given a project none of whose finished builds recorded what it made, and another in which more
+  than the stated number of builds made a piece of software again and one of these did not record
+  it. Look at the list for each project. Expect the first not to be shown as having made nothing
+  again, and the time of that piece in the second not to be shown as the whole.
 verification-justification: |
   Test. It settles that a gap is not hidden; it does not say why the records are missing.
 verification-method: test
