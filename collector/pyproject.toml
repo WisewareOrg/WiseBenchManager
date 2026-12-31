@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "build-records"
+version = "0.1.0"
+description = "Distils what a Yocto build leaves on the builder into one small JSON record"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+build-records = "build_records.cli:main"
+
+[tool.setuptools]
+packages = ["build_records"]

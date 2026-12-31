@@ -1,0 +1,35 @@
+Event: TaskStarted 
+Started: 1798713027.68 
+core-image-base-1.0-r0: do_populate_lic_deploy
+Elapsed time: 0.03 seconds
+utime: 16
+stime: 2
+cutime: 0
+cstime: 0
+IO rchar: 712408
+IO wchar: 38580
+IO syscr: 134
+IO syscw: 46
+IO read_bytes: 94208
+IO write_bytes: 24576
+IO cancelled_write_bytes: 0
+rusage ru_utime: 0.167818
+rusage ru_stime: 0.026921
+rusage ru_maxrss: 80120
+rusage ru_minflt: 7872
+rusage ru_majflt: 0
+rusage ru_inblock: 184
+rusage ru_oublock: 48
+rusage ru_nvcsw: 19
+rusage ru_nivcsw: 4
+Child rusage ru_utime: 0.0
+Child rusage ru_stime: 0.002444
+Child rusage ru_maxrss: 78840
+Child rusage ru_minflt: 168
+Child rusage ru_majflt: 0
+Child rusage ru_inblock: 0
+Child rusage ru_oublock: 0
+Child rusage ru_nvcsw: 4
+Child rusage ru_nivcsw: 0
+Status: PASSED 
+Ended: 1798713027.71 

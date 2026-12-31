@@ -1,0 +1,35 @@
+Event: TaskStarted 
+Started: 1798711817.90 
+bzip2-1.0.8-r0: do_fetch
+Elapsed time: 0.20 seconds
+utime: 19
+stime: 5
+cutime: 6
+cstime: 5
+IO rchar: 3379689
+IO wchar: 90817
+IO syscr: 655
+IO syscw: 94
+IO read_bytes: 425984
+IO write_bytes: 77824
+IO cancelled_write_bytes: 4096
+rusage ru_utime: 0.191517
+rusage ru_stime: 0.055453999999999996
+rusage ru_maxrss: 65696
+rusage ru_minflt: 8077
+rusage ru_majflt: 0
+rusage ru_inblock: 552
+rusage ru_oublock: 152
+rusage ru_nvcsw: 18
+rusage ru_nivcsw: 702
+Child rusage ru_utime: 0.066645
+Child rusage ru_stime: 0.057967
+Child rusage ru_maxrss: 61800
+Child rusage ru_minflt: 6192
+Child rusage ru_majflt: 2
+Child rusage ru_inblock: 280
+Child rusage ru_oublock: 0
+Child rusage ru_nvcsw: 33
+Child rusage ru_nivcsw: 40
+Status: PASSED 
+Ended: 1798711818.10 

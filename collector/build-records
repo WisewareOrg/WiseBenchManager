@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the collector from this folder or from wherever it was installed (`pip install collector/` adds the same command).
+exec python3 -m build_records "$@"

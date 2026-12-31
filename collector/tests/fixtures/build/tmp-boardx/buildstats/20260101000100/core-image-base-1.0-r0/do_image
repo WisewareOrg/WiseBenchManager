@@ -1,0 +1,35 @@
+Event: TaskStarted 
+Started: 1798712999.22 
+core-image-base-1.0-r0: do_image
+Elapsed time: 3.41 seconds
+utime: 26
+stime: 20
+cutime: 151
+cstime: 144
+IO rchar: 48877883
+IO wchar: 1911576
+IO syscr: 14254
+IO syscw: 360
+IO read_bytes: 25006080
+IO write_bytes: 942080
+IO cancelled_write_bytes: 0
+rusage ru_utime: 0.260125
+rusage ru_stime: 0.202823
+rusage ru_maxrss: 80496
+rusage ru_minflt: 26124
+rusage ru_majflt: 0
+rusage ru_inblock: 0
+rusage ru_oublock: 128
+rusage ru_nvcsw: 1867
+rusage ru_nivcsw: 27
+Child rusage ru_utime: 1.510707
+Child rusage ru_stime: 1.444423
+Child rusage ru_maxrss: 78320
+Child rusage ru_minflt: 165902
+Child rusage ru_majflt: 56
+Child rusage ru_inblock: 48840
+Child rusage ru_oublock: 1712
+Child rusage ru_nvcsw: 8042
+Child rusage ru_nivcsw: 238
+Status: PASSED 
+Ended: 1798713002.63 

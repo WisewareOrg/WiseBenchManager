@@ -1,0 +1,35 @@
+Event: TaskStarted 
+Started: 1798712939.91 
+core-image-base-1.0-r0: do_rootfs
+Elapsed time: 57.35 seconds
+utime: 1279
+stime: 428
+cutime: 1965
+cstime: 3110
+IO rchar: 4225792627
+IO wchar: 448974243
+IO syscr: 1220542
+IO syscw: 45224
+IO read_bytes: 1331060736
+IO write_bytes: 397058048
+IO cancelled_write_bytes: 18792448
+rusage ru_utime: 12.799673
+rusage ru_stime: 4.282833
+rusage ru_maxrss: 207900
+rusage ru_minflt: 135191
+rusage ru_majflt: 7
+rusage ru_inblock: 67192
+rusage ru_oublock: 7864
+rusage ru_nvcsw: 8585
+rusage ru_nivcsw: 403
+Child rusage ru_utime: 19.651669
+Child rusage ru_stime: 31.107801
+Child rusage ru_maxrss: 207900
+Child rusage ru_minflt: 2686628
+Child rusage ru_majflt: 1444
+Child rusage ru_inblock: 2532536
+Child rusage ru_oublock: 767640
+Child rusage ru_nvcsw: 406606
+Child rusage ru_nivcsw: 5952
+Status: PASSED 
+Ended: 1798712997.25 
