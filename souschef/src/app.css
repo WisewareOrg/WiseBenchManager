@@ -258,3 +258,13 @@ li:not(:last-child) > .part::after { background: var(--off-fill); }
 .step[aria-current] .tag, .test[aria-current] .tag { background: none; box-shadow: inset 0 0 0 1px #fff; }
 @media (forced-colors: active) { [aria-current] { outline: 1px solid Highlight; } }
 
+
+.test-row { grid-template-columns: 16px 84px minmax(170px, 1fr) 130px minmax(160px, 2fr) 84px; }
+.tape.mini { height: 28px; gap: 1px; } .tape.mini i { min-width: 2px; height: 9px; border-radius: 1px 1px 0 0; } .tape.mini .failed { height: 28px; } .tape.mini .skipped { height: 4px; } .tape.mini .running { height: 18px; } .tape.mini .todo { height: 2px; }
+@media (max-width: 760px) { .test-row { grid-template-columns: 16px 72px minmax(0, 1fr) !important; } .test-row > :nth-child(n+4) { display: none !important; } }
+
+.build-row { grid-template-columns: 16px 84px minmax(180px, 1fr) minmax(0, 1.3fr) 150px 76px 150px; }
+.tested > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track .amount { background: var(--amount); border-color: var(--amount); } .build-row .track { display: block; height: 6px; margin-top: 4px; } .build-row .track i { display: block; height: 6px; border-radius: 3px; } .tested { display: grid; gap: 2px; }
+@media (max-width: 1240px) { .build-row { grid-template-columns: 16px 84px minmax(0, 1fr) 150px 76px 100px; } .build-row .why { display: none; } }
+@media (max-width: 760px) { .build-row { grid-template-columns: 16px 72px minmax(0, 1fr) !important; } .rows > .row-head, .build-row > :nth-child(n+4) { display: none !important; } }

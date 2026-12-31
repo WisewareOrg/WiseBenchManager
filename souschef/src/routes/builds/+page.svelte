@@ -4,7 +4,8 @@
   import { page } from '$app/state';
   import { buildHref } from '$lib/format';
   import { getLive } from '$lib/live.svelte';
-  import { clock, dur, pct, plural, short } from '$lib/words';
+  import { clock, dur, pct, plural, short, size } from '$lib/words';
+  import { itemKey, type BuildItem } from '$lib/types';
   import Lead from '$lib/components/Lead.svelte';
   import Mark from '$lib/components/Mark.svelte';
   import { buildsLead, newestBuilds } from '$lib/lead';
@@ -14,6 +15,8 @@
   const boards = $derived([...new Set(core.builds.map((b) => b.board).filter((l): l is string => l !== null))].sort());
   const board = $derived(page.url.searchParams.get('board'));
   const list = $derived(core.builds.filter((b) => !board || b.board === board));
+  /** The test runs of a build's image, as the marks beside it. */
+  const tests = (b: BuildItem) => core.tests.filter((t) => t.build === itemKey(b.job, b.number, b.board));
   const lead = $derived(buildsLead(core, board));
   const nowBad = $derived(newestBuilds(core).filter((b) => b.state === 'failed'));
   const max = $derived(
@@ -43,10 +46,15 @@
 <section>
   {#if list.length}
     <div class="rows">
+      <div class="build-row row-head small faint">
+        <span></span><span>Build</span><span>Outcome</span><span class="why">Commit</span><span>Time taken</span><span>
+          Image
+        </span><span>Tested</span>
+      </div>
       {#each list as b (`${b.job}${String(b.number)}${b.board ?? ''}`)}
         {const ms = $derived(b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))}
         <a
-          class={['run-row', nowBad.includes(b) && 'now-bad']}
+          class={['build-row', nowBad.includes(b) && 'now-bad']}
           href={resolve(buildHref(b.job, b.number, b.board))}
           data-sveltekit-preload-data="hover"
         >
@@ -65,8 +73,19 @@
           <span class="why dim cut" title={b.commitMessage ?? ''}>
             {b.commitMessage ?? ''}<span class="mono small faint" style="display: block">{short(b.commit)}</span>
           </span>
-          <div class="track" title="{b.state}, {dur(ms)}"><i class={b.state} style="width: {pct(ms, max)}%"></i></div>
-          <span class="nums">{dur(ms)}</span>
+          <span>
+            <span class="small nums">{dur(ms)}</span>
+            <span class="track" title="{b.state}, {dur(ms)}">
+              <i class="amount" style="width: {pct(ms, max)}%"></i>
+            </span>
+          </span>
+          <span class="small dim nums">{b.image ? size(b.image.size) : ''}</span>
+          <span class="tested">
+            {#each tests(b) as t (t.dir)}<span class="small" title="{t.label}: {t.verdict}">
+                <Mark state={t.state} />
+                {t.label}
+              </span>{/each}
+          </span>
         </a>
       {/each}
     </div>

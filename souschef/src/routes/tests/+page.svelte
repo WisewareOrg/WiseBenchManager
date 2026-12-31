@@ -6,7 +6,7 @@
   import { page } from '$app/state';
   import { buildHref, testHref } from '$lib/format';
   import { getLive } from '$lib/live.svelte';
-  import { clock, dur, pct, plural, short } from '$lib/words';
+  import { clock, dur, plural, short } from '$lib/words';
   import Lead from '$lib/components/Lead.svelte';
   import Mark from '$lib/components/Mark.svelte';
   import { newestTests, testsLead } from '$lib/lead';
@@ -26,9 +26,6 @@
   const nowBad = $derived(newestTests(core).filter((t) => t.state === 'failed' && matches(t)));
   const coming = $derived(
     core.coming.filter((c) => c.kind === 'test' && (!board || c.board === board) && (!label || c.label === label)),
-  );
-  const max = $derived(
-    Math.max(1, ...core.tests.map((b) => b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))),
   );
   const day = (t: number) =>
     new Date(t).toDateString() === new Date(live.now).toDateString()
@@ -72,32 +69,45 @@
       {#each list as b (`${b.job}${String(b.number)}${b.board ?? ''}${b.dir}`)}
         {const ms = $derived(b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))}
         <a
-          class={['run-row', nowBad.includes(b) && 'now-bad']}
+          class={['test-row', nowBad.includes(b) && 'now-bad']}
           href={resolve(testHref(b.job, b.number, b.board, b.dir))}
           data-sveltekit-preload-data="hover"
         >
           <Mark state={b.state} />
           <span>
             <b>{b.job} #{b.number}</b><span class="small faint" style="display: block">
-              {b.label}, {b.startedAt ? day(b.startedAt) + clock(b.startedAt) : ''}
+              {b.startedAt ? day(b.startedAt) + clock(b.startedAt) : ''}
             </span>
           </span>
           <span>
             <span class={b.state === 'failed' ? 't-failed' : b.state === 'running' ? 't-running' : ''}>
               {b.verdict}
             </span>
-            <span class="small faint" style="display: block">{b.board ?? 'board type unknown'}</span>
+            <span class="small faint" style="display: block">
+              {b.label}{b.agent ? ` on ${b.agent}` : ''}
+            </span>
           </span>
-          <span class="why dim cut" title={b.commitMessage ?? ''}>
-            {b.commitMessage ?? ''}<span class="mono small faint" style="display: block">{short(b.commit)}</span>
+          <span class="small dim">
+            {b.board ?? 'target unknown'}<span class="mono faint" style="display: block">
+              image {short(b.commit)}
+            </span>
           </span>
-          <div class="track" title="{b.state}, {dur(ms)}"><i class={b.state} style="width: {pct(ms, max)}%"></i></div>
+          <span class="tape mini" aria-hidden="true">
+            {#each b.cells as c, i (i)}<i
+                class={c.state}
+                style="flex-grow: {Math.max(1, Math.round((c.ms ?? 0) / 1000))}"
+              ></i>{/each}
+            {#if b.counts.total}{#each { length: Math.max(0, b.counts.total - b.cells.length) }, i (i)}<i
+                  class="todo"
+                  style="flex-grow: 12"
+                ></i>{/each}{/if}
+          </span>
           <span class="nums">{dur(ms)}</span>
         </a>
       {/each}
     </div>
     <p class="small faint" style="margin-top: 16px">
-      {plural(list.length, 'test run')}, every test run of the runs Jenkins still holds. Bars share one time scale.
+      {plural(list.length, 'test run')}, every test run of the runs Jenkins still holds. In each strip, width is time and a tall cell is a failure.
     </p>
   {:else}
     <p class="empty">{core.jenkins.ok ? 'Jenkins holds no test runs yet.' : 'No test runs have been read yet.'}</p>

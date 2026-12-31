@@ -143,8 +143,8 @@
 
   const nav = [
     ['/', 'Bench', 'M2 5h9M5 9h11M2 13h6'],
-    ['/builds', 'Builds', 'M3 14V8l6-5 6 5v6zM7 14v-4h4v4'],
-    ['/tests', 'Tests', 'M3 9l4 4 8-9'],
+    ['/builds', 'Builds', 'M9 2 15.5 5.5v7L9 16l-6.5-3.5v-7zM2.5 5.5 9 9l6.5-3.5M9 9v7'],
+    ['/tests', 'Tests', 'M3 15V9m4 6V9m4 6V3m4 12V9'],
     ['/images', 'Images', 'M3 3h12v12H3zM6.5 3v4m2.5-4v4m2.5-4v4'],
     [
       '/caches',
