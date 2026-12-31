@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -258,11 +259,20 @@ func TestAStreamSaysWhenJenkinsStopsAnswering(t *testing.T) {
 }
 
 func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
+	onlyRead, err := url.Parse(test.Database(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := onlyRead.Query()
+	options.Set("default_transaction_read_only", "on")
+	onlyRead.RawQuery = options.Encode()
 	for name, c := range map[string]struct{ setting, value, says string }{
-		"bakery without its organisation": {"BAKERY_ORG", "", "BAKERY_ORG is not set"},
-		"no way to sign in":               {"SOUSCHEF_DEV_LOGIN", "", "there is no way to sign in"},
-		"no database":                     {"DB_URL", "", "DB_URL is not set"},
-		"a database that does not answer": {"DB_URL", "postgres://souschef:hunter2@127.0.0.1:1/souschef", "connection refused"},
+		"bakery without its organisation":  {"BAKERY_ORG", "", "BAKERY_ORG is not set"},
+		"no way to sign in":                {"SOUSCHEF_DEV_LOGIN", "", "there is no way to sign in"},
+		"no database":                      {"DB_URL", "", "DB_URL is not set"},
+		"an address that is none":          {"DB_URL", "postgres://souschef:hunter2@db:port/souschef", "the address of the database cannot be used"},
+		"a database that does not answer":  {"DB_URL", "postgres://souschef:hunter2@127.0.0.1:1/souschef", "connection refused"},
+		"a database that can only be read": {"DB_URL", onlyRead.String(), "read-only transaction"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			env := map[string]string{

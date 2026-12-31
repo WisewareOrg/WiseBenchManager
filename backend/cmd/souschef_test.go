@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -25,7 +26,7 @@ import (
 
 const (
 	orchard = "https://git.example/group/orchard.git"
-	meadow  = "https://git.example/group/meadow"
+	meadow  = "git@git.example:meadow"
 )
 
 // house is a whole Souschef in front of a mock Jenkins and bakery. In a synctest bubble all of it runs on the mock
@@ -223,7 +224,7 @@ func (h *house) ended(job, source, result string) *mock.Run {
 func TestEveryPastRunIsListedUnderItsProject(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.ended("apple", "", "FAILURE") // before it had fetched the source
-		h.ended("pear", orchard, "ABORTED")
+		h.ended("pear", "https://reader:secret@git.example/group/orchard.git", "ABORTED")
 		h.ended("fields/clover", meadow, "SUCCESS")
 		h.ended("apple", orchard, "SUCCESS")
 		h.ended("tidy", "", "SUCCESS")
@@ -236,10 +237,17 @@ func TestEveryPastRunIsListedUnderItsProject(t *testing.T) {
 		for _, p := range asks[[]boundary.ProjectEntry](h, "/api/projects") {
 			names[p.Project] = p.Name
 		}
-		same(t, "projects and their names", names, map[string]string{orchard: "orchard", meadow: "meadow", "tidy": "tidy"})
+		same(t, "projects and their names", names, map[string]string{
+			orchard: "orchard", meadow: "meadow", "tidy": "tidy",
+		})
 		same(t, "runs of two jobs with one source", h.runs(orchard), []string{"apple 2 passed", "pear 1 stopped", "apple 1 failed"})
 		same(t, "runs of a job in a folder", h.runs(meadow), []string{"fields/clover 1 passed"})
 		same(t, "runs of a job without a source", h.runs("tidy"), []string{"tidy 1 passed"})
+		for address, answer := range h.past() {
+			if strings.Contains(answer, "secret") {
+				t.Errorf("%s tells the password of the source: %s", address, answer)
+			}
+		}
 	})
 }
 
@@ -265,29 +273,40 @@ func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 		if last.Next != nil {
 			t.Errorf("the last page names a next one: %q", *last.Next)
 		}
-		same(t, "status of the page of a project nobody knows", h.status(buildsAt("nobody", "-", "0")), http.StatusNotFound)
+		for what, address := range map[string]string{
+			"a project nobody knows":           buildsAt("nobody", "-", "0"),
+			"a project no database can name":   buildsAt("\x00", "-", "0"),
+			"a kind of machine nobody knows":   buildsAt(orchard, "nobody", "0"),
+			"a place in the list that is none": buildsAt(orchard, "-", "9999999999999.x.apple"),
+		} {
+			same(t, "status of the page of "+what, h.status(address), http.StatusNotFound)
+		}
 	})
 }
 
 func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole(t *testing.T) {
-	inHouse(t, func(h *house) {
-		h.ended("apple", orchard, "SUCCESS")
-		h.ended("clover", meadow, "FAILURE")
-		h.ended("pear", orchard, "ABORTED")
-		h.mock.Fail("/jenkins/job/clover/1", mock.Refuses)
+	for name, how := range map[string]mock.How{"Jenkins refuses it": mock.Refuses, "Jenkins hangs": mock.Hangs} {
+		t.Run(name, func(t *testing.T) {
+			inHouse(t, func(h *house) {
+				h.ended("apple", orchard, "SUCCESS")
+				h.ended("clover", meadow, "FAILURE")
+				h.ended("pear", orchard, "ABORTED")
+				h.mock.Fail("/jenkins/job/clover/1", how)
 
-		h.start()
-		h.wait()
+				h.start()
+				h.wait()
 
-		same(t, "runs under the name of the job that cannot be read", h.runs("clover"), []string{"clover 1 failed"})
-		same(t, "runs of the other jobs", h.runs(orchard), []string{"pear 1 stopped", "apple 1 passed"})
+				same(t, "runs under the name of the job that cannot be read", h.runs("clover"), []string{"clover 1 failed"})
+				same(t, "runs of the other jobs", h.runs(orchard), []string{"pear 1 stopped", "apple 1 passed"})
 
-		h.mock.Mend("/jenkins/job/clover/1")
-		h.wait()
+				h.mock.Mend("/jenkins/job/clover/1")
+				h.wait()
 
-		same(t, "runs under the source, once mended", h.runs(meadow), []string{"clover 1 failed"})
-		same(t, "runs left under the name of the job, once mended", h.runs("clover"), []string(nil))
-	})
+				same(t, "runs under the source, once mended", h.runs(meadow), []string{"clover 1 failed"})
+				same(t, "runs left under the name of the job, once mended", h.runs("clover"), []string(nil))
+			})
+		})
+	}
 }
 
 func TestTheFiguresStay(t *testing.T) {
@@ -320,6 +339,25 @@ func TestTheFiguresStay(t *testing.T) {
 	}
 }
 
+func TestARunThatGoesBeforeItCouldBeReadStaysListed(t *testing.T) {
+	inHouse(t, func(h *house) {
+		const details = "/jenkins/job/apple/1"
+		run := h.ended("apple", orchard, "FAILURE")
+		h.mock.Fail(details, mock.Refuses)
+		h.start()
+		h.wait()
+
+		run.Delete()
+		h.mock.Mend(details)
+		h.wait()
+		asked := h.mock.Asked(details)
+		h.wait()
+
+		same(t, "runs under the name of the job", h.runs("apple"), []string{"apple 1 failed"})
+		same(t, "how often Jenkins was asked for a run it no longer has", h.mock.Asked(details), asked)
+	})
+}
+
 func TestTheStorageGoesAwayAndComesBack(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.ended("apple", orchard, "SUCCESS")
@@ -340,6 +378,38 @@ func TestTheStorageGoesAwayAndComesBack(t *testing.T) {
 
 		same(t, "runs once the storage is back", h.runs(orchard), []string{"apple 2 failed", "apple 1 passed"})
 	})
+}
+
+func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
+	for name, answered := range map[string]bool{"the run is then read": true, "Jenkins never answers": false} {
+		t.Run(name, func(t *testing.T) {
+			inHouse(t, func(h *house) {
+				const older = "/jenkins/job/apple/1"
+				h.ended("apple", orchard, "FAILURE")
+				h.ended("clover", meadow, "SUCCESS")
+				h.mock.Fail(older, mock.Hangs)
+				h.start()
+				synctest.Wait()
+				if h.mock.Asked(older) == 0 {
+					t.Fatal("the older run is not being read")
+				}
+
+				back := test.Gone(t, h.database)
+				if answered {
+					h.mock.Mend(older)
+				}
+				h.wait()
+				back()
+				if !answered {
+					h.mock.Mend(older)
+				}
+				h.wait()
+
+				same(t, "runs of the older run's source", h.runs(orchard), []string{"apple 1 failed"})
+				same(t, "runs of the other's source", h.runs(meadow), []string{"clover 1 passed"})
+			})
+		})
+	}
 }
 
 // itself, when it is set, makes the test's program run Souschef in place of the tests.
