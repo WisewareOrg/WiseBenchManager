@@ -45,6 +45,8 @@ const stage = (over: Partial<StageView>): StageView => ({
   name: 'image (a)',
   lane: 'a',
   agent: 'builder',
+  commit: null,
+  commitMessage: null,
   state: 'passed',
   startedAt: 0,
   firstStepAt: 1000,

@@ -152,7 +152,7 @@ export const HOST_FAILED = [
 ];
 
 /** The pytest lines of a host suite that passed. */
-const HOST_PASSED = [
+export const HOST_PASSED = [
   '= test session starts =',
   'collected 2 items',
   'tests/host_suite/test_x.py::test_a PASSED [ 50%]',

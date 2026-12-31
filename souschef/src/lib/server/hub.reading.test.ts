@@ -5,7 +5,7 @@ import { build, cleanUpHubs, hubOn } from '../../../tests/support/hub';
 cleanUpHubs();
 
 describe('agents and the queue', () => {
-  const computer = (over: { displayName?: string } & object) => ({
+  const computer = (over: Record<string, unknown> & { displayName?: string }) => ({
     displayName: 'box',
     offline: false,
     numExecutors: 1,
