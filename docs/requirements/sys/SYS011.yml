@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Where to improve next
+level: 11.0
+links: []
+normative: true
+rationale: |
+  Time for improving a product is limited, and it does most good where the product is weakest.
+ref: ''
+reviewed: sqzSIzcexYaeXE1lLzJk7kNQhpLUvRJVSlJeQPXxYhA=
+status: proposed
+text: |
+  Souschef shall show where a product most needs improving.
+verification-justification: |
+  Test. It rests on the check of the ranking beneath it, which covers unreliable tests only; ranking
+  thin margins has no requirement yet.
+verification-method: test

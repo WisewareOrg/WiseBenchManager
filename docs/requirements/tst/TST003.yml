@@ -4,18 +4,19 @@ header: |
   Pending: Tests with different histories
 level: 1.2.1
 links:
-- SRS002: QGr40yOB8Z0nH3uGE9S1DwKjGsUmiadgwvY9UhXK1NE=
+- SRS002: iOaknn4NQD1_WsZRDp5gLB2HVPKG_zlDrza7CCNeV8A=
 normative: true
 rationale: |
   A wrong share would send a person after the wrong test. It waits for its test, due in pull request
   #236.
 ref: ''
-reviewed: lQ4MrLs-FujZkmLQ1F3HAGfDDdVZAkmydcCSf-QuXBk=
+reviewed: 3204HQm0wOMJkdVMpGNxv_35ZL5SDFgqD0pCzS_Wu6c=
 status: proposed
 text: |
   Given tests that passed in all, some and none of their recorded runs, with failures and errors
-  among the rest. Look at each test's share. Expect it to equal the number of runs that passed
-  divided by the number of runs.
+  among the rest, and one that did better on one kind of machine than on another. Look at each
+  test's shares. Expect each to equal the number of runs that passed on that kind of machine divided
+  by the number of runs on it.
 verification-justification: |
   Test. It settles the arithmetic over known runs; it does not show why a test failed.
 verification-method: test

@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Reliable and unreliable tests
+level: 11.1.1
+links:
+- SRS021: k-Sk1NmI81fVhoTpjxeSuetfnsrYjm_ItQrOAfsHqy0=
+normative: true
+rationale: |
+  A ranking that puts a reliable test first would waste the work it is meant to direct. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: HcKogi7yMkf4PkCZ8KWj43A5CebxLLxJryJ_BhjdGQ0=
+status: proposed
+text: |
+  Given tests that passed in all, some and none of their recorded runs, ranked differently on two
+  kinds of machine. Look at the ranking for each kind of machine. Expect the tests in the order of
+  their shares, lowest first.
+verification-justification: |
+  Test. It settles the order over known runs; it does not settle the order of tests with equal
+  shares.
+verification-method: test

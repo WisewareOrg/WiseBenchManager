@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Least reliable tests first
+level: 11.1
+links:
+- SYS011: sqzSIzcexYaeXE1lLzJk7kNQhpLUvRJVSlJeQPXxYhA=
+normative: true
+rationale: |
+  The tests that fail most often point to where work on the product is most needed.
+ref: ''
+reviewed: Wbt6hq1eIzc4MehOiwzPBGCpvyRify-AR77kd1nTsQg=
+status: proposed
+text: |
+  For each kind of machine, Souschef shall rank the tests by the share of their recorded runs that
+  passed, lowest first.
+verification-justification: |
+  Test. Its check compares the ranking with known shares; it does not tell a weak product from a
+  badly written test.
+verification-method: test

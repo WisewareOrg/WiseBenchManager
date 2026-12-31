@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Margins from run to run
+level: 1.3
+links:
+- SYS001: HIqCy2M15YkeEx5HalRgKvRnG9JHCkzrhhz1BEb6P4Q=
+normative: true
+rationale: |
+  A value that creeps towards its limit gives warning long before it crosses it.
+ref: ''
+reviewed: UMlDE5qf3pOueDXIUAaz6HqAJ1U4YVHKhbIk6S-rK_U=
+status: proposed
+text: |
+  For each measured value on each kind of machine, Souschef shall show how its distance from its
+  limit has changed from run to run.
+verification-justification: |
+  Test. Its checks compare the distances shown with those of known runs; whether a change is a cause
+  for concern stays a person's judgement.
+verification-method: test

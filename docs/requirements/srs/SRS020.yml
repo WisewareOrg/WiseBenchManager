@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Test results over time
+level: 1.4
+links:
+- SYS001: HIqCy2M15YkeEx5HalRgKvRnG9JHCkzrhhz1BEb6P4Q=
+normative: true
+rationale: |
+  The order tells a test that has just started to fail from one that has always failed now and then.
+ref: ''
+reviewed: wU2f7Ner3oD-N3XPkw64VnoXeQ1RXz_zA2-TF0kYEJ8=
+status: proposed
+text: |
+  For each test on each kind of machine, Souschef shall show the results of its recorded runs in the
+  order they ran.
+verification-justification: |
+  Test. Its check compares the order and results shown with those of known runs; runs the CI server
+  has deleted are not covered.
+verification-method: test
