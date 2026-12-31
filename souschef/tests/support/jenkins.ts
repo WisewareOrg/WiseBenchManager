@@ -6,7 +6,7 @@ import { fetchMock } from '../../src/lib/server/fetch-mock';
 const escape = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Events as the annotated console writes them. */
-function consoleHtml(events: LogEvent[]): string {
+export function consoleHtml(events: LogEvent[]): string {
   return events
     .map((e) => {
       if (e.type === 'node') {
