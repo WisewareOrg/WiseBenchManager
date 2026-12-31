@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Empty and filled caches
+level: 8.1.1
+links:
+- SRS013: skPy_COlv7F-Qfp-V4u1ag_dH8GQgw5DXLb_RMZkf5k=
+normative: true
+rationale: |
+  One cache's contents shown for another would explain a build wrongly. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: GdMS2xq45-goQihMZTa3mTmY3UnewW_0IGiP0DO97_o=
+status: proposed
+text: |
+  Given a cache server that reports an empty cache and several that hold something. Look at the
+  caches. Expect each to be shown with what was reported for it.
+verification-justification: |
+  Test. It settles that the report is passed on correctly; it does not check the report itself.
+verification-method: test

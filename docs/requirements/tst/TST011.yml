@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Every kept file
+level: 2.4.1
+links:
+- SRS006: _G2-MDyDs9TpwVI5wxEkLjH--NsRHLfmVKtAq6-eh6E=
+normative: true
+rationale: |
+  A file that is missing or altered is of no use, and an altered image could do harm. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: TP8ffdhbwCx6OUej9uTtpD-H6w5z_fjIbNUozjz-pyg=
+status: proposed
+text: |
+  Given runs that keep no file, one file and several files, some of them in folders. Download each
+  file. Expect every kept file to be offered and each download to be identical to the original.
+verification-justification: |
+  Test. It settles that the files arrive whole; it does not cover how long a large file takes.
+verification-method: test

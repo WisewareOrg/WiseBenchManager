@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Log that cannot be read
+level: 2.3.2
+links:
+- SRS005: bcjQhWf3fpirrQi0EmL8BuDTTI3OFEiE_Ged9534FTc=
+normative: true
+rationale: |
+  An empty log would say that the run printed nothing, which is a different thing. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: msCS3dBTDGCwEO4SACXELqm_HRcMN3U7YhCdpppGVpc=
+status: proposed
+text: |
+  Given a run whose log the CI server cannot give. Look at the log. Expect the log not to be shown
+  as empty.
+verification-justification: |
+  Test. It settles that a missing log is not mistaken for an empty one; it does not say why the log
+  is missing.
+verification-method: test

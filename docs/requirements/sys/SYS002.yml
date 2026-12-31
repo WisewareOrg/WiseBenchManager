@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  One place for every run
+level: 2.0
+links: []
+normative: true
+rationale: |
+  What a run leaves is otherwise spread over several tools, and a person has to know where to look
+  for each piece.
+ref: ''
+reviewed: 15TlWZcrkNPldT6ar-t7oVzZxvHeE88JibR-6MxXuLM=
+status: proposed
+text: |
+  Souschef shall give the data and files of every run in one place.
+verification-justification: |
+  Test. It rests on the checks of the runs, results, logs and files beneath it.
+verification-method: test

@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  What is happening now
+level: 3.0
+links: []
+normative: true
+rationale: |
+  Without it, a person cannot tell a run that is working from one that is held up, or see what holds
+  it up.
+ref: ''
+reviewed: llG7wn1C7CtWHtsQM0KKyo-MRGXDkKCWN1IJOHUAuuM=
+status: proposed
+text: |
+  Souschef shall show what every unfinished run is doing now.
+verification-justification: |
+  Test. It rests on the checks of running parts, waiting parts and out-of-date data beneath it; how
+  soon a change must appear is not settled.
+verification-method: test

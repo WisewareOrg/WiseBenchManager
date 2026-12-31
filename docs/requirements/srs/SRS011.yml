@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Build timeline
+level: 6.1
+links:
+- SYS006: e1MHqJMwMMrRzaTSu6kZe43TpUVR7JtRmk4jfc7ZjgE=
+normative: true
+rationale: |
+  The timeline shows where a build's time went, which is where it can be made faster.
+ref: ''
+reviewed: AdMD-_WwtB-Q9tU87Bd-YR6OWQSBwerZFQ2g8PZtNvI=
+status: proposed
+text: |
+  For each finished build, Souschef shall show when each of its steps started and how long the step
+  took.
+verification-justification: |
+  Test. Its checks compare the times shown with those of known builds; how builds compare with one
+  another is not covered.
+verification-method: test

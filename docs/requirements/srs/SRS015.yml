@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Unfamiliar projects
+level: 9.1
+links:
+- SYS009: Svzw-WTnYAKWQ71Od7SQYsW4dJkyhn8zhBrG5i0xiik=
+normative: true
+rationale: |
+  If names or kinds of project were built in, each new project would have to wait for a change to
+  Souschef.
+ref: ''
+reviewed: aIRpTRDpnkJ_k-veQ8N5CgO0qcMHewG-r-fSKMl--Ks=
+status: proposed
+text: |
+  Souschef shall show the runs of a project it has never met without needing a new version of
+  Souschef.
+verification-justification: |
+  Test. Its checks use projects made up for the purpose, which sample the projects there could be.
+verification-method: test

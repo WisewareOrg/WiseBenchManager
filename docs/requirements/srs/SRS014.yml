@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Caches left unchanged
+level: 8.2
+links:
+- SYS008: ZMffwrLLpBQg_IGH25BjZ4seDlPbL6o0TMtnHx1H4rg=
+normative: true
+rationale: |
+  Deleting or adding from a second place could undo what the cache server is doing, and cost a build
+  its time.
+ref: ''
+reviewed: m0-NN_ZQCCmyusfSm2DLz8I51duFm18OFptkwSVklm8=
+status: proposed
+text: |
+  Souschef shall not change what a build cache holds.
+verification-justification: |
+  Test. Its check uses everything Souschef offers and looks at the caches afterwards.
+verification-method: test

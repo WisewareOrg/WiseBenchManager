@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Cache server gives no report
+level: 8.1.2
+links:
+- SRS013: skPy_COlv7F-Qfp-V4u1ag_dH8GQgw5DXLb_RMZkf5k=
+normative: true
+rationale: |
+  An empty cache and an unknown one call for different action. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: T3E-Ro55Lny8qHJMa_bzXsMLtk2wGoDYXxWMK-uBY6I=
+status: proposed
+text: |
+  Given a cache server that does not answer. Look at the caches. Expect no cache to be shown as
+  empty.
+verification-justification: |
+  Test. It settles that silence is not mistaken for emptiness; it does not cover a report that is
+  only partly given.
+verification-method: test

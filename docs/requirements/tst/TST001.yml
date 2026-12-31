@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Values around their limits
+level: 1.1.1
+links:
+- SRS001: Bz6f8c4KjEBkhQbJWmnprCaLVUu0zjw1ifJoe0FH1Ds=
+normative: true
+rationale: |
+  A margin shown on the wrong side of a limit would hide a failure. It waits for its test, due in
+  pull request #236.
+ref: ''
+reviewed: Sg1VIzYoEP8v5i_j3ft7fFEr7c6DBcUo_wrIgciHKwA=
+status: proposed
+text: |
+  Given a test run with measured values inside, exactly at and beyond their limits, for limits that
+  are a maximum and limits that are a minimum. Look at the test run. Expect the correct distance
+  from its limit for each value, and each value beyond its limit shown as beyond it.
+verification-justification: |
+  Test. It settles that the distance and its side are right; it does not show that the margin is
+  easy to notice.
+verification-method: test

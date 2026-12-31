@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: None, one and several running
+level: 3.1.1
+links:
+- SRS007: SJy4I5G2tAFlF6GHb2Q7zcgIFjCUPL1haMdrTZlIOhc=
+normative: true
+rationale: |
+  Both a missing part and one that is no longer running would mislead a person about what the
+  machines are doing. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: xcKR3YyFoVl_RH16nNvnvlN2FxHuWJq4qbbrVfzBHSQ=
+status: proposed
+text: |
+  Given a CI server on which no part, one part and several parts of runs are running, beside others
+  that have finished or not started. Look at what is running. Expect exactly the running builds and
+  test runs.
+verification-justification: |
+  Test. It settles that the right parts are shown in a steady state; it does not cover the moment of
+  a change.
+verification-method: test

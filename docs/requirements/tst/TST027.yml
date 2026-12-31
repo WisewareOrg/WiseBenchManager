@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Different kind of project
+level: 9.1.2
+links:
+- SRS015: nrYCD1Qfc6KAJNoOW3uUaz1N99gBg1weGZoz8P4EVjQ=
+normative: true
+rationale: |
+  The first project is a Yocto one, so whatever only Yocto provides is easily taken for granted. It
+  waits for its test, due in pull request #236.
+ref: ''
+reviewed: _tsY4LTjobjmLaQ9AtEmKsgDR7mLPZ1mZ066IDzFYes=
+status: proposed
+text: |
+  Given a project that does not build with Yocto. Look at its runs. Expect its builds and test runs
+  with their results.
+verification-justification: |
+  Test. It settles one kind of project other than Yocto; others are not tried.
+verification-method: test

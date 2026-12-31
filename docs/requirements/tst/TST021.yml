@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: One image and several
+level: 7.1.1
+links:
+- SRS012: XfadztFzIE82m8O3B74_pDOA88jgvK9MVOHVv8t_6Y4=
+normative: true
+rationale: |
+  Software listed under the wrong image would mislead a person about what a device runs. It waits
+  for its test, due in pull request #236.
+ref: ''
+reviewed: 6Y1Xf5_l7KlCidoTU6-tvuQv5q5sdmx_ZZ98SD-RUcE=
+status: proposed
+text: |
+  Given a build that produced one image and a build that produced several with different contents.
+  Look at each image. Expect exactly the software installed in that image.
+verification-justification: |
+  Test. It settles that the list matches the project's own record; it does not cover a record that
+  is itself wrong.
+verification-method: test

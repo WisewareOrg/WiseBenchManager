@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Each kind of result
+level: 2.2.1
+links:
+- SRS004: 6CsVQz23vAbhB4jQG_loohAeph7Vey763Skcl9qQGYQ=
+normative: true
+rationale: |
+  Mistaking one kind of result for another would mislead a person about the product. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: G2jqZqTeUxRoqvzqml56x7jj6PZp0UruxLPOgfo5ofs=
+status: proposed
+text: |
+  Given a finished test run with tests that passed, failed, were skipped and stopped on an error.
+  Look at the test run. Expect every test with its own result.
+verification-justification: |
+  Test. It settles that each result is shown as it was; it does not cover results the project never
+  reported.
+verification-method: test

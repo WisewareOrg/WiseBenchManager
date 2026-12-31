@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Any project
+level: 9.0
+links: []
+normative: true
+rationale: |
+  The CI server is shared by projects of different kinds, and a tool that knows only one of them is
+  no use to the others.
+ref: ''
+reviewed: Svzw-WTnYAKWQ71Od7SQYsW4dJkyhn8zhBrG5i0xiik=
+status: proposed
+text: |
+  Souschef shall serve any project whose runs are on the CI server.
+verification-justification: |
+  Test. It rests on the checks with unfamiliar projects beneath it, which sample the projects there
+  could be.
+verification-method: test

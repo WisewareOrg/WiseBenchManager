@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Contents of each cache
+level: 8.1
+links:
+- SYS008: ZMffwrLLpBQg_IGH25BjZ4seDlPbL6o0TMtnHx1H4rg=
+normative: true
+rationale: |
+  The cache server is the one that knows, so its report is what a person should see.
+ref: ''
+reviewed: V9zKmPvtYIS8N8Ag57GgB2NL_IEXQ_OsgM3Xk86fQng=
+status: proposed
+text: |
+  Souschef shall show what the cache server reports each build cache to hold.
+verification-justification: |
+  Test. Its checks compare what is shown with a known report; that the report is true is the cache
+  server's concern.
+verification-method: test

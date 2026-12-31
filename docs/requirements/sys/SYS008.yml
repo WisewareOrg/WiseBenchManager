@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  What the caches hold
+level: 8.0
+links: []
+normative: true
+rationale: |
+  The caches explain much of how a build behaves, so they belong beside it. Managing them is the
+  cache server's job, and two managers would work against each other.
+ref: ''
+reviewed: ZMffwrLLpBQg_IGH25BjZ4seDlPbL6o0TMtnHx1H4rg=
+status: proposed
+text: |
+  Souschef shall give a read-only view of what the build caches hold.
+verification-justification: |
+  Test. It rests on the checks beneath it that the contents are shown and are never changed.
+verification-method: test

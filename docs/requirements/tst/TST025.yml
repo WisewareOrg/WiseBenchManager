@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Everything used once
+level: 8.2.1
+links:
+- SRS014: XQ9G6oDjFDHNPWGfsKjF6skqs48rOczwVsGJBImU0fE=
+normative: true
+rationale: |
+  Any part of Souschef could change a cache by mistake, not only the part that shows them. It waits
+  for its test, due in pull request #236.
+ref: ''
+reviewed: XbCQpgCNhVh8-b9qgT_XqdytDVHNZURTsjy4_92nmvM=
+status: proposed
+text: |
+  Given caches with known contents. Use everything Souschef offers a person. Expect the caches to
+  hold what they held before.
+verification-justification: |
+  Test. It settles that using what is on offer changes nothing; it does not cover someone who sends
+  requests of their own making.
+verification-method: test

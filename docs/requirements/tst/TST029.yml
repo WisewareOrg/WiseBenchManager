@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Account accepted
+level: 10.2.1
+links:
+- SRS017: Th3digidbtJks979DlQFad60bt0ShroJ22LNhR7jLWY=
+normative: true
+rationale: |
+  It is the everyday way in. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: 6EFwnlJ_NyvpFCi75oxQx8Skizoh3hbEgc-CNvcu9Fo=
+status: proposed
+text: |
+  Given a person with an account at the provider. Have them sign in. Expect them to be signed in to
+  Souschef as that person.
+verification-justification: |
+  Test. It settles that the exchange with a provider works; it does not cover every make of
+  provider.
+verification-method: test

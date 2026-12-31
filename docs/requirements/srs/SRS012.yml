@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Software in each image
+level: 7.1
+links:
+- SYS007: AB8tPGh6Fu9F1oVeLssxEwPnqi5fzNcY3Wo8wj9t39k=
+normative: true
+rationale: |
+  What an image does and what is wrong with it both come from the software in it.
+ref: ''
+reviewed: tR9T5piYZw4ojc8KrdQ3kTH1TtsNiuekbgPcK8axGq8=
+status: proposed
+text: |
+  Souschef shall list the software installed in each image a build produced.
+verification-justification: |
+  Test. Its checks compare the list with images whose contents are known.
+verification-method: test

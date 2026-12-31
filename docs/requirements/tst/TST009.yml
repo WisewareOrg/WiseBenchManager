@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Finished and unfinished logs
+level: 2.3.1
+links:
+- SRS005: bcjQhWf3fpirrQi0EmL8BuDTTI3OFEiE_Ged9534FTc=
+normative: true
+rationale: |
+  A log with lines missing can hide the very line that explains a failure. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: eaqhJ40W6TNpkX7Uf9Y2-wiIHbdg-82kzrQRYc63Nxs=
+status: proposed
+text: |
+  Given a finished run and an unfinished one. Look at the log of each. Expect every line written so
+  far, in order.
+verification-justification: |
+  Test. It settles that nothing is lost or reordered; it does not cover how long a very large log
+  takes to appear.
+verification-method: test

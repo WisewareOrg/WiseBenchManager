@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Download that breaks off
+level: 2.4.2
+links:
+- SRS006: _G2-MDyDs9TpwVI5wxEkLjH--NsRHLfmVKtAq6-eh6E=
+normative: true
+rationale: |
+  A partial image that looks complete could be installed. It waits for its test, due in pull request
+  #236.
+ref: ''
+reviewed: q_NpQlMAm-0Smrp-ed3O8--vGeMyPyadtAhyuB7wK5M=
+status: proposed
+text: |
+  Given a file that the CI server stops sending part of the way through. Download the file. Expect
+  the download to fail rather than end as if it were complete.
+verification-justification: |
+  Test. It settles that a break is noticed; it does not cover a file that was already damaged on the
+  CI server.
+verification-method: test

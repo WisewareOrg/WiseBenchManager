@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Tests with different histories
+level: 1.2.1
+links:
+- SRS002: QGr40yOB8Z0nH3uGE9S1DwKjGsUmiadgwvY9UhXK1NE=
+normative: true
+rationale: |
+  A wrong share would send a person after the wrong test. It waits for its test, due in pull request
+  #236.
+ref: ''
+reviewed: lQ4MrLs-FujZkmLQ1F3HAGfDDdVZAkmydcCSf-QuXBk=
+status: proposed
+text: |
+  Given tests that passed in all, some and none of their recorded runs, with failures and errors
+  among the rest. Look at each test's share. Expect it to equal the number of runs that passed
+  divided by the number of runs.
+verification-justification: |
+  Test. It settles the arithmetic over known runs; it does not show why a test failed.
+verification-method: test

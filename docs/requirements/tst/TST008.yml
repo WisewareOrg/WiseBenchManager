@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Test run cut short
+level: 2.2.2
+links:
+- SRS004: 6CsVQz23vAbhB4jQG_loohAeph7Vey763Skcl9qQGYQ=
+normative: true
+rationale: |
+  A test run cut short must not look like a good one. It waits for its test, due in pull request
+  #236.
+ref: ''
+reviewed: gCH3hhIFdw049TERVrkop2DjA1NqTEEe3BUpa6Dfc6E=
+status: proposed
+text: |
+  Given a test run that was stopped before all its tests had run. Look at the test run. Expect the
+  results of the tests that finished, and no test that did not finish shown as passed.
+verification-justification: |
+  Test. It settles that an unfinished test is never shown as a pass; it does not cover every way a
+  test run can be stopped.
+verification-method: test

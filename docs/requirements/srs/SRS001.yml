@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Margin to each limit
+level: 1.1
+links:
+- SYS001: HIqCy2M15YkeEx5HalRgKvRnG9JHCkzrhhz1BEb6P4Q=
+normative: true
+rationale: |
+  A test that passes close to its limit is an early warning that a plain pass hides.
+ref: ''
+reviewed: 0utERz6Km1Df9O08DXsxHQiDy1D1UUR7Rvp2OcoBhFA=
+status: proposed
+text: |
+  For each test run, Souschef shall show how far each measured value is from the limit its
+  requirement sets.
+verification-justification: |
+  Test. Its checks compare what is shown with values and limits known beforehand; that the tests
+  measured correctly is the project's own concern.
+verification-method: test

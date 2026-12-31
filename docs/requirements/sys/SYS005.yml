@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Builds apart from tests
+level: 5.0
+links: []
+normative: true
+rationale: |
+  A build and a test run answer different questions, and mixing them hides both.
+ref: ''
+reviewed: SuUAshFXNc71lKIogA-hulR6JvqHj6yVE4JHgeOaPpQ=
+status: proposed
+text: |
+  Souschef shall keep builds apart from test runs.
+verification-justification: |
+  Test. It rests on the check of the separate lists beneath it.
+verification-method: test

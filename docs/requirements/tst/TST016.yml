@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Part that will never start
+level: 3.2.2
+links:
+- SRS008: uRtBDQpX198xufKWXlckS6LrfQ_mb2lqH2ZUkLyqOSw=
+normative: true
+rationale: |
+  A person would otherwise wait for something that will not come. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: ygAF3EF7ps2PO3JDpMemEKcwRcxk2KuTPLMcogUn8C8=
+status: proposed
+text: |
+  Given a test run that will not start because the build before it failed. Look at the test run.
+  Expect it not to be shown as waiting.
+verification-justification: |
+  Test. It settles the case of a failed build; it does not cover a run that someone stopped.
+verification-method: test

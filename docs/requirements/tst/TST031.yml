@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Operator has allowed it
+level: 10.3.1
+links:
+- SRS018: RtBSyWgDD5s6oEyQcrav4HQm6tK_NzdB6srY-RLd7Aw=
+normative: true
+rationale: |
+  Without it, Souschef could not be used where there is no provider. It waits for its test, due in
+  pull request #236.
+ref: ''
+reviewed: h-lFgkfs0ZNRFTHfbf7pHqqhNBT6SVDmpWNCYCItsgo=
+status: proposed
+text: |
+  Given a Souschef whose operator has allowed signing in without a password. Have a person sign in
+  that way. Expect them to be signed in.
+verification-justification: |
+  Test. It settles that the way in works once allowed; it does not cover whether allowing it was
+  wise.
+verification-method: test

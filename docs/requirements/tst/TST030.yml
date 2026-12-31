@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Account not confirmed
+level: 10.2.2
+links:
+- SRS017: Th3digidbtJks979DlQFad60bt0ShroJ22LNhR7jLWY=
+normative: true
+rationale: |
+  A sign-in that gives way when something goes wrong protects nothing. It waits for its test, due in
+  pull request #236.
+ref: ''
+reviewed: m_rnsYfUaX-QNllqe4OpmnASmL1nSyO7RWzyBSpZQxw=
+status: proposed
+text: |
+  Given a provider that refuses the person, one that does not answer and one whose answer is forged.
+  Have a person try to sign in. Expect them not to be signed in.
+verification-justification: |
+  Test. It settles these failures; it does not replace a security review.
+verification-method: test

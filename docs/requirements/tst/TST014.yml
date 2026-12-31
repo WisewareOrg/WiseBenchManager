@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Running part that ends
+level: 3.1.2
+links:
+- SRS007: SJy4I5G2tAFlF6GHb2Q7zcgIFjCUPL1haMdrTZlIOhc=
+normative: true
+rationale: |
+  A part that stays on as running hides that its result is ready. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: Q-mjurLzHsvVv2PT9qvHEpx5FLeJGnpv9IMflr0nfnQ=
+status: proposed
+text: |
+  Given a build and a test run that are running. Let each end. Expect neither to be shown as running
+  any longer.
+verification-justification: |
+  Test. It settles that an end is noticed; it does not settle how soon.
+verification-method: test

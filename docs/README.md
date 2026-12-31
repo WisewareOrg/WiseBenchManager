@@ -8,4 +8,5 @@ machinery rather than documentation and has no row.
 |---|---|---|
 | [`../README.md`](../README.md) | What Souschef shows, how to run and configure it, what a pipeline has to tell it, how it reads Jenkins, and where the removed bench runner is | A page's layout (the code); the plan line's every field (its reader, `backend/internal/runs/run.go`) |
 | [`../CLAUDE.md`](../CLAUDE.md) | The rules an agent follows in this repository | A decision's rejected alternative (an ADR) |
+| [`requirements/README.md`](requirements/README.md) | What Souschef owes the people who use it, how the requirements tree is laid out, and how it is checked | How Souschef provides it (the README) |
 | [`decisions/`](decisions/README.md) | Each decision with a rejected alternative, as a versioned ADR, with the rules for revising and citing one and the template a new ADR copies | A decision with no real alternative considered (belongs in a commit message) |

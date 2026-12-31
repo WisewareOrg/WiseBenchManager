@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Contents not recorded
+level: 7.1.2
+links:
+- SRS012: XfadztFzIE82m8O3B74_pDOA88jgvK9MVOHVv8t_6Y4=
+normative: true
+rationale: |
+  An empty list would say that the image holds nothing. It waits for its test, due in pull request
+  #236.
+ref: ''
+reviewed: VcZUsqrglbAW9sLZ0yO2trY0Um5TH9d-70SgdXUY9vw=
+status: proposed
+text: |
+  Given an image whose contents the build did not record. Look at the image. Expect it not to be
+  shown as an image without software.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for empty; it does not say why the record is
+  missing.
+verification-method: test

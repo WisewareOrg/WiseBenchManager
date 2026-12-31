@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Insight into tests
+level: 1.0
+links: []
+normative: true
+rationale: |
+  This is the main reason Souschef exists: knowing where a product is weak is what drives improving
+  it.
+ref: ''
+reviewed: HIqCy2M15YkeEx5HalRgKvRnG9JHCkzrhhz1BEb6P4Q=
+status: proposed
+text: |
+  Souschef shall show how well a product meets its requirements, as its tests measure it.
+verification-justification: |
+  Test. It rests on the checks of the margins and pass rates beneath it; whether they lead to a
+  better product stays a person's judgement.
+verification-method: test

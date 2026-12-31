@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  Only for people who sign in
+level: 10.0
+links: []
+normative: true
+rationale: |
+  Logs, images and files can hold things not meant for everyone who can reach the address.
+ref: ''
+reviewed: vWkh2_GeEA1IRMeJdN6fLqm8HLehf_YQ7cJD2ptzVOw=
+status: proposed
+text: |
+  Souschef shall require people to sign in before they use it.
+verification-justification: |
+  Test. It rests on the checks beneath it of what is refused without a sign-in and of each way to
+  sign in.
+verification-method: test

@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Whole log of each run
+level: 2.3
+links:
+- SYS002: 15TlWZcrkNPldT6ar-t7oVzZxvHeE88JibR-6MxXuLM=
+normative: true
+rationale: |
+  When a result is not explained elsewhere, the log is where the cause is found, and it can be on
+  any line.
+ref: ''
+reviewed: S7km_RMTir5GuJPlu9BEc0fVLo2v_o1oTfMEAAqM2sU=
+status: proposed
+text: |
+  Souschef shall show the whole log of each run.
+verification-justification: |
+  Test. Its checks compare the log shown with the log the CI server holds.
+verification-method: test

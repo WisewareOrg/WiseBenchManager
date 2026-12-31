@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Build that failed
+level: 6.1.2
+links:
+- SRS011: wiziSOorBagqR3jEwtB9TOwSUj7AmHGD_J2OqJStScQ=
+normative: true
+rationale: |
+  A failed build is the one a person looks at most closely. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: uGKHKvZ2KLRbFLzdPI1bVs2d167FJBZ1izGO2sjjpos=
+status: proposed
+text: |
+  Given a build that failed during one of its steps. Look at its timeline. Expect the steps that
+  ran, the failed one included, and none that did not run.
+verification-justification: |
+  Test. It settles that a failure does not cost the timeline; it does not cover a build whose times
+  were never recorded.
+verification-method: test

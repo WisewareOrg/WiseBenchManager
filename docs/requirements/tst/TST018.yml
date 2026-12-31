@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Runs that build, test and do both
+level: 5.1.1
+links:
+- SRS010: D2tZ8rbB1_GHaifiVPxR4rxlujhSlvkYzsG09YCwmGQ=
+normative: true
+rationale: |
+  The run that does both is the one that is easily shown as a single thing. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: wDyewj3I_fmTnFVU5ZdzvKL8HRenN81drUqyACo4io0=
+status: proposed
+text: |
+  Given a run that only builds, a run that only tests and a run that does both. Look at the builds
+  and at the test runs. Expect every build only among the builds and every test run only among the
+  test runs.
+verification-justification: |
+  Test. It settles where each part is listed; it does not cover how the lists look.
+verification-method: test
