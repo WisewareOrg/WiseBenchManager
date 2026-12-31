@@ -1,0 +1,65 @@
+// Compares what the running app shows for every build with what Jenkins itself says.
+// Needs JENKINS_URL, JENKINS_USER, JENKINS_PASSWORD and APP_URL (default http://127.0.0.1:18090).
+import assert from 'node:assert/strict';
+
+const { JENKINS_URL, JENKINS_USER, JENKINS_PASSWORD, APP_URL = 'http://127.0.0.1:18090' } = process.env;
+const auth = { Authorization: `Basic ${Buffer.from(`${JENKINS_USER}:${JENKINS_PASSWORD}`).toString('base64')}` };
+const jenkins = async (path, text = false) => {
+	const res = await fetch(`${JENKINS_URL}${path}`, { headers: auth });
+	if (res.status === 404) return null;
+	assert.ok(res.ok, `Jenkins ${res.status} for ${path}`);
+	return text ? res.text() : res.json();
+};
+const app = async (path) => (await fetch(`${APP_URL}${path}`)).json();
+
+const resultToState = { SUCCESS: 'passed', FAILURE: 'failed', UNSTABLE: 'unstable', ABORTED: 'aborted' };
+const wfToState = { SUCCESS: 'passed', FAILED: 'failed', IN_PROGRESS: 'running', NOT_EXECUTED: 'skipped', ABORTED: 'aborted', UNSTABLE: 'unstable' };
+let checks = 0;
+const same = (actual, expected, what) => {
+	assert.deepEqual(actual, expected, what);
+	checks++;
+};
+
+const jobs = (await jenkins('/api/json?tree=jobs[name]')).jobs.map((j) => j.name);
+for (const job of jobs) {
+	const { builds } = await jenkins(`/job/${job}/api/json?tree=builds[number]`);
+	for (const { number } of builds) {
+		const id = `${job} #${number}`;
+		const j = await jenkins(`/job/${job}/${number}/api/json?tree=result,building,duration,timestamp,artifacts[relativePath]`);
+		if (j.building) continue;
+		const mine = await app(`/api/runs/${job}/${number}`);
+		same(mine.state, resultToState[j.result], `${id}: result`);
+		same(mine.durationMs, j.duration, `${id}: duration`);
+		same(mine.startedAt, j.timestamp, `${id}: start`);
+
+		const wf = await jenkins(`/job/${job}/${number}/wfapi/describe`);
+		for (const s of wf.stages) {
+			const shown = mine.stages.find((x) => x.name === s.name);
+			same(shown?.state, wfToState[s.status], `${id}: stage ${s.name}`);
+		}
+
+		same(mine.artifacts.map((a) => a.path), j.artifacts.map((a) => a.relativePath), `${id}: archived files`);
+		for (const a of mine.artifacts) {
+			const head = await fetch(`${JENKINS_URL}/job/${job}/${number}/artifact/${a.path}`, { method: 'HEAD', headers: auth });
+			same(a.size, Number(head.headers.get('content-length')), `${id}: size of ${a.name}`);
+		}
+
+		const report = await jenkins(`/job/${job}/${number}/testReport/api/json?tree=failCount,passCount,skipCount`);
+		if (report) {
+			const total = report.failCount + report.passCount + report.skipCount;
+			same([mine.junit.total, mine.junit.failed, mine.junit.skipped], [total, report.failCount, report.skipCount], `${id}: test report totals`);
+		} else same(mine.junit, null, `${id}: no test report`);
+
+		// Independent read of the console: the first sstate summary line, taken with a plain regex.
+		const log = await jenkins(`/job/${job}/${number}/consoleText`, true);
+		const m = /Sstate summary: Wanted (\d+) Local (\d+) Mirrors (\d+) Missed (\d+)/.exec(log);
+		if (m) {
+			same([mine.cache.wanted, mine.cache.reused, mine.cache.missed], [+m[1], +m[2] + +m[3], +m[4]], `${id}: cache numbers`);
+			same(Math.abs(mine.cache.hitRate - (+m[2] + +m[3]) / +m[1]) < 1e-9, true, `${id}: hit rate`);
+		}
+		const failedNames = [...log.matchAll(/^(?:\[[^\]]+\] )?FAILED (\S+::\S+)/gm)].length;
+		if (failedNames) same(mine.junit?.failed ?? failedNames, failedNames, `${id}: failures named in the console`);
+		console.log(`ok  ${id}`);
+	}
+}
+console.log(`${checks} checks passed`);

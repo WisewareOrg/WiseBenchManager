@@ -1,0 +1,328 @@
+[2026-12-31T09:25:17.573Z] ============================= test session starts ==============================
+[2026-12-31T09:25:17.573Z] platform linux -- Python 3.15.3, pytest-9.2.0, pluggy-1.7.0
+[2026-12-31T09:25:17.573Z] rootdir: /ws
+[2026-12-31T09:25:17.573Z] configfile: pyproject.toml
+[2026-12-31T09:25:17.573Z] plugins: wisebench-0.10.0, labgrid-26.1, reportlog-1.0.0, platformdirs-4.16.0
+[2026-12-31T09:25:17.573Z] collected 44 items / 13 deselected / 31 selected
+[2026-12-31T09:25:17.573Z] 
+[2026-12-31T09:42:13.864Z] tests/target_suite/test_back_on_the_panel.py ....s.s.......              [ 45%]
+[2026-12-31T09:43:11.341Z] tests/target_suite/test_configuration.py ..s                             [ 54%]
+[2026-12-31T09:44:24.224Z] tests/target_suite/test_display.py ...                                   [ 64%]
+[2026-12-31T09:46:45.571Z] tests/target_suite/test_keyboard.py .                                    [ 67%]
+[2026-12-31T09:46:47.449Z] tests/target_suite/test_log_kept.py .                                    [ 70%]
+[2026-12-31T09:50:26.808Z] tests/target_suite/test_motion.py F                                      [ 74%]
+[2026-12-31T09:50:33.319Z] tests/target_suite/test_remote_shell.py .                                [ 77%]
+[2026-12-31T09:54:39.668Z] tests/target_suite/test_start_logs_deleted_in_order.py Fs                [ 83%]
+[2026-12-31T09:59:37.355Z] tests/target_suite/test_system_back.py F.                                [ 90%]
+[2026-12-31T09:59:37.355Z] tests/target_suite/test_target_commit.py .                               [ 93%]
+[2026-12-31T09:59:37.355Z] tests/target_suite/test_timezone.py .                                    [ 96%]
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_wiselayer_reaches_out.py .                       [100%]
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] =================================== FAILURES ===================================
+[2026-12-31T10:00:53.237Z] _________________ TestMotion.test_motion_stutter[cards4-live] __________________
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] self = <test_motion.TestMotion object at 0x7a0339509e50>
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z]     @replaying(CARDS4_LIVE)
+[2026-12-31T10:00:53.237Z]     def test_motion_stutter(self) -> None:
+[2026-12-31T10:00:53.237Z]         """TST009: over 320 s opening 40 s after the replayed page is complete, at most 24 frames of 250 ms or more."""
+[2026-12-31T10:00:53.237Z]         self.record(requirement="TST009")
+[2026-12-31T10:00:53.237Z] >       self.board.app.run_replayed_page_to_complete()
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_motion.py:15: 
+[2026-12-31T10:00:53.237Z] _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+[2026-12-31T10:00:53.237Z] tests/board/app/__init__.py:211: in run_replayed_page_to_complete
+[2026-12-31T10:00:53.237Z]     self._board.wait_for(self.complete_report)
+[2026-12-31T10:00:53.237Z] _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] self = <board.Board object at 0x7a03394aa8d0>
+[2026-12-31T10:00:53.237Z] read = <bound method App.complete_report of <board.app.App object at 0x7a033975ded0>>
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z]     def wait_for[T](self, read: Callable[[], T | None]) -> T:
+[2026-12-31T10:00:53.237Z]         """Read about once a second until a read returns a value, and return that value.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         A read that raises one of `ERRORS`, or returns None, has no value. An assertion fails if none
+[2026-12-31T10:00:53.237Z]         came within `GIVE_UP_SECONDS`.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Args:
+[2026-12-31T10:00:53.237Z]             read: one read of the board; None when what it waits for is not there yet.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Returns:
+[2026-12-31T10:00:53.237Z]             The first value read.
+[2026-12-31T10:00:53.237Z]         """
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         def value() -> T | None:
+[2026-12-31T10:00:53.237Z]             """Read once.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]             Returns:
+[2026-12-31T10:00:53.237Z]                 The read's value; None if it raised one of `ERRORS`.
+[2026-12-31T10:00:53.237Z]             """
+[2026-12-31T10:00:53.237Z]             try:
+[2026-12-31T10:00:53.237Z]                 return read()
+[2026-12-31T10:00:53.237Z]             except self.ERRORS:
+[2026-12-31T10:00:53.237Z]                 return None
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         found = self._each_second(value, until=lambda found: found is not None, within=self.GIVE_UP_SECONDS)
+[2026-12-31T10:00:53.237Z] >       assert found is not None, f"{self._name(read)} read nothing within {self.GIVE_UP_SECONDS} s"
+[2026-12-31T10:00:53.237Z]                ^^^^^^^^^^^^^^^^^
+[2026-12-31T10:00:53.237Z] E       AssertionError: App.complete_report read nothing within 180 s
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] tests/board/__init__.py:589: AssertionError
+[2026-12-31T10:00:53.237Z] ----------------------------- Captured stderr call -----------------------------
+[2026-12-31T10:00:53.237Z] no page: the inspector did not answer: ConnectionResetError(104, 'Connection reset by peer')
+[2026-12-31T10:00:53.237Z] _ TestStartLogsDeletedInOrder.test_start_marker_deleted_no_sooner_than_older_logs[TST037] _
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] self = <test_start_logs_deleted_in_order.TestStartLogsDeletedInOrder object at 0x7a033950a710>
+[2026-12-31T10:00:53.237Z] requirement = 'TST037'
+[2026-12-31T10:00:53.237Z] restart = <function TestStartLogsDeletedInOrder.<lambda> at 0x7a03394b0eb0>
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z]     @pytest.mark.parametrize(
+[2026-12-31T10:00:53.237Z]         ("requirement", "restart"),
+[2026-12-31T10:00:53.237Z]         [
+[2026-12-31T10:00:53.237Z]             case("TST037", lambda board: board.system.restart_logging_marker(power_cut=False)),
+[2026-12-31T10:00:53.237Z]             case("TST038", lambda board: _power_cut_after_newest_log(board), marks=[NEEDS_POWER_SWITCH]),
+[2026-12-31T10:00:53.237Z]         ],
+[2026-12-31T10:00:53.237Z]     )
+[2026-12-31T10:00:53.237Z]     def test_start_marker_deleted_no_sooner_than_older_logs(
+[2026-12-31T10:00:53.237Z]         self, requirement: str, restart: Callable[[Board], StartMarker]
+[2026-12-31T10:00:53.237Z]     ) -> None:
+[2026-12-31T10:00:53.237Z]         """A marker logged early in a start is deleted by cap cleanup no sooner than any log older than it.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Args:
+[2026-12-31T10:00:53.237Z]             requirement: the item.
+[2026-12-31T10:00:53.237Z]             restart: the item's stimulus: restart the board, or cut its power, and log the marker early in the
+[2026-12-31T10:00:53.237Z]                 start that follows.
+[2026-12-31T10:00:53.237Z]         """
+[2026-12-31T10:00:53.237Z]         self.record(requirement=requirement)
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z] >       start = restart(self.board)
+[2026-12-31T10:00:53.237Z]                 ^^^^^^^^^^^^^^^^^^^
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_start_logs_deleted_in_order.py:46: 
+[2026-12-31T10:00:53.237Z] _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_start_logs_deleted_in_order.py:30: in <lambda>
+[2026-12-31T10:00:53.237Z]     case("TST037", lambda board: board.system.restart_logging_marker(power_cut=False)),
+[2026-12-31T10:00:53.237Z]                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[2026-12-31T10:00:53.237Z] tests/board/system/__init__.py:154: in restart_logging_marker
+[2026-12-31T10:00:53.237Z]     with invalid_if("the journal's live file was not ended after the clock was synchronised"):
+[2026-12-31T10:00:53.237Z]          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[2026-12-31T10:00:53.237Z] /home/ci/.local/share/mise/installs/python/3.15.3/lib/python3.15/contextlib.py:224: in __exit__
+[2026-12-31T10:00:53.237Z]     self.gen.throw(value)
+[2026-12-31T10:00:53.237Z] _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] what = "the journal's live file was not ended after the clock was synchronised"
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z]     @contextlib.contextmanager
+[2026-12-31T10:00:53.237Z]     def invalid_if(what: str) -> Generator[None]:
+[2026-12-31T10:00:53.237Z]         """Fail an assertion inside as an invalid check, not an appliance failure: the stimulus did not take.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Args:
+[2026-12-31T10:00:53.237Z]             what: how the stimulus did not take.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Yields:
+[2026-12-31T10:00:53.237Z]             None: the checks that the stimulus took run.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Raises:
+[2026-12-31T10:00:53.237Z]             AssertionError: a check inside failed; the message says the check is invalid, and why.
+[2026-12-31T10:00:53.237Z]         """
+[2026-12-31T10:00:53.237Z]         try:
+[2026-12-31T10:00:53.237Z]             yield
+[2026-12-31T10:00:53.237Z]         except AssertionError as error:
+[2026-12-31T10:00:53.237Z]             why = f" ({error})" if str(error) else ""
+[2026-12-31T10:00:53.237Z] >           raise AssertionError(f"INVALID CHECK, not an appliance failure: {what}{why}") from None
+[2026-12-31T10:00:53.237Z] E           AssertionError: INVALID CHECK, not an appliance failure: the journal's live file was not ended after the clock was synchronised (Unit.is_active did not hold within 180 s)
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] tests/board/part.py:68: AssertionError
+[2026-12-31T10:00:53.237Z] ________________ TestSystemBack.test_back_after_a_fault[TST015] ________________
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] self = <test_system_back.TestSystemBack object at 0x7a033950aad0>
+[2026-12-31T10:00:53.237Z] requirement = 'TST015'
+[2026-12-31T10:00:53.237Z] fault = <function TestSystemBack.<lambda> at 0x7a03394b14e0>
+[2026-12-31T10:00:53.237Z] back = operator.attrgetter('system.clock_agrees'), bound_s = 100
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z]     @pytest.mark.parametrize(
+[2026-12-31T10:00:53.237Z]         ("requirement", "fault", "back", "bound_s"),
+[2026-12-31T10:00:53.237Z]         [
+[2026-12-31T10:00:53.237Z]             case("TST015", lambda board: board.system.restart_with_clock_wrong(), CLOCK_AGREES, 100),
+[2026-12-31T10:00:53.237Z]             case("TST029", lambda board: board.network.cut_off(seconds=60), REMOTE_SHELL, 30),
+[2026-12-31T10:00:53.237Z]         ],
+[2026-12-31T10:00:53.237Z]     )
+[2026-12-31T10:00:53.237Z]     def test_back_after_a_fault(
+[2026-12-31T10:00:53.237Z]         self,
+[2026-12-31T10:00:53.237Z]         requirement: str,
+[2026-12-31T10:00:53.237Z]         fault: Callable[[Board], float],
+[2026-12-31T10:00:53.237Z]         back: Callable[[Board], Callable[[], bool]],
+[2026-12-31T10:00:53.237Z]         bound_s: float,
+[2026-12-31T10:00:53.237Z]     ) -> None:
+[2026-12-31T10:00:53.237Z]         """A fault, then the time until what it took away is back.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Args:
+[2026-12-31T10:00:53.237Z]             requirement: the item.
+[2026-12-31T10:00:53.237Z]             fault: the item's stimulus; returns the instant its time counts from.
+[2026-12-31T10:00:53.237Z]             back: the board's read of whether what the fault took away is back, as the item judges it.
+[2026-12-31T10:00:53.237Z]             bound_s: the item's bound.
+[2026-12-31T10:00:53.237Z]         """
+[2026-12-31T10:00:53.237Z]         self.record(requirement=requirement)
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         since = fault(self.board)
+[2026-12-31T10:00:53.237Z] >       back_s = self.board.seconds_until(back(self.board), since=since)
+[2026-12-31T10:00:53.237Z]                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_system_back.py:43: 
+[2026-12-31T10:00:53.237Z] _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] self = <board.Board object at 0x7a03396cfd10>
+[2026-12-31T10:00:53.237Z] condition = <bound method System.clock_agrees of <board.system.System object at 0x7a0339754ad0>>
+[2026-12-31T10:00:53.237Z] since = 139730.620093119, reads = 1
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z]     def seconds_until(self, condition: Callable[[], object], *, since: float | None = None, reads: int = 1) -> float:
+[2026-12-31T10:00:53.237Z]         """Read `condition` about once a second until it holds on `reads` reads in a row.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         A read that raises one of `ERRORS` does not hold. An assertion fails if the streak did not begin within
+[2026-12-31T10:00:53.237Z]         `GIVE_UP_SECONDS` of `since`.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Args:
+[2026-12-31T10:00:53.237Z]             condition: one read of the board; holds when truthy. A give-up names it by its qualified name,
+[2026-12-31T10:00:53.237Z]                 or its function's for a `functools.partial`.
+[2026-12-31T10:00:53.237Z]             since: the host `time.monotonic()` instant the time counts from; now when None.
+[2026-12-31T10:00:53.237Z]             reads: how many reads in a row it must hold on.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         Returns:
+[2026-12-31T10:00:53.237Z]             The seconds from `since` to the end of the streak's first read, to 0.1 s.
+[2026-12-31T10:00:53.237Z]         """
+[2026-12-31T10:00:53.237Z]         since = time.monotonic() if since is None else since
+[2026-12-31T10:00:53.237Z]         streak: list[float] = []
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         def read() -> int:
+[2026-12-31T10:00:53.237Z]             """Read `condition` once, stamped with the read's end, extending the streak or ending it.
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]             Returns:
+[2026-12-31T10:00:53.237Z]                 How many reads in a row have held.
+[2026-12-31T10:00:53.237Z]             """
+[2026-12-31T10:00:53.237Z]             nonlocal streak
+[2026-12-31T10:00:53.237Z]             streak = [*streak, time.monotonic()] if self._holds(condition) else []
+[2026-12-31T10:00:53.237Z]             return len(streak)
+[2026-12-31T10:00:53.237Z]     
+[2026-12-31T10:00:53.237Z]         held = self._each_second(
+[2026-12-31T10:00:53.237Z]             read, until=lambda held: held >= reads, within=self.GIVE_UP_SECONDS - (time.monotonic() - since)
+[2026-12-31T10:00:53.237Z]         )
+[2026-12-31T10:00:53.237Z] >       assert held >= reads, f"{self._name(condition)} did not hold within {self.GIVE_UP_SECONDS} s"
+[2026-12-31T10:00:53.237Z]                ^^^^^^^^^^^^^
+[2026-12-31T10:00:53.237Z] E       AssertionError: System.clock_agrees did not hold within 180 s
+[2026-12-31T10:00:53.237Z] 
+[2026-12-31T10:00:53.237Z] tests/board/__init__.py:561: AssertionError
+[2026-12-31T10:00:53.237Z] ------------------------------ Captured log call -------------------------------
+[2026-12-31T10:00:53.237Z] WARNING SSHDriver(main): ssh: ssh: connect to host board-agent port 22: Connection timed out
+[2026-12-31T10:00:53.237Z] WARNING SSHDriver(main): ssh:
+[2026-12-31T10:00:53.237Z] =============================== warnings summary ===============================
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST001]
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST032]
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST034]
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST004]
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST011]
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST033]
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST041]
+[2026-12-31T10:00:53.237Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_back_after_a_fault[TST042]
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_back_on_the_panel.py:26: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     @pytest.mark.parametrize(
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_back_on_the_panel.py: 152 warnings
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_display.py: 23 warnings
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_motion.py: 138 warnings
+[2026-12-31T10:00:53.238Z]   /home/ci/.local/share/mise/installs/python/3.15.3/lib/python3.15/contextlib.py:594: DeprecationWarning: SSHDriver.forward_local_port() is deprecated, use local_forward() instead
+[2026-12-31T10:00:53.238Z]     result = _enter()
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_comes_up_on_default_config
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_back_on_the_panel.py:85: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_comes_up_on_default_config(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_frozen_page_recovered
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_back_on_the_panel.py:127: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_frozen_page_recovered(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_back_on_the_panel.py::TestBackOnThePanel::test_sustained_network_load
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_back_on_the_panel.py:148: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_sustained_network_load(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_back_on_the_panel.py::TestPanelNeverBlanks::test_display_blanking_disabled
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_back_on_the_panel.py:177: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_display_blanking_disabled(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_configuration.py::TestConfiguration::test_config_held_across_image_update
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_configuration.py:13: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_config_held_across_image_update(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_configuration.py::TestConfiguration::test_config_held_across_a_fault[TST020]
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_configuration.py:24: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     @pytest.mark.parametrize(
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_display.py::TestDisplay::test_no_pointer_on_the_panel
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_display.py:18: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_no_pointer_on_the_panel(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_display.py::TestDisplay::test_instance_covers_the_panel
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_display.py:28: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_instance_covers_the_panel(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_display.py::TestDisplay::test_minimum_resolution
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_display.py:38: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_minimum_resolution(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_keyboard.py::TestKeyboard::test_shell_from_an_attached_keyboard
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_keyboard.py:9: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_shell_from_an_attached_keyboard(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_log_kept.py::TestLogKept::test_log_kept
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_log_kept.py:9: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_log_kept(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_motion.py::TestMotion::test_motion_stutter[cards4-live]
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_motion.py:11: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     @replaying(CARDS4_LIVE)
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_motion.py::TestMotion::test_motion_stutter[cards4-live]
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_wiselayer_reaches_out.py::TestWiselayerReachesOut::test_instance_reaches_out[cards4-live]
+[2026-12-31T10:00:53.238Z]   /home/ci/.local/share/mise/installs/python/3.15.3/lib/python3.15/contextlib.py:594: DeprecationWarning: SSHDriver.forward_remote_port() is deprecated, use remote_forward() instead
+[2026-12-31T10:00:53.238Z]     result = _enter()
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_remote_shell.py::TestRemoteShell::test_remote_shell_runs_a_command
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_remote_shell.py:11: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_remote_shell_runs_a_command(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_start_logs_deleted_in_order.py::TestStartLogsDeletedInOrder::test_start_marker_deleted_no_sooner_than_older_logs[TST037]
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_start_logs_deleted_in_order.py:27: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     @pytest.mark.parametrize(
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_system_back.py::TestSystemBack::test_back_after_a_fault[TST015]
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_system_back.py::TestSystemBack::test_back_after_a_fault[TST029]
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_system_back.py:18: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     @pytest.mark.parametrize(
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_target_commit.py::TestTargetCommit::test_buildinfo_names_commit
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_target_commit.py:9: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_buildinfo_names_commit(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_timezone.py::TestTimezone::test_timezone_set_over_the_air
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_timezone.py:12: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     def test_timezone_set_over_the_air(self) -> None:
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] tests/target_suite/test_wiselayer_reaches_out.py::TestWiselayerReachesOut::test_instance_reaches_out[cards4-live]
+[2026-12-31T10:00:53.238Z]   tests/target_suite/test_wiselayer_reaches_out.py:15: PytestWarning: record_property is incompatible with junit_family 'xunit2' (use 'legacy' or 'xunit1')
+[2026-12-31T10:00:53.238Z]     @replaying(CARDS4_LIVE)
+[2026-12-31T10:00:53.238Z] 
+[2026-12-31T10:00:53.238Z] -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+[2026-12-31T10:00:53.238Z] ---- generated xml file: /ws/records/target.xml -----
+[2026-12-31T10:00:53.238Z] =========================== short test summary info ============================
+[2026-12-31T10:00:53.238Z] FAILED tests/target_suite/test_motion.py::TestMotion::test_motion_stutter[cards4-live] - AssertionError: App.complete_report read nothing within 180 s
+[2026-12-31T10:00:53.238Z] FAILED tests/target_suite/test_start_logs_deleted_in_order.py::TestStartLogsDeletedInOrder::test_start_marker_deleted_no_sooner_than_older_logs[TST037] - AssertionError: INVALID CHECK, not an appliance failure: the journal's live file was not ended after the clock was synchronised (Unit.is_active did not hold within 180 s)
+[2026-12-31T10:00:53.238Z] FAILED tests/target_suite/test_system_back.py::TestSystemBack::test_back_after_a_fault[TST015] - AssertionError: System.clock_agrees did not hold within 180 s
+[2026-12-31T10:00:53.238Z] = 3 failed, 24 passed, 4 skipped, 13 deselected, 342 warnings in 2135.75s (0:35:35) =
+[Pipeline] }
+[Pipeline] // script
+Post stage
+[Pipeline] junit
+[2026-12-31T10:00:53.318Z] Recording test results
+[2026-12-31T10:00:53.954Z] [Checks API] No suitable checks publisher found.
+[Pipeline] }
+[Pipeline] // node
+[Pipeline] }

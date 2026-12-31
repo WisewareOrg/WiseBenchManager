@@ -1,0 +1,30 @@
+Installed 5 packages in 12ms
+============================= test session starts ==============================
+platform linux -- Python 3.14.11, pytest-9.2.0, pluggy-1.7.0 -- /home/ci/.cache/uv/archive-v0/yLJ80dCLQbdxzj5N/bin/python
+rootdir: /tmp/claude-1000/s/726403697626/scratchpad/pt
+collecting ... collected 5 items
+
+tests/test_a.py::test_ok hello out
+PASSED                                          [ 20%]
+tests/test_a.py::test_bad about to fail
+FAILED                                         [ 40%]
+tests/test_a.py::test_skip SKIPPED (no)                                  [ 60%]
+tests/test_a.py::TestK::test_p[a[1]] p a[1]
+PASSED                              [ 80%]
+tests/test_a.py::TestK::test_p[b] p b
+PASSED                                 [100%]
+
+=================================== FAILURES ===================================
+___________________________________ test_bad ___________________________________
+
+    def test_bad():
+        print("about to fail")
+>       assert 1 == 2
+E       assert 1 == 2
+
+tests/test_a.py:6: AssertionError
+----------------------------- Captured stdout call -----------------------------
+about to fail
+=========================== short test summary info ============================
+FAILED tests/test_a.py::test_bad - assert 1 == 2
+==================== 1 failed, 3 passed, 1 skipped in 0.03s ====================

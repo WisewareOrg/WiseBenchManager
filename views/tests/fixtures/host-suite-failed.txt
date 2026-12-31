@@ -1,0 +1,193 @@
+[2026-12-31T09:15:58.383Z] meta-networking      
+[2026-12-31T09:15:58.383Z] meta-oe              
+[2026-12-31T09:15:58.383Z] meta-python          = "scarthgap:4cfdccb464215941c86909ed2539908d6e264adb"
+[2026-12-31T09:15:58.383Z] meta-raspberrypi     = "scarthgap:018d44467c4f09eb63f8ea5e86e85d755250cf89"
+[2026-12-31T09:15:58.383Z] meta-rauc            = "scarthgap:d63878f20eba7a85ecf53566e7a3377e78bb46ac"
+[2026-12-31T09:15:58.383Z] meta-rauc-raspberrypi = "scarthgap:319b38400524d4d310e87f188c33a2192a68cfcc"
+[2026-12-31T09:15:58.383Z] meta-virtualization  = "scarthgap:d14f92df630ea4d7e77b1fc0504c837db9c72611"
+[2026-12-31T09:15:58.383Z] meta-webkit          = "scarthgap-latest:2c7f2cabfc1237db992f3f392e256188ec15e6ef"
+[2026-12-31T09:15:58.383Z] meta-wiselayer       = "HEAD:cb50508f32f82dd9238e5f6157a60eb234fa265d"
+[2026-12-31T09:15:58.383Z] meta                 
+[2026-12-31T09:15:58.383Z] meta-poky            
+[2026-12-31T09:15:58.383Z] meta-yocto-bsp       = "scarthgap:682da15addebe9292c26e9d0f3877fd2712fa7b5"
+[2026-12-31T09:15:58.383Z] 
+[2026-12-31T09:16:03.010Z] Initialising tasks...Sstate summary: Wanted 637 Local 630 Mirrors 0 Missed 7 Current 1875 (98% match, 99% complete)
+[2026-12-31T09:16:03.568Z] done.
+[2026-12-31T09:16:03.568Z] NOTE: Executing Tasks
+[2026-12-31T09:16:06.822Z] NOTE: Tasks Summary: Attempted 5489 tasks of which 5489 didn't need to be rerun and all succeeded.
+[2026-12-31T09:16:06.822Z] NOTE: Writing buildhistory
+[2026-12-31T09:16:10.077Z] NOTE: Writing buildhistory took: 3 seconds
+[2026-12-31T09:16:10.077Z] Complete CVE JSON report summary created at: /ws/build/tmp-raspberrypi0-wifi/log/cve/cve-summary.json
+[2026-12-31T09:16:10.077Z] 
+[2026-12-31T09:16:10.077Z] Summary: There were 2 WARNING messages.
+[Pipeline] sh
+[2026-12-31T09:16:10.378Z] + cache-push
+[2026-12-31T09:16:12.264Z] sstate push to org/project: scanned 14609; uploaded 0 (0 B); already present 14609; failed 0 in 755ms
+[Pipeline] sh
+[2026-12-31T09:16:12.565Z] + mise exec -- uv run --locked pytest tests/host_suite --junitxml=host.xml
+[2026-12-31T09:16:13.124Z] ============================= test session starts ==============================
+[2026-12-31T09:16:13.124Z] platform linux -- Python 3.15.3, pytest-9.2.0, pluggy-1.7.0
+[2026-12-31T09:16:13.124Z] rootdir: /ws
+[2026-12-31T09:16:13.124Z] configfile: pyproject.toml
+[2026-12-31T09:16:13.124Z] plugins: wisebench-0.10.0, labgrid-26.1, reportlog-1.0.0, platformdirs-4.16.0
+[2026-12-31T09:16:13.124Z] collected 31 items
+[2026-12-31T09:16:13.124Z] 
+[2026-12-31T09:16:19.645Z] tests/host_suite/test_boot_config.py ............                        [ 38%]
+[2026-12-31T09:16:19.645Z] tests/host_suite/test_boot_loader.py .                                   [ 41%]
+[2026-12-31T09:16:19.645Z] tests/host_suite/test_boot_profiler.py .                                 [ 45%]
+[2026-12-31T09:16:20.570Z] tests/host_suite/test_card_image.py ..                                   [ 51%]
+[2026-12-31T09:20:57.010Z] tests/host_suite/test_cve_scan.py .                                      [ 54%]
+[2026-12-31T09:20:57.010Z] tests/host_suite/test_engine_cpes.py ..                                  [ 61%]
+[2026-12-31T09:20:57.010Z] tests/host_suite/test_kernel_spdx.py ...                                 [ 70%]
+[2026-12-31T09:20:57.010Z] tests/host_suite/test_rauc_compatible.py .                               [ 74%]
+[2026-12-31T09:20:57.010Z] tests/host_suite/test_reproducibility.py F                               [ 77%]
+[2026-12-31T09:20:57.010Z] tests/host_suite/test_seed_config.py .                                   [ 80%]
+[2026-12-31T09:20:57.010Z] tests/host_suite/test_units.py .FF...                                    [100%]
+[2026-12-31T09:20:57.010Z] 
+[2026-12-31T09:20:57.010Z] =================================== FAILURES ===================================
+[2026-12-31T09:20:57.010Z] __________________________ test_reproducibility_gate ___________________________
+[2026-12-31T09:20:57.010Z] 
+[2026-12-31T09:20:57.010Z]     def test_reproducibility_gate():
+[2026-12-31T09:20:57.010Z]         """The build hook's rootfs names a clean, pushed HEAD (reproducibility-gate.sh)."""
+[2026-12-31T09:20:57.010Z]         image = just_values.evaluate("rootfs-file")
+[2026-12-31T09:20:57.010Z]         result = subprocess.run(["tools/reproducibility-gate.sh", "--image", image], check=False)
+[2026-12-31T09:20:57.010Z] >       assert result.returncode == 0
+[2026-12-31T09:20:57.010Z] E       AssertionError: assert 1 == 0
+[2026-12-31T09:20:57.010Z] E        +  where 1 = CompletedProcess(args=['tools/reproducibility-gate.sh', '--image', 'build/tmp-raspberrypi0-wifi/deploy/images/raspberrypi0-wifi/core-image-base-raspberrypi0-wifi.rootfs.ext4'], returncode=1).returncode
+[2026-12-31T09:20:57.010Z] 
+[2026-12-31T09:20:57.010Z] tests/host_suite/test_reproducibility.py:12: AssertionError
+[2026-12-31T09:20:57.010Z] ----------------------------- Captured stdout call -----------------------------
+[2026-12-31T09:20:57.010Z] ok    HEAD (cb50508f32f82dd9238e5f6157a60eb234fa265d) is published on origin
+[2026-12-31T09:20:57.010Z] ok    image names HEAD (cb50508f32f82dd9238e5f6157a60eb234fa265d)
+[2026-12-31T09:20:57.010Z] ----------------------------- Captured stderr call -----------------------------
+[2026-12-31T09:20:57.010Z] REFUSING: the working tree is not clean -- this build is not reproducible from any commit:
+[2026-12-31T09:20:57.010Z]         ?? host.xml
+[2026-12-31T09:20:57.010Z]         commit or stash these, then rebuild.
+[2026-12-31T09:20:57.010Z] 
+[2026-12-31T09:20:57.010Z] reproducibility gate REFUSED
+[2026-12-31T09:20:57.010Z] ________ test_a_start_that_stops_restarts_the_board[emergency.service] _________
+[2026-12-31T09:20:57.010Z] 
+[2026-12-31T09:20:57.010Z] rootfs = PosixPath('/tmp/pytest-of-ci/pytest-0/rootfs0')
+[2026-12-31T09:20:57.010Z] unit = 'emergency.service'
+[2026-12-31T09:20:57.010Z] limits = {('Unit', 'FailureAction'): 'reboot', ('Service', 'RuntimeMaxSec'): '5min'}
+[2026-12-31T09:20:57.010Z] 
+[2026-12-31T09:20:57.010Z]     @pytest.mark.parametrize(
+[2026-12-31T09:20:57.010Z]         ("unit", "limits"),
+[2026-12-31T09:20:57.010Z]         [
+[2026-12-31T09:20:57.010Z]             pytest.param(
+[2026-12-31T09:20:57.010Z]                 "emergency.service",
+[2026-12-31T09:20:57.010Z]                 {("Unit", "FailureAction"): "reboot", ("Service", "RuntimeMaxSec"): "5min"},
+[2026-12-31T09:20:57.010Z]                 id="emergency.service",
+[2026-12-31T09:20:57.010Z]             ),
+[2026-12-31T09:20:57.010Z]             pytest.param(
+[2026-12-31T09:20:57.010Z]                 "boot-complete.target",
+[2026-12-31T09:20:57.011Z]                 {("Unit", "JobTimeoutSec"): "10min", ("Unit", "JobTimeoutAction"): "reboot"},
+[2026-12-31T09:20:57.011Z]                 id="boot-complete.target",
+[2026-12-31T09:20:57.011Z]             ),
+[2026-12-31T09:20:57.011Z]         ],
+[2026-12-31T09:20:57.011Z]     )
+[2026-12-31T09:20:57.011Z]     def test_a_start_that_stops_restarts_the_board(rootfs: Path, unit: str, limits: dict[tuple[str, str], str]) -> None:
+[2026-12-31T09:20:57.011Z]         """A start that stops in the emergency shell, or on a job that never finishes, is limited, then restarts the board.
+[2026-12-31T09:20:57.011Z]     
+[2026-12-31T09:20:57.011Z]         It serves SRS023: an image that can no longer start gives way only once its stopped start has become a
+[2026-12-31T09:20:57.011Z]         restart. That systemd acts on the limits is not shown here, only that it accepts them.
+[2026-12-31T09:20:57.011Z]     
+[2026-12-31T09:20:57.011Z]         The values repeat the drop-ins' own on purpose: the design chose them against how long a real start takes, so
+[2026-12-31T09:20:57.011Z]         changing one takes a change here too.
+[2026-12-31T09:20:57.011Z]     
+[2026-12-31T09:20:57.011Z]         Args:
+[2026-12-31T09:20:57.011Z]             rootfs: the unpacked root filesystem of the built image.
+[2026-12-31T09:20:57.011Z]             unit: the unit that holds the limit.
+[2026-12-31T09:20:57.011Z]             limits: each section and key its drop-ins must set, to its value.
+[2026-12-31T09:20:57.011Z]         """
+[2026-12-31T09:20:57.011Z]         settings = drop_in_settings(rootfs, unit)
+[2026-12-31T09:20:57.011Z]         verified = verify(rootfs, unit)
+[2026-12-31T09:20:57.011Z]     
+[2026-12-31T09:20:57.011Z]         assert settings.items() >= limits.items(), f"{unit}'s drop-ins set {settings}, not {limits}"
+[2026-12-31T09:20:57.011Z] >       assert verified.returncode == 0, f"{unit}: verify exited {verified.returncode}: {verified.stdout}{verified.stderr}"
+[2026-12-31T09:20:57.011Z] E       AssertionError: emergency.service: verify exited 1: emergency.service: Command 'man sulogin(8)' failed with code 1
+[2026-12-31T09:20:57.011Z] E         
+[2026-12-31T09:20:57.011Z] E       assert 1 == 0
+[2026-12-31T09:20:57.011Z] E        +  where 1 = CompletedProcess(args=['systemd-analyze', 'verify', '--root=/tmp/pytest-of-ci/pytest-0/rootfs0', '--recursive-err...mergency.service'], returncode=1, stdout='', stderr="emergency.service: Command 'man sulogin(8)' failed with code 1\n").returncode
+[2026-12-31T09:20:57.011Z] 
+[2026-12-31T09:20:57.011Z] tests/host_suite/test_units.py:161: AssertionError
+[2026-12-31T09:20:57.011Z] _______ test_a_start_that_stops_restarts_the_board[boot-complete.target] _______
+[2026-12-31T09:20:57.011Z] 
+[2026-12-31T09:20:57.011Z] rootfs = PosixPath('/tmp/pytest-of-ci/pytest-0/rootfs0')
+[2026-12-31T09:20:57.011Z] unit = 'boot-complete.target'
+[2026-12-31T09:20:57.011Z] limits = {('Unit', 'JobTimeoutSec'): '10min', ('Unit', 'JobTimeoutAction'): 'reboot'}
+[2026-12-31T09:20:57.011Z] 
+[2026-12-31T09:20:57.011Z]     @pytest.mark.parametrize(
+[2026-12-31T09:20:57.011Z]         ("unit", "limits"),
+[2026-12-31T09:20:57.011Z]         [
+[2026-12-31T09:20:57.011Z]             pytest.param(
+[2026-12-31T09:20:57.011Z]                 "emergency.service",
+[2026-12-31T09:20:57.011Z]                 {("Unit", "FailureAction"): "reboot", ("Service", "RuntimeMaxSec"): "5min"},
+[2026-12-31T09:20:57.011Z]                 id="emergency.service",
+[2026-12-31T09:20:57.011Z]             ),
+[2026-12-31T09:20:57.011Z]             pytest.param(
+[2026-12-31T09:20:57.011Z]                 "boot-complete.target",
+[2026-12-31T09:20:57.011Z]                 {("Unit", "JobTimeoutSec"): "10min", ("Unit", "JobTimeoutAction"): "reboot"},
+[2026-12-31T09:20:57.011Z]                 id="boot-complete.target",
+[2026-12-31T09:20:57.011Z]             ),
+[2026-12-31T09:20:57.011Z]         ],
+[2026-12-31T09:20:57.011Z]     )
+[2026-12-31T09:20:57.011Z]     def test_a_start_that_stops_restarts_the_board(rootfs: Path, unit: str, limits: dict[tuple[str, str], str]) -> None:
+[2026-12-31T09:20:57.011Z]         """A start that stops in the emergency shell, or on a job that never finishes, is limited, then restarts the board.
+[2026-12-31T09:20:57.011Z]     
+[2026-12-31T09:20:57.011Z]         It serves SRS023: an image that can no longer start gives way only once its stopped start has become a
+[2026-12-31T09:20:57.011Z]         restart. That systemd acts on the limits is not shown here, only that it accepts them.
+[2026-12-31T09:20:57.011Z]     
+[2026-12-31T09:20:57.011Z]         The values repeat the drop-ins' own on purpose: the design chose them against how long a real start takes, so
+[2026-12-31T09:20:57.011Z]         changing one takes a change here too.
+[2026-12-31T09:20:57.011Z]     
+[2026-12-31T09:20:57.011Z]         Args:
+[2026-12-31T09:20:57.011Z]             rootfs: the unpacked root filesystem of the built image.
+[2026-12-31T09:20:57.011Z]             unit: the unit that holds the limit.
+[2026-12-31T09:20:57.011Z]             limits: each section and key its drop-ins must set, to its value.
+[2026-12-31T09:20:57.011Z]         """
+[2026-12-31T09:20:57.011Z]         settings = drop_in_settings(rootfs, unit)
+[2026-12-31T09:20:57.011Z]         verified = verify(rootfs, unit)
+[2026-12-31T09:20:57.011Z]     
+[2026-12-31T09:20:57.011Z]         assert settings.items() >= limits.items(), f"{unit}'s drop-ins set {settings}, not {limits}"
+[2026-12-31T09:20:57.011Z] >       assert verified.returncode == 0, f"{unit}: verify exited {verified.returncode}: {verified.stdout}{verified.stderr}"
+[2026-12-31T09:20:57.011Z] E       AssertionError: boot-complete.target: verify exited 1: boot-complete.target: Command 'man systemd.special(7)' failed with code 1
+[2026-12-31T09:20:57.011Z] E         
+[2026-12-31T09:20:57.011Z] E       assert 1 == 0
+[2026-12-31T09:20:57.011Z] E        +  where 1 = CompletedProcess(args=['systemd-analyze', 'verify', '--root=/tmp/pytest-of-ci/pytest-0/rootfs0', '--recursive-err...arget'], returncode=1, stdout='', stderr="boot-complete.target: Command 'man systemd.special(7)' failed with code 1\n").returncode
+[2026-12-31T09:20:57.011Z] 
+[2026-12-31T09:20:57.011Z] tests/host_suite/test_units.py:161: AssertionError
+[2026-12-31T09:20:57.011Z] --------- generated xml file: /ws/host.xml ----------
+[2026-12-31T09:20:57.011Z] =========================== short test summary info ============================
+[2026-12-31T09:20:57.011Z] FAILED tests/host_suite/test_reproducibility.py::test_reproducibility_gate - AssertionError: assert 1 == 0
+[2026-12-31T09:20:57.011Z]  +  where 1 = CompletedProcess(args=['tools/reproducibility-gate.sh', '--image', 'build/tmp-raspberrypi0-wifi/deploy/images/raspberrypi0-wifi/core-image-base-raspberrypi0-wifi.rootfs.ext4'], returncode=1).returncode
+[2026-12-31T09:20:57.011Z] FAILED tests/host_suite/test_units.py::test_a_start_that_stops_restarts_the_board[emergency.service] - AssertionError: emergency.service: verify exited 1: emergency.service: Command 'man sulogin(8)' failed with code 1
+[2026-12-31T09:20:57.011Z]   
+[2026-12-31T09:20:57.011Z] assert 1 == 0
+[2026-12-31T09:20:57.011Z]  +  where 1 = CompletedProcess(args=['systemd-analyze', 'verify', '--root=/tmp/pytest-of-ci/pytest-0/rootfs0', '--recursive-err...mergency.service'], returncode=1, stdout='', stderr="emergency.service: Command 'man sulogin(8)' failed with code 1\n").returncode
+[2026-12-31T09:20:57.011Z] FAILED tests/host_suite/test_units.py::test_a_start_that_stops_restarts_the_board[boot-complete.target] - AssertionError: boot-complete.target: verify exited 1: boot-complete.target: Command 'man systemd.special(7)' failed with code 1
+[2026-12-31T09:20:57.011Z]   
+[2026-12-31T09:20:57.011Z] assert 1 == 0
+[2026-12-31T09:20:57.011Z]  +  where 1 = CompletedProcess(args=['systemd-analyze', 'verify', '--root=/tmp/pytest-of-ci/pytest-0/rootfs0', '--recursive-err...arget'], returncode=1, stdout='', stderr="boot-complete.target: Command 'man systemd.special(7)' failed with code 1\n").returncode
+[2026-12-31T09:20:57.011Z] =================== 3 failed, 28 passed in 271.53s (0:04:31) ===================
+Post stage
+[Pipeline] junit
+[2026-12-31T09:20:57.200Z] Recording test results
+[2026-12-31T09:20:58.283Z] [Checks API] No suitable checks publisher found.
+[Pipeline] }
+[Pipeline] // node
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (board)
+Stage "board" skipped due to earlier failure(s)
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] }
+[Pipeline] // timeout
+[Pipeline] }
+[Pipeline] // timestamps
+[Pipeline] End of Pipeline
+ERROR: script returned exit code 1
+Finished: FAILURE
