@@ -46,7 +46,7 @@
 	{#if summary?.call}<div class="log"><b>{summary.call}</b>{#if summary.at}{'\n'}<span class="times">{summary.at}</span>{/if}</div>{/if}
 	<p class="small dim">
 		{#if earlier}{earlier.failed ? 'Also failed' : 'Passed'} in <a class="link" href={testHref(earlier.job, earlier.number, run.board, run.dir)}>{earlier.job} #{earlier.number}</a>.
-		{:else}No earlier run of this board reached this test.{/if}
+		{:else}No earlier run of this target reached this test.{/if}
 	</p>
 	{#if summary && summary.lines > 0}
 		<details ontoggle={load}>

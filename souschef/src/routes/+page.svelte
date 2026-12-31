@@ -7,18 +7,19 @@
 	import Mark from '$lib/components/Mark.svelte';
 	import type { BuildItem, TestRunItem } from '$lib/types';
 
-	let { data } = $props();
 	const live = getLive();
 	const core = $derived(live.core!);
 	type Item = (BuildItem | TestRunItem) & { kind: 'build' | 'test' };
 	const items = $derived<Item[]>([...core.builds.map((b) => ({ ...b, kind: 'build' as const })), ...core.tests.map((t) => ({ ...t, kind: 'test' as const }))]);
 	const href = (i: Item) => (i.kind === 'build' ? buildHref(i.job, i.number, i.board) : testHref(i.job, i.number, i.board, (i as TestRunItem).dir));
-	const boardOf = (labels: string[]) => labels.find((l) => l.startsWith(data.boardPrefix))?.slice(data.boardPrefix.length) ?? null;
-	const machines = $derived([...core.agents].sort((a, b) => Number(boardOf(a.labels) !== null) - Number(boardOf(b.labels) !== null) || a.name.localeCompare(b.name)));
+	/** Machines that built come first; the role line says what each has run, or its Jenkins labels when it has run nothing. */
+	const machines = $derived([...core.agents].sort((a, b) => Number(core.builds.some((x) => x.agent === b.name)) - Number(core.builds.some((x) => x.agent === a.name)) || a.name.localeCompare(b.name)));
+	const roleOf = (a: { name: string; labels: string[] }) => [...new Set(items.filter((i) => i.agent === a.name).map((i) => i.label))].join(', ') || a.labels.join(', ');
+	const lanes = $derived([...new Set([...core.builds.map((b) => b.board), ...core.tests.map((t) => t.board)])].filter((l): l is string => l !== null).sort());
 	const nBuilds = $derived(core.builds.filter((b) => b.state === 'running').length);
 	const nTests = $derived(core.tests.filter((t) => t.state === 'running').length);
 	const heading = $derived(nBuilds + nTests === 0 ? 'Nothing is running' : `${[nBuilds && plural(nBuilds, 'build'), nTests && plural(nTests, 'test run')].filter(Boolean).join(' and ')} in progress`);
-	const next = (board: string | null) => (board ? core.builds.find((b) => b.board === board && b.state === 'running') : undefined);
+	const nextFor = (labels: string[]) => core.coming.find((c) => c.runsOn !== null && labels.includes(c.runsOn));
 
 	// Timeline: one lane per machine; a block starts at the first step, the wait before it is the dotted line above.
 	const stamp = (i: Item) => i.startedAt;
@@ -36,11 +37,11 @@
 	});
 	const lane = (name: string) => items.filter((i) => i.agent === name && i.startedAt !== null).sort((a, b) => a.startedAt! - b.startedAt!);
 	const endOf = (i: Item) => (i.state === 'running' ? live.now : (i.endedAt ?? i.startedAt! + (i.durationMs ?? 0)));
-	const title = (i: Item) => `${i.job} #${i.number}, ${i.kind === 'build' ? 'build' : `${(i as TestRunItem).suite} tests`}, ${i.board ?? ''}: ${i.state}, ${dur(endOf(i) - i.startedAt!)}${i.waitedMs ? `, after waiting ${dur(i.waitedMs)}` : ''}`;
-	const label = (i: Item) => (i.kind === 'build' ? 'Build' : (i as TestRunItem).suite === 'board' ? 'Board tests' : 'Host tests');
+	const title = (i: Item) => `${i.job} #${i.number}, ${i.label.toLowerCase()}, ${i.board ?? ''}: ${i.state}, ${dur(endOf(i) - i.startedAt!)}${i.waitedMs ? `, after waiting ${dur(i.waitedMs)}` : ''}`;
+	const label = (i: Item) => i.label;
 
 	const lastOn = (agent: string) => items.filter((i) => i.agent === agent && i.state !== 'running' && i.endedAt).sort((a, b) => b.endedAt! - a.endedAt!)[0];
-	const lastFinished = (board: string) => core.tests.find((t) => t.board === board && t.suite === 'board' && t.state !== 'running');
+	const lastFinished = (lane: string) => core.tests.find((t) => t.board === lane && t.state !== 'running');
 </script>
 
 <svelte:head><title>Bench · Souschef</title></svelte:head>
@@ -64,25 +65,24 @@
 
 <div class="machines">
 	{#each machines as a (a.name)}
-		{@const board = boardOf(a.labels)}
 		{@const cur = items.find((i) => i.agent === a.name && i.state === 'running')}
-		{@const upcoming = !cur && a.state !== 'offline' ? next(board) : undefined}
+		{@const upcoming = !cur && a.state !== 'offline' ? nextFor(a.labels) : undefined}
 		{#if a.state === 'offline'}
 			<div class="panel machine" data-key={a.name}>
 				<div class="spread"><h2 class="head">{a.name}</h2><span class="small t-failed"><Mark state="failed" /> Offline</span></div>
-				<p class="small faint">{board ?? 'Builds images'}</p>
+				<p class="small faint">{roleOf(a)}</p>
 				<div class="what"><p class="dim">{a.offlineReason ?? 'Jenkins gives no reason.'}</p></div>
 			</div>
 		{:else if !cur}
 			{@const last = lastOn(a.name)}
 			<div class="panel machine idle" data-key={a.name}>
 				<div class="spread"><h2 class="head">{a.name}</h2><span class="small faint">Idle</span></div>
-				<p class="small faint">{board ?? 'Builds images'}</p>
+				<p class="small faint">{roleOf(a)}</p>
 				<div class="what">
 					<p class="dim">
 						{#if last}Last ran <a class="link" href={href(last)}>{last.job} #{last.number}</a>, ended {clock(last.endedAt!)}{:else}Nothing has run here yet.{/if}
 					</p>
-					{#if upcoming}<p class="dim"><a class="link" href={buildHref(upcoming.job, upcoming.number, upcoming.board)}>{upcoming.job} #{upcoming.number}</a> is building for this board.</p>{/if}
+					{#if upcoming}<p class="dim">{upcoming.label} of <a class="link" href={buildHref(upcoming.job, upcoming.number, upcoming.board)}>{upcoming.job} #{upcoming.number}</a> comes here, {upcoming.holder.text}.</p>{/if}
 				</div>
 			</div>
 		{:else}
@@ -90,7 +90,7 @@
 			{@const b = cur.kind === 'build' ? (cur as BuildItem) : null}
 			<a class="panel machine" data-key={a.name} href={href(cur)}>
 				<div class="spread"><h2 class="head">{a.name}</h2><span class="small t-running"><Mark state="running" /> {cur.job} #{cur.number}</span></div>
-				<p class="small faint">{board ?? 'Builds images'}</p>
+				<p class="small faint">{roleOf(a)}</p>
 				<div class="what">
 					{#if b?.tasks}
 						<p class="display">{Math.floor(pct(b.tasks.done, b.tasks.total))}%</p>
@@ -102,7 +102,7 @@
 						<p class="display">{t.counts.done} <span class="faint">tests done</span></p>
 						<p class="dim cut">{t.current ? t.current.name : 'Between tests'}</p>
 					{:else}
-						<p class="display">{cur.kind === 'build' ? 'Build' : (cur as TestRunItem).suite === 'board' ? 'Board tests' : 'Host tests'}</p>
+						<p class="display">{cur.label}</p>
 						<p class="dim cut">{cur.verdict}</p>
 					{/if}
 					{#if cur.progress != null}<Bar p={cur.progress} />{/if}
@@ -143,10 +143,9 @@
 </section>
 
 <section>
-	<h2 class="head" style="margin-bottom: 16px">Last finished run for each board</h2>
+	<h2 class="head" style="margin-bottom: 16px">Where each target stands</h2>
 	<div class="machines" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
-		{#each machines.filter((a) => boardOf(a.labels)) as a (a.name)}
-			{@const board = boardOf(a.labels)!}
+		{#each lanes as board (board)}
 			{@const t = lastFinished(board)}
 			{#if !t}
 				<div class="panel">

@@ -3,7 +3,7 @@ import { Hub } from './hub';
 import { Jenkins } from './jenkins';
 import { Store } from './store';
 
-const config = { boardLabelPrefix: 'board-', jenkinsPublicUrl: '', bakeryPublicUrl: '', historyDepth: 30, watchedMs: 1e9, idleMs: 1e9, cachesMs: 1e9 };
+const config = { jenkinsPublicUrl: '', bakeryPublicUrl: '', historyDepth: 30, watchedMs: 1e9, idleMs: 1e9, cachesMs: 1e9 };
 
 describe('an upstream that goes away and comes back', () => {
 	it('keeps the last good data, says what is unreachable without any address or credential, then recovers', async () => {

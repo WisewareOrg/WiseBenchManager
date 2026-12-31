@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { buildHref, testHref } from '$lib/format';
 	import { getLive } from '$lib/live.svelte';
-	import { clock, dur, short, size } from '$lib/words';
+	import { clock, dur, short, size, stepName } from '$lib/words';
 	import type { BuildPage } from '$lib/types';
 	import type { RecordState } from '$lib/records';
 	import BakeView from '$lib/components/BakeView.svelte';
@@ -48,7 +48,7 @@
 {:else}
 	{@const b = p.build}
 	<header class="run-head">
-		<h1 class="title"><Mark state={b.state} /> Build of {b.job} #{b.number} <span class="dim" style="font-weight: 400">for {b.board ?? 'a board type that is not known'}</span></h1>
+		<h1 class="title"><Mark state={b.state} /> Build of {b.job} #{b.number} <span class="dim" style="font-weight: 400">for {b.board ?? 'a target that is not known'}</span></h1>
 		<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: start">
 			{#if b.image}<a class="btn quiet" href="/download/{encodeURIComponent(b.job)}/{b.number}/{b.image.path}" download title={b.image.name}>Download image, {size(b.image.size)}</a>{/if}
 			{#if p.steps[0]}<a class="btn quiet" href="/runs/{encodeURIComponent(b.job)}/{b.number}/log?node={p.steps[0].id}">Log</a>{/if}
@@ -61,16 +61,16 @@
 			{#if b.cache?.push}<span>{b.cache.push.uploaded} objects added to bakery</span>{/if}
 			<span class="chips">
 				Tests of this image:
-				{#each p.tests as t (t.dir)}<a class="chip-link" href={testHref(t.job, t.number, t.board, t.dir)}><Mark state={t.state} /> {t.suite === 'board' ? 'Board tests' : 'Host tests'}</a>{/each}
-				{#each p.coming as c (c.part)}<span class="chip-link dashed" title={c.reason}><Mark state="notreached" /> {c.part === 'board' ? 'Board tests' : 'Host tests'}, {c.holder.text}</span>{/each}
-				{#if !p.tests.length && !p.coming.length}<span class="faint">{p.build.state === 'passed' ? 'Not tested on a board' : 'none yet'}</span>{/if}
+				{#each p.tests as t (t.dir)}<a class="chip-link" href={testHref(t.job, t.number, t.board, t.dir)}><Mark state={t.state} /> {t.label}</a>{/each}
+				{#each p.coming as c (c.step)}<span class="chip-link dashed" title={c.reason}><Mark state="notreached" /> {c.label}, {c.holder.text}</span>{/each}
+				{#if !p.tests.length && !p.coming.length}<span class="faint">{p.build.state === 'passed' ? 'Not tested' : 'none yet'}</span>{/if}
 			</span>
 		</div>
 	</header>
 
 	{#if running}
 		{#each p.steps.filter((x) => x.bitbake) as step (step.id)}
-			<h2 class="head" style="margin-top: 32px">{step.command.replace(/^mise exec -- (uv run --locked )?/, '')} <Mark state={step.state} /></h2>
+			<h2 class="head" style="margin-top: 32px">{stepName(step.command)} <Mark state={step.state} /></h2>
 			<BakeView {step} now={live.now} />
 			<p class="small"><a class="link" href="/runs/{encodeURIComponent(b.job)}/{b.number}/log?node={step.id}">Raw log of this call</a></p>
 		{:else}
@@ -98,7 +98,7 @@
 			<p class="notice" style="background: var(--raised)">Nothing was handed over for this build. What the console says is below.</p>
 		{/if}
 		{#each p.steps.filter((x) => x.bitbake) as step, i (step.id)}
-			<h2 class="head" style="margin-top: 32px">{step.command.replace(/^mise exec -- (uv run --locked )?/, '')} <Mark state={step.state} /></h2>
+			<h2 class="head" style="margin-top: 32px">{stepName(step.command)} <Mark state={step.state} /></h2>
 			<BakeView {step} now={live.now} issues={i === 0} />
 			<p class="small"><a class="link" href="/runs/{encodeURIComponent(b.job)}/{b.number}/log?node={step.id}">Raw log of this call</a></p>
 		{:else}

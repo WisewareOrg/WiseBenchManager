@@ -19,7 +19,7 @@ describe('console model (real chunk of a parallel pipeline)', () => {
 
 	it('gives the stage its steps with the lines each wrote', () => {
 		expect(stages[0].steps.map((s) => s.tool).slice(0, 3)).toEqual(['checkout', 'sh', 'sh']);
-		expect(stages[0].steps[1].command).toBe('mise trust -q');
+		expect(stages[0].steps[1].command).toBe('mise exec -- uv sync --locked');
 		expect(stages[0].steps[0].lines.some((l) => l.text.startsWith('Commit message:'))).toBe(true);
 	});
 
@@ -78,8 +78,9 @@ describe('the plan line', () => {
 			{ type: 'line', node: 2, t: 1, text: 'bench-plan {"v":1,"lanes":[{"board":"a","parts":["build","host","board"]}]}' },
 			{ type: 'line', node: 2, t: 2, text: 'bench-plan {"v":1,"lanes":[]}' }
 		]);
-		expect(readPlan(model.plan)).toEqual({ lanes: [{ board: 'a', parts: ['build', 'host', 'board'] }] });
+		expect(readPlan(model.plan)?.lanes.map((l) => [l.lane, l.steps.map((x) => x.id)])).toEqual([['a', ['build', 'host', 'board']]]);
 		expect(readPlan('{"lanes":[{"board":"a","parts":["lunch"]}]}')).toBeNull();
+		expect(readPlan('{"v":2,"lanes":[{"lane":"a","steps":[{"kind":"build"}]}]}')).toBeNull();
 		expect(readPlan('not json')).toBeNull();
 		expect(readPlan(null)).toBeNull();
 	});

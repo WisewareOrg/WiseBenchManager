@@ -17,7 +17,6 @@ import { MODEL_VERSION, PARSER_VERSION, type Store } from './store';
 import { describeFailure } from './upstream';
 
 export interface HubConfig {
-	boardLabelPrefix: string;
 	jenkinsPublicUrl: string;
 	bakeryPublicUrl: string;
 	historyDepth: number;
@@ -341,20 +340,11 @@ export class Hub {
 
 	// ---- reading --------------------------------------------------------------------------------------------------
 
-	private derivations = new WeakMap<BuildView, { boards: string; d: Derived }>();
+	private derivations = new WeakMap<BuildView, Derived>();
 
-	private boards(): Set<string> {
-		return new Set(this.agents.filter((a) => a.labels.some((l) => l.startsWith(this.cfg.boardLabelPrefix))).map((a) => a.name));
-	}
-
-	/** Builds and test runs of a view. Which agent is a board decides what a test run is, so it is redone when the boards change. */
 	private derived(v: BuildView): Derived {
-		const boards = this.boards();
-		const sig = [...boards].sort().join();
-		const hit = this.derivations.get(v);
-		if (hit?.boards === sig) return hit.d;
-		const d = derive(v, (agent) => agent !== null && boards.has(agent));
-		this.derivations.set(v, { boards: sig, d });
+		let d = this.derivations.get(v);
+		if (!d) this.derivations.set(v, (d = derive(v)));
 		return d;
 	}
 
@@ -384,8 +374,8 @@ export class Hub {
 
 	private others(d: Derived, skip: { kind: 'build' | 'test'; board: string | null; dir: string | null }, skipBuildOf: string | null | undefined = undefined): TestPage['others'] {
 		return [
-			...d.builds.map((b) => ({ kind: 'build' as const, board: b.board, dir: null, verdict: b.verdict, state: b.state })),
-			...d.tests.map((t) => ({ kind: 'test' as const, board: t.board, dir: t.dir, verdict: t.verdict, state: t.state }))
+			...d.builds.map((b) => ({ kind: 'build' as const, label: b.label, board: b.board, dir: null, verdict: b.verdict, state: b.state })),
+			...d.tests.map((t) => ({ kind: 'test' as const, label: t.label, board: t.board, dir: t.dir, verdict: t.verdict, state: t.state }))
 		].filter((o) => !(o.kind === skip.kind && o.board === skip.board && o.dir === skip.dir) && !(o.kind === 'build' && skipBuildOf !== undefined && o.board === skipBuildOf));
 	}
 
@@ -405,7 +395,7 @@ export class Hub {
 		const stage = p.view.stages.find((s) => s.id === build.stageId);
 		return {
 			build, steps: (stage?.steps ?? []).filter((s) => build.stepIds.includes(s.id)),
-			tests: p.d.tests.filter((t) => t.board === build.board), coming: p.d.coming.filter((c) => c.board === build.board && c.part !== 'build'), others: this.others(p.d, { kind: 'build', board: build.board, dir: null }), jenkinsLink: this.jenkinsLink(job, number)
+			tests: p.d.tests.filter((t) => t.board === build.board), coming: p.d.coming.filter((c) => c.board === build.board && c.kind === 'test'), others: this.others(p.d, { kind: 'build', board: build.board, dir: null }), jenkinsLink: this.jenkinsLink(job, number)
 		};
 	}
 

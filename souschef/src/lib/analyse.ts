@@ -4,7 +4,7 @@ import { consoleSource, type BitbakeSource } from './parse/bitbake-source';
 import type { ConsoleModel, StageLog, StepLog } from './parse/console';
 import { countOutcomes, isPytest, parsePytest, summariseFailure, type TestRow } from './parse/pytest';
 import { testName } from './words';
-import type { Artifact, BuildView, LaneView, Part, Plan, RunState, StageView, StepView } from './types';
+import type { Artifact, BuildView, LaneView, Plan, PlanStep, RunState, StageView, StepView } from './types';
 
 export interface WorkflowStage {
 	id: string;
@@ -156,7 +156,7 @@ export class Analyser {
 			const tail = steps.at(-1);
 			if (stageState === 'failed' && tail && tail.kind === 'other' && tail.state === 'passed' && !steps.some((x) => x.state === 'failed')) steps[steps.length - 1] = { ...tail, state: 'failed' };
 			const bitbakeMachine = steps.find((x) => x.bitbake?.machine)?.bitbake?.machine ?? null;
-			const lane = s.branch ?? bitbakeMachine ?? (params.BENCH_MACHINE && params.BENCH_MACHINE !== 'all' ? params.BENCH_MACHINE : null);
+			const lane = s.branch ?? bitbakeMachine;
 			const firstStepAt = steps.map((x) => x.startedAt).filter((t): t is number => t !== null).sort((a, b) => a - b)[0] ?? null;
 			const startedAt = w?.startTimeMillis ?? firstStepAt ?? s.firstAt;
 			const waitedMs = firstStepAt !== null && startedAt !== null && firstStepAt - startedAt > WAIT_MS ? firstStepAt - startedAt : 0;
@@ -204,14 +204,38 @@ export class Analyser {
 	}
 }
 
-/** The plan line is the pipeline's own statement; anything that is not the expected shape is ignored, not repaired. */
+const humanise = (id: string) => id.replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * The plan line is the pipeline's own statement; anything that is not the expected shape is ignored, not repaired.
+ * Version 2 names each step's kind, label, agent label and what it follows. Version 1 only listed three fixed parts;
+ * it is translated so runs already recorded keep displaying. Fields it does not know are ignored.
+ */
 export function readPlan(text: string | null): Plan | null {
 	if (!text) return null;
 	try {
-		const raw = JSON.parse(text) as { lanes?: Array<{ board?: unknown; parts?: unknown }> };
-		const lanes = (raw.lanes ?? []).flatMap((l) =>
-			typeof l.board === 'string' && Array.isArray(l.parts) && l.parts.every((p) => p === 'build' || p === 'host' || p === 'board') ? [{ board: l.board, parts: l.parts as Part[] }] : []
-		);
+		const raw = JSON.parse(text) as { v?: number; lanes?: Array<Record<string, unknown>> };
+		const lanes: Plan['lanes'] = [];
+		for (const l of raw.lanes ?? []) {
+			if (typeof l.lane === 'string' && Array.isArray(l.steps)) {
+				const steps: PlanStep[] = [];
+				for (const x of l.steps as Array<Record<string, unknown>>) {
+					if (typeof x.id !== 'string') continue;
+					const kind = x.kind === 'build' || x.kind === 'test' ? x.kind : 'other';
+					steps.push({
+						id: x.id, kind, label: typeof x.label === 'string' ? x.label : humanise(x.id),
+						runsOn: typeof x.runs_on === 'string' ? x.runs_on : null,
+						after: Array.isArray(x.after) ? x.after.filter((a): a is string => typeof a === 'string') : steps.length ? [steps[steps.length - 1].id] : []
+					});
+				}
+				if (steps.length) lanes.push({ lane: l.lane, steps });
+			} else if (typeof l.board === 'string' && Array.isArray(l.parts) && l.parts.every((p) => p === 'build' || p === 'host' || p === 'board')) {
+				// Version 1: the three parts it could name.
+				const names = { build: 'Build', host: 'Host tests', board: 'Board tests' } as const;
+				const parts = l.parts as Array<keyof typeof names>;
+				lanes.push({ lane: l.board, steps: parts.map((p, i) => ({ id: p, kind: p === 'build' ? 'build' : 'test', label: names[p], runsOn: null, after: i ? [parts[i - 1]] : [] })) });
+			}
+		}
 		return lanes.length ? { lanes } : null;
 	} catch {
 		return null;

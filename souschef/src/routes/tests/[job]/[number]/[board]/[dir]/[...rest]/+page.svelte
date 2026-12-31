@@ -20,7 +20,7 @@
 	const running = $derived(r?.state === 'running');
 	const total = $derived(step ? totalOf(step, list) : null);
 	const done = $derived(list.filter((t) => t.state !== 'running').length);
-	const kind = $derived(r?.suite === 'board' ? 'board' : 'host');
+	const kind = $derived(r ? r.label.toLowerCase().replace(/ tests?$/, '') : '');
 	const failed = $derived(named ? list.filter((t) => t.state === 'failed') : []);
 	const unnamed = $derived(step && !named ? unnamedFailures(step) : []);
 	const current = $derived(list.find((t) => t.state === 'running'));
@@ -31,22 +31,21 @@
 		for (const t of list) g.set(t.suite, [...(g.get(t.suite) ?? []), t]);
 		return [...g];
 	});
-	const where = $derived(!r ? '' : r.state === 'running' ? (r.suite === 'board' ? `testing on ${r.agent}` : 'testing the image on the host') : r.state === 'failed' ? (r.stoppedAt ?? (r.suite === 'board' ? `failed on ${r.agent}` : 'failed its host tests')) : r.state);
+	const where = $derived(!r ? '' : r.state === 'running' ? (r.agent ? `running on ${r.agent}` : 'getting ready') : r.state === 'failed' ? (r.stoppedAt ?? (r.agent ? `failed on ${r.agent}` : 'failed')) : r.state);
 	const sheets = $derived(named ? failed.map((t) => ({ t, row: t.row! })) : []);
 
 	$effect(() => {
 		if (data.selected) document.querySelector(`[data-key="f${CSS.escape(data.selected)}"]`)?.scrollIntoView({ block: 'start' });
 	});
-	const label = (suite: string) => (suite === 'board' ? 'Board tests' : 'Host tests');
 </script>
 
-<svelte:head><title>{r ? `${r.job} #${r.number} ${label(r.suite)}` : 'Test run'} · Souschef</title></svelte:head>
+<svelte:head><title>{r ? `${r.job} #${r.number} ${r.label}` : 'Test run'} · Souschef</title></svelte:head>
 
 {#if !p || !r}
 	<div><h1 class="title">This test run is not here</h1><p class="dim">Jenkins no longer holds it. <a class="link" href="/tests">See the test runs it does hold</a>.</p></div>
 {:else}
 	<header class="run-head">
-		<h1 class="title"><Mark state={r.state} /> {r.job} #{r.number} <span class="dim" style="font-weight: 400">{label(r.suite)}, {where}</span></h1>
+		<h1 class="title"><Mark state={r.state} /> {r.job} #{r.number} <span class="dim" style="font-weight: 400">{r.label}, {where}</span></h1>
 		<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: start">
 			{#if p.build?.image}<a class="btn quiet" href="/download/{encodeURIComponent(r.job)}/{r.number}/{p.build.image.path}" download title={p.build.image.name}>Download image, {size(p.build.image.size)}</a>{/if}
 			{#if r.stepId !== null}<a class="btn quiet" href="/runs/{encodeURIComponent(r.job)}/{r.number}/log?node={r.stepId}">Raw log</a>{/if}
@@ -58,7 +57,7 @@
 			{#if r.startedAt}<span>Started {clock(r.startedAt)}, {r.durationMs ? `took ${dur(r.durationMs)}` : `${dur(live.now - r.startedAt)} so far`}</span>{/if}
 			<span>
 				From {r.job} #{r.number}:
-				{#if p.build}<a href={buildHref(p.build.job, p.build.number, p.build.board)}>its build</a>{:else}<span class="faint">the build of this image is not known</span>{/if}{#each p.others as o (o.kind + o.board + o.dir)}, <a href={o.kind === 'build' ? buildHref(r.job, r.number, o.board) : testHref(r.job, r.number, o.board, o.dir!)}>{o.kind === 'build' ? 'build' : label(o.dir?.includes('host') ? 'host' : 'board').toLowerCase()} for {o.board ?? 'unknown'}</a>{/each}
+				{#if p.build}<a href={buildHref(p.build.job, p.build.number, p.build.board)}>its build</a>{:else}<span class="faint">the build of this image is not known</span>{/if}{#each p.others as o (o.kind + o.board + o.dir)}, <a href={o.kind === 'build' ? buildHref(r.job, r.number, o.board) : testHref(r.job, r.number, o.board, o.dir!)}>{o.label.toLowerCase()} for {o.board ?? 'unknown'}</a>{/each}
 			</span>
 		</div>
 	</header>

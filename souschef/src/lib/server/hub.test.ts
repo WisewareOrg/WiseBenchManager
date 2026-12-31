@@ -10,7 +10,7 @@ import { Hub } from './hub';
 import { Jenkins } from './jenkins';
 import { MODEL_VERSION, PARSER_VERSION, Store } from './store';
 
-const config = { boardLabelPrefix: 'board-', jenkinsPublicUrl: '', bakeryPublicUrl: '', historyDepth: 30, watchedMs: 1e9, idleMs: 1e9, cachesMs: 1e9 };
+const config = { jenkinsPublicUrl: '', bakeryPublicUrl: '', historyDepth: 30, watchedMs: 1e9, idleMs: 1e9, cachesMs: 1e9 };
 const dirs: string[] = [];
 afterEach(async () => {
 	await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
@@ -96,30 +96,6 @@ describe('reading a console that arrives in several chunks', () => {
 		expect(await hub.rawLog('j', 1, writer)).toContain('NOTE: later chunk line');
 		expect((await store.load('j', 1))?.view.state).toBe('passed');
 		expect((await store.loadModel('j', 1))?.nodes.find((n) => n.id === writer)?.lines.at(-1)?.[1]).toBe('NOTE: later chunk line');
-	});
-});
-
-describe('which agent is a board', () => {
-	it('classifies a test run again when the boards become known after the build was restored', async () => {
-		const dir = await mkdtemp(join(tmpdir(), 'souschef-'));
-		dirs.push(dir);
-		const store = new Store(dir);
-		const pytest = parsePytest([{ t: 1, text: '= test session starts =' }, { t: 1, text: '= 1 passed in 1s =' }]);
-		const stage = { id: 1, name: 'board (a)', lane: 'a', agent: 'bench', state: 'passed' as const, startedAt: 1, firstStepAt: 1, waitedMs: 0, endedAt: 2, durationMs: 1,
-			steps: [{ id: 2, tool: 'sh', command: 'pytest tests/target_suite', kind: 'pytest' as const, lineCount: 1, startedAt: 1, endedAt: 2, lastAt: 2, state: 'passed' as const, bitbake: null, pytest, tail: [], cachePush: null }] };
-		const meta = { build: { number: 1, result: 'SUCCESS', building: false, timestamp: 1, duration: 1, actions: [] }, stages: null, artifacts: [] };
-		await store.save('j', 1, { parser: PARSER_VERSION, model: MODEL_VERSION, meta, view: { ...view(1), stages: [stage] }, hasJunit: false }, new ConsoleModel().save(), null);
-		const mock = (async (u: string) => {
-			if (String(u).includes('/computer/')) return new Response(JSON.stringify({ computer: [{ displayName: 'bench', offline: false, numExecutors: 1, assignedLabels: [{ name: 'board-a' }], executors: [{ currentExecutable: null }] }] }));
-			if (String(u).includes('/queue/')) return new Response(JSON.stringify({ items: [] }));
-			return new Response(JSON.stringify({ jobs: [] }));
-		}) as unknown as typeof fetch;
-		const hub = new Hub(config, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, mock), null, store);
-		await hub.ready;
-		hub.dispose();
-		expect(hub.snapshot().tests.map((t) => t.suite)).toEqual(['host']);
-		await hub.refresh();
-		expect(hub.snapshot().tests.map((t) => t.suite)).toEqual(['board']);
 	});
 });
 

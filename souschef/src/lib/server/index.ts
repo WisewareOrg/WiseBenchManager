@@ -26,7 +26,6 @@ export function getHub(): Hub {
 		: null;
 	hub = new Hub(
 		{
-			boardLabelPrefix: env.BOARD_LABEL_PREFIX ?? 'board-',
 			jenkinsPublicUrl: env.JENKINS_PUBLIC_URL || env.JENKINS_URL!,
 			bakeryPublicUrl: env.BAKERY_PUBLIC_URL || env.BAKERY_URL || '',
 			historyDepth: Number(env.HISTORY_DEPTH ?? 30),

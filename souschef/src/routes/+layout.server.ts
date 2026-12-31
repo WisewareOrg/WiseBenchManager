@@ -6,5 +6,5 @@ export const load = async () => {
 	await hub.ready;
 	hub.touch();
 	await hub.firstPass(1500);
-	return { snapshot: hub.snapshot(), boardPrefix: hub.cfg.boardLabelPrefix };
+	return { snapshot: hub.snapshot() };
 };

@@ -11,29 +11,26 @@
 	const core = $derived(live.core!);
 
 	interface Row { key: string; href: string | null; state: string; title: string; kind: string; sub: string; at: number | null; end: number | null; progress: number | null; board: string; rank: number; job: string; number: number; warn?: boolean }
-	const asBuild = (b: BuildItem): Row => ({ key: `b${b.job}${b.number}${b.board}`, href: buildHref(b.job, b.number, b.board), state: b.state, title: `${b.job} #${b.number}`, kind: 'Build', sub: b.board ?? '', at: b.startedAt, end: b.endedAt, progress: b.state === 'running' ? b.progress : null, board: b.board ?? '', rank: 0, job: b.job, number: b.number });
-	const asTest = (t: TestRunItem): Row => ({ key: `t${t.job}${t.number}${t.board}${t.dir}`, href: testHref(t.job, t.number, t.board, t.dir), state: t.state, title: `${t.job} #${t.number}`, kind: t.suite === 'board' ? 'Board tests' : 'Host tests', sub: t.board ?? '', at: t.startedAt, end: t.endedAt, progress: t.state === 'running' ? t.progress : null, board: t.board ?? '', rank: t.suite === 'host' ? 1 : 2, job: t.job, number: t.number });
+	const asBuild = (b: BuildItem): Row => ({ key: `b${b.job}${b.number}${b.board}`, href: buildHref(b.job, b.number, b.board), state: b.state, title: `${b.job} #${b.number}`, kind: b.label, sub: b.board ?? '', at: b.startedAt, end: b.endedAt, progress: b.state === 'running' ? b.progress : null, board: b.board ?? '', rank: b.order, job: b.job, number: b.number });
+	const asTest = (t: TestRunItem): Row => ({ key: `t${t.job}${t.number}${t.board}${t.dir}`, href: testHref(t.job, t.number, t.board, t.dir), state: t.state, title: `${t.job} #${t.number}`, kind: t.label, sub: t.board ?? '', at: t.startedAt, end: t.endedAt, progress: t.state === 'running' ? t.progress : null, board: t.board ?? '', rank: t.order, job: t.job, number: t.number });
 	const all = $derived([...core.builds.map(asBuild), ...core.tests.map(asTest)].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)));
-	const partLabel = { build: 'Build', host: 'Host tests', board: 'Board tests' } as const;
-	const prefix = $derived(page.data.boardPrefix as string);
-	const boardAgent = (board: string) => core.agents.find((a) => a.labels.includes(`${prefix}${board}`));
-	const builders = $derived(core.agents.filter((a) => !a.labels.some((l) => l.startsWith(prefix))));
 
-	/** What holds a part not yet started: the part above, a machine that is taken or offline, or a failure that skips it. */
+	/** What holds a step not yet started: the step above, a machine that is taken or offline, or a failure that skips it. */
 	function holder(c: ComingItem): { text: string; warn: boolean } {
 		if (c.holder.kind !== 'turn') return { text: c.holder.text, warn: false };
-		const machine = c.part === 'board' ? boardAgent(c.board) : builders.length === 1 ? builders[0] : undefined;
-		if (!machine) return { text: c.holder.text.toLowerCase(), warn: false };
-		if (machine.state === 'offline') return { text: `waits for ${machine.name}, which is offline`, warn: true };
-		if (machine.state === 'busy' && machine.running) return { text: `waits for ${machine.name}, busy with ${machine.running.job} #${machine.running.number}`, warn: false };
-		return { text: `waits for ${machine.name}`, warn: false };
+		const machines = c.runsOn ? core.agents.filter((a) => a.labels.includes(c.runsOn!)) : [];
+		const idle = machines.some((m) => m.state === 'idle');
+		if (!machines.length || idle) return { text: machines.length === 1 ? `waits for ${machines[0].name}` : c.holder.text.toLowerCase(), warn: false };
+		if (machines.every((m) => m.state === 'offline')) return { text: machines.length === 1 ? `waits for ${machines[0].name}, which is offline` : `waits for ${c.runsOn}, all offline`, warn: true };
+		const m = machines.find((x) => x.state === 'busy' && x.running);
+		return { text: machines.length === 1 && m?.running ? `waits for ${m.name}, busy with ${m.running.job} #${m.running.number}` : `waits for ${c.runsOn}, all busy`, warn: false };
 	}
 	const asComing = (c: ComingItem): Row => {
 		const h = holder(c);
-		return { key: `c${c.job}${c.number}${c.board}${c.part}`, href: null, state: c.holder.kind === 'skipped' ? 'skipped' : 'notreached', title: `${c.job} #${c.number}`, kind: partLabel[c.part], sub: h.text, at: c.startedAt, end: null, progress: null, board: c.board, rank: c.part === 'build' ? 0 : c.part === 'host' ? 1 : 2, job: c.job, number: c.number, warn: h.warn };
+		return { key: `c${c.job}${c.number}${c.board}${c.step}`, href: null, state: c.holder.kind === 'skipped' ? 'skipped' : 'notreached', title: `${c.job} #${c.number}`, kind: c.label, sub: h.text, at: c.startedAt, end: null, progress: null, board: c.board, rank: c.order, job: c.job, number: c.number, warn: h.warn };
 	};
 
-	/** One group per Jenkins run that is running: all its parts, board type by board type, finished ones too until the run ends. */
+	/** One group per Jenkins run that is running: all its parts, target by target, finished ones too until the run ends. */
 	const groups = $derived.by(() => {
 		const live = new Set<string>();
 		for (const x of [...core.builds, ...core.tests]) if (x.runRunning) live.add(`${x.job}#${x.number}`);

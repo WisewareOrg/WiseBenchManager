@@ -147,8 +147,6 @@ export interface CacheSnapshot {
 	data: CacheData | null;
 }
 
-export type Suite = 'host' | 'board';
-
 /** One image stage for one board type in one Jenkins run: its BitBake steps, cache push and archived image. */
 export interface BuildItem {
 	job: string;
@@ -175,6 +173,10 @@ export interface BuildItem {
 	image: Artifact | null;
 	/** The Jenkins run is still running, so this part belongs in the grouped list until the run ends. */
 	runRunning: boolean;
+	/** What the pipeline calls it, or "Build" when the run declared nothing. */
+	label: string;
+	/** Position among the lane's declared steps; runs that declared none are ordered by when they started. */
+	order: number;
 	stepIds: number[];
 	/** The test runs of the same Jenkins run and board type, which ran on this build's image. */
 	tests: string[];
@@ -187,8 +189,10 @@ export interface TestRunItem {
 	job: string;
 	number: number;
 	board: string | null;
-	suite: Suite;
-	/** The suite's directory, e.g. `target_suite`; `~2` is appended when a run holds it twice. */
+	/** What the pipeline calls it, or the suite's own name, humanised, when the run declared nothing. */
+	label: string;
+	order: number;
+	/** The directory pytest was pointed at; `~2` is appended when a run holds it twice. It addresses the page. */
 	dir: string;
 	stageId: number;
 	/** Null when the stage stopped before pytest started. */
@@ -212,23 +216,36 @@ export interface TestRunItem {
 	build: string | null;
 }
 
-export type Part = 'build' | 'host' | 'board';
-
-/** What the pipeline declared at its start: per board type, the parts it will run, in order. */
-export interface Plan {
-	lanes: Array<{ board: string; parts: Part[] }>;
+/** What the pipeline declared about one step. Souschef reads these facts; it does not infer them from names. */
+export interface PlanStep {
+	id: string;
+	kind: 'build' | 'test' | 'other';
+	label: string;
+	/** The Jenkins agent label the step needs, when the pipeline says. */
+	runsOn: string | null;
+	/** Ids of the steps it follows; the step above it when the pipeline says nothing. */
+	after: string[];
 }
 
-/** A part the pipeline declared that has not started. It is known from the plan, never guessed. */
+/** What the pipeline declared at its start: per lane (a board type, or whatever the project runs in parallel), its steps in order. */
+export interface Plan {
+	lanes: Array<{ lane: string; steps: PlanStep[] }>;
+}
+
+/** A declared step that has not started. It is known from the plan, never guessed. */
 export interface ComingItem {
 	job: string;
 	number: number;
 	board: string;
-	part: Part;
+	step: string;
+	kind: PlanStep['kind'];
+	label: string;
+	order: number;
+	runsOn: string | null;
 	startedAt: number;
 	/** Words: what it waits for, for lists that have no machine to name. */
 	reason: string;
-	/** What holds it now: the part above, its own turn (the machine is named by whoever shows it), or a failure that skips it. */
+	/** What holds it now: a step above, its own turn (the machine is named by whoever shows it), or a failure that skips it. */
 	holder: { kind: 'after' | 'turn' | 'skipped'; text: string };
 }
 
@@ -240,7 +257,7 @@ export interface TestPage {
 	step: StepView | null;
 	build: BuildItem | null;
 	/** The Jenkins run's other builds and test runs, to link to. */
-	others: Array<{ kind: 'build' | 'test'; board: string | null; dir: string | null; verdict: string; state: RunState }>;
+	others: Array<{ kind: 'build' | 'test'; label: string; board: string | null; dir: string | null; verdict: string; state: RunState }>;
 	jenkinsLink: string | null;
 }
 

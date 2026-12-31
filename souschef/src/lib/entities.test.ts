@@ -21,9 +21,9 @@ describe('builds and test runs from a Jenkins run', () => {
 		const run = parsePytest([{ t: 1, text: '= test session starts =' }, { t: 1, text: 'collected 1 items' }, { t: 1, text: 't.py::a FAILED [100%]' }, { t: 2, text: '= 1 failed in 1s =' }]);
 		const bake = step({ id: 2, kind: 'bitbake', command: 'just build', bitbake: { phase: 'finished', summary: { attempted: 2, notRerun: 1, failed: 0 } } as never });
 		const tests = step({ id: 3, kind: 'pytest', command: 'mise exec -- uv run --locked pytest tests/host_suite -v', state: 'failed', pytest: run });
-		const d = derive(view([stage({ steps: [bake, tests] }), stage({ id: 9, name: 'board (a)', agent: null, state: 'notreached' })]), () => false);
+		const d = derive(view([stage({ steps: [bake, tests] }), stage({ id: 9, name: 'board (a)', agent: null, state: 'notreached' })]));
 		expect(d.builds.map((b) => [b.board, b.state])).toEqual([['a', 'passed']]);
-		expect(d.tests.map((t) => [t.suite, t.dir, t.state])).toEqual([['host', 'host_suite', 'failed']]);
+		expect(d.tests.map((t) => [t.label, t.dir, t.state])).toEqual([['Host suite tests', 'host_suite', 'failed']]);
 		expect(d.tests[0].build).toBe('j#1:a');
 	});
 
@@ -32,16 +32,15 @@ describe('builds and test runs from a Jenkins run', () => {
 			view([
 				stage({ id: 1, state: 'failed', steps: [step({ id: 5, command: 'checkout', state: 'failed' })] }),
 				stage({ id: 2, name: 'board (a)', agent: 'bench', state: 'failed', steps: [step({ id: 6, tool: 'unstash', command: 'unstash', state: 'failed' })] })
-			]),
-			(agent) => agent === 'bench'
+			])
 		);
 		expect(d.builds[0]).toMatchObject({ state: 'failed', stoppedAt: 'Stopped at checkout' });
-		expect(d.tests[0]).toMatchObject({ suite: 'board', state: 'failed', stoppedAt: 'Stopped at unstash', stepId: null });
+		expect(d.tests[0]).toMatchObject({ label: 'Board', state: 'failed', stoppedAt: 'Stopped at unstash', stepId: null });
 	});
 
 	it('numbers a suite that runs twice in one run', () => {
 		const t = (id: number) => step({ id, kind: 'pytest', command: 'pytest tests/target_suite -v', pytest: parsePytest([{ t: 1, text: '= test session starts =' }, { t: 1, text: '= 1 passed in 1s =' }]) });
-		const d = derive(view([stage({ agent: 'bench', steps: [t(1), t(2)] })]), () => true);
+		const d = derive(view([stage({ agent: 'bench', steps: [t(1), t(2)] })]));
 		expect(d.tests.map((x) => x.dir)).toEqual(['target_suite', 'target_suite~2']);
 	});
 });
@@ -113,7 +112,7 @@ describe('parallel branches, where the stage summary credits the wrong stage', (
 	it('keeps the stage on the machine running and the one waiting for a machine running, not finished', () => {
 		const v = analyse(base);
 		expect(v.stages.map((s) => [s.name, s.state, s.agent])).toEqual([['image (a)', 'running', 'builder'], ['image (b)', 'running', null]]);
-		const d = derive(v, () => false);
+		const d = derive(v);
 		expect(d.builds.map((b) => [b.board, b.state, b.agent, b.verdict])).toEqual([
 			['a', 'running', 'builder', expect.stringContaining('')],
 			['b', 'running', null, 'Waiting for the machine']
@@ -134,12 +133,17 @@ describe('parallel branches, where the stage summary credits the wrong stage', (
 
 describe('what is still to come', () => {
 	const withPlan = (stages: StageView[], plan: BuildView['plan'], state: BuildView['state'] = 'running') => ({ ...view(stages), state, plan });
-	const plan = { lanes: [{ board: 'a', parts: ['build', 'host', 'board'] as Array<'build' | 'host' | 'board'> }, { board: 'b', parts: ['build', 'host', 'board'] as Array<'build' | 'host' | 'board'> }] };
+	const steps = [
+		{ id: 'build', kind: 'build' as const, label: 'Build', runsOn: 'builder', after: [] },
+		{ id: 'host', kind: 'test' as const, label: 'Host tests', runsOn: 'builder', after: ['build'] },
+		{ id: 'board', kind: 'test' as const, label: 'Board tests', runsOn: 'board-a', after: ['host'] }
+	];
+	const plan = { lanes: [{ lane: 'a', steps }, { lane: 'b', steps }] };
 	const bake = step({ id: 2, kind: 'bitbake', command: 'just build', state: 'running', bitbake: { phase: 'running tasks', running: [], tasks: { done: 1, total: 4 } } as never });
 
 	it('lists the declared parts that have not started, and what each waits for', () => {
-		const d = derive(withPlan([stage({ lane: 'a', steps: [bake], state: 'running' }), stage({ id: 2, lane: 'b', agent: null, state: 'running', steps: [] })], plan), () => false);
-		expect(d.coming.map((c) => [c.board, c.part, c.holder.text])).toEqual([
+		const d = derive(withPlan([stage({ lane: 'a', steps: [bake], state: 'running' }), stage({ id: 2, lane: 'b', agent: null, state: 'running', steps: [] })], plan));
+		expect(d.coming.map((c) => [c.board, c.step, c.holder.text])).toEqual([
 			['a', 'host', 'after the build'],
 			['a', 'board', 'after the host tests'],
 			['b', 'host', 'after the build'],
@@ -151,15 +155,15 @@ describe('what is still to come', () => {
 	it('says the board when only the board is missing, and that nothing will follow a failure', () => {
 		const done = step({ id: 2, kind: 'bitbake', state: 'passed', bitbake: { phase: 'finished', failedTasks: [], errorCount: 0, running: [] } as never });
 		const host = step({ id: 3, kind: 'pytest', command: 'pytest tests/host_suite', state: 'passed', pytest: parsePytest([{ t: 1, text: '= test session starts =' }, { t: 1, text: '= 1 passed in 1s =' }]) });
-		const ok = derive(withPlan([stage({ lane: 'a', steps: [done, host] })], { lanes: [plan.lanes[0]] }), () => false);
-		expect(ok.coming.map((c) => [c.part, c.reason, c.holder.kind])).toEqual([['board', 'Waits for the board', 'turn']]);
-		const failed = derive(withPlan([stage({ lane: 'a', steps: [{ ...done, state: 'failed' }] })], { lanes: [plan.lanes[0]] }), () => false);
+		const ok = derive(withPlan([stage({ lane: 'a', steps: [done, host] })], { lanes: [plan.lanes[0]] }));
+		expect(ok.coming.map((c) => [c.step, c.reason, c.holder.kind])).toEqual([['board', 'Waits for a machine labelled board-a', 'turn']]);
+		const failed = derive(withPlan([stage({ lane: 'a', steps: [{ ...done, state: 'failed' }] })], { lanes: [plan.lanes[0]] }));
 		// Parts of that board type after the failure are named as not going to run; a part of another board type is unaffected.
-		expect(failed.coming.map((c) => [c.part, c.holder])).toEqual([['host', { kind: 'skipped', text: 'will not run, the build failed' }], ['board', { kind: 'skipped', text: 'will not run, the build failed' }]]);
+		expect(failed.coming.map((c) => [c.step, c.holder])).toEqual([['host', { kind: 'skipped', text: 'will not run, the build failed' }], ['board', { kind: 'skipped', text: 'will not run, the build failed' }]]);
 	});
 
 	it('adds nothing for a run that declared no plan, or one that is over', () => {
-		expect(derive(withPlan([stage({ steps: [bake] })], null), () => false).coming).toEqual([]);
-		expect(derive(withPlan([stage({ steps: [bake] })], plan, 'failed'), () => false).coming).toEqual([]);
+		expect(derive(withPlan([stage({ steps: [bake] })], null)).coming).toEqual([]);
+		expect(derive(withPlan([stage({ steps: [bake] })], plan, 'failed')).coming).toEqual([]);
 	});
 });

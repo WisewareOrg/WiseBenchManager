@@ -5,10 +5,9 @@
 	import { clock, dur, pct, plural, short } from '$lib/words';
 	import Mark from '$lib/components/Mark.svelte';
 
-	let { data } = $props();
 	const live = getLive();
 	const core = $derived(live.core!);
-	const boards = $derived([...new Set(core.agents.flatMap((a) => a.labels.filter((l) => l.startsWith(data.boardPrefix)).map((l) => l.slice(data.boardPrefix.length))))].sort());
+	const boards = $derived([...new Set(core.builds.map((b) => b.board).filter((l): l is string => l !== null))].sort());
 	const board = $derived(page.url.searchParams.get('board'));
 	const list = $derived(core.builds.filter((b) => !board || b.board === board));
 	const max = $derived(Math.max(1, ...core.builds.map((b) => b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))));
@@ -19,8 +18,8 @@
 
 <div class="spread">
 	<h1 class="title">Builds</h1>
-	<div class="filter" role="group" aria-label="Board">
-		<a href="/builds" aria-current={board ? undefined : 'true'}>All boards</a>
+	<div class="filter" role="group" aria-label="Target">
+		<a href="/builds" aria-current={board ? undefined : 'true'}>All targets</a>
 		{#each boards as b (b)}<a href="/builds?board={encodeURIComponent(b)}" aria-current={board === b ? 'true' : undefined}>{b}</a>{/each}
 	</div>
 </div>
@@ -34,7 +33,7 @@
 					<span><b>{b.job} #{b.number}</b><span class="small faint" style="display: block">{b.startedAt ? day(b.startedAt) + clock(b.startedAt) : ''}</span></span>
 					<span>
 						<span class={b.state === 'failed' ? 't-failed' : b.state === 'running' ? 't-running' : ''}>{b.verdict}</span>
-						<span class="small faint" style="display: block">{b.board ?? 'board type unknown'}</span>
+						<span class="small faint" style="display: block">{b.board ?? 'target unknown'}</span>
 					</span>
 					<span class="why dim cut" title={b.commitMessage ?? ''}>{b.commitMessage ?? ''}<span class="mono small faint" style="display: block">{short(b.commit)}</span></span>
 					<div class="track" title="{b.state}, {dur(ms)}"><i class={b.state} style="width: {pct(ms, max)}%"></i></div>

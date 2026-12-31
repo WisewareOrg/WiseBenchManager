@@ -43,8 +43,6 @@ export interface StageLog {
 	lastAt: number | null;
 }
 
-/** A shell step echoes each command it runs; the one that does the work is named by its program. */
-const MAIN_COMMAND = /\b(pytest|bitbake|kas|just)\b/;
 const LEADING = 12;
 const NOT_STEPS = new Set(['getContext']);
 const BRANCH = 'Branch: ';
@@ -216,13 +214,13 @@ export class ConsoleModel {
 	}
 }
 
+/** A shell step echoes each command it runs, substitutions first; the last of the leading ones is the command itself. */
 function commandOf(n: Node): string {
 	if (n.name !== 'sh') return n.name;
 	let command = 'sh';
 	for (const l of n.lines.slice(0, LEADING)) {
 		if (!l.text.startsWith('+ ')) break;
-		const candidate = l.text.slice(2);
-		if (command === 'sh' || (!MAIN_COMMAND.test(command) && MAIN_COMMAND.test(candidate))) command = candidate;
+		command = l.text.slice(2);
 	}
 	return command;
 }

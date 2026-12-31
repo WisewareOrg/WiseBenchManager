@@ -32,15 +32,17 @@ export function testName(id: string): { suite: string; name: string; tag: string
 	return { suite: words(file), name: words(parts.at(-1)!), tag: m[2] ?? null };
 }
 
-/** A step's command without the tool wrappers and options. `pytest tests/host_suite` is "Host suite". */
+/** The name of a test directory, humanised: `host_suite` is "Host suite". */
+export const suiteName = (dir: string) => words(dir.replace(/~\d+$/, ''));
+
+/** A step's command as the page names it: what follows the last ` -- ` (where a wrapper ends and the command starts). A pytest run is named for the directory it was pointed at. */
 export function stepName(command: string): string {
-	return command
-		.replace(/^mise exec -- (uv run --locked )?/, '')
-		.replace(/^pytest (\S+).*/, (_, p: string) => words(p.split('/').pop()!))
-		.split(' --')[0];
+	const tail = command.includes(' -- ') ? command.slice(command.lastIndexOf(' -- ') + 4) : command;
+	const tests = /\bpytest\s+(?:-\S+\s+)*([^\s-]\S*)/.exec(tail);
+	return tests ? suiteName(tests[1].replace(/\/$/, '').split('/').pop()!) : tail;
 }
 
-/** `image (raspberrypi3-64)` is "Image". */
+/** `image (lane-a)` is "Image". */
 export const stageLabel = (name: string) => cap(name.replace(/ \(.*\)$/, ''));
 
 /** Consecutive equal lines become one line with a count; `== ` lines are marked for emphasis, `E ` lines as errors. */

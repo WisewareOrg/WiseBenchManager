@@ -6,14 +6,13 @@
 	import Mark from '$lib/components/Mark.svelte';
 	import { itemKey, type BuildItem } from '$lib/types';
 
-	let { data } = $props();
 	const live = getLive();
 	const core = $derived(live.core!);
-	const boards = $derived([...new Set(core.agents.flatMap((a) => a.labels.filter((l) => l.startsWith(data.boardPrefix)).map((l) => l.slice(data.boardPrefix.length))))].sort());
-	/** The board test of the image's own run, else not tested. Never guessed from the commit alone. */
+	const boards = $derived([...new Set(core.builds.map((b) => b.board).filter((l): l is string => l !== null))].sort());
+	/** How the image fared: the last test run of its own run and target, by the order the pipeline declared. Never guessed from the commit alone. */
 	const tested = (b: BuildItem) => {
-		const t = core.tests.find((x) => x.build === itemKey(b.job, b.number, b.board) && x.suite === 'board');
-		return t ? { t, state: t.state, text: t.state === 'running' ? `Being tested, ${t.verdict.replace(/^Board tests, /, '')}` : t.verdict } : { t: null, state: 'notreached', text: 'Not tested on a board' };
+		const t = core.tests.filter((x) => x.build === itemKey(b.job, b.number, b.board)).sort((a, c) => c.order - a.order)[0];
+		return t ? { t, state: t.state, text: t.state === 'running' ? `Being tested, ${t.verdict.replace(/^[^,]*, /, '')}` : t.verdict } : { t: null, state: 'notreached', text: 'Not tested' };
 	};
 </script>
 
@@ -58,5 +57,5 @@
 		{/if}
 	</section>
 {:else}
-	<p class="empty">No board type is known yet.</p>
+	<p class="empty">No target is known yet.</p>
 {/each}
