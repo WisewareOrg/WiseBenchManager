@@ -1,20 +1,19 @@
 active: true
 derived: false
 header: |
-  What matters is plain
+  What matters stands out
 level: 4.0
 links: []
 normative: true
 rationale: |
-  A screen that gives everything the same weight, or mixes the answers to different questions,
-  leaves a person to search it for the one thing they came for.
+  A screen that gives everything the same weight leaves a person to search it for the one thing
+  they came for.
 ref: ''
-reviewed: ciaQsXDyZdopzQIz0F2FcXI6IlfHINCoyUzTYHvsmAw=
+reviewed: 9c2GzC2xaXcFhH1C_3HlVB76fhlnzZ9pgk5cCvxScAI=
 status: proposed
 text: |
-  On every screen, Souschef shall make what matters stand out, with builds apart from test runs and
-  what is happening now apart from the past.
+  On every screen, Souschef shall make what matters stand out from the rest.
 verification-justification: |
-  Test. It rests on the checks beneath it of what stands out, what comes first, what stays quiet and
-  what is kept apart; whether these are the right things is learned in use.
+  Test. It rests on the checks beneath it of what stands out, what comes first and what stays
+  quiet; whether these are the right things is learned in use.
 verification-method: test

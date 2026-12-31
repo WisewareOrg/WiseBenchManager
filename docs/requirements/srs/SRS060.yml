@@ -10,12 +10,12 @@ rationale: |
   Storage fails sooner or later, and for runs that the CI server has deleted there is nothing else
   to take the figures from.
 ref: ''
-reviewed: 0B-lQiSCqHbHVdDl4CtSXC3OgpNyKDpLZwefsJApA7g=
+reviewed: 1aKuHz3gWvCdJ6ZHw4w0AKKxIlVF7AveUz86FakAuPs=
 status: proposed
 text: |
-  After its operator has put back a copy of its storage, Souschef shall show every figure that it
-  held when the copy was made, also where it was in use at that moment.
+  After its operator has put back a copy of its storage as it stood at one moment, Souschef shall
+  show every figure that it held at that moment.
 verification-justification: |
-  Test. Its check loses the storage, puts a copy back and compares the figures; making the copies
+  Test. Its check loses the storage, puts a copy back and compares the figures; making such copies
   and keeping them is the operator's concern.
 verification-method: test

@@ -4,7 +4,7 @@ header: |
   Pending: Dependencies not recorded
 level: 6.11.2
 links:
-- SRS040: uao_mDOz28Y8sIHY1z1lrUXi0RX4By8uCbg5sduB6K0=
+- SRS040: lc0-WdPlMk7J_Bh1Hz38NzziX6sBvEhgiwszkxnxQ_4=
 normative: true
 rationale: |
   Unknown dependencies that look like none would make a change seem harmless. It waits for its test,

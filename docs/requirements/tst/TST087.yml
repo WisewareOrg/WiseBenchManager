@@ -4,22 +4,22 @@ header: |
   Pending: Tests that come and go
 level: 1.6.2
 links:
-- SRS021: UEhzZFBFlhP9WY6pCdKzAHrk2mDL6Dd96iXp9roscbc=
+- SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
 normative: true
 rationale: |
   A kind of machine that is seldom tested must keep its ranking while the others are tested daily.
   It waits for its test, due in pull request #236.
 ref: ''
-reviewed: _7jQhr7a_6xiP5r5fdYYj2ZKf0xHsSC9MOKX8NSLo8E=
+reviewed: teFoG6eDmMNvBknqiQ7m6ajFyeqTsF5Sf-vkeVxARMc=
 status: proposed
 text: |
   Given a project and one kind of machine whose latest past run with a test is longer ago than the
-  stated time, with runs since that only built or that held tests on another kind of machine alone.
-  Given four tests that failed when last carried out: one last held on the first kind of machine
-  slightly less than the stated time before that latest run, one slightly more, one only skipped
-  within that time, and one held on the other kind of machine alone. Look at the ranking for each
-  kind of machine. Expect the first and the third on the one, only the fourth on the other, and the
-  second on neither.
+  stated time, with runs since that only built or that held tests on another kind of machine
+  alone. Given four tests that failed when last carried out: one last held on the first kind of
+  machine slightly less than the stated time before that latest run; one slightly more, and
+  carried out in the latest run on the other kind as well; one only skipped within that time; and
+  one held on the other kind of machine alone. Look at the ranking for each kind of machine.
+  Expect only the first and the third on the one, and only the second and the fourth on the other.
 verification-justification: |
   Test. It settles both sides of the stated time; a test that has been removed stays in the ranking
   until that time has passed.

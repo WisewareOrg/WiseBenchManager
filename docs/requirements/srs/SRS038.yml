@@ -4,7 +4,7 @@ header: |
   Processor use during a build
 level: 6.9
 links:
-- SYS006: gbvt4NXWOfxf_SoLKMnfP4u1H2Es5IVR6WBjmbs85Og=
+- SYS006: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
 normative: true
 rationale: |
   A processor that is busy throughout points to a machine that is too small, and one that is idle

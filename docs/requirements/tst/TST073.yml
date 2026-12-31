@@ -4,21 +4,22 @@ header: |
   Pending: Zero among other limits
 level: 1.8.1
 links:
-- SRS043: 7gM1c0IvpOi5uKOm83k-_W-HwXyPZnxAYjSRYqMFPKM=
+- SRS043: RXym37zgotntr3vdCmum_O1LyLNpRHaTsypfUrhLqB0=
 normative: true
 rationale: |
   A value that fits nowhere is easily left out without a word. It waits for its test, due in pull
   request #236.
 ref: ''
-reviewed: cYcavKoO6H2ECd-IXvkwW6kXZZNzJEbc2ShW8r0Zjbs=
+reviewed: yAvKYcAVYX3zYnVZh76Ex_u-phl1scaq-u07eR9Mrps=
 status: proposed
 text: |
   Given measured values inside, at and beyond a limit of zero, some of which have a second limit,
-  among values with only other limits and values of two tests, one last held slightly less and one
-  slightly more than the stated time before the latest past run that held a test there, in two
-  projects and on two kinds of machine. Look at the list for each project and kind of machine.
-  Expect all of its own values that have a limit of zero, save those of the second of these tests,
-  and no others.
+  among values with only other limits, in two projects and on two kinds of machine. Given two more
+  values with a limit of zero, whose tests were last held on the first kind of machine slightly
+  less and slightly more than the stated time before the latest past run that held a test there,
+  the second of them also in the latest past run on the other kind. Look at the list for each
+  project and kind of machine. Expect all of its own values that have a limit of zero and no
+  others, and the second of these two on the other kind of machine alone.
 verification-justification: |
   Test. It settles that such values are listed; it does not settle their order.
 verification-method: test

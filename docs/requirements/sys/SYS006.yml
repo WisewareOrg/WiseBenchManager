@@ -6,16 +6,19 @@ level: 6.0
 links: []
 normative: true
 rationale: |
-  Builds tell as much about how to improve a product and its development as its tests do. A slow
-  build can come from a machine that is too small or from work that need not have been done again,
-  and the two call for different action.
+  Builds tell as much about how to improve a product and its development as its tests do, but they
+  answer other questions, and mixing the two hides both. A slow build can come from a machine that
+  is too small or from work that need not have been done again, and the two call for different
+  action.
 ref: ''
-reviewed: gbvt4NXWOfxf_SoLKMnfP4u1H2Es5IVR6WBjmbs85Og=
+reviewed: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
 status: proposed
 text: |
-  Souschef shall show what a project's builds did and made, and why, each by itself and over time.
+  Separately from test runs, Souschef shall show what a project's builds did and made, and why,
+  each by itself and over time.
 verification-justification: |
-  Test. It rests on the checks beneath it of the course of a build, what it lacked, what it made
-  again and why, how busy its machine was, what is in its image and how these change; other reasons
-  for a slow build are not covered.
+  Test. It rests on the checks beneath it of the separate lists, the course of a build, what it
+  lacked, what it made again and why, how its software depends on other software, how busy its
+  machine was, what is in its image and how these change; other reasons for a slow build are not
+  covered.
 verification-method: test

@@ -4,19 +4,20 @@ header: |
   Pending: Storage lost
 level: 16.3.1
 links:
-- SRS060: kFZghzokjNlmapZvopcby_GNgwABFQL9Kof5e9d8Xxw=
+- SRS060: Fg0BtPe8NHQ0r5PquIfYYr-634VWcmy8r9avLNQye3M=
 normative: true
 rationale: |
   A copy made while something is being written can turn out to be useless on the day it is needed.
   It waits for its test, due in pull request #236.
 ref: ''
-reviewed: tHWQsyoNT8L6S8EpoOqew1NT1Ouemfm0aMsnRLC204Q=
+reviewed: qCyuS_-3K8Jfdat78USXsMwCd6MKDxEkVTcdlCV2YRw=
 status: proposed
 text: |
-  Given the figures of several runs, some of which the CI server has deleted, and a copy of the
-  storage made while Souschef was taking in another run. Lose the storage and put the copy back.
-  Expect every figure that Souschef held when the copy was made to be as it was.
+  Given the figures of several runs, some of which the CI server has deleted. While Souschef is
+  taking in another run, and without stopping it, make a copy of its storage as it stands at one
+  moment. Lose the storage and put the copy back. Expect every figure that Souschef held at that
+  moment to be as it was.
 verification-justification: |
-  Test. It settles that a copy made in use is good; it does not cover a copy that is damaged
-  afterwards.
+  Test. It settles that a copy made in use is good; it does not cover a copy made piece by piece
+  while Souschef writes, or one that is damaged afterwards.
 verification-method: test

@@ -10,12 +10,12 @@ rationale: |
   Nothing can be left of a limit of zero, so a ranking by the share left cannot show how close a
   value is to one.
 ref: ''
-reviewed: GRmwwQTZJophsCFOa6D5JO0DrpInqodhr-_htPS5Qz8=
+reviewed: DuMrfVNAkXnMajmd1v-XtVze6Ck2HTvf--g9oG_AW-w=
 status: proposed
 text: |
   For each project and kind of machine, Souschef shall show in a list of their own the measured
-  values with a limit of zero, of the tests held by any past run in the 30 days up to the latest
-  past run that held a test on that kind of machine.
+  values with a limit of zero, of the tests held there by any past run in the 30 days up to the
+  latest past run that held a test there.
 verification-justification: |
   Test. Its check looks for such values among others; the order within the list is not settled, nor
   is a value noticed that a test has stopped measuring.

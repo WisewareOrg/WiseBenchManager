@@ -6,14 +6,16 @@ level: 3.0
 links: []
 normative: true
 rationale: |
-  Without it, a person cannot tell a run that is working from one that is held up, or see what holds
-  it up.
+  Without it, a person cannot tell a run that is working from one that is held up, or see what
+  holds it up. The study of past results asks something else, and one view that tries to answer
+  both answers neither well.
 ref: ''
-reviewed: PYokXZ2CC8G4vyUbxEo2buKjJQI3LxwMfeP3F-WivCs=
+reviewed: CD1dm_jsOBVbNOBlMUeqBIezNoCqPX0ossUN3Qtwy-s=
 status: proposed
 text: |
-  Souschef shall show what every unfinished run is doing or waiting for now.
+  Separately from the past, Souschef shall show what is happening now, down to what every
+  unfinished run is doing or waiting for.
 verification-justification: |
   Test. It rests on the checks beneath it of what runs, what waits, which test results are in, how
-  far builds have got, and what happens when the CI server is lost.
+  far builds have got, what happens when the CI server is lost, and that the past is kept apart.
 verification-method: test

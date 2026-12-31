@@ -4,7 +4,7 @@ header: |
   Pending: Short and long chains
 level: 6.11.1
 links:
-- SRS040: uao_mDOz28Y8sIHY1z1lrUXi0RX4By8uCbg5sduB6K0=
+- SRS040: lc0-WdPlMk7J_Bh1Hz38NzziX6sBvEhgiwszkxnxQ_4=
 normative: true
 rationale: |
   The longest chains are the hardest to follow by hand, and the shared pieces reach the furthest. It

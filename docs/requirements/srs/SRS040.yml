@@ -4,13 +4,13 @@ header: |
   Dependencies in either direction
 level: 6.11
 links:
-- SYS006: gbvt4NXWOfxf_SoLKMnfP4u1H2Es5IVR6WBjmbs85Og=
+- SYS006: IWj5zVpSyLXJ7TzwVWuyPtlQI-AGgn3dJiHTPq8qnZQ=
 normative: true
 rationale: |
-  One direction shows what a piece of software rests on, and the other shows what a change to it
-  will reach.
+  One direction leads from software that was made again to what set that off, and the other shows
+  what a change to a piece of software will reach.
 ref: ''
-reviewed: 95brE-IttHPBU1e3G4u5A9lNKCvtUotbkQkJlNVyJa0=
+reviewed: APvyOIf1dfwspAckl7RT5KGoSLTSlLPwSGzOXIGilz8=
 status: proposed
 text: |
   For each build, Souschef shall let a person follow the dependencies between the pieces of software

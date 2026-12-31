@@ -4,21 +4,22 @@ header: |
   Pending: Reliable and unreliable tests
 level: 1.6.1
 links:
-- SRS021: UEhzZFBFlhP9WY6pCdKzAHrk2mDL6Dd96iXp9roscbc=
+- SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
 normative: true
 rationale: |
   A ranking that puts a reliable test first would waste the work it is meant to direct. It waits for
   its test, due in pull request #236.
 ref: ''
-reviewed: XAS522aV5HeRlI4j3A53LCYzdHy0CKiJTJwHE6_2e-Y=
+reviewed: ZN6v2hrfxtJrciHlVzgxLDJ22h_4Ev3H02z80Unjo8c=
 status: proposed
 text: |
   Given tests of two projects that passed in all, some and none of the past runs that carried them
-  out, one that failed only in runs too old to count, one carried out in fewer runs than the stated
-  number, one that has just failed in a run that is still going, and one that every run skipped,
-  ranked differently on two kinds of machine. Look at the ranking for each project and kind of
-  machine. Expect all of its own tests that a past run carried out and no others, in the order of
-  their shares over the runs that count, lowest first.
+  out, one that failed only in runs too old to count, one carried out in fewer runs than the
+  stated number, one that has just failed in a run that is still going, one that every run
+  skipped, and one that every run skipped on only one of two kinds of machine, ranked differently
+  on the two. Look at the ranking for each project and kind of machine. Expect all of its own
+  tests that a past run carried out there and no others, in the order of their shares over the
+  runs that count, lowest first.
 verification-justification: |
   Test. It settles the order over known runs; it does not settle the order of tests with equal
   shares.
