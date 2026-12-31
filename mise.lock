@@ -2,12 +2,6 @@
 
 lockfile_version = 5
 
-[[tools.mitmproxy]]
-version = "12.3.2"
-backend = "pypi:mitmproxy"
-specifiers = ["12.3.2"]
-uv = { path = ".mise/locks/mitmproxy/12.3.2", digest = "sha256:8f7c3189c8902edba3142ba94dc48fd5833ff28f39a748135028024e7015b1d8" }
-
 [[tools.uv]]
 version = "0.14.0"
 backend = "aqua:astral-sh/uv"

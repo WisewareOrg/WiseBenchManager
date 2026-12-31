@@ -1,18 +1,19 @@
 # 0007 — Run the suites in the layer's own locked environment
 
-**Status:** accepted
+**Status:** deprecated
 **Decided:** 2026-12-03 (WisewareOrg/WiseBenchManager#124 run each job under the candidate's own pinned
 WiseBenchManager)
-**Rev:** 1
+**Rev:** 2
 
 ## Revisions
 
+- **rev 2** — 2026-12-31 — deprecated: Jenkins replaced the bench runner and its code is removed (#240 remove the old bench runner); the decision is unchanged and holds for the code at the tag `v0.10.0`.
 - **rev 1** — 2026-12-03 — first written (WisewareOrg/WiseBenchManager#124 run each job under the
   candidate's own pinned WiseBenchManager).
 
 ## Context
 
-ADR 0001 rev 2 puts the checks on pytest, with fixtures and a plugin from WiseBenchManager. Which
+ADR 0001 rev 3 puts the checks on pytest, with fixtures and a plugin from WiseBenchManager. Which
 interpreter runs those suites, and which WiseBenchManager supplies the fixtures, is a separate
 choice: the host's, or the layer's.
 

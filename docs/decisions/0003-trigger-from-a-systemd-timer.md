@@ -1,11 +1,12 @@
 # 0003 — Start the CI tick, `bench run`, from one systemd user timer, not a CI runner
 
-**Status:** accepted
+**Status:** deprecated
 **Decided:** 2026-12-20 (WisewareOrg/WiseBenchManager #58 a bench fault fails its check and moves on)
-**Rev:** 4
+**Rev:** 5
 
 ## Revisions
 
+- **rev 5** — 2026-12-31 — deprecated: Jenkins replaced the bench runner and its code is removed (#240 remove the old bench runner); the decision is unchanged and holds for the code at the tag `v0.10.0`.
 - **rev 4** — 2026-12-20 — a bench fault no longer stops the timer or skips its board, and a CI job
   that ends in one completes its check as failure titled `bench fault`; only `:disable` stops the
   timer and `:enable` starts it (#58 a bench fault fails its check and moves on). The choice of a
@@ -28,7 +29,7 @@
 The merge queue's head is gated by a run on each type of physical board, from the build host
 beside them. Something has to notice that the queue has an entry, start a job for each board type
 and get the verdict back to GitHub. A run queued by hand for an investigation goes through labgrid
-like any other job (ADR 0005 rev 4).
+like any other job (ADR 0005 rev 5).
 
 GitHub has a mechanism built for exactly this, and it is the obvious answer: a self-hosted Actions
 runner listening for `merge_group`. It would select the entry, serialise jobs and report status
@@ -37,7 +38,7 @@ host. What the choice is held to:
 
 - Organisation policy forbids a long-lived registered CI runner on the build host.
 - A maintained tool before code of our own, for the trigger.
-- A hand job and a CI job never share a board; labgrid keeps that (ADR 0005 rev 4).
+- A hand job and a CI job never share a board; labgrid keeps that (ADR 0005 rev 5).
 
 ## Decision
 

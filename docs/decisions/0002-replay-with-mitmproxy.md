@@ -1,11 +1,12 @@
 # 0002 — Replay recorded traffic with mitmproxy's own server replay, a miss failing the test
 
-**Status:** accepted
+**Status:** deprecated
 **Decided:** 2026-10-15 (WisewareOrg/WiseBenchManager#5 replay on mitmproxy; WisewareOrg/WiseBenchManager#20 the proxy reports the requests it served)
-**Rev:** 1
+**Rev:** 2
 
 ## Revisions
 
+- **rev 2** — 2026-12-31 — deprecated: Jenkins replaced the bench runner and its code is removed (#240 remove the old bench runner); the decision is unchanged and holds for the code at the tag `v0.10.0`.
 - **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 rev 2 as trade studies).
 
 ## Context

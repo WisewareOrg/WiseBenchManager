@@ -1,11 +1,12 @@
 # 0001 — Implement the runner on pytest, with labgrid's pytest plugin for the board and pytest-reportlog for the record
 
-**Status:** accepted
+**Status:** deprecated
 **Decided:** 2026-10-11 (the runner survey that founded this repository; built in WisewareOrg/WiseBenchManager#2 core)
-**Rev:** 2
+**Rev:** 3
 
 ## Revisions
 
+- **rev 3** — 2026-12-31 — deprecated: Jenkins replaced the bench runner and its code is removed (#240 remove the old bench runner); the decision is unchanged and holds for the code at the tag `v0.10.0`.
 - **rev 2** — 2026-11-30 — the env file handed to the target suite is the board's own
   `boards/<name>/env.yaml` (#92 run more than one bench board from one host).
 - **rev 1** — 2026-10-29 — first written (WisewareOrg/WiseBenchManager PR #31 ADR 0001 rev 2 as trade studies).
