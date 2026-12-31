@@ -1,0 +1,3 @@
+[tests]
+# The requirements check's hook, which only wise-ci loads.
+test-code = ["docs/requirements/tst"]

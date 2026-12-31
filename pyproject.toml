@@ -8,7 +8,11 @@ requires-python = ">=3.12"
 package = false
 
 [dependency-groups]
-dev = ["wise-ci"]
+dev = [
+    "coverage==7.18.1",
+    "pytest==9.2.0",
+    "wise-ci",
+]
 
 [tool.uv.sources]
 wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "89189971a267699b770c1caf07ac5a841bab83cd" }
