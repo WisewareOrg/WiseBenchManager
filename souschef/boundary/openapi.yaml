@@ -149,21 +149,18 @@ components:
     Parse:
       description: What reading the recipes took.
       type: object
-      required: [files, cached, parsed]
+      required: [parsed]
       properties:
-        files: { type: integer }
-        cached: { type: integer }
         parsed: { type: integer }
     Sstate:
       description: What a BitBake call wanted from the cache and where it found it.
       type: object
-      required: [wanted, local, mirrors, missed, current]
+      required: [wanted, local, mirrors, missed]
       properties:
         wanted: { type: integer }
         local: { type: integer }
         mirrors: { type: integer }
         missed: { type: integer }
-        current: { type: integer }
     Summary:
       description: BitBake's closing count of its tasks.
       type: object
@@ -183,12 +180,9 @@ components:
     CachePush:
       description: What a push of new objects to the cache reported.
       type: object
-      required: [scanned, uploaded, present, failed]
+      required: [uploaded]
       properties:
-        scanned: { type: integer }
         uploaded: { type: integer }
-        present: { type: integer }
-        failed: { type: integer }
     BitBake:
       description: Where a BitBake call stands, as far as its console says.
       type: object
@@ -440,11 +434,10 @@ components:
     AgentRun:
       description: The run a machine works on.
       type: object
-      required: [job, number, display]
+      required: [job, number]
       properties:
         job: { type: string }
         number: { type: integer }
-        display: { type: string }
     AgentView:
       description: A machine of Jenkins and what it is doing.
       type: object
@@ -489,24 +482,21 @@ components:
     OtherItem:
       description: Another build or test run of the same Jenkins run.
       type: object
-      required: [kind, label, board, at, verdict, state]
+      required: [kind, label, board, at]
       properties:
         kind: { $ref: '#/components/schemas/Kind' }
         label: { type: string }
         board: { type: string, nullable: true }
         at: { type: string, description: The `page` of a build or the `dir` of a test run. }
-        verdict: { type: string }
-        state: { $ref: '#/components/schemas/State' }
     BuildPage:
       description: What the page of one build shows.
       type: object
-      required: [build, steps, tests, coming, others, jenkinsLink]
+      required: [build, steps, tests, coming, jenkinsLink]
       properties:
         build: { $ref: '#/components/schemas/BuildItem' }
         steps: { type: array, items: { $ref: '#/components/schemas/StepView' } }
         tests: { type: array, items: { $ref: '#/components/schemas/TestRunItem' } }
         coming: { type: array, items: { $ref: '#/components/schemas/ComingItem' }, description: Test runs of this image that have not started. }
-        others: { type: array, items: { $ref: '#/components/schemas/OtherItem' } }
         jenkinsLink: { type: string, nullable: true }
     TestPage:
       description: What the page of one test run shows.

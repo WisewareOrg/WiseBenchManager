@@ -12,6 +12,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/runs"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/upstream"
 )
 
@@ -120,6 +121,24 @@ func TestAFailedTestShowsHowItWentTheLastTimeTheSuiteRan(t *testing.T) {
 	}
 	if rows[1].Earlier != nil {
 		t.Errorf("a test that did not fail has an earlier: %+v", rows[1].Earlier)
+	}
+}
+
+func TestATestRunLinksToTheBuildsAndTestsOfTheOtherBoards(t *testing.T) {
+	build := func(board string) *boundary.BuildItem {
+		return &boundary.BuildItem{Item: boundary.Item{Board: &board}, BuildPart: boundary.BuildPart{Page: board}}
+	}
+	test := func(board string) *boundary.TestRunItem {
+		return &boundary.TestRunItem{Item: boundary.Item{Board: &board}, TestPart: boundary.TestPart{Dir: "unit"}}
+	}
+	r := &runs.Run{
+		Builds: []*boundary.BuildItem{build("apple"), build("pear")}, Tests: []*boundary.TestRunItem{test("apple"), test("pear")},
+	}
+	want := []boundary.OtherItem{
+		{Kind: boundary.KindBuild, Board: new("pear"), At: "pear"}, {Kind: boundary.KindTest, Board: new("pear"), At: "unit"},
+	}
+	if got := others(r, "apple", "unit"); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
 	}
 }
 

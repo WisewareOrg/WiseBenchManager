@@ -58,8 +58,8 @@ var (
 	beginLine   = regexp.MustCompile(`^(Loading cache|Loaded \d+ entries|Parsing recipes|Build Configuration:)`)
 	valueLine   = regexp.MustCompile(`^(\S+)\s*= "(.*)"$`)
 	nameLine    = regexp.MustCompile(`^\S+\s*$`)
-	parsedLine  = regexp.MustCompile(`^Parsing of (\d+) \.bb files complete \((\d+) cached, (\d+) parsed\)`)
-	sstateLine  = regexp.MustCompile(`Sstate summary: Wanted (\d+) Local (\d+) Mirrors (\d+) Missed (\d+) Current (\d+)`)
+	parsedLine  = regexp.MustCompile(`^Parsing of \d+ \.bb files complete \(\d+ cached, (\d+) parsed\)`)
+	sstateLine  = regexp.MustCompile(`Sstate summary: Wanted (\d+) Local (\d+) Mirrors (\d+) Missed (\d+)`)
 	countLine   = regexp.MustCompile(
 		`^NOTE: Running (setscene |noexec )?task (\d+) of (\d+)(?: \((?:[a-z][\w:-]*:)?(/.*)\.bb:do_\w+\))?`)
 	taskLine    = regexp.MustCompile(`^NOTE: recipe (\S+): task do_(\w+): (Started|Succeeded|Failed|Skipped)`)
@@ -158,10 +158,10 @@ func (r *reader) setup(text string) {
 		r.Phase = boundary.PhaseInitialisingTasks
 	} else if m := parsedLine.FindStringSubmatch(text); m != nil {
 		n := numbers(m)
-		r.Parse, r.Phase = &boundary.Parse{Files: n[1], Cached: n[2], Parsed: n[3]}, boundary.PhaseInitialisingTasks
+		r.Parse, r.Phase = &boundary.Parse{Parsed: n[1]}, boundary.PhaseInitialisingTasks
 	} else if m := sstateLine.FindStringSubmatch(text); m != nil {
 		n := numbers(m)
-		r.Sstate = &boundary.Sstate{Wanted: n[1], Local: n[2], Mirrors: n[3], Missed: n[4], Current: n[5]}
+		r.Sstate = &boundary.Sstate{Wanted: n[1], Local: n[2], Mirrors: n[3], Missed: n[4]}
 		r.Phase = boundary.PhaseInitialisingTasks
 	} else if m := threadsLine.FindStringSubmatch(text); m != nil {
 		r.Settings["BB_NUMBER_THREADS"] = m[1]

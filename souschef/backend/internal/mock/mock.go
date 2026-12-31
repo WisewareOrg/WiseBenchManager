@@ -240,7 +240,7 @@ func (m *Mock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(w, object{"jobs": []object{{"fullName": "group", "jobs": []object{{"fullName": "group/orchard", "builds": list}}}}})
 		return
 	case "/jenkins/computer/api/json":
-		busy := object{"currentExecutable": object{"url": "http://jenkins" + job + "/3/", "fullDisplayName": "group » orchard #3"}}
+		busy := object{"currentExecutable": object{"url": "http://jenkins" + job + "/3/"}}
 		answer(w, object{"computer": []object{
 			{"displayName": "bigbox", "numExecutors": 1, "assignedLabels": []object{{"name": "big"}, {"name": "bigbox"}}, "executors": []object{busy, {}}},
 			{"displayName": "rig1", "numExecutors": 1, "offline": true, "offlineCauseReason": "Unplugged", "assignedLabels": []object{{"name": "rig"}}},

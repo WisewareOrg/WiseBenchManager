@@ -23,7 +23,7 @@ func TestReadTakesWhatBitBakePrinted(t *testing.T) {
 	if !maps.Equal(c.Layers, layers) {
 		t.Errorf("layers %v", c.Layers)
 	}
-	if want := (boundary.Sstate{Wanted: 9, Local: 5, Mirrors: 1, Missed: 3, Current: 7}); *c.Sstate != want {
+	if want := (boundary.Sstate{Wanted: 9, Local: 5, Mirrors: 1, Missed: 3}); *c.Sstate != want {
 		t.Errorf("sstate %+v", *c.Sstate)
 	}
 	if *c.Setscene != (boundary.Count{Done: 1, Total: 9}) || *c.Tasks != (boundary.Count{Done: 4, Total: 9}) {

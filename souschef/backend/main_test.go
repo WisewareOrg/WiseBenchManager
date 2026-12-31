@@ -159,7 +159,7 @@ func TestARunShowsUnderTheNamesItsPipelineGave(t *testing.T) {
 		"pear Compile: Waits for a machine labelled big", "pear Unit checks: after the compile", "pear Soak runs: after the unit checks",
 	})
 	same(t, "queue", core.Queue, []boundary.QueueItem{{ID: 1, Job: "group/orchard", Why: "Waiting for big", Since: 1000}})
-	same(t, "machine", core.Agents[0].Running, &boundary.AgentRun{Job: "group/orchard", Number: 3, Display: "group » orchard #3"})
+	same(t, "machine", core.Agents[0].Running, &boundary.AgentRun{Job: "group/orchard", Number: 3})
 	same(t, "machine", string(core.Agents[1].State)+" "+text(core.Agents[1].OfflineReason), "offline Unplugged")
 }
 
@@ -172,9 +172,9 @@ func TestThePagesOfARun(t *testing.T) {
 	same(t, "uploaded", build.Build.Cache.Push.Uploaded, 2)
 	same(t, "warnings", build.Steps[0].Bitbake.Warnings, []string{"WARNING: the oven is <hot>"})
 	same(t, "link", text(build.JenkinsLink), "http://jenkins.example/job/group/job/orchard/1/")
-	same(t, "others", len(build.Others), 2)
 
 	soak := ask[boundary.TestPage](t, run+"tests/group%2Forchard/1/apple/soak_dir")
+	same(t, "others", soak.Others, []boundary.OtherItem{{Kind: boundary.KindTest, Label: "Unit checks", Board: new("apple"), At: "unit_checks"}})
 	failed := soak.Step.Pytest.Tests[1]
 	same(t, "failure", []string{failed.ID, text(failed.Message), text(failed.Summary.Doc), text(failed.Summary.Call), text(failed.Summary.At)}, []string{
 		"checks/soak_dir/test_y.py::TestY::test_dry", "assert 3 == 0", "The barrel stays dry.", "assert wet == 0", "tests/soak_dir/test_y.py:12",

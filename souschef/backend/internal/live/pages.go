@@ -105,20 +105,20 @@ func (l *Live) link(r *runs.Run) *string {
 	return new(fmt.Sprintf("%s%s/%d/", strings.TrimRight(l.links.Jenkins, "/"), upstream.JobPath(r.Job), r.Number))
 }
 
-// others lists the run's builds and test runs, without the ones that skip picks.
-func others(r *runs.Run, skip func(boundary.OtherItem) bool) []boundary.OtherItem {
+// others lists the run's builds and test runs, without the test run of one page and the build it tested.
+func others(r *runs.Run, board, dir string) []boundary.OtherItem {
 	out := []boundary.OtherItem{}
 	for _, b := range r.Builds {
-		out = append(out, boundary.OtherItem{
-			Kind: boundary.KindBuild, Label: b.Label, Board: b.Board, At: b.Page, Verdict: b.Verdict, State: b.State,
-		})
+		if boardOf(b.Board) != board {
+			out = append(out, boundary.OtherItem{Kind: boundary.KindBuild, Label: b.Label, Board: b.Board, At: b.Page})
+		}
 	}
 	for _, t := range r.Tests {
-		out = append(out, boundary.OtherItem{
-			Kind: boundary.KindTest, Label: t.Label, Board: t.Board, At: t.Dir, Verdict: t.Verdict, State: t.State,
-		})
+		if boardOf(t.Board) != board || t.Dir != dir {
+			out = append(out, boundary.OtherItem{Kind: boundary.KindTest, Label: t.Label, Board: t.Board, At: t.Dir})
+		}
 	}
-	return slices.DeleteFunc(out, skip)
+	return out
 }
 
 // run is a run that is held, or one in which there is nothing.
@@ -153,7 +153,6 @@ func (l *Live) Build(job string, number int, page string) (*boundary.BuildPage, 
 			p.Coming = append(p.Coming, c)
 		}
 	}
-	p.Others = others(r, func(o boundary.OtherItem) bool { return o.Kind == boundary.KindBuild && o.At == page })
 	return p, nil
 }
 
@@ -174,9 +173,7 @@ func (l *Live) Tests(job string, number int, board, dir string) (*boundary.TestP
 		p.Step = new(r.Step(*t.StepID).View())
 		l.earlier(p.Step.Pytest, r, board, dir)
 	}
-	p.Others = others(r, func(o boundary.OtherItem) bool {
-		return boardOf(o.Board) == board && (o.Kind == boundary.KindBuild || o.At == dir)
-	})
+	p.Others = others(r, board, dir)
 	return p, nil
 }
 

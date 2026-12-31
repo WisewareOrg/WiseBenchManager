@@ -216,8 +216,7 @@ func (l *Live) machines(ctx context.Context) error {
 			} `json:"assignedLabels"`
 			Work []struct {
 				Run *struct {
-					URL  string `json:"url"`
-					Name string `json:"fullDisplayName"`
+					URL string `json:"url"`
 				} `json:"currentExecutable"`
 			} `json:"executors"`
 		} `json:"computer"`
@@ -235,7 +234,7 @@ func (l *Live) machines(ctx context.Context) error {
 		} `json:"items"`
 	}
 	if err := l.jenkins.JSON(ctx, "/computer/api/json?tree=computer[displayName,offline,offlineCauseReason,numExecutors,"+
-		"assignedLabels[name],executors[currentExecutable[url,fullDisplayName]]]", &nodes); err != nil {
+		"assignedLabels[name],executors[currentExecutable[url]]]", &nodes); err != nil {
 		return err
 	}
 	if err := l.jenkins.JSON(ctx, "/queue/api/json?tree=items[id,why,inQueueSince,stuck,task[name,url]]", &queue); err != nil {
@@ -258,9 +257,7 @@ func (l *Live) machines(ctx context.Context) error {
 			}
 			a.State = boundary.AgentStateBusy
 			if name, number := upstream.JobOf(w.Run.URL); number != 0 {
-				a.Running = &boundary.AgentRun{
-					Job: name, Number: number, Display: cmp.Or(w.Run.Name, fmt.Sprintf("%s #%d", name, number)),
-				}
+				a.Running = &boundary.AgentRun{Job: name, Number: number}
 			}
 		}
 		if c.Offline {

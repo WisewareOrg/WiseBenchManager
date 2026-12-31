@@ -50,7 +50,7 @@ const two = build(
     restored: { tool: 3, lib: 1 },
     recipe_layers: { kernel: 'upper', lib: 'other' },
     layers: { upper: 'main:abcdef0123', other: 'main:999' },
-    sstate: { wanted: 10, local: 6, mirrors: 1, missed: 3, current: 0 },
+    sstate: { wanted: 10, local: 6, mirrors: 1, missed: 3 },
     load: { bucket_s: 5, tasks: [], processor: [1, 0.5, null] },
   }),
   call({
@@ -58,7 +58,7 @@ const two = build(
     duration_ms: 10_000,
     tasks: [task('bundle', 'bundle', 2000, 5000)],
     layers: { upper: 'main:abcdef0123' },
-    sstate: { wanted: 2, local: 1, mirrors: 0, missed: 1, current: 0 },
+    sstate: { wanted: 2, local: 1, mirrors: 0, missed: 1 },
   }),
 );
 

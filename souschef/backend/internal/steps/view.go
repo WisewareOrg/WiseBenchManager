@@ -118,13 +118,13 @@ func Cell(outcome string) boundary.CellState {
 }
 
 var pushLine = regexp.MustCompile(
-	`^sstate push to \S+: scanned (\d+); uploaded (\d+) \([^)]*\); already present (\d+); failed (\d+)`)
+	`^sstate push to \S+: scanned \d+; uploaded (\d+) `)
 
 func readPush(lines []console.Line) *boundary.CachePush {
 	for _, l := range lines {
 		if m := pushLine.FindStringSubmatch(l.Text); m != nil {
 			n := numbers(m)
-			return &boundary.CachePush{Scanned: n[1], Uploaded: n[2], Present: n[3], Failed: n[4]}
+			return &boundary.CachePush{Uploaded: n[1]}
 		}
 	}
 	return nil

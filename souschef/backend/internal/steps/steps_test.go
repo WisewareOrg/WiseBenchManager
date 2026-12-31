@@ -73,7 +73,7 @@ func TestAStepEndsAsItsOutputSays(t *testing.T) {
 
 func TestACachePushIsReadFromItsReport(t *testing.T) {
 	s := read("+ push", "sstate push to http://cache: scanned 9; uploaded 2 (1 MiB); already present 7; failed 1")
-	if s.Push == nil || *s.Push != (boundary.CachePush{Scanned: 9, Uploaded: 2, Present: 7, Failed: 1}) {
+	if s.Push == nil || *s.Push != (boundary.CachePush{Uploaded: 2}) {
 		t.Errorf("got %+v", s.Push)
 	}
 	if read("+ ls").Push != nil {
