@@ -66,7 +66,7 @@ describe('a build whose parts Jenkins cannot give', () => {
 
   it('is read without a console when Jenkins has none', async () => {
     const state = freshState();
-    state.jobs.ci = [build(1)];
+    state.jobs.ci = [build(1, { events: imageRun() })];
     state.missing = ['progressiveHtml'];
     const { hub } = await hubOn(state);
 

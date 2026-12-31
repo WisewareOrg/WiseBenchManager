@@ -3,7 +3,7 @@ import type { BitbakeProgress } from '../../src/lib/parse/bitbake';
 import { parsePytest } from '../../src/lib/parse/pytest';
 import type { BuildItem, BuildView, LaneView, Snapshot, StageView, StepView, TestRunItem } from '../../src/lib/types';
 
-const progress = (over: Partial<BitbakeProgress> = {}): BitbakeProgress => ({
+const progress = (over: Partial<BitbakeProgress>): BitbakeProgress => ({
   phase: 'starting',
   machine: null,
   parse: null,
@@ -38,7 +38,7 @@ export const step = (over: Partial<StepView> = {}): StepView => ({
   ...over,
 });
 
-export const stage = (over: Partial<StageView> = {}): StageView => ({
+export const stage = (over: Partial<StageView>): StageView => ({
   id: 1,
   name: 'image (a)',
   lane: 'a',
@@ -55,7 +55,7 @@ export const stage = (over: Partial<StageView> = {}): StageView => ({
   ...over,
 });
 
-export const lane = (over: Partial<LaneView> = {}): LaneView => ({
+export const lane = (over: Partial<LaneView>): LaneView => ({
   machine: 'a',
   state: 'passed',
   startedAt: 0,

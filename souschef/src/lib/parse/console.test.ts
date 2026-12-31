@@ -276,3 +276,125 @@ describe('console model (what the lines announce)', () => {
     expect(m.stages().map((s) => [s.ended, s.steps.some((x) => x.failed)])).toEqual([[false, false]]);
   });
 });
+
+describe('what each stage checked out', () => {
+  const open = (id: number, enclosingId: number | null, name: string, label: string | null = null): LogEvent => ({
+    type: 'node',
+    id,
+    startId: label === null ? null : id,
+    enclosingId,
+    label,
+    name,
+  });
+  const said = (node: number | null, text: string): LogEvent => ({ type: 'line', node, t: null, text });
+  const checkout = (sha: string, ref = 'origin/main') => `Checking out Revision ${sha} (${ref})`;
+  const A = '1111111111111111';
+  const B = '2222222222222222';
+  const modelOf = (...events: LogEvent[]): ConsoleModel => {
+    const m = new ConsoleModel();
+    m.apply(events);
+    return m;
+  };
+
+  it('gives a stage the commit and message of the checkout made inside it', () => {
+    const m = modelOf(
+      open(2, null, '{ (image)', 'image'),
+      open(3, 2, 'checkout'),
+      said(3, checkout(A)),
+      said(3, 'Commit message: "fix the thing"'),
+    );
+
+    expect(m.stages().map((s) => s.revision)).toEqual([{ commit: A, message: 'fix the thing' }]);
+  });
+
+  it('keeps the build commit from the first checkout, and each stage its own', () => {
+    const m = modelOf(
+      open(2, null, '{ (one)', 'one'),
+      open(3, 2, 'checkout'),
+      open(4, null, '{ (two)', 'two'),
+      open(5, 4, 'checkout'),
+      said(3, checkout(A, 'origin/one')),
+      said(5, checkout(B, 'origin/two')),
+    );
+
+    expect([m.commit, m.ref]).toEqual([A, 'origin/one']);
+    expect(m.stages().map((s) => s.revision?.commit)).toEqual([A, B]);
+  });
+
+  it('ignores a checkout and a commit message that no node wrote, as the pipeline script is read before any stage', () => {
+    const m = modelOf(said(null, checkout(A)), said(null, 'Commit message: "script"'));
+
+    expect([m.commit, m.commitMessage]).toEqual([null, null]);
+  });
+
+  it('keeps the first commit message for the build, and gives a stage with none no message', () => {
+    const m = modelOf(
+      open(2, null, '{ (image)', 'image'),
+      open(3, 2, 'checkout'),
+      said(3, 'Commit message: "first"'),
+      said(3, 'Commit message: "second"'),
+    );
+
+    expect(m.commitMessage).toBe('first');
+    expect(m.stages().map((s) => s.revision)).toEqual([null]);
+  });
+
+  it('gives a stage the checkout of the node block around it, however far up', () => {
+    const m = modelOf(
+      open(10, null, 'node', 'node block'),
+      open(11, 10, 'checkout'),
+      open(12, 10, '{ (outer)', 'outer'),
+      open(13, 12, '{ (inner)', 'inner'),
+      said(11, checkout(A)),
+      said(11, 'Commit message: "from the block"'),
+    );
+
+    expect(m.stages().map((s) => [s.name, s.revision])).toEqual([
+      ['outer', { commit: A, message: 'from the block' }],
+      ['inner', { commit: A, message: 'from the block' }],
+    ]);
+  });
+
+  it('keeps a checkout under the node that wrote it when nothing encloses it, and a stage with nothing around it has none', () => {
+    const m = modelOf(
+      open(2, null, 'checkout'),
+      said(2, checkout(A)),
+      open(5, null, '{ (alone)', 'alone'),
+      open(6, 99, '{ (orphan)', 'orphan'),
+    );
+
+    expect(m.commit).toBe(A);
+    expect(m.stages().map((s) => s.revision)).toEqual([null, null]);
+  });
+
+  it('finds the nearest block through steps that open no block', () => {
+    const m = modelOf(
+      open(10, null, 'node', 'node block'),
+      open(11, 10, 'withEnv'),
+      open(12, 11, 'sh'),
+      open(13, 10, '{ (image)', 'image'),
+      said(12, checkout(A)),
+    );
+
+    expect(m.stages().map((s) => s.revision?.commit)).toEqual([A]);
+  });
+
+  it('stops looking up through steps that enclose each other in a ring', () => {
+    const ring = (id: number, enclosing: number): LogEvent => open(id, enclosing, 'sh');
+    const m = modelOf(ring(2, 3), ring(3, 2), said(2, checkout(A)));
+
+    expect(m.commit).toBe(A);
+  });
+
+  it('survives being saved and loaded, and loads a model stored before revisions were kept', () => {
+    const m = modelOf(open(2, null, '{ (image)', 'image'), open(3, 2, 'checkout'), said(3, checkout(A)));
+    const saved = m.save();
+
+    const same = ConsoleModel.load(JSON.parse(JSON.stringify(saved)) as Saved);
+    const old = Object.fromEntries(Object.entries(saved).filter(([key]) => key !== 'revisions')) as unknown as Saved;
+    const older = ConsoleModel.load(old);
+
+    expect(same.stages().map((s) => s.revision?.commit)).toEqual([A]);
+    expect(older.stages().map((s) => s.revision)).toEqual([null]);
+  });
+});

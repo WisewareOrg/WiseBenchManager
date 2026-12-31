@@ -10,10 +10,9 @@ export function consoleHtml(events: LogEvent[]): string {
   return events
     .map((e) => {
       if (e.type === 'node') {
-        const attrs = [`nodeId="${String(e.id)}"`];
-        if (e.startId !== null) attrs.push(`startId="${String(e.startId)}"`);
-        if (e.enclosingId !== null) attrs.push(`enclosingId="${String(e.enclosingId)}"`);
-        if (e.label !== null) attrs.push(`label="${escape(e.label)}"`);
+        const attrs = Object.entries({ nodeId: e.id, startId: e.startId, enclosingId: e.enclosingId, label: e.label })
+          .filter(([, value]) => value !== null)
+          .map(([name, value]) => `${name}="${escape(String(value))}"`);
         return `<span class="pipeline-new-node" ${attrs.join(' ')}>[Pipeline] ${escape(e.name)}</span>`;
       }
       const stamp =
@@ -95,9 +94,9 @@ export function fakeJenkins(state: FakeState): typeof fetch {
     }
     if (path.startsWith('/computer/')) return json({ computer: state.computers });
     if (path.startsWith('/queue/')) return json({ items: state.queue });
-    const m = /^((?:\/job\/[^/]+)+)\/(\d+)\/(.*)$/.exec(path);
-    if (!m) return missing();
-    const [, jobPath = '', number = '', rest = ''] = m;
+    const { jobPath, number, rest } = (
+      /^(?<jobPath>(?:\/job\/[^/]+)+)\/(?<number>\d+)\/(?<rest>.*)$/.exec(path) as RegExpExecArray
+    ).groups as Record<'jobPath' | 'number' | 'rest', string>;
     const job = jobPath
       .split('/')
       .filter((_, i) => i % 2 === 0 && i > 0)
@@ -116,14 +115,11 @@ export function fakeJenkins(state: FakeState): typeof fetch {
     if (rest.startsWith('wfapi/describe')) return build.stages ? json({ stages: build.stages }) : missing();
     if (rest.startsWith('wfapi/artifacts')) return build.artifacts ? json(build.artifacts) : missing();
     if (rest.startsWith('testReport/')) return build.junit ? json(build.junit) : missing();
-    if (rest.startsWith('logText/progressiveHtml')) {
-      const html = consoleHtml(build.events);
-      const start = Number(/start=(\d+)/.exec(rest)?.at(1) ?? 0);
-      return new Response(html.slice(start), {
-        headers: { 'x-text-size': String(html.length), 'x-more-data': String(build.building) },
-      });
-    }
-    return missing();
+    const html = consoleHtml(build.events);
+    const start = Number((/start=(\d+)/.exec(rest) as RegExpExecArray)[1]);
+    return new Response(html.slice(start), {
+      headers: { 'x-text-size': String(html.length), 'x-more-data': String(build.building) },
+    });
   });
 }
 
@@ -193,6 +189,7 @@ export function imageRun(
     node(b + 3, b + 2, 'sh'),
     node(b + 4, b + 2, 'sh'),
     say(b + 3, t0 + 1000, 'Running on box in /w'),
+    { type: 'line', node: b + 3, t: null, text: 'Cloning into the workspace' },
     say(b + 3, t0 + 1100, '+ just build'),
     say(b + 3, t0 + 1200, `MACHINE = "${lane}"`),
     say(b + 3, t0 + 1300, 'Sstate summary: Wanted 10 Local 8 Mirrors 1 Missed 1 Current 0 (90% match, 90% complete)'),

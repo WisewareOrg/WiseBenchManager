@@ -231,6 +231,16 @@ describe('the console of a run', () => {
     expect(all.text.split('\n').length).toBe(all.total);
   });
 
+  it('is 404 for a run Jenkins cannot be asked about', async () => {
+    current = {
+      run: () => null,
+      open: () => Promise.reject(new UpstreamError('x')),
+      rawLog: () => Promise.resolve(null),
+    } as unknown as Hub;
+
+    expect(await thrown(() => log())).toMatchObject({ status: 404 });
+  });
+
   it('is 404 for a run with no console, and opens a run the hub has not met', async () => {
     await withHub([], (s) => {
       s.jobs.ci = [finished()];
@@ -270,6 +280,12 @@ describe('a Jenkins run, which has no page of its own', () => {
     await withHub([build(7, { events: noTests })]);
 
     expect(await go()).toMatchObject({ status: 307, location: '/builds/ci/7/a' });
+  });
+
+  it('says 404 for a run Jenkins cannot be asked about', async () => {
+    current = { ready: Promise.resolve(), run: () => null, open: () => Promise.reject(new UpstreamError('x')) } as unknown as Hub;
+
+    expect(await go()).toMatchObject({ status: 404 });
   });
 
   it('says 404 for a run that is not there, and for one that holds nothing', async () => {
@@ -391,13 +407,23 @@ describe('/api/live', () => {
     expect((await reader.read()).done).toBe(true);
   });
 
-  it('survives a client that closed the stream under it', async () => {
-    await withHub([finished()]);
+  it('does not release a stream twice when a message still arrives after the reader cancelled it', async () => {
+    const listeners: Array<(payload: string) => void> = [];
+    const unsubscribed = vi.fn();
+    current = {
+      subscribe: (_topic: string, listener: (payload: string) => void) => {
+        listeners.push(listener);
+        return unsubscribed;
+      },
+    } as unknown as Hub;
     const { reader } = open(['core']);
-    await text(reader);
     await reader.cancel();
+    unsubscribed.mockClear();
 
-    await withHub([finished()]);
-    current.touch();
+    listeners.forEach((l) => {
+      l('{}');
+    });
+
+    expect(unsubscribed).not.toHaveBeenCalled();
   });
 });
