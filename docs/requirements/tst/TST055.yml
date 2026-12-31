@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Each cause of a rebuild
+level: 14.1.1
+links:
+- SRS037: 4nHIAwsJxV4Eh8ghAM6c8LA5_m7S4bRLdwoP-MF19JE=
+normative: true
+rationale: |
+  Naming only the nearest link would leave a person to follow the rest by hand. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: iNZSeE_jLEocs_PV37Te1yAJe5Qev1iDsO8ln7gB3p4=
+status: proposed
+text: |
+  Given builds that made a piece of software again because it had itself changed, because something
+  it is made from had changed, because something further back had changed, and because the build
+  caches no longer held it although nothing had changed. Look at that software in each build. Expect
+  the change that set it off, however far back, or the loss from the build caches.
+verification-justification: |
+  Test. It settles one cause at a time; it does not cover software that several changes set off
+  together.
+verification-method: test

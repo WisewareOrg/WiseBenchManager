@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Busy and idle processor
+level: 14.2.1
+links:
+- SRS038: 623NBaRzJlqCeq3FAmOq11WtAt-ideE7mOLIn8moxMI=
+normative: true
+rationale: |
+  A single average would hide a short time in which the processor held everything up. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: CNUYFH6rt6AtP85Tlqe3XREFddueeHRu3evQ0lngfRM=
+status: proposed
+text: |
+  Given a finished build during which the processor was fully in use, partly in use and idle at
+  different times. Look at the build. Expect the correct use for each of those times.
+verification-justification: |
+  Test. It settles the use and its place in time; it does not cover peaks shorter than the record
+  can show.
+verification-method: test

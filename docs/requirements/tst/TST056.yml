@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Cause not recorded
+level: 14.1.2
+links:
+- SRS037: 4nHIAwsJxV4Eh8ghAM6c8LA5_m7S4bRLdwoP-MF19JE=
+normative: true
+rationale: |
+  A guessed cause would send a person after the wrong change. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: djxwMqXuBwqrQ3bEnHwt2HfnqyEiz2Y_EnkKKoqnIw0=
+status: proposed
+text: |
+  Given a build that made a piece of software again and kept no record from which the cause can be
+  told. Look at that software. Expect no cause to be named.
+verification-justification: |
+  Test. It settles that no cause is made up; it does not say why the record is missing.
+verification-method: test
