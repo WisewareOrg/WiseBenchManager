@@ -175,6 +175,8 @@ export interface BuildItem {
 	runRunning: boolean;
 	/** What the pipeline calls it, or "Build" when the run declared nothing. */
 	label: string;
+	/** The agent label the pipeline said it needs, when it was matched to a declared step. */
+	runsOn: string | null;
 	/** Position among the lane's declared steps; runs that declared none are ordered by when they started. */
 	order: number;
 	stepIds: number[];
@@ -191,6 +193,7 @@ export interface TestRunItem {
 	board: string | null;
 	/** What the pipeline calls it, or the suite's own name, humanised, when the run declared nothing. */
 	label: string;
+	runsOn: string | null;
 	order: number;
 	/** The directory pytest was pointed at; `~2` is appended when a run holds it twice. It addresses the page. */
 	dir: string;

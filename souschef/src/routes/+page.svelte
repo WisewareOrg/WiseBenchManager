@@ -14,7 +14,13 @@
 	const href = (i: Item) => (i.kind === 'build' ? buildHref(i.job, i.number, i.board) : testHref(i.job, i.number, i.board, (i as TestRunItem).dir));
 	/** Machines that built come first; the role line says what each has run, or its Jenkins labels when it has run nothing. */
 	const machines = $derived([...core.agents].sort((a, b) => Number(core.builds.some((x) => x.agent === b.name)) - Number(core.builds.some((x) => x.agent === a.name)) || a.name.localeCompare(b.name)));
-	const roleOf = (a: { name: string; labels: string[] }) => [...new Set(items.filter((i) => i.agent === a.name).map((i) => i.label))].join(', ') || a.labels.join(', ');
+	/** What a machine does, in the words the newest run that used it gave its steps; its Jenkins labels when it has run nothing. */
+	const roleOf = (a: { name: string; labels: string[] }) => {
+		const mine = items.filter((i) => i.agent === a.name);
+		const newest = mine.reduce<Item | undefined>((best, i) => (!best || (i.startedAt ?? 0) > (best.startedAt ?? 0) ? i : best), undefined);
+		const labels = mine.filter((i) => i.job === newest?.job && i.number === newest.number).map((i) => i.label);
+		return [...new Set(labels)].join(', ') || a.labels.join(', ');
+	};
 	const lanes = $derived([...new Set([...core.builds.map((b) => b.board), ...core.tests.map((t) => t.board)])].filter((l): l is string => l !== null).sort());
 	const nBuilds = $derived(core.builds.filter((b) => b.state === 'running').length);
 	const nTests = $derived(core.tests.filter((t) => t.state === 'running').length);
@@ -41,7 +47,21 @@
 	const label = (i: Item) => i.label;
 
 	const lastOn = (agent: string) => items.filter((i) => i.agent === agent && i.state !== 'running' && i.endedAt).sort((a, b) => b.endedAt! - a.endedAt!)[0];
-	const lastFinished = (lane: string) => core.tests.find((t) => t.board === lane && t.state !== 'running');
+	/**
+	 * Where a target stands: how the last step its newest run declares (or, for a run that declared nothing, the last
+	 * that ran) last finished. Until that step has finished in the newest run, the run before it that did.
+	 */
+	const standing = (lane: string) => {
+		const mine = [...core.builds.filter((b) => b.board === lane), ...core.tests.filter((t) => t.board === lane)].sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
+		const newest = mine[0];
+		if (!newest) return undefined;
+		const here = (x: { job: string; number: number }) => x.job === newest.job && x.number === newest.number;
+		const last = [...mine.filter(here), ...core.coming.filter((c) => c.board === lane && here(c))].reduce((a, b) => (b.order > a.order ? b : a));
+		// The same step in an earlier run: by the name the plan gave it, or by the agent label it needs, since an older run may have named it differently.
+		const sameStep = (t: (typeof core.tests)[number]) =>
+			t.label === last.label || (last.runsOn !== null && (core.agents.find((x) => x.name === t.agent)?.labels.includes(last.runsOn) ?? false));
+		return core.tests.find((t) => t.board === lane && t.state !== 'running' && sameStep(t)) ?? (core.builds.some((b) => b === last) ? core.tests.find((t) => t.board === lane && t.state !== 'running') : undefined);
+	};
 </script>
 
 <svelte:head><title>Bench · Souschef</title></svelte:head>
@@ -146,7 +166,7 @@
 	<h2 class="head" style="margin-bottom: 16px">Where each target stands</h2>
 	<div class="machines" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
 		{#each lanes as board (board)}
-			{@const t = lastFinished(board)}
+			{@const t = standing(board)}
 			{#if !t}
 				<div class="panel">
 					<p class="small faint">{board}</p>

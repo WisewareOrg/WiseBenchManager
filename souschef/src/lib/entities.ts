@@ -85,7 +85,7 @@ export function derive(v: BuildView): Derived {
 			builds.push({
 				...common, board, stageId: stage.id, state, stoppedAt: !bake.length && state === 'failed' ? stoppedAt(stage) : null,
 				startedAt: from, waitedMs: stage.waitedMs, endedAt: ended, durationMs: ended !== null && from !== null ? ended - from : null,
-				agent: stage.agent, label: 'Build', order: 0, verdict, progress: tasks ? pct(tasks.done, tasks.total) : null, tasks, cache,
+				agent: stage.agent, label: 'Build', runsOn: null, order: 0, verdict, progress: tasks ? pct(tasks.done, tasks.total) : null, tasks, cache,
 				image: v.lanes.find((l) => l.machine === board)?.artifacts[0] ?? null,
 				stepIds: [...bake, ...stage.steps.filter((s) => s.cachePush)].map((s) => s.id), tests: [], siblings: []
 			});
@@ -106,7 +106,7 @@ export function derive(v: BuildView): Derived {
 			const failing = (named ? list.filter((t) => t.state === 'failed') : unnamedFailures(step)).slice(0, 5).map((t) => ({ id: t.id, name: t.name ?? '', tag: t.tag }));
 			const cur = list.find((t) => t.state === 'running');
 			tests.push({
-				...common, board, label: `${suiteName(dir0)} tests`, order: 0, dir: times > 1 ? `${dir0}~${times}` : dir0, stageId: stage.id, stepId: step.id, state: step.state, stoppedAt: null,
+				...common, board, label: `${suiteName(dir0)} tests`, runsOn: null, order: 0, dir: times > 1 ? `${dir0}~${times}` : dir0, stageId: stage.id, stepId: step.id, state: step.state, stoppedAt: null,
 				startedAt: step.startedAt, waitedMs: pytest[0] === step && !bake.length ? stage.waitedMs : 0, endedAt: step.endedAt, durationMs: step.endedAt && step.startedAt ? step.endedAt - step.startedAt : null,
 				agent: stage.agent, verdict: '', progress: step.state === 'running' && total ? pct(done, total) : null,
 				counts: { passed: sum?.passed ?? count(list, 'passed'), failed: failedN, skipped: sum?.skipped ?? count(list, 'skipped'), done, total: total ?? (step.pytest?.summary ? done : null) },
@@ -119,7 +119,7 @@ export function derive(v: BuildView): Derived {
 			const last = stage.steps.findLast((s) => s.state === 'running') ?? stage.steps.at(-1);
 			const name = stageLabel(stage.name);
 			tests.push({
-				...common, board, label: name, order: 0, dir: slug(stage.name), stageId: stage.id, stepId: null, state, stoppedAt: state === 'failed' ? stoppedAt(stage) : null,
+				...common, board, label: name, runsOn: null, order: 0, dir: slug(stage.name), stageId: stage.id, stepId: null, state, stoppedAt: state === 'failed' ? stoppedAt(stage) : null,
 				startedAt: from, waitedMs: stage.waitedMs, endedAt: stage.endedAt, durationMs: stage.endedAt && from ? stage.endedAt - from : null, agent: stage.agent,
 				verdict: '', progress: null, counts: { passed: 0, failed: 0, skipped: 0, done: 0, total: null }, failing: [], current: null, build: null,
 				...(state === 'running' ? { stoppedAt: null } : {})
@@ -140,6 +140,7 @@ export function derive(v: BuildView): Derived {
 			if (at >= 0) {
 				used.add(at);
 				x.label = steps[at].label;
+				x.runsOn = steps[at].runsOn;
 				x.order = at;
 			} else x.order = 100 + position;
 		});
