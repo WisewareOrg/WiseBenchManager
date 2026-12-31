@@ -1,0 +1,19 @@
+active: false
+derived: false
+header: |
+  Pending: Failure without a reason
+level: 2.9.2
+links:
+- SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
+normative: true
+rationale: |
+  A test that says nothing has failed all the same. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: hMpo_EQC_iGsrRq3jtuCgFtVjnF671m0oLbq65yUfcw=
+status: proposed
+text: |
+  Given a test that failed and gave no reason, among others that gave one. Look at the results.
+  Expect the test to be shown as failed, with no reason that it did not give.
+verification-justification: |
+  Test. It settles that a missing reason hides no failure; it does not help to find the reason.
+verification-method: test

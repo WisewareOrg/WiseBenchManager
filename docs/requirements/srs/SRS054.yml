@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Commit of each run
+level: 2.8
+links:
+- SYS002: Ga6ipCjuxNxjAg8iz4Ik3GG3N0wEHvKEwNefKOcvqtw=
+normative: true
+rationale: |
+  A failure can only be put down to a change by someone who knows which state of the source it
+  happened in.
+ref: ''
+reviewed: ESCL0k3jZ4O-RkDk8mxf-TJVUSl2nqWfXaegI7jGvVA=
+status: proposed
+text: |
+  For each run, Souschef shall show the commit of the project's source that it built or tested.
+verification-justification: |
+  Test. Its checks compare the commit shown with that of known runs; they do not cover source that a
+  build fetches from elsewhere.
+verification-method: test

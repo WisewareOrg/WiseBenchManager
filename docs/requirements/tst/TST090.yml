@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Commit not known
+level: 2.8.2
+links:
+- SRS054: Cw4MS5Nlao2EBXyWwEsHks_Zu5s6nXMkouNzrvA4fug=
+normative: true
+rationale: |
+  A wrong commit would send a person looking for a fault in the wrong change. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: f7Q6m2d-5umNs3cFY08ypMHq1o5rM-dMCydmyhjC6g8=
+status: proposed
+text: |
+  Given a run that failed before it had fetched the project's source. Look at the run. Expect no
+  commit to be shown as the one it built or tested.
+verification-justification: |
+  Test. It settles that nothing is made up; it does not say why the source could not be fetched.
+verification-method: test

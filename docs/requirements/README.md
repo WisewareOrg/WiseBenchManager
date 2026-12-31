@@ -21,6 +21,7 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 |---|---|
 | CI server | The server that starts the builds and tests and keeps what they leave |
 | Project | A product's source with its pipeline on the CI server; one that builds with Yocto, as Souschef serves no other for now |
+| Commit | One recorded state of a project's source |
 | Run | One run of a project's pipeline on the CI server; it can hold builds, test runs or both |
 | Build | The part of a run that makes one or more build products |
 | Build product | An image, or anything else that a build makes to be used outside it; it goes by its name, and a build that makes several, or was to make them, is a build of each |

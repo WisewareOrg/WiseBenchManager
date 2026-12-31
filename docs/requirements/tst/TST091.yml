@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Different reasons
+level: 2.9.1
+links:
+- SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
+normative: true
+rationale: |
+  A reason beside the wrong test misleads more than none. It waits for its test, due in pull request
+  #236.
+ref: ''
+reviewed: eDKVYyFGW8h1as57pe6gE5a55VDxS_QiUQdkl6qb7ME=
+status: proposed
+text: |
+  Given a test run with a test that failed because a measured value was beyond its limit, one that
+  failed for another reason, one that stopped on an error, one whose reason runs over many lines,
+  and tests that passed. Look at the results. Expect the whole of each reason beside the test that
+  gave it, and none beside the others.
+verification-justification: |
+  Test. It settles that each reason is complete and in its place; it does not show that a person
+  understands it.
+verification-method: test
