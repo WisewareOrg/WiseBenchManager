@@ -9,7 +9,7 @@ rationale: |
   The CI server clears out old runs to save space, and a slow change in a product shows only over a
   longer time than it keeps them.
 ref: ''
-reviewed: h-VO3uot0ofl6i3DgmZXI3t8kTVDADGm6eedjeGR-_s=
+reviewed: r_M9Zy0V0Ib8rXFd0FBMpbEqP1eeEn5wCYNKZf71Rg4=
 status: proposed
 text: |
   Souschef shall keep the figures of every run for good.

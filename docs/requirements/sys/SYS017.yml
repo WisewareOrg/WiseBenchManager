@@ -8,7 +8,7 @@ normative: true
 rationale: |
   Settings that exist only in a running Souschef are lost with it, and nobody remembers them all.
 ref: ''
-reviewed: QLvTxRIiGqJpkio1gby5iRyKrmvy23lt8QevZKjsGDE=
+reviewed: -t5NI-WTxFU1AEim6b3gw3JV3vU6TFbaxYCaE-si84U=
 status: proposed
 text: |
   Souschef shall let its operator bring back every one of its settings when it is set up again.

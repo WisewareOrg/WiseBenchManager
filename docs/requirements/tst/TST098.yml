@@ -4,13 +4,13 @@ header: |
   Pending: Storage lost
 level: 16.3.1
 links:
-- SRS060: null
+- SRS060: -fPPDNqYh-fcVcAdFdxhSLvFGGTP8vqfu7tGrwLvSw4=
 normative: true
 rationale: |
   A copy made while something is being written can turn out to be useless on the day it is needed.
   It waits for its test, due in pull request #236.
 ref: ''
-reviewed: null
+reviewed: Zft-zhflhnKAAC4Nay23QEb1CZlOE7BSIRk3HTyftRM=
 status: proposed
 text: |
   Given the figures of several runs, some of which the CI server has deleted, and a copy of them

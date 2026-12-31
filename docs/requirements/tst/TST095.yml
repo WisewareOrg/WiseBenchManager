@@ -4,13 +4,13 @@ header: |
   Pending: Set up on another machine
 level: 17.1.1
 links:
-- SRS058: EPr8n1NUqx9DbPChEuE9pecIDJvnBv6bdSQbU8MM0TA=
+- SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
 normative: true
 rationale: |
   A setting that was forgotten shows only when nothing is there from before. It waits for its test,
   due in pull request #236.
 ref: ''
-reviewed: WrMcwktVD5DJsAyHgbUpuXDiA5Vj3VRq0hrwcwxYKqQ=
+reviewed: jEaojo5cRN7nk7ePfa2uRgmEA6Km5oVPB-MQm9Zeg2I=
 status: proposed
 text: |
   Given a Souschef in which every setting has a value other than its default, and a copy of its

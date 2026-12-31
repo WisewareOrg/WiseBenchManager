@@ -4,13 +4,13 @@ header: |
   Figures from a kept copy
 level: 16.3
 links:
-- SYS016: null
+- SYS016: r_M9Zy0V0Ib8rXFd0FBMpbEqP1eeEn5wCYNKZf71Rg4=
 normative: true
 rationale: |
   Storage fails sooner or later, and for runs that the CI server has deleted there is nothing else
   to take the figures from.
 ref: ''
-reviewed: null
+reviewed: qw_UkC98760F6XIzlUF5K3WGLKNXk2bqkLOFmxHJya0=
 status: proposed
 text: |
   Souschef shall let its operator bring back the figures of every recorded run from a copy made

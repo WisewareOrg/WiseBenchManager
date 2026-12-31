@@ -4,13 +4,13 @@ header: |
   Pending: Changed settings, newer version
 level: 17.1.2
 links:
-- SRS058: EPr8n1NUqx9DbPChEuE9pecIDJvnBv6bdSQbU8MM0TA=
+- SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
 normative: true
 rationale: |
   Souschef is often set up again with a newer version, and an older value must not come back. It
   waits for its test, due in pull request #236.
 ref: ''
-reviewed: FUk9ueMzsBtkhWc8s9qIqxT8H1uRBaHURxwFCiGlgJU=
+reviewed: 0b5bHuTQ7UHeSqIlicfNQUIFVeE4-4JLIW5W_KzGFQg=
 status: proposed
 text: |
   Given a Souschef in which some settings were changed and one was put back to its default after a
