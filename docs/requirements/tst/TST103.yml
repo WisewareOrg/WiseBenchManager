@@ -1,0 +1,28 @@
+active: false
+derived: false
+header: |
+  Pending: Missed often, once and never
+level: 5.13.1
+links:
+- SRS062: r_lkD3OB9qkWF8cJG9x45atsRAgRd3r_UfJOMUkbip0=
+normative: true
+rationale: |
+  A build that found the software has no part in what its absence cost. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: U-Wenvr8r7RjvtCaLvcB0qbPsvJ6z7qpKKba6KzcTKU=
+status: proposed
+text: |
+  Given finished builds of two projects and for two kinds of machine, within the stated time, and
+  software of which none of them, one of them, exactly the stated number and more missed an output
+  that they looked for in the build caches. Among it are a piece with long steps that few builds
+  missed, one with short steps that many missed, one of which other outputs were found, one missed
+  on each kind of machine by one build, one that a further build found, one whose steps ran at the
+  same time, and one missed once in a past run and once in a run that is still going. Look at the
+  list for each project. Expect exactly the software that at least the stated number of the
+  project's own builds in past runs missed, each with the sum of the times of its steps in those
+  builds alone, longest first.
+verification-justification: |
+  Test. It settles which software is listed, the times and the order; it does not settle the order
+  of software with equal times.
+verification-method: test

@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Contents not known
+level: 6.6.2
+links:
+- SRS063: lKALYfNAoPMes6ct8PhLVgsCfDkDAt4baRjQfwM8mF4=
+normative: true
+rationale: |
+  A build cache can tell how full it is and still not tell what fills it. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: SgIF6mcW-4ASldGikTpQWBhJelXbw2fNEeR8QUOCO3k=
+status: proposed
+text: |
+  Given a build cache whose space can be read and whose contents cannot. Look at the space of each
+  piece of software in it. Expect the build cache not to be shown as holding no software.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for nothing; it does not say why the contents
+  cannot be read.
+verification-method: test

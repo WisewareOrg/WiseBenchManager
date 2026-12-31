@@ -1,0 +1,24 @@
+active: false
+derived: false
+header: |
+  Pending: Misses recent and long ago
+level: 5.13.2
+links:
+- SRS062: r_lkD3OB9qkWF8cJG9x45atsRAgRd3r_UfJOMUkbip0=
+normative: true
+rationale: |
+  A project that is seldom built must keep its list while its tests run daily. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: EIesJ9lIwmfUB9SZlZnXcOZ4om9C8MPk2iC4MYHhLHM=
+status: proposed
+text: |
+  Given a project whose latest past run with a build is longer ago than the stated time, with runs
+  since that only tested. Given two pieces of software that the stated number of its builds missed
+  in the build caches, the earliest of those builds slightly less than the stated time before that
+  latest run for the one, and slightly more for the other. Look at the list. Expect only the
+  first.
+verification-justification: |
+  Test. It settles both sides of the stated time and what it counts from; it does not show that
+  the period is well chosen.
+verification-method: test

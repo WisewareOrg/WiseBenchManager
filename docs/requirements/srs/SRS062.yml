@@ -1,0 +1,24 @@
+active: true
+derived: false
+header: |
+  Software that keeps missing
+level: 5.13
+links:
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
+normative: true
+rationale: |
+  What the build caches lack again and again costs build time that no single build shows, and the
+  longest total is where a remedy saves most. The number of builds and the period are first
+  settings, the period being that of the lists of what to improve.
+ref: ''
+reviewed: yVTPNRKQCvtO9NQcMiFNDiuLbSmkL0bXifKa6Q3Gq6A=
+status: proposed
+text: |
+  For each project, Souschef shall list the software of which at least two finished builds, in the
+  past runs of the 30 days up to the latest past run with a build, did not find an output that
+  they looked for in the build caches, with the total time that its steps took in those builds,
+  longest first.
+verification-justification: |
+  Test. Its checks compare the list and the times with those of known builds; they do not say why
+  the build caches lacked an output, nor how much sooner a build would have ended with it.
+verification-method: test
