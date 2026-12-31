@@ -5,38 +5,57 @@ import { Jenkins } from './jenkins';
 import { Store } from './store';
 
 let hub: Hub | null = null;
-const env = process.env;
 
-function required(name: string): string {
-	const v = env[name];
-	if (!v) throw new Error(`${name} is not set`);
-	return v;
+/** An environment variable as set, empty or not. */
+function raw(name: string): string | undefined {
+  return process.env[name];
 }
 
+/** An environment variable that is set to something, or undefined when it is unset or empty. */
+function filled(name: string): string | undefined {
+  const v = raw(name);
+  return v === undefined || v === '' ? undefined : v;
+}
+
+function required(name: string): string {
+  const v = raw(name);
+  if (!v) throw new Error(`${name} is not set`);
+  return v;
+}
+
+/** The one Hub of the process, built from the environment on first use. */
 export function getHub(): Hub {
-	if (hub) return hub;
-	const jenkins = new Jenkins({ url: required('JENKINS_URL'), user: required('JENKINS_USER'), password: required('JENKINS_PASSWORD') });
-	const bakery = env.BAKERY_URL
-		? new Bakery({
-				url: env.BAKERY_URL,
-				org: required('BAKERY_ORG'),
-				projects: (env.BAKERY_PROJECTS ?? '').split(',').map((p) => p.trim()).filter(Boolean),
-				devLogin: env.BAKERY_DEV_LOGIN === '1'
-			})
-		: null;
-	hub = new Hub(
-		{
-			jenkinsPublicUrl: env.JENKINS_PUBLIC_URL || env.JENKINS_URL!,
-			bakeryPublicUrl: env.BAKERY_PUBLIC_URL || env.BAKERY_URL || '',
-			historyDepth: Number(env.HISTORY_DEPTH ?? 30),
-			watchedMs: Number(env.WATCHED_POLL_MS ?? 3000),
-			idleMs: Number(env.IDLE_POLL_MS ?? 30000),
-			cachesMs: 60000,
-			recordsDir: env.SOUSCHEF_RECORDS_DIR || undefined
-		},
-		jenkins,
-		bakery,
-		new Store(env.SOUSCHEF_DATA_DIR ?? 'data')
-	);
-	return hub;
+  if (hub) return hub;
+  const jenkins = new Jenkins({
+    url: required('JENKINS_URL'),
+    user: required('JENKINS_USER'),
+    password: required('JENKINS_PASSWORD'),
+  });
+  const bakeryUrl = filled('BAKERY_URL');
+  const bakery = bakeryUrl
+    ? new Bakery({
+        url: bakeryUrl,
+        org: required('BAKERY_ORG'),
+        projects: (raw('BAKERY_PROJECTS') ?? '')
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean),
+        devLogin: raw('BAKERY_DEV_LOGIN') === '1',
+      })
+    : null;
+  hub = new Hub(
+    {
+      jenkinsPublicUrl: filled('JENKINS_PUBLIC_URL') ?? required('JENKINS_URL'),
+      bakeryPublicUrl: filled('BAKERY_PUBLIC_URL') ?? bakeryUrl ?? '',
+      historyDepth: Number(raw('HISTORY_DEPTH') ?? 30),
+      watchedMs: Number(raw('WATCHED_POLL_MS') ?? 3000),
+      idleMs: Number(raw('IDLE_POLL_MS') ?? 30000),
+      cachesMs: 60000,
+      recordsDir: filled('SOUSCHEF_RECORDS_DIR'),
+    },
+    jenkins,
+    bakery,
+    new Store(raw('SOUSCHEF_DATA_DIR') ?? 'data'),
+  );
+  return hub;
 }

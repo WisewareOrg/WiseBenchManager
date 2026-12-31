@@ -1,3 +1,4 @@
 import { redirect } from '@sveltejs/kit';
 
-export const load = () => redirect(308, '/builds');
+/** The old history page is the builds page now. */
+export const load = (): never => redirect(308, '/builds');
