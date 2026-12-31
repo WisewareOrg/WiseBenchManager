@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Failures stand out
+level: 4.1
+links:
+- SYS004: fGvcuH0to79tCqj0ZoirFzUPS_r28vetqAbESTKxAWE=
+normative: true
+rationale: |
+  A failure is the first thing a person has to know about, whichever screen they are on.
+ref: ''
+reviewed: _4JS5saBBInDVe93kcWekyUKHdkqXIzcf8XYTltN1mc=
+status: proposed
+text: |
+  Wherever Souschef shows a build, a test run or a test that failed, it shall make it stand out.
+verification-justification: |
+  Test. Its check looks at failures on every screen that shows them; it does not show that a person
+  notices them.
+verification-method: test

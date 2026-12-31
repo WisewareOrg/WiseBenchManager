@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Failures among passes
+level: 4.1.1
+links:
+- SRS022: eF4oYqelgZofg1kHxwMzkkEr7rL1OrJGxavV2dQX2jE=
+normative: true
+rationale: |
+  A failure that is plain on one screen and missed on another would still be missed. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: 5sgIa9_eQ2XF1MkRvuG55zjs3tbS9OCtWF_9DXSxkxo=
+status: proposed
+text: |
+  Given builds, test runs and tests that failed, among others that passed. Look at every screen that
+  shows them. Expect each one that failed to stand out.
+verification-justification: |
+  Test. It settles that failures are marked on every screen there is when it runs; it does not cover
+  a run that someone stopped.
+verification-method: test

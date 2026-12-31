@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Silent runs stand out
+level: 4.4
+links:
+- SYS004: fGvcuH0to79tCqj0ZoirFzUPS_r28vetqAbESTKxAWE=
+normative: true
+rationale: |
+  A run that has been silent this long is probably stuck, and it holds a machine that others wait
+  for. The figure is a first setting, to be corrected when it proves too short or too long.
+ref: ''
+reviewed: VEebvOBLHif9pcLZzYxtXViHOKTgsI74X1vf0ZCFBzo=
+status: proposed
+text: |
+  Wherever Souschef shows a run that has started, has not finished and has written nothing to its
+  log for 30 minutes, it shall make it stand out.
+verification-justification: |
+  Test. Its check tries silences around the figure; it does not tell a stuck run from one that is
+  slow and quiet.
+verification-method: test

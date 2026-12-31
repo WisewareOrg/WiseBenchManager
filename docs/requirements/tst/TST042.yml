@@ -1,0 +1,24 @@
+active: false
+derived: false
+header: |
+  Pending: Thin and wide margins
+level: 11.2.1
+links:
+- SRS027: xuCB8OKL9dKTaB4bTqrxfdjCE7JFVQ5-8C-3zT5e_zU=
+normative: true
+rationale: |
+  Values in different units are easily ranked by their bare numbers, which says nothing. It waits
+  for its test, due in pull request #236.
+ref: ''
+reviewed: yIJOEC53rQ1TG5EMNJq48S-YQs9VloFJIZwVYEg4fpE=
+status: proposed
+text: |
+  Given measured values in different units, some beyond their limits, one exactly at its limit and
+  some inside, for limits that are a maximum and limits that are a minimum, ranked differently on
+  two kinds of machine. Look at the ranking for each kind of machine. Expect the values in the order
+  of the share each had left when last measured, least first, and so those beyond their limits
+  before all others.
+verification-justification: |
+  Test. It settles the order over known values; it does not settle the order of values with equal
+  shares.
+verification-method: test

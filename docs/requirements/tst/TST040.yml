@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Runs that fell silent
+level: 4.4.1
+links:
+- SRS025: nbA3I_ivEdKOnjKd_G9MEcvMvoeBXyQV2t_tBxdVMA0=
+normative: true
+rationale: |
+  A stuck run gives no other sign of being stuck. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: 9FsBGxIIKm4dH-Qu4AvLIZ7dCpWW3IIJCQl4Y6luRJ8=
+status: proposed
+text: |
+  Given unfinished runs that have written nothing for exactly the stated time and for longer. Look
+  at every screen that shows them. Expect each of them to stand out.
+verification-justification: |
+  Test. It settles the figure from above; shorter silences are left to the check of what stays
+  quiet.
+verification-method: test

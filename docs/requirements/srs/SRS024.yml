@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Values close to a limit stand out
+level: 4.3
+links:
+- SYS004: fGvcuH0to79tCqj0ZoirFzUPS_r28vetqAbESTKxAWE=
+normative: true
+rationale: |
+  A value this close can cross its limit with the next small change. The figure is a first setting,
+  to be corrected when it proves too strict or too loose.
+ref: ''
+reviewed: IFCMgsRz9xfChmBS26VIi8sk6ItJeaicbgqrwTv1UgI=
+status: proposed
+text: |
+  Wherever Souschef shows a measured value that is within its limit by less than 10 % of that limit,
+  it shall make it stand out.
+verification-justification: |
+  Test. Its check tries values around the figure; it does not cover a limit of zero, of which there
+  is no share to take.
+verification-method: test

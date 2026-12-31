@@ -1,4 +1,4 @@
-active: false
+active: true
 derived: false
 header: |
   What matters stands out
@@ -7,13 +7,13 @@ links: []
 normative: true
 rationale: |
   A screen that gives everything the same weight leaves a person to search it for the one thing they
-  came for. It is inactive until what counts as mattering is settled, and the requirements that
-  state it are added in pull request #236.
+  came for.
 ref: ''
-reviewed: 2COn2xglauTps2hPyKeYx8i6BuSzVm0VqUtQdS1zA_E=
+reviewed: fGvcuH0to79tCqj0ZoirFzUPS_r28vetqAbESTKxAWE=
 status: proposed
 text: |
   On every screen, Souschef shall make what matters stand out from the rest.
 verification-justification: |
-  Test. Nothing checks it yet, because what counts as mattering is not settled.
+  Test. It rests on the checks beneath it of what stands out and of what stays quiet; whether these
+  are the right things to stand out is learned in use.
 verification-method: test
