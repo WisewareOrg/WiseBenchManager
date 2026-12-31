@@ -95,12 +95,9 @@ func (s *Store) Known(ctx context.Context) ([]Known, error) {
 	return out, err
 }
 
-// Load gives what is stored of a run, or ErrUnknown.
+// Load gives what is stored of a run.
 func (s *Store) Load(ctx context.Context, run Key) (*Run, error) {
 	r, err := s.queries.LoadRun(ctx, repository.LoadRunParams{Job: clean(run.Job), Number: int64(run.Number), Started: run.Started})
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = ErrUnknown
-	}
 	if err != nil {
 		return nil, err
 	}
