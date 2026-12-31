@@ -3,8 +3,8 @@
   wrong.
 -->
 <script lang="ts">
-  import { clock, cap, dur, n, pct, plural, stepName } from '$lib/words';
-  import type { StepView } from '$lib/types';
+  import { clock, cap, dur, n, pct, plural, stepName } from '#lib/words';
+  import type { StepView } from '#lib/types';
   import Bar from './Bar.svelte';
   import Mark from './Mark.svelte';
 

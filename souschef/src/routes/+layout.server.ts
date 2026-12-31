@@ -1,5 +1,5 @@
-import { getHub } from '$lib/server';
-import type { Snapshot } from '$lib/types';
+import { getHub } from '#lib/server';
+import type { Snapshot } from '#lib/types';
 
 /** Runs once per visit: later navigation is served from the live store, not from the server. */
 export const load = async (): Promise<{ snapshot: Snapshot }> => {

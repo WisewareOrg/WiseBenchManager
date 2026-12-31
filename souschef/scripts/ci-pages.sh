@@ -6,13 +6,16 @@ cd "$(dirname "$0")/../.."
 
 mock=""
 app=""
+data=""
 cleanup() {
   [ -z "$app" ] || kill "$app" 2>/dev/null || true
   [ -z "$mock" ] || kill "$mock" 2>/dev/null || true
+  [ -z "$data" ] || rm -rf "$data"
 }
 trap cleanup EXIT
 
 npm run build --workspace souschef
+data=$(mktemp -d)
 cd souschef
 
 MOCK_PORT=18191 node scripts/mock-upstream.mjs &
@@ -20,7 +23,7 @@ mock=$!
 
 JENKINS_URL=http://127.0.0.1:18191/jenkins JENKINS_USER=ci JENKINS_PASSWORD=ci \
   BAKERY_URL=http://127.0.0.1:18191/bakery BAKERY_ORG=org BAKERY_PROJECTS=proj BAKERY_DEV_LOGIN=1 \
-  SOUSCHEF_DATA_DIR="$(mktemp -d)" HOST=127.0.0.1 PORT=18193 WATCHED_POLL_MS=1000 \
+  SOUSCHEF_DATA_DIR="$data" HOST=127.0.0.1 PORT=18193 WATCHED_POLL_MS=1000 \
   node build &
 app=$!
 

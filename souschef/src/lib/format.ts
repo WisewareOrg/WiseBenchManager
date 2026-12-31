@@ -19,7 +19,7 @@ export function bytes(n: number | null | undefined): string {
     v /= 1024;
     i++;
   }
-  return `${v >= 100 || i === 0 ? String(Math.round(v)) : v.toFixed(1)} ${units.at(i) ?? ''}`;
+  return `${v >= 100 || i === 0 ? String(Math.round(v)) : v.toFixed(1)} ${units.at(i)!}`;
 }
 
 /** A fraction as a percentage with the given digits; a dash when unknown. */

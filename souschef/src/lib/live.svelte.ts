@@ -28,7 +28,7 @@ export class Live {
   /** The one sentence for the live region: a run finishing. */
   announcement: string = $state('');
 
-  /** How many pages ask for each topic. Plain, not reactive: `use` runs inside page effects, which must not re-run on it. */
+  /** How many pages ask for each topic. Plain, not reactive: `use` runs inside page effects, which must not re-run. */
   private wanted: Record<string, number> = {};
   private source: EventSource | null = null;
   private pending = false;

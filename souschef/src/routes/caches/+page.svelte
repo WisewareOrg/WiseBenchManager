@@ -1,13 +1,13 @@
 <!-- @component What bakery holds for each project, which caches each build found, and the collector. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { ago, bytes, goDuration } from '$lib/format';
-  import { buildHref } from '$lib/format';
-  import { getLive } from '$lib/live.svelte';
-  import { n, pct, plural } from '$lib/words';
-  import Lead from '$lib/components/Lead.svelte';
-  import Mark from '$lib/components/Mark.svelte';
-  import { cachesLead } from '$lib/lead';
+  import { ago, bytes, goDuration } from '#lib/format';
+  import { buildHref } from '#lib/format';
+  import { getLive } from '#lib/live.svelte';
+  import { n, pct, plural } from '#lib/words';
+  import Lead from '#lib/components/Lead.svelte';
+  import Mark from '#lib/components/Mark.svelte';
+  import { cachesLead } from '#lib/lead';
   import type { load } from './+page.server';
 
   const { data }: { data: Awaited<ReturnType<typeof load>> } = $props();

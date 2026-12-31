@@ -1,7 +1,7 @@
 import type { ServerLoadEvent } from '@sveltejs/kit';
-import { getHub } from '$lib/server';
-import { UpstreamError } from '$lib/server/upstream';
-import type { BuildPage } from '$lib/types';
+import { getHub } from '#lib/server';
+import { UpstreamError } from '#lib/server/upstream';
+import type { BuildPage } from '#lib/types';
 
 /** One board's build page, opening the run from Jenkins when the hub does not hold it yet. */
 export const load = async ({

@@ -103,7 +103,7 @@ function readSetup(p: BitbakeProgress, text: string): void {
     p.phase = 'initialising tasks';
   }
   const machine = MACHINE.exec(text);
-  if (machine) p.machine = machine.at(1) ?? null;
+  if (machine) p.machine = machine.at(1)!;
   const s = SSTATE.exec(text);
   if (s) {
     p.sstate = {
@@ -137,7 +137,7 @@ function readCounts(p: BitbakeProgress, text: string): void {
 function readTask(r: Reading, text: string, at: number | null): void {
   const m = TASK.exec(text);
   if (!m) return;
-  const [, full = '', task = '', outcome = ''] = m;
+  const [full, task, outcome] = [m.at(1)!, m.at(2)!, m.at(3)!];
   const key = `${full}:${task}`;
   r.running.delete(key);
   if (outcome === 'Started') r.running.set(key, { recipe: recipeName(full), task, since: at });
@@ -197,7 +197,7 @@ export function parseBitbake(lines: Line[]): BitbakeProgress {
     let level = 'INFO';
     const kas = KAS.exec(text);
     if (kas) {
-      level = kas.at(1) ?? level;
+      level = kas.at(1)!;
       text = text.slice(kas[0].length);
     }
     readPhase(r.p, text);

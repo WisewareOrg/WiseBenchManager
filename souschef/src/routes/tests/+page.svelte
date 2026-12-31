@@ -4,12 +4,12 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { buildHref, testHref } from '$lib/format';
-  import { getLive } from '$lib/live.svelte';
-  import { clock, dur, plural, short } from '$lib/words';
-  import Lead from '$lib/components/Lead.svelte';
-  import Mark from '$lib/components/Mark.svelte';
-  import { newestTests, testsLead } from '$lib/lead';
+  import { buildHref, testHref } from '#lib/format';
+  import { getLive } from '#lib/live.svelte';
+  import { clock, dur, plural, short } from '#lib/words';
+  import Lead from '#lib/components/Lead.svelte';
+  import Mark from '#lib/components/Mark.svelte';
+  import { newestTests, testsLead } from '#lib/lead';
 
   const live = getLive();
   const core = $derived(live.core!);
@@ -107,7 +107,8 @@
       {/each}
     </div>
     <p class="small faint" style="margin-top: 16px">
-      {plural(list.length, 'test run')}, every test run of the runs Jenkins still holds. In each strip, width is time and a tall cell is a failure.
+      {plural(list.length, 'test run')}, every test run of the runs Jenkins still holds. In each strip, width is time
+      and a tall cell is a failure.
     </p>
   {:else}
     <p class="empty">{core.jenkins.ok ? 'Jenkins holds no test runs yet.' : 'No test runs have been read yet.'}</p>

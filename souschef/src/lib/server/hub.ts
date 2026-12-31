@@ -96,7 +96,7 @@ interface Computer {
 function runningOn(exec: { url?: string; fullDisplayName?: string } | null): AgentView['running'] {
   const m = exec?.url ? /\/((?:job\/[^/]+\/)+)(\d+)\/?$/.exec(new URL(exec.url, 'http://x').pathname) : null;
   if (!m) return null;
-  const [, path = '', n = ''] = m;
+  const [path, n] = [m.at(1)!, m.at(2)!];
   const job = path
     .split('/')
     .filter((_, i) => i % 2 === 1)
@@ -240,13 +240,11 @@ export class Hub {
     if (topic === 'caches') return JSON.stringify(this.cachesSnap);
     const t = /^test:(.+)#(\d+):([^:]+):(.+)$/.exec(topic);
     if (t) {
-      const [, job = '', number = '', board = '', dir = ''] = t;
-      return JSON.stringify(this.testPage(job, Number(number), board, dir));
+      return JSON.stringify(this.testPage(t.at(1)!, Number(t.at(2)), t.at(3)!, t.at(4)!));
     }
     const b = /^build:(.+)#(\d+):([^:]+)$/.exec(topic);
     if (!b) return 'null';
-    const [, job = '', number = '', board = ''] = b;
-    return JSON.stringify(this.buildPage(job, Number(number), board));
+    return JSON.stringify(this.buildPage(b.at(1)!, Number(b.at(2)), b.at(3)!));
   }
 
   private publish(topic: string): void {
@@ -534,7 +532,7 @@ export class Hub {
     const step =
       run.stepId === null
         ? null
-        : (p.view.stages.find((s) => s.id === run.stageId)?.steps.find((s) => s.id === run.stepId) ?? null);
+        : p.view.stages.find((s) => s.id === run.stageId)!.steps.find((s) => s.id === run.stepId)!;
     const build = p.d.builds.find((b) => b.board === run.board) ?? null;
     return {
       run,
@@ -549,10 +547,10 @@ export class Hub {
     const p = this.pageParts(job, number);
     const build = p?.d.builds.find((b) => b.board === boardOf(board));
     if (!p || !build) return null;
-    const stage = p.view.stages.find((s) => s.id === build.stageId);
+    const stage = p.view.stages.find((s) => s.id === build.stageId)!;
     return {
       build,
-      steps: (stage?.steps ?? []).filter((s) => build.stepIds.includes(s.id)),
+      steps: stage.steps.filter((s) => build.stepIds.includes(s.id)),
       tests: p.d.tests.filter((t) => t.board === build.board),
       coming: p.d.coming.filter((c) => c.board === build.board && c.kind === 'test'),
       others: this.others(p.d, { kind: 'build', board: build.board, dir: null }),
@@ -716,8 +714,7 @@ export class Hub {
     const artifact = e.view.artifacts.find((a) => a.path === `records/${file}` || a.path.endsWith(`/records/${file}`));
     if (!artifact) return { status: 'none' };
     try {
-      const res = await this.download(job, number, artifact.path);
-      if (!res) return { status: 'none' };
+      const res = (await this.download(job, number, artifact.path))!;
       const text = await res.text();
       const state = parse(text);
       if (state.status === 'ready') await this.store.saveRecord(job, number, machine, text);
@@ -768,13 +765,14 @@ export class Hub {
 
   /** A finished run's records are read once, when it settles, so a page never waits for Jenkins to show them. */
   private async keepRecords(e: Entry): Promise<void> {
-    for (const a of e.view?.artifacts ?? []) {
+    for (const a of e.view!.artifacts) {
       const m = /(?:^|\/)records\/build-(.+)\.json$/.exec(a.path);
-      const [, machine = ''] = m ?? [];
-      if (!m || (await this.store.loadRecord(e.job, e.number, machine))) continue;
+      if (!m) continue;
+      const machine = m.at(1)!;
+      if (await this.store.loadRecord(e.job, e.number, machine)) continue;
       try {
-        const res = await this.download(e.job, e.number, a.path);
-        if (res) await this.store.saveRecord(e.job, e.number, machine, await res.text());
+        const res = (await this.download(e.job, e.number, a.path))!;
+        await this.store.saveRecord(e.job, e.number, machine, await res.text());
       } catch {
         /* the page asks again when it is opened */
       }

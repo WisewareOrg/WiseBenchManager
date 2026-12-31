@@ -4,9 +4,9 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { chainBlocks, timeline } from '$lib/buildview';
-  import type { BuildRecord } from '$lib/records';
-  import { dur } from '$lib/words';
+  import { chainBlocks, timeline } from '#lib/buildview';
+  import type { BuildRecord } from '#lib/records';
+  import { dur } from '#lib/words';
 
   const { record, base, tall = false }: { record: BuildRecord; base: string; tall?: boolean } = $props();
   const axis = $derived(timeline(record));

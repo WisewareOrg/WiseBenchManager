@@ -116,7 +116,7 @@ function bitbakeState(bitbake: BitbakeProgress, step: StepLog, open: boolean, ab
   if (failed || step.failed) return 'failed';
   if (open && bitbake.phase !== 'finished') return 'running';
   if (bitbake.summary) return 'passed';
-  return open ? 'running' : 'unknown';
+  return 'unknown';
 }
 
 /** The state of a pytest step from its run. */
@@ -235,7 +235,7 @@ export class Analyser {
 
     const lanes = laneViews(stages, meta.artifacts);
     const allSteps = stages.flatMap((s) => s.steps);
-    // The revision Jenkins records for the run is the one the pipeline script was read from; a stage's own checkout can differ.
+    // The revision Jenkins records for the run is where the pipeline script was read from; a stage's checkout can differ.
     const revision = model.commit ?? build.actions.find((a) => a.lastBuiltRevision)?.lastBuiltRevision?.SHA1 ?? null;
     const failureLines = state === 'failed' ? failureLinesOf(allSteps, model) : [];
 
@@ -329,13 +329,9 @@ function initialState(
 /** A stage's state once its steps are known: in a finished run with branches the steps decide it. */
 function settleSteps(read: StepView[], initial: RunState, settled: boolean): { state: RunState; steps: StepView[] } {
   let state = initial;
-  let steps = read;
-  if (settled && steps.some((x) => x.state === 'failed')) state = 'failed';
-  else if (settled && steps.some((x) => x.state === 'aborted')) state = 'aborted';
-  if (settled && state === 'passed' && steps.some((x) => x.state === 'running')) {
-    steps = steps.map((x) => (x.state === 'running' ? { ...x, state: 'unknown' } : x));
-  }
-  return { state, steps: blameRecorder(steps, state) };
+  if (settled && read.some((x) => x.state === 'failed')) state = 'failed';
+  else if (settled && read.some((x) => x.state === 'aborted')) state = 'aborted';
+  return { state, steps: blameRecorder(read, state) };
 }
 
 /** The recording step is blamed only when nothing else in the stage failed. */
@@ -658,7 +654,7 @@ export function applyJunit(step: StepView, report: JunitReport | null): StepView
 export function junitFailureText(report: JunitReport, id: string): string[] | null {
   for (const c of report.suites.flatMap((x) => x.cases)) {
     const detail = c.errorStackTrace ?? c.errorDetails;
-    if (detail && id.endsWith(`::${c.name}`) && id.includes(c.className.split('.').at(-1) ?? '')) {
+    if (detail && id.endsWith(`::${c.name}`) && id.includes(c.className.split('.').at(-1)!)) {
       return detail.split('\n');
     }
   }

@@ -1,5 +1,5 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
-import { getHub } from '$lib/server';
+import { getHub } from '#lib/server';
 
 /** One test's output from line `after`, and its failure text. Only the selected test is ever asked for. */
 export const GET = async ({

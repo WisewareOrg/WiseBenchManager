@@ -67,7 +67,7 @@ export class HtmlLogParser {
     for (let m = TAG.exec(html); m; m = TAG.exec(html)) {
       this.text(html.slice(pos, m.index), out);
       pos = TAG.lastIndex;
-      const [, closing = '', tag = '', attrs = ''] = m;
+      const [closing, tag, attrs] = [m.at(1)!, m.at(2)!, m.at(3)!];
       if (tag.toLowerCase() === 'br') {
         this.text('\n', out);
       } else if (tag.toLowerCase() !== 'span') {

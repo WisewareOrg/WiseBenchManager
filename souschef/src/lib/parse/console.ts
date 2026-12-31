@@ -128,28 +128,38 @@ export class ConsoleModel {
   }
 
   private scan(text: string, node: Node | undefined): void {
+    if (node && this.scanNode(text, node)) return;
     let m: RegExpExecArray | null;
-    if ((m = /^Running on (\S+)/.exec(text)) && node) {
-      const stage = this.stageOf(node.id);
-      if (stage !== null) this.agents.set(stage, m.at(1)!);
-      else this.blockAgents.set(node.id, m.at(1)!);
-    } else if ((m = /^Checking out Revision (\w{7,40}) \((.*)\)/.exec(text)) && node) {
-      // Jenkins reads the pipeline script before any stage runs; only a checkout inside a stage is the build's own.
-      if (!this.commit) [this.commit, this.ref] = [m.at(1)!, m.at(2)!];
-      this.revisions.set(this.revisionKey(node), { commit: m.at(1)!, message: null });
-    } else if ((m = /^Commit message: "(.*)"$/.exec(text)) && node) {
-      const own = this.revisions.get(this.revisionKey(node));
-      if (own) own.message = m.at(1)!;
-      if (this.commitMessage === null) this.commitMessage = m.at(1)!;
-    } else if ((m = /^bench-plan (\{.*\})\s*$/.exec(text)) && this.plan === null) {
+    if ((m = /^bench-plan (\{.*\})\s*$/.exec(text)) && this.plan === null) {
       this.plan = m.at(1)!;
     } else if ((m = /^Finished: (\w+)/.exec(text))) {
       this.verdict = m.at(1)!;
     } else if ((m = /^Stage "(.+)" skipped/.exec(text))) {
       this.skippedNames.add(m.at(1)!);
-    } else if (node && /^ERROR: script returned exit code \d+/.test(text)) {
-      this.failedNodes.add(node.id);
     }
+  }
+
+  /** The lines only a node can have written: its agent, what it checked out and a failing exit code. */
+  private scanNode(text: string, node: Node): boolean {
+    let m: RegExpExecArray | null;
+    if ((m = /^Running on (\S+)/.exec(text))) {
+      const stage = this.stageOf(node.id);
+      if (stage !== null) this.agents.set(stage, m.at(1)!);
+      else this.blockAgents.set(node.id, m.at(1)!);
+    } else if ((m = /^Checking out Revision (\w{7,40}) \((.*)\)/.exec(text))) {
+      // Jenkins reads the pipeline script before any stage runs; only a checkout inside a stage is the build's own.
+      if (!this.commit) [this.commit, this.ref] = [m.at(1)!, m.at(2)!];
+      this.revisions.set(this.revisionKey(node), { commit: m.at(1)!, message: null });
+    } else if ((m = /^Commit message: "(.*)"$/.exec(text))) {
+      const own = this.revisions.get(this.revisionKey(node));
+      if (own) own.message = m.at(1)!;
+      this.commitMessage ??= m.at(1)!;
+    } else if (/^ERROR: script returned exit code \d+/.test(text)) {
+      this.failedNodes.add(node.id);
+    } else {
+      return false;
+    }
+    return true;
   }
 
   private stamp(id: number, t: number): void {

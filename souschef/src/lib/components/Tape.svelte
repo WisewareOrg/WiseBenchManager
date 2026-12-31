@@ -1,10 +1,10 @@
 <!-- @component One cell per test: width is time, height is outcome, so failures stand up. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { testHref } from '$lib/format';
-  import { dur } from '$lib/words';
-  import type { TestItem } from '$lib/tests';
-  import type { TestRunItem } from '$lib/types';
+  import { testHref } from '#lib/format';
+  import { dur } from '#lib/words';
+  import type { TestItem } from '#lib/tests';
+  import type { TestRunItem } from '#lib/types';
 
   const {
     list,

@@ -3,14 +3,14 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { buildHref, testHref } from '$lib/format';
-  import { getLive } from '$lib/live.svelte';
-  import { clock, dur, n, pct, plural } from '$lib/words';
-  import Bar from '$lib/components/Bar.svelte';
-  import Lead from '$lib/components/Lead.svelte';
-  import { benchLead, newestBuilds, newestTests } from '$lib/lead';
-  import Mark from '$lib/components/Mark.svelte';
-  import type { BuildItem, TestRunItem } from '$lib/types';
+  import { buildHref, testHref } from '#lib/format';
+  import { getLive } from '#lib/live.svelte';
+  import { clock, dur, n, pct, plural } from '#lib/words';
+  import Bar from '#lib/components/Bar.svelte';
+  import Lead from '#lib/components/Lead.svelte';
+  import { benchLead, newestBuilds, newestTests } from '#lib/lead';
+  import Mark from '#lib/components/Mark.svelte';
+  import type { BuildItem, TestRunItem } from '#lib/types';
 
   const live = getLive();
   const core = $derived(live.core!);

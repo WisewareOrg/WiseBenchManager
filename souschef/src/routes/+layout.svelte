@@ -5,9 +5,9 @@
 <script lang="ts">
   import '../app.css';
   import type { Snippet } from 'svelte';
-  import Notices from '$lib/components/Notices.svelte';
-  import Side from '$lib/components/Side.svelte';
-  import { provideLive } from '$lib/live.svelte';
+  import Notices from '#lib/components/Notices.svelte';
+  import Side from '#lib/components/Side.svelte';
+  import { provideLive } from '#lib/live.svelte';
   import type { load } from './+layout.server';
 
   const { data, children }: { data: Awaited<ReturnType<typeof load>>; children: Snippet } = $props();

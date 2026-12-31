@@ -4,9 +4,9 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { chainBlocks, tasks, timeSay, timeline } from '$lib/buildview';
-  import type { BuildRecord } from '$lib/records';
-  import { dur } from '$lib/words';
+  import { chainBlocks, tasks, timeSay, timeline } from '#lib/buildview';
+  import type { BuildRecord } from '#lib/records';
+  import { dur } from '#lib/words';
   import Clock from './Clock.svelte';
 
   const { record, base }: { record: BuildRecord; base: string } = $props();

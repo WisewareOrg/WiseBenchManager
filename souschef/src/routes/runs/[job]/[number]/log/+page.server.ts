@@ -1,5 +1,5 @@
 import { error, type ServerLoadEvent } from '@sveltejs/kit';
-import { getHub } from '$lib/server';
+import { getHub } from '#lib/server';
 
 const SHOWN = 4000;
 

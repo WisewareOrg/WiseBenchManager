@@ -1,6 +1,6 @@
 import { error, redirect, type ServerLoadEvent } from '@sveltejs/kit';
-import { buildHref, testHref } from '$lib/format';
-import { getHub } from '$lib/server';
+import { buildHref, testHref } from '#lib/format';
+import { getHub } from '#lib/server';
 
 /** A Jenkins run has no page. It sends you to its first failed test run, else its running part, else its build. */
 export const load = async ({

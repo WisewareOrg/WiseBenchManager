@@ -90,7 +90,7 @@ export class Bakery {
     if (!res.ok) throw new UpstreamError(`Bakery refused the sign-in (HTTP ${String(res.status)})`);
     const set = res.headers.getSetCookie().find((c) => c.startsWith('bakery_session='));
     if (!set) throw new UpstreamError('Bakery sent no session');
-    const cookie = set.split(';')[0] ?? set;
+    const cookie = set.split(';').at(0)!;
     this.cookie = cookie;
     return cookie;
   }

@@ -37,7 +37,7 @@ const slug = (s: string) =>
     .replace(/^_|_$/g, '') || 'stage';
 const worst = (states: RunState[]): RunState => {
   for (const s of ['failed', 'aborted', 'running', 'unstable', 'unknown'] as const) if (states.includes(s)) return s;
-  return states.length ? 'passed' : 'unknown';
+  return 'passed';
 };
 
 function stoppedAt(stage: StageView): string {
@@ -109,12 +109,7 @@ function inLane(builds: BuildItem[], tests: TestRunItem[], lane: string | null):
 }
 
 /** The words for a build that is running. */
-function runningVerdict(
-  running: BitbakeProgress | null | undefined,
-  tasks: BuildItem['tasks'],
-  tail: StepView | undefined,
-): string {
-  if (!running) return tail ? stepName(tail.command) : 'Building';
+function runningVerdict(running: BitbakeProgress, tasks: BuildItem['tasks']): string {
   if (tasks) return `Building, ${String(Math.floor(pct(tasks.done, tasks.total)))}% of tasks done`;
   if (running.setscene) return 'Restoring from the cache';
   return `BitBake is ${running.phase}`;
@@ -122,8 +117,7 @@ function runningVerdict(
 
 /** The words for a build that failed in BitBake. */
 function failedVerdict(bake: StepView[]): string {
-  const f = bake.find((s) => s.state === 'failed')?.bitbake;
-  if (!f) return 'Failed';
+  const f = bake.find((s) => s.state === 'failed')!.bitbake!;
   const k = f.failedTasks.length;
   return `BitBake: ${k ? plural(k, 'task') + ' failed' : plural(f.errorCount, 'error')}`;
 }
@@ -136,8 +130,7 @@ function buildVerdict(at: StageParts, state: RunState, running: BitbakeProgress 
     return at.waiting ? 'Waiting for the machine' : 'Getting ready to build';
   }
   if (state === 'running') {
-    const tail = stage.steps.findLast((s) => s.state === 'running');
-    return runningVerdict(running, tasksOf(running), tail);
+    return runningVerdict(running!, tasksOf(running));
   }
   if (state === 'failed') return failedVerdict(bake);
   if (state === 'aborted') return stoppedAt(stage);
@@ -207,7 +200,7 @@ function countsOf(step: StepView, list: TestItem[], total: number | null, done: 
     failed: sum ? (bannerCount(sum, 'failed') ?? 0) + (bannerCount(sum, 'error') ?? 0) : count(list, 'failed'),
     skipped: bannerCount(sum, 'skipped') ?? count(list, 'skipped'),
     done,
-    total: total ?? (step.pytest?.summary ? done : null),
+    total,
   };
 }
 
@@ -217,7 +210,7 @@ function failingOf(step: StepView, list: TestItem[]): TestRunItem['failing'] {
   const named = head !== undefined && head.name !== null;
   return (named ? list.filter((t) => t.state === 'failed') : unnamedFailures(step))
     .slice(0, 5)
-    .map((t) => ({ id: t.id, name: t.name ?? '', tag: t.tag }));
+    .map((t) => ({ id: t.id, name: t.name!, tag: t.tag }));
 }
 
 /** The test run a pytest step is; `times` counts the runs of the same directory so far, this one included. */
@@ -250,8 +243,11 @@ function testRunOf(at: StageParts, step: StepView, times: number): TestRunItem {
     counts: countsOf(step, list, total, done),
     failing: failingOf(step, list),
     // A test still "running" in a step that is over was cut off, not under way.
-    cells: list.map((t) => ({ state: t.state === 'running' && step.state !== 'running' ? 'skipped' : t.state, ms: t.ms })),
-    current: cur ? { name: cur.name ?? cur.suite, tag: cur.tag, startedAt: cur.t0 } : null,
+    cells: list.map((t) => ({
+      state: t.state === 'running' && step.state !== 'running' ? 'skipped' : t.state,
+      ms: t.ms,
+    })),
+    current: cur ? { name: cur.name!, tag: cur.tag, startedAt: cur.t0 } : null,
     build: null,
   };
 }

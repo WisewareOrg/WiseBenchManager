@@ -4,10 +4,10 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { cache, changes, imageByRecipe, outcomeSentence, recipes, timeSay, treemap } from '$lib/buildview';
-  import type { BuildRecord, PreviousBuild } from '$lib/records';
-  import type { Lead as LeadSays } from '$lib/lead';
-  import { dur, n, pct, plural, size } from '$lib/words';
+  import { cache, changes, imageByRecipe, outcomeSentence, recipes, timeSay, treemap } from '#lib/buildview';
+  import type { BuildRecord, PreviousBuild } from '#lib/records';
+  import type { Lead as LeadSays } from '#lib/lead';
+  import { dur, n, pct, plural, size } from '#lib/words';
   import Lead from '../Lead.svelte';
   import Clock from './Clock.svelte';
 

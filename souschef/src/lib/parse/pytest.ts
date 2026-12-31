@@ -132,7 +132,7 @@ function closeTest(r: Reading, row: TestRow, outcome: Outcome, t: number | null,
   row.t1 = t;
   row.ms = t !== null && row.t0 !== null ? t - row.t0 : null;
   if (reason) row.message = reason;
-  if (r.open === row) r.open = null;
+  r.open = null;
 }
 
 /** The "collected N items" line: how many tests the session will run. */
@@ -151,8 +151,8 @@ function readCollected(run: PytestRun, text: string): boolean {
 function readFinalBanner(run: PytestRun, title: string): void {
   const counts: Record<string, number> = {};
   for (const c of title.matchAll(/(\d+) (\w+)/g)) {
-    const [, count = '', word = ''] = c;
-    if (!/^s$|^\d/.test(word)) counts[word] = Number(count);
+    const [count, word] = [c.at(1)!, c.at(2)!];
+    counts[word] = Number(count);
   }
   run.summary = { counts, duration: /\bin (\S+)/.exec(title)?.[1] ?? '', text: title };
 }
@@ -217,7 +217,7 @@ function readRunLine(r: Reading, t: number | null, text: string): void {
 /** Gives each failure section to the test it belongs to, or to the unnamed ones when no test claims it. */
 function attachFailures(r: Reading): void {
   for (const f of r.failures) {
-    const [head = '', ...params] = f.name.split('[');
+    const [head, ...params] = f.name.split('[') as [string, ...string[]];
     const tail = [head.replace(/\./g, '::'), ...params].join('[');
     const row = [...r.run.tests].reverse().find((t) => t.id.endsWith(`::${tail}`));
     if (row) {
@@ -302,7 +302,7 @@ export function summariseFailure(f: string[]): FailureSummary {
   return {
     doc,
     call: marked >= 0 ? f.at(marked)!.slice(1).trim() : null,
-    at: place ? (/^\S+?:\d+/.exec(place)?.[0] ?? null) : null,
+    at: place ? /^\S+?:\d+/.exec(place)![0] : null,
     lines: f.length,
   };
 }

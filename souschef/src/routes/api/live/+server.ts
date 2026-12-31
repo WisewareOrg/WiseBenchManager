@@ -1,6 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { getHub } from '$lib/server';
-import { trackStream } from '$lib/server/shutdown';
+import { getHub } from '#lib/server';
+import { trackStream } from '#lib/server/shutdown';
 
 /** The page treats 15 s without a message as a lost connection, so something is sent at least every 5 s. */
 const HEARTBEAT_MS = 4000;

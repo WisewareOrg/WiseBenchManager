@@ -44,7 +44,7 @@ export function timeline(r: BuildRecord): { origin: number; length: number; offs
 export function tasks(r: BuildRecord): TaskRow[] {
   const { offsets } = timeline(r);
   return r.calls.flatMap((c, call) => {
-    const offset = offsets.at(call) ?? 0;
+    const offset = offsets.at(call)!;
     return c.tasks.map(([recipe, version, task, start, end, outcome, cpu, rss, written]) => ({
       recipe,
       version,
@@ -136,7 +136,7 @@ export function timeSay(r: BuildRecord): string {
   }
   const { offsets } = timeline(r);
   const longest = r.calls
-    .map((c, i) => ({ blocks: chainBlocks(c, offsets.at(i) ?? 0), i }))
+    .map((c, i) => ({ blocks: chainBlocks(c, offsets.at(i)), i }))
     .sort(
       (a, b) => b.blocks.reduce((s, x) => s + x.end - x.start, 0) - a.blocks.reduce((s, x) => s + x.end - x.start, 0),
     )

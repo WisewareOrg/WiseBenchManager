@@ -1,13 +1,13 @@
 <!-- @component The images each target's builds archived: the newest with its test verdict, then the older ones. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { buildHref, testHref } from '$lib/format';
-  import { getLive } from '$lib/live.svelte';
-  import { clock, plural, short, size } from '$lib/words';
-  import Bar from '$lib/components/Bar.svelte';
-  import Mark from '$lib/components/Mark.svelte';
-  import { downloadHref } from '$lib/components/links';
-  import { itemKey, type BuildItem } from '$lib/types';
+  import { buildHref, testHref } from '#lib/format';
+  import { getLive } from '#lib/live.svelte';
+  import { clock, plural, short, size } from '#lib/words';
+  import Bar from '#lib/components/Bar.svelte';
+  import Mark from '#lib/components/Mark.svelte';
+  import { downloadHref } from '#lib/components/links';
+  import { itemKey, type BuildItem } from '#lib/types';
 
   const live = getLive();
   const core = $derived(live.core!);

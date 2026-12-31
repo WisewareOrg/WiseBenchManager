@@ -4,18 +4,18 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { SvelteMap } from 'svelte/reactivity';
-  import { buildHref, testHref } from '$lib/format';
-  import { getLive } from '$lib/live.svelte';
-  import { count, listTests, totalOf, unnamedFailures } from '$lib/tests';
-  import { clock, dur, short, size } from '$lib/words';
-  import FailSheet from '$lib/components/FailSheet.svelte';
-  import Lead from '$lib/components/Lead.svelte';
-  import Mark from '$lib/components/Mark.svelte';
-  import { testRunLead } from '$lib/lead';
-  import Tape from '$lib/components/Tape.svelte';
-  import TestOutput from '$lib/components/TestOutput.svelte';
-  import { downloadHref, logHref } from '$lib/components/links';
-  import type { TestPage } from '$lib/types';
+  import { buildHref, testHref } from '#lib/format';
+  import { getLive } from '#lib/live.svelte';
+  import { count, listTests, totalOf, unnamedFailures } from '#lib/tests';
+  import { clock, dur, short, size } from '#lib/words';
+  import FailSheet from '#lib/components/FailSheet.svelte';
+  import Lead from '#lib/components/Lead.svelte';
+  import Mark from '#lib/components/Mark.svelte';
+  import { testRunLead } from '#lib/lead';
+  import Tape from '#lib/components/Tape.svelte';
+  import TestOutput from '#lib/components/TestOutput.svelte';
+  import { downloadHref, logHref } from '#lib/components/links';
+  import type { TestPage } from '#lib/types';
   import type { load } from './+page.server';
 
   const { data }: { data: Awaited<ReturnType<typeof load>> } = $props();

@@ -6,12 +6,12 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-  import { buildHref, testHref } from '$lib/format';
-  import { getLive } from '$lib/live.svelte';
-  import { clock, dur } from '$lib/words';
+  import { buildHref, testHref } from '#lib/format';
+  import { getLive } from '#lib/live.svelte';
+  import { clock, dur } from '#lib/words';
   import Bar from './Bar.svelte';
   import Mark from './Mark.svelte';
-  import type { BuildItem, ComingItem, TestRunItem } from '$lib/types';
+  import type { BuildItem, ComingItem, TestRunItem } from '#lib/types';
 
   const live = getLive();
   const core = $derived(live.core!);

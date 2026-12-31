@@ -23,5 +23,11 @@
     "typescript": "6.0.3",
     "vite": "8.4.6",
     "vitest": "4.1.12"
+  },
+  "imports": {
+    "#lib/server": "./src/lib/server/index.ts",
+    "#lib/live.svelte": "./src/lib/live.svelte.ts",
+    "#lib/*.svelte": "./src/lib/*.svelte",
+    "#lib/*": "./src/lib/*.ts"
   }
 }

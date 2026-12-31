@@ -5,21 +5,21 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { compiledCount, timeline } from '$lib/buildview';
-  import { buildHref, testHref } from '$lib/format';
-  import { overviewLead } from '$lib/lead';
-  import { getLive } from '$lib/live.svelte';
-  import { clock, dur, short, size, stepName } from '$lib/words';
-  import { downloadHref, logHref } from '$lib/components/links';
-  import type { BuildPage } from '$lib/types';
-  import type { RecordState } from '$lib/records';
-  import BakeView from '$lib/components/BakeView.svelte';
-  import ImageSection from '$lib/components/build/ImageSection.svelte';
-  import Mark from '$lib/components/Mark.svelte';
-  import Overview from '$lib/components/build/Overview.svelte';
-  import Recipes from '$lib/components/build/Recipes.svelte';
-  import Setup from '$lib/components/build/Setup.svelte';
-  import Time from '$lib/components/build/Time.svelte';
+  import { compiledCount, timeline } from '#lib/buildview';
+  import { buildHref, testHref } from '#lib/format';
+  import { overviewLead } from '#lib/lead';
+  import { getLive } from '#lib/live.svelte';
+  import { clock, dur, short, size, stepName } from '#lib/words';
+  import { downloadHref, logHref } from '#lib/components/links';
+  import type { BuildPage } from '#lib/types';
+  import type { RecordState } from '#lib/records';
+  import BakeView from '#lib/components/BakeView.svelte';
+  import ImageSection from '#lib/components/build/ImageSection.svelte';
+  import Mark from '#lib/components/Mark.svelte';
+  import Overview from '#lib/components/build/Overview.svelte';
+  import Recipes from '#lib/components/build/Recipes.svelte';
+  import Setup from '#lib/components/build/Setup.svelte';
+  import Time from '#lib/components/build/Time.svelte';
   import type { load } from './+page.server';
 
   const { data }: { data: Awaited<ReturnType<typeof load>> } = $props();

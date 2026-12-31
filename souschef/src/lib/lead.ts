@@ -66,12 +66,13 @@ const lower = (s: string): string => s.toLowerCase();
 
 const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
-/** The newest of a list by start time; runs not yet started count as newest. */
+/** Whether `a` started after `b`; a run not yet started is the newest. */
+const startedAfter = (a: { startedAt: number | null }, b: { startedAt: number | null }): boolean =>
+  (a.startedAt ?? Infinity) > (b.startedAt ?? Infinity);
+
+/** The newest of a list by start time. */
 const newest = <T extends { startedAt: number | null }>(list: T[]): T | undefined =>
-  list.reduce<T | undefined>(
-    (best, x) => (!best || (x.startedAt ?? Infinity) > (best.startedAt ?? Infinity) ? x : best),
-    undefined,
-  );
+  list.reduce<T | undefined>((best, x) => (!best || startedAfter(x, best) ? x : best), undefined);
 
 /** The newest finished build of every target. */
 export function newestBuilds(core: Pick<Snapshot, 'builds'>): BuildItem[] {
@@ -85,15 +86,15 @@ export function newestBuilds(core: Pick<Snapshot, 'builds'>): BuildItem[] {
     .filter((b): b is BuildItem => b !== undefined && b.board !== null);
 }
 
-/** The newest finished run of every target and suite; a suite is told by its directory, not by what the step is called. */
+/** The newest finished run of every target and suite; a suite is told by its directory, not by its step's name. */
 export function newestTests(core: Pick<Snapshot, 'tests'>): TestRunItem[] {
   const seen = new Set<string>();
   const out: TestRunItem[] = [];
   const byStart = core.tests
     .filter((t) => finished(t.state) && t.board !== null)
-    .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
+    .sort((a, b) => Number(startedAfter(b, a)) - Number(startedAfter(a, b)));
   for (const t of byStart) {
-    const key = `${t.board ?? ''}\u0000${suiteOf(t)}`;
+    const key = `${t.board!}\u0000${suiteOf(t)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(t);
@@ -106,8 +107,8 @@ const totalOf = (t: TestRunItem): number => t.counts.total ?? t.counts.done;
 
 /** "raspberry fails 1 of 31 host tests". */
 function failsSay(t: TestRunItem): string {
-  if (t.stoppedAt) return `${t.board ?? 'A target'}: ${lowerFirst(t.stoppedAt)}`;
-  return `${t.board ?? 'A target'} fails ${String(t.counts.failed)} of ${String(totalOf(t))} ${lower(t.label)}`;
+  if (t.stoppedAt) return `${t.board!}: ${lowerFirst(t.stoppedAt)}`;
+  return `${t.board!} fails ${String(t.counts.failed)} of ${String(totalOf(t))} ${lower(t.label)}`;
 }
 
 const runLink = (job: string, number: number, href: string): Say[number] => ({
@@ -139,7 +140,7 @@ function again(t: TestRunItem, core: Pick<Snapshot, 'tests'>): Say {
 
 /** What a source that cannot be read says in place of "nothing is wrong". */
 function unreadable(sources: Array<[string, Health | null]>): Lead | null {
-  const down = sources.filter(([, h]) => h === null || !h.ok);
+  const down = sources.filter(([, h]) => !h?.ok);
   if (!down.length) return null;
   const names = down.map(([name]) => name).join(' and ');
   const missing = down.every(([, h]) => h === null);
@@ -153,9 +154,9 @@ function unreadable(sources: Array<[string, Health | null]>): Lead | null {
 
 /** Several things wrong are listed, one line each; one is the lead itself. */
 function wrong(items: Array<{ title: string; sub: Say; test?: TestRunItem }>): Lead | null {
-  const [only, ...rest] = items;
-  if (!only) return null;
-  if (!rest.length) return lead('fail', only.title, only.sub, only.test ? chipsOf(only.test) : {});
+  const only = items.at(0);
+  if (only === undefined) return null;
+  if (items.length === 1) return lead('fail', only.title, only.sub, only.test ? chipsOf(only.test) : {});
   return lead('fail', `${String(items.length)} things are wrong`, [], {
     lines: items.map((i) => ({ title: i.title, sub: i.sub })),
   });
@@ -163,7 +164,7 @@ function wrong(items: Array<{ title: string; sub: Say; test?: TestRunItem }>): L
 
 /** What is wrong on a build that did not work. */
 function buildWrong(b: BuildItem): { title: string; sub: Say } {
-  const board = b.board ?? 'A target';
+  const board = b.board!;
   const when = b.endedAt ? `, ${clock(b.endedAt)}` : '';
   return {
     title: `${board} does not build`,
@@ -223,14 +224,14 @@ export function buildsLead(core: Snapshot, board: string | null): Lead {
       '.',
     ]);
     const title =
-      bad.length === 1 ? `${bad[0]?.board ?? 'A target'} does not build` : `${String(bad.length)} targets do not build`;
+      bad.length === 1 ? `${bad.at(0)!.board!} does not build` : `${String(bad.length)} targets do not build`;
     return lead('fail', title, sub);
   }
   const down = unreadable([['Jenkins', core.jenkins]]);
   if (down) return down;
   const long = [...newestOnes].sort((a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0)).at(0);
   if (!long) return lead('off', 'No build has finished yet', []);
-  const title = newestOnes.length > 1 ? 'Every target builds' : `${long.board ?? 'The target'} builds`;
+  const title = newestOnes.length > 1 ? 'Every target builds' : `${long.board!} builds`;
   return lead('ok', title, [
     'Of the newest builds, ',
     runLink(long.job, long.number, buildHref(long.job, long.number, long.board)),
@@ -266,7 +267,7 @@ export function testRunLead(t: TestRunItem): Lead | null {
   if (t.state === 'failed' && !t.stoppedAt) {
     return lead('fail', `${String(t.counts.failed)} of ${String(totalOf(t))} ${lower(t.label)} failed`, [], chipsOf(t));
   }
-  if (t.state === 'failed') return lead('fail', t.stoppedAt ?? t.verdict, []);
+  if (t.state === 'failed') return lead('fail', t.stoppedAt!, []);
   if (t.state === 'aborted') {
     return lead(
       'off',
@@ -277,7 +278,7 @@ export function testRunLead(t: TestRunItem): Lead | null {
 }
 
 /** The median of a list of numbers. */
-const median = (list: number[]): number => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
+const median = (list: number[]): number => [...list].sort((a, b) => a - b).at(Math.floor(list.length / 2))!;
 
 /** What the build's cost is, and whether it is far more than usual; the earlier builds are what "usual" means. */
 function costSay(compiled: number, earlier: number[], board: string | null): { far: boolean; say: string } {
@@ -327,14 +328,14 @@ export function overviewLead(
 /** Caches: is the cache saving work? Judged on the newest build of every target. */
 export function cachesLead(core: Snapshot, bakery: Health | null): Lead {
   const newestOnes = newestBuilds(core).filter((b) => b.cache && b.cache.hitRate !== null && b.cache.wanted > 0);
-  const rates = newestOnes.map((b) => ({ b, rate: b.cache?.hitRate ?? 1, missed: b.cache?.missed ?? 0 }));
+  const rates = newestOnes.map((b) => ({ b, rate: b.cache!.hitRate!, missed: b.cache!.missed }));
   const worst = rates.reduce<(typeof rates)[number] | undefined>((w, x) => (!w || x.rate < w.rate ? x : w), undefined);
   if (worst && worst.rate < CACHE_LOW) {
     const rest = rates.filter((x) => x !== worst).map((x) => x.rate);
     const others = rest.length ? ` The other builds found ${pct(Math.min(...rest))} or more.` : '';
     return lead(
       'work',
-      `${n(worst.missed)} objects had to be built for ${worst.b.board ?? 'a target'}`,
+      `${n(worst.missed)} objects had to be built for ${worst.b.board!}`,
       [
         `The cache had only ${pct(worst.rate)} of what `,
         runLink(worst.b.job, worst.b.number, buildHref(worst.b.job, worst.b.number, worst.b.board)),

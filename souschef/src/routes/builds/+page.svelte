@@ -2,13 +2,13 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { buildHref } from '$lib/format';
-  import { getLive } from '$lib/live.svelte';
-  import { clock, dur, pct, plural, short, size } from '$lib/words';
-  import { itemKey, type BuildItem } from '$lib/types';
-  import Lead from '$lib/components/Lead.svelte';
-  import Mark from '$lib/components/Mark.svelte';
-  import { buildsLead, newestBuilds } from '$lib/lead';
+  import { buildHref } from '#lib/format';
+  import { getLive } from '#lib/live.svelte';
+  import { clock, dur, pct, plural, short, size } from '#lib/words';
+  import { itemKey, type BuildItem } from '#lib/types';
+  import Lead from '#lib/components/Lead.svelte';
+  import Mark from '#lib/components/Mark.svelte';
+  import { buildsLead, newestBuilds } from '#lib/lead';
 
   const live = getLive();
   const core = $derived(live.core!);

@@ -4,9 +4,9 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { imageByRecipe, recipes as buildRecipes, treemap } from '$lib/buildview';
-  import type { BuildRecord } from '$lib/records';
-  import { pct, plural, size } from '$lib/words';
+  import { imageByRecipe, recipes as buildRecipes, treemap } from '#lib/buildview';
+  import type { BuildRecord } from '#lib/records';
+  import { pct, plural, size } from '#lib/words';
 
   const { record, base, open }: { record: BuildRecord; base: string; open: string | null } = $props();
   const image = $derived(imageByRecipe(record));

@@ -39,7 +39,8 @@ const words = (s: string) => cap(s.replace(/^test_/, '').replace(/_/g, ' '));
 /** `tests/x/test_a_b.py::TestC::test_d_e[TST001]` becomes suite "A b", name "D e", tag "TST001". */
 export function testName(id: string): { suite: string; name: string; tag: string | null } {
   const m = /^(.*?)(?:\[(.*)\])?$/.exec(id)!;
-  const [, path = '', tag = null] = m;
+  const path = m.at(1)!;
+  const tag = m.at(2) ?? null;
   const parts = path.split('::');
   const file = parts.at(0)!.split('/').pop()!.replace(/\.py$/, '');
   return { suite: words(file), name: words(parts.at(-1)!), tag };

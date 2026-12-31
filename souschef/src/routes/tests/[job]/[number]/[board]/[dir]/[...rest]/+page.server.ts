@@ -1,7 +1,7 @@
 import type { ServerLoadEvent } from '@sveltejs/kit';
-import { getHub } from '$lib/server';
-import { UpstreamError } from '$lib/server/upstream';
-import type { TestPage } from '$lib/types';
+import { getHub } from '#lib/server';
+import { UpstreamError } from '#lib/server/upstream';
+import type { TestPage } from '#lib/types';
 
 /** One test run's page, opening the run from Jenkins if the hub lacks it; `t/<id>` after the directory picks a test. */
 export const load = async ({

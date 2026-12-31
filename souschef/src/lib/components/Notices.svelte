@@ -1,8 +1,8 @@
 <!-- @component Banners for a lost live connection and for Jenkins not answering. -->
 <script lang="ts">
-  import { ago } from '$lib/format';
-  import { clock } from '$lib/words';
-  import { getLive } from '$lib/live.svelte';
+  import { ago } from '#lib/format';
+  import { clock } from '#lib/words';
+  import { getLive } from '#lib/live.svelte';
   import Mark from './Mark.svelte';
 
   const live = getLive();

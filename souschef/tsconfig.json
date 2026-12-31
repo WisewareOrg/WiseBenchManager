@@ -13,8 +13,7 @@
 		"verbatimModuleSyntax": true,
 		"isolatedModules": true,
 		"noEmit": true,
-		"types": ["@sveltejs/kit", "node"],
-		"paths": { "$lib": ["./src/lib"], "$lib/*": ["./src/lib/*"] }
+		"types": ["@sveltejs/kit", "node"]
 	},
 	"include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts"]
 }

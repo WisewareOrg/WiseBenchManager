@@ -1,6 +1,6 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
-import { getHub } from '$lib/server';
-import { UpstreamError } from '$lib/server/upstream';
+import { getHub } from '#lib/server';
+import { UpstreamError } from '#lib/server/upstream';
 
 /** Streams a build's archived file from Jenkins, so the browser never sees Jenkins' address or credentials. */
 export const GET = async ({
@@ -15,7 +15,7 @@ export const GET = async ({
     const headers = new Headers({ 'content-type': 'application/octet-stream' });
     const length = res.headers.get('content-length');
     if (length) headers.set('content-length', length);
-    const name = params.path.split('/').at(-1) ?? '';
+    const name = params.path.split('/').at(-1)!;
     headers.set('content-disposition', `attachment; filename="${name.replace(/[^\w.-]/g, '_')}"`);
     return new Response(res.body, { headers });
   } catch (e) {

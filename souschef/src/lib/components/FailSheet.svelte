@@ -1,10 +1,10 @@
 <!-- @component One failed test: its reason, its call, the earlier run that reached it and the whole failure. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { testHref } from '$lib/format';
-  import { dur } from '$lib/words';
-  import type { FailureSummary, TestRow } from '$lib/parse/pytest';
-  import type { TestRunItem } from '$lib/types';
+  import { testHref } from '#lib/format';
+  import { dur } from '#lib/words';
+  import type { FailureSummary, TestRow } from '#lib/parse/pytest';
+  import type { TestRunItem } from '#lib/types';
   import Mark from './Mark.svelte';
 
   const {

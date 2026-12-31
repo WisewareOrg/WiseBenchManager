@@ -1,7 +1,7 @@
 <!-- @component The setup section of a build page: BitBake's settings and the layers at their revisions. -->
 <script lang="ts">
-  import { changes } from '$lib/buildview';
-  import type { BuildRecord, PreviousBuild } from '$lib/records';
+  import { changes } from '#lib/buildview';
+  import type { BuildRecord, PreviousBuild } from '#lib/records';
 
   const { record, previous }: { record: BuildRecord; previous: PreviousBuild | null } = $props();
   const settings = $derived(record.calls[0]?.settings ?? {});

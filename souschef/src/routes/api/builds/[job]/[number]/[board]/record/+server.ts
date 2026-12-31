@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { getHub } from '$lib/server';
+import { getHub } from '#lib/server';
 
 /** What the build's run archived for it, or why there is nothing yet. */
 export const GET = async ({

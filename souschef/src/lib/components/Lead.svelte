@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { Lead } from '$lib/lead';
+  import type { Lead } from '#lib/lead';
   import Mark from './Mark.svelte';
 
   const { lead }: { lead: Lead } = $props();

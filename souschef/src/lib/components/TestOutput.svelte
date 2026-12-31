@@ -3,7 +3,7 @@
   step has new output.
 -->
 <script lang="ts">
-  import { collapse } from '$lib/words';
+  import { collapse } from '#lib/words';
 
   const { endpoint, id, running, tick }: { endpoint: string; id: string; running: boolean; tick: number } = $props();
   const SHOWN = 400;

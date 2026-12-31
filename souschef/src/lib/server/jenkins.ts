@@ -22,7 +22,7 @@ export class Jenkins {
     this.fetchImpl = fetchImpl;
   }
 
-  private headers(extra: HeadersInit = {}): Headers {
+  private headers(extra: HeadersInit): Headers {
     const token = Buffer.from(`${this.cfg.user}:${this.cfg.password}`).toString('base64');
     const headers = new Headers(extra);
     headers.set('authorization', `Basic ${token}`);
@@ -46,7 +46,7 @@ export class Jenkins {
     const names: string[] = [];
     for (let i = 0; i + 1 < segments.length; i++) {
       if (segments[i] === 'job') {
-        names.push(decodeURIComponent(segments[i + 1] ?? ''));
+        names.push(decodeURIComponent(segments.at(i + 1)!));
         i++;
       }
     }

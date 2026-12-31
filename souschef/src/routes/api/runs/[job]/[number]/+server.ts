@@ -1,6 +1,6 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
-import { getHub } from '$lib/server';
-import { UpstreamError } from '$lib/server/upstream';
+import { getHub } from '#lib/server';
+import { UpstreamError } from '#lib/server/upstream';
 
 /** The same view model the run page renders, for checks and scripts. */
 export const GET = async ({
