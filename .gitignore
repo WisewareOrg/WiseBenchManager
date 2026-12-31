@@ -6,5 +6,5 @@ __pycache__/
 .coverage
 records/
 builder/
-images/
+/images/
 boards/
