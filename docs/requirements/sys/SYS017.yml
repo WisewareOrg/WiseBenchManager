@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Every setting as code
+level: 17.0
+links: []
+normative: true
+rationale: |
+  A setting made by hand is known only to whoever made it, and is lost when Souschef has to be set
+  up again.
+ref: ''
+reviewed: QLvTxRIiGqJpkio1gby5iRyKrmvy23lt8QevZKjsGDE=
+status: proposed
+text: |
+  Souschef shall let its operator manage every one of its settings as code, without exception.
+verification-justification: |
+  Test. It rests on the checks beneath it that the files are enough and that nothing else changes a
+  setting; how the operator reviews and keeps the files is their own concern.
+verification-method: test

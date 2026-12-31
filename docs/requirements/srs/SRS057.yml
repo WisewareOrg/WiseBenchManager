@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Groups that cannot be read
+level: 10.8
+links:
+- SYS010: CzhuqveEJqIbmFJli6v32t6wCAaWyd5KZAdn8pN0OcI=
+normative: true
+rationale: |
+  Someone whose groups are not known may be someone the operator means to shut out. An answer that
+  they are in no group is a different thing.
+ref: ''
+reviewed: fnoibWTgUVhzsGFxQ9mwt_Eorwk1t2VRVzL3NABFYG4=
+status: proposed
+text: |
+  Souschef shall refuse a sign-in through the provider when it cannot read from the provider's
+  answer which groups the person is in.
+verification-justification: |
+  Test. Its check signs in with answers that cannot be read; it does not cover a provider that
+  states the wrong groups.
+verification-method: test

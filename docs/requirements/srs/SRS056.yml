@@ -7,15 +7,13 @@ links:
 - SYS010: CzhuqveEJqIbmFJli6v32t6wCAaWyd5KZAdn8pN0OcI=
 normative: true
 rationale: |
-  A provider can hold accounts of many people who have no business with the product. A person whose
-  groups are not known is refused too, because letting them in would undo the limit whenever
-  something goes wrong.
+  A provider can hold accounts of many people who have no business with the product.
 ref: ''
-reviewed: xKreMp6SocJfVKYddLG665-5yQQIqi3L9tOM3sq7G9s=
+reviewed: dlhfObtHQg5bQ4JZ6nCaLgIefhPBumY6YlIf-wUxwsE=
 status: proposed
 text: |
   Where its operator has named groups, Souschef shall refuse a sign-in through the provider to
-  anyone whom the provider does not state to be in at least one of them.
+  anyone who is in none of them.
 verification-justification: |
   Test. Its checks sign in people in and outside the named groups; they do not cover someone who
   leaves a group while signed in.

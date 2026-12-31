@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Files are enough
+level: 17.1
+links:
+- SYS017: QLvTxRIiGqJpkio1gby5iRyKrmvy23lt8QevZKjsGDE=
+normative: true
+rationale: |
+  One setting that still has to be made by hand is enough to make a new installation differ from the
+  old one.
+ref: ''
+reviewed: 9CC3am_IJvMLkNtLWHi4VsUWP7XxKty0jGGG2Rwu_kE=
+status: proposed
+text: |
+  Souschef shall put each of its settings into effect from its operator's files alone.
+verification-justification: |
+  Test. Its checks set up Souschef from files and look at every setting; they do not cover how
+  secrets are kept from being read in the files.
+verification-method: test

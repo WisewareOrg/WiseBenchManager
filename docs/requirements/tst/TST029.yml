@@ -4,17 +4,17 @@ header: |
   Pending: Accounts accepted
 level: 10.2.1
 links:
-- SRS017: S9gL5ZJhfeRHGGP7SSVVPoQdpnxh4UFYN4dWEXwIBEk=
+- SRS017: ZOFcmBIJkPfi9QjuT8BV5y0Chk2tyvFD0bgGe65skiM=
 normative: true
 rationale: |
   It is the everyday way in. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: 7ldmVgPvYhOrMm00GgBoOdtmpvVAJJZzNfyStURMN-Y=
+reviewed: IMzDYEBgX4jNPBGCmuVS7CsHk0dVuc-jYuuRv-pripE=
 status: proposed
 text: |
-  Given a Souschef whose operator has named no group, and people with an account at the provider who
-  are in a group, who are in none, and whose groups the provider does not tell. Have each sign in.
-  Expect each to be signed in to Souschef as themselves.
+  Given a Souschef whose operator has named no group, and people with an account at the provider, of
+  whom it states that they are in one group, in several and in none. Have each sign in. Expect each
+  to be signed in to Souschef as themselves.
 verification-justification: |
   Test. It settles that the exchange with a provider works; it does not cover every make of
   provider.

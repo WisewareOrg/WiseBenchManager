@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Setting changed and taken out
+level: 17.1.2
+links:
+- SRS058: EPr8n1NUqx9DbPChEuE9pecIDJvnBv6bdSQbU8MM0TA=
+normative: true
+rationale: |
+  A value remembered from before would outlive the files it came from. It waits for its test, due in
+  pull request #236.
+ref: ''
+reviewed: FUk9ueMzsBtkhWc8s9qIqxT8H1uRBaHURxwFCiGlgJU=
+status: proposed
+text: |
+  Given a Souschef that was set up from files. Change one setting in the files, take another out,
+  and put the files into effect. Expect the new value for the first, the default for the second, and
+  every other setting as it was.
+verification-justification: |
+  Test. It settles that the files count and not what came before them; it does not cover a file with
+  mistakes in it.
+verification-method: test

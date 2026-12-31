@@ -4,7 +4,7 @@ header: |
   Pending: Inside and outside the groups
 level: 10.7.1
 links:
-- SRS056: r6qOBNX5uZe4uuOh8XzTwNNiHtsLamg5YQ1FvsW6q4M=
+- SRS056: y1JEQl_fxhJEHCN_h5KaTVJBoAK_lL28vPR80Wowlb4=
 normative: true
 rationale: |
   A limit that asks for every group, or takes a similar name for the right one, fails without anyone
