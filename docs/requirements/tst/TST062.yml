@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Dependencies not known
+level: 15.1.2
+links:
+- SRS040: MSZCtfjXQ6XwusApLfyPReOtQffzjd80qFtLxGaucXI=
+normative: true
+rationale: |
+  Unknown dependencies that look like none would make a change seem harmless. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: louWnbhpFWdIBEavaqJFNlMosgLBjkYt7UBgz1DixQw=
+status: proposed
+text: |
+  Given a build whose dependencies were not recorded, and one that recorded them in a form Souschef
+  does not know. Look at the dependencies of each. Expect no piece of software to be shown as
+  depending on nothing.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for none; it does not say how a new form comes to be
+  known.
+verification-method: test

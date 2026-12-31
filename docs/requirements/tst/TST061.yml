@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Chains in different kinds of project
+level: 15.1.1
+links:
+- SRS040: MSZCtfjXQ6XwusApLfyPReOtQffzjd80qFtLxGaucXI=
+normative: true
+rationale: |
+  Each kind of project records its dependencies in its own way, and the longest chains are the
+  hardest to follow by hand. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: ySjxAkgEw6BGXtV6A7vp_wYQ9DpdFNNFGluZVnK-S_g=
+status: proposed
+text: |
+  Given builds of a project that uses Yocto and of projects that do not, with software that depends
+  on nothing, on one other piece and on others through several steps, and with a piece that several
+  others share. From each piece, follow what it depends on and what depends on it. Expect exactly
+  the known dependencies, to the end of every chain.
+verification-justification: |
+  Test. It settles the kinds of project it tries; it does not show that a large project is easy to
+  read.
+verification-method: test
