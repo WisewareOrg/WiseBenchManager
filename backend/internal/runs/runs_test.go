@@ -849,17 +849,18 @@ func TestABuildSaysWhatItsCallsDid(t *testing.T) {
 }
 
 func TestARunSaysWhatJenkinsSaysOfIt(t *testing.T) {
-	// #nosec G101 -- made up, and to be left out
-	const withPassword = "https://reader:secret@git.example/orchard.git"
-	for fetched, project := range map[string]string{withPassword: "https://git.example/orchard.git", "": "orchard"} {
+	for _, c := range []struct{ fetched, project string }{
+		{"https://reader:secret@git.example/orchard.git", "https://git.example/orchard.git"},
+		{"", "orchard"},
+	} {
 		m := mock.Empty()
-		r := m.Past("orchard", fetched, mock.Start)
+		r := m.Past("orchard", c.fetched, mock.Start)
 		on := Read(source(t, m))
 		r.End("SUCCESS")
 
 		run := Read(source(t, m))
 
-		same(t, "job, run, number and project", []any{run.Job, run.Run, run.Number, run.Project}, []any{"orchard", "1", 1, project})
+		same(t, "job, run, number and project", []any{run.Job, run.Run, run.Number, run.Project}, []any{"orchard", "1", 1, c.project})
 		same(t, "start", run.StartedAt, mock.Start.UnixMilli())
 		same(t, "end while it goes on", on.EndedAt, console.Time(0))
 		if run.EndedAt <= console.Time(run.StartedAt) {

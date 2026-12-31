@@ -1,6 +1,7 @@
 package console_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
@@ -45,5 +46,20 @@ func TestMarkupThatIsNoNodeAndNoOutputIsPassedOver(t *testing.T) {
 	read.Read(c.String() + `<span class="pipeline-node-3"><span class="other">bold</span> text` + "\n</span>")
 	if got := read.Stages(true)[0].Steps[0].Lines; len(got) != 1 {
 		t.Errorf("lines %+v", got)
+	}
+}
+
+// The text comes from outside, so a tag that closes nothing must not stop the reader.
+func TestATagThatClosesNothingIsPassedOver(t *testing.T) {
+	c := &mock.Console{}
+	c.Step(c.Stage(0, "compile", "bigbox"), "+ one", "two")
+	whole, stray := console.New(), console.New()
+
+	whole.Read(c.String())
+	stray.Read("</span>" + c.String())
+
+	got, want := stray.Stages(true), whole.Stages(true)
+	if len(want) != 1 || len(want[0].Steps) != 1 || !reflect.DeepEqual(got, want) {
+		t.Errorf("stages with the stray tag %+v, want %+v", got, want)
 	}
 }
