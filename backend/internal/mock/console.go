@@ -1,23 +1,56 @@
 package mock
 
 import (
+	"cmp"
 	"fmt"
 	"html"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 )
 
-// Console writes a console as Jenkins annotates it. A line of a Run has the time it is written at; on a console of its
-// own every line is a second after the one before.
+// Console writes a console as Jenkins annotates it, and tells what Jenkins says of the stages in it. A line of a Run has
+// the time it is written at; on any other console every line is a second after the one before. Whatever is opened gets
+// the next free id, and gives it.
 type Console struct {
 	mu   sync.Mutex
 	text strings.Builder
 	at   time.Time
 	now  func() time.Time
-	// last is the highest id of a node so far.
-	last int
+	// last is the highest id of a node so far, and exit the status that ends the pipeline.
+	last, exit int
+	// parallel is the block that holds the branches; zero until there is one.
+	parallel int
+	// commit is what was checked out last.
+	commit string
+	blocks []*block
 }
+
+// block is a branch or a stage.
+type block struct {
+	id, in int
+	branch string
+	stage  string
+	// node is the block of the machine that a stage runs on, or the stage itself.
+	node int
+	// status is Jenkins' word for how it ended; empty while nothing in it failed.
+	status        string
+	over          bool
+	opened, ended time.Time
+	steps         []*step
+}
+
+type step struct {
+	id     int
+	status string
+}
+
+const (
+	failed  = "FAILED"
+	aborted = "ABORTED"
+	success = "SUCCESS"
+)
 
 // String is what was written.
 func (c *Console) String() string {
@@ -26,66 +59,293 @@ func (c *Console) String() string {
 	return c.text.String()
 }
 
-// Node opens a step.
+// Node writes a pipeline node of a given id.
 func (c *Console) Node(id, in int, name, more string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.node(id, in, name, more)
+}
+
+func (c *Console) node(id, in int, name, more string) {
 	if in != 0 {
 		more += fmt.Sprintf(` enclosingId="%d"`, in)
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.last = max(c.last, id)
 	fmt.Fprintf(&c.text, "<span class=\"pipeline-new-node\" nodeId=\"%d\" %s>[Pipeline] %s\n</span>", id, more, name)
 }
 
-// Block opens a block, such as a branch.
+// Block writes a node of a given id that opens a block.
 func (c *Console) Block(id, in int, name, label string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.open(id, in, name, label)
+}
+
+func (c *Console) open(id, in int, name, label string) int {
 	more := fmt.Sprintf(`startId="%d"`, id)
 	if label != "" {
 		more += ` label="` + label + `"`
 	}
-	c.Node(id, in, name, more)
+	c.node(id, in, name, more)
+	return id
 }
 
-// End closes a block, such as a branch, while the run goes on.
-func (c *Console) End(block int) {
-	c.mu.Lock()
-	id := c.last + 1
-	c.mu.Unlock()
-	c.Node(id, 0, "}", fmt.Sprintf(`startId="%d"`, block))
-}
-
-// Line writes a line of a step.
+// Line writes a line of a step, or of no node when by is zero.
 func (c *Console) Line(by int, text string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.line(by, text)
+}
+
+func (c *Console) line(by int, text string) {
 	c.at = c.at.Add(time.Second)
 	if c.now != nil {
 		c.at = c.now()
+	}
+	if by == 0 {
+		fmt.Fprintln(&c.text, html.EscapeString(text))
+		return
 	}
 	fmt.Fprintf(&c.text, "<span class=\"pipeline-node-%d\"><span class=\"timestamp\"><b>%s</b> </span>"+
 		"<span style=\"display: none\">[%s]</span> %s\n</span>", by, c.at.Format(time.TimeOnly),
 		c.at.UTC().Format("2006-01-02T15:04:05.000Z"), html.EscapeString(text))
 }
 
-// Stage opens a stage on a machine and gives the id its steps start after.
-func (c *Console) Stage(id, in int, name, agent string) int {
-	c.Block(id, in, "{ ("+name+")", name)
-	c.Block(id+1, id, "node", "")
-	c.Line(id+1, "Running on "+agent+" in /w")
-	return id + 1
+// Plan prints the line that declares what the pipeline runs.
+func (c *Console) Plan(plan string) { c.Step(0, "bench-plan "+plan) }
+
+// Branch opens a parallel branch.
+func (c *Console) Branch(name string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.parallel == 0 {
+		c.parallel = c.open(c.last+1, 0, "parallel", "")
+	}
+	id := c.open(c.last+1, c.parallel, "{ (Branch: "+name+")", "Branch: "+name)
+	c.blocks = append(c.blocks, &block{id: id, node: id, branch: name})
+	return id
 }
 
-// Checkout checks the commit out.
-func (c *Console) Checkout(id, in int) {
-	c.Node(id, in, "checkout", "")
-	c.Line(id, "Checking out Revision "+Commit+" (refs/remotes/origin/main)")
-	c.Line(id, `Commit message: "feat: riper"`)
+// Stage opens a stage in a branch, or in none when in is zero, once the stage before it there has ended. It runs on a
+// machine, or still waits for one when that is empty.
+func (c *Console) Stage(in int, name, machine string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.stage(in, name)
+	if machine != "" {
+		c.on(s, machine)
+	}
+	return s.id
 }
 
-// Step runs a shell step that prints the lines.
-func (c *Console) Step(id, in int, lines ...string) {
-	c.Node(id, in, "sh", "")
+// On gives a stage the machine that it waited for.
+func (c *Console) On(stage int, machine string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.on(c.block(stage), machine)
+}
+
+func (c *Console) on(s *block, machine string) {
+	s.node = c.open(c.last+1, s.id, "node", "")
+	c.line(s.node, "Running on "+machine+" in /w")
+}
+
+func (c *Console) stage(in int, name string) *block {
+	c.closeIn(in)
+	id := c.open(c.last+1, in, "{ ("+name+")", name)
+	s := &block{id: id, in: in, node: id, stage: name, opened: c.at}
+	if c.now != nil {
+		s.opened = c.now()
+	}
+	c.blocks = append(c.blocks, s)
+	return s
+}
+
+// Skip opens and closes a stage that Jenkins skips, for a reason in its words: "earlier failure(s)" or "when
+// conditional".
+func (c *Console) Skip(in int, name, why string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.stage(in, name)
+	c.line(0, `Stage "`+name+`" skipped due to `+why)
+	c.node(c.last+1, s.id, "getContext", "")
+	if why == "earlier failure(s)" {
+		s.status = failed
+	}
+	c.close(s)
+}
+
+// Step runs a shell step in a stage, or in none when in is zero; it prints the lines.
+func (c *Console) Step(in int, lines ...string) int { return c.step(in, "sh", lines) }
+
+// Checkout checks a commit out.
+func (c *Console) Checkout(in int, commit string) int {
+	id := c.step(in, "checkout", []string{
+		"Checking out Revision " + commit + " (refs/remotes/origin/main)", `Commit message: "feat: riper"`,
+	})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.commit = commit
+	return id
+}
+
+func (c *Console) step(in int, name string, lines []string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	id := c.last + 1
+	if s := c.block(in); s != nil {
+		s.steps = append(s.steps, &step{id: id, status: success})
+		in = s.node
+	}
+	c.node(id, in, name, "")
 	for _, l := range lines {
-		c.Line(id, l)
+		c.line(id, l)
+	}
+	return id
+}
+
+func (c *Console) block(id int) *block {
+	if i := slices.IndexFunc(c.blocks, func(b *block) bool { return b.id == id }); i >= 0 {
+		return c.blocks[i]
+	}
+	return nil
+}
+
+// Fail makes a step fail with an exit status, and its stage with it. The step prints nothing of that. Given a stage, no
+// step of it is named.
+func (c *Console) Fail(id, status int) {
+	c.breaks(id, failed)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.exit = cmp.Or(c.exit, status)
+}
+
+// Abort stops a step, and its stage with it. Given a stage, no step of it is named.
+func (c *Console) Abort(id int) { c.breaks(id, aborted) }
+
+// Catch makes a step fail in a way that the pipeline catches, so that its stage goes on.
+func (c *Console) Catch(id int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, s := c.find(id)
+	s.status = failed
+}
+
+func (c *Console) breaks(id int, status string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b, s := c.find(id)
+	if s != nil {
+		s.status = status
+	}
+	b.status = cmp.Or(b.status, status)
+}
+
+// find gives the step of an id with the stage it is in, or the stage of that id.
+func (c *Console) find(id int) (*block, *step) {
+	for _, b := range c.blocks {
+		if b.id == id {
+			return b, nil
+		}
+		for _, s := range b.steps {
+			if s.id == id {
+				return b, s
+			}
+		}
+	}
+	panic(fmt.Sprintf("the mock console has no stage or step %d", id))
+}
+
+// End closes a branch or a stage, with what is open in it, while the run goes on.
+func (c *Console) End(id int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.close(c.block(id))
+}
+
+func (c *Console) closeIn(in int) {
+	for _, b := range c.blocks {
+		if b.stage != "" && b.in == in && !b.over {
+			c.close(b)
+		}
+	}
+}
+
+func (c *Console) close(b *block) {
+	if b.over {
+		return
+	}
+	c.closeIn(b.id)
+	b.over, b.ended = true, c.at
+	id := c.last + 1
+	c.node(id, 0, "}", fmt.Sprintf(`startId="%d"`, b.id))
+	broken := func(o *block) bool { return o.in == b.id && o.status != "" }
+	if b.branch != "" && slices.ContainsFunc(c.blocks, broken) {
+		c.line(id, "Failed in branch "+b.branch)
+	}
+}
+
+// finish closes all that is open and writes the end of the console for a result in Jenkins' words.
+func (c *Console) finish(result string) time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, b := range c.blocks {
+		if b.in == 0 {
+			c.close(b)
+		}
+	}
+	c.node(c.last+1, 0, "End of Pipeline", `startId="0"`)
+	if result == "FAILURE" {
+		c.line(0, fmt.Sprintf("ERROR: script returned exit code %d", cmp.Or(c.exit, 1)))
+	}
+	c.line(0, "Finished: "+result)
+	return c.at
+}
+
+// checkedOut is the commit that the run checked out last.
+func (c *Console) checkedOut() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return cmp.Or(c.commit, Commit)
+}
+
+// stages are the stages as Jenkins' summary of the run has them.
+func (c *Console) stages() []object {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := []object{}
+	for _, b := range c.blocks {
+		if b.stage != "" {
+			out = append(out, b.view(c.at))
+		}
+	}
+	return out
+}
+
+// summary is one stage with its steps; nil when there is none of that id.
+func (c *Console) summary(id int) object {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b := c.block(id)
+	if b == nil || b.stage == "" {
+		return nil
+	}
+	steps := []object{}
+	for _, s := range b.steps {
+		steps = append(steps, object{"id": fmt.Sprint(s.id), "status": s.status})
+	}
+	out := b.view(c.at)
+	out["stageFlowNodes"] = steps
+	return out
+}
+
+func (b *block) view(now time.Time) object {
+	status, ended := cmp.Or(b.status, success), b.ended
+	if !b.over {
+		status, ended = "IN_PROGRESS", now
+	}
+	return object{
+		"id": fmt.Sprint(b.id), "name": b.stage, "status": status,
+		"startTimeMillis": b.opened.UnixMilli(), "durationMillis": ended.Sub(b.opened).Milliseconds(),
 	}
 }

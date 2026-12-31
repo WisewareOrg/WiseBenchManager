@@ -126,7 +126,7 @@ func must(err error) {
 // Run starts a run of a job now; a job is made with its first run, and the folders in its name with it. The source is
 // the address the run fetched, or empty for a run that fetched none.
 func (m *Mock) Run(name, source string) *Run {
-	r := m.begin(name, source, time.Now())
+	r := m.Past(name, source, time.Now())
 	r.Console.now = time.Now
 	return r
 }

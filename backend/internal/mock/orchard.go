@@ -25,33 +25,16 @@ const (
 // run 3 goes on.
 func New(now time.Time) *Mock {
 	m := Empty()
-	for i, r := range []struct {
-		result string
-		write  func(*Console)
-	}{{"FAILURE", over}, {"ABORTED", stopped}, {"", goesOn}} {
+	for i, write := range []func(*Run){over, stopped, goesOn} {
 		started := now.Add(time.Duration(i-3) * time.Hour)
-		if r.result == "" {
+		if i == 2 {
 			started = now.Add(-10 * time.Minute)
 		}
-		run := m.begin("group/orchard", "https://git.example/group/orchard.git", started)
-		c := run.Console
-		c.Node(1, 0, "echo", "")
-		c.Line(1, "bench-plan "+plan)
-		c.Block(2, 0, "parallel", "")
-		c.Block(3, 2, "{ (Branch: apple)", "Branch: apple")
-		c.Block(30, 2, "{ (Branch: pear)", "Branch: pear")
-		r.write(c)
+		run := m.Past("group/orchard", "https://git.example/group/orchard.git", started)
 		run.files = []file{{"records/apple.tar.gz", records(run.number)}}
-		if r.result != "" {
-			run.end(r.result, c.at)
-		}
+		run.Console.Plan(plan)
+		write(run)
 	}
-	first := m.jobs[0].runs[0]
-	first.files = append(first.files, file{"out/apple.img", []byte("image")})
-	first.report = object{"suites": []object{{"cases": []object{
-		{"className": "checks.unit_checks.test_x", "name": "test_a[ORC1]", "status": "PASSED", "duration": 1.5},
-		{"className": "checks.unit_checks.test_x", "name": "test_lost", "status": "FAILED", "duration": 2, "errorDetails": "it fell\nfar", "errorStackTrace": "from the tree\nit fell"},
-	}}}}
 	busy := object{"currentExecutable": object{"url": "http://jenkins/job/group/job/orchard/3/"}}
 	m.machines = []object{
 		{"displayName": "bigbox", "numExecutors": 1, "assignedLabels": []object{{"name": "big"}, {"name": "bigbox"}}, "executors": []object{busy, {}}},
@@ -63,40 +46,54 @@ func New(now time.Time) *Mock {
 	return m
 }
 
-func over(c *Console) {
-	n := c.Stage(4, 3, "compile (apple)", "bigbox")
-	c.Checkout(6, n)
-	c.Step(7, n, Bitbake(true)...)
-	c.Step(8, n, "+ push", "sstate push to http://cache: scanned 9; uploaded 2 (1 MiB); already present 7; failed 0")
-	n = c.Stage(10, 3, "unit (apple)", "bigbox")
-	c.Step(12, n, "+ python -m pytest checks/unit_checks -v", "===== test session starts =====", "collected 2 items",
+// compiled opens the two lanes and builds in the first, and gives that lane.
+func compiled(c *Console, whole bool) (apple int) {
+	apple = c.Branch("apple")
+	c.Branch("pear")
+	stage := c.Stage(apple, "compile (apple)", "bigbox")
+	c.Checkout(stage, Commit)
+	c.Step(stage, Bitbake(whole)...)
+	return apple
+}
+
+func over(r *Run) {
+	c := r.Console
+	apple := compiled(c, true)
+	unit := c.Stage(apple, "unit (apple)", "bigbox")
+	c.Step(unit, "+ python -m pytest checks/unit_checks -v", "===== test session starts =====", "collected 2 items",
 		"checks/unit_checks/test_x.py::test_a[ORC1] ", "it is ripe", "PASSED [ 50%]",
 		"checks/unit_checks/test_x.py::test_b SKIPPED (no ladder) [100%]", "===== 1 passed, 1 skipped in 3.21s =====")
-	n = c.Stage(20, 3, "soak (apple)", "rig1")
-	c.Step(22, n, "+ with-rig -- pytest -v checks/soak_dir/", "===== test session starts =====", "collected 3 items / 1 deselected / 2 selected",
+	soak := c.Stage(apple, "soak (apple)", "rig1")
+	c.Fail(c.Step(soak, "+ with-rig -- pytest -v checks/soak_dir/", "===== test session starts =====",
+		"collected 3 items / 1 deselected / 2 selected",
 		"checks/soak_dir/test_y.py::TestY::test_wet PASSED [ 50%]",
 		"checks/soak_dir/test_y.py::TestY::test_dry FAILED [100%]", "===== FAILURES =====", "_____ TestY.test_dry _____",
 		`    """The barrel stays dry."""`, ">       assert wet == 0", "E       assert 3 == 0", "",
 		"tests/soak_dir/test_y.py:12: AssertionError", "===== short test summary info =====",
-		"FAILED checks/soak_dir/test_y.py::TestY::test_dry - assert 3 == 0", "===== 1 failed, 1 passed, 1 deselected in 9.00s =====",
-		"ERROR: script returned exit code 1")
+		"FAILED checks/soak_dir/test_y.py::TestY::test_dry - assert 3 == 0", "===== 1 failed, 1 passed, 1 deselected in 9.00s ====="), 1)
+	r.files = append(r.files, file{"out/apple.img", []byte("image")})
+	r.Report(
+		Suite{In: []int{unit, apple}, Cases: []Case{
+			{Class: "checks.unit_checks.test_x", Name: "test_a[ORC1]", Status: "PASSED", Seconds: 1.5},
+			{Class: "checks.unit_checks.test_x", Name: "test_b", Status: "SKIPPED"},
+		}},
+		Suite{In: []int{soak, apple}, Cases: []Case{
+			{Class: "checks.soak_dir.test_y.TestY", Name: "test_wet", Status: "PASSED", Seconds: 2},
+			{Class: "checks.soak_dir.test_y.TestY", Name: "test_dry", Status: "FAILED", Seconds: 7, Details: "assert 3 == 0", Trace: "assert 3 == 0"},
+		}})
+	r.End("FAILURE")
 }
 
-func stopped(c *Console) {
-	n := c.Stage(4, 3, "compile (apple)", "bigbox")
-	c.Checkout(6, n)
-	c.Step(7, n, Bitbake(true)...)
-	n = c.Stage(10, 3, "unit (apple)", "bigbox")
-	c.Step(12, n, "+ python -m pytest checks/unit_checks -v", "===== test session starts =====", "collected 2 items",
-		"checks/unit_checks/test_x.py::test_a[ORC1] FAILED [ 50%]", "checks/unit_checks/test_x.py::test_b ",
-		"ERROR: script returned exit code 143")
+func stopped(r *Run) {
+	c := r.Console
+	apple := compiled(c, true)
+	c.Abort(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), "+ python -m pytest checks/unit_checks -v",
+		"===== test session starts =====", "collected 2 items",
+		"checks/unit_checks/test_x.py::test_a[ORC1] FAILED [ 50%]", "checks/unit_checks/test_x.py::test_b "))
+	r.End("ABORTED")
 }
 
-func goesOn(c *Console) {
-	n := c.Stage(4, 3, "compile (apple)", "bigbox")
-	c.Checkout(6, n)
-	c.Step(7, n, Bitbake(false)...)
-}
+func goesOn(r *Run) { compiled(r.Console, false) }
 
 // records is the archive a run keeps of its build; the kernel grows with each run.
 func records(number int) []byte {

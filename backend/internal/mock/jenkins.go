@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -32,8 +33,9 @@ type Run struct {
 	number         int
 	source         string
 	started, ended time.Time
-	// result is empty while the run goes on.
+	// result is what Jenkins gives once the run is over; empty when it gives none.
 	result string
+	over   bool
 	files  []file
 	report object
 }
@@ -43,7 +45,9 @@ type file struct {
 	body []byte
 }
 
-func (m *Mock) begin(name, source string, started time.Time) *Run {
+// Past starts a run as Run does, but at a given time; each line of its console is a second after the one before, and it
+// ends with the last.
+func (m *Mock) Past(name, source string, started time.Time) *Run {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	i := slices.IndexFunc(m.jobs, func(j *job) bool { return j.name == name })
@@ -58,19 +62,21 @@ func (m *Mock) begin(name, source string, started time.Time) *Run {
 	return r
 }
 
-// End ends the run now, with a result in Jenkins' words: SUCCESS, FAILURE, UNSTABLE or ABORTED.
-func (r *Run) End(result string) { r.end(result, time.Now()) }
-
-func (r *Run) end(result string, at time.Time) {
+// End ends the run now, with a result in Jenkins' words: SUCCESS, FAILURE, UNSTABLE or ABORTED; empty for a run whose
+// result Jenkins does not give.
+func (r *Run) End(result string) {
+	at := r.Console.finish(result)
 	r.mock.mu.Lock()
 	defer r.mock.mu.Unlock()
-	r.result, r.ended = result, at
+	r.result, r.over, r.ended = result, true, at
 }
 
-// Suite is the tests that one step reported, and the ids of the blocks that it is in, the nearest first.
+// Suite is the tests that one step reported, the ids of the blocks that it is in, the nearest first, and what the suite
+// says of itself.
 type Suite struct {
-	In    []int
-	Cases []Case
+	In         []int
+	Cases      []Case
+	Properties map[string]string
 }
 
 // Case is a test of a report. Status is Jenkins' word: PASSED, FIXED, FAILED, REGRESSION or SKIPPED.
@@ -97,7 +103,9 @@ func (r *Run) Report(suites ...Suite) {
 				"errorDetails": orNull(c.Details), "errorStackTrace": orNull(c.Trace),
 			})
 		}
-		all = append(all, object{"name": "pytest", "enclosingBlocks": in, "cases": cases})
+		properties := map[string]string{}
+		maps.Copy(properties, s.Properties)
+		all = append(all, object{"name": "pytest", "enclosingBlocks": in, "cases": cases, "properties": properties})
 	}
 	r.report = object{"suites": all}
 }
@@ -182,14 +190,17 @@ func (r *Run) view() object {
 	}
 	actions := []object{{}}
 	if r.source != "" {
-		actions = append(actions, object{"remoteUrls": []string{r.source}, "lastBuiltRevision": object{"SHA1": Commit}})
+		actions = append(actions, object{"remoteUrls": []string{r.source}, "lastBuiltRevision": object{"SHA1": r.Console.checkedOut()}})
 	}
 	out := object{
-		"number": r.number, "result": nil, "building": r.result == "", "timestamp": r.started.UnixMilli(), "duration": 0,
+		"number": r.number, "result": nil, "building": !r.over, "timestamp": r.started.UnixMilli(), "duration": 0,
 		"artifacts": artifacts, "actions": actions,
 	}
 	if r.result != "" {
-		out["result"], out["duration"] = r.result, r.ended.Sub(r.started).Milliseconds()
+		out["result"] = r.result
+	}
+	if r.over {
+		out["duration"] = r.ended.Sub(r.started).Milliseconds()
 	}
 	return out
 }
@@ -201,9 +212,18 @@ func (r *Run) serve(w http.ResponseWriter, req *http.Request, path string) {
 			return
 		}
 	}
+	if rest, ok := strings.CutPrefix(path, "execution/node/"); ok {
+		id, _ := strconv.Atoi(strings.TrimSuffix(rest, "/wfapi/describe"))
+		if stage := r.Console.summary(id); stage != nil {
+			answer(w, req, stage)
+			return
+		}
+	}
 	switch {
 	case path == "api/json":
 		answer(w, req, r.view())
+	case path == "wfapi/describe":
+		answer(w, req, object{"id": "1", "stages": r.Console.stages()})
 	case path == "wfapi/artifacts":
 		files := []object{}
 		for _, f := range r.files {
@@ -219,7 +239,7 @@ func (r *Run) serve(w http.ResponseWriter, req *http.Request, path string) {
 			start = len(text)
 		}
 		w.Header().Set("X-Text-Size", strconv.Itoa(len(text)))
-		w.Header().Set("X-More-Data", strconv.FormatBool(r.result == ""))
+		w.Header().Set("X-More-Data", strconv.FormatBool(!r.over))
 		write(w, []byte(text[start:]))
 	default:
 		http.NotFound(w, req)
