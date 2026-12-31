@@ -10,7 +10,7 @@ rationale: |
   It tells a person whether to wait for a build or come back later.
 ref: ''
 reviewed: vZh-H-TPukiX26V48fgwLImMVuJRWw25uQ7AZ7cwVkc=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show what share of its steps a running build has done, within 10
   s of a change.

@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: k10DadMp4GRBXxUpBBw5ktRAt9ziPAnL7G390x7Xi9Y=
-status: proposed
+status: accepted
 text: |
   Given a build cache whose contents can be read and whose space left cannot. Look at it. Expect no
   space left to be shown for it.

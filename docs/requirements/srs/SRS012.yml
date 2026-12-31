@@ -10,7 +10,7 @@ rationale: |
   What an image does and what is wrong with it both come from the software in it.
 ref: ''
 reviewed: pR6XyYx5e1Ga_gz1lknyd8I83AZLAuo2C07ERclBAUA=
-status: proposed
+status: accepted
 text: |
   Souschef shall list the software installed in each image a build produced.
 verification-justification: |

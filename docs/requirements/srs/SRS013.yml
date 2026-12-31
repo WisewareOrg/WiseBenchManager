@@ -11,7 +11,7 @@ rationale: |
   beside it.
 ref: ''
 reviewed: PN4orAI3oqwp0MYNOKOEH4he-J3cjtt4dkpsX-Z4OEY=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show how much space the contents of each build cache take up,
   within 10 s of a change.

@@ -11,7 +11,7 @@ rationale: |
   which that is.
 ref: ''
 reviewed: 17mpuQMpYhViUzJmTniKn94TnjI1vZ6uYYmXBaQuGJo=
-status: proposed
+status: accepted
 text: |
   For each limit of a measured value, Souschef shall show which requirement of the project sets it.
 verification-justification: |

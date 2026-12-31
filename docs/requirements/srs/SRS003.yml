@@ -10,7 +10,7 @@ rationale: |
   A run that is missing without a word looks the same as a run that never happened.
 ref: ''
 reviewed: qSMFxgoVcYk1gm0KSmfWafyC1CuRfTFgRlsCb0UgP44=
-status: proposed
+status: accepted
 text: |
   Souschef shall show every run the CI server holds.
 verification-justification: |

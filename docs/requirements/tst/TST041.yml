@@ -11,7 +11,7 @@ rationale: |
   for its test, due in pull request #236.
 ref: ''
 reviewed: iZXrXJup4vpZuPEXigyVqBPEH7sghBQvwIYE9_ZpTJc=
-status: proposed
+status: accepted
 text: |
   Given measured values of two projects in different units, some beyond a limit, one exactly at its
   limit and some inside, for limits that are a maximum, limits that are a minimum, values that have

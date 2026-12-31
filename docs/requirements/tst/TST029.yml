@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: -v2QYmK9ApObpbhROtICmP6DXzQ25S4GRsCYxTXvpV0=
-status: proposed
+status: accepted
 text: |
   Given a provider that refuses the person, one that does not answer and one whose answer is forged.
   Have a person try to sign in. Expect them not to be signed in.

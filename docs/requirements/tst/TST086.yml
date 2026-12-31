@@ -11,7 +11,7 @@ rationale: |
   It waits for its test, due in pull request #236.
 ref: ''
 reviewed: jrv_jDLpKIaBI2QmU_AlZKjf6zERqCoIkowT5CcRKgY=
-status: proposed
+status: accepted
 text: |
   Given a project and one kind of machine whose latest past run with a test is longer ago than the
   stated time, with runs since that only built or that held tests on another kind of machine

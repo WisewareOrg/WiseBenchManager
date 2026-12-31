@@ -11,7 +11,7 @@ rationale: |
   happened. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: G67dBcvX0omOjbgxATaMRqI6r9bvZilZoSCGA1AcN4Q=
-status: proposed
+status: accepted
 text: |
   Given measured values that moved towards their limits, moved away from them and stayed the same
   over several runs, one value whose limit was changed between runs, one measured on two kinds of

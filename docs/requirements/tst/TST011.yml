@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: TP8ffdhbwCx6OUej9uTtpD-H6w5z_fjIbNUozjz-pyg=
-status: proposed
+status: accepted
 text: |
   Given runs that keep no file, one file and several files, some of them in folders. Download each
   file. Expect every kept file to be offered and each download to be identical to the original.

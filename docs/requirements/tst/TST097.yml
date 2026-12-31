@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: vN5JGHT_XU2SZL4oFGW_EH6BC2UERakKbJaF7oybTz8=
-status: proposed
+status: accepted
 text: |
   Given a build in which one step failed, one in which several failed, and one whose failed step
   gave a reason of many lines. Look at each build. Expect the whole of each reason, with the step

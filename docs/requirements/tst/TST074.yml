@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: uYYGJIW_x9ojf1-zwIkmmdhjPy2PWb_IkTOyMfDtCAE=
-status: proposed
+status: accepted
 text: |
   Given a person who is signed in, once through a provider and once without a password. Have them
   sign out and then ask for data again with the sign-in they had. Expect them to get none.

@@ -11,7 +11,7 @@ rationale: |
   limit lets values in different units be compared.
 ref: ''
 reviewed: NcLMdsSoNAji-qvT0ZsoSOkMI5byL3HMH1YxtJu-GtY=
-status: proposed
+status: accepted
 text: |
   For each project and kind of machine, Souschef shall rank the measured values with a limit other
   than zero, of the tests held there by any past run in the 30 days up to the latest past run that

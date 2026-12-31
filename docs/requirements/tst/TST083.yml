@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: El2VQtonebxCL2NhrFGH97zmyHe705leiZbdYqvfvro=
-status: proposed
+status: accepted
 text: |
   Given the figures of several runs, some of which the CI server has deleted, and a run in progress
   whose build has already waited for a machine. Stop Souschef and start it again, cut it off without

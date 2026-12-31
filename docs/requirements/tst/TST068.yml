@@ -11,7 +11,7 @@ rationale: |
   is easily lost. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: mW-OIwcbGRMFdDKfijMeO_yKKx1ZW_L_kU9ghaWqJvY=
-status: proposed
+status: accepted
 text: |
   Given runs, builds and test runs that passed, failed and were stopped, a run that failed before
   any build or test run in it began, a run that carried on to its end after a test run in it had

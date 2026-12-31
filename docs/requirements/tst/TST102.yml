@@ -11,7 +11,7 @@ rationale: |
   test, due in pull request #236.
 ref: ''
 reviewed: 55G6HDkb01u0ARcWsJTDKj5vkbORqAPE9YMvaC6tN44=
-status: proposed
+status: accepted
 text: |
   Given a value whose test was last held on one kind of machine slightly longer than the stated
   time before the latest past run that held a test there, and was also held in the latest past run

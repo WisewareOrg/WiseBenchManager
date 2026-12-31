@@ -10,7 +10,7 @@ rationale: |
   A failure is the first thing a person has to know about, whichever screen they are on.
 ref: ''
 reviewed: 24jjXJ6wH_yqhDka-uZFaCZfEPsMgVYfEVaYkAg45ak=
-status: proposed
+status: accepted
 text: |
   Wherever Souschef shows a run or a part of a run that failed, it shall make it stand out.
 verification-justification: |

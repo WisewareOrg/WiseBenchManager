@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: Wj15X7JN3Q4w9w_moAABQXlVlEt2b8D53UoPhummyb0=
-status: proposed
+status: accepted
 text: |
   Given a test carried out in one run fewer than the stated number, one carried out in exactly that
   number and one carried out in one run more, each of which failed only in its first run, and a test

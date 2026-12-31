@@ -11,7 +11,7 @@ rationale: |
   waits for its test, due in pull request #236.
 ref: ''
 reviewed: 1hz2XHKlsbh8ohPQfYITEp252aLZgNaAU2_hxq00bbk=
-status: proposed
+status: accepted
 text: |
   Given a Souschef in which some settings were changed and one was put back to its default after a
   first copy, and a second copy made since. Set up a newer version of Souschef from the second copy.

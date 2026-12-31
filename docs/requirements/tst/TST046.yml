@@ -10,7 +10,7 @@ rationale: |
   A share of an unknown whole would be made up. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: SZAKasgO54FAeVh4JW79F1Gip0JbCye-eV3MGcOjb-s=
-status: proposed
+status: accepted
 text: |
   Given a running build that has not yet reported how many steps it has. Look at the build. Expect
   no share to be shown.

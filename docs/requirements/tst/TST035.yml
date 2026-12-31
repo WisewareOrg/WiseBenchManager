@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: QivL8a7EKQ6rAWSLdtOG9AjWxnzGB6bPQLL7C5QJef8=
-status: proposed
+status: accepted
 text: |
   Given tests of two projects that passed in all, some and none of the past runs that carried them
   out, one that failed only in runs too old to count, one carried out in fewer runs than the

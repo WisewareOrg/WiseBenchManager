@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: ANaRGw3gUV6y0Ar2w1JwbGr_l4zjJyeGf5Wt-CTuhfU=
-status: proposed
+status: accepted
 text: |
   Given a run that has ended and whose outcome the CI server does not give. Look at the run. Expect
   it not to be shown as passed.

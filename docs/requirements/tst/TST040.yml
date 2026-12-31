@@ -10,7 +10,7 @@ rationale: |
   Each of these is easily taken for a failure. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: W2uu5eQJOsV7RVmDJMMJBHJ66oANDLsP0lEPZWBD8EY=
-status: proposed
+status: accepted
 text: |
   Given runs, builds and test runs that passed or that someone stopped before anything in them had
   failed, tests that were skipped, and a test that failed in earlier runs and passed in the latest.

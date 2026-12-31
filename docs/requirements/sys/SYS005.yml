@@ -12,7 +12,7 @@ rationale: |
   action.
 ref: ''
 reviewed: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
-status: proposed
+status: accepted
 text: |
   Separately from test runs, Souschef shall show what a project's builds did and made, and why,
   each by itself and over time.

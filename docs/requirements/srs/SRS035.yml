@@ -10,7 +10,7 @@ rationale: |
   A falling share means that the caches are losing their use, which shows in build times only later.
 ref: ''
 reviewed: RJmyNu1AShqVugpmjF-b2oi6pl2nmm2m5u1sO_QMiMQ=
-status: proposed
+status: accepted
 text: |
   For each project, kind of machine and build product, Souschef shall show what share of the outputs
   each finished build of that product in a past run looked for in the build caches it found there,

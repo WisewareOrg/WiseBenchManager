@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: NjM73PuQs1y3DuTUctzqjl7s37HwRP0gOZUNRsb7Nac=
-status: proposed
+status: accepted
 text: |
   Given measured values inside, at and beyond a limit of zero, some of which have a second limit,
   among values with only other limits, in two projects and on two kinds of machine. Given two more

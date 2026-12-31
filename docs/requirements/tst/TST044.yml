@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: ixG0gKtblc9JYpQBZ8ufMOh3Z2jPXGzDqoODojVLGaI=
-status: proposed
+status: accepted
 text: |
   Given an open screen that shows a running build. Let it work on one step, then on several at the
   same time, then on others, and leave the screen untouched. Expect exactly the steps it is working

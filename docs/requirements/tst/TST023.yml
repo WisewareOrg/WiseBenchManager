@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: jTtm7a4fTjYacCQwz1NtIdTSxyNpNlvUxf1WqTaWnJ4=
-status: proposed
+status: accepted
 text: |
   Given an open screen, an empty build cache and several that hold something. Look at them, then let
   the contents of one grow and those of another shrink, and leave the screen untouched. Expect the

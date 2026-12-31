@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: LXMigl4EhCWJtP-WDJXAhISHoSDuvGC1AKYT7lVf4t4=
-status: proposed
+status: accepted
 text: |
   Given a build that did not record its dependencies. Look at them. Expect no piece of software to
   be shown as depending on nothing.

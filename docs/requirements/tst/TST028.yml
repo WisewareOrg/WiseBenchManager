@@ -10,7 +10,7 @@ rationale: |
   It is the everyday way in. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: UMfyf2lL10n_mwpchYSGjV5lWIDlCCO6y9Mw_DfLUKs=
-status: proposed
+status: accepted
 text: |
   Given a Souschef whose operator has named no group, and people with an account at the provider, of
   whom it states that they are in one group, in several and in none. Have each sign in. Expect each

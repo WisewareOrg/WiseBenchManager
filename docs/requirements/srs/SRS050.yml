@@ -11,7 +11,7 @@ rationale: |
   otherwise go one by one.
 ref: ''
 reviewed: raPs3ihWVBzSLtP2E6rfUZJe4cb3VM8rFS4k-TZ7MG8=
-status: proposed
+status: accepted
 text: |
   Souschef shall go on showing the figures of each recorded run after the CI server has deleted the
   run or any of its files.

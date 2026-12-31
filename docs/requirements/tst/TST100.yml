@@ -10,7 +10,7 @@ rationale: |
   A wait that was missed is easily taken for none. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: BvFjSThEaRMu2OpPqWPVzZy6ZbaK9g_DMaRJRfLMx10=
-status: proposed
+status: accepted
 text: |
   Given a run whose build waited for a machine and that took place from start to end while Souschef
   was not running. Start Souschef and look at the run. Expect it not to be shown as one that waited

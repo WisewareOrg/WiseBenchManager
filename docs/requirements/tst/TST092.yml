@@ -11,7 +11,7 @@ rationale: |
   noticing. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: El5JPY-LAmSgfm57DA0ckJFLtDHk3fXWrDGYcRddz-M=
-status: proposed
+status: accepted
 text: |
   Given a Souschef whose operator has named several groups, and people who are in one of them, in
   all of them, only in another group, only in a group whose name begins like a named one, and in

@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: 18zvGiCjNZykjk64SoKRj0OPe03NP5BA_zjV1xe8mTg=
-status: proposed
+status: accepted
 text: |
   Given a finished build during which the memory was nearly full, partly in use and mostly free at
   different times. Look at the build. Expect the correct use for each of those times.

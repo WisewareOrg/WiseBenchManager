@@ -11,7 +11,7 @@ rationale: |
   themselves.
 ref: ''
 reviewed: -mV1OQOgd8Ee-TEcp9nUASHqMWPkbqXaleT4GwpQiw0=
-status: proposed
+status: accepted
 text: |
   Souschef shall let a person download every file a run keeps, for as long as the CI server holds
   it.

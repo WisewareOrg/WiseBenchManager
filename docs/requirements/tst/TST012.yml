@@ -11,7 +11,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: q_NpQlMAm-0Smrp-ed3O8--vGeMyPyadtAhyuB7wK5M=
-status: proposed
+status: accepted
 text: |
   Given a file that the CI server stops sending part of the way through. Download the file. Expect
   the download to fail rather than end as if it were complete.

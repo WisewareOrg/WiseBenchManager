@@ -10,7 +10,7 @@ rationale: |
   Something about the past beside a run in progress is easily read as being about that run.
 ref: ''
 reviewed: Tr0LubYTu-uWfKqdCQZ5gN5Ut9XqaayiQyvbdmPbDls=
-status: proposed
+status: accepted
 text: |
   Souschef shall show finished runs, from 10 s after their end, and the figures gathered over them
   in separate views from unfinished runs and the present state of the caches.

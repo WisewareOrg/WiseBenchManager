@@ -11,7 +11,7 @@ rationale: |
   they are in no group is a different thing.
 ref: ''
 reviewed: EV1yKYuMsHqjO_4AQIQ8P66cz_Vac6Rucry8QLnQypo=
-status: proposed
+status: accepted
 text: |
   Souschef shall refuse a sign-in through the provider when it cannot read from the provider's
   answer which groups the person is in.

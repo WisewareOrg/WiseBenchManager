@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: 0c6klcjHx3CVneOgm0KId39kvFdRJlLZGC8dC_uEqCM=
-status: proposed
+status: accepted
 text: |
   Given finished builds that found all, some and none of the outputs they looked for in the build
   caches. Look at each build. Expect exactly the outputs that it looked for and did not find.

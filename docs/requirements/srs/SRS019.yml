@@ -10,7 +10,7 @@ rationale: |
   A value that creeps towards a limit gives warning long before it crosses it.
 ref: ''
 reviewed: VeakPoimfJV_7i_RI82MpjaQKkBBkdpi1bwJxNWh0Fs=
-status: proposed
+status: accepted
 text: |
   For each measured value on each kind of machine, Souschef shall show how its distance from each of
   its limits has changed from one past run to the next.

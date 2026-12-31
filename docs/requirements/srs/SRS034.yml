@@ -10,7 +10,7 @@ rationale: |
   A build that slowly takes longer costs everyone who waits for it, and no single build shows it.
 ref: ''
 reviewed: 1pv0I8P7A7KHTokQeRF5WhPWaSKxhx8h1T8c6gcA0zc=
-status: proposed
+status: accepted
 text: |
   For each project, kind of machine and build product, Souschef shall show how long each finished
   build of that product in a past run took, in the order the builds ran.

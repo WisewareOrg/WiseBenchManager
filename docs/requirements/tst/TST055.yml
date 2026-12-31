@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: C4mvL11dILAwVdYGfLEoCZX5Vhw65wc8P2k3LpPpIKA=
-status: proposed
+status: accepted
 text: |
   Given a build that made a piece of software again and kept no record from which the cause can be
   told. Look at that software. Expect no cause to be named.

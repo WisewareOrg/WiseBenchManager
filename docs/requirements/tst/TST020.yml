@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: uGKHKvZ2KLRbFLzdPI1bVs2d167FJBZ1izGO2sjjpos=
-status: proposed
+status: accepted
 text: |
   Given a build that failed during one of its steps. Look at its timeline. Expect the steps that
   ran, the failed one included, and none that did not run.

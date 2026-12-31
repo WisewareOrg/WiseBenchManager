@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: ygAF3EF7ps2PO3JDpMemEKcwRcxk2KuTPLMcogUn8C8=
-status: proposed
+status: accepted
 text: |
   Given a test run that will not start because the build before it failed. Look at the test run.
   Expect it not to be shown as waiting.

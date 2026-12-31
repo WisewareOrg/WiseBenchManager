@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: JISjSBxcDyXeY8aF7v3MylwhyzbYn5ojrB8IfUa4_08=
-status: proposed
+status: accepted
 text: |
   Given a value that was measured in some runs and not in one between them. Look at the value.
   Expect no distance shown for the run that did not measure it.

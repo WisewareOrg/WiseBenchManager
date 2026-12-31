@@ -11,7 +11,7 @@ rationale: |
   came too late.
 ref: ''
 reviewed: PM1WcMo_6PSOYCmXnoCKEq_F0GuQLcwTtLw4lqp4n8o=
-status: proposed
+status: accepted
 text: |
   Where the CI server has deleted a log or a file that Souschef had found there, Souschef shall say
   that it has been deleted.

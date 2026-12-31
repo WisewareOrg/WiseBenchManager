@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: -hGo5LpA-8nSeLL_aDcoUm6XSYTimKDgE4enF9zOJmo=
-status: proposed
+status: accepted
 text: |
   Given a Souschef whose operator has allowed signing in without a password. Have a person sign in
   that way. Expect them to be signed in.

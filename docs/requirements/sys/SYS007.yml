@@ -9,7 +9,7 @@ rationale: |
   Logs, images and files can hold things not meant for everyone who can reach the address.
 ref: ''
 reviewed: ldtqV5H9E1sdcl82n_2SSVFCrC1LEark1Unm6tgOtVY=
-status: proposed
+status: accepted
 text: |
   Souschef shall let in only people who have signed in and whom its operator allows.
 verification-justification: |

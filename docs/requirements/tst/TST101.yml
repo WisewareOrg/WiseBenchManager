@@ -11,7 +11,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: vUfL3jIFB7UhJrFDjAfH8krZqTZbOp2LKiRktRbMPbI=
-status: proposed
+status: accepted
 text: |
   Given a run whose files were deleted before Souschef first found the run, and a run whose files
   are still held by a CI server that cannot be read at present. Look at the files of each. Expect

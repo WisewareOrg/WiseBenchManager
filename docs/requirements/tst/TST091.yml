@@ -10,7 +10,7 @@ rationale: |
   A test that says nothing has failed all the same. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: igSOmpB94sJroH_wzOTaYVVflrblaKPMNH1hKvuDIvY=
-status: proposed
+status: accepted
 text: |
   Given a test that failed and gave no reason, among others that gave one. Look at the results.
   Expect the test to be shown as failed, with no reason that it did not give.

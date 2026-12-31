@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: fAu-jjmQSiyUFHiPQtN74hi-b6-_3LVLHR89oSr7jwE=
-status: proposed
+status: accepted
 text: |
   Given a person who signed in slightly less than the stated time ago and one who signed in slightly
   more than the stated time ago, each through a provider and without a password, and all with a

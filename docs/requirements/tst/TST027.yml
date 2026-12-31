@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: cj-SHTDv15ifWFBDw76K5_FJr3Zqa1MH-2Gzb0mFE7s=
-status: proposed
+status: accepted
 text: |
   Given a person who has not signed in, one with a forged sign-in, one whose sign-in has ended, one
   whose sign-in ended while a screen was open, and one who is signed in. Have each ask for every

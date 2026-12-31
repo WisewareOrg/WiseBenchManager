@@ -10,7 +10,7 @@ rationale: |
   A test run can hold hundreds of passes, and a person looks at it for the few failures.
 ref: ''
 reviewed: 352CsblbzILbw4Zk7Q6i9hWDnLHGizj2jke9yAe1xuQ=
-status: proposed
+status: accepted
 text: |
   Wherever Souschef lists the results of a test run, it shall put the failures first.
 verification-justification: |

@@ -11,7 +11,7 @@ rationale: |
   happened. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: lng6ySVZ2e9u0n4neA30FVqNacT0PmVogtO80qpKkUw=
-status: proposed
+status: accepted
 text: |
   Given finished builds of different lengths, some passed and some failed, for images of different
   names and a product that is no image, of two projects and for two kinds of machine, with one build

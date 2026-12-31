@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: izsMv8quxO5ROPlyzcBkGtVd172mBAN5zFTRWOvOm5g=
-status: proposed
+status: accepted
 text: |
   Given a build that failed in a step that gave no reason, and one that failed although none of its
   steps did. Look at each build. Expect each to be shown as failed, with no reason that no step

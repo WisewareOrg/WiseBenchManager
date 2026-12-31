@@ -11,7 +11,7 @@ rationale: |
   person. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: uPpmpABZ6A9waco0Lt6ycTghjN-8Cpn2bzVfc81r5kk=
-status: proposed
+status: accepted
 text: |
   Given an open screen that shows runs. Make the CI server refuse to answer, then not answer at all,
   then give an answer that cannot be understood, and each time bring it back. Expect the statement

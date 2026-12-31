@@ -11,7 +11,7 @@ rationale: |
   for its test, due in pull request #236.
 ref: ''
 reviewed: uVwUUNCTPRN4forHCblWqFPT_0IDil13YNRGa_f5Xew=
-status: proposed
+status: accepted
 text: |
   Given running builds and test runs that have written nothing for exactly the stated time and for
   longer, one of them in a run whose other parts still write. Look at every screen that shows them.

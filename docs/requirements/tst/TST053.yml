@@ -10,7 +10,7 @@ rationale: |
   Everything would otherwise seem to be new. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: CnDWxpzn8JqslKQtmDbn_k_aAR1qlou4Otedc2wF05g=
-status: proposed
+status: accepted
 text: |
   Given an image that is the first of its name, and one whose previous image has no recorded
   contents. Look at each image. Expect its software not to be shown as added.

@@ -11,7 +11,7 @@ rationale: |
   machines are doing. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: yVmJFoXmCAnyR_JLENxCcAN_Qyvm1-of36Anpbozc3U=
-status: proposed
+status: accepted
 text: |
   Given a CI server on which no part, one part and several parts of runs are running, beside others
   that have finished or not started. Look at what is running. Expect exactly the running builds and

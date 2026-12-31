@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: 4whqgZlH582-nDj89P3x_qNc_GQ-Pnnt262EZkwwGdk=
-status: proposed
+status: accepted
 text: |
   Given a Souschef whose operator has said nothing about signing in without a password, and one
   whose operator has refused it. Have a person try to sign in that way. Expect them not to be signed

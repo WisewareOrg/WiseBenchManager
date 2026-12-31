@@ -11,7 +11,7 @@ rationale: |
   for its test, due in pull request #236.
 ref: ''
 reviewed: -VW503K3ps98Yj6EHleS37Q5UBQxBDahjusNjmiga5I=
-status: proposed
+status: accepted
 text: |
   Given build caches and kept images with known contents. Use everything Souschef offers a person.
   Expect all of them to hold what they held before.

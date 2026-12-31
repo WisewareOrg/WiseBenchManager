@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: Y6n5uQiDka6xxno7YQTaMZNrhKTECOY6dxR2s6-tOAY=
-status: proposed
+status: accepted
 text: |
   Given a finished build that did not report what it looked for in the build caches. Look at the
   build. Expect it not to be shown as having found everything.

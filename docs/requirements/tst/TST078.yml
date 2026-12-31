@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: iSoOaZ5N3MpS0OjCdTpncnmhIHer_UcsiMM5fu_BReg=
-status: proposed
+status: accepted
 text: |
   Given measured values with exactly the stated share left and with more, one exactly at a limit of
   zero, a running build silent for slightly less than the stated time, one that has written again

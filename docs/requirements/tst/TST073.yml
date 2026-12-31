@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: 4lxbJDB5ZYYBNT2Nv_Cr9iZ4PsmdLxVfwTqY3MQf7ec=
-status: proposed
+status: accepted
 text: |
   Given a finished test run and a running one, in both of which tests failed or stopped on an error
   after others had passed or been skipped. Look at every list of their results. Expect every failure

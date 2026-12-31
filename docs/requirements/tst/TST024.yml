@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: B6srXL67EJuv3XphWwjBVXl-Saz9UObCZOcZawHuizI=
-status: proposed
+status: accepted
 text: |
   Given a build cache that Souschef has never been able to read. Look at it. Expect it not to be
   shown as empty.

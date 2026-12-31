@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: pD4PRWiHlGNujIGHqSbarBn-jjOqlQ3nvK-t3I4fyfU=
-status: proposed
+status: accepted
 text: |
   Given measured values exactly at a limit and values with slightly less than the stated share left,
   for limits that are a maximum, limits that are a minimum, values that have both, and limits above

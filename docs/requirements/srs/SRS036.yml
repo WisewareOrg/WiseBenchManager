@@ -10,7 +10,7 @@ rationale: |
   When a product starts to behave differently, what changed in its image is the first place to look.
 ref: ''
 reviewed: Ybdgqz9fPlYX8svQK9HyAT2XIA_iXYD3-JRXqqPBcOo=
-status: proposed
+status: accepted
 text: |
   For each image, Souschef shall show which software differs from the previous image of the same
   name for the same project and kind of machine.

@@ -11,7 +11,7 @@ rationale: |
   any line.
 ref: ''
 reviewed: lFv-AvuXqUg3vAaM9KOKe0R3SauSc-vVU3_LRUgguMI=
-status: proposed
+status: accepted
 text: |
   Souschef shall show the whole log of each run for as long as the CI server holds it.
 verification-justification: |

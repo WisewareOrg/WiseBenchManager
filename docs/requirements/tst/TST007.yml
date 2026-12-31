@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: G2jqZqTeUxRoqvzqml56x7jj6PZp0UruxLPOgfo5ofs=
-status: proposed
+status: accepted
 text: |
   Given a finished test run with tests that passed, failed, were skipped and stopped on an error.
   Look at the test run. Expect every test with its own result.

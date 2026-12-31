@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: exfDyv8GK4yxth7gmC30iKIwcKYCUtaQy69CN_Uw4xs=
-status: proposed
+status: accepted
 text: |
   Given a test run with a measured value whose limit was not recorded. Look at the test run. Expect
   no distance shown for that value.

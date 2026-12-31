@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: k1SFA3VLFG9DxX7r4WSQUI1Tv5WsYhFCol5hyr3u2hw=
-status: proposed
+status: accepted
 text: |
   Given an open screen and several build caches, one with much space left, one with little and one
   that is full. Look at them, then let the contents of one grow and those of another shrink, and

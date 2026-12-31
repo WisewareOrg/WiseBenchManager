@@ -11,7 +11,7 @@ rationale: |
   what a change to a piece of software will reach.
 ref: ''
 reviewed: bQwg_iiccm9v-m-cfcR4VJQ2rwhpnBGAFN1zKSn3xK8=
-status: proposed
+status: accepted
 text: |
   For each build, Souschef shall let a person follow the dependencies between the pieces of software
   in it, in either direction.

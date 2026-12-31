@@ -11,7 +11,7 @@ rationale: |
   to be corrected when it proves too strict or too loose.
 ref: ''
 reviewed: NrTsYbUiEHk4lN29NWzXIJTufkdaEvXTLDQ37-_f1qw=
-status: proposed
+status: accepted
 text: |
   Wherever Souschef shows a measured value that is within its limits with less than 10 % of a limit
   left, it shall make it stand out.

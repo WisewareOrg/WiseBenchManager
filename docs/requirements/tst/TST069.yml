@@ -10,7 +10,7 @@ rationale: |
   A person who is watching waits for exactly this. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: FukOmJgAEzlE2QX1Ylaw3W96I8P6wgyKDbLJiRQdmIo=
-status: proposed
+status: accepted
 text: |
   Given an open screen that shows one run, with a build and a test run. Let the build pass, the test
   run fail and the run end, and leave the screen untouched. Expect each outcome once the stated time

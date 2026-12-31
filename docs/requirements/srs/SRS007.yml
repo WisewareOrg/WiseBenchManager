@@ -11,7 +11,7 @@ rationale: |
   watching takes the screen to be current.
 ref: ''
 reviewed: tW7Qqjv5Z5nZamtTUBCdH989rMYryNhHKxxZq6YQ0i8=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show which builds and test runs are running, within 10 s of a
   start or an end.

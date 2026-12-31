@@ -11,7 +11,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: pud_rrDnAwNUNMuWa4sYNFAkLgXc78SPQGvu46bEVYU=
-status: proposed
+status: accepted
 text: |
   Given tests that passed in all, some and none of the past runs that carried them out, each in
   fewer runs than the stated number, with failures and errors among the rest, one that did better on

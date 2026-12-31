@@ -10,7 +10,7 @@ rationale: |
   How it ended is the first thing a person wants to know of anything that ran.
 ref: ''
 reviewed: ZTHumpYEMUw87aSAF47KRba9fHg5Map4QY6LUj2dgtE=
-status: proposed
+status: accepted
 text: |
   On an open screen that shows a run, build or test run that has ended, Souschef shall show whether
   it passed, failed or was stopped, within 10 s of its end.

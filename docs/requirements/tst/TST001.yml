@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: p_mLdmEvhn5QmASahYDLZzCf_mpFpkdyjr6A3fZ96Dc=
-status: proposed
+status: accepted
 text: |
   Given a test run with measured values inside, exactly at and beyond their limits, for limits that
   are a maximum, limits that are a minimum and values that have both. Look at the test run. Expect

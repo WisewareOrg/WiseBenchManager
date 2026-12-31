@@ -11,7 +11,7 @@ rationale: |
   build its time.
 ref: ''
 reviewed: x25CnCb3ypHVj0YR_99gMxwEGykBDi-7eQKndfUmZU0=
-status: proposed
+status: accepted
 text: |
   Souschef shall not change what a cache holds.
 verification-justification: |

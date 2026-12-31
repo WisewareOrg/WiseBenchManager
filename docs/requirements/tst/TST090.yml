@@ -11,7 +11,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: zvg7dcHl8zFt8yuIZVpmLGATFVIxLo_I42AuvGaz2PM=
-status: proposed
+status: accepted
 text: |
   Given a test run with a test that failed because a measured value was beyond its limit, one that
   failed for another reason, one that stopped on an error, one whose reason runs over many lines,

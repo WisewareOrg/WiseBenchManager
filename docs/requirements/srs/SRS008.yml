@@ -10,7 +10,7 @@ rationale: |
   A person who sees only that something waits cannot tell whether to be patient or to step in.
 ref: ''
 reviewed: u6_oXyD971wzT9FaFd97bATqgjoPg-dACxqZ9vvMSYs=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show what each build or test run that is waiting to start is
   waiting for, within 10 s of a change.

@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: wDyewj3I_fmTnFVU5ZdzvKL8HRenN81drUqyACo4io0=
-status: proposed
+status: accepted
 text: |
   Given a run that only builds, a run that only tests and a run that does both. Look at the builds
   and at the test runs. Expect every build only among the builds and every test run only among the

@@ -10,7 +10,7 @@ rationale: |
   Images are large, and kept ones fill the storage without anyone noticing.
 ref: ''
 reviewed: XuDDhUZC8K6b_wfm_AGDZiI4jTifMI9fgXwrY-joD6Q=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show how much space the built images that are still kept take up
   together, within 10 s of a change.

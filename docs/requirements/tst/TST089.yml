@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: xhFsLaQbQl47OPfqXW03dUfjFmy97hufwisitWG3WHg=
-status: proposed
+status: accepted
 text: |
   Given a run that failed before it had fetched the project's source, and a run that only tests an
   image of which nobody recorded what it was built from. Look at each run. Expect no commit to be

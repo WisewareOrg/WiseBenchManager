@@ -11,7 +11,7 @@ rationale: |
   ended.
 ref: ''
 reviewed: eoDyhIYrg9FcnIDnA-EFkQ1LmcJaf-8e1E3QzaDjCBA=
-status: proposed
+status: accepted
 text: |
   Within 10 s of losing the CI server, and until it can read it again, Souschef shall say on an open
   screen that what it shows may be out of date.

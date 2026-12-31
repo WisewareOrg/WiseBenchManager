@@ -11,7 +11,7 @@ rationale: |
   test, due in pull request #236.
 ref: ''
 reviewed: cPPv1UQ5zxU0Mf5tO3OLwWTjapNGUj1uEE6TJfyYifs=
-status: proposed
+status: accepted
 text: |
   Given measured values just beyond and far beyond a limit, for limits that are a maximum, limits
   that are a minimum, values that have both, and limits above, below and at zero. Look at every

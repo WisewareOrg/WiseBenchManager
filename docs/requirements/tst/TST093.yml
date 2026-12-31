@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: AZSRzTPkED94fGbHiRqOt9GsCP0vnlm9sQFyaM9bR0M=
-status: proposed
+status: accepted
 text: |
   Given a provider that says nothing of a person's groups, one that states them in a form that
   cannot be understood, and one that states some and says that the rest are to be had elsewhere,

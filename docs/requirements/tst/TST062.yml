@@ -11,7 +11,7 @@ rationale: |
   waits for its test, due in pull request #236.
 ref: ''
 reviewed: oefKQ-16TJKQrWkFXoqQHaQ8GNVB5wryJPqJFpdcvKE=
-status: proposed
+status: accepted
 text: |
   Given a test run that recorded no measured values. Look at the test run. Expect it not to be shown
   as keeping within its limits.

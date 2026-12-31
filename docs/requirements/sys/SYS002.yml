@@ -11,7 +11,7 @@ rationale: |
   with Yocto are left out for now.
 ref: ''
 reviewed: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
-status: proposed
+status: accepted
 text: |
   Souschef shall give the data and files of every run of any Yocto project on the CI server in one
   place.

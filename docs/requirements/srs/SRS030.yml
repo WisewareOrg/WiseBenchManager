@@ -10,7 +10,7 @@ rationale: |
   It shows whether a build is moving and what takes its time at this moment.
 ref: ''
 reviewed: vjZbcxoRtO9kBpqKAgGbEWCxKGg3mAx_GNXYUvbqr_0=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show which steps a running build is working on, within 10 s of a
   change.

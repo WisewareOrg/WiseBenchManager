@@ -11,7 +11,7 @@ rationale: |
   points elsewhere.
 ref: ''
 reviewed: B2dnlb-8ia9RBtCa5nV0HkCivkp7raZRueL5gg6-_B4=
-status: proposed
+status: accepted
 text: |
   For each finished build, Souschef shall show how much of its machine's processor was in use over
   the course of the build.

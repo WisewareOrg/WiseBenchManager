@@ -12,7 +12,7 @@ rationale: |
   leaves them out is a first setting.
 ref: ''
 reviewed: JBPiGU_YP5g3EwyQTzUNd49QgdJP5IPQHsVqLYEq4as=
-status: proposed
+status: accepted
 text: |
   For each test on each kind of machine, Souschef shall show the share of passes among the latest 50
   past runs that carried it out, or among all of them where there are fewer.

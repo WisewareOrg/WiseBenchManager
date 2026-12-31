@@ -11,7 +11,7 @@ rationale: |
   happened in.
 ref: ''
 reviewed: E2_n0v8v2vB5AkwhPiC8Am_z6YdRrh9AuyH8CTxmlwc=
-status: proposed
+status: accepted
 text: |
   For each run, Souschef shall show the commit of the project's source that it built, or that the
   image it tested was built from.

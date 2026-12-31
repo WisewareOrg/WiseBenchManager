@@ -11,7 +11,7 @@ rationale: |
   Souschef.
 ref: ''
 reviewed: Wj5_Mec2tqHtscH-mIsuznC1JPcMAl6-SjyIlnM_Zhs=
-status: proposed
+status: accepted
 text: |
   Souschef shall show the runs of a Yocto project it has never met without needing a new version of
   Souschef.

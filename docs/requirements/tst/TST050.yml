@@ -11,7 +11,7 @@ rationale: |
   test, due in pull request #236.
 ref: ''
 reviewed: z5E_8Euu5nPqAntVZ3BVrBRGyU0X0BJ3b38roH8Y4VU=
-status: proposed
+status: accepted
 text: |
   Given finished builds that found all, some and none of the outputs they looked for in the build
   caches, for images of different names and a product that is no image, of two projects and for two

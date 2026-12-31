@@ -11,7 +11,7 @@ rationale: |
   Connect is named because it is what the provider speaks.
 ref: ''
 reviewed: lrGUpT2h6WW9nhE6HKmX--1NcPKiKO7gcsNOJB8-6Mw=
-status: proposed
+status: accepted
 text: |
   Souschef shall let a person sign in with their account at an OpenID Connect provider where the
   provider states their groups and the operator has named no group, or has named at least one of

@@ -10,7 +10,7 @@ rationale: |
   The order tells a test that has just started to fail from one that has always failed now and then.
 ref: ''
 reviewed: zCTQ-ICfHzlz9x30sR2PyReSiUB8JiOgGinO7WFqy74=
-status: proposed
+status: accepted
 text: |
   For each test on each kind of machine, Souschef shall show the results of its past runs in the
   order they ran.

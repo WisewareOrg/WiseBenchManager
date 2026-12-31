@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: xlmHPM_JpsV1AqkXn5bmWr3dtOO1Lqam9sn6sTXv6ek=
-status: proposed
+status: accepted
 text: |
   Given a project with unfinished runs, finished runs that passed, failed and were stopped, caches
   that hold something, and enough past runs to give every figure gathered over them. Open every view

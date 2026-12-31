@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: 62jmum48mcgavsCrG3HRLykxGWurRPv1hP1dzIeV1HQ=
-status: proposed
+status: accepted
 text: |
   Given measured values whose limits come from different requirements, two values that share one, a
   value whose two limits come from two requirements, and a value whose requirement was not recorded.

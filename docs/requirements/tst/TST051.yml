@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: eXtLhdXZleXdvemysYilO6DoUY_lfpc9p-SAYP5mO4Y=
-status: proposed
+status: accepted
 text: |
   Given a finished build that looked for no output in the build caches. Look at its share. Expect no
   share to be shown for it.

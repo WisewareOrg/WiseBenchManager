@@ -11,7 +11,7 @@ rationale: |
   test, due in pull request #236.
 ref: ''
 reviewed: xtdahxFtVGxMRjsWzK9JsSUFYK7OZHCTWryh80VBmSE=
-status: proposed
+status: accepted
 text: |
   Given an image to which software was added, one from which software was removed, one with another
   version of the same software and one without any difference, each with images of other names, of

@@ -11,7 +11,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: gCH3hhIFdw049TERVrkop2DjA1NqTEEe3BUpa6Dfc6E=
-status: proposed
+status: accepted
 text: |
   Given a test run that was stopped before all its tests had run. Look at the test run. Expect the
   results of the tests that finished, and no test that did not finish shown as passed.

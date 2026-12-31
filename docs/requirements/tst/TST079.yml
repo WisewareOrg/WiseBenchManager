@@ -11,7 +11,7 @@ rationale: |
   clicks. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: nCKk2DAY05cVTNMNN17F8Z6LmFxoHeZvwKHB9t615QA=
-status: proposed
+status: accepted
 text: |
   Given sign-ins of the same age, one last used slightly less than the stated time ago, one last
   used slightly more than the stated time ago, and one with a screen left open and untouched for

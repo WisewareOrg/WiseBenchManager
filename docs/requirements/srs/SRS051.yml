@@ -10,7 +10,7 @@ rationale: |
   Once the CI server has deleted a run, nothing is left to work its figures out from again.
 ref: ''
 reviewed: uhi8fH6XxY4ddFZP0NJ37uhjwEJjmlHwjAV-fFDnCvo=
-status: proposed
+status: accepted
 text: |
   Souschef shall lose no figure of a recorded run when it stops, for whatever reason, or is updated
   to a newer version.

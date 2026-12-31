@@ -11,7 +11,7 @@ rationale: |
   waits for its test, due in pull request #236.
 ref: ''
 reviewed: E9mu5DgISSINad744yv3h2nrIydHq_ien8BVElRsees=
-status: proposed
+status: accepted
 text: |
   Given an open screen that shows a running test run. Let tests pass, fail, stop on an error and be
   skipped in turn, and leave the screen untouched. Expect each result once the stated time has

@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: qt6I08cIbGQhIAABB6gNIQgBP9gE4-ne88jI_-wHq3g=
-status: proposed
+status: accepted
 text: |
   Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project,
   and one that ended before any build or test run in it began. Look at the runs. Expect none of them

@@ -11,7 +11,7 @@ rationale: |
   figure is a first setting, to be corrected when it proves too short or too long.
 ref: ''
 reviewed: BU20IULyu4W1NGvUAr56y3wvBcWz5WkD3dZOtsGhiy0=
-status: proposed
+status: accepted
 text: |
   Souschef shall end every sign-in that is still open 12 h after it began.
 verification-justification: |

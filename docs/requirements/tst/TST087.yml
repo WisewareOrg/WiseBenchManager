@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: NIPMEMICCC7sGdTVfHs55qI9K9utIMPDV1_mSStQeJs=
-status: proposed
+status: accepted
 text: |
   Given a run in progress with a build that has waited first for one thing and then for another and
   a test run that has waited for that build, and a second run whose build is stopped part of the way

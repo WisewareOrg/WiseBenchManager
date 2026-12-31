@@ -11,7 +11,7 @@ rationale: |
   is.
 ref: ''
 reviewed: nlWVAxk2mGrIt4bB97NzoFSCIbwhiDRg32pb-Q5z7VI=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show how much more each build cache can take in before it is
   full, within 10 s of a change.

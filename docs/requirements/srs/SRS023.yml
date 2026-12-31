@@ -10,7 +10,7 @@ rationale: |
   A value beyond its limit means that the product does not meet a requirement.
 ref: ''
 reviewed: EHm63376c8_CXpqs5tTx7ByABk6XEhGZiD_jQblR7wY=
-status: proposed
+status: accepted
 text: |
   Wherever Souschef shows a measured value that is beyond a limit set for it, it shall make it stand
   out.

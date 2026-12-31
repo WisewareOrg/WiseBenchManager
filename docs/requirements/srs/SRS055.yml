@@ -11,7 +11,7 @@ rationale: |
   they have to search the log.
 ref: ''
 reviewed: WMveDaN7iibzcNJISqYzI3zO4JjlDPNhO4JXmT3qT4o=
-status: proposed
+status: accepted
 text: |
   Beside the result of each failed test, Souschef shall show the reason that the test gave for it.
 verification-justification: |

@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: FFMwnGOjFhpyMFoxJw-yU-H9IUYRXQXOEoSJO-GBVzk=
-status: proposed
+status: accepted
 text: |
   Given a running build that has not reported any step yet. Look at the build. Expect no step to be
   named, and the build not to be shown as doing nothing.

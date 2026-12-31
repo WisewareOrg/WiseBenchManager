@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: eGSdRkShrALkonm57v8CHE92O2zOPfiKUZFCDmUeFY0=
-status: proposed
+status: accepted
 text: |
   Given several kept images, the size of one of which cannot be read. Look at the space they take.
   Expect no sum that leaves it out to be shown as the whole.

@@ -11,7 +11,7 @@ rationale: |
   for its test, due in pull request #236.
 ref: ''
 reviewed: 6Y1Xf5_l7KlCidoTU6-tvuQv5q5sdmx_ZZ98SD-RUcE=
-status: proposed
+status: accepted
 text: |
   Given a build that produced one image and a build that produced several with different contents.
   Look at each image. Expect exactly the software installed in that image.

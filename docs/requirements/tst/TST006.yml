@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: dWWdn8dpqmJSlV_S4JRZnwo4ZY8a-tvR9UBzBDB_wmg=
-status: proposed
+status: accepted
 text: |
   Given a CI server that holds a run whose details cannot be read, among others that can. Look at
   the runs. Expect all of them to be shown, the unreadable one included.

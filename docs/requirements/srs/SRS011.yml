@@ -10,7 +10,7 @@ rationale: |
   The timeline shows where a build's time went, which is where it can be made faster.
 ref: ''
 reviewed: lgqUVuFOGk-TaR2qeXu0UsaZ4SIn0q8pYxt53QTiOug=
-status: proposed
+status: accepted
 text: |
   For each finished build, Souschef shall show when each of its steps started and how long the step
   took.

@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: TK-A_vQc_batflWFxtsQ3KKzHrPlBYbgi8lm2gNKPUc=
-status: proposed
+status: accepted
 text: |
   Given an open screen that shows what is running. Let a build and a test run start, and later end,
   and leave the screen untouched. Expect each to be shown as running once the stated time has passed

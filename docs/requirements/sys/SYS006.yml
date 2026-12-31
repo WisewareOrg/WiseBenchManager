@@ -11,7 +11,7 @@ rationale: |
   other.
 ref: ''
 reviewed: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
-status: proposed
+status: accepted
 text: |
   Souschef shall give a read-only view of the space in the caches.
 verification-justification: |

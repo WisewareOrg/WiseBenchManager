@@ -11,7 +11,7 @@ rationale: |
   emptied.
 ref: ''
 reviewed: iYJkSCJeAxXUK8GFjJJwGgI5Rpb1CbCHV6K2kObtU2I=
-status: proposed
+status: accepted
 text: |
   Within 10 s of losing sight of a build cache, and until it can read it again, Souschef shall say
   on an open screen that what it shows of that build cache may be out of date.

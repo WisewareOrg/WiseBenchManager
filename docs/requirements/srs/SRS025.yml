@@ -11,7 +11,7 @@ rationale: |
   for. The figure is a first setting, to be corrected when it proves too short or too long.
 ref: ''
 reviewed: jUaUhDypFo-K4LaDXxegtut2DYDpN779lQ9ssKYFF-o=
-status: proposed
+status: accepted
 text: |
   Wherever Souschef shows a build or a test run that is running and has written nothing to its log
   for 30 minutes, it shall make it stand out.

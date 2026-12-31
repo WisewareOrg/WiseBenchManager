@@ -11,7 +11,7 @@ rationale: |
   long ago, or a test the project no longer has, would otherwise stay at the top for good.
 ref: ''
 reviewed: 6oCKxnY4Jkzs9ne1I880WsOKO9N80rvf3APjYEEO00A=
-status: proposed
+status: accepted
 text: |
   For each project and kind of machine, Souschef shall rank the tests held there by any past run
   in the 30 days up to the latest past run that held a test there, except those that no past run

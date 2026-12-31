@@ -10,7 +10,7 @@ rationale: |
   A build that runs short of memory slows down or fails without the processor showing why.
 ref: ''
 reviewed: J0PNw8wXylTrozIC-G87igSjiaLdwp7EOkyMV9Ngdek=
-status: proposed
+status: accepted
 text: |
   For each finished build, Souschef shall show how much of its machine's memory was in use over the
   course of the build.

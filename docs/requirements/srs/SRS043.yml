@@ -11,7 +11,7 @@ rationale: |
   value is to one.
 ref: ''
 reviewed: DuMrfVNAkXnMajmd1v-XtVze6Ck2HTvf--g9oG_AW-w=
-status: proposed
+status: accepted
 text: |
   For each project and kind of machine, Souschef shall show in a list of their own the measured
   values with a limit of zero, of the tests held there by any past run in the 30 days up to the

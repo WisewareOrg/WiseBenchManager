@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: rMv8HDbKuUUCQK0ZDPHtY3vMj5j2xsSwV05tb9nDz64=
-status: proposed
+status: accepted
 text: |
   Given runs, builds, steps of builds and test runs that failed, tests that failed and tests that
   stopped on an error, a run that failed before any build or test run in it began, and one that

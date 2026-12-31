@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: 4t2LaT-b826bHFawQphfM0KisIiwTRrOy_O_009tTLU=
-status: proposed
+status: accepted
 text: |
   Given a project whose own name and the names of its steps, tests and machines are all new to
   Souschef. Look at its runs. Expect its builds and test runs under the names the project uses.

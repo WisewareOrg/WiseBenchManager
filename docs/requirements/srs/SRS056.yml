@@ -10,7 +10,7 @@ rationale: |
   A provider can hold accounts of many people who have no business with the product.
 ref: ''
 reviewed: iNZHjLy2f8hZln8CnuMcSXAspFhiuUgqR2qJld9fPFs=
-status: proposed
+status: accepted
 text: |
   Where its operator has named groups, Souschef shall refuse a sign-in through the provider to
   anyone who is in none of them.

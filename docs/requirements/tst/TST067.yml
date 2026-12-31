@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: Osp_E8MjeN_RQvgGblu1PEkRt1K3uXi94zozoyfKjBs=
-status: proposed
+status: accepted
 text: |
   Given a finished build that did not report what it looked for in the build caches. Look at its
   share. Expect no share to be shown for it.

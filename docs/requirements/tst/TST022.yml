@@ -11,7 +11,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: VcZUsqrglbAW9sLZ0yO2trY0Um5TH9d-70SgdXUY9vw=
-status: proposed
+status: accepted
 text: |
   Given an image whose contents the build did not record. Look at the image. Expect it not to be
   shown as an image without software.

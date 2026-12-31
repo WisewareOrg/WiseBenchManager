@@ -11,7 +11,7 @@ rationale: |
   for its test, due in pull request #236.
 ref: ''
 reviewed: n5hsfYnz9sxwBesQChn5mUYNi_OE_wJtzHiRIV_oinY=
-status: proposed
+status: accepted
 text: |
   Given finished runs with builds and test runs, one of which nobody has looked at, one that ended
   while Souschef was not running, and one that was recorded after a copy of the figures was made

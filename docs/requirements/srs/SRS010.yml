@@ -11,7 +11,7 @@ rationale: |
   failed.
 ref: ''
 reviewed: qkWP9uG4jBgkyUSYv0Qo61fQhP9uu_jhoAGbA_ppVS0=
-status: proposed
+status: accepted
 text: |
   Souschef shall list builds separately from test runs, including when one run did both.
 verification-justification: |

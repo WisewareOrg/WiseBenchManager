@@ -11,7 +11,7 @@ rationale: |
   for its test, due in pull request #236.
 ref: ''
 reviewed: M8QEZhdXqTlhx1zhTFa8He2NbGkRV6qGVsGwpYxmFUY=
-status: proposed
+status: accepted
 text: |
   Given an open screen and a run in progress. Let the storage for the figures be full, then refuse
   to be written, then be gone altogether. Each time let a build of the run start to wait, let

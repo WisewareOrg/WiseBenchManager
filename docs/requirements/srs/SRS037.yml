@@ -11,7 +11,7 @@ rationale: |
   Knowing where it began is what lets a person prevent it.
 ref: ''
 reviewed: 4Vj_ZAAdgx9zE_jSapxnabba6sEA0b-xx26ZS2PiIyk=
-status: proposed
+status: accepted
 text: |
   For each piece of software a build made again, Souschef shall show each original cause of that,
   however many steps back it lies.

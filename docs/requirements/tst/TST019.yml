@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: RbruKjMyEhwarj_iCgkK94TPRhN0iN_b7ZoeCDtE1n4=
-status: proposed
+status: accepted
 text: |
   Given a finished build with steps that ran one after another and steps that ran at the same time.
   Look at its timeline. Expect every step with its correct start and duration.

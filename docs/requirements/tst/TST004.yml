@@ -11,7 +11,7 @@ rationale: |
   waits for its test, due in pull request #236.
 ref: ''
 reviewed: fYtG9am06gr_iSDEm_p_E4NVheSmookTOdyrudChQrs=
-status: proposed
+status: accepted
 text: |
   Given a test that was skipped in some runs and carried out in others, and one that every run
   skipped. Look at their shares. Expect the runs that skipped the first to be left out, and no share

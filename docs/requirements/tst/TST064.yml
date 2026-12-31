@@ -11,7 +11,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: -KBrCxsPYIz2f5Gl67h8BLg2qpG2rlmugdaihprHS5s=
-status: proposed
+status: accepted
 text: |
   Given a finished build that did not record when its steps ran. Look at its timeline. Expect it not
   to be shown as a build without steps.

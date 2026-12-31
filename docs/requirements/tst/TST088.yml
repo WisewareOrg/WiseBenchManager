@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: -LUjMrt9hmslbYo4_nYzof5Y6lkQlXl2yRddzffqjOc=
-status: proposed
+status: accepted
 text: |
   Given runs of different commits, two runs of the same commit, a run of an older commit than the
   run before it, a run whose project gained a commit after the run had started, and a run that only
