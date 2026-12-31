@@ -3,11 +3,11 @@
  * error, an uncaught error or an error status. A 200 from the server does not show a page that breaks once it runs.
  *
  * It needs `playwright-core` and a Chromium: `APP_URL` is the instance, `CHROME` the browser executable (otherwise
- * Playwright's own).
+ * Playwright's own), `MIN_PAGES` how many pages it must find, so an app that shows nothing cannot pass.
  */
 import { chromium } from 'playwright-core';
 
-const { APP_URL = 'http://127.0.0.1:18090', CHROME } = process.env;
+const { APP_URL = 'http://127.0.0.1:18090', CHROME, MIN_PAGES = '5' } = process.env;
 const START = ['/', '/builds', '/tests', '/images', '/caches'];
 const LIMIT = 60;
 
@@ -41,5 +41,6 @@ while (queue.length > 0 && seen.size < LIMIT) {
 await browser.close();
 
 console.log(`${String(seen.size)} pages opened`);
+if (seen.size < Number(MIN_PAGES)) problems.push(`only ${String(seen.size)} pages found, expected at least ${MIN_PAGES}`);
 for (const p of problems) console.log(p);
 process.exit(problems.length > 0 ? 1 : 0);
