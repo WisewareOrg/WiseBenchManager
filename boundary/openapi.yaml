@@ -767,6 +767,23 @@ components:
         status: { $ref: '#/components/schemas/RecordStatus' }
         ready: { nullable: true, allOf: [{ $ref: '#/components/schemas/ReadyRecord' }] }
 
+    # What every open page takes from the stream.
+    Keeping:
+      description: Whether new figures can be kept.
+      type: object
+      required: [ok, error]
+      properties:
+        ok: { type: boolean }
+        error: { type: string, nullable: true }
+    Status:
+      description: 'Whether Jenkins answers, whether figures can be kept, and whether a page of the past is still current.'
+      type: object
+      required: [jenkins, keeping, history]
+      properties:
+        jenkins: { $ref: '#/components/schemas/Health' }
+        keeping: { $ref: '#/components/schemas/Keeping' }
+        history: { type: integer, description: It goes up when a past run is saved. }
+
     # The past, from the storage.
     PartState:
       description: Where a run, a build or a test run stands. `notrun` never started; `unknown` ended, and nothing says how.
