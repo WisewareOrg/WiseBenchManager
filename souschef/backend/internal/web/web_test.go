@@ -134,7 +134,7 @@ func TestAStreamBeatsWhileNothingChanges(t *testing.T) {
 	s, _ := serving(t, mock.New(time.Now()))
 	up := httptest.NewServer(s.Handler())
 	t.Cleanup(up.Close)
-	res, err := http.Get(up.URL + "/api/live?t=other") //nolint:gosec // the test's own server
+	res, err := http.Get(up.URL + "/api/live?t=other")
 	if err != nil {
 		t.Fatal(err)
 	}

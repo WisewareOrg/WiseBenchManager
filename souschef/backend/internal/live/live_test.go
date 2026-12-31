@@ -151,18 +151,20 @@ func TestNothingStaysLockedAfterALog(t *testing.T) {
 	m := mock.New(time.Now())
 	l := follows(t, m)
 	m.Break("/orchard/2/logText/progressiveHtml")
-	asks := []func(){
-		func() { _, _ = l.Log(t.Context(), orchard, 1, 0, 0) },
-		func() { _, _ = l.Log(t.Context(), orchard, 1, 8, 1) },
-		func() { _, _ = l.Log(t.Context(), orchard, 3, 0, 0) },
-		func() { _, _ = l.Log(t.Context(), orchard, 2, 0, 0) },
-		func() { _, _ = l.Log(t.Context(), orchard, 99, 0, 0) },
-		func() { _, _ = l.Output(t.Context(), orchard, 1, "apple", "none", "x", 0) },
+	asks := []func() error{
+		func() error { _, err := l.Log(t.Context(), orchard, 1, 0, 0); return err },
+		func() error { _, err := l.Log(t.Context(), orchard, 1, 8, 1); return err },
+		func() error { _, err := l.Log(t.Context(), orchard, 3, 0, 0); return err },
+		func() error { _, err := l.Log(t.Context(), orchard, 2, 0, 0); return err },
+		func() error { _, err := l.Log(t.Context(), orchard, 99, 0, 0); return err },
+		func() error { _, err := l.Output(t.Context(), orchard, 1, "apple", "none", "x", 0); return err },
 	}
 	for i, ask := range asks {
-		ask()
 		answered := make(chan struct{})
 		go func() {
+			if err := ask(); err != nil {
+				t.Log(err)
+			}
 			l.Topic("core")
 			l.Overview()
 			close(answered)

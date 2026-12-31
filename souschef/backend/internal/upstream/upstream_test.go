@@ -20,9 +20,15 @@ func serving(t *testing.T, handle http.HandlerFunc) string {
 	return s.URL
 }
 
+func reply(w http.ResponseWriter, text string) {
+	if _, err := io.WriteString(w, text); err != nil {
+		panic(err)
+	}
+}
+
 func brokenOff(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Length", "10")
-	_, _ = w.Write([]byte("abc"))
+	reply(w, "abc")
 	w.(http.Flusher).Flush()
 	panic(http.ErrAbortHandler)
 }
@@ -40,7 +46,7 @@ func TestAnErrorNamesTheUpstreamAndNeverItsAddress(t *testing.T) {
 		"Jenkins answered HTTP 500":             {handle: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(500) }},
 		"the answer of Jenkins broke off":       {handle: brokenOff},
 		"Jenkins sent an answer that cannot be read": {handle: func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte("<html>"))
+			reply(w, "<html>")
 		}},
 		"Jenkins did not answer in time": {wait: 20 * time.Millisecond, handle: func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }},
 	} {
@@ -79,7 +85,7 @@ func TestTheConsoleGoesOnWhereItStopped(t *testing.T) {
 		w.Header().Set("X-ConsoleAnnotator", "next")
 		w.Header().Set("X-Text-Size", "12")
 		w.Header().Set("X-More-Data", "true")
-		_, _ = w.Write([]byte("hello"))
+		reply(w, "hello")
 	})}
 	got, err := j.Console(t.Context(), "dir/job", 7, Chunk{Next: 5, State: "before"})
 	if err != nil || got != (Chunk{HTML: "hello", Next: 12, More: true, State: "next"}) {
@@ -105,7 +111,7 @@ func TestAFileOfARunIsOpenedUnderItsEscapedName(t *testing.T) {
 	var asked string
 	j := Jenkins{URL: serving(t, func(w http.ResponseWriter, r *http.Request) {
 		asked = r.URL.EscapedPath()
-		_, _ = w.Write([]byte("image"))
+		reply(w, "image")
 	})}
 	file, size, err := j.Artifact(t.Context(), "dir/job", 2, "out/a b.img")
 	if err != nil {
@@ -125,7 +131,7 @@ func bakery(t *testing.T, answers map[string]int) (*Bakery, *atomic.Int32) {
 		path := strings.TrimPrefix(r.URL.Path, "/api/v1")
 		if path == "/auth/dev-login" {
 			logins.Add(1)
-			http.SetCookie(w, &http.Cookie{Name: "bakery_session", Value: "s"})
+			http.SetCookie(w, &http.Cookie{Name: "bakery_session", Value: "s", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			return
 		}
 		status, ok := answers[path]
@@ -134,7 +140,7 @@ func bakery(t *testing.T, answers map[string]int) (*Bakery, *atomic.Int32) {
 		}
 		w.WriteHeader(status)
 		if status == http.StatusOK {
-			_, _ = w.Write([]byte(`{"items":[{"slug":"p"}]}`))
+			reply(w, `{"items":[{"slug":"p"}]}`)
 		}
 	})
 	return &Bakery{URL: at, Org: "o"}, &logins
@@ -196,7 +202,7 @@ func TestBakerySignsInAgainWhenItNoLongerTakesTheSession(t *testing.T) {
 func TestBakeryReportsASignInItIsRefused(t *testing.T) {
 	refused := serving(t, func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/auth/dev-login") {
-			http.SetCookie(w, &http.Cookie{Name: "other", Value: "x"})
+			http.SetCookie(w, &http.Cookie{Name: "other", Value: "x", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			return
 		}
 		w.WriteHeader(403)
