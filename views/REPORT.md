@@ -168,3 +168,15 @@ Bugs found while building and fixed: a classification cached before the agents w
 The development instance runs on 127.0.0.1:18092 with the same data directory layout (`data/`).
 
 Later changes in the design round: once a suite has finished, its tests and times come from the test report (all of them, a test the console lost is restored and put first, a test the console saw keeps its own output) and the totals come from pytest's summary. While a suite runs, a failed test's sheet says pytest reports the reason when the suite ends and links to what the test printed. A failure message loses its whole exception class name (dots included) and shows at most four lines.
+
+## What is still to come
+
+Jenkins tells nothing about steps a scripted pipeline has not reached: their nodes do not exist yet. So the pipeline declares them. As the first thing it does, it writes one console line:
+
+```
+bench-plan {"v":1,"lanes":[{"board":"<board type>","parts":["build","host","board"]}, ...]}
+```
+
+One lane per board type; `parts` in running order (`build` is the image stage's BitBake work, `host` the host tests, `board` the board tests; with BUILD off, `["board"]`). The app reads it from the console (`ConsoleModel.plan`, `readPlan`); a line of another shape is ignored; a run without the line shows no parts to come. Nothing is guessed from earlier runs.
+
+For a running run the app then lists each declared part that has not started (`derive().coming`) with what holds it: "after the build" (the part above has not finished), its own turn (the machine is named from Jenkins' agents: "waits for bench-b, busy with kiosk #5", or "which is offline"), or "will not run, the build failed". The side list groups a running run's parts by board type, joined by a line, finished parts staying until the run ends; the Tests list shows test runs to come at the top; the build page shows dashed chips on "Tests of this image"; Bench counts builds and test runs, not Jenkins runs.

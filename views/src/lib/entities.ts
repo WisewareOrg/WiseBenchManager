@@ -1,6 +1,6 @@
 /** A Jenkins run is not a thing the pages show. Its stages become builds and test runs, read from here. */
 import { listTests, count, totalOf, unnamedFailures } from './tests';
-import { itemKey, type BuildItem, type BuildView, type RunState, type StageView, type StepView, type Suite, type TestRunItem } from './types';
+import { itemKey, type BuildItem, type ComingItem, type BuildView, type RunState, type StageView, type StepView, type Suite, type TestRunItem } from './types';
 import { cap, pct, plural, stepName } from './words';
 
 export const BOARD_NONE = 'unknown';
@@ -27,6 +27,7 @@ function stoppedAt(stage: StageView): string {
 export interface Derived {
 	builds: BuildItem[];
 	tests: TestRunItem[];
+	coming: ComingItem[];
 }
 
 export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boolean): Derived {
@@ -67,7 +68,7 @@ export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boo
 			builds.push({
 				...common, board, stageId: stage.id, state, stoppedAt: !bake.length && state === 'failed' ? stoppedAt(stage) : null,
 				startedAt: from, waitedMs: stage.waitedMs, endedAt: ended, durationMs: ended !== null && from !== null ? ended - from : null,
-				agent: stage.agent, verdict, progress: tasks ? pct(tasks.done, tasks.total) : null, tasks, cache,
+				agent: stage.agent, runRunning: v.state === 'running', verdict, progress: tasks ? pct(tasks.done, tasks.total) : null, tasks, cache,
 				image: v.lanes.find((l) => l.machine === board)?.artifacts[0] ?? null,
 				stepIds: [...bake, ...stage.steps.filter((s) => s.cachePush)].map((s) => s.id), tests: [], siblings: []
 			});
@@ -95,7 +96,7 @@ export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boo
 			else verdict = `${plural(sum?.passed ?? count(list, 'passed'), `${suite} test`)} passed`;
 			const first = step.startedAt;
 			tests.push({
-				...common, board, suite, dir: times > 1 ? `${dir0}~${times}` : dir0, stageId: stage.id, stepId: step.id, state, stoppedAt: null,
+				...common, runRunning: v.state === 'running', board, suite, dir: times > 1 ? `${dir0}~${times}` : dir0, stageId: stage.id, stepId: step.id, state, stoppedAt: null,
 				startedAt: first, waitedMs: pytest[0] === step && !(bake.length) ? stage.waitedMs : 0, endedAt: step.endedAt, durationMs: step.endedAt && first ? step.endedAt - first : null,
 				agent: stage.agent, verdict, progress: state === 'running' && total ? pct(done, total) : null,
 				counts: { passed: sum?.passed ?? count(list, 'passed'), failed: failedN, skipped: sum?.skipped ?? count(list, 'skipped'), done, total },
@@ -106,7 +107,7 @@ export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boo
 			const state: RunState = stage.state === 'running' ? 'running' : 'failed';
 			const last = stage.steps.findLast((s) => s.state === 'running') ?? stage.steps.at(-1);
 			tests.push({
-				...common, board, suite: 'board', dir: 'target_suite', stageId: stage.id, stepId: null, state, stoppedAt: state === 'failed' ? stoppedAt(stage) : null,
+				...common, runRunning: v.state === 'running', board, suite: 'board', dir: 'target_suite', stageId: stage.id, stepId: null, state, stoppedAt: state === 'failed' ? stoppedAt(stage) : null,
 				startedAt: from, waitedMs: stage.waitedMs, endedAt: stage.endedAt, durationMs: stage.endedAt && from ? stage.endedAt - from : null, agent: stage.agent,
 				verdict: state === 'failed' ? stoppedAt(stage) : `Getting the board ready${last ? `: ${stepName(last.command)}` : ''}`, progress: null,
 				counts: { passed: 0, failed: 0, skipped: 0, done: 0, total: null }, failing: [], current: null, build: null
@@ -123,5 +124,32 @@ export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boo
 		}
 	}
 	for (const b of builds) b.siblings = [...builds.filter((x) => x !== b).map((x) => ({ kind: 'build' as const, key: x.board ?? BOARD_NONE, board: x.board })), ...tests.filter((t) => t.board !== b.board).map((t) => ({ kind: 'test' as const, key: `${t.board ?? BOARD_NONE}/${t.dir}`, board: t.board }))];
-	return { builds, tests };
+	return { builds, tests, coming: v.state === 'running' ? comingOf(v, builds, tests) : [] };
+}
+
+const partName = { build: 'build', host: 'host tests', board: 'board tests' } as const;
+
+/** The parts the plan names that have not started, with what holds each. Nothing is added to a run that declared no plan. */
+function comingOf(v: BuildView, builds: BuildItem[], tests: TestRunItem[]): ComingItem[] {
+	const out: ComingItem[] = [];
+	for (const lane of v.plan?.lanes ?? []) {
+		const item = (part: string) => (part === 'build' ? builds.find((b) => b.board === lane.board) : tests.find((t) => t.board === lane.board && t.suite === part));
+		const items = lane.parts.map((p) => item(p));
+		const failedAt = items.findIndex((s) => s?.state === 'failed');
+		lane.parts.forEach((part, i) => {
+			if (items[i]) return;
+			const mk = (kind: ComingItem['holder']['kind'], text: string, reason: string): ComingItem => ({ job: v.job, number: v.number, board: lane.board, part, startedAt: v.startedAt, reason, holder: { kind, text } });
+			if (failedAt >= 0 && failedAt < i) {
+				out.push(mk('skipped', `will not run, the ${partName[lane.parts[failedAt]]} failed`, 'Will not run'));
+				return;
+			}
+			const above = i > 0 ? items[i - 1] : undefined;
+			const aboveName = i > 0 ? partName[lane.parts[i - 1]] : '';
+			const unfinished = lane.parts.slice(0, i).filter((_, j) => !items[j] || items[j]!.state === 'running').map((p) => partName[p]);
+			const reason = unfinished.length ? `Waits for its ${unfinished.join(' and ')}` : part === 'board' ? 'Waits for the board' : 'Waits for the machine';
+			if (i > 0 && (!above || above.state === 'running')) out.push(mk('after', `after the ${aboveName}`, reason));
+			else out.push(mk('turn', reason, reason));
+		});
+	}
+	return out;
 }

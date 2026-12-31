@@ -4,7 +4,7 @@ import { consoleSource, type BitbakeSource } from './parse/bitbake-source';
 import type { ConsoleModel, StageLog, StepLog } from './parse/console';
 import { countOutcomes, isPytest, parsePytest, summariseFailure, type TestRow } from './parse/pytest';
 import { testName } from './words';
-import type { Artifact, BuildView, LaneView, RunState, StageView, StepView } from './types';
+import type { Artifact, BuildView, LaneView, Part, Plan, RunState, StageView, StepView } from './types';
 
 export interface WorkflowStage {
 	id: string;
@@ -198,8 +198,23 @@ export class Analyser {
 			junit: meta.junit ? junitSummary(meta.junit) : null,
 			warnings: allSteps.reduce((n, s) => Math.max(n, s.bitbake?.warningCount ?? 0), 0),
 			errors: allSteps.reduce((n, s) => Math.max(n, s.bitbake?.errorCount ?? 0), 0),
-			failureLines: failureLines.slice(0, 30)
+			failureLines: failureLines.slice(0, 30),
+			plan: readPlan(model.plan)
 		};
+	}
+}
+
+/** The plan line is the pipeline's own statement; anything that is not the expected shape is ignored, not repaired. */
+export function readPlan(text: string | null): Plan | null {
+	if (!text) return null;
+	try {
+		const raw = JSON.parse(text) as { lanes?: Array<{ board?: unknown; parts?: unknown }> };
+		const lanes = (raw.lanes ?? []).flatMap((l) =>
+			typeof l.board === 'string' && Array.isArray(l.parts) && l.parts.every((p) => p === 'build' || p === 'host' || p === 'board') ? [{ board: l.board, parts: l.parts as Part[] }] : []
+		);
+		return lanes.length ? { lanes } : null;
+	} catch {
+		return null;
 	}
 }
 

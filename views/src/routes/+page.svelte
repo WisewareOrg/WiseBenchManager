@@ -15,7 +15,9 @@
 	const href = (i: Item) => (i.kind === 'build' ? buildHref(i.job, i.number, i.board) : testHref(i.job, i.number, i.board, (i as TestRunItem).dir));
 	const boardOf = (labels: string[]) => labels.find((l) => l.startsWith(data.boardPrefix))?.slice(data.boardPrefix.length) ?? null;
 	const machines = $derived([...core.agents].sort((a, b) => Number(boardOf(a.labels) !== null) - Number(boardOf(b.labels) !== null) || a.name.localeCompare(b.name)));
-	const runsLive = $derived(new Set(items.filter((i) => i.state === 'running').map((i) => `${i.job}#${i.number}`)).size);
+	const nBuilds = $derived(core.builds.filter((b) => b.state === 'running').length);
+	const nTests = $derived(core.tests.filter((t) => t.state === 'running').length);
+	const heading = $derived(nBuilds + nTests === 0 ? 'Nothing is running' : `${[nBuilds && plural(nBuilds, 'build'), nTests && plural(nTests, 'test run')].filter(Boolean).join(' and ')} in progress`);
 	const next = (board: string | null) => (board ? core.builds.find((b) => b.board === board && b.state === 'running') : undefined);
 
 	// Timeline: one lane per machine; a block starts at the first step, the wait before it is the dotted line above.
@@ -44,7 +46,7 @@
 <svelte:head><title>Bench · Bench views</title></svelte:head>
 
 <div>
-	<h1 class="title">{runsLive ? `${plural(runsLive, 'run')} in progress` : 'Nothing is running'}</h1>
+	<h1 class="title">{heading}</h1>
 	{#if core.queue.length}
 		<div class="rows" style="margin-top: 12px">
 			{#each core.queue as q (q.id)}

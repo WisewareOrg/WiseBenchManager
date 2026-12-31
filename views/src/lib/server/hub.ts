@@ -366,7 +366,8 @@ export class Hub {
 			agents: this.agents,
 			queue: this.queue,
 			builds: all.flatMap((d) => d.builds).sort(newest),
-			tests: all.flatMap((d) => d.tests).sort(newest)
+			tests: all.flatMap((d) => d.tests).sort(newest),
+			coming: all.flatMap((d) => d.coming)
 		};
 	}
 
@@ -398,7 +399,7 @@ export class Hub {
 		const stage = p.view.stages.find((s) => s.id === build.stageId);
 		return {
 			build, steps: (stage?.steps ?? []).filter((s) => build.stepIds.includes(s.id)),
-			tests: p.d.tests.filter((t) => t.board === build.board), others: this.others(p.d, { kind: 'build', board: build.board, dir: null }), jenkinsLink: this.jenkinsLink(job, number)
+			tests: p.d.tests.filter((t) => t.board === build.board), coming: p.d.coming.filter((c) => c.board === build.board && c.part !== 'build'), others: this.others(p.d, { kind: 'build', board: build.board, dir: null }), jenkinsLink: this.jenkinsLink(job, number)
 		};
 	}
 

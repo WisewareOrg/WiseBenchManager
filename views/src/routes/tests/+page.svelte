@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { testHref } from '$lib/format';
+	import { buildHref, testHref } from '$lib/format';
 	import { getLive } from '$lib/live.svelte';
 	import { clock, dur, pct, plural, short } from '$lib/words';
 	import Mark from '$lib/components/Mark.svelte';
@@ -36,6 +36,14 @@
 <section>
 	{#if list.length}
 		<div class="rows">
+			{#each core.coming.filter((c) => c.part !== 'build' && (!board || c.board === board) && (!suite || c.part === suite)) as c (`${c.job}${c.number}${c.board}${c.part}`)}
+				<a class="run-row" href={buildHref(c.job, c.number, c.board)}>
+					<Mark state="notreached" />
+					<span><b>{c.job} #{c.number}</b><span class="small faint" style="display: block">{c.part === 'board' ? 'Board tests' : 'Host tests'}, to come</span></span>
+					<span class="dim">{c.reason}<span class="small faint" style="display: block">{c.board}</span></span>
+					<span class="why"></span><span></span><span></span>
+				</a>
+			{/each}
 			{#each list as b (`${b.job}${b.number}${b.board}${b.dir}`)}
 				{@const ms = b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0)}
 				<a class="run-row" href={testHref(b.job, b.number, b.board, b.dir)} data-sveltekit-preload-data="hover">

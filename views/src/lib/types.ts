@@ -88,6 +88,8 @@ export interface BuildView {
 	warnings: number;
 	errors: number;
 	failureLines: string[];
+	/** The plan the pipeline declared, or null when it declared none. */
+	plan: Plan | null;
 }
 
 export interface AgentView {
@@ -124,6 +126,8 @@ export interface Snapshot {
 	queue: QueueItem[];
 	builds: BuildItem[];
 	tests: TestRunItem[];
+	/** Parts still to come of runs that are running. */
+	coming: ComingItem[];
 }
 
 export interface CacheData {
@@ -169,6 +173,8 @@ export interface BuildItem {
 	tasks: { done: number; total: number; running: number } | null;
 	cache: LaneView['cache'];
 	image: Artifact | null;
+	/** The Jenkins run is still running, so this part belongs in the grouped list until the run ends. */
+	runRunning: boolean;
 	stepIds: number[];
 	/** The test runs of the same Jenkins run and board type, which ran on this build's image. */
 	tests: string[];
@@ -189,6 +195,7 @@ export interface TestRunItem {
 	stepId: number | null;
 	state: RunState;
 	stoppedAt: string | null;
+	runRunning: boolean;
 	startedAt: number | null;
 	waitedMs: number;
 	endedAt: number | null;
@@ -203,6 +210,26 @@ export interface TestRunItem {
 	current: { name: string; tag: string | null; startedAt: number | null } | null;
 	/** The build whose image this ran; null when it is not known. */
 	build: string | null;
+}
+
+export type Part = 'build' | 'host' | 'board';
+
+/** What the pipeline declared at its start: per board type, the parts it will run, in order. */
+export interface Plan {
+	lanes: Array<{ board: string; parts: Part[] }>;
+}
+
+/** A part the pipeline declared that has not started. It is known from the plan, never guessed. */
+export interface ComingItem {
+	job: string;
+	number: number;
+	board: string;
+	part: Part;
+	startedAt: number;
+	/** Words: what it waits for, for lists that have no machine to name. */
+	reason: string;
+	/** What holds it now: the part above, its own turn (the machine is named by whoever shows it), or a failure that skips it. */
+	holder: { kind: 'after' | 'turn' | 'skipped'; text: string };
 }
 
 export const itemKey = (job: string, number: number, board: string | null) => `${job}#${number}:${board ?? 'unknown'}`;
@@ -221,6 +248,8 @@ export interface BuildPage {
 	build: BuildItem;
 	steps: StepView[];
 	tests: TestRunItem[];
+	/** Test runs of this image that have not started. */
+	coming: ComingItem[];
 	others: TestPage['others'];
 	jenkinsLink: string | null;
 }

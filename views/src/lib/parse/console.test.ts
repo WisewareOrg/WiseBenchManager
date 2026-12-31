@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { readPlan } from '../analyse';
 import { ConsoleModel } from './console';
 import { HtmlLogParser, type LogEvent } from './html';
 
@@ -66,5 +67,20 @@ describe('parallel branches', () => {
 
 	it('labels a shell step by the command that does the work, not the substitutions before it', () => {
 		expect(model.stages()[0].steps[0].command).toBe('mise exec -- uv run pytest tests -v');
+	});
+});
+
+describe('the plan line', () => {
+	it('is read from the console once, and anything that is not the expected shape is ignored', () => {
+		const model = new ConsoleModel();
+		model.apply([
+			{ type: 'node', id: 2, startId: null, enclosingId: null, label: null, name: 'echo' },
+			{ type: 'line', node: 2, t: 1, text: 'bench-plan {"v":1,"lanes":[{"board":"a","parts":["build","host","board"]}]}' },
+			{ type: 'line', node: 2, t: 2, text: 'bench-plan {"v":1,"lanes":[]}' }
+		]);
+		expect(readPlan(model.plan)).toEqual({ lanes: [{ board: 'a', parts: ['build', 'host', 'board'] }] });
+		expect(readPlan('{"lanes":[{"board":"a","parts":["lunch"]}]}')).toBeNull();
+		expect(readPlan('not json')).toBeNull();
+		expect(readPlan(null)).toBeNull();
 	});
 });

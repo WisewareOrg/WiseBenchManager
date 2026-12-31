@@ -22,6 +22,12 @@
 		<div class="facts" style="grid-column: 1 / -1">
 			<span>{b.board ?? 'board type unknown'}</span>
 			<span><span class="mono">{short(b.commit)}</span> {b.commitMessage ?? ''}</span>
+			<span class="chips">
+				Tests of this image:
+				{#each p.tests as t (t.dir)}<a class="chip-link" href={testHref(t.job, t.number, t.board, t.dir)}><Mark state={t.state} /> {t.suite === 'board' ? 'Board tests' : 'Host tests'}</a>{/each}
+				{#each p.coming as c (c.part)}<span class="chip-link dashed" title={c.reason}><Mark state="notreached" /> {c.part === 'board' ? 'Board tests' : 'Host tests'}, {c.holder.text}</span>{/each}
+				{#if !p.tests.length && !p.coming.length}<span class="faint">none yet</span>{/if}
+			</span>
 			{#if b.startedAt}<span>Started {clock(b.startedAt)}, {b.durationMs ? `took ${dur(b.durationMs)}` : `${dur(live.now - b.startedAt)} so far`}</span>{/if}
 		</div>
 	</header>

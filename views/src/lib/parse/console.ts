@@ -61,6 +61,7 @@ export interface Saved {
 	ref: string | null;
 	commitMessage: string | null;
 	verdict: string | null;
+	plan?: string | null;
 }
 
 export class ConsoleModel {
@@ -78,6 +79,8 @@ export class ConsoleModel {
 	ref: string | null = null;
 	commitMessage: string | null = null;
 	verdict: string | null = null;
+	/** The JSON of a `bench-plan` line: what the pipeline said it would run. */
+	plan: string | null = null;
 
 	/** Adds events; returns the ids of the nodes whose lines or existence changed. */
 	apply(events: LogEvent[]): Set<number> {
@@ -109,6 +112,8 @@ export class ConsoleModel {
 			[this.commit, this.ref] = [m[1], m[2]];
 		} else if ((m = /^Commit message: "(.*)"$/.exec(text)) && this.commitMessage === null) {
 			this.commitMessage = m[1];
+		} else if ((m = /^bench-plan (\{.*\})\s*$/.exec(text)) && this.plan === null) {
+			this.plan = m[1];
 		} else if ((m = /^Finished: (\w+)/.exec(text))) {
 			this.verdict = m[1];
 		} else if ((m = /^Stage "(.+)" skipped/.exec(text))) {
@@ -192,7 +197,7 @@ export class ConsoleModel {
 			skipped: [...this.skippedNames],
 			ended: [...this.ended],
 			failedNodes: [...this.failedNodes],
-			commit: this.commit, ref: this.ref, commitMessage: this.commitMessage, verdict: this.verdict
+			commit: this.commit, ref: this.ref, commitMessage: this.commitMessage, verdict: this.verdict, plan: this.plan
 		};
 	}
 
@@ -206,7 +211,7 @@ export class ConsoleModel {
 		m.ended = new Set(s.ended ?? []);
 		m.failedNodes = new Set(s.failedNodes ?? []);
 		for (const n of m.nodes.values()) for (const l of n.lines) if (l.t !== null) m.stamp(n.id, l.t);
-		Object.assign(m, { commit: s.commit, ref: s.ref, commitMessage: s.commitMessage, verdict: s.verdict });
+		Object.assign(m, { commit: s.commit, ref: s.ref, commitMessage: s.commitMessage, verdict: s.verdict, plan: s.plan ?? null });
 		return m;
 	}
 }

@@ -13,7 +13,7 @@ const stage = (over: Partial<StageView>): StageView => ({
 	id: 1, name: 'image (a)', lane: 'a', agent: 'builder', state: 'passed', startedAt: 0, firstStepAt: 1000, waitedMs: 0, endedAt: 9000, durationMs: 9000, steps: [], ...over
 });
 const view = (stages: StageView[]): BuildView => ({
-	job: 'j', number: 1, state: 'failed', startedAt: 0, durationMs: 1, estimatedMs: null, cause: null, params: {}, commit: 'abc', commitMessage: 'm', lanes: [], stages, artifacts: [], junit: null, warnings: 0, errors: 0, failureLines: []
+	job: 'j', number: 1, state: 'failed', startedAt: 0, durationMs: 1, estimatedMs: null, cause: null, params: {}, commit: 'abc', commitMessage: 'm', lanes: [], stages, artifacts: [], junit: null, warnings: 0, errors: 0, failureLines: [], plan: null
 });
 
 describe('builds and test runs from a Jenkins run', () => {
@@ -129,5 +129,37 @@ describe('parallel branches, where the stage summary credits the wrong stage', (
 	it('fails a stage whose step reported an exit code', () => {
 		const v = analyse([...base, line(8, 3500, 'ERROR: script returned exit code 1'), node(20, 5, '}', null, false, 5)]);
 		expect(v.stages[0].state).toBe('failed');
+	});
+});
+
+describe('what is still to come', () => {
+	const withPlan = (stages: StageView[], plan: BuildView['plan'], state: BuildView['state'] = 'running') => ({ ...view(stages), state, plan });
+	const plan = { lanes: [{ board: 'a', parts: ['build', 'host', 'board'] as Array<'build' | 'host' | 'board'> }, { board: 'b', parts: ['build', 'host', 'board'] as Array<'build' | 'host' | 'board'> }] };
+	const bake = step({ id: 2, kind: 'bitbake', command: 'just build', state: 'running', bitbake: { phase: 'running tasks', running: [], tasks: { done: 1, total: 4 } } as never });
+
+	it('lists the declared parts that have not started, and what each waits for', () => {
+		const d = derive(withPlan([stage({ lane: 'a', steps: [bake], state: 'running' }), stage({ id: 2, lane: 'b', agent: null, state: 'running', steps: [] })], plan), () => false);
+		expect(d.coming.map((c) => [c.board, c.part, c.holder.text])).toEqual([
+			['a', 'host', 'after the build'],
+			['a', 'board', 'after the host tests'],
+			['b', 'host', 'after the build'],
+			['b', 'board', 'after the host tests']
+		]);
+		expect(d.builds.find((b) => b.board === 'b')?.verdict).toBe('Waiting for the machine');
+	});
+
+	it('says the board when only the board is missing, and that nothing will follow a failure', () => {
+		const done = step({ id: 2, kind: 'bitbake', state: 'passed', bitbake: { phase: 'finished', failedTasks: [], errorCount: 0, running: [] } as never });
+		const host = step({ id: 3, kind: 'pytest', command: 'pytest tests/host_suite', state: 'passed', pytest: parsePytest([{ t: 1, text: '= test session starts =' }, { t: 1, text: '= 1 passed in 1s =' }]) });
+		const ok = derive(withPlan([stage({ lane: 'a', steps: [done, host] })], { lanes: [plan.lanes[0]] }), () => false);
+		expect(ok.coming.map((c) => [c.part, c.reason, c.holder.kind])).toEqual([['board', 'Waits for the board', 'turn']]);
+		const failed = derive(withPlan([stage({ lane: 'a', steps: [{ ...done, state: 'failed' }] })], { lanes: [plan.lanes[0]] }), () => false);
+		// Parts of that board type after the failure are named as not going to run; a part of another board type is unaffected.
+		expect(failed.coming.map((c) => [c.part, c.holder])).toEqual([['host', { kind: 'skipped', text: 'will not run, the build failed' }], ['board', { kind: 'skipped', text: 'will not run, the build failed' }]]);
+	});
+
+	it('adds nothing for a run that declared no plan, or one that is over', () => {
+		expect(derive(withPlan([stage({ steps: [bake] })], null), () => false).coming).toEqual([]);
+		expect(derive(withPlan([stage({ steps: [bake] })], plan, 'failed'), () => false).coming).toEqual([]);
 	});
 });

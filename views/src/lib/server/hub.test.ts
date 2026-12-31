@@ -18,7 +18,7 @@ afterEach(async () => {
 
 const view = (number: number): BuildView => ({
 	job: 'j', number, state: 'passed', startedAt: 1, durationMs: 1, estimatedMs: null, cause: null, params: {}, commit: 'abc1234', commitMessage: 'm',
-	lanes: [], stages: [], artifacts: [], junit: null, warnings: 0, errors: 0, failureLines: []
+	lanes: [], stages: [], artifacts: [], junit: null, warnings: 0, errors: 0, failureLines: [], plan: null
 });
 
 describe('what the loop asks Jenkins', () => {
