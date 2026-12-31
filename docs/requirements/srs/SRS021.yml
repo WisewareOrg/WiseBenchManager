@@ -8,15 +8,15 @@ links:
 normative: true
 rationale: |
   The tests that fail most often point to where work on the product is most needed. A failure fixed
-  long ago would otherwise hold a test at the top for good.
+  long ago, or a test the project no longer has, would otherwise stay at the top for good.
 ref: ''
-reviewed: yiZW7BuHo8IE1xzBXJOyWRXEDOh0e053XPlygL7tHXw=
+reviewed: aMBXSUg3hw8D4pohMIwt42gsH73Wm_bMUmYtomaevjI=
 status: proposed
 text: |
   For each project and kind of machine, Souschef shall rank every test that a recorded run carried
-  out by its share of passes among the latest 50 of those runs, or among all of them where there are
-  fewer, lowest first.
+  out, except a removed test, by its share of passes among the latest 50 of those runs, or among all
+  of them where there are fewer, lowest first.
 verification-justification: |
-  Test. Its check compares the ranking with known shares; it does not tell a weak product from a
-  badly written test.
+  Test. Its checks compare the ranking with known shares; it does not tell a weak product from a
+  badly written test, nor notice that a whole set of tests is no longer used.
 verification-method: test

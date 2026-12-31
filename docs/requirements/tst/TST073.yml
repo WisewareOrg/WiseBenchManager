@@ -4,19 +4,19 @@ header: |
   Pending: Zero among other limits
 level: 11.3.1
 links:
-- SRS043: JYmOvAtpkf-gc_HNiDKdQQ7nsU56fsZ-m4wTzaBpNkk=
+- SRS043: HGS2H7IlYUjRxyKjtd8eCGt5myfcmxozVekpxx4hbdo=
 normative: true
 rationale: |
   A value that fits nowhere is easily left out without a word. It waits for its test, due in pull
   request #236.
 ref: ''
-reviewed: Chc9Eu97QAl8_LUskWUS0Waw6Ru6BnDybtx7zKydzfo=
+reviewed: C0bRbySKtsIvXEagWfR-X4ntMgeGI27CwcJ6249s1x0=
 status: proposed
 text: |
   Given measured values inside, at and beyond a limit of zero, some of which have a second limit,
-  among values with only other limits, in two projects and on two kinds of machine. Look at the list
-  for each project and kind of machine. Expect all of its own values that have a limit of zero, and
-  no others.
+  among values with only other limits and values of a removed test, in two projects and on two kinds
+  of machine. Look at the list for each project and kind of machine. Expect all of its own values
+  that have a limit of zero, save those of the removed test, and no others.
 verification-justification: |
   Test. It settles that such values are listed; it does not settle their order.
 verification-method: test

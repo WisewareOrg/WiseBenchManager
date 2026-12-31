@@ -1,0 +1,24 @@
+active: false
+derived: false
+header: |
+  Pending: Tests that come and go
+level: 11.1.2
+links:
+- SRS021: ZSboIfyX8Hy--VFjZlVkAiDr9dwU9OF_9Kdt0D_KzaU=
+normative: true
+rationale: |
+  A test run that breaks down would otherwise empty the ranking just when something is wrong. It
+  waits for its test, due in pull request #236.
+ref: ''
+reviewed: 5piyVqtDfJmHZxOJYb6MGZ1lIDMakCS6oN7tIOU_VVo=
+status: proposed
+text: |
+  Given three tests of one set that failed when last carried out. Let the next test run of the set
+  run to its end with the first of them missing and the second skipped, and let the one after that
+  break down before it reaches the third. Then let the first be carried out again. Look at the
+  ranking after each test run. Expect the first to be left out until it is carried out again, and
+  the other two to be there throughout.
+verification-justification: |
+  Test. It settles when a test counts as removed; it does not cover a test that was given a new
+  name, which counts as a new one.
+verification-method: test
