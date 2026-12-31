@@ -1,6 +1,6 @@
 Installed 5 packages in 12ms
 ============================= test session starts ==============================
-platform linux -- Python 3.14.11, pytest-9.2.0, pluggy-1.7.0 -- /home/ci/.cache/uv/archive-v0/yLJ80dCLQbdxzj5N/bin/python
+platform linux -- Python 3.14.11, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python
 rootdir: /tmp/claude-1000/s/726403697626/scratchpad/pt
 collecting ... collected 5 items
 

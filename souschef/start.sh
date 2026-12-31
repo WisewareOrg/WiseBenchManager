@@ -4,9 +4,10 @@
 set -eu
 cd "$(dirname "$0")"
 if [ -n "${SOUSCHEF_ENV_FILE:-}" ]; then
-	set -a
-	. "$SOUSCHEF_ENV_FILE"
-	set +a
+  set -a
+  # shellcheck source=/dev/null
+  . "$SOUSCHEF_ENV_FILE"
+  set +a
 fi
 [ -d node_modules ] || npm ci
 [ -d build ] || npm run build
