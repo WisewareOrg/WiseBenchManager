@@ -251,29 +251,42 @@ export function junitSummary(report: JunitReport): NonNullable<BuildView['junit'
 }
 
 /**
- * A suite whose console named no tests (pytest run without -v) gets its tests, results and times from Jenkins' test
- * report, matched by the files the suite ran. The mapped step then has one list of tests like any other.
+ * Once a suite has finished, the test report is the complete list: the console can lose a test (the first one, when the
+ * log is read in chunks) or never name any (pytest without -v). Names, results and times come from the report; a test the
+ * console also saw keeps its own output. Totals come from pytest's summary, not from counting.
  */
 export function applyJunit(step: StepView, report: JunitReport | null): StepView {
 	const p = step.pytest;
-	if (!p || !report || p.tests.length || !p.files.length || !p.summary) return step;
-	const groups = p.files.map((f) => f.file.replace(/\.py$/, '').replace(/\//g, '.'));
-	const tests: TestRow[] = [];
+	if (!p || !report || !p.summary || (!p.tests.length && !p.files.length)) return step;
+	const files = p.files.length ? p.files.map((f) => f.file) : [...new Set(p.tests.map((t) => t.id.split('::')[0]))];
+	const groups = files.map((f) => f.replace(/\.py$/, '').replace(/\//g, '.'));
+	const seen = new Map(p.tests.map((t) => [t.id, t]));
+	const mapped: TestRow[] = [];
 	for (const c of report.suites.flatMap((x) => x.cases)) {
 		const group = groups.find((g) => c.className === g || c.className.startsWith(`${g}.`));
 		if (!group) continue;
 		const cls = c.className.slice(group.length + 1);
+		const id = `${group.replace(/\./g, '/')}.py::${cls ? `${cls}::` : ''}${c.name}`;
 		const u = p.unnamed.find((x) => x.name === (cls ? `${cls}.` : '') + c.name);
 		const outcome = c.status === 'PASSED' || c.status === 'FIXED' ? 'passed' : c.status === 'SKIPPED' ? 'skipped' : 'failed';
 		const detail = c.errorDetails ?? c.errorStackTrace ?? null;
-		tests.push({
-			id: `${group.replace(/\./g, '/')}.py::${cls ? `${cls}::` : ''}${c.name}`, outcome, t0: null, t1: null, ms: Math.round(c.duration * 1000),
-			output: [], failure: u?.lines ?? [], more: outcome === 'failed' || Boolean(c.stdout), summary: u?.summary ?? (outcome === 'failed' && detail ? summariseFailure(detail.split('\n')) : null),
-			message: u?.message ?? (detail ? detail.split('\n')[0] : null)
+		const ms = Math.round(c.duration * 1000);
+		const have = seen.get(id);
+		if (have) {
+			seen.delete(id);
+			mapped.push({ ...have, ms: have.ms ?? ms, message: have.message ?? (detail ? detail.split('\n')[0] : null) });
+			continue;
+		}
+		mapped.push({
+			id, outcome, t0: null, t1: null, ms, output: [], failure: u?.lines ?? [], more: outcome === 'failed' || Boolean(c.stdout),
+			summary: u?.summary ?? (outcome === 'failed' && detail ? summariseFailure(detail.split('\n')) : null), message: u?.message ?? (detail ? detail.split('\n')[0] : null)
 		});
 	}
-	if (!tests.length) return step;
-	return { ...step, pytest: { ...p, tests, files: [], unnamed: [] } };
+	if (!mapped.length) return step;
+	// The console's own order is the order they ran in; tests only the report has (lost lines) go first.
+	const known = new Set(p.tests.map((t) => t.id));
+	const ordered = p.tests.length ? [...mapped.filter((t) => !known.has(t.id)), ...mapped.filter((t) => known.has(t.id)).sort((a, b) => p.tests.findIndex((x) => x.id === a.id) - p.tests.findIndex((x) => x.id === b.id))] : mapped;
+	return { ...step, pytest: { ...p, tests: ordered, files: [], unnamed: [] } };
 }
 
 /** The same mapping for a step read in full: failure text comes from the report when the console held none. */

@@ -62,3 +62,18 @@ describe('a suite that printed no test names', () => {
 		expect(mapped.files).toEqual([]);
 	});
 });
+
+describe('a finished suite takes its list from the test report', () => {
+	it('restores a test the console lost, keeps the output of those it saw, and puts the lost one first', () => {
+		const p = parsePytest([
+			{ t: 1, text: '= test session starts =' }, { t: 1, text: 'collected 2 items' },
+			{ t: 1, text: 'tests/s/test_a.py::TestA::test_two PASSED [ 100%]' }, { t: 2, text: '= 2 passed in 1s =' }
+		]);
+		p.tests[0].output = ['printed'];
+		const report: JunitReport = { suites: [{ cases: ['test_one', 'test_two'].map((name) => ({ className: 'tests.s.test_a.TestA', name, status: 'PASSED', duration: 1, errorDetails: null, errorStackTrace: null, stdout: null, stderr: null })) }] };
+		const mapped = applyJunit(step({ kind: 'pytest', pytest: p }), report).pytest!;
+		expect(mapped.tests.map((t) => t.id.split('::').at(-1))).toEqual(['test_one', 'test_two']);
+		expect(mapped.tests[1].output).toEqual(['printed']);
+		expect(mapped.summary?.counts).toEqual({ passed: 2 });
+	});
+});

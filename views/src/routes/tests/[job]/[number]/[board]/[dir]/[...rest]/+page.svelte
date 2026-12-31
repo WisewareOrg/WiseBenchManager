@@ -85,7 +85,7 @@
 			</section>
 
 			{#each sheets as { t, row } (t.id)}
-				<FailSheet t={{ id: t.id, name: t.name, tag: t.tag, ms: t.ms }} summary={row.summary} message={row.message} earlier={row.earlier} {endpoint} run={r} />
+				<FailSheet t={{ id: t.id, name: t.name, tag: t.tag, ms: t.ms }} summary={row.summary} message={row.message} earlier={row.earlier} {endpoint} run={r} pending={running} />
 			{/each}
 			{#each unnamed as u (u.id)}
 				<FailSheet t={{ id: u.id, name: u.name, tag: u.tag }} summary={u.summary} message={u.message} earlier={null} {endpoint} run={r} />

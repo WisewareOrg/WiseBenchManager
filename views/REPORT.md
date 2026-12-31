@@ -143,7 +143,7 @@ Volume path: `/data` (must be writable by uid 1000 gid 100; a named volume takes
 
 ## Design round (builds and test runs; supersedes the page descriptions above)
 
-Built from `views-design/DESIGN.md` and its mockups, with the later change that builds and test runs are separate things. Screenshots of the real pages are in `screenshots/` (`bench`, `builds`, `tests`, `images`, `test3` failed on a board, `test4live` live on a board, `test2` host suite whose log named no tests, `build5`).
+Built from `views-design/DESIGN.md` and its mockups, with the later change that builds and test runs are separate things. Screenshots of the real pages are not committed (they show agent names); they were taken with headless Chromium at 1400 px (`bench`, `builds`, `tests`, `images`, `test3` failed on a board, `test4live` live on a board, `test2` host suite whose log named no tests, `build5`).
 
 What exists: side bar (Bench, Builds, Tests, Images, Caches; running builds and test runs with progress; the last six finished; source status), Bench (machine tiles, timeline, last finished run per board), Builds and Tests lists (board and host/board filters), the test run page (tape, failure sheets, live split with the selected test's output, all tests), a build page, Images, Caches, `/runs/<job>/<n>` and `/history` redirects, a live region announcing a finish, old-data and lost-connection notices, tokens and fonts from the design served from the app.
 
@@ -166,3 +166,5 @@ Differences from the design, and why:
 Bugs found while building and fixed: a classification cached before the agents were known made board suites show as host tests until restart (now recomputed when the set of boards changes, with a test); a duplicate list key blanked the Tests page.
 
 The development instance runs on 127.0.0.1:18092 with the same data directory layout (`data/`).
+
+Later changes in the design round: once a suite has finished, its tests and times come from the test report (all of them, a test the console lost is restored and put first, a test the console saw keeps its own output) and the totals come from pytest's summary. While a suite runs, a failed test's sheet says pytest reports the reason when the suite ends and links to what the test printed. A failure message loses its whole exception class name (dots included) and shows at most four lines.

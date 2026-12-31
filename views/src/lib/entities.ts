@@ -79,7 +79,8 @@ export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boo
 			const list = listTests(step, Date.now());
 			const total = totalOf(step, list);
 			const done = list.filter((t) => t.state !== 'running').length;
-			const failedN = count(list, 'failed');
+			const sum = step.pytest?.summary?.counts;
+			const failedN = sum ? (sum.failed ?? 0) + (sum.error ?? 0) : count(list, 'failed');
 			const named = list.length > 0 && list[0].name !== null;
 			const failing = (named ? list.filter((t) => t.state === 'failed') : unnamedFailures(step)).slice(0, 5).map((t) => ({ id: t.id, name: t.name ?? '', tag: t.tag }));
 			const suite: Suite = onBoard ? 'board' : 'host';
@@ -87,14 +88,14 @@ export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boo
 			const cur = list.find((t) => t.state === 'running');
 			let verdict: string;
 			if (state === 'running') verdict = `${cap(suite)} tests, ${done} of ${total ?? '?'} done${failedN ? `, ${failedN} failed` : ''}`;
-			else if (state === 'failed') verdict = `${failedN} of ${list.length} ${suite} tests failed`;
-			else verdict = `${plural(count(list, 'passed'), `${suite} test`)} passed`;
+			else if (state === 'failed') verdict = `${failedN} of ${sum ? Object.entries(sum).filter(([k]) => ['passed', 'failed', 'error', 'skipped', 'xfailed', 'xpassed'].includes(k)).reduce((a, [, v]) => a + v, 0) : list.length} ${suite} tests failed`;
+			else verdict = `${plural(sum?.passed ?? count(list, 'passed'), `${suite} test`)} passed`;
 			const first = step.startedAt;
 			tests.push({
 				...common, board, suite, dir: times > 1 ? `${dir0}~${times}` : dir0, stageId: stage.id, stepId: step.id, state, stoppedAt: null,
 				startedAt: first, waitedMs: pytest[0] === step && !(bake.length) ? stage.waitedMs : 0, endedAt: step.endedAt, durationMs: step.endedAt && first ? step.endedAt - first : null,
 				agent: stage.agent, verdict, progress: state === 'running' && total ? pct(done, total) : null,
-				counts: { passed: count(list, 'passed'), failed: failedN, skipped: count(list, 'skipped'), done, total },
+				counts: { passed: sum?.passed ?? count(list, 'passed'), failed: failedN, skipped: sum?.skipped ?? count(list, 'skipped'), done, total },
 				failing, current: cur ? { name: cur.name ?? cur.suite, tag: cur.tag, startedAt: cur.t0 } : null, build: null
 			});
 		}

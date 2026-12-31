@@ -6,18 +6,21 @@
 	import type { TestRunItem } from '$lib/types';
 	import Mark from './Mark.svelte';
 
-	let { t, summary, message, earlier, endpoint, run }: {
+	let { t, summary, message, earlier, endpoint, run, pending = false }: {
 		t: { id: string; name: string | null; tag: string | null; ms?: number | null };
 		summary: FailureSummary | null | undefined;
 		message: string | null;
 		earlier: TestRow['earlier'];
 		endpoint: string;
 		run: TestRunItem;
+		/** The suite is still running, so pytest has not yet printed why this test failed. */
+		pending?: boolean;
 	} = $props();
-	// A leading exception class name is dropped; the message itself is never reworded.
+	// The whole exception class name (dots included) is dropped, the message itself is never reworded, and at most four lines show.
 	const text = $derived.by(() => {
-		const [kind, ...rest] = (message ?? '').split(': ');
-		return rest.length && /^\w+(Error|Exception)$/.test(kind) ? rest.join(': ') : message;
+		const m = /^[\w.]+(?:Error|Exception|Exit|Failed|Timeout)\b:? ?/.exec(message ?? '');
+		const body = m ? (message ?? '').slice(m[0].length) : message;
+		return body ? body.split('\n').slice(0, 4).join('\n') : body;
 	});
 	let whole = $state<string[] | null>(null);
 	async function load(e: Event) {
@@ -35,7 +38,11 @@
 		</div>
 		{#if summary?.doc}<p class="dim" style="margin-top: 4px">{summary.doc}</p>{/if}
 	</div>
-	<p style="font-size: 18px; line-height: 26px">{text ?? 'No message'}</p>
+	{#if pending && !message}
+		<p class="dim" style="font-size: 18px; line-height: 26px">pytest reports the reason when the suite ends. <a class="link" href={testHref(run.job, run.number, run.board, run.dir, t.id)}>See what the test printed</a>.</p>
+	{:else}
+		<p style="font-size: 18px; line-height: 26px; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden">{text ?? 'No message'}</p>
+	{/if}
 	{#if summary?.call}<div class="log"><b>{summary.call}</b>{#if summary.at}{'\n'}<span class="times">{summary.at}</span>{/if}</div>{/if}
 	<p class="small dim">
 		{#if earlier}{earlier.failed ? 'Also failed' : 'Passed'} in <a class="link" href={testHref(earlier.job, earlier.number, run.board, run.dir)}>{earlier.job} #{earlier.number}</a>.
