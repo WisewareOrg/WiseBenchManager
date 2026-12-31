@@ -50,10 +50,19 @@ func TestAStepEndsAsItsOutputSays(t *testing.T) {
 		"pytest that goes on":                               {text: []string{opens}, open: true, want: boundary.StateRunning},
 		"pytest that closed with all passing":               {text: []string{opens, "===== 1 passed in 1.00s ====="}, want: boundary.StatePassed},
 		"pytest that closed with a failure":                 {text: []string{opens, "t/test_a.py::test_x FAILED [100%]", "===== 1 failed in 1.00s ====="}, want: boundary.StateFailed},
-		"pytest cut off in a run stopped by hand":           {text: []string{opens}, aborted: true, want: boundary.StateAborted},
-		"pytest whose step failed":                          {text: []string{opens}, failed: true, want: boundary.StateFailed},
-		"pytest with a failed test and no closing line":     {text: []string{opens, "t/test_a.py::test_x FAILED [100%]"}, want: boundary.StateFailed},
-		"pytest that said nothing of how it ended":          {text: []string{opens}, want: boundary.StateUnknown},
+		"pytest whose closing line counts a failure no listed test shows": {
+			text: []string{opens, "===== 1 failed in 1.00s ====="}, want: boundary.StateFailed,
+		},
+		"pytest whose closing line counts an error no listed test shows": {
+			text: []string{opens, "===== 1 error in 1.00s ====="}, want: boundary.StateFailed,
+		},
+		"pytest that passed in a step that failed for another reason": {
+			text: []string{opens, "t/test_a.py::test_x PASSED [100%]", "===== 1 passed in 1.00s ====="}, failed: true, want: boundary.StatePassed,
+		},
+		"pytest cut off in a run stopped by hand":       {text: []string{opens}, aborted: true, want: boundary.StateAborted},
+		"pytest whose step failed":                      {text: []string{opens}, failed: true, want: boundary.StateFailed},
+		"pytest with a failed test and no closing line": {text: []string{opens, "t/test_a.py::test_x FAILED [100%]"}, want: boundary.StateFailed},
+		"pytest that said nothing of how it ended":      {text: []string{opens}, want: boundary.StateUnknown},
 	} {
 		s := Read(console.Step{ID: 1, Command: "run", Lines: lines(c.text...), Failed: c.failed}, c.open, c.aborted)
 		if s.State != c.want {
