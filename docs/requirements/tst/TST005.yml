@@ -10,11 +10,12 @@ rationale: |
   The runs that ended badly are the ones a person most needs to find. It waits for its test, due in
   pull request #236.
 ref: ''
-reviewed: Srj8nYqYrJF06dFF9cY1Jb8uRiG_pDm_lnYSHyPoS5c=
+reviewed: qt6I08cIbGQhIAABB6gNIQgBP9gE4-ne88jI_-wHq3g=
 status: proposed
 text: |
-  Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project.
-  Look at the runs. Expect each of them to be shown once.
+  Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project,
+  and one that ended before any build or test run in it began. Look at the runs. Expect none of them
+  to be missing.
 verification-justification: |
   Test. It settles that no kind of run is left out; it does not cover how many runs can be shown at
   once.

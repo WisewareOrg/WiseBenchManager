@@ -4,7 +4,7 @@ header: |
   Steps a build is on
 level: 3.5
 links:
-- SYS003: 32-mYWlLH2Rc6w-JNvV5JI5hFQ3kuhd8MRqL0flyG5M=
+- SYS003: 6Lt6yQkEh3B-ZYV4di8hJXSzfLsY58W9720BXb5fR2k=
 normative: true
 rationale: |
   It shows whether a build is moving and what takes its time at this moment.

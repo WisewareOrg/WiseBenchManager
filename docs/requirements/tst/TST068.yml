@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Share that cannot be known
+level: 13.2.3
+links:
+- SRS035: 9zUuJTGRNd9sKO_j1reitmMxA07kgg0elg8mv8S1f7w=
+normative: true
+rationale: |
+  A made-up share would look like a change in the build caches. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: _B5lGbGTy-BIwgXLz72zrTNENIdIFqUs8wqgYV189TM=
+status: proposed
+text: |
+  Given a finished build that did not report what it looked for in the build caches. Look at its
+  share. Expect no share to be shown for it.
+verification-justification: |
+  Test. It settles that nothing is made up; it does not say why the report is missing.
+verification-method: test

@@ -7,16 +7,17 @@ links:
 - SRS019: 1L-FbeIxhiAxvjPVJ3SKKQI0G8r8ASNAj5geNdWBhy0=
 normative: true
 rationale: |
-  A distance worked out against the wrong limit or the wrong machine would show a change that never
+  A distance worked out against the wrong limit, machine or project would show a change that never
   happened. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: qs__7LBjWzd-iZBe5Rm7id6VGn1iHdapunEZyEu7a3Y=
+reviewed: jqjB_4QJ3bbxKpoYXlg9EvJOOf0BBh3BLX6UoHYs2CM=
 status: proposed
 text: |
   Given measured values that moved towards their limits, moved away from them and stayed the same
-  over several runs, one value whose limit was changed between runs, and one measured on two kinds
-  of machine. Look at each value. Expect the correct distance for each run, in the order of the
-  runs, with the kinds of machine kept apart.
+  over several runs, one value whose limit was changed between runs, one measured on two kinds of
+  machine, and one with the same name in another project. Look at each value. Expect the correct
+  distance for each run, in the order of the runs, with the kinds of machine and the projects kept
+  apart.
 verification-justification: |
   Test. It settles that the distances and their order are right; it does not show that a slow change
   is easy to notice.

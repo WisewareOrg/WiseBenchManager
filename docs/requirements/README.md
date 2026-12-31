@@ -25,6 +25,10 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Build | The part of a run that makes an image or another product |
 | Step of a build | A piece of work that the build itself reports with its own start and end |
 | Test run | The part of a run that carries out one set of tests |
+| Recorded run | A run that the CI server still holds |
+| Test | One check that a test run carries out; tests of two projects are different tests, even with the same name |
+| Measured value | A quantity that a test measures and records, such as a time or a size; like a test, it belongs to one project |
+| Limit | The largest or the smallest value that a requirement of the project allows for a measured value |
 | Kind of machine | A type of board, or of server, that a test run uses or an image is made for |
 | Stand out | To be shown in a way that Souschef keeps for what matters and uses for nothing else |
 | Image | What a build makes to be installed on a device |
@@ -40,7 +44,7 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
   test, and its header starts with `Pending:`. A `SYS` item waits for the requirements beneath it.
 - The change that brings what an item waits for sets it active, adds the test to a `TST` item's `references`, and
   reviews the item again. A requirement whose `TST` items are all pending is not verified, and the check does not report
-  it.
+  it. While every `TST` item is pending the check fails with `TST: no items`, because Doorstop takes the folder for empty.
 
 ## Checking the tree
 

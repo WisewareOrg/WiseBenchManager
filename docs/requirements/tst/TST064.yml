@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: No results left
+level: 2.2.3
+links:
+- SRS004: 6CsVQz23vAbhB4jQG_loohAeph7Vey763Skcl9qQGYQ=
+normative: true
+rationale: |
+  A test run that broke down before it could report is easily taken for a clean one. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: hSary31tUcSovJf2SeDIRFDxxUZ3zM8WCDHmbQBl9g4=
+status: proposed
+text: |
+  Given a finished test run that left no test results. Look at the test run. Expect it not to be
+  shown as a test run without failures.
+verification-justification: |
+  Test. It settles that missing results are not mistaken for good ones; it does not say why they are
+  missing.
+verification-method: test

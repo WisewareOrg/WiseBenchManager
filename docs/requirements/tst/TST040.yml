@@ -4,7 +4,7 @@ header: |
   Pending: Running work that fell silent
 level: 4.4.1
 links:
-- SRS025: Feu7gDwDChdsBQ7cKAv4_OaO-AX4z26p4Hmib3tXQuM=
+- SRS025: mP2ASMkh46sb5vX6woBn429itRg0fo1NkL3tg810I58=
 normative: true
 rationale: |
   Work that is stuck gives no other sign of it, and other work in the same run can hide it. It waits

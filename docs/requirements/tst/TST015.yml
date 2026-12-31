@@ -4,7 +4,7 @@ header: |
   Pending: Each cause of waiting
 level: 3.2.1
 links:
-- SRS008: ONRUpjfIA3mZt5JxOuXP1cIYaEgrMaYzEGyrPL2XU_Y=
+- SRS008: 1kgupckAyD412KAfXKc3g28-H-iVl3MS0b-5TkGluu4=
 normative: true
 rationale: |
   The causes call for different action: one passes by itself, the other can depend on someone else's

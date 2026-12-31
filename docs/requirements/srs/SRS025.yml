@@ -8,10 +8,9 @@ links:
 normative: true
 rationale: |
   Work that has been silent this long is probably stuck, and it holds a machine that others wait
-  for; waiting for a machine is silent too, and nothing is wrong with it. The figure is a first
-  setting, to be corrected when it proves too short or too long.
+  for. The figure is a first setting, to be corrected when it proves too short or too long.
 ref: ''
-reviewed: 3SGbBJm1qRGYzUjWe3P8yO-wITku3qefUk83Wp2Fl30=
+reviewed: jUaUhDypFo-K4LaDXxegtut2DYDpN779lQ9ssKYFF-o=
 status: proposed
 text: |
   Wherever Souschef shows a build or a test run that is running and has written nothing to its log

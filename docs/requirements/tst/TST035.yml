@@ -10,12 +10,12 @@ rationale: |
   Results in the wrong order would put the start of a problem at the wrong change. It waits for its
   test, due in pull request #236.
 ref: ''
-reviewed: oZfSQ7Opq2Zg9u7NEIzcx2-7rq6yRO7WBDVhpafxExg=
+reviewed: FU_vbJEggGW1DidJHWVDvzM17QXe_FhdfpnDgPoOuWs=
 status: proposed
 text: |
-  Given a test that passed, failed and was skipped in different runs on two kinds of machine. Look
-  at the test. Expect the result of each run, in the order the runs took place, with the kinds of
-  machine kept apart.
+  Given a test that passed, failed and was skipped in different runs on two kinds of machine, and
+  one with the same name in another project. Look at each test. Expect the result of each run, in
+  the order the runs took place, with the kinds of machine and the projects kept apart.
 verification-justification: |
   Test. It settles the results and their order; it does not cover how many runs can be shown at
   once.

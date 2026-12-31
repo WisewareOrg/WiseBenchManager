@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: No step reported yet
+level: 3.5.2
+links:
+- SRS030: rxFwzg5JRJKFeYKTLUtLiprZor6cnFOroA-NRtpnhgE=
+normative: true
+rationale: |
+  A build that has only just begun is easily taken for one that is stuck. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: 68WVRwZ6jeM6V3zzHseGYpfaJC6daIDYANnEVBRUAZc=
+status: proposed
+text: |
+  Given a running build that has not reported any step yet. Look at the build. Expect no step to be
+  named, and the build not to be shown as doing nothing.
+verification-justification: |
+  Test. It settles the time before the first report; it does not cover a build that stops reporting
+  later.
+verification-method: test
