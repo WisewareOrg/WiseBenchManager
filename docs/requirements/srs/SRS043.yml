@@ -4,17 +4,17 @@ header: |
   Limits of zero apart
 level: 11.3
 links:
-- SYS011: rhyXkLm_U8qiGrtPwoOpvlN4Znn7AJkAxZ1-rO93n_0=
+- SYS011: b2qoLb7RIRTVGfOniLL-U3OByxIfRSLNkHutmrXSu9s=
 normative: true
 rationale: |
-  Nothing can be left of a limit of zero, so such a value has no place in the ranking and would
-  otherwise drop out of sight.
+  Nothing can be left of a limit of zero, so a ranking by the share left cannot show how close a
+  value is to one.
 ref: ''
-reviewed: 1s7n3Laea2NmvVTXOSAFHKbvVguJ12wML6cpx-MO2L8=
+reviewed: M34higpKCckAbBTw37L6FqJzhOfLlSYFAT2gEYngZBE=
 status: proposed
 text: |
-  For each project and kind of machine, Souschef shall list the measured values with a limit of zero
-  apart from the ranked ones.
+  For each project and kind of machine, Souschef shall list the measured values that have a limit of
+  zero in a list of their own.
 verification-justification: |
-  Test. Its check looks for such values among ranked ones; the order within the list is not settled.
+  Test. Its check looks for such values among others; the order within the list is not settled.
 verification-method: test

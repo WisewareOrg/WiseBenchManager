@@ -10,12 +10,13 @@ rationale: |
   A failure that is plain on one screen and missed on another would still be missed. It waits for
   its test, due in pull request #236.
 ref: ''
-reviewed: Kvq-n03_hBRBQjTBf0B1xfJ9OLTP2gY_43iLnwpsAac=
+reviewed: 7ukMgdt5MedOMzRDfj-qpbqr-sfvldaK3I5c0ngD6bY=
 status: proposed
 text: |
   Given runs, builds, steps of builds and test runs that failed, tests that failed and tests that
-  stopped on an error, and a run that failed before any build or test run in it began, among others
-  that passed. Look at every screen that shows them. Expect each one that failed to stand out.
+  stopped on an error, a run that failed before any build or test run in it began, and one that
+  carried on to its end after a test run in it had failed, among others that passed. Look at every
+  screen that shows them. Expect each one that failed to stand out.
 verification-justification: |
   Test. It settles that failures are marked on every screen there is when it runs; it does not show
   that a person notices them.

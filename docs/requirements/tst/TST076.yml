@@ -1,22 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Before and after the fixed time
+  Pending: Before and after the longest time
 level: 10.5.1
 links:
-- SRS046: Eu_dbQ4qQPf20I7JdWvIMqy5zTmqjeuDOQNoKH_q5vw=
+- SRS046: 1rxnu8_aJrl063skFBKSbG7CfeD8_DNzrn6p-WIpmXM=
 normative: true
 rationale: |
   A sign-in that ends too early is a nuisance, and one that does not end is a danger. It waits for
   its test, due in pull request #236.
 ref: ''
-reviewed: WwwPCUoTmnYAAbbj0HkMUmu4WgWXWJ5jUMbgLb0P_YM=
+reviewed: kO-tc0adxpxCK18t9awzyzzxWKKnurGPdsgUAKsxVgs=
 status: proposed
 text: |
-  Given a person who signed in slightly less than the fixed time ago, and one who signed in slightly
-  more than the fixed time ago. Have each ask for data. Expect the first to get it and the second to
-  get none.
+  Given a person who signed in slightly less than the stated time ago and one who signed in slightly
+  more than the stated time ago, each through a provider and without a password, and all with a
+  screen open since. Have each ask for data. Expect those of the first kind to get it and those of
+  the second to get none.
 verification-justification: |
-  Test. It settles both sides of the fixed time; it does not settle whether that time is well
+  Test. It settles both sides of the stated time; it does not settle whether that time is well
   chosen.
 verification-method: test

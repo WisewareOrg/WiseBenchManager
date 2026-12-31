@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Used, unused and left open
+level: 10.6.1
+links:
+- SRS048: Akts_RL-6ifL2kTw8oUAroUR0gGTP7vsoPljcntIX3g=
+normative: true
+rationale: |
+  A person who only watches a screen is still using it, and would be shut out by a time that counts
+  clicks. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: El42n9Hg-XQzj1QjH2dD5iwZRYcHSDNraUIXztghLqE=
+status: proposed
+text: |
+  Given sign-ins of the same age, one last used slightly less than the stated time ago, one last
+  used slightly more than the stated time ago, and one with a screen left open and untouched for
+  longer than the stated time. Ask for data with each. Expect the first and the last to get it and
+  the second to get none.
+verification-justification: |
+  Test. It settles both sides of the stated time and what counts as use; it does not settle whether
+  that time is well chosen.
+verification-method: test

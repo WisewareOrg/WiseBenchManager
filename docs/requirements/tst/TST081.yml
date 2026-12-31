@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Room, little room and none
+level: 8.5.1
+links:
+- SRS049: 6kzeJVMAbYQx4vVbmJ0xDWkEyuCzPMnpPMkfEJJsAcs=
+normative: true
+rationale: |
+  A build cache shown with room it does not have would let builds stop without warning. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: q11iuIQ2d5n5rkDBWFU0leEfY17vQV4Nvu4W6PxHlgk=
+status: proposed
+text: |
+  Given an open screen and several build caches, one with much space left, one with little and one
+  that is full. Look at them, then let the contents of one grow and those of another shrink, and
+  leave the screen untouched. Expect the correct space left for each, and the new space once the
+  stated time has passed since the change.
+verification-justification: |
+  Test. It settles the space left and the stated time; it does not show what a build does when its
+  build cache is full.
+verification-method: test

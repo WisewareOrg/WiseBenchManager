@@ -4,7 +4,7 @@ header: |
   Pending: Ending while someone watches
 level: 2.5.2
 links:
-- SRS041: MbJgR3qCVYP_72PFhJ0pAP-3-ReoZzJBKITT3M468Q8=
+- SRS041: qyjN0cQtA5JsSHQ3fPzdYEhHzV3y2wAPLEj5T8MmBmg=
 normative: true
 rationale: |
   A person who is watching waits for exactly this. It waits for its test, due in pull request #236.

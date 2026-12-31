@@ -4,12 +4,13 @@ header: |
   Space of each build cache
 level: 8.1
 links:
-- SYS008: HoM-58JKj5GxjzXaz-5IlyKSOy8k8MynX1hT2YMJrsE=
+- SYS008: 6oeb3O8l_Q_pU6ad3SlXlUE83BKBPMGzJYpDzUL3MsQ=
 normative: true
 rationale: |
-  A build cache that has run empty makes builds slow, and one that is full can stop them.
+  A build cache that has run empty makes builds slow, and one that grows takes space from everything
+  beside it.
 ref: ''
-reviewed: 2CWFXAg6-g2VK5hNzPRi9wdAmzxpbzDjiML3yuNhpVY=
+reviewed: n3DL1QnMUbEvmtmE1VPABmR_yECYaSZlULmGnUoIYCU=
 status: proposed
 text: |
   On an open screen, Souschef shall show how much space the contents of each build cache take up,

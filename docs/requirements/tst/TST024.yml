@@ -4,7 +4,7 @@ header: |
   Pending: Build cache that cannot be read
 level: 8.1.2
 links:
-- SRS013: 0plujaL6JoMDs7rlxyZD1Q4291vtdVNqQMXQGQmEJjo=
+- SRS013: pQP4FyLmL8b70H3P7OZM8RmAVcuhH1j3BFcVr9lXyio=
 normative: true
 rationale: |
   An empty build cache and an unknown one call for different action. It waits for its test, due in

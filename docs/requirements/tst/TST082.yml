@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Space left not known
+level: 8.5.2
+links:
+- SRS049: 6kzeJVMAbYQx4vVbmJ0xDWkEyuCzPMnpPMkfEJJsAcs=
+normative: true
+rationale: |
+  A made-up figure would be taken for room that may not be there. It waits for its test, due in pull
+  request #236.
+ref: ''
+reviewed: QyMVes2x6BAbbKz2caGMTksoIvERnqXVWdd8hmzDsYA=
+status: proposed
+text: |
+  Given a build cache whose contents can be read and whose space left cannot. Look at it. Expect no
+  space left to be shown for it.
+verification-justification: |
+  Test. It settles that nothing is made up; it does not say why the space left is not known.
+verification-method: test

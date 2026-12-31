@@ -4,19 +4,19 @@ header: |
   Pending: All, some and none found
 level: 13.2.1
 links:
-- SRS035: g4xcUsSXuRekS7xqkyKuvNp753DCKKWKuKAXuxNGFpQ=
+- SRS035: MAap2vUuzmwlRTlWRJ6nC_gy5qnGxIv8o1OJhABh2DM=
 normative: true
 rationale: |
-  Mixing the builds of different images would show changes that never happened. It waits for its
+  Mixing the builds of different products would show changes that never happened. It waits for its
   test, due in pull request #236.
 ref: ''
-reviewed: rua38ddW5e7pfiFb0rHwKNKqk1iAhqM8IFcYjYYkb0k=
+reviewed: -YdtYqNaiS37nATztifdvJ6Ql-yK0VNJt0btlbPnENA=
 status: proposed
 text: |
   Given finished builds that found all, some and none of the outputs they looked for in the build
-  caches, for images of different names, of two projects and for two kinds of machine. Look at the
-  shares of each image. Expect each of its builds with its correct share, in the order they ran, and
-  no others.
+  caches, for images of different names and a product that is no image, of two projects and for two
+  kinds of machine, with one build that made two of them. Look at the shares of each product. Expect
+  each of its builds with its correct share, in the order they ran, and no others.
 verification-justification: |
   Test. It settles the shares and their order; it does not cover builds the CI server has deleted.
 verification-method: test

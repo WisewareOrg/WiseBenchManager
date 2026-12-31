@@ -9,11 +9,11 @@ normative: true
 rationale: |
   How it ended is the first thing a person wants to know of anything that ran.
 ref: ''
-reviewed: DI4PFFvLofdwlSX5gJR0SYVWOcp7JL_rTYybexKu3-I=
+reviewed: xyz-dEBav5_BGEn2QN5F79PyYNXrfoHKgi7VZwVJ2Nw=
 status: proposed
 text: |
   On an open screen, Souschef shall show whether a run, build or test run that has ended passed,
   failed or was stopped, within 10 s of its end.
 verification-justification: |
-  Test. Its checks compare the outcome shown with the one the CI server holds.
+  Test. Its checks compare the outcome shown with that of known runs, builds and test runs.
 verification-method: test

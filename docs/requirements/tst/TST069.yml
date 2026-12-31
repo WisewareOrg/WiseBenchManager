@@ -4,17 +4,19 @@ header: |
   Pending: Each way to end
 level: 2.5.1
 links:
-- SRS041: MbJgR3qCVYP_72PFhJ0pAP-3-ReoZzJBKITT3M468Q8=
+- SRS041: qyjN0cQtA5JsSHQ3fPzdYEhHzV3y2wAPLEj5T8MmBmg=
 normative: true
 rationale: |
-  A run that never got as far as a build is the one whose outcome is most easily lost. It waits for
-  its test, due in pull request #236.
+  A run that never got as far as a build, or that carried on after a failure, is one whose outcome
+  is easily lost. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: 2UQWDUgCUlHxtMoTjeMliIpwM2N-19h4-F8Zm1jajzs=
+reviewed: _gltdgjiT2ua6qyQGHfD8wwf9zQAXg7z0sgqmumW3UI=
 status: proposed
 text: |
-  Given runs, builds and test runs that passed, failed and were stopped, and a run that failed
-  before any build or test run in it began. Look at each. Expect each with its own outcome.
+  Given runs, builds and test runs that passed, failed and were stopped, a run that failed before
+  any build or test run in it began, a run that carried on to its end after a test run in it had
+  failed, and one that someone stopped after that. Look at each. Expect each with its own outcome,
+  and the last two as failed.
 verification-justification: |
   Test. It settles that each outcome is shown as it was; it does not say what led to it.
 verification-method: test

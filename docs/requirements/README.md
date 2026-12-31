@@ -22,7 +22,8 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | CI server | The server that starts the builds and tests and keeps what they leave |
 | Project | A product's source with its pipeline on the CI server; one that builds with Yocto, as Souschef serves no other for now |
 | Run | One run of a project's pipeline on the CI server; it can hold builds, test runs or both |
-| Build | The part of a run that makes an image or another product |
+| Build | The part of a run that makes one or more build products |
+| Build product | An image, or anything else that a build makes to be used outside it; it goes by its name, and a build that makes several, or was to make them, is a build of each |
 | Step of a build | A piece of work that the build itself reports with its own start and end |
 | Output | What a step of a build makes for other steps, or for later builds, to use |
 | Test run | The part of a run that carries out one set of tests |
@@ -32,11 +33,10 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Limit | The largest or the smallest value that a requirement of the project allows; a measured value can have one of each |
 | Share of a limit left | The distance from a measured value to its limit, divided by the size of the limit whatever its sign; below zero when the value is beyond the limit. Of two limits, the one with less left counts. A limit of zero has no share |
 | Part of a run | A build, a step of a build, a test run or a test |
-| Failed | Of a test: it failed or stopped on an error. Of a test run: a test in it failed, or it broke down. Of a build, a step or a run: it ended because something went wrong. What someone stopped and what was skipped did not fail |
-| Kind of machine | A type of board, or of server, that a test run uses or an image is made for |
+| Failed | Of a test: it failed or stopped on an error. Of a test run: a test in it failed, or it broke down. Of a run: a build or a test run in it failed, or it broke down. Of a build or a step: it ended because something went wrong. What was skipped did not fail, nor did what someone stopped before anything in it had failed |
+| Kind of machine | A type of board, or of server, that a test run uses or a build product is made for |
 | Stand out | To be shown in a way that Souschef keeps for what matters and uses for nothing else |
 | Image | What a build makes to be installed on a device |
-| Same image | Images of one name, for one kind of machine, in one project; a build that makes several, or was to make them, is a build of each |
 | Build cache | A store of outputs that later builds can use again |
 | Cache | A build cache, or the built images that are still kept |
 | Cache server | The server that holds and manages the build caches |

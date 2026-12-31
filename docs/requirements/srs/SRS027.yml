@@ -4,18 +4,18 @@ header: |
   Thinnest margins first
 level: 11.2
 links:
-- SYS011: rhyXkLm_U8qiGrtPwoOpvlN4Znn7AJkAxZ1-rO93n_0=
+- SYS011: b2qoLb7RIRTVGfOniLL-U3OByxIfRSLNkHutmrXSu9s=
 normative: true
 rationale: |
   The thinnest margin is where a requirement is most likely to be broken next. Taking a share of the
   limit lets values in different units be compared.
 ref: ''
-reviewed: Khc-YwnIoLlgjE5lQeQ_T6vCxmCvGRq36EBKZkJ2mug=
+reviewed: 14RnU9bulhhTqZe12xCbfpWVuSEmJ8oy5iZrjl4vzug=
 status: proposed
 text: |
-  For each project and kind of machine, Souschef shall rank the measured values by the share of a
-  limit that each had left when last measured, least first.
+  For each project and kind of machine, Souschef shall rank the measured values with a limit other
+  than zero by the share of a limit that each had left when last measured, least first.
 verification-justification: |
-  Test. Its check compares the ranking with known values; a limit of zero has no share to take and
-  is left to a list of its own.
+  Test. Its check compares the ranking with known values; a limit of zero has no share to take, so
+  the ranking does not tell how well one is kept.
 verification-method: test

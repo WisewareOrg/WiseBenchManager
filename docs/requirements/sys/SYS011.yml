@@ -8,11 +8,11 @@ normative: true
 rationale: |
   Time for improving a product is limited, and it does most good where the product is weakest.
 ref: ''
-reviewed: rhyXkLm_U8qiGrtPwoOpvlN4Znn7AJkAxZ1-rO93n_0=
+reviewed: b2qoLb7RIRTVGfOniLL-U3OByxIfRSLNkHutmrXSu9s=
 status: proposed
 text: |
   Souschef shall show where a product most needs improving.
 verification-justification: |
-  Test. It rests on the checks of the two rankings beneath it, of tests and of measured values;
-  other kinds of weakness are not covered.
+  Test. It rests on the checks beneath it of the rankings of tests and of measured values and of the
+  list of limits of zero; other kinds of weakness are not covered.
 verification-method: test

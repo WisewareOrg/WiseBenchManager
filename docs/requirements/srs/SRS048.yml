@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Unused sign-in
+level: 10.6
+links:
+- SYS010: Y3jHIAbAmokAhxEZ8IqHD-p8f1VY0lj5hW5Ux0h6IOM=
+normative: true
+rationale: |
+  A sign-in that someone forgot to end would otherwise stay open to whoever uses the computer next.
+  The figure is a first setting, to be corrected when it proves too short or too long.
+ref: ''
+reviewed: HpXveZ52VN1kzfl3Ws9bmSwInXqQq-tzJvWBSzxCNFU=
+status: proposed
+text: |
+  Souschef shall end a sign-in that has not been used for 2 h, where an open screen counts as use.
+verification-justification: |
+  Test. Its check asks for data on both sides of the figure; it does not cover a screen that someone
+  left open.
+verification-method: test
