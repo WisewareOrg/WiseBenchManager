@@ -3,7 +3,7 @@
 export class UpstreamError extends Error {}
 
 /** How long one upstream request may take before it is given up. */
-export const TIMEOUT_MS = 8000;
+const TIMEOUT_MS = 8000;
 
 /** Maps any fetch failure to a message that names no address and carries no credential. */
 export function describeFailure(name: string, e: unknown): string {

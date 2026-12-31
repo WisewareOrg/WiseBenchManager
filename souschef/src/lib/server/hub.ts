@@ -79,7 +79,7 @@ const BUILD_TREE =
 const KEEP_MODELS = 3;
 
 /** The name an entry is kept under: the job and the build number. */
-export const key = (job: string, number: number): string => `${job}#${String(number)}`;
+const key = (job: string, number: number): string => `${job}#${String(number)}`;
 
 /** One agent as Jenkins lists it. */
 interface Computer {
