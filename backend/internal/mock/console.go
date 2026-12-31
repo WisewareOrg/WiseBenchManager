@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -323,16 +324,17 @@ func (c *Console) stages() []object {
 }
 
 // summary is one stage with its steps; nil when there is none of that id.
-func (c *Console) summary(id int) object {
+func (c *Console) summary(id string) object {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	b := c.block(id)
-	if b == nil || b.stage == "" {
+	i := slices.IndexFunc(c.blocks, func(b *block) bool { return b.stage != "" && strconv.Itoa(b.id) == id })
+	if i < 0 {
 		return nil
 	}
+	b := c.blocks[i]
 	steps := []object{}
 	for _, s := range b.steps {
-		steps = append(steps, object{"id": fmt.Sprint(s.id), "status": s.status})
+		steps = append(steps, object{"id": strconv.Itoa(s.id), "status": s.status})
 	}
 	out := b.view(c.at)
 	out["stageFlowNodes"] = steps
@@ -345,7 +347,7 @@ func (b *block) view(now time.Time) object {
 		status, ended = "IN_PROGRESS", now
 	}
 	return object{
-		"id": fmt.Sprint(b.id), "name": b.stage, "status": status,
+		"id": strconv.Itoa(b.id), "name": b.stage, "status": status,
 		"startTimeMillis": b.opened.UnixMilli(), "durationMillis": ended.Sub(b.opened).Milliseconds(),
 	}
 }

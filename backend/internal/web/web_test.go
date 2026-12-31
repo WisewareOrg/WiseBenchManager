@@ -79,7 +79,7 @@ func TestADownloadJenkinsDoesNotGiveIsABadGateway(t *testing.T) {
 func TestARunWhoseNumberIsNoneIsUnknown(t *testing.T) {
 	s, _ := serving(t, mock.New(time.Now()))
 	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/builds/group%2Forchard/x/apple", nil))
+	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/download/group%2Forchard/x/out/apple.img", nil))
 	if w.Code != http.StatusNotFound {
 		t.Errorf("%d %q", w.Code, w.Body)
 	}
@@ -115,7 +115,7 @@ func TestAStreamEndsWhenItsBrowserLeaves(t *testing.T) {
 	defer leave()
 	ended := make(chan struct{})
 	go func() {
-		s.stream(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/live?t=core", nil).WithContext(ctx))
+		s.stream(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/live?t=status", nil).WithContext(ctx))
 		close(ended)
 	}()
 	time.Sleep(50 * time.Millisecond)

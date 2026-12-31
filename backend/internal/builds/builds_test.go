@@ -46,11 +46,11 @@ func compiling(seconds map[string]int) []records.Call {
 
 func TestWhatSeveralBuildsMadeIsMissingFromTheCaches(t *testing.T) {
 	list, read := []Build{
-		{Job: "j", Number: 4, Page: "b", Calls: compiling(map[string]int{"kernel": 9})},
-		{Job: "j", Number: 3, Page: "a", Calls: compiling(map[string]int{"kernel": 40, "tool": 2})},
-		{Job: "j", Number: 2, Page: "a", Calls: compiling(map[string]int{"kernel": 20})},
-		{Job: "j", Number: 1, Page: "a", Calls: compiling(map[string]int{"kernel": 30, "app": 5})},
-		{Job: "j", Number: 0, Page: "a"}, // ended before BitBake ran
+		{Job: "j", Number: 4, Part: "b", Calls: compiling(map[string]int{"kernel": 9})},
+		{Job: "j", Number: 3, Part: "a", Calls: compiling(map[string]int{"kernel": 40, "tool": 2})},
+		{Job: "j", Number: 2, Part: "a", Calls: compiling(map[string]int{"kernel": 20})},
+		{Job: "j", Number: 1, Part: "a", Calls: compiling(map[string]int{"kernel": 30, "app": 5})},
+		{Job: "j", Number: 0, Part: "a"}, // ended before BitBake ran
 	}, false
 	k := New(func() ([]Build, bool) { return list, read }, nil)
 	k.Refresh(t.Context())
@@ -61,24 +61,27 @@ func TestWhatSeveralBuildsMadeIsMissingFromTheCaches(t *testing.T) {
 	read = true
 	k.Refresh(t.Context())
 
-	want := []boundary.Missing{{Recipe: "kernel", Built: 4, Of: 4, SpentMs: 99_000, Last: boundary.LastBuild{Job: "j", Number: 4, Page: "b"}}}
+	want := []boundary.Missing{{Recipe: "kernel", Built: 4, Of: 4, SpentMs: 99_000, Last: boundary.LastBuild{Job: "j", Number: 4, Part: "b"}}}
 	if got := k.Missing(); !reflect.DeepEqual(got, want) {
 		t.Errorf("missing %+v", got)
 	}
 }
 
 func TestABuildCountsWhateverItsFilesAre(t *testing.T) {
+	const archive = "records/a.tar.gz"
 	for name, c := range map[string]struct {
-		files mockFiles
-		reads int
+		files   mockFiles
+		archive string
+		reads   int
 	}{
-		"a damaged archive is read once":            {mockFiles{text: "damaged"}, 1},
-		"one that Jenkins fails to give is retried": {mockFiles{err: errors.New("Jenkins is unreachable")}, 3},
-		"one that breaks off is retried":            {mockFiles{text: "damaged", cut: true}, 3},
+		"no archive is asked for nowhere":           {mockFiles{}, "", 0},
+		"a damaged archive is read once":            {mockFiles{text: "damaged"}, archive, 1},
+		"one that Jenkins fails to give is retried": {mockFiles{err: errors.New("Jenkins is unreachable")}, archive, 3},
+		"one that breaks off is retried":            {mockFiles{text: "damaged", cut: true}, archive, 3},
 	} {
-		b := Build{Job: "j", Number: 1, Page: "a", Calls: compiling(map[string]int{"kernel": 3})}
+		b := Build{Job: "j", Number: 1, Part: "a", Archive: c.archive, Calls: compiling(map[string]int{"kernel": 3})}
 		k := New(func() ([]Build, bool) { return []Build{b}, true }, &c.files)
-		for _, b.Archived = range []bool{false, false, true, true, true} {
+		for range 3 {
 			k.Refresh(t.Context())
 			if got := len(k.held[0].record.Calls); got != 1 {
 				t.Errorf("%s: a record of %d calls", name, got)
@@ -126,36 +129,5 @@ func TestASumThatCannotBeMadeIsAnError(t *testing.T) {
 	s := &Scale{Objects: func(context.Context) ([]upstream.Object, error) { return nil, down }}
 	if _, err := s.Weigh(t.Context()); !errors.Is(err, down) {
 		t.Errorf("got %v", err)
-	}
-}
-
-func TestABuildThatFailedEarlyIsMadeAgainUntilItsRunIsOver(t *testing.T) {
-	failing := mock.Output{}
-	failing.At(0, "Parsing recipes...done.")
-	failing.Task("kernel-1.0-r0", "compile", 0, 4, "Failed")
-	over := mock.Output{}
-	over.At(0, "Parsing recipes...done.")
-	over.Task("kernel-1.0-r0", "compile", 0, 4, "Failed")
-	over.Task("lib-1.0-r0", "compile", 0, 6, "Succeeded")
-	over.At(7, "NOTE: Tasks Summary: Attempted 2 tasks of which 0 didn't need to be rerun and 1 failed.")
-
-	files := &mockFiles{text: "damaged"}
-	b := Build{Job: "j", Number: 1, Page: "a", Archived: true, Calls: []records.Call{{Step: 1, Call: bitbake.Read(failing)}}}
-	k := New(func() ([]Build, bool) { return []Build{b}, true }, files)
-	record := func() boundary.CallRecord {
-		k.Refresh(t.Context())
-		return k.held[0].record.Calls[0]
-	}
-	if c := record(); c.Outcome != boundary.CallOutcomeUnfinished || len(c.Tasks) != 1 {
-		t.Errorf("while the run goes on: %s with %d tasks", c.Outcome, len(c.Tasks))
-	}
-	b.Calls, b.Over = []records.Call{{Step: 1, Call: bitbake.Read(over)}}, true
-	for pass := range 2 {
-		if c := record(); c.Outcome != boundary.CallOutcomeFailed || len(c.Tasks) != 2 {
-			t.Errorf("pass %d once the run is over: %s with %d tasks", pass, c.Outcome, len(c.Tasks))
-		}
-	}
-	if files.reads != 1 {
-		t.Errorf("the archive was fetched %d times", files.reads)
 	}
 }

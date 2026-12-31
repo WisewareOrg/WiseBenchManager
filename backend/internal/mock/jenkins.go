@@ -71,6 +71,13 @@ func (r *Run) End(result string) {
 	r.result, r.over, r.ended = result, true, at
 }
 
+// Keep makes the run keep a file.
+func (r *Run) Keep(path string, body []byte) {
+	r.mock.mu.Lock()
+	defer r.mock.mu.Unlock()
+	r.files = append(r.files, file{path, body})
+}
+
 // Suite is the tests that one step reported, the ids of the blocks that it is in, the nearest first, and what the suite
 // says of itself.
 type Suite struct {
@@ -213,8 +220,7 @@ func (r *Run) serve(w http.ResponseWriter, req *http.Request, path string) {
 		}
 	}
 	if rest, ok := strings.CutPrefix(path, "execution/node/"); ok {
-		id, _ := strconv.Atoi(strings.TrimSuffix(rest, "/wfapi/describe"))
-		if stage := r.Console.summary(id); stage != nil {
+		if stage := r.Console.summary(strings.TrimSuffix(rest, "/wfapi/describe")); stage != nil {
 			answer(w, req, stage)
 			return
 		}

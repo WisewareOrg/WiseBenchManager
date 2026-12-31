@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -145,38 +146,70 @@ func asks[T any](h *house, address string) T {
 	return out
 }
 
-func buildsAt(project, machine, before string) string {
-	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/builds/" + before
+func listAt(project, machine, list, before string) string {
+	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/" + list + "/" + before
 }
 
-// builds gives each page of the past builds of a project, with its address, the newest first.
-func (h *house) builds(p boundary.ProjectEntry) iter.Seq2[string, boundary.BuildRows] {
-	return func(yield func(string, boundary.BuildRows) bool) {
+func buildsAt(project, machine, before string) string {
+	return listAt(project, machine, "builds", before)
+}
+
+func runAt(job, run string) string {
+	return "/api/runs/" + url.PathEscape(job) + "/" + url.PathEscape(run)
+}
+
+// row is what the rows of every list have; a run in which nothing started has no part.
+type row struct {
+	Job, Run  string
+	StartedAt int64
+	Part      *string
+}
+
+type page struct {
+	Rows []row
+	Next *string
+}
+
+// lists gives each page of the past builds and test runs of a project, with its address, the newest first.
+func (h *house) lists(p boundary.ProjectEntry) iter.Seq2[string, page] {
+	return func(yield func(string, page) bool) {
 		h.t.Helper()
 		for _, m := range p.Machines {
-			for before := new("0"); before != nil; {
-				address := buildsAt(p.Project, m.Machine, *before)
-				page := asks[boundary.BuildRows](h, address)
-				if !yield(address, page) {
-					return
+			for _, list := range []string{"builds", "tests"} {
+				for before := new("0"); before != nil; {
+					address := listAt(p.Project, m.Machine, list, *before)
+					page := asks[page](h, address)
+					if !yield(address, page) {
+						return
+					}
+					before = page.Next
 				}
-				before = page.Next
 			}
 		}
 	}
 }
 
-// runs lists the past runs of a project as "<job> <run> <state>", the newest first.
+// runs lists the past runs that the builds and test runs of a project lead to, as "<job> <run> <state>", the newest
+// first and each once.
 func (h *house) runs(project string) []string {
 	h.t.Helper()
-	var out []string
+	found := map[string]boundary.Run{}
 	for _, p := range asks[[]boundary.ProjectEntry](h, "/api/projects") {
 		if p.Project != project {
 			continue
 		}
-		for _, page := range h.builds(p) {
-			out = append(out, said(page.Rows)...)
+		for _, page := range h.lists(p) {
+			for _, r := range page.Rows {
+				found[runAt(r.Job, r.Run)] = boundary.Run{}
+			}
 		}
+	}
+	for address := range found {
+		found[address] = asks[boundary.Run](h, address)
+	}
+	var out []string
+	for _, r := range slices.SortedFunc(maps.Values(found), func(a, b boundary.Run) int { return cmp.Compare(b.StartedAt, a.StartedAt) }) {
+		out = append(out, fmt.Sprintf("%s %s %s", r.Job, r.Run, r.State))
 	}
 	return out
 }
@@ -195,8 +228,11 @@ func (h *house) past() map[string]string {
 	_, projects := h.get("/api/projects")
 	out := map[string]string{"/api/projects": projects}
 	for _, p := range asks[[]boundary.ProjectEntry](h, "/api/projects") {
-		for address := range h.builds(p) {
+		for address, page := range h.lists(p) {
 			_, out[address] = h.get(address)
+			for _, r := range page.Rows {
+				_, out[runAt(r.Job, r.Run)] = h.get(runAt(r.Job, r.Run))
+			}
 		}
 	}
 	return out
@@ -218,6 +254,25 @@ func (h *house) ended(job, source, result string) *mock.Run {
 	run := h.mock.Run(job, source)
 	time.Sleep(time.Hour)
 	run.End(result)
+	return run
+}
+
+// whole is a run that builds for apple and tests there, which starts now and ends an hour later with a failed test.
+func (h *house) whole(job, source string) *mock.Run {
+	run := h.mock.Run(job, source)
+	c := run.Console
+	apple := c.Branch("apple")
+	c.Checkout(apple, mock.Commit)
+	c.Step(c.Stage(apple, "image (apple)", "bigbox"), mock.Bitbake(true)...)
+	time.Sleep(time.Hour)
+	check := c.Stage(apple, "check (apple)", "rig")
+	c.Fail(c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collected 2 items",
+		"checks/quick/test_a.py::test_ok PASSED [ 50%]", "checks/quick/test_a.py::test_bad FAILED [100%]", "===== 1 failed, 1 passed in 9.00s ====="), 1)
+	run.Report(mock.Suite{In: []int{check, apple}, Cases: []mock.Case{
+		{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 2},
+		{Class: "checks.quick.test_a", Name: "test_bad", Status: "FAILED", Seconds: 7, Details: "it fell\nfar"},
+	}})
+	run.End("FAILURE")
 	return run
 }
 
@@ -324,7 +379,7 @@ func TestTheFiguresStay(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			inHouse(t, func(h *house) {
 				runs := []*mock.Run{
-					h.ended("apple", orchard, "FAILURE"), h.ended("clover", meadow, "SUCCESS"), h.ended("apple", orchard, "ABORTED"),
+					h.whole("apple", orchard), h.ended("clover", meadow, "SUCCESS"), h.whole("apple", orchard),
 				}
 				h.start()
 				h.wait()
@@ -410,6 +465,67 @@ func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
+	inHouse(t, func(h *house) {
+		const plan = `{"lanes":[{"lane":"velvet-9","steps":[{"id":"knit","kind":"build","label":"Knit the cloth"},` +
+			`{"id":"tug","kind":"test","label":"Tug at the seams"}]}]}`
+		const job, source = "mill/loom", "https://git.example/weavers/tapestry.git"
+		weave := func(commit string, fails bool) {
+			run := h.mock.Run(job, source)
+			c := run.Console
+			c.Plan(plan)
+			lane := c.Branch("velvet-9")
+			c.Checkout(lane, commit)
+			c.Step(c.Stage(lane, "knit (velvet-9)", "spindle"),
+				strings.Split(strings.ReplaceAll(strings.Join(mock.Bitbake(true), "\n"), mock.Commit, commit), "\n")...)
+			time.Sleep(time.Hour)
+			tug := c.Stage(lane, "tug (velvet-9)", "spindle")
+			result, closing := "PASSED", "1 passed"
+			if fails {
+				result, closing = "FAILED", "1 failed"
+			}
+			step := c.Step(tug, "+ pytest -v seams", "===== test session starts =====", "collected 1 item",
+				"seams/test_hem.py::test_holds "+result+" [100%]", "===== "+closing+" in 9.00s =====")
+			if fails {
+				c.Fail(step, 1)
+				run.End("FAILURE")
+				return
+			}
+			run.End("SUCCESS")
+		}
+		first, second := strings.Repeat("1", 40), strings.Repeat("2", 40)
+		older := fmt.Sprintf("1~%d", time.Now().Unix())
+		weave(first, true)
+		h.start()
+		h.wait()
+
+		h.mock.DeleteJob(job)
+		weave(second, false)
+		h.wait()
+
+		projects := asks[[]boundary.ProjectEntry](h, "/api/projects")
+		if len(projects) != 1 || len(projects[0].Machines) != 1 {
+			t.Fatalf("projects %+v, want one with one kind of machine", projects)
+		}
+		same(t, "names of the project and its machine", []string{projects[0].Name, projects[0].Machines[0].Machine}, []string{"tapestry", "velvet-9"})
+		same(t, "both runs of that number", h.runs(source), []string{job + " 1 passed", job + " " + older + " failed"})
+		for name, want := range map[string][]string{
+			"1":   {second, "Knit the cloth passed", "Tug at the seams passed", "seams/test_hem.py::test_holds passed"},
+			older: {first, "Knit the cloth passed", "Tug at the seams failed", "seams/test_hem.py::test_holds failed"},
+		} {
+			run := asks[boundary.Run](h, runAt(job, name))
+			if len(run.Builds) != 1 || len(run.Tests) != 1 || len(run.Tests[0].Results) != 1 || run.Commit == nil {
+				t.Fatalf("run %s: %+v, want a commit, a build and a test run with one test", name, run)
+			}
+			build, tests := run.Builds[0], run.Tests[0]
+			same(t, "commit, build, test run and test of run "+name, []string{
+				*run.Commit, build.Label + " " + string(build.State), tests.Label + " " + string(tests.State),
+				tests.Results[0].Test + " " + string(tests.Results[0].Outcome),
+			}, want)
+		}
+	})
 }
 
 // itself, when it is set, makes the test's program run Souschef in place of the tests.

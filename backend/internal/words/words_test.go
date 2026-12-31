@@ -2,15 +2,15 @@ package words
 
 import "testing"
 
-func TestAStepIsNamedForWhatItRuns(t *testing.T) {
+func TestASuiteIsTheFolderThatPytestIsPointedAt(t *testing.T) {
 	for command, want := range map[string]string{
-		"with-rig -x -- uv run pytest -v checks/soak_dir/": "Soak dir",
-		"pytest -k smoke -m slow --maxfail=2 checks/soak":  "Soak",
-		"just build": "just build",
-		"pytest -v":  "pytest -v",
+		"with-rig -x -- uv run pytest -v checks/soak_dir/": "soak_dir",
+		"pytest -k smoke -m slow --maxfail=2 checks/soak":  "soak",
+		"just build": "",
+		"pytest -v":  "",
 	} {
-		if got := Command(command); got != want {
-			t.Errorf("%s: %s", command, got)
+		if got := Suite(command); got != want {
+			t.Errorf("%s: %q, want %q", command, got, want)
 		}
 	}
 }

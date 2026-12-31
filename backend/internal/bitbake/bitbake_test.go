@@ -26,7 +26,7 @@ func TestReadTakesWhatBitBakePrinted(t *testing.T) {
 	if want := (boundary.Sstate{Wanted: 9, Local: 5, Mirrors: 1, Missed: 3}); *c.Sstate != want {
 		t.Errorf("sstate %+v", *c.Sstate)
 	}
-	if *c.Setscene != (boundary.Count{Done: 1, Total: 9}) || *c.Tasks != (boundary.Count{Done: 4, Total: 9}) {
+	if *c.Setscene != (Count{Done: 1, Total: 9}) || *c.Tasks != (Count{Done: 4, Total: 9}) {
 		t.Errorf("counted %v and %v", *c.Setscene, *c.Tasks)
 	}
 	got := []string{}
@@ -53,9 +53,9 @@ func TestReadTakesTheClosingCount(t *testing.T) {
 		o := mock.Output{}
 		o.At(0, "Parsing recipes...done.", start+end)
 		c := Read(o)
-		want := &boundary.Summary{Attempted: 4, NotRerun: 2, Failed: failed}
-		if !reflect.DeepEqual(c.Summary, want) || c.Phase != boundary.PhaseFinished {
-			t.Errorf("%s: %+v while %s", end, c.Summary, c.Phase)
+		want := &Summary{Attempted: 4, NotRerun: 2, Failed: failed}
+		if !reflect.DeepEqual(c.Summary, want) {
+			t.Errorf("%s: %+v", end, c.Summary)
 		}
 	}
 }
@@ -65,7 +65,7 @@ func TestReadOfACallThatWasCutOff(t *testing.T) {
 	o.At(0, "Parsing recipes...done.")
 	o.Task("lib-1-r0", "compile", 1, 5, "Failed")
 	o.At(1, "NOTE: recipe other-1-r0: task do_compile: Started")
-	o.At(6, "ERROR: no", "ERROR: script returned exit code 143")
+	o.At(6, "ERROR: no")
 	c := Read(o)
 	if len(c.Ran) != 1 || !c.Ran[0].Failed || c.Ran[0].Recipe != "lib" || len(c.Running) != 1 || c.Running[0].Recipe != "other" {
 		t.Errorf("ran %+v, running %+v", c.Ran, c.Running)

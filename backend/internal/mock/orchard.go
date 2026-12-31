@@ -31,7 +31,7 @@ func New(now time.Time) *Mock {
 			started = now.Add(-10 * time.Minute)
 		}
 		run := m.Past("group/orchard", "https://git.example/group/orchard.git", started)
-		run.files = []file{{"records/apple.tar.gz", records(run.number)}}
+		run.Keep("records/apple.tar.gz", records(run.number))
 		run.Console.Plan(plan)
 		write(run)
 	}
@@ -71,7 +71,7 @@ func over(r *Run) {
 		`    """The barrel stays dry."""`, ">       assert wet == 0", "E       assert 3 == 0", "",
 		"tests/soak_dir/test_y.py:12: AssertionError", "===== short test summary info =====",
 		"FAILED checks/soak_dir/test_y.py::TestY::test_dry - assert 3 == 0", "===== 1 failed, 1 passed, 1 deselected in 9.00s ====="), 1)
-	r.files = append(r.files, file{"out/apple.img", []byte("image")})
+	r.Keep("out/apple.img", []byte("image"))
 	r.Report(
 		Suite{In: []int{unit, apple}, Cases: []Case{
 			{Class: "checks.unit_checks.test_x", Name: "test_a[ORC1]", Status: "PASSED", Seconds: 1.5},

@@ -57,10 +57,11 @@ func source(t *testing.T, m *mock.Mock) Source {
 		}
 	}
 	from.Reported = described.Stages
-	// A chunk can end within a line.
+	// A chunk can end within a line, but never within Jenkins' markup.
 	text := string(get("logText/progressiveHtml"))
-	from.Console.Read(text[:len(text)/2])
-	from.Console.Read(text[len(text)/2:])
+	cut := max(0, strings.Index(text, "nning on"))
+	from.Console.Read(text[:cut])
+	from.Console.Read(text[cut:])
 	return from
 }
 
@@ -397,6 +398,12 @@ func TestTheNamesOfTheParts(t *testing.T) {
 			c.Step(c.Stage(0, "second", "bigbox"), "+ make")
 		}, map[string]string{"-.first": `"Build" on bigbox`, "-.second": `"Second" on bigbox`}},
 
+		"two kinds of machine, and nothing that says which one the tests ran on": {func(_ *mock.Run, c *mock.Console) {
+			c.Plan(`{"lanes":[{"lane":"apple","steps":[]},{"lane":"pear","steps":[]}]}`)
+			bake(c, 0, "bake")
+			c.Step(c.Stage(0, "check", "bigbox"), passing()...)
+		}, map[string]string{"-.bake": `"Build" on apple`, "-.check": `"Quick tests" on bigbox`}},
+
 		"nothing that names a kind of machine at all": {func(_ *mock.Run, c *mock.Console) {
 			c.Step(c.Stage(0, "check", ""), passing()...)
 		}, map[string]string{"-.check": `"Quick tests" on -`}},
@@ -664,10 +671,13 @@ func TestTheReasonOfEachFailure(t *testing.T) {
 		long = append(long, fmt.Sprintf("E   line %d", n))
 	}
 	prints := slices.Concat(
-		pytest("collected 5 items", file+"::test_details FAILED [ 20%]", file+"::test_trace ERROR [ 40%]", file+"::test_long FAILED [ 60%]",
-			file+"::test_silent FAILED [ 80%]", file+"::test_ok PASSED [100%]", "===== FAILURES =====", "_____ test_details _____",
+		pytest("collected 8 items", file+"::test_skip SKIPPED (no ladder) [ 10%]", file+"::test_details FAILED [ 20%]", file+"::test_trace ERROR [ 40%]", file+"::test_long FAILED [ 60%]",
+			file+"::test_silent FAILED [ 80%]", file+"::test_ok PASSED [ 90%]", file+"::TestA::test_setup ERROR [ 95%]", file+"::test_brackets[x] FAILED [100%]",
+			"===== ERRORS =====", "_____ ERROR at setup of TestA.test_setup _____", "E   no rig",
+			"===== FAILURES =====", "_____ test_brackets[x] _____", "E   ['scp', '-S']", "_____ test_details _____",
 			"E   what the console has of it", "_____ test_long _____"), long,
-		[]string{"===== short test summary info =====", "FAILED " + file + "::test_long - line 0", "===== 3 failed, 1 passed, 1 error in 9.00s ====="})
+		[]string{"===== short test summary info =====", "FAILED " + file + "::test_long - line 0", "FAILED " + file + "::test_brackets[x] - ExecutionError: ['scp', '-S']",
+			"===== 4 failed, 1 passed, 1 skipped, 2 errors in 9.00s ====="})
 
 	run := told(t, func(r *mock.Run) {
 		check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
@@ -678,6 +688,7 @@ func TestTheReasonOfEachFailure(t *testing.T) {
 		r.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{
 			of("test_details", "took 61.2 s\nallowed are 60 s", "far\naway"), of("test_trace", "", "in the setup:\nno rig"),
 			of("test_long", "", ""), of("test_silent", "", ""), {Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED"},
+			{Class: "checks.quick.test_a", Name: "test_skip", Status: "SKIPPED"},
 		}})
 		r.End("FAILURE")
 	})
@@ -689,6 +700,8 @@ func TestTheReasonOfEachFailure(t *testing.T) {
 	want := map[string]string{
 		"test_details failed": "took 61.2 s\nallowed are 60 s", "test_trace error": "in the setup:\nno rig",
 		"test_long failed": strings.Join(long, "\n"), "test_silent failed": "-", "test_ok passed": "-",
+		"TestA::test_setup error": "E   no rig", "test_brackets[x] failed": "E   ['scp', '-S']",
+		"test_skip skipped": "-", // only a failure has a reason
 	}
 	for _, name := range slices.Sorted(maps.Keys(want)) {
 		same(t, "reason of "+name, got[name], want[name])
@@ -725,6 +738,10 @@ func TestTheCommitOfEachPart(t *testing.T) {
 			c.Step(check, slices.Concat(pytest("checks/quick/test_a.py::test_build "), built(newer), []string{"PASSED [100%]", "===== 1 passed in 9.00s ====="})...)
 			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), built(older)...)
 		}, map[string]string{"run": older, "apple.check": older, "apple.check.build": newer, "apple.compile": older}},
+		"a test that builds, and nothing names the commit of the image it runs on": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(0, newer)
+			c.Step(c.Stage(apple, "check (apple)", "rig"), slices.Concat(pytest("checks/quick/test_a.py::test_build "), built(newer), []string{"PASSED [100%]", "===== 1 passed in 9.00s ====="})...)
+		}, map[string]string{"run": newer, "apple.check": "-", "apple.check.build": newer}},
 		"a run that only tests, and its report names the commit of the image": {func(r *mock.Run, c *mock.Console, apple int) {
 			c.Checkout(0, newer)
 			check := c.Stage(apple, "check (apple)", "rig")
@@ -832,9 +849,9 @@ func TestABuildSaysWhatItsCallsDid(t *testing.T) {
 }
 
 func TestARunSaysWhatJenkinsSaysOfIt(t *testing.T) {
-	for fetched, project := range map[string]string{
-		"https://reader:secret@git.example/orchard.git": "https://git.example/orchard.git", "": "orchard",
-	} {
+	// #nosec G101 -- made up, and to be left out
+	const withPassword = "https://reader:secret@git.example/orchard.git"
+	for fetched, project := range map[string]string{withPassword: "https://git.example/orchard.git", "": "orchard"} {
 		m := mock.Empty()
 		r := m.Past("orchard", fetched, mock.Start)
 		on := Read(source(t, m))
@@ -849,4 +866,102 @@ func TestARunSaysWhatJenkinsSaysOfIt(t *testing.T) {
 			t.Errorf("the run ended at %d, and started at %d", run.EndedAt, run.StartedAt)
 		}
 	}
+}
+
+func TestWhatTheOutputOfPytestLeavesOpen(t *testing.T) {
+	const file = "checks/quick/test_a.py"
+	for name, c := range map[string]struct{ prints, want []string }{
+		"a test whose brackets do not close is no test":          {[]string{file + "::test_x[a[b]"}, nil},
+		"a line that begins like the count of tests is no count": {[]string{"collecting tests", file + "::test_x PASSED"}, []string{file + "::test_x passed"}},
+		"a test that says nothing of its end before the next begins": {
+			[]string{file + "::test_x ", file + "::test_y PASSED"}, []string{file + "::test_x error", file + "::test_y passed"},
+		},
+		"a test that passes and then stops on an error while it clears up": {
+			[]string{file + "::test_x PASSED [ 50%]", file + "::test_x ERROR [ 50%]", file + "::test_y PASSED [100%]"},
+			[]string{file + "::test_x error", file + "::test_y passed"},
+		},
+		"a file that cannot be read is no test": {
+			[]string{"collected 0 items / 1 error", "===== ERRORS =====", "_____ ERROR collecting " + file + " _____", "E   no such module", "===== 1 error in 1.00s ====="}, nil,
+		},
+		"a summary of another kind holds no tests": {
+			[]string{file + "::test_x PASSED", "===== warnings summary =====", file + "::test_z PASSED"}, []string{file + "::test_x passed"},
+		},
+	} {
+		run := told(t, func(r *mock.Run) {
+			r.Console.Step(r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox"), pytest(c.prints...)...)
+		})
+
+		same(t, name, results(run), map[string][]string{"apple.check": c.want})
+		for _, x := range only(t, run.Tests).Results {
+			same(t, "reason of "+x.Test, text(x.Reason), "-")
+		}
+	}
+}
+
+// Without its closing list pytest names a failure by its heading alone.
+func TestAFailureThatOnlyAHeadingNames(t *testing.T) {
+	run := told(t, func(r *mock.Run) {
+		r.Console.Step(r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox"), pytest("collected 2 items",
+			"checks/quick/test_a.py .F [100%]", "===== FAILURES =====", "_____ TestA.test_b _____", "E   it fell", "===== 1 failed, 1 passed in 1.00s =====")...)
+	})
+
+	got := only(t, only(t, run.Tests).Results)
+	same(t, "test, file, name, outcome and reason", []string{got.Test, got.File, got.Name, string(got.Outcome), text(got.Reason)},
+		[]string{"TestA::test_b", "", "TestA::test_b", "failed", "E   it fell"})
+}
+
+// pytest reports a test twice when it fails and then stops on an error while it clears up.
+func TestATestThatTheReportHoldsTwiceIsOneResult(t *testing.T) {
+	run := told(t, func(r *mock.Run) {
+		check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
+		r.Console.Step(check, "+ pytest -q checks", opens, "checks/test_a.py FE [100%]", "===== 1 failed, 1 error in 1.00s =====")
+		r.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{
+			{Class: "checks.test_a", Name: "test_x", Status: "FAILED", Details: "it fell"},
+			{Class: "checks.test_a", Name: "test_x", Status: "FAILED", Details: "the rig is still on"},
+		}})
+		r.End("FAILURE")
+	})
+
+	got := only(t, only(t, run.Tests).Results)
+	same(t, "test and reason", []string{got.Test, text(got.Reason)}, []string{"checks/test_a.py::test_x", "it fell"})
+}
+
+func TestTheReportCompletesWhatTheConsoleLost(t *testing.T) {
+	run := told(t, func(r *mock.Run) {
+		check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
+		r.Console.Step(check, pytest("checks/quick/test_a.py::test_x PASSED [ 50%]", "===== 1 failed, 1 passed in 1.00s =====")...)
+		r.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{
+			{Class: "checks.quick.test_a", Name: "test_x", Status: "PASSED", Seconds: 1.5},
+			{Class: "checks.quick.test_a.TestA", Name: "test_lost", Status: "REGRESSION", Details: "it fell"},
+			{Class: "checks.quick.test_a.TestA", Name: "test_mended", Status: "FIXED"},
+		}})
+		r.End("UNSTABLE")
+	})
+
+	same(t, "results", results(run), map[string][]string{"apple.check": {
+		"checks/quick/test_a.py::TestA::test_lost failed", "checks/quick/test_a.py::test_x passed", "checks/quick/test_a.py::TestA::test_mended passed",
+	}})
+	for _, x := range only(t, run.Tests).Results {
+		if x.Name == "test_x" && (x.Ms == nil || *x.Ms != 1500) {
+			t.Errorf("test_x took %v ms, want the 1500 of the report", x.Ms)
+		}
+	}
+}
+
+func TestTheCallsOfEachBuild(t *testing.T) {
+	m := mock.Empty()
+	r := m.Past("orchard", "", mock.Start)
+	apple := r.Console.Branch("apple")
+	image := r.Console.Stage(apple, "image (apple)", "bigbox")
+	r.Console.Step(image, append(mock.Bitbake(true), mock.Bitbake(true)...)...)
+	r.Console.Step(image, mock.Bitbake(true)...)
+	r.Console.Step(r.Console.Stage(apple, "check (apple)", "rig"), testThatBuilds("")...)
+	r.End("FAILURE")
+
+	got := map[string]int{}
+	for part, calls := range Calls(source(t, m)) {
+		got[part] = len(calls)
+	}
+
+	same(t, "number of calls", got, map[string]int{"apple.image": 3, "apple.check.build": 2})
 }

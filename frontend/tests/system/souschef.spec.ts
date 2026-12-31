@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { buildsPage } from '../support/addresses';
 
-const BUILDS = buildsPage('https://git.example/group/orchard.git', '-');
+const BUILDS = buildsPage('https://git.example/group/orchard.git', 'apple');
 /** Every kind of page, with something that it shows. */
 const PAGES = [
   { name: 'Live', at: '/', shows: 'Live' },
