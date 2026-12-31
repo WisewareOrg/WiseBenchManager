@@ -1,4 +1,5 @@
-// Command serve runs the mock Jenkins and bakery on an address of this machine, for the check that opens every page.
+// Command serve runs the mock Jenkins and bakery on an address of this machine, for the system tests. Besides the
+// written project it holds a run that goes on until somebody posts to /end.
 package main
 
 import (
@@ -11,6 +12,11 @@ import (
 )
 
 func main() {
-	server := &http.Server{Addr: os.Args[1], Handler: mock.New(time.Now()), ReadHeaderTimeout: time.Second}
+	upstreams := mock.New(time.Now())
+	goesOn := upstreams.Run("group/orchard", "https://git.example/group/orchard.git")
+	mux := http.NewServeMux()
+	mux.Handle("/", upstreams)
+	mux.HandleFunc("POST /end", func(http.ResponseWriter, *http.Request) { goesOn.End("SUCCESS") })
+	server := &http.Server{Addr: os.Args[1], Handler: mux, ReadHeaderTimeout: time.Second}
 	log.Fatal(server.ListenAndServe())
 }

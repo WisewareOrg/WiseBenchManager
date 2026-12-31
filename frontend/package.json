@@ -8,21 +8,24 @@
     "build": "vite build",
     "generate": "orval && go -C ../backend generate ./internal/boundary ./internal/store/repository",
     "test": "vitest run",
+    "test:pages": "playwright test",
+    "test:system": "vite build && playwright test --config playwright.system.config.ts",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "prepare": "svelte-kit sync"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@sveltejs/adapter-static": "4.0.3",
     "@sveltejs/kit": "3.7.1",
     "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@types/node": "^24.19.5",
     "@vitest/coverage-istanbul": "4.1.12",
     "orval": "8.54.0",
-    "playwright-core": "1.66.1",
     "svelte": "5.64.0",
     "svelte-check": "4.8.2",
     "typescript": "6.0.3",
     "vite": "8.4.6",
+    "vite-plugin-istanbul": "9.0.1",
     "vitest": "4.1.12"
   },
   "imports": {
@@ -31,6 +34,8 @@
     "#lib/*": "./src/lib/*.ts"
   },
   "overrides": {
-    "js-yaml": "4.3.3"
+    "glob": "15.0.20",
+    "js-yaml": "4.3.3",
+    "minimatch": "11.0.33"
   }
 }

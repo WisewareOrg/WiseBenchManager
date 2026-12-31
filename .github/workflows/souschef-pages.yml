@@ -1,7 +1,6 @@
 name: souschef-pages
 
-# Opens every page of Souschef in a browser, against a mock Jenkins and bakery, and fails on a console error. A page
-# can answer 200 and still break once it runs; nothing else here runs one.
+# The system tests: the built pages on the built server, in a browser, against a mock Jenkins and bakery.
 on:
   pull_request:
   push:
@@ -45,10 +44,11 @@ jobs:
           add_shims_to_path: false
           cache: false
 
-      - name: Install the browser playwright-core is pinned to
-        run: mise exec node -- npx playwright-core install --with-deps chromium
+      - name: Install the browser that Playwright is pinned to
+        working-directory: frontend
+        run: mise exec node -- npx playwright install --with-deps chromium
 
-      - name: Open every page
+      - name: Run the system tests
         env:
           DB_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
-        run: mise exec node go -- sh scripts/ci-pages.sh
+        run: mise exec node go -- npm --prefix frontend run test:system

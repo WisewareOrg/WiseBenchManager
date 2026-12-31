@@ -11,3 +11,4 @@ node_modules/
 !/backend/internal/store/repository/doc.go
 .env
 .env.*
+/frontend/test-results/

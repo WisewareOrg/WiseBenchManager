@@ -1,3 +1,5 @@
 [tests]
 # The requirements check's hook, which only wise-ci loads.
 test-code = ["docs/requirements/tst"]
+# The built pages on the built server; the job in souschef-pages.yml runs them.
+system = ["frontend/tests/system"]

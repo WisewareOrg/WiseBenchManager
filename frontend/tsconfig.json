@@ -6,6 +6,7 @@
 		"skipLibCheck": true,
 		"sourceMap": true,
 		"strict": true,
+		"noPropertyAccessFromIndexSignature": true,
 		"module": "esnext",
 		"moduleResolution": "bundler",
 		"target": "esnext",
@@ -15,5 +16,5 @@
 		"noEmit": true,
 		"types": ["@sveltejs/kit", "node"]
 	},
-	"include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts", "orval.config.ts"]
+	"include": ["src/**/*.ts", "src/**/*.svelte", "tests/**/*.ts", "*.config.ts"]
 }
