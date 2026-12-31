@@ -1,7 +1,7 @@
-node_modules/
-build/
-.svelte-kit/
-.env
-.env.*
-data/
-screenshots/
+/node_modules/
+/build/
+/.svelte-kit/
+/.env
+/.env.*
+/data/
+/screenshots/
