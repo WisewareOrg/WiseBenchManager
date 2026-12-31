@@ -2,7 +2,7 @@
  * Opens every page of a running instance in a real browser, plus every page those link to, and fails on a console
  * error, an uncaught error or an error status. A 200 from the server does not show a page that breaks once it runs.
  *
- * It needs `playwright-core` and a Chromium: `APP_URL` is the instance, `CHROME` the browser executable (otherwise
+ * The instance needs its no-password account turned on. It needs `playwright-core` and a Chromium: `APP_URL` is the instance, `CHROME` the browser executable (otherwise
  * Playwright's own), `MIN_PAGES` how many pages it must find, so an app that shows nothing cannot pass.
  */
 import { chromium } from 'playwright-core';
@@ -17,6 +17,11 @@ const problems = [];
 let where = '';
 page.on('console', (m) => m.type() === 'error' && problems.push(`${where}: console: ${m.text()}`));
 page.on('pageerror', (e) => problems.push(`${where}: ${String(e)}`));
+
+await page.goto(APP_URL);
+await page.getByRole('button', { name: 'no-password' }).click();
+await page.locator('nav').waitFor();
+problems.length = 0; // the browser reports the 401 of the sign-in page
 
 const seen = new Set();
 const queue = [...START];

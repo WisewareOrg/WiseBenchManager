@@ -8,6 +8,8 @@ import type { BuildPage, CacheSnapshot, Snapshot, TestPage } from './boundary';
 const KEY = Symbol('live');
 /** The server sends something at least every 5 s; this long without any message and the page says it is not updating. */
 const SILENT_MS = 15000;
+/** How long the page waits before it opens a stream that was refused again. */
+const RETRY_MS = 5000;
 
 /** One build or test run's key among the runs the pages list. */
 function runKey(x: Snapshot['builds'][number] | Snapshot['tests'][number]): string {
@@ -32,6 +34,7 @@ export class Live {
   private wanted: Record<string, number> = {};
   private source: EventSource | null = null;
   private pending = false;
+  private again: ReturnType<typeof setTimeout> | undefined;
 
   constructor(initial: Snapshot) {
     this.core = initial;
@@ -83,7 +86,11 @@ export class Live {
       this.connected = true;
       this.heard = Date.now();
     };
-    source.onerror = () => (this.connected = false);
+    source.onerror = () => {
+      this.connected = false;
+      // A browser tries again by itself, except after an answer that refuses.
+      if (source.readyState === EventSource.CLOSED) void this.refused();
+    };
     source.onmessage = (e: MessageEvent<string>) => {
       const { topic, payload } = JSON.parse(e.data) as { topic: string; payload: unknown };
       this.heard = Date.now();
@@ -94,6 +101,18 @@ export class Live {
       else this.pages[topic] = payload as TestPage | BuildPage | null;
     };
     this.source = source;
+  }
+
+  /** The server refused the stream: without a session the page makes way for the sign-in, otherwise it asks again. */
+  private async refused(): Promise<void> {
+    const answer = await fetch('/api/overview', { method: 'HEAD' }).catch(() => null);
+    if (answer?.status === 401) {
+      location.reload();
+    } else {
+      this.again = setTimeout(() => {
+        this.open();
+      }, RETRY_MS);
+    }
   }
 
   /** Takes a new snapshot and says so when something that was running has finished. */
@@ -110,6 +129,7 @@ export class Live {
   }
 
   close(): void {
+    clearTimeout(this.again);
     this.source?.close();
     this.source = null;
   }

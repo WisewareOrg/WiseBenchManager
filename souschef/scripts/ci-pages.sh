@@ -20,13 +20,12 @@ go -C backend build -o "$out/" . ./internal/mock/serve
 "$out/serve" 127.0.0.1:18191 &
 mock=$!
 JENKINS_URL=http://127.0.0.1:18191/jenkins JENKINS_USER=reader JENKINS_PASSWORD=secret \
-  BAKERY_URL=http://127.0.0.1:18191/bakery BAKERY_ORG=org BAKERY_PROJECTS=orchard \
+  BAKERY_URL=http://127.0.0.1:18191/bakery BAKERY_ORG=org BAKERY_PROJECTS=orchard SOUSCHEF_DEV_LOGIN=1 \
   "$out/backend" -listen 127.0.0.1:18194 -pages build &
 app=$!
 
-# The server answers its first question once it has read Jenkins, so the sweep sees the runs.
 tries=0
-until curl -sf "http://127.0.0.1:18194/api/overview" >/dev/null; do
+until curl -sf "http://127.0.0.1:18194/healthz" >/dev/null; do
   tries=$((tries + 1))
   [ "$tries" -lt 50 ]
   sleep 0.2

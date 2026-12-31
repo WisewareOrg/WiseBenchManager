@@ -60,6 +60,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .runlink .bar { grid-column: 2 / -1; margin-top: 5px; }
 .sources { margin-top: auto; padding: 0 var(--s3); font-size: 12px; line-height: 20px; color: var(--ink-3); }
 .sources div { display: flex; justify-content: space-between; }
+.sign-out { padding: 0 var(--s3); font-size: 12px; line-height: 20px; color: var(--ink-2); }
+.sign-out button:hover { color: var(--ink); }
 .main { padding: var(--s8) var(--s8) 72px; max-width: 1560px; width: 100%; }
 .main > * + * { margin-top: var(--s8); }
 

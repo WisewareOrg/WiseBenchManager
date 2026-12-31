@@ -1,0 +1,140 @@
+package signin
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+)
+
+const (
+	// timeout is how long the provider may take for one answer, and startedLife how long a person may take there.
+	timeout     = 8 * time.Second
+	startedLife = 10 * time.Minute
+)
+
+var errNotInAGroup = errors.New("in none of the groups that may use Souschef")
+
+// provider is the OpenID Connect provider that says who somebody is.
+type provider struct {
+	issuer string
+	// groups are the ones let in; none for everybody the provider knows.
+	groups []string
+	client *http.Client
+
+	mu     sync.Mutex
+	config oauth2.Config
+	// found is what the provider says of itself, read at the first sign-in: Souschef starts without the provider.
+	found *oidc.Provider
+}
+
+func newProvider(issuer, id, secret, back string, groups []string) *provider {
+	return &provider{
+		issuer: issuer, groups: groups, client: &http.Client{Timeout: timeout},
+		config: oauth2.Config{
+			ClientID: id, ClientSecret: secret, RedirectURL: back, Scopes: []string{oidc.ScopeOpenID, "profile", "groups"},
+		},
+	}
+}
+
+func (p *provider) find() (*oidc.Provider, *oauth2.Config, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.found == nil {
+		found, err := oidc.NewProvider(oidc.ClientContext(context.Background(), p.client), p.issuer)
+		if err != nil {
+			return nil, nil, err
+		}
+		p.found, p.config.Endpoint = found, found.Endpoint()
+	}
+	return p.found, &p.config, nil
+}
+
+// login sends the browser to the provider. What the answer is checked against waits in a cookie.
+func (s *SignIn) login(w http.ResponseWriter, r *http.Request) {
+	to := r.FormValue("to")
+	_, config, err := s.provider.find()
+	if err != nil {
+		s.deny(w, failed, to, err)
+		return
+	}
+	state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
+	started := url.Values{"state": {state}, "nonce": {nonce}, "verifier": {verifier}, "to": {to}}
+	s.setCookie(w, "started", started.Encode(), startedLife)
+	http.Redirect(w, r, config.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusSeeOther)
+}
+
+// callback is where the provider sends the browser back to.
+func (s *SignIn) callback(w http.ResponseWriter, r *http.Request) {
+	started, err := url.ParseQuery(s.cookie(r, "started"))
+	to := started.Get("to")
+	if state := started.Get("state"); err != nil || state == "" || state != r.FormValue("state") {
+		s.deny(w, tooLate, to, errors.New("it was not started in this browser, or too long ago"))
+		return
+	}
+	s.setCookie(w, "started", "", -time.Second)
+	if why := r.FormValue("error"); why != "" {
+		s.deny(w, refused, to, fmt.Errorf("the provider answered %q", why))
+		return
+	}
+	who, err := s.provider.identify(r.Context(), r.FormValue("code"), started)
+	if errors.Is(err, errNotInAGroup) {
+		s.deny(w, notInAGroup, to, fmt.Errorf("%q is %w", who, err))
+		return
+	}
+	if err != nil {
+		s.deny(w, failed, to, err)
+		return
+	}
+	s.admit(w, r, who, to)
+}
+
+func (s *SignIn) deny(w http.ResponseWriter, message, to string, why error) {
+	log.Printf("a sign-in was refused: %q", why.Error()) // #nosec G706 -- quoted, so it stays one line
+	s.show(w, http.StatusForbidden, message, to)
+}
+
+// identify turns the code that the browser brought into who it is, if that person may come in.
+func (p *provider) identify(ctx context.Context, code string, started url.Values) (string, error) {
+	found, config, err := p.find()
+	if err != nil {
+		return "", err
+	}
+	ctx = oidc.ClientContext(ctx, p.client)
+	token, err := config.Exchange(ctx, code, oauth2.VerifierOption(started.Get("verifier")))
+	if err != nil {
+		return "", err
+	}
+	signed, _ := token.Extra("id_token").(string)
+	id, err := found.VerifierContext(ctx, &oidc.Config{ClientID: config.ClientID}).Verify(ctx, signed)
+	if err != nil {
+		return "", err
+	}
+	// Some providers name the groups only here and not in the token.
+	info, err := found.UserInfo(ctx, oauth2.StaticTokenSource(token))
+	if err != nil {
+		return "", err
+	}
+	if id.Nonce != started.Get("nonce") || info.Subject != id.Subject {
+		return "", errors.New("the provider's answers do not belong to this sign-in")
+	}
+	var claims struct {
+		Groups []string `json:"groups"`
+	}
+	if err := errors.Join(id.Claims(&claims), info.Claims(&claims)); err != nil {
+		return "", err
+	}
+	if len(p.groups) > 0 && !slices.ContainsFunc(claims.Groups, func(g string) bool { return slices.Contains(p.groups, g) }) {
+		return id.Subject, errNotInAGroup
+	}
+	return id.Subject, nil
+}

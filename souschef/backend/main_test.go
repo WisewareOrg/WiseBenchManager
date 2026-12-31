@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -41,7 +42,7 @@ func start(t *testing.T, upstreams *mock.Mock) string {
 	env := map[string]string{
 		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret",
 		"JENKINS_PUBLIC_URL": "http://jenkins.example", "BAKERY_URL": up.URL + "/bakery", "BAKERY_ORG": "org",
-		"BAKERY_PROJECTS": "orchard",
+		"BAKERY_PROJECTS": "orchard", "SOUSCHEF_DEV_LOGIN": "1",
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error)
@@ -58,12 +59,34 @@ func start(t *testing.T, upstreams *mock.Mock) string {
 			if err := res.Body.Close(); err != nil {
 				t.Error(err)
 			}
+			signIn(t, at)
 			return at
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("the server never answered")
 	return ""
+}
+
+// signIn makes the default client a browser that has signed in.
+func signIn(t *testing.T, at string) {
+	t.Helper()
+	if status, body := get(t, at+"/api/overview"); status != http.StatusUnauthorized {
+		t.Fatalf("before the sign-in: %d %s", status, body)
+	}
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	http.DefaultClient.Jar = jar
+	t.Cleanup(func() { http.DefaultClient.Jar = nil })
+	res, err := http.PostForm(at+"/auth/no-password", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := res.Body.Close(); err != nil {
+		t.Error(err)
+	}
 }
 
 func get(t *testing.T, address string) (int, string) {
@@ -228,6 +251,11 @@ func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
 	if err == nil || err.Error() != "BAKERY_ORG is not set" {
 		t.Error(err)
 	}
+	env["BAKERY_ORG"] = "org"
+	err = serve(t.Context(), func(name string) string { return env[name] }, "127.0.0.1:0", "")
+	if err == nil || !strings.HasPrefix(err.Error(), "there is no way to sign in") {
+		t.Error(err)
+	}
 }
 
 func TestTheProgramEndsWithItsStatus(t *testing.T) {
@@ -255,6 +283,7 @@ func TestTheProgramServesUntilItIsTold(t *testing.T) {
 	t.Cleanup(up.Close)
 	for k, v := range map[string]string{
 		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret", "BAKERY_URL": "", "BAKERY_ORG": "",
+		"SOUSCHEF_DEV_LOGIN": "1",
 	} {
 		t.Setenv(k, v)
 	}
@@ -296,7 +325,7 @@ func TestAnAddressThatIsTakenStopsTheProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer taken.Close() //nolint:errcheck // the test is over
-	env := map[string]string{"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p"}
+	env := map[string]string{"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "SOUSCHEF_DEV_LOGIN": "1"}
 	err = serve(t.Context(), func(name string) string { return env[name] }, taken.Addr().String(), "")
 	if err == nil || !strings.Contains(err.Error(), "address already in use") {
 		t.Error(err)

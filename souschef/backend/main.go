@@ -17,6 +17,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/live"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/signin"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/upstream"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/web"
 )
@@ -54,6 +55,10 @@ func serve(ctx context.Context, env func(string) string, listen, pages string) e
 			return errors.New(name + " is not set")
 		}
 	}
+	guard, err := signin.New(env)
+	if err != nil {
+		return err
+	}
 	jenkins := upstream.Jenkins{URL: env("JENKINS_URL"), User: env("JENKINS_USER"), Password: env("JENKINS_PASSWORD")}
 	links := live.Links{Jenkins: cmp.Or(env("JENKINS_PUBLIC_URL"), jenkins.URL)}
 	var bakery *upstream.Bakery
@@ -64,8 +69,9 @@ func serve(ctx context.Context, env func(string) string, listen, pages string) e
 	}
 	all := live.New(jenkins, bakery, links)
 	keeper := builds.New(all.Finished, jenkins, env("SOUSCHEF_RECORDS_DIR"))
+	answers := web.Server{Live: all, Builds: keeper, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Pages: pages}
 	server := &http.Server{
-		Handler:           web.Server{Live: all, Builds: keeper, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Pages: pages}.Handler(),
+		Handler:           guard.Guard(answers.Handler()),
 		ReadHeaderTimeout: 10 * time.Second,
 		// The streams end with the program.
 		BaseContext: func(net.Listener) context.Context { return ctx },

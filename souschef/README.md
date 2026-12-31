@@ -18,8 +18,19 @@ SOUSCHEF_ENV_FILE=/path/to/souschef.env souschef/start.sh
 | `BAKERY_PUBLIC_URL` | bakery as the browser reaches it | `BAKERY_URL` |
 | `BAKERY_ORG`, `BAKERY_PROJECTS` | the org to read, and its projects (default all); the server signs in with bakery's no-password account | |
 | `SOUSCHEF_RECORDS_DIR` | a folder of `<job>/<number>/<lane>.tar.gz` for runs that archived none | unset |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID` | the OpenID Connect provider people sign in with, and Souschef's name there | unset |
+| `OIDC_CLIENT_SECRET_FILE` or `OIDC_CLIENT_SECRET` | a file with the secret agreed with the provider, or the secret | unset |
+| `OIDC_ALLOWED_GROUPS` | the groups let in, separated by commas | everyone the provider signs in |
+| `SOUSCHEF_PUBLIC_URL` | Souschef as the browser reaches it; required with a provider | unset |
+| `SOUSCHEF_DEV_LOGIN` | `1` turns on the no-password account: whoever can reach the address gets in | off |
 
 `-listen` gives another address and `-pages` another folder of built pages. The container (`Dockerfile`) is built from the repository root, `docker build -f souschef/Dockerfile -t souschef .`; it runs as 1000:100 on a read-only root filesystem, listens on port 18090 and keeps nothing on disk. `/healthz` says whether the app itself is up, whatever Jenkins and bakery are doing.
+
+## Signing in
+
+Everything but `/healthz` needs a session, and the server does not start unless a provider or the no-password account is set. A session ends after 12 hours, after 2 hours unused, on "Sign out", and when the server restarts; an open page counts as use. Signing out here does not sign out at the provider.
+
+At the provider, register a confidential client with the authorization code flow, PKCE (S256), the scopes `openid profile groups` and the redirect address `<SOUSCHEF_PUBLIC_URL>/auth/callback`. Souschef reads the claim `groups` from the ID token and from UserInfo. The provider and `SOUSCHEF_PUBLIC_URL` must use HTTPS, except on the machine itself. For a private certificate authority, mount its certificate and name it in `SSL_CERT_FILE`. A proxy in front must pass on the `Host` header and must not buffer `/api/live`.
 
 ## What it shows
 
@@ -60,7 +71,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
 
 ## How it works
 
-`backend/` is a Go server, standard library only; the pages are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` and `builds` put together what finished builds did and compare them; `live` keeps everything current; `web` answers the browser; `words` names things.
+`backend/` is a Go server on the standard library, with `go-oidc` and `oauth2` for signing in; the pages are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` and `builds` put together what finished builds did and compare them; `live` keeps everything current; `web` answers the browser; `signin` stands in front of it; `words` names things.
 
 `boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
 
@@ -80,4 +91,4 @@ go -C backend test ./...      # the server, whole against a mock Jenkins and bak
 sh scripts/ci-pages.sh        # opens every page in a browser against the same mock
 ```
 
-Tests write the data they need.
+Tests write the data they need. For `npm run dev`, sign in at `127.0.0.1:18090` first; the browser sends the same cookie to both ports.

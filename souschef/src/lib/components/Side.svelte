@@ -248,4 +248,5 @@
         </span>
       </div>{/if}
   </div>
+  <form class="sign-out" method="post" action="/auth/logout"><button>Sign out</button></form>
 </nav>
