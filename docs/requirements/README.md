@@ -27,6 +27,7 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Build product | An image, or anything else that a build makes to be used outside it; it goes by its name, and a build that makes several, or was to make them, is a build of each |
 | Step of a build | A piece of work that the build itself reports with its own start and end |
 | Output | What a step of a build makes for other steps, or for later builds, to use |
+| Made again | Of a piece of software, by a build: at least one step ran to make an output of it that a build cache can hold, whether or not the step succeeded, instead of that output being taken from there |
 | Test run | The part of a run that carries out one set of tests |
 | Recorded run | A run that Souschef has found on the CI server, whether or not the CI server still holds it |
 | Past run | A recorded run that has finished |

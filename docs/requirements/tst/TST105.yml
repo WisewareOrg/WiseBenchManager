@@ -4,19 +4,21 @@ header: |
   Pending: Work not recorded
 level: 5.13.3
 links:
-- SRS062: CmFo0XQRF-icKz7z3ZO050Vpb97r7jGWWXUc0q5hgvk=
+- SRS062: uyySdKitUddeQgoAXYATo416D8XOj6ETcpduedEz6pE=
 normative: true
 rationale: |
   A gap in the records would otherwise pass for work that was never done. It waits for its test,
   due in pull request #236.
 ref: ''
-reviewed: qbff_uQXSL1omsOwjlc6z4gAiylYJFbfU0YHb3ExoMU=
+reviewed: MhP6C78xp2001WBk1Iz5aPBuwr699-RQJQcvDI2xQcw=
 status: proposed
 text: |
-  Given a project none of whose finished builds recorded what it made, and another in which more
-  than the stated number of builds made a piece of software again and one of these did not record
-  it. Look at the list for each project. Expect the first not to be shown as having made nothing
-  again, and the time of that piece in the second not to be shown as the whole.
+  Given four projects with past runs that built: one none of whose builds recorded what it made;
+  one in which builds of fewer runs than the stated number did; one in which a piece of software
+  was made again in enough runs, and one of the builds that made it did not record when its steps
+  ran; and one in which a piece was made again in enough runs, and a further build did not record
+  what it made. Look at the list for each project. Expect the first two not to be shown as having
+  made nothing again, and the time of the piece in the other two not to be shown as the whole.
 verification-justification: |
   Test. It settles that a gap is not hidden; it does not say why the records are missing.
 verification-method: test

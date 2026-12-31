@@ -1,21 +1,22 @@
 active: false
 derived: false
 header: |
-  Pending: Contents not known
+  Pending: Contents not known or only sources
 level: 6.6.2
 links:
-- SRS063: 1MxmzhSMQP_ro3008LtCKYRSEsfgExp6mg47yi6iK5Y=
+- SRS063: FK7wLz9hPNFw6noV-WNX2vbxV3xNpb_fgf3iESMpmbo=
 normative: true
 rationale: |
-  A build cache can tell how full it is and still not tell what fills it. It waits for its test,
-  due in pull request #236.
+  A build cache with no software to list can still be full. It waits for its test, due in pull
+  request #236.
 ref: ''
-reviewed: SgIF6mcW-4ASldGikTpQWBhJelXbw2fNEeR8QUOCO3k=
+reviewed: CPovXr4PxmqVHiG-8izWlDJOtEZI4mOJGjLGSFHXQxI=
 status: proposed
 text: |
-  Given a build cache whose space can be read and whose contents cannot. Look at the space of each
-  piece of software in it. Expect the build cache not to be shown as holding no software.
+  Given a build cache whose space can be read and whose contents cannot, and one that holds only
+  fetched sources. Look at the space of each piece of software in them. Expect neither to be shown
+  as empty.
 verification-justification: |
-  Test. It settles that unknown is not mistaken for nothing; it does not say why the contents
-  cannot be read.
+  Test. It settles that a list with nothing in it is not mistaken for an empty build cache; it
+  does not say why the contents cannot be read.
 verification-method: test

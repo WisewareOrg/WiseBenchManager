@@ -4,23 +4,25 @@ header: |
   Pending: Made often, once and never
 level: 5.13.1
 links:
-- SRS062: CmFo0XQRF-icKz7z3ZO050Vpb97r7jGWWXUc0q5hgvk=
+- SRS062: uyySdKitUddeQgoAXYATo416D8XOj6ETcpduedEz6pE=
 normative: true
 rationale: |
-  A build that took the software from the build caches has no part in what making it cost. It
+  One run that builds for two kinds of machine makes much software twice and repeats nothing. It
   waits for its test, due in pull request #236.
 ref: ''
-reviewed: ewAsvBL0eUmitlA4DeR8g9r7OdqEla-WpZu6zE5biBs=
+reviewed: WhhHVTlyhbYo-duqaRXnGYQq9KWMMIzD3EQ_j1KBbKk=
 status: proposed
 text: |
-  Given finished builds of two projects and for two kinds of machine, within the stated time, and
-  software that none of them, one of them, exactly the stated number and more made again. Among it
-  are a piece with long steps that few builds made, one with short steps that many made, one that
-  was only packaged again, one made once for each kind of machine, one that a further build took
-  from the build caches with only small steps of its own, one whose steps ran at the same time,
-  and one made once in a past run and once in a run that is still going. Look at the list for each
-  project. Expect exactly the software that at least the stated number of the project's own builds
-  in past runs made again, each with the sum of the times of its steps in those builds alone,
+  Given past runs of two projects, within the stated time, with finished builds for two kinds of
+  machine, among them one that failed while making a piece of software and one that was stopped
+  while making another. Given software that was made again in none of the runs, in one, in exactly
+  the stated number and in more. Among it are a piece with long steps made in few runs, one with
+  short steps made in many, one that was only packaged again, one made for both kinds of machine
+  in a single run, one made for a different kind in each of the stated number of runs, one that a
+  further build took from the build caches, one whose steps ran at the same time, and one made in
+  a single past run and in a run that is still going. Look at the list for each project. Expect
+  exactly the software made again in at least the stated number of the project's own past runs,
+  each with the sum of the times of its steps in the builds of those runs that made it again,
   longest first.
 verification-justification: |
   Test. It settles which software is listed, the times and the order; it does not settle the order

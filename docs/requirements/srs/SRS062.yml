@@ -7,17 +7,16 @@ links:
 - SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
-  Work that build after build does again costs time that no single build shows, and the longest
-  total is where a remedy saves most. The number of builds and the period are first settings, the
-  period being that of the lists of what to improve.
+  Work that run after run does again costs time that no single build shows, and the longest total
+  is where a remedy saves most. Two runs and 30 days are starting values, the 30 days being those
+  of the lists of what to improve.
 ref: ''
-reviewed: G9CNLS-Zul1l1wqj-KvGRGfz9EoRWT-GsOKdRoPxG3M=
+reviewed: 8pwvrmGxxl7KvjjHzlePWr-0qDd06tqg5gWM9Lze93Q=
 status: proposed
 text: |
-  For each project, Souschef shall list the software that at least two finished builds, in the
-  past runs of the 30 days up to the latest past run with a build, made again, wholly or in part,
-  instead of taking it from the build caches, with the total time that its steps took in those
-  builds, longest first.
+  For each project, Souschef shall list the software that finished builds made again in at least
+  two of the past runs in the 30 days up to the latest past run with a build, with the total time
+  that its steps took in those builds, longest first.
 verification-justification: |
   Test. Its checks compare the list and the times with those of known builds; they do not say
   whether the work could have been avoided, nor how much sooner a build would have ended without
