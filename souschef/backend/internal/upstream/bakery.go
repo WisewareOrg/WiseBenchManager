@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 )
 
 // Bakery is a bakery and the projects to read in it; no projects means all of the organisation's. It signs in with the
@@ -18,45 +20,6 @@ type Bakery struct {
 
 	mu      sync.Mutex
 	session *http.Cookie
-}
-
-// Project is a project of the organisation, with what each of its caches holds and how it is set up.
-type Project struct {
-	Slug string `json:"slug"`
-	// Usage and Backends are null when the account may not read them.
-	Usage    []Usage   `json:"usage"`
-	Backends []Backend `json:"backends"`
-}
-
-// Usage is what one cache holds.
-type Usage struct {
-	Kind      string  `json:"kind"`
-	Objects   *int64  `json:"objects_count"`
-	Bytes     *int64  `json:"logical_bytes"`
-	Measured  *string `json:"measured_at"`
-	Quota     *int64  `json:"quota_bytes"`
-	Retention *string `json:"retention_window"`
-}
-
-// Backend is one cache of a project.
-type Backend struct {
-	Kind    string `json:"kind"`
-	Enabled bool   `json:"enabled"`
-}
-
-// Instance is how the bakery is set up.
-type Instance struct {
-	Collects bool   `json:"gc_enabled"`
-	Interval string `json:"gc_interval"`
-	Grace    string `json:"gc_grace_period"`
-}
-
-// Caches is everything the caches page shows of bakery.
-type Caches struct {
-	Projects []Project `json:"projects"`
-	// Instance is null when the account may not read it, and Collections counts the collector's runs.
-	Instance    *Instance `json:"instance"`
-	Collections int       `json:"collections"`
 }
 
 // Object is one file bakery holds.
@@ -70,30 +33,40 @@ type list[T any] struct {
 }
 
 // Caches reads what the projects' caches hold.
-func (b *Bakery) Caches(ctx context.Context) (*Caches, error) {
+func (b *Bakery) Caches(ctx context.Context) (*boundary.CacheData, error) {
 	projects, err := b.projects(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := &Caches{Projects: []Project{}}
+	out := &boundary.CacheData{Projects: []boundary.Project{}}
 	for _, slug := range projects {
-		var usage list[Usage]
-		var backends list[Backend]
-		err := errors.Join(b.get(ctx, b.project(slug)+"/usage", &usage), b.get(ctx, b.project(slug)+"/backends", &backends))
-		if err != nil {
+		var usage list[boundary.Usage]
+		var backends list[boundary.Backend]
+		if err := errors.Join(b.allowed(ctx, b.project(slug)+"/usage", &usage),
+			b.allowed(ctx, b.project(slug)+"/backends", &backends)); err != nil {
 			return nil, err
 		}
-		out.Projects = append(out.Projects, Project{slug, usage.Items, backends.Items})
+		p := boundary.Project{Slug: slug}
+		if usage.Items != nil {
+			p.Usage = &usage.Items
+		}
+		if backends.Items != nil {
+			p.Backends = &backends.Items
+		}
+		out.Projects = append(out.Projects, p)
 	}
 	var collections list[struct{}]
-	err = errors.Join(b.get(ctx, "/orgs/"+url.PathEscape(b.Org)+"/gc/activity?limit=20", &collections),
-		b.get(ctx, "/instance", &out.Instance))
+	err = errors.Join(b.allowed(ctx, "/orgs/"+url.PathEscape(b.Org)+"/gc/activity?limit=20", &collections),
+		b.allowed(ctx, "/instance", &out.Instance))
 	out.Collections = len(collections.Items)
 	return out, err
 }
 
-// Objects lists every file of the projects' shared state caches.
+// Objects lists every file of the projects' shared state caches; no bakery holds none.
 func (b *Bakery) Objects(ctx context.Context) ([]Object, error) {
+	if b == nil {
+		return nil, ErrNotFound
+	}
 	projects, err := b.projects(ctx)
 	if err != nil {
 		return nil, err
@@ -129,6 +102,9 @@ func (b *Bakery) projects(ctx context.Context) ([]string, error) {
 		Slug string `json:"slug"`
 	}]
 	if err := b.get(ctx, "/orgs/"+url.PathEscape(b.Org)+"/projects", &all); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			err = errors.New("Bakery has no organisation " + b.Org)
+		}
 		return nil, err
 	}
 	var out []string
@@ -140,7 +116,16 @@ func (b *Bakery) projects(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
-// get reads a path of bakery's API. What this account may not see, or bakery does not hold, leaves into as it was.
+// allowed reads a path of bakery's API; what this account may not see, or bakery does not hold, leaves into as it was.
+func (b *Bakery) allowed(ctx context.Context, path string, into any) error {
+	err := b.get(ctx, path, into)
+	if refused, ok := errors.AsType[refusal](err); ok && refused.status == http.StatusForbidden || errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// get reads a path of bakery's API, signing in first when there is no session or bakery no longer takes it.
 func (b *Bakery) get(ctx context.Context, path string, into any) error {
 	ctx, cancel := context.WithTimeout(ctx, readTime)
 	defer cancel()
@@ -153,22 +138,12 @@ func (b *Bakery) get(ctx context.Context, path string, into any) error {
 				return err
 			}
 		}
-		res, err := send(ctx, "Bakery", http.MethodGet, root+path, func(r *http.Request) { r.AddCookie(b.session) })
+		err := fetch(ctx, "Bakery", root+path, func(r *http.Request) { r.AddCookie(b.session) }, into)
 		refused, _ := errors.AsType[refusal](err)
-		switch {
-		case refused.status == http.StatusUnauthorized && attempt == 0:
-			b.session = nil
-			continue
-		case refused.status == http.StatusForbidden || errors.Is(err, ErrNotFound):
-			return nil
-		case err != nil:
+		if refused.status != http.StatusUnauthorized || attempt > 0 {
 			return err
 		}
-		body, err := read("Bakery", res)
-		if err != nil {
-			return err
-		}
-		return decode("Bakery", body, into)
+		b.session = nil
 	}
 }
 

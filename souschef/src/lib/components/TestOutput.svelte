@@ -3,9 +3,12 @@
   step has new output.
 -->
 <script lang="ts">
+  import { ask } from '#lib/ask';
+  import { getOutput, type TestRunItem } from '#lib/boundary';
+  import { boardAt } from '#lib/format';
   import { collapse } from '#lib/words';
 
-  const { endpoint, id, running, tick }: { endpoint: string; id: string; running: boolean; tick: number } = $props();
+  const { run, id, running, tick }: { run: TestRunItem; id: string; running: boolean; tick: number } = $props();
   const SHOWN = 400;
   /** A line break that survives Svelte's whitespace collapsing. */
   const BREAK = '\n';
@@ -21,21 +24,16 @@
     if (busy) return;
     busy = true;
     const asked = id;
-    try {
-      const res = await globalThis.fetch(
-        `${endpoint}?id=${encodeURIComponent(id)}&after=${String(reset ? 0 : lines.length)}`,
-      );
-      if (res.ok && asked === id) {
-        const body = (await res.json()) as { lines: string[]; total: number };
-        lines = reset ? body.lines : [...lines, ...body.lines];
-        total = body.total;
-        loaded = true;
-      }
-    } catch {
-      /* the next update asks again */
-    } finally {
-      busy = false;
+    // Without an answer the next update asks again.
+    const body = await ask(getOutput(run.job, run.number, boardAt(run.board), run.dir, id, reset ? 0 : lines.length));
+    if (body && asked === id) {
+      lines = reset ? body.lines : [...lines, ...body.lines];
+      total = body.total;
+      loaded = true;
     }
+    busy = false;
+    // Another test was picked meanwhile.
+    if (asked !== id) void load(true);
   }
 
   $effect(() => {

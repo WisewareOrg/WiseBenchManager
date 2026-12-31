@@ -6,7 +6,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { buildHref, testHref } from '#lib/format';
   import { getLive } from '#lib/live.svelte';
-  import { count, listTests, totalOf, unnamedFailures } from '#lib/tests';
+  import { count, listTests, totalOf } from '#lib/tests';
   import { clock, dur, short, size } from '#lib/words';
   import FailSheet from '#lib/components/FailSheet.svelte';
   import Lead from '#lib/components/Lead.svelte';
@@ -15,7 +15,7 @@
   import Tape from '#lib/components/Tape.svelte';
   import TestOutput from '#lib/components/TestOutput.svelte';
   import { downloadHref, logHref } from '#lib/components/links';
-  import type { TestPage } from '#lib/types';
+  import type { TestPage } from '#lib/boundary';
   import type { load } from './+page';
 
   const { data }: { data: Awaited<ReturnType<typeof load>> } = $props();
@@ -32,14 +32,9 @@
   const done = $derived(list.filter((t) => t.state !== 'running').length);
   const kind = $derived(r ? r.label.toLowerCase().replace(/ tests?$/, '') : '');
   const failed = $derived(named ? list.filter((t) => t.state === 'failed') : []);
-  const unnamed = $derived(step && !named ? unnamedFailures(step) : []);
+  const unnamed = $derived(step && !named ? (step.pytest?.unnamed ?? []) : []);
   const current = $derived(list.find((t) => t.state === 'running'));
   const shown = $derived(list.find((t) => t.id === data.selected) ?? (running ? (current ?? list.at(-1)) : null));
-  const endpoint = $derived(
-    r
-      ? `/api/tests/${encodeURIComponent(r.job)}/${String(r.number)}/${encodeURIComponent(r.board ?? 'unknown')}/${encodeURIComponent(r.dir)}`
-      : '',
-  );
   const groups = $derived.by(() => {
     const g = new SvelteMap<string, typeof list>();
     for (const t of list) g.set(t.suite, [...(g.get(t.suite) ?? []), t]);
@@ -104,13 +99,13 @@
         </span>{/if}
       <span>
         From {r.job} #{r.number}:
-        {#if p.build}<a href={resolve(buildHref(p.build.job, p.build.number, p.build.board))}>its build</a>{:else}<span
+        {#if p.build}<a href={resolve(buildHref(p.build.job, p.build.number, p.build.page))}>its build</a>{:else}<span
             class="faint"
           >
             the build of this image is not known
-          </span>{/if}{#each p.others as o (`${o.kind}${o.board ?? ''}${o.dir ?? ''}`)}, <a
+          </span>{/if}{#each p.others as o (`${o.kind}${o.board ?? ''}${o.at}`)}, <a
             href={resolve(
-              o.kind === 'build' ? buildHref(r.job, r.number, o.board) : testHref(r.job, r.number, o.board, o.dir!),
+              o.kind === 'build' ? buildHref(r.job, r.number, o.at) : testHref(r.job, r.number, o.board, o.at),
             )}
           >
             {o.label.toLowerCase()} for {o.board ?? 'unknown'}
@@ -157,7 +152,6 @@
           summary={row.summary}
           message={row.message}
           earlier={row.earlier}
-          {endpoint}
           run={r}
           pending={running}
         />
@@ -168,7 +162,6 @@
           summary={u.summary}
           message={u.message}
           earlier={null}
-          {endpoint}
           run={r}
         />
       {/each}
@@ -210,7 +203,7 @@
                     Back to the running test
                   </a>{/if}
               </p>
-              <TestOutput {endpoint} id={shown.id} running={shown.state === 'running'} tick={step.lineCount} />
+              <TestOutput run={r} id={shown.id} running={shown.state === 'running'} tick={step.lineCount} />
             </section>
           {/if}
         </div>
@@ -225,7 +218,7 @@
               </h2>
               <span class="nums dim">{dur(shown.ms)}</span>
             </div>
-            <div style="margin-top: 12px"><TestOutput {endpoint} id={shown.id} running={false} tick={0} /></div>
+            <div style="margin-top: 12px"><TestOutput run={r} id={shown.id} running={false} tick={0} /></div>
           </section>
         {/if}
         <section class="panel">

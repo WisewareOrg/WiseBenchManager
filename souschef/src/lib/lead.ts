@@ -4,7 +4,7 @@
  * wrong: it says what it cannot know.
  */
 import { buildHref, testHref } from './format';
-import type { BuildItem, Health, RunState, Snapshot, TestRunItem } from './types';
+import type { BuildItem, Health, State, Snapshot, TestRunItem } from './boundary';
 import { clock, dur, n, plural } from './words';
 
 /** A sentence made of plain words and links. */
@@ -60,7 +60,7 @@ const lead = (tone: Tone, title: string, sub: Say = [], extra: Partial<Lead> = {
 /** The suite a test run is of: the directory pytest was pointed at, which no renaming of the step changes. */
 const suiteOf = (t: TestRunItem): string => t.dir.replace(/~\d+$/, '');
 
-const finished = (state: RunState): boolean => state === 'passed' || state === 'failed' || state === 'unstable';
+const finished = (state: State): boolean => state === 'passed' || state === 'failed' || state === 'unstable';
 
 const lower = (s: string): string => s.toLowerCase();
 
@@ -168,7 +168,7 @@ function buildWrong(b: BuildItem): { title: string; sub: Say } {
   const when = b.endedAt ? `, ${clock(b.endedAt)}` : '';
   return {
     title: `${board} does not build`,
-    sub: [`${b.verdict}, `, runLink(b.job, b.number, buildHref(b.job, b.number, b.board)), `${when}.`],
+    sub: [`${b.verdict}, `, runLink(b.job, b.number, buildHref(b.job, b.number, b.page)), `${when}.`],
   };
 }
 
@@ -220,7 +220,7 @@ export function buildsLead(core: Snapshot, board: string | null): Lead {
     const sub = bad.flatMap((b, i): Say => [
       ...(i ? [' '] : []),
       `${b.verdict}, `,
-      runLink(b.job, b.number, buildHref(b.job, b.number, b.board)),
+      runLink(b.job, b.number, buildHref(b.job, b.number, b.page)),
       '.',
     ]);
     const title =
@@ -234,7 +234,7 @@ export function buildsLead(core: Snapshot, board: string | null): Lead {
   const title = newestOnes.length > 1 ? 'Every target builds' : `${long.board!} builds`;
   return lead('ok', title, [
     'Of the newest builds, ',
-    runLink(long.job, long.number, buildHref(long.job, long.number, long.board)),
+    runLink(long.job, long.number, buildHref(long.job, long.number, long.page)),
     ` took longest: ${dur(long.durationMs)}, ${lowerFirst(long.verdict)}.`,
   ]);
 }
@@ -338,7 +338,7 @@ export function cachesLead(core: Snapshot, bakery: Health | null): Lead {
       `${n(worst.missed)} objects had to be built for ${worst.b.board!}`,
       [
         `The cache had only ${pct(worst.rate)} of what `,
-        runLink(worst.b.job, worst.b.number, buildHref(worst.b.job, worst.b.number, worst.b.board)),
+        runLink(worst.b.job, worst.b.number, buildHref(worst.b.job, worst.b.number, worst.b.page)),
         ` wanted.${others}`,
       ],
       { right: { figure: pct(1 - worst.rate), words: 'missing' } },

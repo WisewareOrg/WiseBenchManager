@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, buildHref, bytes, goDuration, testHref } from './format';
+import { ago, buildHref, runHref, bytes, goDuration, testHref } from './format';
 
 describe('format', () => {
   it('formats sizes', () => {
@@ -35,7 +35,9 @@ describe('format', () => {
   });
   it('addresses a build and encodes each segment', () => {
     expect(buildHref('a b', 7, 'board/1')).toBe('/builds/a%20b/7/board%2F1');
-    expect(buildHref('job', 7, null)).toBe('/builds/job/7/unknown');
+  });
+  it('addresses a run', () => {
+    expect(runHref('a/b', 7)).toBe('/runs/a%2Fb/7');
   });
   it('addresses a test run, and one test of it', () => {
     expect(testHref('job', 3, 'b', 'host_suite')).toBe('/tests/job/3/b/host_suite');

@@ -11,7 +11,7 @@ import {
   treemap,
   type ImageRecipe,
 } from './buildview';
-import type { BuildRecord, CallRecord } from './records';
+import type { BuildRecord, CallRecord, Task } from './boundary';
 
 const call = (over: Partial<CallRecord> = {}): CallRecord => ({
   id: '1',
@@ -30,17 +30,17 @@ const call = (over: Partial<CallRecord> = {}): CallRecord => ({
   ...over,
 });
 const build = (...calls: CallRecord[]): BuildRecord => ({ machine: 'm', commit: 'abcdef0123', calls });
-const task = (recipe: string, name: string, start: number, end: number): CallRecord['tasks'][number] => [
+const task = (recipe: string, name: string, start: number, end: number): Task => ({
   recipe,
-  '1.0',
-  name,
+  version: '1.0',
+  task: name,
   start,
   end,
-  0,
-  null,
-  null,
-  null,
-];
+  failed: false,
+  cpuMs: null,
+  rssKib: null,
+  written: null,
+});
 
 /** Two calls: the first compiles a kernel, packages a library and restores a tool, the second bundles them. */
 const two = build(
@@ -113,9 +113,9 @@ describe('the image', () => {
       rootfs_kib: 100,
       packages: [pkg('app', 'app', 10), pkg('libc', 'libc', 30), pkg('libc-extra', 'libc', 40)],
       needs: [
-        [0, 1],
-        [2, 1],
-      ] as Array<[number, number]>,
+        { package: 0, needs: 1 },
+        { package: 2, needs: 1 },
+      ],
       licences: { libc: 'LGPL' },
     };
     const got = imageByRecipe(build(call({ image })))!;

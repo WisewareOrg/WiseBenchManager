@@ -1,4 +1,4 @@
-/** The words the pages use for durations, test ids and steps. Pure. */
+/** The words the pages use for numbers, durations and output. Pure. */
 
 /** The text with its first letter upper-cased. */
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -32,31 +32,6 @@ export const clock = (t: number): string =>
 export function size(b: number | null): string {
   if (b === null) return '';
   return b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GiB` : `${(b / 2 ** 20).toFixed(1)} MiB`;
-}
-
-const words = (s: string) => cap(s.replace(/^test_/, '').replace(/_/g, ' '));
-
-/** `tests/x/test_a_b.py::TestC::test_d_e[TST001]` becomes suite "A b", name "D e", tag "TST001". */
-export function testName(id: string): { suite: string; name: string; tag: string | null } {
-  const m = /^(.*?)(?:\[(.*)\])?$/.exec(id)!;
-  const path = m.at(1)!;
-  const tag = m.at(2) ?? null;
-  const parts = path.split('::');
-  const file = parts.at(0)!.split('/').pop()!.replace(/\.py$/, '');
-  return { suite: words(file), name: words(parts.at(-1)!), tag };
-}
-
-/** The name of a test directory, humanised: `host_suite` is "Host suite". */
-export const suiteName = (dir: string): string => words(dir.replace(/~\d+$/, ''));
-
-/**
- * A step's command as the page names it: what follows the last ` -- ` (where a wrapper ends and the command starts).
- * A pytest run is named for the directory it was pointed at.
- */
-export function stepName(command: string): string {
-  const tail = command.includes(' -- ') ? command.slice(command.lastIndexOf(' -- ') + 4) : command;
-  const tests = /\bpytest\s+(?:-\S+\s+)*([^\s-]\S*)/.exec(tail);
-  return tests ? suiteName(tests.at(1)!.replace(/\/$/, '').split('/').pop()!) : tail;
 }
 
 /** Consecutive equal lines become one line with a count; `== ` lines are marked for emphasis, `E ` lines as errors. */

@@ -9,6 +9,6 @@ if [ -n "${SOUSCHEF_ENV_FILE:-}" ]; then
   . "$SOUSCHEF_ENV_FILE"
   set +a
 fi
-[ -d ../node_modules ] || npm ci --prefix ..
+[ -f src/lib/boundary.ts ] || sh generate.sh
 [ -d build ] || npm run build
 exec go -C backend run . -pages "$PWD/build" "$@"

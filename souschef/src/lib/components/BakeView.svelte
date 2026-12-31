@@ -3,8 +3,8 @@
   wrong.
 -->
 <script lang="ts">
-  import { clock, cap, dur, n, pct, plural, stepName } from '#lib/words';
-  import type { StepView } from '#lib/types';
+  import { clock, cap, dur, n, pct, plural } from '#lib/words';
+  import type { StepView } from '#lib/boundary';
   import Bar from './Bar.svelte';
   import Mark from './Mark.svelte';
 
@@ -31,7 +31,7 @@
         {:else}{cap(p.phase)}{/if}
       {:else}{n(ran ?? 0)} <span class="faint">of {n(p.summary?.attempted ?? 0)} tasks had to run</span>{/if}
     </p>
-    <span class="small dim nums">{stepName(step.command)}, {dur((step.endedAt ?? now) - (step.startedAt ?? now))}</span>
+    <span class="small dim nums">{step.name}, {dur((step.endedAt ?? now) - (step.startedAt ?? now))}</span>
   </div>
   {#if live}<Bar p={share} big label="Tasks done" />{/if}
   <div class="phases">

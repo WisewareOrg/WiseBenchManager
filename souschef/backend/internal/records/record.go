@@ -1,156 +1,123 @@
-// Package records reads what a Yocto build leaves behind: BitBake's console output, buildstats and buildhistory. All of
-// it is text.
+// Package records puts together what a build did: from what BitBake printed, and from the buildstats and buildhistory
+// files a run can keep. All of it is text.
 package records
 
 import (
-	"encoding/json"
 	"math"
-	"sort"
-	"strings"
+	"slices"
+	"strconv"
 	"time"
+
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/bitbake"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 )
 
-// bucket is the width of one step of a call's load over time.
-const bucket = 5 * time.Second
+const (
+	// bucket is the width of one step of a call's load over time.
+	bucket = 5 * time.Second
+	// maxIssues bounds what is shown of a build that prints a warning for everything.
+	maxIssues = 200
+)
 
-// Record is what one build did: its BitBake calls in order.
-type Record struct {
-	Machine string  `json:"machine"`
-	Commit  *string `json:"commit"`
-	Calls   []*Call `json:"calls"`
-}
-
-// Call is one run of BitBake.
+// Call is a BitBake call and the id of the step that made it.
 type Call struct {
-	ID           string            `json:"id"`
-	Outcome      string            `json:"outcome"`
-	Settings     map[string]string `json:"settings"`
-	Started      int64             `json:"started_ms"`
-	Duration     int64             `json:"duration_ms"`
-	Sstate       *Sstate           `json:"sstate"`
-	RecipeLayers map[string]string `json:"recipe_layers"`
-	Tasks        []Task            `json:"tasks"`
-	Restored     map[string]int    `json:"restored"`
-	Load         *Load             `json:"load"`
-	Issues       []*Issue          `json:"issues"`
-	Image        *Image            `json:"image"`
-	Layers       map[string]string `json:"layers"`
-
-	restores []Task
-	files    map[string]string
-}
-
-// Sstate is BitBake's own count of what a call wanted from the cache and where it was found.
-type Sstate struct {
-	Wanted  int `json:"wanted"`
-	Local   int `json:"local"`
-	Mirrors int `json:"mirrors"`
-	Missed  int `json:"missed"`
-	Current int `json:"current"`
-}
-
-// Task is one task that ran. The measured figures are nil when no buildstats were kept.
-type Task struct {
-	Recipe, Version, Name string
-	Start, End            int64
-	Failed                bool
-	CPU, RSS, Written     *int64
-
-	pf string
-}
-
-// MarshalJSON writes a task as the row the pages read; a build has thousands.
-func (t Task) MarshalJSON() ([]byte, error) {
-	outcome := 0
-	if t.Failed {
-		outcome = 1
-	}
-	return json.Marshal([]any{t.Recipe, t.Version, t.Name, t.Start, t.End, outcome, t.CPU, t.RSS, t.Written})
-}
-
-// Load is how many tasks ran at once and how busy the processor was, per bucket of time.
-type Load struct {
-	BucketS   int        `json:"bucket_s"`
-	Tasks     []float64  `json:"tasks"`
-	Processor []*float64 `json:"processor"`
-}
-
-// Issue is a warning or an error BitBake printed.
-type Issue struct {
-	Level   string  `json:"level"`
-	Message string  `json:"message"`
-	Count   int     `json:"count"`
-	Recipe  *string `json:"recipe"`
-	Task    *string `json:"task"`
+	Step int
+	*bitbake.Call
 }
 
 // New puts a build's record together from its calls and the files its run kept, which may be none.
-func New(calls []*Call, files Files, commit *string) *Record {
-	r := &Record{Commit: commit, Calls: calls}
+func New(calls []Call, files Files, commit *string) *boundary.BuildRecord {
+	r := &boundary.BuildRecord{Commit: commit, Calls: []boundary.CallRecord{}}
+	recipe := ""
 	for _, c := range calls {
-		if m := c.Settings["MACHINE"]; m != "" {
-			r.Machine = m
+		if c.Machine != "" {
+			r.Machine = c.Machine
 		}
-		processor := files.measure(c)
-		c.Load = c.load(processor)
-		c.offsets()
+		for _, t := range c.Ran {
+			if t.Name == "rootfs" {
+				recipe = t.Recipe
+			}
+		}
+		r.Calls = append(r.Calls, record(c, files))
 	}
-	for i, c := range calls {
-		if i == len(calls)-1 && c.Outcome == "succeeded" {
-			c.Image = files.image(r.Machine, imageRecipe(calls))
-		}
+	if n := len(r.Calls); n > 0 && r.Calls[n-1].Outcome == boundary.CallOutcomeSucceeded {
+		r.Calls[n-1].Image = files.image(r.Machine, recipe)
 	}
 	return r
 }
 
-// imageRecipe is the recipe whose root filesystem the build made; empty when it made none.
-func imageRecipe(calls []*Call) string {
-	for _, c := range calls {
-		for _, t := range c.Tasks {
-			if t.Name == "rootfs" {
-				return t.Recipe
-			}
+func record(c Call, files Files) boundary.CallRecord {
+	out := boundary.CallRecord{
+		ID: strconv.Itoa(c.Step), Outcome: boundary.CallOutcomeUnfinished, Settings: c.Settings, Layers: c.Layers,
+		StartedMs: int64(c.Started), DurationMs: int64(c.Last - c.Started), Sstate: c.Sstate, Tasks: tasks(c.Ran),
+		RecipeLayers: map[string]string{}, Restored: map[string]int{}, Issues: []boundary.Issue{},
+	}
+	if c.Summary != nil {
+		out.Outcome = boundary.CallOutcomeSucceeded
+		if c.Summary.Failed > 0 {
+			out.Outcome = boundary.CallOutcomeFailed
 		}
 	}
-	return ""
+	for _, t := range c.Restored {
+		out.Restored[t.Recipe]++
+	}
+	for _, t := range slices.Concat(c.Ran, c.Restored) {
+		if l := c.Layer(t.Recipe); l != "" {
+			out.RecipeLayers[t.Recipe] = l
+		}
+	}
+	for _, i := range c.Issues[:min(maxIssues, len(c.Issues))] {
+		out.Issues = append(out.Issues, boundary.Issue{
+			Level: i.Level, Message: i.Message, Count: i.Count, Recipe: boundary.Known(i.Recipe), Task: boundary.Known(i.Task),
+		})
+	}
+	restored := tasks(c.Restored)
+	processor := files.measure(c.Call, out.Tasks, restored)
+	out.Load = load(&out, restored, processor)
+	for i := range out.Tasks {
+		out.Tasks[i].Start -= out.StartedMs
+		out.Tasks[i].End -= out.StartedMs
+	}
+	slices.SortStableFunc(out.Tasks, func(a, b boundary.Task) int { return int(a.Start - b.Start) })
+	return out
 }
 
-// offsets turns the tasks' times into milliseconds from the start of the call.
-func (c *Call) offsets() {
-	for i := range c.Tasks {
-		c.Tasks[i].Start -= c.Started
-		c.Tasks[i].End -= c.Started
+func tasks(list []bitbake.Task) []boundary.Task {
+	out := []boundary.Task{}
+	for _, t := range list {
+		out = append(out, boundary.Task{
+			Recipe: t.Recipe, Version: t.Version, Task: t.Name, Start: int64(t.Start), End: int64(t.End), Failed: t.Failed,
+		})
 	}
-	sort.SliceStable(c.Tasks, func(i, j int) bool { return c.Tasks[i].Start < c.Tasks[j].Start })
+	return out
 }
 
 // load spreads the tasks and the processor samples, which are by epoch second, over the call's buckets.
-func (c *Call) load(processor map[int64]float64) *Load {
-	if c.Duration <= 0 {
+func load(c *boundary.CallRecord, restored []boundary.Task, processor map[int64]float64) *boundary.Load {
+	if c.DurationMs == 0 {
 		return nil
 	}
 	width := bucket.Milliseconds()
-	n := int(c.Duration/width) + 1
+	n := int(c.DurationMs/width) + 1
 	busy := make([]float64, n)
-	for _, t := range append(append([]Task{}, c.Tasks...), c.restores...) {
-		for b := max(0, (t.Start-c.Started)/width); b < int64(n) && c.Started+b*width < t.End; b++ {
-			from := c.Started + b*width
+	for _, t := range slices.Concat(c.Tasks, restored) {
+		for b := max(0, (t.Start-c.StartedMs)/width); b < int64(n) && c.StartedMs+b*width < t.End; b++ {
+			from := c.StartedMs + b*width
 			busy[b] += float64(min(from+width, t.End)-max(from, t.Start)) / float64(width)
 		}
 	}
 	sum, seen := make([]float64, n), make([]int, n)
 	for second, share := range processor {
-		if b := (second*1000 - c.Started) / width; b >= 0 && b < int64(n) {
+		if b := (second*1000 - c.StartedMs) / width; b >= 0 && b < int64(n) {
 			sum[b] += share
 			seen[b]++
 		}
 	}
-	l := &Load{BucketS: int(bucket.Seconds()), Tasks: busy, Processor: make([]*float64, n)}
+	l := &boundary.Load{BucketS: int(bucket.Seconds()), Tasks: busy, Processor: make([]*float64, n)}
 	for b := range n {
 		l.Tasks[b] = round(busy[b], 100)
 		if seen[b] > 0 {
-			share := round(sum[b]/float64(seen[b]), 1000)
-			l.Processor[b] = &share
+			l.Processor[b] = new(round(sum[b]/float64(seen[b]), 1000))
 		}
 	}
 	return l
@@ -160,28 +127,27 @@ func round(x, to float64) float64 { return math.Round(x*to) / to }
 
 // Rebuild is a recipe the cache did not hold, or held only in part.
 type Rebuild struct {
-	// How is "compiled", "built" when it had nothing to compile, or "packaged" when only its packages were made again.
-	How   string
+	How   boundary.How
 	Spent int64
 }
 
 // Built is the recipes the build had to build or package again, with the task time each took. A recipe taken from the
 // cache runs small tasks of its own, but none that count here.
-func (r *Record) Built() map[string]Rebuild {
+func Built(r *boundary.BuildRecord) map[string]Rebuild {
 	out, spent := map[string]Rebuild{}, map[string]int64{}
 	for _, c := range r.Calls {
 		for _, t := range c.Tasks {
 			spent[t.Recipe] += t.End - t.Start
-			switch t.Name {
+			switch how := out[t.Recipe].How; t.Task {
 			case "compile":
-				out[t.Recipe] = Rebuild{How: "compiled"}
+				out[t.Recipe] = Rebuild{How: boundary.HowCompiled}
 			case "unpack":
-				if out[t.Recipe].How != "compiled" {
-					out[t.Recipe] = Rebuild{How: "built"}
+				if how != boundary.HowCompiled {
+					out[t.Recipe] = Rebuild{How: boundary.HowBuilt}
 				}
 			case "package", "package_qa", "populate_sysroot":
-				if out[t.Recipe].How == "" {
-					out[t.Recipe] = Rebuild{How: "packaged"}
+				if how == "" {
+					out[t.Recipe] = Rebuild{How: boundary.HowPackaged}
 				}
 			}
 		}
@@ -193,7 +159,7 @@ func (r *Record) Built() map[string]Rebuild {
 }
 
 // Layer is the layer a recipe came from; empty when the console did not say.
-func (r *Record) Layer(recipe string) string {
+func Layer(r *boundary.BuildRecord, recipe string) string {
 	for _, c := range r.Calls {
 		if l := c.RecipeLayers[recipe]; l != "" {
 			return l
@@ -202,22 +168,8 @@ func (r *Record) Layer(recipe string) string {
 	return ""
 }
 
-// Duration is the time spent in BitBake, from the start of the first call to the end of the last.
-func (r *Record) Duration() int64 {
-	if len(r.Calls) == 0 {
-		return 0
-	}
+// Duration is the time spent in BitBake, from the start of the first call to the end of the last. The record has one.
+func Duration(r *boundary.BuildRecord) int64 {
 	last := r.Calls[len(r.Calls)-1]
-	return last.Started + last.Duration - r.Calls[0].Started
-}
-
-// layerOf is the directory above a recipe file's first recipes directory, by Yocto's layout.
-func layerOf(file string) string {
-	parts := strings.Split(file, "/")
-	for i, p := range parts {
-		if i > 0 && strings.HasPrefix(p, "recipes") {
-			return parts[i-1]
-		}
-	}
-	return ""
+	return last.StartedMs + last.DurationMs - r.Calls[0].StartedMs
 }

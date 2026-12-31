@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { recipes } from '#lib/buildview';
-  import type { BuildRecord } from '#lib/records';
+  import type { BuildRecord } from '#lib/boundary';
   import { dur, n, size } from '#lib/words';
 
   const { record, open }: { record: BuildRecord; open: string | null } = $props();

@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { timeline } from '#lib/buildview';
-  import type { BuildRecord } from '#lib/records';
+  import type { BuildRecord } from '#lib/boundary';
   import { dur } from '#lib/words';
 
   const { record, tall = false }: { record: BuildRecord; tall?: boolean } = $props();

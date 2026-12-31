@@ -7,46 +7,28 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/bitbake"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/console"
 )
 
-// State is where a run, a stage or a step stands.
-type State string
-
-// The states.
-const (
-	StateRunning  State = "running"
-	StatePassed   State = "passed"
-	StateFailed   State = "failed"
-	StateUnstable State = "unstable"
-	StateAborted  State = "aborted"
-	StateSkipped  State = "skipped"
-	// StateNotReached is a stage that never began, because an earlier one failed or it is still to come.
-	StateNotReached State = "notreached"
-	StateUnknown    State = "unknown"
-)
-
-// Step is one step as the pages show it.
+// Step is one step and what is known of it.
 type Step struct {
-	ID        int          `json:"id"`
-	Command   string       `json:"command"`
-	LineCount int          `json:"lineCount"`
-	Started   console.Time `json:"startedAt"`
-	Ended     console.Time `json:"endedAt"`
-	// Last is when it last printed something, running or not.
-	Last    console.Time `json:"lastAt"`
-	State   State        `json:"state"`
-	BitBake *BitBake     `json:"bitbake"`
-	Pytest  *Pytest      `json:"pytest"`
-
-	// Machine is the board type BitBake builds for, and Push what a push to the cache reported.
-	Machine string `json:"-"`
-	Push    *Push  `json:"-"`
+	ID                   int
+	Command              string
+	Lines                int
+	Started, Ended, Last console.Time
+	State                boundary.State
+	// BitBake and Pytest are what it ran; nil when it did not.
+	BitBake *bitbake.Call
+	Pytest  *Pytest
+	// Push is what a push to the cache reported.
+	Push *boundary.CachePush
 }
 
 // Read reads one step. An open step can still print; an aborted one was cut off with its run.
 func Read(s console.Step, open, aborted bool) Step {
-	out := Step{ID: s.ID, Command: s.Command, LineCount: len(s.Lines)}
+	out := Step{ID: s.ID, Command: s.Command, Lines: len(s.Lines)}
 	for _, l := range s.Lines {
 		if l.At != 0 {
 			out.Started, out.Last = cmp.Or(out.Started, l.At), l.At
@@ -56,10 +38,9 @@ func Read(s console.Step, open, aborted bool) Step {
 		out.Ended = out.Last
 	}
 	switch {
-	case isBitBake(s.Lines):
-		out.BitBake = readBitBake(s.Lines)
-		out.Machine = out.BitBake.machine
-		out.State = out.BitBake.state(s.Failed, open, aborted)
+	case bitbake.Ran(s.Lines):
+		out.BitBake = bitbake.Read(s.Lines)
+		out.State = stateOf(out.BitBake, s.Failed, open, aborted)
 	case isPytest(s.Lines):
 		out.Pytest = readPytest(s.Lines)
 		out.State = out.Pytest.state(s.Failed, open, aborted)
@@ -67,48 +48,50 @@ func Read(s console.Step, open, aborted bool) Step {
 		out.Push = readPush(s.Lines)
 		switch {
 		case open:
-			out.State = StateRunning
+			out.State = boundary.StateRunning
 		case !s.Failed:
-			out.State = StatePassed
+			out.State = boundary.StatePassed
 		case aborted:
-			out.State = StateAborted
+			out.State = boundary.StateAborted
 		default:
-			out.State = StateFailed
+			out.State = boundary.StateFailed
 		}
 	}
 	return out
 }
 
-func (b *BitBake) state(failed, open, aborted bool) State {
+func stateOf(c *bitbake.Call, failed, open, aborted bool) boundary.State {
+	broke := slices.ContainsFunc(c.Ran, func(t bitbake.Task) bool { return t.Failed })
+	erred := slices.ContainsFunc(c.Issues, func(i *bitbake.Issue) bool { return i.Level == "ERROR" })
 	switch {
-	case aborted && !open && b.Summary == nil:
-		return StateAborted
-	case failed, len(b.Failed) > 0, b.Summary != nil && b.Summary.Failed > 0, b.ErrorCount > 0 && !open:
-		return StateFailed
-	case open && b.Phase != phaseFinished:
-		return StateRunning
-	case b.Summary != nil:
-		return StatePassed
+	case aborted && !open && c.Summary == nil:
+		return boundary.StateAborted
+	case failed, broke, c.Summary != nil && c.Summary.Failed > 0, erred && !open:
+		return boundary.StateFailed
+	case c.Summary != nil:
+		return boundary.StatePassed
+	case open:
+		return boundary.StateRunning
 	}
-	return StateUnknown
+	return boundary.StateUnknown
 }
 
-func (p *Pytest) state(failed, open, aborted bool) State {
+func (p *Pytest) state(failed, open, aborted bool) boundary.State {
 	n := p.Outcomes()
 	bad := n[Failed]+n[Errored] > 0
 	switch {
 	case aborted && !open && p.Counts == nil:
-		return StateAborted
+		return boundary.StateAborted
 	case p.Counts != nil && !bad:
-		return StatePassed
+		return boundary.StatePassed
 	case p.Counts != nil, failed:
-		return StateFailed
+		return boundary.StateFailed
 	case open:
-		return StateRunning
+		return boundary.StateRunning
 	case bad:
-		return StateFailed
+		return boundary.StateFailed
 	}
-	return StateUnknown
+	return boundary.StateUnknown
 }
 
 // Report is a run's test report as Jenkins gives it.
@@ -166,7 +149,7 @@ func (p *Pytest) modules() []string {
 		}
 	}
 	for _, f := range p.Files {
-		add(f.File)
+		add(f.Name)
 	}
 	if len(p.Files) == 0 {
 		for _, t := range p.Tests {
@@ -223,15 +206,15 @@ func (s *Step) Complete(report *Report) {
 			added = append(added, t)
 		}
 	}
-	p.Tests, p.Files, p.Unnamed = added, []File{}, []Unnamed{}
+	p.Tests, p.Files, p.Unnamed = added, nil, nil
 }
 
 // unlisted is a test that only the report names.
 func (p *Pytest) unlisted(c Case, id, heading string, took *int64) Test {
 	t := Test{ID: id, Outcome: c.outcome(), Took: took, Message: c.message()}
-	if i := slices.IndexFunc(p.Unnamed, func(u Unnamed) bool { return u.Name == heading }); i >= 0 {
+	if i := slices.IndexFunc(p.Unnamed, func(u Unnamed) bool { return u.Heading == heading }); i >= 0 {
 		u := p.Unnamed[i]
-		t.Message, t.Brief, t.failure = cmp.Or(u.Message, t.Message), u.Brief, u.lines
+		t.Message, t.Brief, t.failure = cmp.Or(u.Message, t.Message), &u.Brief, u.lines
 	} else if text := cmp.Or(c.Details, c.Trace); t.Outcome == Failed && text != "" {
 		t.Brief = new(summarise(strings.Split(text, "\n")))
 	}

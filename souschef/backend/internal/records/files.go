@@ -2,6 +2,7 @@ package records
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"errors"
 	"fmt"
@@ -10,6 +11,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/bitbake"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 )
 
 // maxUnpacked bounds the memory one archive may take.
@@ -19,8 +23,8 @@ const maxUnpacked = 256 << 20
 type Files map[string]string
 
 // ReadArchive reads the gzipped tar a pipeline keeps of a build.
-func ReadArchive(r io.Reader) (Files, error) {
-	unzipped, err := gzip.NewReader(r)
+func ReadArchive(packed []byte) (Files, error) {
+	unzipped, err := gzip.NewReader(bytes.NewReader(packed))
 	if err != nil {
 		return nil, fmt.Errorf("the kept files are not a gzipped tar: %w", err)
 	}
@@ -44,32 +48,32 @@ func ReadArchive(r io.Reader) (Files, error) {
 	}
 }
 
-// measure replaces a call's times with buildstats' own, adds what each task cost, and returns how busy the processor
-// was by epoch second. Buildstats names a call by a time of its own, so it is the one that started within the call.
-func (f Files) measure(c *Call) map[int64]float64 {
+// measure replaces the times of a call's tasks with buildstats' own, adds what each cost, and returns how busy the
+// processor was by epoch second. Buildstats names a call by a time of its own, so it is the one that started within it.
+func (f Files) measure(c *bitbake.Call, ran, restored []boundary.Task) map[int64]float64 {
 	root := ""
 	for name, text := range f {
 		if path.Base(name) != "build_stats" {
 			continue
 		}
 		at := seconds(fields(text)["Build Started"])
-		if at >= c.Started && at <= c.Started+c.Duration {
+		if at >= int64(c.Started) && at <= int64(c.Last) {
 			root = path.Dir(name)
 		}
 	}
 	if root == "" {
 		return nil
 	}
-	for i := range c.Tasks {
-		measured(&c.Tasks[i], f[path.Join(root, c.Tasks[i].pf, "do_"+c.Tasks[i].Name)])
+	for i, t := range c.Ran {
+		measured(&ran[i], f[path.Join(root, t.PF, "do_"+t.Name)])
 	}
-	for i := range c.restores {
-		measured(&c.restores[i], f[path.Join(root, c.restores[i].pf, "do_"+c.restores[i].Name+"_setscene")])
+	for i, t := range c.Restored {
+		measured(&restored[i], f[path.Join(root, t.PF, "do_"+t.Name+"_setscene")])
 	}
 	return processor(f[path.Join(root, "reduced_proc_stat.log")])
 }
 
-func measured(t *Task, text string) {
+func measured(t *boundary.Task, text string) {
 	v := fields(text)
 	start, end := seconds(v["Started"]), seconds(v["Ended"])
 	if start == 0 || end == 0 {
@@ -79,7 +83,7 @@ func measured(t *Task, text string) {
 	cpu := 10 * (whole(v["utime"]) + whole(v["stime"]) + whole(v["cutime"]) + whole(v["cstime"]))
 	rss := max(whole(v["rusage ru_maxrss"]), whole(v["Child rusage ru_maxrss"]))
 	written := whole(v["IO write_bytes"])
-	t.Start, t.End, t.CPU, t.RSS, t.Written = start, end, &cpu, &rss, &written
+	t.Start, t.End, t.CPUMs, t.RssKib, t.Written = start, end, &cpu, &rss, &written
 }
 
 // processor reads pairs of lines: an epoch second, then the shares of user, system and input-output time.
@@ -96,38 +100,22 @@ func processor(text string) map[int64]float64 {
 	return out
 }
 
-// Image is what a build's image holds.
-type Image struct {
-	RootfsKiB int64             `json:"rootfs_kib"`
-	Packages  []Package         `json:"packages"`
-	Needs     [][2]int          `json:"needs"`
-	Licences  map[string]string `json:"licences"`
-}
-
-// Package is one installed package.
-type Package struct {
-	Name    string `json:"name"`
-	Recipe  string `json:"recipe"`
-	Version string `json:"version"`
-	KiB     int64  `json:"kib"`
-}
-
 // image reads one image from buildhistory; nil when it was not kept. A build that had nothing to do names no recipe: its
 // image is the one already there.
-func (f Files) image(machine, recipe string) *Image {
+func (f Files) image(machine, recipe string) *boundary.ImageRecord {
 	dir := f.imageDir(machine, recipe)
 	if dir == "" {
 		return nil
 	}
-	i := &Image{
-		RootfsKiB: whole(fields(f[path.Join(dir, "image-info.txt")])["IMAGESIZE"]),
-		Packages:  []Package{}, Needs: [][2]int{}, Licences: map[string]string{},
+	i := &boundary.ImageRecord{
+		RootfsKib: whole(fields(f[path.Join(dir, "image-info.txt")])["IMAGESIZE"]),
+		Packages:  []boundary.Package{}, Needs: []boundary.Need{}, Licences: map[string]string{},
 	}
 	index := map[string]int{}
 	for line := range strings.Lines(f[path.Join(dir, "installed-package-info.txt")]) {
 		if v := strings.Fields(line); len(v) >= 5 {
 			index[v[0]] = len(i.Packages)
-			i.Packages = append(i.Packages, Package{Name: v[0], Recipe: v[2], Version: v[3], KiB: whole(v[4])})
+			i.Packages = append(i.Packages, boundary.Package{Name: v[0], Recipe: v[2], Version: v[3], Kib: whole(v[4])})
 		}
 	}
 	for line := range strings.Lines(f[path.Join(dir, "depends.dot")]) {
@@ -135,7 +123,7 @@ func (f Files) image(machine, recipe string) *Image {
 		needer, known := index[strings.Trim(from, `" `)]
 		needed, held := index[firstQuoted(to)]
 		if found && known && held {
-			i.Needs = append(i.Needs, [2]int{needer, needed})
+			i.Needs = append(i.Needs, boundary.Need{Package: needer, Needs: needed})
 		}
 	}
 	f.licences(i)
@@ -156,10 +144,10 @@ func (f Files) imageDir(machine, recipe string) string {
 	return dir
 }
 
-func (f Files) licences(i *Image) {
+func (f Files) licences(i *boundary.ImageRecord) {
 	for name, text := range f {
 		recipe := path.Base(path.Dir(name))
-		if path.Base(name) == "latest" && slices.ContainsFunc(i.Packages, func(p Package) bool { return p.Recipe == recipe }) {
+		if path.Base(name) == "latest" && slices.ContainsFunc(i.Packages, func(p boundary.Package) bool { return p.Recipe == recipe }) {
 			if l := strings.Trim(fields(text)["LICENSE"], `"`); l != "" {
 				i.Licences[recipe] = l
 			}

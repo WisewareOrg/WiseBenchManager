@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/live"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/mock"
 )
 
@@ -107,12 +107,12 @@ func text(s *string) string {
 
 func TestARunShowsUnderTheNamesItsPipelineGave(t *testing.T) {
 	at := start(t, mock.New(time.Now()))
-	core := ask[live.Snapshot](t, at+"/api/now?t=core")
+	core := ask[boundary.Snapshot](t, at+"/api/overview")
 
 	var builds, tests, coming []string
 	for _, b := range core.Builds {
 		builds = append(builds, fmt.Sprintf("%d %s %s on %s: %s, %s", b.Number, text(b.Board), b.Label, text(b.Agent), b.State, b.Verdict))
-		same(t, "commit", text(b.Commit)+" "+text(b.Message), mock.Commit+" feat: riper")
+		same(t, "commit", text(b.Commit)+" "+text(b.CommitMessage), mock.Commit+" feat: riper")
 	}
 	for _, x := range core.Tests {
 		tests = append(tests, fmt.Sprintf("%d %s %s: %s, %s", x.Number, x.Dir, x.Label, x.State, x.Verdict))
@@ -134,43 +134,43 @@ func TestARunShowsUnderTheNamesItsPipelineGave(t *testing.T) {
 		"apple Unit checks: after the compile", "apple Soak runs: after the unit checks",
 		"pear Compile: Waits for a machine labelled big", "pear Unit checks: after the compile", "pear Soak runs: after the unit checks",
 	})
-	same(t, "queue", core.Queue, []live.Queued{{ID: 1, Job: "group/orchard", Why: "Waiting for big", Since: 1000}})
-	same(t, "machine", core.Agents[0].Running, &live.Running{Job: "group/orchard", Number: 3, Display: "group » orchard #3"})
-	same(t, "machine", core.Agents[1].State+" "+text(core.Agents[1].Reason), "offline Unplugged")
+	same(t, "queue", core.Queue, []boundary.QueueItem{{ID: 1, Job: "group/orchard", Why: "Waiting for big", Since: 1000}})
+	same(t, "machine", core.Agents[0].Running, &boundary.AgentRun{Job: "group/orchard", Number: 3, Display: "group » orchard #3"})
+	same(t, "machine", string(core.Agents[1].State)+" "+text(core.Agents[1].OfflineReason), "offline Unplugged")
 }
 
 func TestThePagesOfARun(t *testing.T) {
 	at := start(t, mock.New(time.Now()))
-	run := at + "/api/now?t="
+	run := at + "/api/"
 
-	build := ask[live.BuildPage](t, run+"build:group/orchard%231:apple")
+	build := ask[boundary.BuildPage](t, run+"builds/group%2Forchard/1/apple")
 	same(t, "image", build.Build.Image.Name, "apple.img")
 	same(t, "uploaded", build.Build.Cache.Push.Uploaded, 2)
-	same(t, "warnings", build.Steps[0].BitBake.Warnings, []string{"WARNING: the oven is <hot>"})
-	same(t, "link", text(build.Link), "http://jenkins.example/job/group/job/orchard/1/")
+	same(t, "warnings", build.Steps[0].Bitbake.Warnings, []string{"WARNING: the oven is <hot>"})
+	same(t, "link", text(build.JenkinsLink), "http://jenkins.example/job/group/job/orchard/1/")
 	same(t, "others", len(build.Others), 2)
 
-	soak := ask[live.TestPage](t, run+"test:group/orchard%231:apple:soak_dir")
+	soak := ask[boundary.TestPage](t, run+"tests/group%2Forchard/1/apple/soak_dir")
 	failed := soak.Step.Pytest.Tests[1]
-	same(t, "failure", []string{failed.ID, text(failed.Message), text(failed.Brief.Doc), text(failed.Brief.Call), text(failed.Brief.At)}, []string{
+	same(t, "failure", []string{failed.ID, text(failed.Message), text(failed.Summary.Doc), text(failed.Summary.Call), text(failed.Summary.At)}, []string{
 		"checks/soak_dir/test_y.py::TestY::test_dry", "assert 3 == 0", "The barrel stays dry.", "assert wet == 0", "tests/soak_dir/test_y.py:12",
 	})
-	unit := ask[live.TestPage](t, run+"test:group/orchard%231:apple:unit_checks")
+	unit := ask[boundary.TestPage](t, run+"tests/group%2Forchard/1/apple/unit_checks")
 	same(t, "a test only the report has", unit.Step.Pytest.Tests[0].ID, "checks/unit_checks/test_x.py::test_lost")
 
 	tests := at + "/api/tests/group%2Forchard/1/apple/"
-	ripe := ask[live.Output](t, tests+"unit_checks?id=checks/unit_checks/test_x.py::test_a[ORC1]")
-	same(t, "output", ripe, live.Output{Lines: []string{"it is ripe"}, Total: 1, Failure: []string{}})
-	lost := ask[live.Output](t, tests+"unit_checks?id=checks/unit_checks/test_x.py::test_lost")
+	ripe := ask[boundary.Output](t, tests+"unit_checks/output/checks%2Funit_checks%2Ftest_x.py::test_a%5BORC1%5D/0")
+	same(t, "output", ripe, boundary.Output{Lines: []string{"it is ripe"}, Total: 1, Failure: []string{}})
+	lost := ask[boundary.Output](t, tests+"unit_checks/output/checks%2Funit_checks%2Ftest_x.py::test_lost/0")
 	same(t, "failure from the report", lost.Failure, []string{"from the tree", "it fell"})
-	log := ask[live.Log](t, at+"/api/runs/group%2Forchard/1/log?node=8")
-	same(t, "log", []any{log.Scope, log.Total}, []any{"push", 2})
+	log := ask[boundary.Log](t, at+"/api/runs/group%2Forchard/1/log/8/1")
+	same(t, "log", []any{log.Scope, log.Total, strings.Count(log.Text, "\n")}, []any{"push", 2, 0})
 
 	status, body := get(t, at+"/download/group%2Forchard/1/out/apple.img")
 	same(t, "download", []any{status, body}, []any{200, "image"})
 	for _, path := range []string{
-		"/download/group%2Forchard/1/out/other.img", "/api/tests/group%2Forchard/1/apple/unit_checks?id=none",
-		"/api/runs/group%2Forchard/99/log", "/api/nothing",
+		"/download/group%2Forchard/1/out/other.img", "/api/tests/group%2Forchard/1/apple/unit_checks/output/none/0",
+		"/api/runs/group%2Forchard/99/log/0/0", "/api/nothing",
 	} {
 		if status, _ := get(t, at+path); status != http.StatusNotFound {
 			t.Errorf("%s: %d", path, status)
@@ -182,38 +182,28 @@ func TestThePagesOfARun(t *testing.T) {
 
 func TestARunIsComparedWithTheOneBefore(t *testing.T) {
 	at := start(t, mock.New(time.Now()))
-	type change struct {
-		Name string `json:"name"`
-		Was  int64  `json:"was_kib"`
-		Now  int64  `json:"now_kib"`
-	}
-	type record struct {
-		Status string `json:"status"`
-		Image  struct {
-			Number  int      `json:"number"`
-			Changes []change `json:"changes"`
-		} `json:"image"`
-	}
-	var got record
+	var got boundary.RecordState
 	for range 100 {
-		if got = ask[record](t, at+"/api/builds/group%2Forchard/2/apple/record"); got.Status == "ready" {
+		if got = ask[boundary.RecordState](t, at+"/api/builds/group%2Forchard/2/apple/record"); got.Status == boundary.RecordStatusReady {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	same(t, "changes since run", got.Image.Number, 1)
-	same(t, "changes", got.Image.Changes, []change{{"kernel-image", 3000, 6000}})
+	same(t, "changes since run", got.Ready.Image.Number, 1)
+	same(t, "changes", got.Ready.Image.Changes, []boundary.Change{
+		{Name: "kernel-image", Recipe: "kernel", Was: "6.1", Now: "6.1", WasKib: 3000, NowKib: 6000},
+	})
 
-	missing := ask[[]map[string]any](t, at+"/api/caches/missing")
-	same(t, "missing", []any{len(missing), missing[0]["recipe"], missing[0]["built"]}, []any{1, "kernel", 2.0})
-	space := ask[map[string]any](t, at+"/api/caches/space")
-	same(t, "space", space["bytes"], float64(3<<20))
+	missing := ask[[]boundary.Missing](t, at+"/api/caches/missing")
+	same(t, "missing", []any{len(missing), missing[0].Recipe, missing[0].Built}, []any{1, "kernel", 2})
+	space := ask[boundary.Space](t, at+"/api/caches/space")
+	same(t, "space", space.Bytes, int64(3<<20))
 }
 
 func TestAStreamSaysWhenJenkinsStopsAnswering(t *testing.T) {
 	upstreams := mock.New(time.Now())
 	at := start(t, upstreams)
-	ask[live.Snapshot](t, at+"/api/now?t=core")
+	ask[boundary.Snapshot](t, at+"/api/overview")
 	res, err := http.Get(at + "/api/live?t=core")
 	if err != nil {
 		t.Fatal(err)

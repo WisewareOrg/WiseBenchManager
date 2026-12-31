@@ -17,20 +17,30 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/live"
-	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/steps"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/upstream"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/web"
 )
 
-func main() {
-	listen := flag.String("listen", "127.0.0.1:18090", "address to listen on")
-	pages := flag.String("pages", "build", "folder of the built pages")
-	flag.Parse()
+// exit is replaced by a test, so that main can end without the test.
+var exit = os.Exit
+
+func main() { exit(run(os.Args[1:])) }
+
+// run is the program with its arguments; it gives the exit status.
+func run(args []string) int {
+	flags := flag.NewFlagSet("souschef", flag.ContinueOnError)
+	listen := flags.String("listen", "127.0.0.1:18090", "address to listen on")
+	pages := flags.String("pages", "build", "folder of the built pages")
+	if flags.Parse(args) != nil {
+		return 2
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := serve(ctx, os.Getenv, *listen, *pages); err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		return 1
 	}
+	return 0
 }
 
 // serve reads the settings, starts reading Jenkins and bakery, and answers until the context ends.
@@ -46,50 +56,33 @@ func serve(ctx context.Context, env func(string) string, listen, pages string) e
 	}
 	jenkins := upstream.Jenkins{URL: env("JENKINS_URL"), User: env("JENKINS_USER"), Password: env("JENKINS_PASSWORD")}
 	links := live.Links{Jenkins: cmp.Or(env("JENKINS_PUBLIC_URL"), jenkins.URL)}
-	space := &builds.Scale{Objects: func(context.Context) ([]upstream.Object, error) { return nil, live.ErrUnknown }}
 	var bakery *upstream.Bakery
 	if at := env("BAKERY_URL"); at != "" {
 		only := strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' })
 		bakery = &upstream.Bakery{URL: at, Org: env("BAKERY_ORG"), Only: only}
 		links.Bakery = cmp.Or(env("BAKERY_PUBLIC_URL"), at)
-		space.Objects = bakery.Objects
 	}
 	all := live.New(jenkins, bakery, links)
-	keeper := builds.New(finished(all), jenkins, env("SOUSCHEF_RECORDS_DIR"))
+	keeper := builds.New(all.Finished, jenkins, env("SOUSCHEF_RECORDS_DIR"))
 	server := &http.Server{
-		Handler:           web.Server{Live: all, Builds: keeper, Space: space, Jenkins: jenkins, Pages: pages}.Handler(),
+		Handler:           web.Server{Live: all, Builds: keeper, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Pages: pages}.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// The streams end with the program.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 		Addr:        listen,
 	}
 	go all.Run(ctx)
-	go keeper.Run(ctx)
-	context.AfterFunc(ctx, func() {
-		if err := server.Close(); err != nil {
-			log.Print(err)
-		}
-	})
-	log.Print("listening on ", listen)
-	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
-	return nil
-}
-
-// finished lists the builds that are over, once Jenkins has been read.
-func finished(all *live.Live) func(context.Context) []builds.Build {
-	return func(ctx context.Context) []builds.Build {
+	go func() {
 		all.First(ctx)
-		var out []builds.Build
-		for _, b := range all.Topic("core").(live.Snapshot).Builds {
-			if b.State != steps.StateRunning {
-				out = append(out, builds.Build{
-					Job: b.Job, Number: b.Number, Board: cmp.Or(*cmp.Or(b.Board, new("")), live.NoBoard), Steps: b.Steps,
-					Commit: b.Commit, Running: b.RunRunning,
-				})
-			}
-		}
-		return out
+		keeper.Run(ctx)
+	}()
+	log.Print("listening on ", listen)
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.ListenAndServe() }()
+	select {
+	case err := <-stopped:
+		return err
+	case <-ctx.Done():
+		return server.Close()
 	}
 }

@@ -6,3 +6,5 @@
 /data/
 /screenshots/
 /coverage
+/src/lib/boundary.ts
+/backend/internal/boundary/boundary.gen.go

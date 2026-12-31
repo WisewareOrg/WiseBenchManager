@@ -1,9 +1,5 @@
 /** One list of tests per step, whichever source names them. */
-import { testName } from './words';
-import type { StepView } from './types';
-
-/** How a test is drawn: passed, failed, skipped or still running. */
-export type CellState = 'passed' | 'failed' | 'skipped' | 'running';
+import type { BuildItem, CellState, StepView, TestRow, TestRunItem } from './boundary';
 
 /** One test of a step as the pages list it. */
 export interface TestItem {
@@ -16,17 +12,8 @@ export interface TestItem {
   ms: number | null;
   t0: number | null;
   message: string | null;
-  row: NonNullable<StepView['pytest']>['tests'][number] | null;
+  row: TestRow | null;
 }
-
-const cell = (o: string): CellState =>
-  o === 'error' || o === 'failed'
-    ? 'failed'
-    : o === 'xfailed' || o === 'skipped'
-      ? 'skipped'
-      : o === 'running'
-        ? 'running'
-        : 'passed';
 
 /** The tests of a step: the named ones, or one entry per result when the run printed only per-file results. */
 export function listTests(step: StepView, now: number): TestItem[] {
@@ -34,10 +21,12 @@ export function listTests(step: StepView, now: number): TestItem[] {
   if (!p) return [];
   if (p.tests.length) {
     return p.tests.map((t) => ({
-      ...testName(t.id),
       id: t.id,
-      state: cell(t.outcome),
-      ms: t.outcome === 'running' ? (t.t0 ? now - t.t0 : null) : t.ms,
+      suite: t.suite,
+      name: t.name,
+      tag: t.tag,
+      state: t.state,
+      ms: t.state === 'running' ? (t.t0 ? now - t.t0 : null) : t.ms,
       t0: t.t0,
       message: t.message,
       row: t,
@@ -45,32 +34,17 @@ export function listTests(step: StepView, now: number): TestItem[] {
   }
   return p.files.flatMap((f) =>
     f.results.map((r, i) => ({
-      suite: testName(f.file).suite,
+      suite: f.suite,
       name: null,
       tag: null,
       id: `${f.file} #${String(i + 1)}`,
-      state: cell(r),
+      state: r,
       ms: null,
       t0: null,
       message: null,
       row: null,
     })),
   );
-}
-
-/** The failures a run reported without a test of their own, named like tests. */
-export function unnamedFailures(step: StepView): Array<{
-  id: string;
-  name: string;
-  tag: string | null;
-  suite: string;
-  message: string | null;
-  summary: NonNullable<StepView['pytest']>['unnamed'][number]['summary'];
-}> {
-  return (step.pytest?.unnamed ?? []).map((u) => {
-    const t = testName('x::' + u.name.replace(/^[^.[]+\./, ''));
-    return { id: u.name, name: t.name, tag: t.tag, suite: t.suite, message: u.message, summary: u.summary };
-  });
 }
 
 /** How many of the tests are in a state. */
@@ -82,3 +56,7 @@ export function totalOf(step: StepView, list: TestItem[]): number | null {
   if (selected) return selected;
   return step.pytest?.counts ? list.length : null;
 }
+
+/** Whether a test run is of the same Jenkins run and board type as a build: it ran on that build's image. */
+export const sameRun = (a: TestRunItem, b: BuildItem): boolean =>
+  a.job === b.job && a.number === b.number && a.board === b.board;

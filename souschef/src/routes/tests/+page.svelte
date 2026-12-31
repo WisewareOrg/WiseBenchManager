@@ -4,7 +4,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { buildHref, testHref } from '#lib/format';
+  import { runHref, testHref } from '#lib/format';
   import { getLive } from '#lib/live.svelte';
   import { clock, dur, plural, short } from '#lib/words';
   import Lead from '#lib/components/Lead.svelte';
@@ -57,7 +57,7 @@
   {#if list.length}
     <div class="rows">
       {#each coming as c (`${c.job}${String(c.number)}${c.board}${c.step}`)}
-        <a class="run-row" href={resolve(buildHref(c.job, c.number, c.board))}>
+        <a class="run-row" href={resolve(runHref(c.job, c.number))}>
           <Mark state="notreached" />
           <span>
             <b>{c.job} #{c.number}</b><span class="small faint" style="display: block">{c.label}, to come</span>

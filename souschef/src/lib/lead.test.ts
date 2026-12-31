@@ -10,7 +10,7 @@ import {
   testsLead,
 } from './lead';
 import { buildItem, failedItem, sayText, snapshot, testItem } from '../../tests/support/views';
-import type { AgentView } from './types';
+import type { AgentView } from './boundary';
 
 const agent = (over: Partial<AgentView> = {}): AgentView => ({
   name: 'rig7',

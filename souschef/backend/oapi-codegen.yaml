@@ -1,0 +1,14 @@
+# Only the types: the routes bind no parameter by generated code, whose error branches no request can reach.
+# Paths are relative to internal/boundary, where `go generate` runs.
+package: boundary
+output: boundary.gen.go
+generate:
+  models: true
+output-options:
+  skip-prune: true
+  # These two are an Item and their own part; doc.go joins them, where the generator would copy Item into both.
+  exclude-schemas: [BuildItem, TestRunItem]
+  skip-enum-validate: true
+  name-normalizer: ToCamelCaseWithInitialisms
+compatibility:
+  always-prefix-enum-values: true

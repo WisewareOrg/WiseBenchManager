@@ -5,7 +5,8 @@
   import { buildHref } from '#lib/format';
   import { getLive } from '#lib/live.svelte';
   import { clock, dur, pct, plural, short, size } from '#lib/words';
-  import { sameRun, type BuildItem } from '#lib/types';
+  import type { BuildItem } from '#lib/boundary';
+  import { sameRun } from '#lib/tests';
   import Lead from '#lib/components/Lead.svelte';
   import Mark from '#lib/components/Mark.svelte';
   import { buildsLead, newestBuilds } from '#lib/lead';
@@ -55,7 +56,7 @@
         {const ms = $derived(b.durationMs ?? (b.startedAt ? live.now - b.startedAt : 0))}
         <a
           class={['build-row', nowBad.includes(b) && 'now-bad']}
-          href={resolve(buildHref(b.job, b.number, b.board))}
+          href={resolve(buildHref(b.job, b.number, b.page))}
           data-sveltekit-preload-data="hover"
         >
           <Mark state={b.state} />

@@ -1,10 +1,10 @@
 <!-- @component One failed test: its reason, its call, the earlier run that reached it and the whole failure. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { testHref } from '#lib/format';
+  import { ask } from '#lib/ask';
+  import { boardAt, testHref } from '#lib/format';
   import { dur } from '#lib/words';
-  import type { FailureSummary, TestRow } from '#lib/types';
-  import type { TestRunItem } from '#lib/types';
+  import { getOutput, type Failure, type TestRow, type TestRunItem } from '#lib/boundary';
   import Mark from './Mark.svelte';
 
   const {
@@ -12,15 +12,13 @@
     summary,
     message,
     earlier,
-    endpoint,
     run,
     pending = false,
   }: {
     t: { id: string; name: string | null; tag: string | null; ms?: number | null };
-    summary: FailureSummary | null | undefined;
+    summary: Failure | null | undefined;
     message: string | null;
     earlier: TestRow['earlier'];
-    endpoint: string;
     run: TestRunItem;
     /** The suite is still running, so pytest has not yet printed why this test failed. */
     pending?: boolean;
@@ -37,8 +35,8 @@
   let whole = $state<string[] | null>(null);
   async function load(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open || whole) return;
-    const res = await globalThis.fetch(`${endpoint}?id=${encodeURIComponent(t.id)}&after=0`).catch(() => null);
-    if (res?.ok) whole = ((await res.json()) as { failure: string[] }).failure;
+    const answer = await ask(getOutput(run.job, run.number, boardAt(run.board), run.dir, t.id, 0));
+    if (answer) whole = answer.failure;
   }
 </script>
 

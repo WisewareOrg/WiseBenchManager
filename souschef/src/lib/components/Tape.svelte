@@ -4,7 +4,7 @@
   import { testHref } from '#lib/format';
   import { dur } from '#lib/words';
   import type { TestItem } from '#lib/tests';
-  import type { TestRunItem } from '#lib/types';
+  import type { TestRunItem } from '#lib/boundary';
 
   const {
     list,

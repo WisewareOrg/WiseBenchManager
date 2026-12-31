@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -26,8 +27,6 @@ const (
 	beat = 4 * time.Second
 	// patience is how long a page waits for the first reading of Jenkins before it shows what there is.
 	patience = 20 * time.Second
-	// logLines is how much of a console is shown unless all of it is asked for.
-	logLines = 4000
 )
 
 // Server is what the answers come from.
@@ -40,54 +39,62 @@ type Server struct {
 	Pages string
 }
 
-// Handler is the routes.
+// Handler is the routes. Those under /api, but for the stream, are the contract's.
 func (s Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { write(w, "ok") })
+	mux.HandleFunc("GET /healthz", ask(func(*http.Request) (any, error) { return "ok", nil }))
 	mux.HandleFunc("GET /api/live", s.stream)
-	mux.HandleFunc("GET /api/now", s.now)
-	mux.HandleFunc("GET /api/builds/{job}/{number}/{board}/record", run(func(_ context.Context, r *http.Request, job string, number int) (any, error) {
-		return s.Builds.Of(job, number, r.PathValue("board")), nil
+	mux.HandleFunc("GET /api/overview", ask(func(r *http.Request) (any, error) {
+		s.ready(r)
+		return s.Live.Overview(), nil
 	}))
-	mux.HandleFunc("GET /api/caches/missing", func(w http.ResponseWriter, _ *http.Request) { answer(w, s.Builds.Missing(), nil) })
-	mux.HandleFunc("GET /api/caches/space", func(w http.ResponseWriter, r *http.Request) {
-		space, err := s.Space.Weigh(r.Context())
-		answer(w, space, err)
-	})
-	mux.HandleFunc("GET /api/runs/{job}/{number}/log", run(func(ctx context.Context, r *http.Request, job string, number int) (any, error) {
-		most := logLines
-		if r.FormValue("all") != "" {
-			most = 0
-		}
-		return s.Live.Log(ctx, job, number, whole(r, "node"), most)
+	mux.HandleFunc("GET /api/builds/{job}/{number}/{board}", ask(func(r *http.Request) (any, error) {
+		s.ready(r)
+		return s.Live.Build(r.PathValue("job"), number(r), r.PathValue("board"))
 	}))
-	mux.HandleFunc("GET /api/tests/{job}/{number}/{board}/{dir}", run(func(ctx context.Context, r *http.Request, job string, number int) (any, error) {
-		return s.Live.Output(ctx, job, number, r.PathValue("board"), r.PathValue("dir"), r.FormValue("id"), whole(r, "after"))
+	mux.HandleFunc("GET /api/builds/{job}/{number}/{board}/record", ask(func(r *http.Request) (any, error) {
+		return s.Builds.Of(r.PathValue("job"), number(r), r.PathValue("board")), nil
 	}))
+	mux.HandleFunc("GET /api/tests/{job}/{number}/{board}/{dir}", ask(func(r *http.Request) (any, error) {
+		s.ready(r)
+		return s.Live.Tests(r.PathValue("job"), number(r), r.PathValue("board"), r.PathValue("dir"))
+	}))
+	mux.HandleFunc("GET /api/tests/{job}/{number}/{board}/{dir}/output/{test}/{after}", ask(func(r *http.Request) (any, error) {
+		return s.Live.Output(r.Context(), r.PathValue("job"), number(r), r.PathValue("board"), r.PathValue("dir"),
+			r.PathValue("test"), whole(r, "after"))
+	}))
+	mux.HandleFunc("GET /api/runs/{job}/{number}/log/{step}/{last}", ask(func(r *http.Request) (any, error) {
+		return s.Live.Log(r.Context(), r.PathValue("job"), number(r), whole(r, "step"), whole(r, "last"))
+	}))
+	mux.HandleFunc("GET /api/caches/missing", ask(func(*http.Request) (any, error) { return s.Builds.Missing(), nil }))
+	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
 	mux.HandleFunc("GET /download/{job}/{number}/{path...}", s.download)
 	mux.Handle("GET /api/", http.NotFoundHandler())
 	mux.HandleFunc("GET /", s.pages)
 	return mux
 }
 
-// whole is a number in the query; zero when there is none.
+// whole is a number in the address of a request; zero, which names no run, when it is none.
 func whole(r *http.Request, name string) int {
-	n, err := strconv.Atoi(r.FormValue(name))
+	n, err := strconv.Atoi(r.PathValue(name))
 	if err != nil {
 		return 0
 	}
 	return n
 }
 
-// run answers a question about one run.
-func run(ask func(ctx context.Context, r *http.Request, job string, number int) (any, error)) http.HandlerFunc {
+func number(r *http.Request) int { return whole(r, "number") }
+
+// ready waits until Jenkins has been read once, so that a page which opens as the program starts is not empty.
+func (s Server) ready(r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), patience)
+	defer cancel()
+	s.Live.First(ctx)
+}
+
+func ask(question func(r *http.Request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		number, err := strconv.Atoi(r.PathValue("number"))
-		if err != nil {
-			answer(w, nil, live.ErrUnknown)
-			return
-		}
-		body, err := ask(r.Context(), r, r.PathValue("job"), number)
+		body, err := question(r)
 		answer(w, body, err)
 	}
 }
@@ -103,30 +110,9 @@ func answer(w http.ResponseWriter, body any, err error) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	write(w, string(encode(body)))
-}
-
-// encode writes one of the program's own types, which always can be written.
-func encode(body any) []byte {
-	out, err := json.Marshal(body)
-	if err != nil {
-		panic(err)
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		log.Print("an answer broke off: ", err)
 	}
-	return out
-}
-
-func write(w io.Writer, text string) {
-	if _, err := io.WriteString(w, text); err != nil {
-		log.Print("the browser left before its answer: ", err)
-	}
-}
-
-// now is a topic once, for a page that opens.
-func (s Server) now(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), patience)
-	defer cancel()
-	s.Live.First(ctx)
-	answer(w, s.Live.Topic(r.FormValue("t")), nil)
 }
 
 // stream sends each topic asked for whenever it changes.
@@ -134,34 +120,33 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
-	send := func(topic string, payload []byte) error {
-		//nolint:gosec // both parts are JSON, in a stream that no browser shows as a page
-		_, err := fmt.Fprintf(w, "data: {\"topic\":%s,\"payload\":%s}\n\n", encode(topic), payload)
+	sent := map[string]string{}
+	send := func(topic string, payload any) error {
+		text, err := json.Marshal(map[string]any{"topic": topic, "payload": payload})
+		if err != nil || sent[topic] == string(text) {
+			return err
+		}
+		sent[topic] = string(text)
+		_, err = fmt.Fprintf(w, "data: %s\n\n", text)
 		return errors.Join(err, http.NewResponseController(w).Flush())
 	}
 	beats := time.NewTicker(beat)
 	defer beats.Stop()
-	sent := map[string]string{}
 	for {
 		changed := s.Live.Changed()
+		var err error
 		for _, topic := range r.URL.Query()["t"] {
-			payload := encode(s.Live.Topic(topic))
-			if sent[topic] == string(payload) {
-				continue
-			}
-			sent[topic] = string(payload)
-			if send(topic, payload) != nil {
-				return
-			}
+			err = errors.Join(err, send(topic, s.Live.Topic(topic)))
 		}
 		select {
-		case <-r.Context().Done():
-			return
 		case <-changed:
 		case <-beats.C:
-			if send("beat", encode(time.Now().UnixMilli())) != nil {
-				return
-			}
+			err = errors.Join(err, send("beat", time.Now().UnixMilli()))
+		case <-r.Context().Done():
+			err = r.Context().Err()
+		}
+		if err != nil {
+			return
 		}
 	}
 }
@@ -170,19 +155,18 @@ var notInAName = regexp.MustCompile(`[^\w.-]`)
 
 // download passes on a file a run archived, so the browser needs neither the address of Jenkins nor an account there.
 func (s Server) download(w http.ResponseWriter, r *http.Request) {
-	number, err := strconv.Atoi(r.PathValue("number"))
-	name, ok := s.Live.Download(r.PathValue("job"), number, r.PathValue("path"))
-	if err != nil || !ok {
+	job, at := r.PathValue("job"), r.PathValue("path")
+	if !s.Live.Archived(job, number(r), at) {
 		answer(w, nil, live.ErrUnknown)
 		return
 	}
-	file, size, err := s.Jenkins.Artifact(r.Context(), r.PathValue("job"), number, r.PathValue("path"))
+	file, size, err := s.Jenkins.Artifact(r.Context(), job, number(r), at)
 	if err != nil {
 		answer(w, nil, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+notInAName.ReplaceAllString(name, "_")+`"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+notInAName.ReplaceAllString(path.Base(at), "_")+`"`)
 	if size >= 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	}
@@ -194,26 +178,14 @@ func (s Server) download(w http.ResponseWriter, r *http.Request) {
 
 // pages gives a file of the built pages; any other address is a page, and the browser finds out which.
 func (s Server) pages(w http.ResponseWriter, r *http.Request) {
-	root, err := os.OpenRoot(s.Pages)
-	if err != nil {
-		http.Error(w, "the pages are not here", http.StatusInternalServerError)
-		return
-	}
-	defer root.Close() //nolint:errcheck // nothing was written
+	files := os.DirFS(s.Pages)
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-	if info, err := root.Stat(name); err != nil || info.IsDir() {
+	if info, err := fs.Stat(files, name); err != nil || info.IsDir() {
 		name = "index.html"
 	}
+	w.Header().Set("Cache-Control", "no-cache")
 	if strings.HasPrefix(name, "_app/immutable/") {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	} else {
-		w.Header().Set("Cache-Control", "no-cache")
 	}
-	file, err := root.Open(name)
-	if err != nil {
-		http.Error(w, "the pages are not here", http.StatusInternalServerError)
-		return
-	}
-	defer file.Close() //nolint:errcheck // it was only read
-	http.ServeContent(w, r, name, time.Time{}, file)
+	http.ServeFileFS(w, r, files, name) // #nosec G703 -- an fs.FS takes no name that leaves its folder
 }

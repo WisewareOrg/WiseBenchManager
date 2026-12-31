@@ -3,7 +3,7 @@
  * Pages read from it, so moving between them needs no request, and a change redraws only what it touches.
  */
 import { getContext, setContext } from 'svelte';
-import type { BuildPage, CacheSnapshot, Snapshot, TestPage } from './types';
+import type { BuildPage, CacheSnapshot, Snapshot, TestPage } from './boundary';
 
 const KEY = Symbol('live');
 /** The server sends something at least every 5 s; this long without any message and the page says it is not updating. */

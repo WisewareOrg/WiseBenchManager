@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the app, starts it against the mock Jenkins and bakery, and opens every page in a browser.
-# Run `npm ci` at the repository root first. Needs node, go, and a Chromium that playwright-core finds.
+# Run generate.sh first. Needs node, go, and a Chromium that playwright-core finds.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -26,7 +26,7 @@ app=$!
 
 # The server answers its first question once it has read Jenkins, so the sweep sees the runs.
 tries=0
-until curl -sf "http://127.0.0.1:18194/api/now?t=core" >/dev/null; do
+until curl -sf "http://127.0.0.1:18194/api/overview" >/dev/null; do
   tries=$((tries + 1))
   [ "$tries" -lt 50 ]
   sleep 0.2

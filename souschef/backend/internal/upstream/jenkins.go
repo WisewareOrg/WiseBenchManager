@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -24,11 +25,7 @@ func JobPath(job string) string {
 
 // JobOf is the full name of the job, and the number of the run when there is one, that an address of Jenkins names.
 func JobOf(address string) (job string, number int) {
-	u, err := url.Parse(address)
-	if err != nil {
-		return "", 0
-	}
-	parts := strings.Split(strings.Trim(u.EscapedPath(), "/"), "/")
+	parts := strings.Split(strings.Trim(address, "/"), "/")
 	var names []string
 	for i := 0; i+1 < len(parts); i++ {
 		if parts[i] != "job" {
@@ -45,28 +42,15 @@ func JobOf(address string) (job string, number int) {
 	return strings.Join(names, "/"), number
 }
 
-func (j Jenkins) get(ctx context.Context, path string, headers http.Header) (*http.Response, error) {
-	return send(ctx, "Jenkins", http.MethodGet, strings.TrimRight(j.URL, "/")+path, func(r *http.Request) {
-		if headers != nil {
-			r.Header = headers
-		}
-		r.SetBasicAuth(j.User, j.Password)
-	})
-}
+func (j Jenkins) address(path string) string { return strings.TrimRight(j.URL, "/") + path }
+
+func (j Jenkins) signed(r *http.Request) { r.SetBasicAuth(j.User, j.Password) }
 
 // JSON reads what Jenkins answers at a path under its root.
 func (j Jenkins) JSON(ctx context.Context, path string, into any) error {
 	ctx, cancel := context.WithTimeout(ctx, readTime)
 	defer cancel()
-	res, err := j.get(ctx, path, nil)
-	if err != nil {
-		return err
-	}
-	body, err := read("Jenkins", res)
-	if err != nil {
-		return err
-	}
-	return decode("Jenkins", body, into)
+	return fetch(ctx, "Jenkins", j.address(path), j.signed, into)
 }
 
 // Chunk is a part of a run's annotated console, and where to go on.
@@ -83,12 +67,13 @@ func (j Jenkins) Console(ctx context.Context, job string, number int, after Chun
 	ctx, cancel := context.WithTimeout(ctx, readTime)
 	defer cancel()
 	const state = "X-ConsoleAnnotator"
-	headers := http.Header{}
-	if after.State != "" {
-		headers.Set(state, after.State)
-	}
 	path := fmt.Sprintf("%s/%d/logText/progressiveHtml?start=%d", JobPath(job), number, after.Next)
-	res, err := j.get(ctx, path, headers)
+	res, err := send(ctx, "Jenkins", http.MethodGet, j.address(path), func(r *http.Request) {
+		j.signed(r)
+		if after.State != "" {
+			r.Header.Set(state, after.State)
+		}
+	})
 	if err != nil {
 		return Chunk{}, err
 	}
@@ -96,27 +81,11 @@ func (j Jenkins) Console(ctx context.Context, job string, number int, after Chun
 	if err != nil {
 		return Chunk{}, err
 	}
-	next := Chunk{string(body), after.Next, res.Header.Get("X-More-Data") == "true", after.State}
+	next := Chunk{string(body), after.Next, res.Header.Get("X-More-Data") == "true", cmp.Or(res.Header.Get(state), after.State)}
 	if size, err := strconv.ParseInt(res.Header.Get("X-Text-Size"), 10, 64); err == nil {
 		next.Next = size
 	}
-	if s := res.Header.Get(state); s != "" {
-		next.State = s
-	}
 	return next, nil
-}
-
-// StepLog is the console output of one pipeline step.
-func (j Jenkins) StepLog(ctx context.Context, job string, number, step int) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, readTime)
-	defer cancel()
-	res, err := j.get(ctx,
-		fmt.Sprintf("%s/%d/execution/node/%d/log/logText/progressiveText?start=0", JobPath(job), number, step), nil)
-	if err != nil {
-		return "", err
-	}
-	body, err := read("Jenkins", res)
-	return string(body), err
 }
 
 // Artifact opens a file a run archived; the length is -1 when Jenkins does not give one.
@@ -125,7 +94,8 @@ func (j Jenkins) Artifact(ctx context.Context, job string, number int, path stri
 	for i := range parts {
 		parts[i] = url.PathEscape(parts[i])
 	}
-	res, err := j.get(ctx, fmt.Sprintf("%s/%d/artifact/%s", JobPath(job), number, strings.Join(parts, "/")), nil)
+	at := j.address(fmt.Sprintf("%s/%d/artifact/%s", JobPath(job), number, strings.Join(parts, "/")))
+	res, err := send(ctx, "Jenkins", http.MethodGet, at, j.signed)
 	if err != nil {
 		return nil, 0, err
 	}

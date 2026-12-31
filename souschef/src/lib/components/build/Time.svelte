@@ -5,7 +5,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { recipes, tasks, timeSay } from '#lib/buildview';
-  import type { BuildRecord } from '#lib/records';
+  import type { BuildRecord } from '#lib/boundary';
   import { dur, plural } from '#lib/words';
   import Clock from './Clock.svelte';
 

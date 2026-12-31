@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/mock"
 )
@@ -34,7 +35,9 @@ func said(b Build, reported []Reported, write func(c *mock.Console)) []string {
 	return out
 }
 
-func branch(c *mock.Console) {
+func branch(c *mock.Console) { declares(c, plan) }
+
+func declares(c *mock.Console, plan string) {
 	c.Node(1, 0, "echo", "")
 	c.Line(1, plan)
 	c.Block(2, 0, "parallel", "")
@@ -77,6 +80,29 @@ func TestWhatARunComesTo(t *testing.T) {
 			write: func(c *mock.Console) { branch(c); c.Block(4, 3, "{ (compile (apple))", "compile (apple)") },
 			want:  []string{"Compile: running, Waiting for the machine", "Unit checks: after the compile", "Soak: after the unit checks"},
 		},
+		"a step runs whatever failed beside it when it does not follow that": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				declares(c, `bench-plan {"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build"},`+
+					`{"id":"unit","kind":"test"},{"id":"soak","kind":"test","after":["compile"]},{"id":"ship","kind":"test","after":["unit"]}]}]}`)
+				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), mock.Bitbake(true)...)
+				c.Step(12, c.Stage(10, 3, "unit (apple)", "bigbox"), "+ uv sync", "ERROR: script returned exit code 2")
+				c.Node(15, 3, "// stage", `startId="10"`)
+			},
+			want: []string{
+				"Compile: passed, Built, 75% from the cache", "Unit in unit_apple: failed, Stopped at uv sync",
+				"Soak: Waits for its turn", "Ship: will not run, the unit failed",
+			},
+		},
+		"a step follows what is above one that the pages do not show": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				declares(c, `bench-plan {"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build"},`+
+					`{"id":"pack","kind":"other"},{"id":"soak","kind":"test","runs_on":"rig"}]}]}`)
+				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), mock.Bitbake(false)...)
+			},
+			want: []string{"Compile: running, Building, 50% of tasks done", "Soak: after the compile"},
+		},
 		"without a plan or branches, Jenkins and pytest give the names": {
 			build:    Build{Result: "UNSTABLE"},
 			reported: []Reported{{ID: "4", Status: "SUCCESS", Started: 1, Duration: 9}, {Name: "check", Status: "UNSTABLE"}},
@@ -100,7 +126,7 @@ func TestWhatARunComesTo(t *testing.T) {
 }
 
 func TestAFileThatNamesTwoBoardTypesIsOfTheLonger(t *testing.T) {
-	r := &Run{Artifacts: []Artifact{{Path: "records/a4.tar.gz"}, {Path: "a4-64.img"}, {Path: "a4.img"}}}
+	r := &Run{Artifacts: []boundary.Artifact{{Path: "records/a4.tar.gz"}, {Path: "a4-64.img"}, {Path: "a4.img"}}}
 	lanes := []string{"a4", "a4-64"}
 	if got := []string{r.image("a4", lanes).Path, r.image("a4-64", lanes).Path}; !reflect.DeepEqual(got, []string{"a4.img", "a4-64.img"}) {
 		t.Errorf("got %q", got)
@@ -110,15 +136,19 @@ func TestAFileThatNamesTwoBoardTypesIsOfTheLonger(t *testing.T) {
 	}
 }
 
-func TestAStepIsNamedForWhatItRuns(t *testing.T) {
-	for command, want := range map[string]string{
-		"with-rig -x -- uv run pytest -v checks/soak_dir/": "Soak dir", "just build": "just build", "pytest -v": "pytest -v",
-	} {
-		if got := stepName(command); got != want {
-			t.Errorf("%s: %s", command, got)
-		}
+func TestASecondBuildOfABoardTypeHasAPageOfItsOwn(t *testing.T) {
+	c := &mock.Console{}
+	branch(c)
+	c.Step(6, c.Stage(4, 3, "image (apple)", "bigbox"), mock.Bitbake(true)...)
+	c.Step(12, c.Stage(10, 3, "debug image (apple)", "bigbox"), mock.Bitbake(true)...)
+	read := console.New()
+	read.Read(c.String())
+	r := Read(Source{Job: "orchard", Console: read})
+	var got []string
+	for _, b := range r.Builds {
+		got = append(got, fmt.Sprintf("%s wanted %d", b.Page, b.Cache.Wanted))
 	}
-	if got := plural(1_234_567, "task"); got != "1,234,567 tasks" {
-		t.Error(got)
+	if !reflect.DeepEqual(got, []string{"apple wanted 4", "apple~2 wanted 4"}) {
+		t.Errorf("got %q", got)
 	}
 }

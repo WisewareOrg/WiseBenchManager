@@ -6,29 +6,28 @@
   import { resolve } from '$app/paths';
   import { imageByRecipe } from '#lib/buildview';
   import { buildHref } from '#lib/format';
-  import { ask, recordUrl, type RecordState } from '#lib/records';
-  import type { BuildItem } from '#lib/types';
+  import { ask } from '#lib/ask';
+  import { getRecord, type BuildItem, type ReadyRecord } from '#lib/boundary';
   import { plural, size } from '#lib/words';
   import Changes from './Changes.svelte';
   import ImageMap from './ImageMap.svelte';
 
   const { build }: { build: BuildItem } = $props();
-  const url = $derived(recordUrl(build.job, build.number, build.board));
-  let got = $state<RecordState | null>(null);
+  let got = $state<ReadyRecord | null>(null);
   $effect(() => {
     let alive = true;
-    void ask<RecordState>(url).then((x) => {
-      if (alive) got = x;
+    void ask(getRecord(build.job, build.number, build.page)).then((x) => {
+      if (alive) got = x?.ready ?? null;
     });
     return () => {
       alive = false;
     };
   });
-  const base = $derived(buildHref(build.job, build.number, build.board));
-  const image = $derived(got?.status === 'ready' ? imageByRecipe(got.record) : null);
+  const base = $derived(buildHref(build.job, build.number, build.page));
+  const image = $derived(got && imageByRecipe(got.record));
 </script>
 
-{#if got?.status === 'ready' && image}
+{#if got && image}
   <div class="bake-cols" style="margin-top: 8px">
     <section class="panel">
       <p>

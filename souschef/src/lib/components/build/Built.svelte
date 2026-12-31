@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { Missing } from '#lib/records';
+  import type { Missing } from '#lib/boundary';
   import { dur } from '#lib/words';
 
   const { list, href, limit }: { list: Missing[]; href: (m: Missing) => string; limit: number } = $props();

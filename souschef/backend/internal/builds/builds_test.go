@@ -2,86 +2,97 @@ package builds
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/bitbake"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/records"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/upstream"
 )
 
-// mockJenkins holds the log of each build's one step and counts the reads.
-type mockJenkins struct {
-	logs  map[int]string
+// mockFiles is the archives of the runs: each gives what it is set to, and counts how often it is asked for.
+type mockFiles struct {
+	text  string
+	err   error
 	reads int
 }
 
-func (m *mockJenkins) StepLog(_ context.Context, _ string, number, _ int) (string, error) {
+func (m *mockFiles) Artifact(context.Context, string, int, string) (io.ReadCloser, int64, error) {
 	m.reads++
-	return m.logs[number], nil
+	return io.NopCloser(strings.NewReader(m.text)), 0, m.err
 }
 
-func (m *mockJenkins) Artifact(context.Context, string, int, string) (io.ReadCloser, int64, error) {
-	return nil, 0, upstream.ErrNotFound
-}
-
-// compiling is the log of a build that compiled each recipe for so many seconds.
-func compiling(seconds map[string]int) string {
-	b := &strings.Builder{}
-	fmt.Fprintln(b, "[2030-01-02T03:00:00Z] Loading cache...done.")
+// compiling is a call that compiled each recipe for so many seconds.
+func compiling(seconds map[string]int) []records.Call {
+	o := mock.Output{}
+	o.At(0, "Loading cache...done.")
 	for recipe, s := range seconds {
-		fmt.Fprintf(b, "[2030-01-02T03:00:00Z] NOTE: recipe %s-1.0-r0: task do_compile: Started\n", recipe)
-		fmt.Fprintf(b, "[2030-01-02T03:00:%02dZ] NOTE: recipe %s-1.0-r0: task do_compile: Succeeded\n", s, recipe)
+		o.Task(recipe+"-1.0-r0", "compile", 0, s, "Succeeded")
 	}
-	return b.String()
+	return []records.Call{{Step: 1, Call: bitbake.Read(o)}}
 }
 
 func TestABuildStandsAmongTheOthersOfItsBoard(t *testing.T) {
-	jenkins := &mockJenkins{logs: map[int]string{
-		1: compiling(map[string]int{"kernel": 30, "app": 5}),
-		2: compiling(map[string]int{"kernel": 20}),
-		3: compiling(map[string]int{"kernel": 40, "tool": 2}),
-		4: compiling(map[string]int{"kernel": 9}),
-	}}
-	list := []Build{
-		{Job: "j", Number: 4, Board: "b", Steps: []int{1}},
-		{Job: "j", Number: 3, Board: "a", Steps: []int{1}},
-		{Job: "j", Number: 2, Board: "a", Steps: []int{1}},
-		{Job: "j", Number: 1, Board: "a", Steps: []int{1}},
+	list, read := []Build{
+		{Job: "j", Number: 4, Page: "b", Calls: compiling(map[string]int{"kernel": 9})},
+		{Job: "j", Number: 3, Page: "a", Calls: compiling(map[string]int{"kernel": 40, "tool": 2})},
+		{Job: "j", Number: 2, Page: "a", Calls: compiling(map[string]int{"kernel": 20})},
+		{Job: "j", Number: 1, Page: "a", Calls: compiling(map[string]int{"kernel": 30, "app": 5})},
+	}, false
+	k := New(func() ([]Build, bool) { return list, read }, nil, "")
+	k.Refresh(t.Context())
+	if got := k.Of("j", 3, "a").Status; got != boundary.RecordStatusPending || k.Missing() != nil {
+		t.Errorf("before Jenkins was read: %s, missing %v", got, k.Missing())
 	}
-	k := New(func(context.Context) []Build { return list }, jenkins, "")
-	if got := k.Of("j", 3, "a").Status; got != "pending" {
-		t.Errorf("before anything was read: %s", got)
-	}
-	for range 2 {
-		if err := k.Refresh(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if jenkins.reads != 4 {
-		t.Errorf("four finished builds took %d reads", jenkins.reads)
-	}
+	read = true
+	k.Refresh(t.Context())
 
-	a := k.Of("j", 3, "a")
-	last := Last{"j", 3, "a"}
-	want := []Missing{
-		{Recipe: "kernel", Built: 3, Of: 3, Spent: 40_000, Last: last, How: "compiled"},
-		{Recipe: "tool", Built: 1, Of: 3, Spent: 2000, Last: last, How: "compiled"},
+	a := k.Of("j", 3, "a").Ready
+	last := boundary.LastBuild{Job: "j", Number: 3, Page: "a"}
+	want := []boundary.Missing{
+		{Recipe: "kernel", Built: 3, Of: 3, SpentMs: 40_000, Last: last, How: new(boundary.HowCompiled)},
+		{Recipe: "tool", Built: 1, Of: 3, SpentMs: 2000, Last: last, How: new(boundary.HowCompiled)},
 	}
-	if !slices.Equal(a.Built, want) {
+	if !reflect.DeepEqual(a.Built, want) {
 		t.Errorf("built %+v", a.Built)
 	}
-	if a.Layers.Number != 2 || a.Layers.Duration != 20_000 || !slices.Equal(a.EarlierCompiled, []int{1, 2}) {
+	if a.Layers.Number != 2 || a.Layers.DurationMs != 20_000 || !slices.Equal(a.EarlierCompiled, []int{1, 2}) {
 		t.Errorf("compared with %+v, earlier %v", a.Layers, a.EarlierCompiled)
 	}
-	if got := k.Of("j", 5, "a").Status; got != "none" {
+	if got := k.Of("j", 5, "a").Status; got != boundary.RecordStatusNone {
 		t.Errorf("a build that is not over: %s", got)
 	}
-
-	again := []Missing{{Recipe: "kernel", Built: 4, Of: 4, Spent: 99_000, Last: Last{"j", 4, "b"}}}
-	if got := k.Missing(); !slices.Equal(got, again) {
+	again := []boundary.Missing{{Recipe: "kernel", Built: 4, Of: 4, SpentMs: 99_000, Last: boundary.LastBuild{Job: "j", Number: 4, Page: "b"}}}
+	if got := k.Missing(); !reflect.DeepEqual(got, again) {
 		t.Errorf("missing %+v", got)
+	}
+}
+
+func TestABuildShowsWhateverItsFilesAre(t *testing.T) {
+	for name, c := range map[string]struct {
+		files mockFiles
+		reads int
+	}{
+		"a damaged archive is read once":            {mockFiles{text: "damaged"}, 1},
+		"one that Jenkins fails to give is retried": {mockFiles{err: errors.New("Jenkins is unreachable")}, 3},
+	} {
+		b := Build{Job: "j", Number: 1, Page: "a", Calls: compiling(map[string]int{"kernel": 3})}
+		k := New(func() ([]Build, bool) { return []Build{b}, true }, &c.files, "")
+		for _, b.Archived = range []bool{false, false, true, true, true} {
+			k.Refresh(t.Context())
+			if got := k.Of("j", 1, "a").Status; got != boundary.RecordStatusReady {
+				t.Errorf("%s: %s", name, got)
+			}
+		}
+		if c.files.reads != c.reads {
+			t.Errorf("%s: %d reads", name, c.files.reads)
+		}
 	}
 }
 
@@ -93,7 +104,9 @@ func TestWeighAddsUpByRecipe(t *testing.T) {
 		object("lib", "a", "package", 10), object("kernel", "a", "package", 100), object("kernel", "b", "package", 200),
 		object("kernel", "c", "deploy", 5), {Key: "other", Size: 1},
 	})
-	want := []Weight{{"kernel", 305, 3, 2}, {"lib", 10, 1, 1}}
+	want := []boundary.Weight{
+		{Recipe: "kernel", Bytes: 305, Objects: 3, Versions: 2}, {Recipe: "lib", Bytes: 10, Objects: 1, Versions: 1},
+	}
 	if got.Bytes != 316 || got.Objects != 5 || !slices.Equal(got.Recipes, want) {
 		t.Errorf("got %+v", got)
 	}

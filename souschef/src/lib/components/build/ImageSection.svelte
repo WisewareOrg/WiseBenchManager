@@ -5,7 +5,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { imageByRecipe } from '#lib/buildview';
-  import type { ReadyRecord } from '#lib/records';
+  import type { ReadyRecord } from '#lib/boundary';
   import { pct, plural, size } from '#lib/words';
   import Changes from './Changes.svelte';
   import ImageMap from './ImageMap.svelte';

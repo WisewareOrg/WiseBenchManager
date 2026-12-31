@@ -8,7 +8,8 @@
   import ImageContents from '#lib/components/build/ImageContents.svelte';
   import Mark from '#lib/components/Mark.svelte';
   import { downloadHref } from '#lib/components/links';
-  import { sameRun, type BuildItem } from '#lib/types';
+  import type { BuildItem } from '#lib/boundary';
+  import { sameRun } from '#lib/tests';
 
   const live = getLive();
   const core = $derived(live.core!);
@@ -45,7 +46,7 @@
       <div class="panel">
         <p class="title">No image yet</p>
         <p class="dim" style="margin-top: 8px">
-          {#if soon}<a class="link" href={resolve(buildHref(soon.job, soon.number, soon.board))}>
+          {#if soon}<a class="link" href={resolve(buildHref(soon.job, soon.number, soon.page))}>
               {soon.job} #{soon.number}
             </a> is building one now.{:else}No build Jenkins still holds archived one.{/if}
         </p>
@@ -58,7 +59,7 @@
       <div class={['panel', 'newest', v.state === 'failed' && 'failed', v.state === 'passed' && 'passed']}>
         <div>
           <p class="small faint">
-            Newest, from <a class="link" href={resolve(buildHref(b.job, b.number, b.board))}>
+            Newest, from <a class="link" href={resolve(buildHref(b.job, b.number, b.page))}>
               {b.job} #{b.number}
             </a>{b.startedAt ? ` at ${clock(b.startedAt)}` : ''}
           </p>
@@ -80,7 +81,7 @@
         {#each old as o (`${o.job}${String(o.number)}`)}
           {const t = $derived(tested(o))}
           <div style="grid-template-columns: 16px 130px minmax(0, 1fr) minmax(0, 1.4fr) 80px auto">
-            <Mark state={t.state} /><a class="link" href={resolve(buildHref(o.job, o.number, o.board))}>
+            <Mark state={t.state} /><a class="link" href={resolve(buildHref(o.job, o.number, o.page))}>
               {o.job} #{o.number}
             </a><span>{t.text}</span>
             <span class="dim cut"><span class="mono">{short(o.commit)}</span> {o.commitMessage ?? ''}</span>

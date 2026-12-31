@@ -66,7 +66,16 @@ func read(name string, res *http.Response) ([]byte, error) {
 	return body, nil
 }
 
-func decode(name string, body []byte, into any) error {
+// fetch reads an answer in JSON.
+func fetch(ctx context.Context, name, address string, prepare func(*http.Request), into any) error {
+	res, err := send(ctx, name, http.MethodGet, address, prepare)
+	if err != nil {
+		return err
+	}
+	body, err := read(name, res)
+	if err != nil {
+		return err
+	}
 	if json.Unmarshal(body, into) != nil {
 		return fmt.Errorf("%s sent an answer that cannot be read", name)
 	}

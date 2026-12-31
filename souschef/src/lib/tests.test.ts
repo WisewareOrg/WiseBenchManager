@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { count, listTests, totalOf, unnamedFailures } from './tests';
-import type { Outcome, PytestRun, StepView, TestRow } from './types';
+import { count, listTests, sameRun, totalOf } from './tests';
+import { buildItem, testItem } from '../../tests/support/views';
+import type { CellState, Pytest, StepView, TestRow } from './boundary';
 
-const row = (id: string, outcome: Outcome, extra: Partial<TestRow> = {}): TestRow => ({
+const row = (id: string, state: CellState, extra: Partial<TestRow> = {}): TestRow => ({
   id,
-  outcome,
+  suite: 'A b',
+  name: 'C d',
+  tag: null,
+  state,
   t0: null,
   ms: null,
   message: null,
@@ -13,7 +17,7 @@ const row = (id: string, outcome: Outcome, extra: Partial<TestRow> = {}): TestRo
   ...extra,
 });
 
-const run = (extra: Partial<PytestRun> = {}): PytestRun => ({
+const run = (extra: Partial<Pytest> = {}): Pytest => ({
   deselected: 0,
   selected: 0,
   tests: [],
@@ -23,9 +27,9 @@ const run = (extra: Partial<PytestRun> = {}): PytestRun => ({
   ...extra,
 });
 
-const step = (pytest: PytestRun | null): StepView => ({
+const step = (pytest: Pytest | null): StepView => ({
   id: 1,
-  command: 'pytest tests/host_suite',
+  name: 'Host suite',
   lineCount: 0,
   startedAt: null,
   endedAt: null,
@@ -40,18 +44,8 @@ describe('listTests', () => {
     expect(listTests(step(null), 0)).toEqual([]);
   });
 
-  it('draws each named test in the state its outcome gives', () => {
-    const rows = ['passed', 'xpassed', 'failed', 'error', 'skipped', 'xfailed', 'running'].map((o) =>
-      row(`test_a.py::test_${o}`, o as Outcome),
-    );
-
-    const states = listTests(step(run({ tests: rows })), 0).map((t) => t.state);
-
-    expect(states).toEqual(['passed', 'passed', 'failed', 'failed', 'skipped', 'skipped', 'running']);
-  });
-
-  it('names the suite, name and tag of a test and carries its row and message', () => {
-    const r = row('tests/test_a_b.py::test_c_d[TST001]', 'failed', { message: 'boom', t0: 5 });
+  it('carries what the server said of a test', () => {
+    const r = row('tests/test_a_b.py::test_c_d[TST001]', 'failed', { tag: 'TST001', message: 'boom', t0: 5 });
 
     const item = listTests(step(run({ tests: [r] })), 0).at(0)!;
 
@@ -89,7 +83,7 @@ describe('listTests', () => {
   });
 
   it('lists one entry per result when the run printed only per-file results', () => {
-    const files = [{ file: 'tests/test_a_b.py', results: ['passed', 'failed'] as Outcome[] }];
+    const files = [{ file: 'tests/test_a_b.py', suite: 'A b', results: ['passed', 'failed'] as CellState[] }];
 
     const items = listTests(step(run({ files })), 0);
 
@@ -107,27 +101,6 @@ describe('listTests', () => {
       },
       expect.objectContaining({ id: 'tests/test_a_b.py #2', state: 'failed' }),
     ]);
-  });
-});
-
-describe('unnamedFailures', () => {
-  it('lists nothing for a step that ran no pytest', () => {
-    expect(unnamedFailures(step(null))).toEqual([]);
-  });
-
-  it('names a failure without a test like a test, dropping the module prefix', () => {
-    const unnamed = [{ name: 'mod.test_a_b[TST002]', message: 'boom', lines: [], summary: null }];
-
-    const f = unnamedFailures(step(run({ unnamed }))).at(0)!;
-
-    expect(f).toEqual({
-      id: 'mod.test_a_b[TST002]',
-      name: 'A b',
-      tag: 'TST002',
-      suite: 'X',
-      message: 'boom',
-      summary: null,
-    });
   });
 });
 
@@ -158,5 +131,14 @@ describe('totalOf', () => {
   it('is unknown while the run goes on and has selected nothing, and for a step without pytest', () => {
     expect(totalOf(step(run()), [])).toBeNull();
     expect(totalOf(step(null), [])).toBeNull();
+  });
+});
+
+describe('sameRun', () => {
+  it('holds for a build and a test run of one Jenkins run and board type', () => {
+    expect(sameRun(testItem(), buildItem())).toBe(true);
+    expect(sameRun(testItem({ job: 'other' }), buildItem())).toBe(false);
+    expect(sameRun(testItem({ number: 2 }), buildItem())).toBe(false);
+    expect(sameRun(testItem({ board: null }), buildItem())).toBe(false);
   });
 });

@@ -11,7 +11,7 @@
   import { clock, dur } from '#lib/words';
   import Bar from './Bar.svelte';
   import Mark from './Mark.svelte';
-  import type { BuildItem, ComingItem, TestRunItem } from '#lib/types';
+  import type { BuildItem, ComingItem, TestRunItem } from '#lib/boundary';
 
   const live = getLive();
   const core = $derived(live.core!);
@@ -34,7 +34,7 @@
   }
   const asBuild = (b: BuildItem): Row => ({
     key: `b${b.job}${String(b.number)}${b.board ?? ''}`,
-    href: buildHref(b.job, b.number, b.board),
+    href: buildHref(b.job, b.number, b.page),
     state: b.state,
     title: `${b.job} #${String(b.number)}`,
     kind: b.label,

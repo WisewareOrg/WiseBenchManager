@@ -48,9 +48,6 @@ jobs:
           add_shims_to_path: false
           cache: false
 
-      - name: Install the dependencies
-        run: mise exec node -- npm ci --ignore-scripts
-
       - name: Install the browser playwright-core is pinned to
         run: mise exec node -- npx playwright-core install --with-deps chromium
 

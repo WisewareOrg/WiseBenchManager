@@ -8,7 +8,7 @@ A read-only web view of the Yocto builds and board tests Jenkins runs, with what
 SOUSCHEF_ENV_FILE=/path/to/souschef.env souschef/start.sh
 ```
 
-`start.sh` installs (at the repository root) and builds the pages if needed, then serves on `127.0.0.1:18090`. It needs node and go, which `mise install` brings. `example.env` lists the settings. All of them are environment variables; the server reads them and the browser never sees them.
+`start.sh` installs, generates and builds what is missing, then serves on `127.0.0.1:18090`. It needs node and go, which `mise install` brings. `example.env` lists the settings. All of them are environment variables; the server reads them and the browser never sees them.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -44,7 +44,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
      {"id":"unit","kind":"test","label":"Unit tests","runs_on":"builder","after":["build"]}]}]}
    ```
 
-   `kind` is `build` or `test`; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above). Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
+   `kind` is `build` or `test`, and a step of any other kind is not shown; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above), and a step runs unless one of those failed. Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
 3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so a build page needs nothing from the pipeline (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats`, `buildhistory/images` and the `latest` files of `buildhistory/packages`, all of them text. A run that archived none says so.
 
@@ -60,7 +60,9 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
 
 ## How it works
 
-`backend/` is a Go server, standard library only; the pages are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console`, `steps` and `runs` turn a console into the builds and test runs in it; `records` and `builds` read what finished builds did and compare them; `live` keeps everything current; `web` answers the browser.
+`backend/` is a Go server, standard library only; the pages are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` and `builds` put together what finished builds did and compare them; `live` keeps everything current; `web` answers the browser; `words` names things.
+
+`boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
 
 One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once; its console is read again only when someone opens a log or a test's output. Nothing is kept on disk: Jenkins has the originals, and a restart reads them again. When Jenkins stops answering, the last data stays on screen with a notice saying what is unreachable and how old the data is.
 
@@ -69,8 +71,9 @@ One loop reads Jenkins every 3 s (the annotated console from a byte offset, the 
 `souschef/` is an npm workspace of the repository: one lock, at the root, and `node_modules` at the root.
 
 ```
-npm ci                                  # at the repository root
+sh souschef/generate.sh       # installs and generates; `mise install` does this too
 cd souschef
+npm run generate              # after a change to boundary/openapi.yaml
 npm test                      # the pages' own logic
 npm run check                 # svelte-check
 go -C backend test ./...      # the server, whole against a mock Jenkins and bakery, and the readers

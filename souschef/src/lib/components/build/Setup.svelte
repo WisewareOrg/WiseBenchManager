@@ -1,6 +1,6 @@
 <!-- @component The setup section of a build page: BitBake's settings and the layers at their revisions. -->
 <script lang="ts">
-  import type { ReadyRecord } from '#lib/records';
+  import type { ReadyRecord } from '#lib/boundary';
 
   const { got }: { got: ReadyRecord } = $props();
   const settings = $derived(got.record.calls[0]?.settings ?? {});

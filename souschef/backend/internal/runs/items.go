@@ -9,140 +9,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/bitbake"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/steps"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/words"
 )
 
-// Item is what a build and a test run have in common.
-type Item struct {
-	Job    string `json:"job"`
-	Number int    `json:"number"`
-	// Board is the board type; null when it cannot be told.
-	Board *string     `json:"board"`
-	State steps.State `json:"state"`
-	// Label is what the pipeline calls it, and RunsOn the agent label it said it needs.
-	Label  string  `json:"label"`
-	RunsOn *string `json:"runsOn"`
-	// Order is its place among the steps the pipeline declared for the board type.
-	Order int `json:"order"`
-	// StoppedAt says where it stopped when it did so before its work began.
-	StoppedAt *string      `json:"stoppedAt"`
-	Started   console.Time `json:"startedAt"`
-	Waited    int64        `json:"waitedMs"`
-	Ended     console.Time `json:"endedAt"`
-	Duration  *int64       `json:"durationMs"`
-	Agent     *string      `json:"agent"`
-	Commit    *string      `json:"commit"`
-	Message   *string      `json:"commitMessage"`
-	// Verdict says in words where it is or how it ended.
-	Verdict string `json:"verdict"`
-	// Progress is from 0 to 100, and null when there is nothing to count.
-	Progress *float64 `json:"progress"`
-	// RunRunning says that the Jenkins run it is part of still goes on.
-	RunRunning bool `json:"runRunning"`
-
-	stage int
-}
-
-// BuildItem is one image built for one board type.
-type BuildItem struct {
-	Item
-	Tasks *Tasks `json:"tasks"`
-	Cache *Cache `json:"cache"`
-	// Image is the file the run archived for the board type.
-	Image *Artifact `json:"image"`
-	Steps []int     `json:"stepIds"`
-	// Tests are the directories of the test runs on this image.
-	Tests []string `json:"tests"`
-}
-
-// Tasks is how far BitBake has counted.
-type Tasks struct {
-	steps.Count
-	Running int `json:"running"`
-}
-
-// Cache is what a build wanted from the cache over all its BitBake calls.
-type Cache struct {
-	// HitRate is from 0 to 1, and null when nothing was wanted.
-	HitRate *float64    `json:"hitRate"`
-	Wanted  int         `json:"wanted"`
-	Reused  int         `json:"reused"`
-	Missed  int         `json:"missed"`
-	Push    *steps.Push `json:"push"`
-}
-
-// TestItem is one pytest session against one image.
-type TestItem struct {
-	Item
-	// Dir is the directory pytest was pointed at, with ~2 added for a second session on it. It is in the page's address.
-	Dir string `json:"dir"`
-	// Step is null when the stage stopped before pytest started.
-	Step    *int     `json:"stepId"`
-	Counts  Counts   `json:"counts"`
-	Failing []Named  `json:"failing"`
-	Cells   []Cell   `json:"cells"`
-	Current *Current `json:"current"`
-}
-
-// Counts is how the tests of a run went; Total is null while the suite has not said.
-type Counts struct {
-	Passed  int  `json:"passed"`
-	Failed  int  `json:"failed"`
-	Skipped int  `json:"skipped"`
-	Done    int  `json:"done"`
-	Total   *int `json:"total"`
-}
-
-// Named is a test as the pages name it.
-type Named struct {
-	ID   string  `json:"id"`
-	Name string  `json:"name"`
-	Tag  *string `json:"tag"`
-}
-
-// Cell is one test in the strip a list draws.
-type Cell struct {
-	State string `json:"state"`
-	Took  *int64 `json:"ms"`
-}
-
-// Current is the test that runs now.
-type Current struct {
-	Name    string       `json:"name"`
-	Tag     *string      `json:"tag"`
-	Started console.Time `json:"startedAt"`
-}
-
-// Coming is a declared step that has not started.
-type Coming struct {
-	Job     string       `json:"job"`
-	Number  int          `json:"number"`
-	Board   string       `json:"board"`
-	Step    string       `json:"step"`
-	Kind    string       `json:"kind"`
-	Label   string       `json:"label"`
-	Order   int          `json:"order"`
-	RunsOn  *string      `json:"runsOn"`
-	Started console.Time `json:"startedAt"`
-	// Reason says in words what it waits for.
-	Reason string `json:"reason"`
-	Holder Holder `json:"holder"`
-}
-
-// Holder is what holds a coming step: a step above it (after), its own turn (turn) or a failure (skipped).
-type Holder struct {
-	Kind string `json:"kind"`
-	Text string `json:"text"`
-}
-
-// known is a text, or null when it is empty.
-func known(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
+// NoBoard stands in an address for a board type that cannot be told.
+const NoBoard = "unknown"
 
 // items finds the builds and the test runs in the stages, names them from the plan and lists what is still to come.
 func (r *Run) items(lanes []string) {
@@ -151,8 +26,8 @@ func (r *Run) items(lanes []string) {
 	}
 	r.name()
 	for _, t := range r.Tests {
-		t.Verdict = cmp.Or(t.Verdict, t.verdict())
-		if i := slices.IndexFunc(r.Builds, func(b *BuildItem) bool { return same(b.Board, t.Board) }); i >= 0 {
+		t.Verdict = cmp.Or(t.Verdict, verdict(t))
+		if i := slices.IndexFunc(r.Builds, func(b *boundary.BuildItem) bool { return same(b.Board, t.Board) }); i >= 0 {
 			r.Builds[i].Tests = append(r.Builds[i].Tests, t.Dir)
 		}
 	}
@@ -169,70 +44,83 @@ func (r *Run) add(s *stage, lanes []string) {
 	first := !slices.ContainsFunc(r.stages, func(x stage) bool {
 		return x.lane == s.lane && x.ID < s.ID && len(x.steps) > 0
 	})
-	if s.state == steps.StateNotReached || s.Agent == "" && len(s.steps) == 0 && !first {
+	if s.state == boundary.StateNotreached || s.Agent == "" && len(s.steps) == 0 && !first {
 		return
 	}
 	builds := slices.ContainsFunc(s.steps, func(x steps.Step) bool { return x.BitBake != nil })
 	tests := false
 	for i := range s.steps {
 		if s.steps[i].Pytest != nil {
-			r.Tests = append(r.Tests, r.session(s, &s.steps[i], !tests && !builds))
+			r.test(s, r.session(s, &s.steps[i], !tests && !builds))
 			tests = true
 		}
 	}
-	if builds || !tests && r.next(s.lane, first) == kindBuild {
-		r.Builds = append(r.Builds, r.build(s, lanes))
+	if builds || !tests && r.next(s.lane, first) == boundary.KindBuild {
+		b := r.build(s, lanes)
+		b.Page = unused(cmp.Or(s.lane, NoBoard), func(page string) bool {
+			return slices.ContainsFunc(r.Builds, func(o *boundary.BuildItem) bool { return o.Page == page })
+		})
+		r.Builds = append(r.Builds, b)
+		r.parts = append(r.parts, part{&b.Item, boundary.KindBuild, s.ID})
 	} else if !tests {
-		r.Tests = append(r.Tests, r.unstarted(s))
+		r.test(s, r.unstarted(s))
 	}
+}
+
+func (r *Run) test(s *stage, t *boundary.TestRunItem) {
+	t.Dir = unused(t.Dir, func(dir string) bool {
+		return slices.ContainsFunc(r.Tests, func(o *boundary.TestRunItem) bool { return same(o.Board, t.Board) && o.Dir == dir })
+	})
+	r.Tests = append(r.Tests, t)
+	r.parts = append(r.parts, part{&t.Item, boundary.KindTest, s.ID})
+}
+
+// unused is the name, or, when it is taken, the name with ~2 or the next number that is free.
+func unused(name string, taken func(string) bool) string {
+	out := name
+	for n := 2; taken(out); n++ {
+		out = name + "~" + strconv.Itoa(n)
+	}
+	return out
 }
 
 // next is the kind of the declared step that follows those already found; without one, a lane's first stage is a build.
-func (r *Run) next(lane string, first bool) string {
-	have := 0
-	for _, b := range r.Builds {
-		if b.Board != nil && *b.Board == lane || b.Board == nil && lane == "" {
-			have++
-		}
-	}
-	for _, t := range r.Tests {
-		if t.Board != nil && *t.Board == lane || t.Board == nil && lane == "" {
-			have++
-		}
-	}
-	if d := r.declared(lane); have < len(d) {
+func (r *Run) next(lane string, first bool) boundary.Kind {
+	if d, have := r.declared(lane), len(r.of(boundary.Known(lane))); have < len(d) {
 		return d[have].Kind
 	}
 	if first {
-		return kindBuild
+		return boundary.KindBuild
 	}
-	return kindTest
+	return boundary.KindTest
 }
 
-func (r *Run) item(s *stage) Item {
+func (r *Run) item(s *stage) boundary.Item {
 	revision := r.revision
 	if s.Revision.Commit != "" {
 		revision = console.Revision{Commit: s.Revision.Commit, Message: cmp.Or(s.Revision.Message, revision.Message)}
 	}
-	return Item{
-		Job: r.Job, Number: r.Number, Board: known(s.lane), Started: s.from, Waited: s.waited, Agent: known(s.Agent),
-		Commit: known(revision.Commit), Message: known(revision.Message), RunRunning: r.Running, stage: s.ID,
+	return boundary.Item{
+		Job: r.Job, Number: r.Number, Board: boundary.Known(s.lane), StartedAt: s.from, WaitedMs: s.waited,
+		Agent: boundary.Known(s.Agent), Commit: boundary.Known(revision.Commit),
+		CommitMessage: boundary.Known(revision.Message), RunRunning: r.Running,
 	}
 }
 
-// lasted sets the duration once both ends are known.
-func (i *Item) lasted() {
-	if i.Ended != 0 && i.Started != 0 {
-		i.Duration = new(int64(i.Ended - i.Started))
+// end sets when an item ended, and how long it took when its start is known too.
+func end(i *boundary.Item, at console.Time) {
+	i.EndedAt = at
+	if at != 0 && i.StartedAt != 0 {
+		i.DurationMs = new(int64(at - i.StartedAt))
 	}
 }
 
 // unfinished is the state of a stage that did none of the work it was for.
-func (s *stage) unfinished() steps.State {
-	if s.state == steps.StateRunning || s.state == steps.StateAborted {
+func (s *stage) unfinished() boundary.State {
+	if s.state == boundary.StateRunning || s.state == boundary.StateAborted {
 		return s.state
 	}
-	return steps.StateFailed
+	return boundary.StateFailed
 }
 
 func (s *stage) stoppedAt() string {
@@ -241,137 +129,127 @@ func (s *stage) stoppedAt() string {
 	}
 	last := s.steps[len(s.steps)-1]
 	for _, x := range slices.Backward(s.steps) {
-		if x.State == steps.StateFailed || x.State == steps.StateAborted {
+		if x.State == boundary.StateFailed || x.State == boundary.StateAborted {
 			last = x
 			break
 		}
 	}
-	return "Stopped at " + stepName(last.Command)
+	return "Stopped at " + words.Command(last.Command)
 }
 
-func (r *Run) build(s *stage, lanes []string) *BuildItem {
-	b := &BuildItem{Item: r.item(s), Tests: []string{}, Steps: []int{}}
+func (r *Run) build(s *stage, lanes []string) *boundary.BuildItem {
+	b := &boundary.BuildItem{Item: r.item(s), BuildPart: boundary.BuildPart{Tests: []string{}, StepIds: []int{}}}
 	b.Label = "Build"
-	b.Cache = r.cache(s.lane)
 	b.Image = r.image(s.lane, lanes)
 	var bake []steps.Step
 	var pushes []int
 	var last console.Time
+	var push *boundary.CachePush
 	for _, x := range s.steps {
 		switch {
 		case x.BitBake != nil:
 			bake = append(bake, x)
-			b.Steps = append(b.Steps, x.ID)
+			b.StepIds = append(b.StepIds, x.ID)
 		case x.Push != nil:
-			pushes = append(pushes, x.ID)
+			pushes, push = append(pushes, x.ID), cmp.Or(push, x.Push)
 		default:
 			continue
 		}
 		last = max(last, x.Last)
 	}
-	b.Steps = append(b.Steps, pushes...)
+	b.StepIds = append(b.StepIds, pushes...)
 	b.State = s.unfinished()
 	if len(bake) > 0 {
-		b.State = worst(bake)
+		b.State, b.Cache = worst(bake), cache(bake, push)
 	}
-	var now *steps.BitBake
+	var now *bitbake.Call
 	for _, x := range bake {
-		if x.State == steps.StateRunning {
+		if x.State == boundary.StateRunning {
 			now = x.BitBake
 		}
 	}
 	if now != nil && now.Tasks != nil {
-		b.Tasks = &Tasks{*now.Tasks, len(now.Running)}
+		b.Tasks = &boundary.TaskCount{Done: now.Tasks.Done, Total: now.Tasks.Total, Running: len(now.Running)}
 		b.Progress = new(percent(now.Tasks.Done, now.Tasks.Total))
 	}
-	if b.State != steps.StateRunning {
-		b.Ended = cmp.Or(last, s.ended)
-		b.lasted()
+	if b.State != boundary.StateRunning {
+		end(&b.Item, cmp.Or(last, s.ended))
 	}
-	b.say(s, bake, now)
+	b.Verdict = built(b, s, bake, now)
+	if len(bake) == 0 && b.State != boundary.StateRunning {
+		b.StoppedAt = &b.Verdict
+	}
 	return b
 }
 
-// say puts in words where the build is or how it ended.
-func (b *BuildItem) say(s *stage, bake []steps.Step, now *steps.BitBake) {
-	stopped := b.State == steps.StateFailed || b.State == steps.StateAborted
+func percent(part, whole int) float64 { return float64(part) / float64(max(whole, 1)) * 100 }
+
+// built puts in words where the build is or how it ended.
+func built(b *boundary.BuildItem, s *stage, bake []steps.Step, now *bitbake.Call) string {
 	switch {
-	case stopped && len(bake) == 0:
-		b.Verdict = s.stoppedAt()
-		b.StoppedAt = &b.Verdict
+	case b.State == boundary.StateAborted, len(bake) == 0 && b.State == boundary.StateFailed:
+		return s.stoppedAt()
 	case len(bake) == 0 && s.Agent == "" && len(s.steps) == 0:
-		b.Verdict = "Waiting for the machine"
+		return "Waiting for the machine"
 	case len(bake) == 0:
-		b.Verdict = "Getting ready to build"
-	case now != nil:
-		b.Verdict = building(now)
-	case b.State == steps.StateFailed:
-		b.Verdict = failed(bake)
-	case b.State == steps.StateAborted:
-		b.Verdict = s.stoppedAt()
-	default:
-		b.Verdict = "Built"
-		if b.Cache.HitRate != nil {
-			b.Verdict = fmt.Sprintf("Built, %.0f%% from the cache", *b.Cache.HitRate*100)
-		}
-	}
-}
-
-func building(now *steps.BitBake) string {
-	switch {
-	case now.Tasks != nil:
+		return "Getting ready to build"
+	case now != nil && now.Tasks != nil:
 		return fmt.Sprintf("Building, %.0f%% of tasks done", math.Floor(percent(now.Tasks.Done, now.Tasks.Total)))
-	case now.Setscene != nil:
+	case now != nil && now.Setscene != nil:
 		return "Restoring from the cache"
+	case now != nil:
+		return "BitBake is " + string(now.Phase)
+	case b.State == boundary.StateFailed:
+		return failed(bake)
+	case b.Cache.HitRate != nil:
+		return fmt.Sprintf("Built, %.0f%% from the cache", *b.Cache.HitRate*100)
 	}
-	return "BitBake is " + now.Phase
+	return "Built"
 }
 
+// failed counts what went wrong in the BitBake calls: the tasks that failed, else the errors.
 func failed(bake []steps.Step) string {
-	i := slices.IndexFunc(bake, func(x steps.Step) bool { return x.State == steps.StateFailed })
-	if n := len(bake[i].BitBake.Failed); n > 0 {
-		return "BitBake: " + plural(n, "task") + " failed"
+	tasks, errors := 0, 0
+	for _, x := range bake {
+		for _, t := range x.BitBake.Ran {
+			if t.Failed {
+				tasks++
+			}
+		}
+		for _, i := range x.BitBake.Issues {
+			if i.Level == "ERROR" {
+				errors++
+			}
+		}
 	}
-	return "BitBake: " + plural(bake[i].BitBake.ErrorCount, "error")
+	switch {
+	case tasks > 0:
+		return "BitBake: " + words.Plural(tasks, "task") + " failed"
+	case errors > 0:
+		return "BitBake: " + words.Plural(errors, "error")
+	}
+	return "BitBake failed"
 }
 
-// cache adds up what a board type's build wanted; null when it ran no BitBake.
-func (r *Run) cache(lane string) *Cache {
-	var c *Cache
-	var push *steps.Push
-	for _, s := range r.stages {
-		if s.lane != lane {
-			continue
-		}
-		for _, x := range s.steps {
-			if push == nil {
-				push = x.Push
-			}
-			if x.BitBake == nil {
-				continue
-			}
-			if c == nil {
-				c = &Cache{}
-			}
-			if n := x.BitBake.Sstate; n != nil {
-				c.Wanted += n.Wanted
-				c.Reused += n.Local + n.Mirrors
-				c.Missed += n.Missed
-			}
+// cache adds up what the BitBake calls of a build wanted.
+func cache(bake []steps.Step, push *boundary.CachePush) *boundary.CacheUse {
+	c := &boundary.CacheUse{Push: push}
+	for _, x := range bake {
+		if n := x.BitBake.Sstate; n != nil {
+			c.Wanted += n.Wanted
+			c.Reused += n.Local + n.Mirrors
+			c.Missed += n.Missed
 		}
 	}
-	if c != nil {
-		c.Push = push
-		if c.Wanted > 0 {
-			c.HitRate = new(float64(c.Reused) / float64(c.Wanted))
-		}
+	if c.Wanted > 0 {
+		c.HitRate = new(float64(c.Reused) / float64(c.Wanted))
 	}
 	return c
 }
 
 // image is the first file archived for a board type: any file when the run has only one, else the first that names it.
 // A file that names two board types, one within the other, is of the longer.
-func (r *Run) image(lane string, lanes []string) *Artifact {
+func (r *Run) image(lane string, lanes []string) *boundary.Artifact {
 	for i, a := range r.Artifacts {
 		if strings.HasPrefix(a.Path, "records/") {
 			continue
@@ -386,167 +264,139 @@ func (r *Run) image(lane string, lanes []string) *Artifact {
 	return nil
 }
 
-// cell is an outcome as the pages draw it.
-func cell(outcome string) string {
-	switch outcome {
-	case steps.Errored, steps.Failed:
-		return steps.Failed
-	case steps.XFailed, steps.Skipped:
-		return steps.Skipped
-	case steps.Going:
-		return steps.Going
-	}
-	return steps.Passed
-}
-
 // session is the test run of one pytest step.
-func (r *Run) session(s *stage, x *steps.Step, first bool) *TestItem {
-	suite := cmp.Or(suiteOf(x.Command), "tests")
-	t := &TestItem{Item: r.item(s), Dir: suite, Step: &x.ID, Failing: []Named{}, Cells: []Cell{}}
-	for n := 2; slices.ContainsFunc(r.Tests, func(o *TestItem) bool { return same(o.Board, t.Board) && o.Dir == t.Dir }); n++ {
-		t.Dir = suite + "~" + strconv.Itoa(n)
-	}
-	t.Label = words(suite) + " tests"
-	t.State, t.Started, t.Ended = x.State, x.Started, x.Ended
+func (r *Run) session(s *stage, x *steps.Step, first bool) *boundary.TestRunItem {
+	suite := cmp.Or(words.Suite(x.Command), "tests")
+	t := emptyTest(r.item(s), suite)
+	t.StepID, t.Label = &x.ID, words.Name(suite)+" tests"
+	t.State, t.StartedAt = x.State, x.Started
+	end(&t.Item, x.Ended)
 	if !first {
-		t.Waited = 0
+		t.WaitedMs = 0
 	}
-	t.lasted()
-	list := map[string]int{}
 	if len(x.Pytest.Tests) > 0 {
-		t.listed(x, list)
+		listed(t, x)
 	} else {
-		t.unlisted(x.Pytest, list)
+		unlisted(t, x.Pytest)
 	}
 	t.Failing = t.Failing[:min(5, len(t.Failing))]
-	t.count(x.Pytest, list)
+	count(t, x.Pytest)
 	return t
 }
 
-// listed takes the tests a run names, and counts them by how they are drawn.
-func (t *TestItem) listed(x *steps.Step, list map[string]int) {
+func emptyTest(i boundary.Item, dir string) *boundary.TestRunItem {
+	return &boundary.TestRunItem{
+		Item: i, TestPart: boundary.TestPart{Dir: dir, Failing: []boundary.NamedTest{}, Cells: []boundary.Cell{}},
+	}
+}
+
+// listed takes the tests a run names.
+func listed(t *boundary.TestRunItem, x *steps.Step) {
 	for _, test := range x.Pytest.Tests {
-		state := cell(test.Outcome)
-		list[state]++
-		name, tag := testName(test.ID)
-		if state == steps.Failed {
-			t.Failing = append(t.Failing, Named{test.ID, name, tag})
-		}
-		c := Cell{state, test.Took}
-		if state == steps.Going {
-			if t.Current == nil {
-				t.Current = &Current{name, tag, test.Started}
+		_, name, tag := words.Test(test.ID)
+		c := boundary.Cell{State: steps.Cell(test.Outcome), Ms: test.Took}
+		switch c.State {
+		case boundary.CellStateFailed:
+			t.Failing = append(t.Failing, boundary.NamedTest{ID: test.ID, Name: name, Tag: tag})
+		case boundary.CellStateRunning:
+			t.Current = &boundary.CurrentTest{Name: name, Tag: tag, StartedAt: test.Started}
+			if test.Started != 0 {
+				c.Ms = new(time.Now().UnixMilli() - int64(test.Started))
 			}
-			if x.State != steps.StateRunning {
-				// It was cut off with its run.
-				c.State = steps.Skipped
-			} else if test.Started != 0 {
-				c.Took = new(time.Now().UnixMilli() - int64(test.Started))
-			}
+		case boundary.CellStatePassed, boundary.CellStateSkipped:
 		}
 		t.Cells = append(t.Cells, c)
 	}
 }
 
 // unlisted takes the results per file and the failures of a run that names no tests.
-func (t *TestItem) unlisted(p *steps.Pytest, list map[string]int) {
+func unlisted(t *boundary.TestRunItem, p *steps.Pytest) {
 	for _, f := range p.Files {
 		for _, outcome := range f.Results {
-			list[cell(outcome)]++
-			t.Cells = append(t.Cells, Cell{State: cell(outcome)})
+			t.Cells = append(t.Cells, boundary.Cell{State: steps.Cell(outcome)})
 		}
 	}
 	for _, u := range p.Unnamed {
-		// A failure's heading is Class.test; the class is left out.
-		head, _, _ := strings.Cut(u.Name, "[")
-		name, tag := testName(u.Name[strings.LastIndex(head, ".")+1:])
-		t.Failing = append(t.Failing, Named{u.Name, name, tag})
+		t.Failing = append(t.Failing, u.Named())
 	}
 }
 
-// count takes the suite's own numbers where it gave them, else what was counted.
-func (t *TestItem) count(p *steps.Pytest, list map[string]int) {
-	t.Counts = Counts{Passed: list[steps.Passed], Failed: list[steps.Failed], Skipped: list[steps.Skipped]}
-	t.Counts.Done = len(t.Cells) - list[steps.Going]
+// count takes the suite's own numbers where it gave them, else counts what is drawn.
+func count(t *boundary.TestRunItem, p *steps.Pytest) {
+	drawn := map[boundary.CellState]int{}
+	for i := range t.Cells {
+		c := &t.Cells[i]
+		drawn[c.State]++
+		if c.State == boundary.CellStateRunning && t.State != boundary.StateRunning {
+			// It was cut off with its run.
+			*c = boundary.Cell{State: boundary.CellStateSkipped}
+		}
+	}
+	n := &t.Counts
+	n.Passed, n.Failed = drawn[boundary.CellStatePassed], drawn[boundary.CellStateFailed]
+	n.Skipped, n.Done = drawn[boundary.CellStateSkipped], len(t.Cells)-drawn[boundary.CellStateRunning]
 	if p.Counts != nil {
-		t.Counts.Failed = p.Counts["failed"] + p.Counts["error"]
-		t.Counts.Total = new(len(t.Cells))
-		for word, into := range map[string]*int{"passed": &t.Counts.Passed, "skipped": &t.Counts.Skipped} {
-			if n, said := p.Counts[word]; said {
-				*into = n
+		n.Failed = p.Counts["failed"] + p.Counts["error"]
+		n.Total = new(len(t.Cells))
+		for word, into := range map[string]*int{"passed": &n.Passed, "skipped": &n.Skipped} {
+			if said, ok := p.Counts[word]; ok {
+				*into = said
 			}
 		}
 	}
 	if p.Selected > 0 {
-		t.Counts.Total = &p.Selected
+		n.Total = &p.Selected
 	}
-	if t.State == steps.StateRunning && t.Counts.Total != nil && *t.Counts.Total > 0 {
-		t.Progress = new(percent(t.Counts.Done, *t.Counts.Total))
+	if t.State == boundary.StateRunning && n.Total != nil {
+		t.Progress = new(percent(n.Done, *n.Total))
 	}
 }
 
 // unstarted is a test run whose stage has not come to pytest, or stopped before it.
-func (r *Run) unstarted(s *stage) *TestItem {
-	t := &TestItem{Item: r.item(s), Dir: slug(s.Name), Failing: []Named{}, Cells: []Cell{}}
-	t.Label, t.State, t.Ended = stageLabel(s.Name), s.unfinished(), s.ended
-	t.lasted()
-	if t.State != steps.StateRunning {
+func (r *Run) unstarted(s *stage) *boundary.TestRunItem {
+	t := emptyTest(r.item(s), cmp.Or(words.Slug(s.Name), "stage"))
+	t.Label, t.State = words.Stage(s.Name), s.unfinished()
+	end(&t.Item, s.ended)
+	if t.State != boundary.StateRunning {
 		t.Verdict = s.stoppedAt()
 		t.StoppedAt = &t.Verdict
 		return t
 	}
 	t.Verdict = "Getting ready"
 	if n := len(s.steps); n > 0 {
-		t.Verdict += ": " + stepName(s.steps[n-1].Command)
+		t.Verdict += ": " + words.Command(s.steps[n-1].Command)
 	}
 	return t
 }
 
-func (t *TestItem) verdict() string {
+func verdict(t *boundary.TestRunItem) string {
 	total := "?"
 	if t.Counts.Total != nil {
 		total = strconv.Itoa(*t.Counts.Total)
 	}
-	switch t.State {
-	case steps.StateRunning:
-		text := fmt.Sprintf("%s, %d of %s done", capital(t.Label), t.Counts.Done, total)
+	switch t.State { //nolint:exhaustive // the other states are of a session that ended well
+	case boundary.StateRunning:
+		text := fmt.Sprintf("%s, %d of %s done", words.Capital(t.Label), t.Counts.Done, total)
 		if t.Counts.Failed > 0 {
 			text += fmt.Sprintf(", %d failed", t.Counts.Failed)
 		}
 		return text
-	case steps.StateAborted:
-		return fmt.Sprintf("%s stopped, %d of %s done", capital(t.Label), t.Counts.Done, total)
-	case steps.StateFailed:
+	case boundary.StateAborted:
+		return fmt.Sprintf("%s stopped, %d of %s done", words.Capital(t.Label), t.Counts.Done, total)
+	case boundary.StateFailed:
 		if t.Counts.Total == nil {
 			total = strconv.Itoa(t.Counts.Done)
 		}
 		return fmt.Sprintf("%d of %s %s failed", t.Counts.Failed, total, strings.ToLower(t.Label))
-	default:
-		return plural(t.Counts.Passed, "test") + " passed"
 	}
-}
-
-// named is an item with the kind it has in the plan.
-type named struct {
-	*Item
-	kind string
+	return words.Plural(t.Counts.Passed, "test") + " passed"
 }
 
 // of lists a board type's builds and test runs, the earliest first.
-func (r *Run) of(board *string) []named {
-	var out []named
-	for _, b := range r.Builds {
-		if same(b.Board, board) {
-			out = append(out, named{&b.Item, kindBuild})
-		}
-	}
-	for _, t := range r.Tests {
-		if same(t.Board, board) {
-			out = append(out, named{&t.Item, kindTest})
-		}
-	}
-	slices.SortStableFunc(out, func(a, b named) int {
-		return cmp.Or(cmp.Compare(a.Started, b.Started), cmp.Compare(a.stage, b.stage))
+func (r *Run) of(board *string) []part {
+	out := slices.DeleteFunc(slices.Clone(r.parts), func(p part) bool { return !same(p.Board, board) })
+	slices.SortStableFunc(out, func(a, b part) int {
+		return cmp.Or(cmp.Compare(a.StartedAt, b.StartedAt), cmp.Compare(a.stage, b.stage))
 	})
 	return out
 }
@@ -561,7 +411,7 @@ func (r *Run) name() {
 		done[s.lane] = true
 		declared := r.declared(s.lane)
 		used := make([]bool, len(declared))
-		for position, x := range r.of(known(s.lane)) {
+		for position, x := range r.of(boundary.Known(s.lane)) {
 			at := 0
 			for at < len(declared) && (used[at] || declared[at].Kind != x.kind) {
 				at++
@@ -572,7 +422,7 @@ func (r *Run) name() {
 				continue
 			}
 			used[at] = true
-			x.Label, x.RunsOn, x.Order = declared[at].Label, known(declared[at].RunsOn), at
+			x.Label, x.RunsOn, x.Order = declared[at].Label, boundary.Known(declared[at].RunsOn), at
 		}
 	}
 }
@@ -581,42 +431,60 @@ func (r *Run) name() {
 func (r *Run) coming() {
 	for _, l := range r.plan {
 		declared := r.declared(l.Lane)
-		states := make([]steps.State, len(declared))
+		states := make([]boundary.State, len(declared))
 		for _, x := range r.of(&l.Lane) {
 			if x.Order < len(states) {
 				states[x.Order] = x.State
 			}
 		}
-		broke := slices.Index(states, steps.StateFailed)
 		for i, d := range declared {
 			if states[i] != "" {
 				continue
 			}
-			c := Coming{
+			c := boundary.ComingItem{
 				Job: r.Job, Number: r.Number, Board: l.Lane, Step: d.ID, Kind: d.Kind, Label: d.Label, Order: i,
-				RunsOn: known(d.RunsOn), Started: r.Started,
+				RunsOn: boundary.Known(d.RunsOn), StartedAt: r.Started,
 			}
-			var waits []string
-			for j, o := range declared {
-				if j != i && slices.Contains(d.After, o.ID) && (states[j] == "" || states[j] == steps.StateRunning) {
-					waits = append(waits, strings.ToLower(o.Label))
-				}
-			}
-			switch {
-			case broke >= 0 && broke < i:
-				c.Reason = "Will not run"
-				c.Holder = Holder{"skipped", "will not run, the " + strings.ToLower(declared[broke].Label) + " failed"}
-			case len(waits) > 0:
-				c.Reason = "Waits for its " + strings.Join(waits, " and ")
-				c.Holder = Holder{"after", "after the " + waits[len(waits)-1]}
-			case d.RunsOn != "":
-				c.Reason = "Waits for a machine labelled " + d.RunsOn
-				c.Holder = Holder{"turn", c.Reason}
-			default:
-				c.Reason = "Waits for its turn"
-				c.Holder = Holder{"turn", c.Reason}
-			}
+			c.Reason, c.Holder = holds(declared, states, i)
 			r.Coming = append(r.Coming, c)
 		}
 	}
+}
+
+// holds says what a declared step that has not started waits for.
+func holds(declared []planned, states []boundary.State, i int) (reason string, by boundary.Holder) {
+	if broke := brokenBefore(declared, states, i); broke != "" {
+		return "Will not run", boundary.Holder{Kind: boundary.HolderKindSkipped, Text: "will not run, the " + broke + " failed"}
+	}
+	var waits []string
+	for j, o := range declared[:i] {
+		if slices.Contains(declared[i].After, o.ID) && (states[j] == "" || states[j] == boundary.StateRunning) {
+			waits = append(waits, strings.ToLower(o.Label))
+		}
+	}
+	if n := len(waits); n > 0 {
+		return "Waits for its " + strings.Join(waits, " and "),
+			boundary.Holder{Kind: boundary.HolderKindAfter, Text: "after the " + waits[n-1]}
+	}
+	reason = "Waits for its turn"
+	if on := declared[i].RunsOn; on != "" {
+		reason = "Waits for a machine labelled " + on
+	}
+	return reason, boundary.Holder{Kind: boundary.HolderKindTurn, Text: reason}
+}
+
+// brokenBefore is the failed step that one follows, directly or through others that have not started; empty for none.
+func brokenBefore(declared []planned, states []boundary.State, i int) string {
+	for j, o := range declared[:i] {
+		if !slices.Contains(declared[i].After, o.ID) {
+			continue
+		}
+		if states[j] == boundary.StateFailed {
+			return strings.ToLower(o.Label)
+		}
+		if broke := brokenBefore(declared, states, j); states[j] == "" && broke != "" {
+			return broke
+		}
+	}
+	return ""
 }

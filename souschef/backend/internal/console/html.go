@@ -37,7 +37,7 @@ type event struct {
 }
 
 var (
-	tag       = regexp.MustCompile(`(?i)<(/?)(span|a|b|i|u|em|strong|br)\b([^>]*)>`)
+	tag       = regexp.MustCompile(`<(/?)(\w+)([^>]*)>`)
 	attribute = regexp.MustCompile(`\b(\w+)="([^"]*)"`)
 	ansi      = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
 )
@@ -81,10 +81,8 @@ func (r *reader) feed(chunk string) []event {
 	for _, m := range tag.FindAllStringSubmatchIndex(chunk, -1) {
 		out = r.text(chunk[from:m[0]], out)
 		from = m[1]
-		switch name := strings.ToLower(chunk[m[4]:m[5]]); {
-		case name == "br":
-			out = r.text("\n", out)
-		case name != "span":
+		switch {
+		case chunk[m[4]:m[5]] != "span":
 		case m[3] > m[2]:
 			out = r.close(out)
 		default:

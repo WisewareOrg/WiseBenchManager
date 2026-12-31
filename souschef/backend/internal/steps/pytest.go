@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/console"
 )
 
@@ -22,59 +24,41 @@ const (
 
 // Test is one test of a run that names its tests.
 type Test struct {
-	ID      string       `json:"id"`
-	Outcome string       `json:"outcome"`
-	Started console.Time `json:"t0"`
-	// Took is in milliseconds; null when neither the console nor the test report says.
-	Took    *int64   `json:"ms"`
-	Message *string  `json:"message"`
-	Brief   *Failure `json:"summary"`
-	// Earlier is the last run of the same suite on the same board before this one that ran the test.
-	Earlier *Earlier `json:"earlier"`
+	ID, Outcome string
+	Started     console.Time
+	// Took is in milliseconds; nil when neither the console nor the test report says.
+	Took    *int64
+	Message *string
+	Brief   *boundary.Failure
 
 	output, failure []string
 }
 
-// Earlier is how a test went in an earlier run.
-type Earlier struct {
-	Job    string `json:"job"`
-	Number int    `json:"number"`
-	Failed bool   `json:"failed"`
-}
-
-// Failure is a failure in brief: the test's docstring, the line that failed and where.
-type Failure struct {
-	Doc   *string `json:"doc"`
-	Call  *string `json:"call"`
-	At    *string `json:"at"`
-	Lines int     `json:"lines"`
-}
-
 // File is a test file and its results, from a run that names only files.
 type File struct {
-	File    string   `json:"file"`
-	Results []string `json:"results"`
+	Name    string
+	Results []string
 }
 
-// Unnamed is a failure that no listed test claims.
+// Unnamed is a failure that no listed test claims, under the heading pytest gave it.
 type Unnamed struct {
-	Name    string   `json:"name"`
-	Message *string  `json:"message"`
-	Brief   *Failure `json:"summary"`
+	Heading string
+	Message *string
+	Brief   boundary.Failure
 
 	lines []string
 }
 
 // Pytest is what a pytest session has shown so far.
 type Pytest struct {
-	Deselected int `json:"deselected"`
+	Deselected int
 	// Selected is how many tests the session will run; zero until it says.
-	Selected int       `json:"selected"`
-	Tests    []Test    `json:"tests"`
-	Files    []File    `json:"files"`
-	Unnamed  []Unnamed `json:"unnamed"`
-	// Counts are the closing line's; null while there is none.
-	Counts map[string]int `json:"counts"`
+	Selected int
+	Tests    []Test
+	Files    []File
+	Unnamed  []Unnamed
+	// Counts are the closing line's; nil while there is none.
+	Counts map[string]int
 }
 
 const maxFailureLines = 200
@@ -155,7 +139,7 @@ const (
 )
 
 func readPytest(lines []console.Line) *Pytest {
-	s := &session{Pytest: Pytest{Tests: []Test{}, Files: []File{}, Unnamed: []Unnamed{}}}
+	s := &session{}
 	start := slices.IndexFunc(lines, func(l console.Line) bool { return strings.Contains(l.Text, sessionStart) })
 	for _, l := range lines[start+1:] {
 		if s.collected(l.Text) || s.banner(l.Text) {
@@ -236,7 +220,7 @@ func (s *session) run(l console.Line) {
 		return
 	}
 	if m := dotsLine.FindStringSubmatch(l.Text); m != nil {
-		f := File{File: m[1]}
+		f := File{Name: m[1]}
 		for _, c := range m[2] {
 			f.Results = append(f.Results, dots[c])
 		}
@@ -281,7 +265,7 @@ func (s *session) attach() {
 		if owned {
 			continue
 		}
-		u := Unnamed{Name: f.name, Brief: &brief, lines: f.lines}
+		u := Unnamed{Heading: f.name, Brief: brief, lines: f.lines}
 		if i := slices.IndexFunc(s.short, func(x section) bool { return strings.HasSuffix(x.name, tail) }); i >= 0 {
 			u.Message = &s.short[i].lines[0]
 		}
@@ -295,8 +279,8 @@ func (s *session) attach() {
 }
 
 // summarise takes the docstring, the marked line and the place out of a failure's text.
-func summarise(lines []string) Failure {
-	f := Failure{Lines: len(lines)}
+func summarise(lines []string) boundary.Failure {
+	f := boundary.Failure{Lines: len(lines)}
 	if i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, `"""`) }); i >= 0 {
 		if m := docstring.FindStringSubmatch(lines[i]); m != nil {
 			f.Doc = &m[1]
@@ -331,4 +315,15 @@ func (p *Pytest) Outcomes() map[string]int {
 		}
 	}
 	return counts
+}
+
+// numbers are a match's groups as numbers; a group that is absent or no number is zero.
+func numbers(m []string) []int {
+	out := make([]int, len(m))
+	for i := range m {
+		if n, err := strconv.Atoi(m[i]); err == nil {
+			out[i] = n
+		}
+	}
+	return out
 }

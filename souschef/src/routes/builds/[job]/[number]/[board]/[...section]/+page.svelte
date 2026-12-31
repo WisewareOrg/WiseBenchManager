@@ -9,10 +9,10 @@
   import { buildHref, testHref } from '#lib/format';
   import { overviewLead } from '#lib/lead';
   import { getLive } from '#lib/live.svelte';
-  import { clock, dur, short, size, stepName } from '#lib/words';
+  import { clock, dur, short, size } from '#lib/words';
   import { downloadHref, logHref } from '#lib/components/links';
-  import type { BuildPage } from '#lib/types';
-  import { ask, recordUrl, type RecordState } from '#lib/records';
+  import { ask } from '#lib/ask';
+  import { getRecord, type BuildPage, type RecordState } from '#lib/boundary';
   import BakeView from '#lib/components/BakeView.svelte';
   import ImageSection from '#lib/components/build/ImageSection.svelte';
   import Mark from '#lib/components/Mark.svelte';
@@ -28,21 +28,21 @@
   const p = $derived((live.pages[data.topic] ?? data.page) as BuildPage | null);
 
   // What the build left. It is asked for again until the server has read it.
-  let found = $state<{ key: string; state: RecordState } | null>(null);
+  let found = $state<{ key: string; state: RecordState | null } | null>(null);
   const key = $derived(
-    p ? `${p.build.job}#${String(p.build.number)}:${p.build.board ?? ''}:${String(p.build.runRunning)}` : '',
+    p ? `${p.build.job}#${String(p.build.number)}:${p.build.page}:${String(p.build.runRunning)}` : '',
   );
   $effect(() => {
     const k = key;
     if (!p || !k) return;
-    const url = recordUrl(p.build.job, p.build.number, p.build.board);
+    const { job, number, page: at } = p.build;
     let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
     let alive = true;
     const read = async () => {
-      const state = (await ask<RecordState>(url)) ?? { status: 'error', message: 'The record could not be fetched' };
+      const state = await ask(getRecord(job, number, at));
       if (!alive) return;
       found = { key: k, state };
-      if (state.status !== 'ready') timer = globalThis.setTimeout(() => void read(), 5000);
+      if (!state?.ready) timer = globalThis.setTimeout(() => void read(), 5000);
     };
     void read();
     return () => {
@@ -50,9 +50,10 @@
       globalThis.clearTimeout(timer);
     };
   });
-  const got = $derived(found?.key === key ? found.state : null);
+  const got = $derived(found?.key === key ? found : null);
+  const ready = $derived(got?.state?.ready ?? null);
   const running = $derived(p?.build.state === 'running');
-  const base = $derived(p ? buildHref(p.build.job, p.build.number, p.build.board) : '');
+  const base = $derived(p ? buildHref(p.build.job, p.build.number, p.build.page) : '');
   const { section: sectionPath = '' } = $derived(page.params);
   const section = $derived(sectionPath.split('/'));
   const sections = [
@@ -118,7 +119,7 @@
 
   {#if running}
     {#each p.steps.filter((x) => x.bitbake) as step (step.id)}
-      <h2 class="head" style="margin-top: 32px">{stepName(step.command)} <Mark state={step.state} /></h2>
+      <h2 class="head" style="margin-top: 32px">{step.name} <Mark state={step.state} /></h2>
       <BakeView {step} now={live.now} />
       <p class="small">
         <a class="link" href={resolve(logHref(b.job, b.number, step.id))}>Raw log of this call</a>
@@ -126,8 +127,8 @@
     {:else}
       <section class="panel"><p class="head">{b.verdict}</p></section>
     {/each}
-  {:else if got?.status === 'ready'}
-    {const record = $derived(got.record)}
+  {:else if ready}
+    {const record = $derived(ready.record)}
     <nav class="sections" aria-label="Sections of this build">
       {#each sections as [slug, label] (slug)}<a
           href={resolve(`${base}${slug ? `/${slug}` : ''}`)}
@@ -139,38 +140,38 @@
     {#if section[0] === 'time'}<Time {record} {base} />
     {:else if section[0] === 'recipes'}<Recipes {record} open={section[1] ? decodeURIComponent(section[1]) : null} />
     {:else if section[0] === 'image'}<ImageSection
-        {got}
+        got={ready}
         job={b.job}
         {base}
         open={section[1] ? decodeURIComponent(section[1]) : null}
       />
-    {:else if section[0] === 'setup'}<Setup {got} />
+    {:else if section[0] === 'setup'}<Setup got={ready} />
     {:else}<Overview
-        {got}
+        got={ready}
         job={b.job}
         {base}
         lead={overviewLead(b, p.tests, {
           compiled: compiledCount(record),
-          earlierCompiled: got.earlierCompiled,
+          earlierCompiled: ready.earlierCompiled,
           inBitbake: dur(timeline(record).length) || '0 s',
         })}
       />{/if}
   {:else}
     {#if !got}
       <p class="empty">Reading what the build left…</p>
-    {:else if got.status === 'pending'}
+    {:else if got.state?.status === 'pending'}
       <p class="notice" style="background: var(--raised)">
         Reading what the build left. This page fills in when it is done.
       </p>
-    {:else if got.status === 'error'}
-      <p class="notice bad">{got.message}.</p>
+    {:else if !got.state}
+      <p class="notice bad">The record could not be fetched.</p>
     {:else}
       <p class="notice" style="background: var(--raised)">
         BitBake left nothing to read for this build. What the console says is below.
       </p>
     {/if}
     {#each p.steps.filter((x) => x.bitbake) as step, i (step.id)}
-      <h2 class="head" style="margin-top: 32px">{stepName(step.command)} <Mark state={step.state} /></h2>
+      <h2 class="head" style="margin-top: 32px">{step.name} <Mark state={step.state} /></h2>
       <BakeView {step} now={live.now} issues={i === 0} />
       <p class="small">
         <a class="link" href={resolve(logHref(b.job, b.number, step.id))}>Raw log of this call</a>

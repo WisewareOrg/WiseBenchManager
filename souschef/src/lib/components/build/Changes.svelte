@@ -2,7 +2,7 @@
   @component What came, went, grew or shrank between an earlier build's image and this one, the largest difference first.
 -->
 <script lang="ts">
-  import type { Change, Since } from '#lib/records';
+  import type { Change, Since } from '#lib/boundary';
   import { plural, size } from '#lib/words';
 
   const { since, job, rootfs, limit = 40 }: { since: Since; job: string; rootfs: number; limit?: number } = $props();

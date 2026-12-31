@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clock, cap, collapse, dur, n, pct, plural, short, size, stepName, suiteName, testName } from './words';
+import { clock, cap, collapse, dur, n, pct, plural, short, size } from './words';
 
 describe('words', () => {
   it('upper-cases the first letter only', () => {
@@ -46,35 +46,6 @@ describe('words', () => {
     expect(size(null)).toBe('');
     expect(size(3 * 2 ** 30)).toBe('3.0 GiB');
     expect(size(5 * 2 ** 20)).toBe('5.0 MiB');
-  });
-
-  it('splits a test id into suite, name and tag', () => {
-    expect(testName('tests/x/test_a_b.py::TestC::test_d_e[TST001]')).toEqual({
-      suite: 'A b',
-      name: 'D e',
-      tag: 'TST001',
-    });
-  });
-
-  it('gives no tag to a test id without one', () => {
-    expect(testName('test_a.py::test_b')).toEqual({ suite: 'A', name: 'B', tag: null });
-  });
-
-  it('humanises a test directory and drops the repeat suffix', () => {
-    expect(suiteName('host_suite')).toBe('Host suite');
-    expect(suiteName('host_suite~2')).toBe('Host suite');
-  });
-
-  it('names a step by what follows the last wrapper separator', () => {
-    expect(stepName('ssh bench -- cd work -- make image')).toBe('make image');
-  });
-
-  it('names a pytest step for the directory it was pointed at', () => {
-    expect(stepName('ssh bench -- pytest -v -x tests/host_suite/')).toBe('Host suite');
-  });
-
-  it('names a step that is not pytest by its command', () => {
-    expect(stepName('make image')).toBe('make image');
   });
 
   it('folds repeated lines into one with a count and marks emphasis and errors', () => {

@@ -4,7 +4,8 @@
   import { ago, bytes, goDuration } from '#lib/format';
   import { buildHref } from '#lib/format';
   import Built from '#lib/components/build/Built.svelte';
-  import { ask, type Missing, type Space } from '#lib/records';
+  import { ask } from '#lib/ask';
+  import { getMissing, getSpace, type Missing, type Space } from '#lib/boundary';
   import { getLive } from '#lib/live.svelte';
   import { n, pct, plural } from '#lib/words';
   import Lead from '#lib/components/Lead.svelte';
@@ -28,11 +29,22 @@
   let space = $state<Space | null>(null);
   let weighed = $state(false);
   $effect(() => {
-    void ask<Missing[]>('/api/caches/missing').then((x) => (missing = x));
-    void ask<Space>('/api/caches/space').then((x) => {
+    let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+    let alive = true;
+    // The server answers null until it has read the builds.
+    const read = async () => {
+      missing = await ask(getMissing());
+      if (alive && !missing) timer = globalThis.setTimeout(() => void read(), 5000);
+    };
+    void read();
+    void ask(getSpace()).then((x) => {
       space = x;
       weighed = true;
     });
+    return () => {
+      alive = false;
+      globalThis.clearTimeout(timer);
+    };
   });
   const heaviest = $derived(space?.recipes.slice(0, 12) ?? []);
 </script>
@@ -66,7 +78,7 @@
       <Built
         list={missing}
         href={(m: Missing) =>
-          `${buildHref(m.last.job, m.last.number, m.last.board)}/recipes/${encodeURIComponent(m.recipe)}`}
+          `${buildHref(m.last.job, m.last.number, m.last.page)}/recipes/${encodeURIComponent(m.recipe)}`}
         limit={12}
       />
       <p class="small faint" style="margin-top: 12px">
@@ -111,7 +123,7 @@
   {#each builds as b (`${b.job}${String(b.number)}${b.board ?? ''}`)}
     {const k = $derived(b.cache!)}
     <div class="use" title="{n(k.reused)} found, {n(k.missed)} missing, of {n(k.wanted)} wanted">
-      <a class="link" href={resolve(buildHref(b.job, b.number, b.board))}>{b.job} #{b.number}</a>
+      <a class="link" href={resolve(buildHref(b.job, b.number, b.page))}>{b.job} #{b.number}</a>
       <span class="small dim opt">{b.board}</span>
       <div class="split" style="width: {pct(k.wanted, most)}%">
         <i style="flex: {k.reused}"></i><i class="miss" style="flex: {k.missed}"></i>

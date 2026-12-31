@@ -1,5 +1,5 @@
-// Package live holds what the pages show and keeps it current from Jenkins and bakery in one loop. Requests are
-// answered from here and never wait for either, except to read again a finished run's console.
+// Package live holds what the pages show and keeps it current from Jenkins and bakery in one loop. Its answers wait for
+// neither, except where a finished run's console must be read again.
 package live
 
 import (
@@ -7,13 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/console"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/records"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/runs"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/steps"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/upstream"
@@ -27,40 +30,6 @@ const (
 	depth  = 30
 	opened = 3
 )
-
-// Health says whether an upstream answers.
-type Health struct {
-	OK    bool    `json:"ok"`
-	Error *string `json:"error"`
-	// At is when the data shown was read, while the upstream does not answer.
-	At console.Time `json:"at"`
-}
-
-// Agent is a machine of Jenkins.
-type Agent struct {
-	Name   string   `json:"name"`
-	Labels []string `json:"labels"`
-	// State is busy, idle or offline.
-	State   string   `json:"state"`
-	Reason  *string  `json:"offlineReason"`
-	Running *Running `json:"running"`
-}
-
-// Running is the run a machine works on.
-type Running struct {
-	Job     string `json:"job"`
-	Number  int    `json:"number"`
-	Display string `json:"display"`
-}
-
-// Queued is a run that waits in Jenkins' queue.
-type Queued struct {
-	ID    int          `json:"id"`
-	Job   string       `json:"job"`
-	Why   string       `json:"why"`
-	Since console.Time `json:"since"`
-	Stuck bool         `json:"stuck"`
-}
 
 type key struct {
 	job    string
@@ -84,15 +53,17 @@ type Live struct {
 
 	mu      sync.Mutex
 	runs    map[key]*held
-	agents  []Agent
-	queue   []Queued
-	health  Health
+	agents  []boundary.AgentView
+	queue   []boundary.QueueItem
+	health  boundary.Health
 	good    console.Time
-	caches  CacheState
+	caches  boundary.CacheSnapshot
 	changed chan struct{}
 	first   chan struct{}
 	// open holds the consoles of finished runs read again, the oldest first.
 	open []key
+	// unread holds why a run could not be read, so that each reason is logged once.
+	unread map[key]string
 }
 
 // Links are the addresses a browser reaches the upstreams at; empty for no link.
@@ -101,21 +72,15 @@ type Links struct{ Jenkins, Bakery string }
 // New makes a Live; bakery is nil when there is none.
 func New(jenkins upstream.Jenkins, bakery *upstream.Bakery, links Links) *Live {
 	l := &Live{
-		jenkins: jenkins, bakery: bakery, links: links, runs: map[key]*held{}, health: Health{OK: true},
-		changed: make(chan struct{}), first: make(chan struct{}), agents: []Agent{}, queue: []Queued{},
+		jenkins: jenkins, bakery: bakery, links: links, runs: map[key]*held{}, health: boundary.Health{Error: new("Jenkins has not answered yet")},
+		changed: make(chan struct{}), first: make(chan struct{}), agents: []boundary.AgentView{}, queue: []boundary.QueueItem{},
+		unread: map[key]string{},
 	}
-	l.caches = CacheState{Health: Health{Error: new("Bakery is not configured")}}
+	l.caches = boundary.CacheSnapshot{Health: boundary.Health{Error: new("Bakery is not configured")}}
 	if bakery != nil {
-		l.caches = CacheState{Health: Health{OK: true}, Link: known(links.Bakery)}
+		l.caches = boundary.CacheSnapshot{Health: boundary.Health{Ok: true}, Link: boundary.Known(links.Bakery)}
 	}
 	return l
-}
-
-func known(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // Run keeps everything current until the context ends.
@@ -146,11 +111,11 @@ func every(ctx context.Context, wait time.Duration, do func(context.Context)) {
 	}
 }
 
-func healthOf(err error, good console.Time) Health {
+func healthOf(err error, good console.Time) boundary.Health {
 	if err == nil {
-		return Health{OK: true}
+		return boundary.Health{Ok: true}
 	}
-	return Health{Error: new(err.Error()), At: good}
+	return boundary.Health{Error: new(err.Error()), At: good}
 }
 
 // set changes what is held and tells whoever waits for a change.
@@ -177,27 +142,30 @@ func (l *Live) First(ctx context.Context) {
 	}
 }
 
-// refresh is one pass: the runs of every job, the machines and the queue, then each run that is not read to its end.
+// refresh is one pass: the runs of every job, the machines and the queue, then each run that is not read to its end. A
+// run that cannot be read is logged and leaves the others as they are.
 func (l *Live) refresh(ctx context.Context) error {
 	listed, err := l.list(ctx)
-	if err != nil {
+	if err := cmp.Or(err, l.machines(ctx)); err != nil {
 		return err
 	}
-	if err := l.machines(ctx); err != nil {
-		return err
-	}
-	var failed error
 	for _, k := range slices.SortedFunc(maps.Keys(listed), func(a, b key) int {
 		return cmp.Or(cmp.Compare(b.number, a.number), cmp.Compare(a.job, b.job))
 	}) {
+		why := ""
 		if err := l.follow(ctx, k); err != nil {
-			failed = cmp.Or(failed, err)
+			why = err.Error()
 		}
+		if why != "" && why != l.unread[k] {
+			log.Printf("%s #%d is not read: %s", k.job, k.number, why)
+		}
+		l.unread[k] = why
 	}
 	l.set(func() {
 		maps.DeleteFunc(l.runs, func(k key, _ *held) bool { return !listed[k] })
+		maps.DeleteFunc(l.unread, func(k key, _ string) bool { return !listed[k] })
 	})
-	return failed
+	return nil
 }
 
 // job is a job, or a folder of jobs.
@@ -263,42 +231,45 @@ func (l *Live) machines(ctx context.Context) error {
 			} `json:"task"`
 		} `json:"items"`
 	}
-	err := l.jenkins.JSON(ctx, "/computer/api/json?tree=computer[displayName,offline,offlineCauseReason,numExecutors,"+
-		"assignedLabels[name],executors[currentExecutable[url,fullDisplayName]]]", &nodes)
-	if err != nil {
+	if err := cmp.Or(
+		l.jenkins.JSON(ctx, "/computer/api/json?tree=computer[displayName,offline,offlineCauseReason,numExecutors,"+
+			"assignedLabels[name],executors[currentExecutable[url,fullDisplayName]]]", &nodes),
+		l.jenkins.JSON(ctx, "/queue/api/json?tree=items[id,why,inQueueSince,stuck,task[name,url]]", &queue),
+	); err != nil {
 		return err
 	}
-	if err := l.jenkins.JSON(ctx, "/queue/api/json?tree=items[id,why,inQueueSince,stuck,task[name,url]]", &queue); err != nil {
-		return err
-	}
-	agents, queued := []Agent{}, []Queued{}
+	agents, queued := []boundary.AgentView{}, []boundary.QueueItem{}
 	for _, c := range nodes.Computers {
 		if c.Executors == 0 {
 			continue
 		}
-		a := Agent{Name: c.Name, Labels: []string{}, State: "idle"}
+		a := boundary.AgentView{Name: c.Name, Labels: []string{}, State: boundary.AgentStateIdle}
 		for _, label := range c.Labels {
 			if label.Name != c.Name {
 				a.Labels = append(a.Labels, label.Name)
 			}
 		}
 		for _, w := range c.Work {
-			if w.Run == nil || a.State == "busy" {
+			if w.Run == nil || a.State == boundary.AgentStateBusy {
 				continue
 			}
-			a.State = "busy"
+			a.State = boundary.AgentStateBusy
 			if name, number := upstream.JobOf(w.Run.URL); number != 0 {
-				a.Running = &Running{name, number, cmp.Or(w.Run.Name, fmt.Sprintf("%s #%d", name, number))}
+				a.Running = &boundary.AgentRun{
+					Job: name, Number: number, Display: cmp.Or(w.Run.Name, fmt.Sprintf("%s #%d", name, number)),
+				}
 			}
 		}
 		if c.Offline {
-			a.State, a.Reason = "offline", known(c.Reason)
+			a.State, a.OfflineReason = boundary.AgentStateOffline, boundary.Known(c.Reason)
 		}
 		agents = append(agents, a)
 	}
 	for _, q := range queue.Items {
 		name, _ := upstream.JobOf(q.Task.URL)
-		queued = append(queued, Queued{q.ID, cmp.Or(name, q.Task.Name), q.Why, q.Since, q.Stuck})
+		queued = append(queued, boundary.QueueItem{
+			ID: q.ID, Job: cmp.Or(name, q.Task.Name), Why: q.Why, Since: q.Since, Stuck: q.Stuck,
+		})
 	}
 	l.set(func() { l.agents, l.queue = agents, queued })
 	return nil
@@ -317,32 +288,28 @@ func (l *Live) follow(ctx context.Context, k key) error {
 	}
 	at := fmt.Sprintf("%s/%d", upstream.JobPath(k.job), k.number)
 	from := runs.Source{Job: k.job, Console: h.console}
+	// The list drops a run that is gone; while Jenkins restarts it can say so of one that is not.
 	err := l.jenkins.JSON(ctx, at+"/api/json?tree=number,result,building,timestamp,actions[lastBuiltRevision[SHA1]]", &from.Build)
-	if errors.Is(err, upstream.ErrNotFound) {
-		// The list drops a run that is gone; while Jenkins restarts it can say so of one that is not.
-		return nil
-	}
 	if err != nil {
-		return err
+		return optional(err)
 	}
 	var described struct {
 		Stages []runs.Reported `json:"stages"`
 	}
-	if err := optional(l.jenkins.JSON(ctx, at+"/wfapi/describe", &described)); err != nil {
+	var unreported error
+	if !from.Build.Building {
+		from.Report = &steps.Report{}
+		unreported = l.report(ctx, k, from.Report)
+	}
+	if err := cmp.Or(
+		unreported,
+		optional(l.jenkins.JSON(ctx, at+"/wfapi/describe", &described)),
+		optional(l.jenkins.JSON(ctx, at+"/wfapi/artifacts", &from.Artifacts)),
+		l.console(ctx, k, h),
+	); err != nil {
 		return err
 	}
 	from.Reported = described.Stages
-	if err := optional(l.jenkins.JSON(ctx, at+"/wfapi/artifacts", &from.Artifacts)); err != nil {
-		return err
-	}
-	if !from.Build.Building {
-		if from.Report, err = l.report(ctx, k); err != nil {
-			return err
-		}
-	}
-	if err := l.console(ctx, k, h); err != nil {
-		return err
-	}
 	run := runs.Read(from)
 	l.set(func() {
 		h.run = run
@@ -362,11 +329,11 @@ func optional(err error) error {
 	return err
 }
 
-func (l *Live) report(ctx context.Context, k key) (*steps.Report, error) {
-	r := &steps.Report{}
-	return r, optional(l.jenkins.JSON(ctx, fmt.Sprintf(
+// report reads the test report that a run has once it is over.
+func (l *Live) report(ctx context.Context, k key, into *steps.Report) error {
+	return optional(l.jenkins.JSON(ctx, fmt.Sprintf(
 		"%s/%d/testReport/api/json?tree=suites[cases[className,name,status,duration,errorDetails,errorStackTrace]]",
-		upstream.JobPath(k.job), k.number), r))
+		upstream.JobPath(k.job), k.number), into))
 }
 
 // console reads what a run has printed since the last time.
@@ -391,33 +358,48 @@ func (l *Live) console(ctx context.Context, k key, h *held) error {
 	}
 }
 
-// CacheState is what bakery said last.
-type CacheState struct {
-	Health Health           `json:"health"`
-	Data   *upstream.Caches `json:"data"`
-	// Link is bakery's own page.
-	Link *string `json:"link"`
-}
-
 func (l *Live) refreshCaches(ctx context.Context) {
 	data, err := l.bakery.Caches(ctx)
 	l.set(func() {
 		if err == nil {
 			l.caches.Data = data
-			l.caches.Health = Health{OK: true, At: console.Time(time.Now().UnixMilli())}
+			l.caches.Health = boundary.Health{Ok: true, At: console.Time(time.Now().UnixMilli())}
 			return
 		}
-		l.caches.Health = Health{Error: new(err.Error()), At: l.caches.Health.At}
+		l.caches.Health = boundary.Health{Error: new(err.Error()), At: l.caches.Health.At}
 	})
 }
 
-// Download opens a file of a run that is held and says it archived it.
-func (l *Live) Download(job string, number int, path string) (at string, ok bool) {
+// Archived says whether a run that is held archived a file.
+func (l *Live) Archived(job string, number int, path string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	h := l.runs[key{job, number}]
-	if h == nil || !slices.ContainsFunc(h.run.Artifacts, func(a runs.Artifact) bool { return a.Path == path }) {
-		return "", false
+	return h != nil && archived(h.run, path)
+}
+
+func archived(r *runs.Run, path string) bool {
+	return slices.ContainsFunc(r.Artifacts, func(a boundary.Artifact) bool { return a.Path == path })
+}
+
+// Finished lists the builds that are over, the newest first, once Jenkins has been read.
+func (l *Live) Finished() (all []builds.Build, read bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, b := range l.snapshot().Builds {
+		if b.State == boundary.StateRunning {
+			continue
+		}
+		run := l.runs[key{b.Job, b.Number}].run
+		out := builds.Build{
+			Job: b.Job, Number: b.Number, Page: b.Page, Commit: b.Commit, Archived: archived(run, builds.ArchivePath(b.Page)),
+		}
+		for _, id := range b.StepIds {
+			if s := run.Step(id); s.BitBake != nil {
+				out.Calls = append(out.Calls, records.Call{Step: id, Call: s.BitBake})
+			}
+		}
+		all = append(all, out)
 	}
-	return path[strings.LastIndex(path, "/")+1:], true
+	return all, l.good != 0
 }

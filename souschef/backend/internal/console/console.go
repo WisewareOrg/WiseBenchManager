@@ -204,10 +204,19 @@ func (c *Console) Stages(over bool) []Stage {
 			}
 		}
 		if n.start == 0 && n.name != "getContext" {
-			s.Steps = append(s.Steps, Step{ID: n.id, Command: n.command(), Lines: n.lines, Failed: n.failed})
+			s.Steps = append(s.Steps, c.Step(n.id))
 		}
 	}
 	return stages
+}
+
+// node is a node of the console, or one that wrote nothing.
+func (c *Console) node(id int) *node { return cmp.Or(c.nodes[id], &node{id: id}) }
+
+// Step is one step by its id.
+func (c *Console) Step(id int) Step {
+	n := c.node(id)
+	return Step{ID: n.id, Command: n.command(), Lines: n.lines, Failed: n.failed}
 }
 
 // command is what a step ran: a shell step echoes its commands, substitutions first and the command itself last.
@@ -235,9 +244,7 @@ func (c *Console) Text(step int) []string {
 		}
 	}
 	if step != 0 {
-		if n := c.nodes[step]; n != nil {
-			add(n.lines)
-		}
+		add(c.node(step).lines)
 		return out
 	}
 	add(c.outside)

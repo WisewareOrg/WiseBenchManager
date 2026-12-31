@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { cache, imageByRecipe, timeline, timeSay } from '#lib/buildview';
-  import type { Missing, ReadyRecord } from '#lib/records';
+  import type { Missing, ReadyRecord } from '#lib/boundary';
   import type { Lead as LeadSays } from '#lib/lead';
   import { dur, n, pct, plural, short } from '#lib/words';
   import Lead from '../Lead.svelte';

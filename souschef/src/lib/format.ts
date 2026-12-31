@@ -32,11 +32,15 @@ export function goDuration(text: string | null): string {
   );
 }
 
-/** Addresses of the pages that show one build or one test run. The job is one encoded segment. */
-export const buildHref = (job: string, number: number, board: string | null): string =>
-  `/builds/${encodeURIComponent(job)}/${String(number)}/${encodeURIComponent(board ?? 'unknown')}`;
+/** A board type as an address has it. */
+export const boardAt = (board: string | null): string => board ?? 'unknown';
+/** The address of the page that shows one build, by its `page`. The job is one encoded segment. */
+export const buildHref = (job: string, number: number, page: string): string =>
+  `/builds/${encodeURIComponent(job)}/${String(number)}/${encodeURIComponent(page)}`;
+/** The address that leads to the part of a run that matters most now; what is still to come has no page. */
+export const runHref = (job: string, number: number): string => `/runs/${encodeURIComponent(job)}/${String(number)}`;
 /** The address of the page that shows one test run, or one test of it when `test` is given. */
 export const testHref = (job: string, number: number, board: string | null, dir: string, test?: string): string => {
   const run = `${encodeURIComponent(dir)}${test ? `/t/${encodeURIComponent(test)}` : ''}`;
-  return `/tests/${encodeURIComponent(job)}/${String(number)}/${encodeURIComponent(board ?? 'unknown')}/${run}`;
+  return `/tests/${encodeURIComponent(job)}/${String(number)}/${encodeURIComponent(boardAt(board))}/${run}`;
 };

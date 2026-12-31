@@ -8,38 +8,23 @@ import (
 	"sync"
 	"time"
 
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/upstream"
 )
 
 // spaceAge is how long one listing of bakery's objects is good for; it holds tens of thousands.
 const spaceAge = 10 * time.Minute
 
-// Space is what the shared state cache holds, by recipe.
-type Space struct {
-	At      int64    `json:"at"`
-	Bytes   int64    `json:"bytes"`
-	Objects int      `json:"objects"`
-	Recipes []Weight `json:"recipes"`
-}
-
-// Weight is one recipe's share of the cache.
-type Weight struct {
-	Recipe  string `json:"recipe"`
-	Bytes   int64  `json:"bytes"`
-	Objects int    `json:"objects"`
-	// Versions is how many different results of one of its tasks are held.
-	Versions int `json:"versions"`
-}
-
 // Weigh adds the objects up by the recipe and task their names carry:
 // sstate:<recipe>:<target>:<version>:<revision>:<architecture>:<format>:<hash>_<task>.<suffix>.
-func Weigh(objects []upstream.Object) Space {
+func Weigh(objects []upstream.Object) boundary.Space {
 	type sum struct {
 		bytes   int64
 		objects int
 		tasks   map[string]map[string]bool
 	}
-	by, s := map[string]*sum{}, Space{Recipes: []Weight{}, Objects: len(objects)}
+	by, s := map[string]*sum{}, boundary.Space{Recipes: []boundary.Weight{}, Objects: len(objects)}
 	for _, o := range objects {
 		s.Bytes += o.Size
 		_, name, _ := strings.Cut(o.Key, "sstate:")
@@ -67,9 +52,9 @@ func Weigh(objects []upstream.Object) Space {
 		for _, hashes := range w.tasks {
 			versions = max(versions, len(hashes))
 		}
-		s.Recipes = append(s.Recipes, Weight{recipe, w.bytes, w.objects, versions})
+		s.Recipes = append(s.Recipes, boundary.Weight{Recipe: recipe, Bytes: w.bytes, Objects: w.objects, Versions: versions})
 	}
-	slices.SortFunc(s.Recipes, func(a, b Weight) int {
+	slices.SortFunc(s.Recipes, func(a, b boundary.Weight) int {
 		return cmp.Or(cmp.Compare(b.Bytes, a.Bytes), cmp.Compare(a.Recipe, b.Recipe))
 	})
 	return s
@@ -80,21 +65,21 @@ type Scale struct {
 	Objects func(context.Context) ([]upstream.Object, error)
 
 	mu   sync.Mutex
-	last Space
+	last boundary.Space
 }
 
 // Weigh is the newest sum, made again when the last one is old.
-func (s *Scale) Weigh(ctx context.Context) (Space, error) {
+func (s *Scale) Weigh(ctx context.Context) (boundary.Space, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if time.Since(time.UnixMilli(s.last.At)) < spaceAge {
+	if time.Since(time.UnixMilli(int64(s.last.At))) < spaceAge {
 		return s.last, nil
 	}
 	objects, err := s.Objects(ctx)
 	if err != nil {
-		return Space{}, err
+		return boundary.Space{}, err
 	}
 	s.last = Weigh(objects)
-	s.last.At = time.Now().UnixMilli()
+	s.last.At = console.Time(time.Now().UnixMilli())
 	return s.last, nil
 }

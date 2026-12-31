@@ -1,6 +1,6 @@
 /** Builders for the view models, so a test states only what it is about. */
 import type { Say } from '../../src/lib/lead';
-import type { BuildItem, Snapshot, TestRunItem } from '../../src/lib/types';
+import type { BuildItem, Snapshot, TestRunItem } from '../../src/lib/boundary';
 
 /** A build of one board as the lists hold it. */
 export const buildItem = (over: Partial<BuildItem> = {}): BuildItem => ({
@@ -25,6 +25,7 @@ export const buildItem = (over: Partial<BuildItem> = {}): BuildItem => ({
   label: 'Build',
   runsOn: null,
   order: 0,
+  page: 'widget',
   stepIds: [],
   tests: [],
   ...over,

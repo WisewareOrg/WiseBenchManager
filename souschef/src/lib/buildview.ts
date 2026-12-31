@@ -1,19 +1,10 @@
 /** Figures and sentences for a build page, worked out from its record. Pure: the same record gives the same page. */
-import type { BuildRecord, CallRecord } from './records';
+import type { BuildRecord, CallRecord, Task } from './boundary';
 import { dur, plural } from './words';
 
-/** One task of a build, placed on the build's axis. */
-export interface TaskRow {
-  recipe: string;
-  version: string;
-  task: string;
-  /** Milliseconds from the start of the build's first call. */
-  start: number;
-  end: number;
-  outcome: number;
-  cpuMs: number | null;
-  rssKib: number | null;
-  written: number | null;
+/** One task of a build, its times in milliseconds from the start of the build's first call. */
+export interface TaskRow extends Task {
+  /** Which of the build's calls ran it. */
   call: number;
 }
 
@@ -45,18 +36,7 @@ export function tasks(r: BuildRecord): TaskRow[] {
   const { offsets } = timeline(r);
   return r.calls.flatMap((c, call) => {
     const offset = offsets.at(call)!;
-    return c.tasks.map(([recipe, version, task, start, end, outcome, cpu, rss, written]) => ({
-      recipe,
-      version,
-      task,
-      start: start + offset,
-      end: end + offset,
-      outcome,
-      cpuMs: cpu,
-      rssKib: rss,
-      written,
-      call,
-    }));
+    return c.tasks.map((t) => ({ ...t, start: t.start + offset, end: t.end + offset, call }));
   });
 }
 
@@ -150,7 +130,9 @@ export function imageByRecipe(r: BuildRecord): { rootfsKib: number; recipes: Ima
   const image = call?.image;
   if (!image) return null;
   const needers = new Map<number, string[]>();
-  for (const [a, b] of image.needs) needers.set(b, [...(needers.get(b) ?? []), image.packages.at(a)!.name]);
+  for (const { package: from, needs } of image.needs) {
+    needers.set(needs, [...(needers.get(needs) ?? []), image.packages.at(from)!.name]);
+  }
   const by = new Map<string, ImageRecipe>();
   image.packages.forEach(({ name, recipe, version, kib: size }, i) => {
     const x = by.get(recipe) ?? { recipe, version, licence: image.licences[recipe] ?? '', sizeKib: 0, packages: [] };

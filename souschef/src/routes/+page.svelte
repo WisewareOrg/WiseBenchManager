@@ -3,14 +3,14 @@
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { buildHref, testHref } from '#lib/format';
+  import { buildHref, runHref, testHref } from '#lib/format';
   import { getLive } from '#lib/live.svelte';
   import { clock, dur, n, pct, plural } from '#lib/words';
   import Bar from '#lib/components/Bar.svelte';
   import Lead from '#lib/components/Lead.svelte';
   import { benchLead, newestBuilds, newestTests } from '#lib/lead';
   import Mark from '#lib/components/Mark.svelte';
-  import type { BuildItem, TestRunItem } from '#lib/types';
+  import type { BuildItem, TestRunItem } from '#lib/boundary';
 
   const live = getLive();
   const core = $derived(live.core!);
@@ -21,7 +21,7 @@
   ]);
   const href = (i: Item) =>
     i.kind === 'build'
-      ? buildHref(i.job, i.number, i.board)
+      ? buildHref(i.job, i.number, (i as BuildItem).page)
       : testHref(i.job, i.number, i.board, (i as TestRunItem).dir);
   /** Machines that built come first; the role line says what each has run, or its Jenkins labels if none. */
   const machines = $derived(
@@ -138,7 +138,7 @@
             {q.why}{#if q.stuck}
               <span class="t-warn">Jenkins says it is stuck.</span>{/if}
           </span>
-          <span class="dim nums">{dur(live.now - q.since)}</span>
+          <span class="dim nums">{dur(live.now - (q.since ?? live.now))}</span>
         </div>
       {/each}
     </div>
@@ -174,7 +174,7 @@
           </p>
           {#if upcoming}<p class="dim">
               {upcoming.label} of
-              <a class="link" href={resolve(buildHref(upcoming.job, upcoming.number, upcoming.board))}>
+              <a class="link" href={resolve(runHref(upcoming.job, upcoming.number))}>
                 {upcoming.job} #{upcoming.number}
               </a>
               comes here, {upcoming.holder.text}.

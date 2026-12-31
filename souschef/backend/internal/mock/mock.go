@@ -230,11 +230,11 @@ func (x run) serve(w http.ResponseWriter, r *http.Request, path string) {
 	case "api/json":
 		answer(w, object{"number": x.number, "result": x.result, "building": x.result == "", "timestamp": x.started.UnixMilli(), "actions": []object{{}}})
 	case "wfapi/artifacts":
+		files := []object{{"name": "apple.tar.gz", "path": "records/apple.tar.gz", "size": 900}}
 		if x.number == 1 {
-			answer(w, []object{{"name": "apple.img", "path": "out/apple.img", "size": 5}})
-			return
+			files = append(files, object{"name": "apple.img", "path": "out/apple.img", "size": 5})
 		}
-		answer(w, []object{})
+		answer(w, files)
 	case "artifact/out/apple.img":
 		write(w, []byte("image"))
 	case "artifact/records/apple.tar.gz":
@@ -256,10 +256,6 @@ func (x run) serve(w http.ResponseWriter, r *http.Request, path string) {
 		w.Header().Set("X-Text-Size", strconv.Itoa(len(x.console)))
 		w.Header().Set("X-More-Data", strconv.FormatBool(x.result == ""))
 		write(w, []byte(x.console[start:]))
-	case "execution/node/7/log/logText/progressiveText":
-		for i, l := range Bitbake(true) {
-			write(w, fmt.Appendf(nil, "[%s] %s\n", x.started.Add(time.Duration(i)*time.Second).UTC().Format("2006-01-02T15:04:05.000Z"), l))
-		}
 	default:
 		http.NotFound(w, r)
 	}

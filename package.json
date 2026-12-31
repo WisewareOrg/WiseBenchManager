@@ -3,5 +3,8 @@
   "private": true,
   "workspaces": [
     "souschef"
-  ]
+  ],
+  "overrides": {
+    "js-yaml": "4.3.3"
+  }
 }
