@@ -4,7 +4,7 @@ header: |
   Pending: Skipped in some runs or all
 level: 1.2.2
 links:
-- SRS002: NWPf8mZXq4oz1bIfUn9URDDZg991sYpsCeXBNsxfnQQ=
+- SRS002: T5RAzTFN3PdHR_2RnRJPwdd2vpNWplmrnqfWMOXBae8=
 normative: true
 rationale: |
   Counting a skip as a pass or a failure would make the share say something that did not happen. It

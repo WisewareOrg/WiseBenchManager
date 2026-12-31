@@ -7,13 +7,15 @@ links:
 - SYS011: b2qoLb7RIRTVGfOniLL-U3OByxIfRSLNkHutmrXSu9s=
 normative: true
 rationale: |
-  The tests that fail most often point to where work on the product is most needed.
+  The tests that fail most often point to where work on the product is most needed. A failure fixed
+  long ago would otherwise hold a test at the top for good.
 ref: ''
-reviewed: sZuBq8_9kIRvTw-FolhgRMt97yAySQHQkakIyjmeMJI=
+reviewed: yiZW7BuHo8IE1xzBXJOyWRXEDOh0e053XPlygL7tHXw=
 status: proposed
 text: |
   For each project and kind of machine, Souschef shall rank every test that a recorded run carried
-  out by its share of passes among those runs, lowest first.
+  out by its share of passes among the latest 50 of those runs, or among all of them where there are
+  fewer, lowest first.
 verification-justification: |
   Test. Its check compares the ranking with known shares; it does not tell a weak product from a
   badly written test.

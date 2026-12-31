@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Deleted, kept and never there
+level: 2.6.1
+links:
+- SRS052: AGphyQZeTAzwX-2RwklQ4Sb_nz5lj89_Rl1LgAbT6Ac=
+normative: true
+rationale: |
+  A file that never was and one that is gone are easily taken for each other. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: yb4x0U6va7yOexIRi7RTUI_hdhc_VZ5duPeiQYifDT0=
+status: proposed
+text: |
+  Given a run whose files were deleted and whose log is still held, a run that was deleted whole,
+  and a run that never kept a file. Look at the log and the files of each. Expect each deleted log
+  and file to be shown as deleted, and nothing else to be.
+verification-justification: |
+  Test. It settles that what is gone is told from what never was; it does not cover files deleted
+  before Souschef could find the run.
+verification-method: test

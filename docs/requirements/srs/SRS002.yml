@@ -7,15 +7,16 @@ links:
 - SYS001: mXqRTA5PPw3vO92m7DX-yBw9_poE1LWBZWJ01KcoUvk=
 normative: true
 rationale: |
-  A test that fails now and then points to a weakness that a single result cannot show. The weakness
-  can lie with one kind of machine, which a share over all of them would hide.
+  A test that fails now and then points to a weakness that a single result cannot show, and that can
+  lie with one kind of machine. A failure fixed long ago says nothing about the product now, so
+  older runs do not count; the figure is a first setting.
 ref: ''
-reviewed: XFAtIHj17yvs130usUCzgPTThUf_3NIyOjdeBDrcX9c=
+reviewed: vqf6k70hr7ZdQazhiGuJBgpc0p-yanFyHwmuLk9-qMA=
 status: proposed
 text: |
-  For each test on each kind of machine, Souschef shall show the share of passes among the recorded
-  runs that carried it out.
+  For each test on each kind of machine, Souschef shall show the share of passes among the latest 50
+  recorded runs that carried it out, or among all of them where there are fewer.
 verification-justification: |
-  Test. Its checks compare the share shown with one worked out from known runs; runs that were
-  deleted before Souschef could find them are not counted.
+  Test. Its checks compare the share shown with one worked out from known runs; whether the figure
+  is well chosen is learned in use.
 verification-method: test

@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Deleted logs and files
+level: 2.6
+links:
+- SYS002: lJG9Ff409gYlFZTdTHqapJBehoQlE-UatylErbmcj0Q=
+normative: true
+rationale: |
+  A person who finds nothing cannot tell whether the run left nothing, Souschef is broken or they
+  came too late.
+ref: ''
+reviewed: B5388o-AEy8x74hAmg_qqXSvfSMtPfH245PxwLzb6oQ=
+status: proposed
+text: |
+  Where the CI server has deleted the log of a recorded run or a file that the run kept, Souschef
+  shall say that it has been deleted.
+verification-justification: |
+  Test. Its check has logs and files deleted and looks for the statement; it does not say when the
+  CI server will delete one.
+verification-method: test
