@@ -8,7 +8,7 @@ import type { Saved } from '../parse/console';
 import type { BuildView } from '../types';
 
 /** Bump when the parsers change what a view holds; the stored console is then read again, from disk, not Jenkins. */
-export const PARSER_VERSION = 3;
+export const PARSER_VERSION = 5;
 
 /** Bump when the way a console is split into nodes changes: the stored console is then wrong and Jenkins is asked again. */
 export const MODEL_VERSION = 2;

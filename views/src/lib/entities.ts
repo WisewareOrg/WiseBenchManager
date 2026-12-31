@@ -37,6 +37,9 @@ export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boo
 
 	for (const stage of v.stages) {
 		if (stage.state === 'notreached') continue;
+		// A stage still waiting for a machine is a build waiting if it is its board type's first; a later one (the board tests) makes no row yet.
+		const waiting = stage.agent === null && !stage.steps.length;
+		if (waiting && v.stages.some((x) => x.lane === stage.lane && x.id < stage.id && x.steps.length)) continue;
 		const board = stage.lane;
 		const bake = stage.steps.filter((s) => s.bitbake);
 		const pytest = stage.steps.filter((s) => s.pytest);
@@ -54,7 +57,7 @@ export function derive(v: BuildView, isBoardAgent: (agent: string | null) => boo
 			const tasks = running?.tasks ? { done: running.tasks.done, total: running.tasks.total, running: running.running.length } : null;
 			const cache = v.lanes.find((l) => l.machine === board)?.cache ?? null;
 			let verdict: string;
-			if (!bake.length) verdict = state === 'failed' ? stoppedAt(stage) : 'Getting ready to build';
+			if (!bake.length) verdict = state === 'failed' ? stoppedAt(stage) : waiting ? 'Waiting for the machine' : 'Getting ready to build';
 			else if (state === 'running') verdict = running ? (tasks ? `Building, ${Math.floor(pct(tasks.done, tasks.total))}% of tasks done` : running.setscene ? 'Restoring from the cache' : `BitBake is ${running.phase === 'starting' ? 'starting' : running.phase}`) : tail ? stepName(tail.command) : 'Building';
 			else if (state === 'failed') {
 				const f = bake.find((s) => s.state === 'failed')?.bitbake;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyJunit, type JunitReport } from './analyse';
+import { Analyser, applyJunit, type JunitReport } from './analyse';
+import { ConsoleModel } from './parse/console';
+import type { LogEvent } from './parse/html';
 import { derive } from './entities';
 import { parsePytest } from './parse/pytest';
 import type { BuildView, StageView, StepView } from './types';
@@ -70,10 +72,62 @@ describe('a finished suite takes its list from the test report', () => {
 			{ t: 1, text: 'tests/s/test_a.py::TestA::test_two PASSED [ 100%]' }, { t: 2, text: '= 2 passed in 1s =' }
 		]);
 		p.tests[0].output = ['printed'];
+		p.tests[0].ms = 50;
 		const report: JunitReport = { suites: [{ cases: ['test_one', 'test_two'].map((name) => ({ className: 'tests.s.test_a.TestA', name, status: 'PASSED', duration: 1, errorDetails: null, errorStackTrace: null, stdout: null, stderr: null })) }] };
 		const mapped = applyJunit(step({ kind: 'pytest', pytest: p }), report).pytest!;
 		expect(mapped.tests.map((t) => t.id.split('::').at(-1))).toEqual(['test_one', 'test_two']);
 		expect(mapped.tests[1].output).toEqual(['printed']);
+		expect(mapped.tests.map((t) => t.ms)).toEqual([1000, 1000]);
 		expect(mapped.summary?.counts).toEqual({ passed: 2 });
+	});
+});
+
+describe('parallel branches, where the stage summary credits the wrong stage', () => {
+	const node = (id: number, enclosingId: number | null, name: string, label: string | null = null, block = false, startId: number | null = null): LogEvent => ({
+		type: 'node', id, startId: block ? id : startId, enclosingId, label, name
+	});
+	const line = (n: number, t: number, text: string): LogEvent => ({ type: 'line', node: n, t, text });
+	const base: LogEvent[] = [
+		node(2, null, 'parallel', null, true),
+		node(3, 2, '{ (Branch: a)', 'Branch: a', true), node(4, 2, '{ (Branch: b)', 'Branch: b', true),
+		node(5, 3, '{ (image (a))', 'image (a)', true), node(6, 4, '{ (image (b))', 'image (b)', true),
+		node(7, 5, 'node', null, true), node(8, 7, 'sh'),
+		line(7, 1000, 'Running on builder in /ws'),
+		line(8, 2000, '+ just build'), line(8, 3000, 'NOTE: Running task 5 of 10 (/x/foo_1.bb:do_compile)')
+	];
+	const meta = {
+		build: { number: 6, result: null, building: true, timestamp: 0, duration: 0, actions: [] },
+		// What Jenkins says: branch a finished after 7 ms and b is the one running.
+		stages: [
+			{ id: '5', name: 'image (a)', status: 'SUCCESS', startTimeMillis: 100, durationMillis: 7 },
+			{ id: '6', name: 'image (b)', status: 'IN_PROGRESS', startTimeMillis: 107, durationMillis: 5000 }
+		],
+		artifacts: [], junit: null
+	};
+	const analyse = (events: LogEvent[]) => {
+		const model = new ConsoleModel();
+		model.apply(events);
+		return new Analyser().analyse('j', meta, model);
+	};
+
+	it('keeps the stage on the machine running and the one waiting for a machine running, not finished', () => {
+		const v = analyse(base);
+		expect(v.stages.map((s) => [s.name, s.state, s.agent])).toEqual([['image (a)', 'running', 'builder'], ['image (b)', 'running', null]]);
+		const d = derive(v, () => false);
+		expect(d.builds.map((b) => [b.board, b.state, b.agent, b.verdict])).toEqual([
+			['a', 'running', 'builder', expect.stringContaining('')],
+			['b', 'running', null, 'Waiting for the machine']
+		]);
+	});
+
+	it('finishes a stage only when its own block closes', () => {
+		const v = analyse([...base, node(20, 5, '}', null, false, 5)]);
+		expect(v.stages.map((s) => [s.name, s.state])).toEqual([['image (a)', 'passed'], ['image (b)', 'running']]);
+		expect(v.stages[0].endedAt).toBe(3000);
+	});
+
+	it('fails a stage whose step reported an exit code', () => {
+		const v = analyse([...base, line(8, 3500, 'ERROR: script returned exit code 1'), node(20, 5, '}', null, false, 5)]);
+		expect(v.stages[0].state).toBe('failed');
 	});
 });

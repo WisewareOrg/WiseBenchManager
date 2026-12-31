@@ -99,6 +99,7 @@ export class Hub {
 				if (!saved) continue;
 				const junit = stored.hasJunit ? await this.store.loadJunit(job, number) : null;
 				const model = ConsoleModel.load(saved);
+				model.complete = true;
 				view = this.analyser.analyse(job, { ...stored.meta, junit }, model);
 				this.analyser.forget(job, number);
 				await this.store.save(job, number, { ...stored, parser: PARSER_VERSION, view }, saved, junit);
@@ -450,6 +451,7 @@ export class Hub {
 			const saved = await this.store.loadModel(e.job, e.number);
 			if (!saved) return null;
 			model = ConsoleModel.load(saved);
+			model.complete = e.settled;
 			this.models.set(k, model);
 			while (this.models.size > KEEP_MODELS) this.models.delete(this.models.keys().next().value as string);
 		}

@@ -82,17 +82,17 @@ export function analyseStep(step: StepLog, open: boolean, stageFailed: boolean, 
 	if (source.recognises(lines)) {
 		const bitbake = source.progress(lines);
 		const failed = bitbake.failedTasks.length > 0 || (bitbake.summary?.failed ?? 0) > 0 || (bitbake.errorCount > 0 && !open);
-		const state: RunState = failed ? 'failed' : open && bitbake.phase !== 'finished' ? 'running' : bitbake.summary ? 'passed' : open ? 'running' : 'unknown';
+		const state: RunState = failed || step.failed ? 'failed' : open && bitbake.phase !== 'finished' ? 'running' : bitbake.summary ? 'passed' : open ? 'running' : 'unknown';
 		return { ...base, kind: 'bitbake', state, bitbake, pytest: null, tail: [], cachePush: null };
 	}
 	if (isPytest(lines)) {
 		const pytest = parsePytest(lines);
 		const counts = countOutcomes(pytest);
 		const failed = counts.failed + counts.error > 0;
-		const state: RunState = pytest.summary ? (failed ? 'failed' : 'passed') : open ? 'running' : failed ? 'failed' : 'unknown';
+		const state: RunState = pytest.summary ? (failed ? 'failed' : 'passed') : step.failed ? 'failed' : open ? 'running' : failed ? 'failed' : 'unknown';
 		return { ...base, kind: 'pytest', state, bitbake: null, pytest, tail: [], cachePush: null };
 	}
-	const state: RunState = open ? 'running' : stageFailed ? 'failed' : 'passed';
+	const state: RunState = open ? 'running' : stageFailed || step.failed ? 'failed' : 'passed';
 	return { ...base, kind: 'other', state, bitbake: null, pytest: null, tail: lines.slice(-TAIL).map((l) => l.text), cachePush: source.cachePush(lines) };
 }
 
@@ -135,25 +135,32 @@ export class Analyser {
 		const logStages = model.stages();
 		const params = Object.fromEntries(build.actions.flatMap((a) => a.parameters ?? []).map((p) => [p.name, String(p.value)]));
 
-		const stages: StageView[] = logStages.map((s: StageLog, i) => {
+		const stages: StageView[] = logStages.map((s: StageLog) => {
 			const w = wfById.get(String(s.id)) ?? wfByName.get(s.name);
-			const last = i === logStages.length - 1;
 			const reached = s.agent !== null || s.steps.length > 0;
+			// Jenkins' stage summary credits parallel branches' work to whichever stage started last, so in a run with
+			// branches a stage's state comes from the console: its block closing, and what its steps did.
+			const branched = logStages.some((x) => x.branch !== null);
+			const over = s.ended || !build.building;
 			let stageState: RunState;
-			if (!reached) stageState = 'notreached';
-			else if (w) stageState = stageStatus(w.status);
+			if (!reached) stageState = over ? 'notreached' : 'running';
+			else if (w && !branched) stageState = stageStatus(w.status);
 			else if (s.skipped) stageState = 'skipped';
-			else stageState = build.building && last ? 'running' : s.steps.length ? 'unknown' : 'skipped';
-			const steps = s.steps.map((step, j) => applyJunit(this.step(job, build.number, step, stageState === 'running' && j === s.steps.length - 1, false), meta.junit));
+			else if (!over) stageState = 'running';
+			else stageState = 'passed';
+			const open = stageState === 'running';
+			let steps = s.steps.map((step, j) => applyJunit(this.step(job, build.number, step, open && j === s.steps.length - 1, false), meta.junit));
+			if (branched && reached && over && steps.some((x) => x.state === 'failed')) stageState = 'failed';
+			if (branched && reached && over && stageState === 'passed' && steps.some((x) => x.state === 'running')) steps = steps.map((x) => (x.state === 'running' ? { ...x, state: 'unknown' as RunState } : x));
 			// The recording step is blamed only when nothing else in the stage failed.
 			const tail = steps.at(-1);
 			if (stageState === 'failed' && tail && tail.kind === 'other' && tail.state === 'passed' && !steps.some((x) => x.state === 'failed')) steps[steps.length - 1] = { ...tail, state: 'failed' };
 			const bitbakeMachine = steps.find((x) => x.bitbake?.machine)?.bitbake?.machine ?? null;
 			const lane = s.branch ?? bitbakeMachine ?? (params.BENCH_MACHINE && params.BENCH_MACHINE !== 'all' ? params.BENCH_MACHINE : null);
 			const firstStepAt = steps.map((x) => x.startedAt).filter((t): t is number => t !== null).sort((a, b) => a - b)[0] ?? null;
-			const startedAt = w?.startTimeMillis ?? firstStepAt;
+			const startedAt = w?.startTimeMillis ?? firstStepAt ?? s.firstAt;
 			const waitedMs = firstStepAt !== null && startedAt !== null && firstStepAt - startedAt > WAIT_MS ? firstStepAt - startedAt : 0;
-			const endedAt = w && stageState !== 'running' && reached ? w.startTimeMillis + w.durationMillis : null;
+			const endedAt = !reached || stageState === 'running' ? null : branched || !w ? (s.lastAt ?? null) : w.startTimeMillis + w.durationMillis;
 			const from = waitedMs ? firstStepAt : startedAt;
 			return {
 				id: s.id, name: s.name, lane, agent: s.agent, state: stageState,
@@ -274,7 +281,7 @@ export function applyJunit(step: StepView, report: JunitReport | null): StepView
 		const have = seen.get(id);
 		if (have) {
 			seen.delete(id);
-			mapped.push({ ...have, ms: have.ms ?? ms, message: have.message ?? (detail ? detail.split('\n')[0] : null) });
+			mapped.push({ ...have, ms, message: have.message ?? (detail ? detail.split('\n')[0] : null) });
 			continue;
 		}
 		mapped.push({

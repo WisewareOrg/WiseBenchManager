@@ -24,6 +24,8 @@ export interface StepLog {
 	/** For sh, the command that does the work, else the tool name. */
 	command: string;
 	lines: Line[];
+	/** Jenkins reported this step's exit code as an error. */
+	failed: boolean;
 }
 
 export interface StageLog {
@@ -34,6 +36,11 @@ export interface StageLog {
 	agent: string | null;
 	skipped: boolean;
 	steps: StepLog[];
+	/** Jenkins closed the stage's block: it is over, whatever the stage summary says. */
+	ended: boolean;
+	/** Times of the stage's own output lines; null for a stage that wrote none (waiting for a machine, or skipped). */
+	firstAt: number | null;
+	lastAt: number | null;
 }
 
 /** A shell step echoes each command it runs; the one that does the work is named by its program. */
@@ -47,6 +54,9 @@ export interface Saved {
 	outside: Array<[number | null, string]>;
 	agents: Array<[number, string]>;
 	skipped: string[];
+	/** Optional: models stored before these were kept lack them. */
+	ended?: number[];
+	failedNodes?: number[];
 	commit: string | null;
 	ref: string | null;
 	commitMessage: string | null;
@@ -58,6 +68,11 @@ export class ConsoleModel {
 	private agents = new Map<number, string>();
 	private skippedNames = new Set<string>();
 	private owner = new Map<number, number | null>();
+	private ended = new Set<number>();
+	private failedNodes = new Set<number>();
+	private times = new Map<number, [number, number]>();
+	/** The model came from a finished build, so every stage in it is over. */
+	complete = false;
 	outside: Line[] = [];
 	commit: string | null = null;
 	ref: string | null = null;
@@ -69,6 +84,7 @@ export class ConsoleModel {
 		const touched = new Set<number>();
 		for (const e of events) {
 			if (e.type === 'node') {
+				if (e.startId !== null && e.startId !== e.id) this.ended.add(e.startId);
 				if (this.nodes.has(e.id)) continue;
 				this.nodes.set(e.id, { id: e.id, startId: e.startId, enclosingId: e.enclosingId, label: e.label, name: e.name, lines: [] });
 				touched.add(e.id);
@@ -79,6 +95,7 @@ export class ConsoleModel {
 			(node ? node.lines : this.outside).push(line);
 			if (node) touched.add(node.id);
 			this.scan(line.text, node);
+			if (node && line.t !== null) this.stamp(node.id, line.t);
 		}
 		return touched;
 	}
@@ -96,6 +113,19 @@ export class ConsoleModel {
 			this.verdict = m[1];
 		} else if ((m = /^Stage "(.+)" skipped/.exec(text))) {
 			this.skippedNames.add(m[1]);
+		} else if (node && /^ERROR: script returned exit code \d+/.test(text)) {
+			this.failedNodes.add(node.id);
+		}
+	}
+
+	private stamp(id: number, t: number): void {
+		const stage = this.stageOf(id);
+		if (stage === null) return;
+		const seen = this.times.get(stage);
+		if (!seen) this.times.set(stage, [t, t]);
+		else {
+			seen[0] = Math.min(seen[0], t);
+			seen[1] = Math.max(seen[1], t);
 		}
 	}
 
@@ -132,7 +162,7 @@ export class ConsoleModel {
 		for (const n of [...this.nodes.values()].sort((a, b) => a.id - b.id)) {
 			if (n.startId !== null || NOT_STEPS.has(n.name)) continue;
 			const stage = this.stageOf(n.id);
-			if (stage !== null) byStage.get(stage)!.push({ id: n.id, tool: n.name, command: commandOf(n), lines: n.lines });
+			if (stage !== null) byStage.get(stage)!.push({ id: n.id, tool: n.name, command: commandOf(n), lines: n.lines, failed: this.failedNodes.has(n.id) });
 		}
 		return stages.map((s) => ({
 			id: s.id,
@@ -140,7 +170,10 @@ export class ConsoleModel {
 			branch: this.branchOf(s.id),
 			agent: this.agents.get(s.id) ?? null,
 			skipped: this.skippedNames.has(s.label!),
-			steps: byStage.get(s.id)!
+			steps: byStage.get(s.id)!,
+			ended: this.complete || this.ended.has(s.id),
+			firstAt: this.times.get(s.id)?.[0] ?? null,
+			lastAt: this.times.get(s.id)?.[1] ?? null
 		}));
 	}
 
@@ -157,6 +190,8 @@ export class ConsoleModel {
 			outside: this.outside.map(pack),
 			agents: [...this.agents],
 			skipped: [...this.skippedNames],
+			ended: [...this.ended],
+			failedNodes: [...this.failedNodes],
 			commit: this.commit, ref: this.ref, commitMessage: this.commitMessage, verdict: this.verdict
 		};
 	}
@@ -168,6 +203,9 @@ export class ConsoleModel {
 		m.outside = s.outside.map(unpack);
 		m.agents = new Map(s.agents);
 		m.skippedNames = new Set(s.skipped);
+		m.ended = new Set(s.ended ?? []);
+		m.failedNodes = new Set(s.failedNodes ?? []);
+		for (const n of m.nodes.values()) for (const l of n.lines) if (l.t !== null) m.stamp(n.id, l.t);
 		Object.assign(m, { commit: s.commit, ref: s.ref, commitMessage: s.commitMessage, verdict: s.verdict });
 		return m;
 	}
