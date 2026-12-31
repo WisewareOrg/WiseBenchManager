@@ -222,6 +222,29 @@ describe('a finished suite takes its list from the test report', () => {
   });
 });
 
+describe('one test report holding the same tests once per parallel branch', () => {
+  it('lists each test once', () => {
+    const p = parsePytest([
+      { t: 1, text: '= test session starts =' },
+      { t: 1, text: 'collected 1 item' },
+      { t: 1, text: 'tests/s/test_a.py::TestA::test_one PASSED [ 100%]' },
+      { t: 2, text: '= 1 passed in 1s =' },
+    ]);
+    const twice = [1, 2].map(() => ({
+      className: 'tests.s.test_a.TestA',
+      name: 'test_one',
+      status: 'PASSED',
+      duration: 1,
+      errorDetails: null,
+      errorStackTrace: null,
+      stdout: null,
+      stderr: null,
+    }));
+    const mapped = applyJunit(step({ kind: 'pytest', pytest: p }), { suites: [{ cases: twice }] }).pytest!;
+    expect(mapped.tests.map((t) => t.id)).toEqual(['tests/s/test_a.py::TestA::test_one']);
+  });
+});
+
 describe('parallel branches, where the stage summary credits the wrong stage', () => {
   const node = (
     id: number,

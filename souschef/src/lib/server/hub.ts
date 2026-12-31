@@ -637,7 +637,7 @@ export class Hub {
       if (!step) continue;
       const view = e.view?.stages.flatMap((s) => s.steps).find((s) => s.id === id);
       return applyJunit(
-        analyseStep(step, view?.state === 'running', false),
+        analyseStep(step, view?.state === 'running', view?.state === 'aborted'),
         e.settled ? await this.store.loadJunit(job, number) : null,
       );
     }
@@ -671,7 +671,7 @@ export class Hub {
     const stage = model.stages().find((s) => s.id === page.run.stageId);
     const log = stage?.steps.find((s) => s.id === page.run.stepId);
     if (!log) return null;
-    let step = analyseStep(log, page.step?.state === 'running', false);
+    let step = analyseStep(log, page.step?.state === 'running', page.step?.state === 'aborted');
     const junit = e.settled ? await this.store.loadJunit(job, number) : null;
     step = applyJunit(step, junit);
     const row = step.pytest?.tests.find((t) => t.id === testId);

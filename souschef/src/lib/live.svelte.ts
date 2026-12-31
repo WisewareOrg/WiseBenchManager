@@ -3,7 +3,6 @@
  * Pages read from it, so moving between them needs no request, and a change redraws only what it touches.
  */
 import { getContext, setContext } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
 import type { BuildPage, CacheSnapshot, Snapshot, TestPage } from './types';
 
 const KEY = Symbol('live');
@@ -29,13 +28,14 @@ export class Live {
   /** The one sentence for the live region: a run finishing. */
   announcement: string = $state('');
 
-  private wanted = new SvelteMap<string, number>();
+  /** How many pages ask for each topic. Plain, not reactive: `use` runs inside page effects, which must not re-run on it. */
+  private wanted: Record<string, number> = {};
   private source: EventSource | null = null;
   private pending = false;
 
   constructor(initial: Snapshot) {
     this.core = initial;
-    this.wanted.set('core', 1);
+    this.wanted = { core: 1 };
   }
 
   /** The page has lost its connection or has heard nothing for too long. */
@@ -50,13 +50,13 @@ export class Live {
 
   /** Asks for a topic until the returned function is called. */
   use(topic: string): () => void {
-    this.wanted.set(topic, (this.wanted.get(topic) ?? 0) + 1);
+    this.wanted[topic] = (this.wanted[topic] ?? 0) + 1;
     this.reconnect();
     return () => {
-      const n = (this.wanted.get(topic) ?? 1) - 1;
-      if (n > 0) this.wanted.set(topic, n);
+      const n = (this.wanted[topic] ?? 1) - 1;
+      if (n > 0) this.wanted[topic] = n;
       else {
-        this.wanted.delete(topic);
+        Reflect.deleteProperty(this.wanted, topic);
         Reflect.deleteProperty(this.pages, topic);
       }
       this.reconnect();
@@ -75,7 +75,9 @@ export class Live {
   open(): void {
     this.close();
     if (typeof document === 'undefined' || document.hidden) return;
-    const query = [...this.wanted.keys()].map((t) => `t=${encodeURIComponent(t)}`).join('&');
+    const query = Object.keys(this.wanted)
+      .map((t) => `t=${encodeURIComponent(t)}`)
+      .join('&');
     const source = new EventSource(`/api/live?${query}`);
     source.onopen = () => {
       this.connected = true;

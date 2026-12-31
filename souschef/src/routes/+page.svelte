@@ -81,6 +81,8 @@
     items
       .filter((i) => i.agent === agent && i.state !== 'running' && i.endedAt)
       .sort((a, b) => b.endedAt! - a.endedAt!)[0];
+  /** A state that says how a step went: a step that is running, stopped or never ran says nothing about its target. */
+  const finished = (state: string): boolean => state === 'passed' || state === 'failed' || state === 'unstable';
   /**
    * Where a target stands: how the last step its newest run declares (or, for a run that declared nothing, the last
    * that ran) last finished. Until that step has finished in the newest run, the run before it that did.
@@ -101,10 +103,8 @@
       t.label === last.label ||
       (last.runsOn !== null && (core.agents.find((x) => x.name === t.agent)?.labels.includes(last.runsOn) ?? false));
     return (
-      core.tests.find((t) => t.board === lane && t.state !== 'running' && sameStep(t)) ??
-      (core.builds.some((b) => b === last)
-        ? core.tests.find((t) => t.board === lane && t.state !== 'running')
-        : undefined)
+      core.tests.find((t) => t.board === lane && finished(t.state) && sameStep(t)) ??
+      (core.builds.some((b) => b === last) ? core.tests.find((t) => t.board === lane && finished(t.state)) : undefined)
     );
   };
 </script>

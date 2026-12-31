@@ -2,9 +2,13 @@
 import { Bakery } from './bakery';
 import { Hub } from './hub';
 import { Jenkins } from './jenkins';
+import { endStreams, exitWhenTold } from './shutdown';
 import { Store } from './store';
 
 let hub: Hub | null = null;
+
+/** How long the process lingers after a termination signal. */
+const SHUTDOWN_GRACE_MS = 3000;
 
 /** An environment variable as set, empty or not. */
 function raw(name: string): string | undefined {
@@ -56,6 +60,15 @@ export function getHub(): Hub {
     jenkins,
     bakery,
     new Store(raw('SOUSCHEF_DATA_DIR') ?? 'data'),
+  );
+  const built = hub;
+  exitWhenTold(
+    process,
+    () => {
+      endStreams();
+      built.dispose();
+    },
+    SHUTDOWN_GRACE_MS,
   );
   return hub;
 }

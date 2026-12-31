@@ -168,3 +168,43 @@ describe('a pipeline whose steps are separate stages sharing one agent turn', ()
     ]);
   });
 });
+
+describe('a run stopped by hand', () => {
+  const events: LogEvent[] = [
+    node(1, null, 'echo'),
+    node(2, null, 'parallel', null, true),
+    node(3, 2, '{ (Branch: apple)', 'Branch: apple', true),
+    node(4, 3, '{ (Unit checks (apple))', 'Unit checks (apple)', true),
+    node(5, 4, 'node', null, true),
+    node(6, 5, 'sh'),
+    line(5, 1000, 'Running on bigbox in /w'),
+    line(6, 2000, '+ python -m pytest checks/unit_checks -v'),
+    line(6, 2001, '= test session starts ='),
+    line(6, 2002, 'collected 4 items'),
+    line(6, 2003, 'checks/unit_checks/test_x.py::test_0 PASSED [ 25%]'),
+    line(6, 2004, 'Aborted by someone'),
+    line(6, 2005, 'error: recipe failed with exit code 143'),
+    line(6, 2006, 'checks/unit_checks/test_x.py::test_1 FAILED [ 50%]'),
+  ];
+  const view = (result: string) => {
+    const model = new ConsoleModel();
+    model.apply(events);
+    const meta: Meta = {
+      build: { number: 3, result, building: false, timestamp: 0, duration: 0, actions: [] },
+      stages: null,
+      artifacts: [],
+      junit: null,
+    };
+    return derive(new Analyser().analyse('orchard-ci', meta, model));
+  };
+
+  it('reads the test run it interrupted as stopped, not failed', () => {
+    const d = view('ABORTED');
+    expect(d.tests.map((t) => t.state)).toEqual(['aborted']);
+    expect(d.tests.at(0)!.verdict).toBe('Unit checks tests stopped, 2 of 4 done');
+  });
+
+  it('still reads the same output as failed when the run was not stopped', () => {
+    expect(view('FAILURE').tests.map((t) => t.state)).toEqual(['failed']);
+  });
+});

@@ -109,7 +109,8 @@ function stageStatus(status: string): RunState {
 }
 
 /** The state of a BitBake step from its progress. */
-function bitbakeState(bitbake: BitbakeProgress, step: StepLog, open: boolean): RunState {
+function bitbakeState(bitbake: BitbakeProgress, step: StepLog, open: boolean, aborted: boolean): RunState {
+  if (aborted && !open && !bitbake.summary) return 'aborted';
   const failed =
     bitbake.failedTasks.length > 0 || (bitbake.summary?.failed ?? 0) > 0 || (bitbake.errorCount > 0 && !open);
   if (failed || step.failed) return 'failed';
@@ -119,7 +120,8 @@ function bitbakeState(bitbake: BitbakeProgress, step: StepLog, open: boolean): R
 }
 
 /** The state of a pytest step from its run. */
-function pytestState(pytest: PytestRun, step: StepLog, open: boolean): RunState {
+function pytestState(pytest: PytestRun, step: StepLog, open: boolean, aborted: boolean): RunState {
+  if (aborted && !open && !pytest.summary) return 'aborted';
   const counts = countOutcomes(pytest);
   const failed = counts.failed + counts.error > 0;
   if (pytest.summary) return failed ? 'failed' : 'passed';
@@ -128,11 +130,17 @@ function pytestState(pytest: PytestRun, step: StepLog, open: boolean): RunState 
   return failed ? 'failed' : 'unknown';
 }
 
+/** The state of a step that is neither BitBake nor pytest: only its exit status tells. */
+function otherState(step: StepLog, aborted: boolean): RunState {
+  if (!step.failed) return 'passed';
+  return aborted ? 'aborted' : 'failed';
+}
+
 /** One step read in full: this is what the detail view returns. */
 export function analyseStep(
   step: StepLog,
   open: boolean,
-  stageFailed: boolean,
+  aborted: boolean,
   source: BitbakeSource = consoleSource,
 ): StepView {
   const lines = step.lines;
@@ -149,15 +157,15 @@ export function analyseStep(
 
   if (source.recognises(lines)) {
     const bitbake = source.progress(lines);
-    const state = bitbakeState(bitbake, step, open);
+    const state = bitbakeState(bitbake, step, open, aborted);
     return { ...base, kind: 'bitbake', state, bitbake, pytest: null, tail: [], cachePush: null };
   }
   if (isPytest(lines)) {
     const pytest = parsePytest(lines);
-    const state = pytestState(pytest, step, open);
+    const state = pytestState(pytest, step, open, aborted);
     return { ...base, kind: 'pytest', state, bitbake: null, pytest, tail: [], cachePush: null };
   }
-  const state: RunState = open ? 'running' : stageFailed || step.failed ? 'failed' : 'passed';
+  const state: RunState = open ? 'running' : otherState(step, aborted);
   return {
     ...base,
     kind: 'other',
@@ -193,14 +201,14 @@ function compactStep(step: StepView): StepView {
 
 /** Keeps each step's compact view until its lines change, so a live build re-reads only the step that is writing. */
 export class Analyser {
-  private steps = new Map<string, { lines: number; open: boolean; failed: boolean; view: StepView }>();
+  private steps = new Map<string, { lines: number; open: boolean; aborted: boolean; view: StepView }>();
 
-  step(job: string, number: number, step: StepLog, open: boolean, stageFailed: boolean): StepView {
+  step(job: string, number: number, step: StepLog, open: boolean, aborted: boolean): StepView {
     const key = `${job}#${String(number)}:${String(step.id)}`;
     const hit = this.steps.get(key);
-    if (hit?.lines === step.lines.length && hit.open === open && hit.failed === stageFailed) return hit.view;
-    const view = compactStep(analyseStep(step, open, stageFailed));
-    this.steps.set(key, { lines: step.lines.length, open, failed: stageFailed, view });
+    if (hit?.lines === step.lines.length && hit.open === open && hit.aborted === aborted) return hit.view;
+    const view = compactStep(analyseStep(step, open, aborted));
+    this.steps.set(key, { lines: step.lines.length, open, aborted, view });
     return view;
   }
 
@@ -260,7 +268,10 @@ export class Analyser {
     const initial = initialState(s, w, { reached, over, branched });
     const open = initial === 'running';
     const read = s.steps.map((step, j) =>
-      applyJunit(this.step(job, build.number, step, open && j === s.steps.length - 1, false), meta.junit),
+      applyJunit(
+        this.step(job, build.number, step, open && j === s.steps.length - 1, build.result === 'ABORTED'),
+        meta.junit,
+      ),
     );
     const { state, steps } = settleSteps(read, initial, branched && reached && over);
     const bitbakeMachine = steps.find((x) => x.bitbake?.machine)?.bitbake?.machine ?? null;
@@ -317,6 +328,7 @@ function settleSteps(read: StepView[], initial: RunState, settled: boolean): { s
   let state = initial;
   let steps = read;
   if (settled && steps.some((x) => x.state === 'failed')) state = 'failed';
+  else if (settled && steps.some((x) => x.state === 'aborted')) state = 'aborted';
   if (settled && state === 'passed' && steps.some((x) => x.state === 'running')) {
     steps = steps.map((x) => (x.state === 'running' ? { ...x, state: 'unknown' } : x));
   }
@@ -616,9 +628,14 @@ export function applyJunit(step: StepView, report: JunitReport | null): StepView
   const groups = moduleNames(p);
   const seen = new Map(p.tests.map((t) => [t.id, t]));
   const mapped: TestRow[] = [];
+  const used = new Set<string>();
   for (const c of report.suites.flatMap((x) => x.cases)) {
     const row = rowOfCase(c, groups, p, seen);
-    if (row) mapped.push(row);
+    // One report holds every parallel branch's cases, so the same test can occur once per branch: the first is taken.
+    if (row && !used.has(row.id)) {
+      used.add(row.id);
+      mapped.push(row);
+    }
   }
   if (!mapped.length) return step;
   return { ...step, pytest: { ...p, tests: inConsoleOrder(mapped, p.tests), files: [], unnamed: [] } };

@@ -41,7 +41,7 @@ const worst = (states: RunState[]): RunState => {
 };
 
 function stoppedAt(stage: StageView): string {
-  const last = stage.steps.findLast((s) => s.state === 'failed') ?? stage.steps.at(-1);
+  const last = stage.steps.findLast((s) => s.state === 'failed' || s.state === 'aborted') ?? stage.steps.at(-1);
   return last ? `Stopped at ${stepName(last.command)}` : 'Stopped before its first step';
 }
 
@@ -59,6 +59,9 @@ function testVerdict(t: Pick<TestRunItem, 'state' | 'label' | 'counts' | 'stoppe
   const { passed, failed, done, total } = t.counts;
   if (t.state === 'running') {
     return `${cap(t.label)}, ${String(done)} of ${String(total ?? '?')} done${failed ? `, ${String(failed)} failed` : ''}`;
+  }
+  if (t.state === 'aborted') {
+    return `${cap(t.label)} stopped, ${String(done)} of ${String(total ?? '?')} done`;
   }
   if (t.state === 'failed') {
     return t.stoppedAt ?? `${String(failed)} of ${String(total ?? done)} ${lower(t.label)} failed`;
@@ -122,7 +125,7 @@ function failedVerdict(bake: StepView[]): string {
 function buildVerdict(at: StageParts, state: RunState, running: BitbakeProgress | null | undefined): string {
   const { stage, bake } = at;
   if (!bake.length) {
-    if (state === 'failed') return stoppedAt(stage);
+    if (state === 'failed' || state === 'aborted') return stoppedAt(stage);
     return at.waiting ? 'Waiting for the machine' : 'Getting ready to build';
   }
   if (state === 'running') {
@@ -130,6 +133,7 @@ function buildVerdict(at: StageParts, state: RunState, running: BitbakeProgress 
     return runningVerdict(running, tasksOf(running), tail);
   }
   if (state === 'failed') return failedVerdict(bake);
+  if (state === 'aborted') return stoppedAt(stage);
   const rate = at.v.lanes.find((l) => l.machine === at.board)?.cache?.hitRate;
   return typeof rate === 'number' ? `Built, ${(rate * 100).toFixed(0)}% from the cache` : 'Built';
 }
@@ -144,7 +148,7 @@ function tasksOf(running: BitbakeProgress | null | undefined): BuildItem['tasks'
 /** A build's state: its BitBake steps' worst, or running or failed when the stage has none. */
 function buildStateOf(stage: StageView, bake: StepView[]): RunState {
   if (bake.length) return worst(bake.map((s) => s.state));
-  return stage.state === 'running' ? 'running' : 'failed';
+  return stage.state === 'running' || stage.state === 'aborted' ? stage.state : 'failed';
 }
 
 /** The build a stage is: its BitBake steps, or what stands in for them when it stopped before any. */
@@ -162,7 +166,7 @@ function buildOf(at: StageParts): BuildItem {
     board,
     stageId: stage.id,
     state,
-    stoppedAt: !bake.length && state === 'failed' ? stoppedAt(stage) : null,
+    stoppedAt: !bake.length && (state === 'failed' || state === 'aborted') ? stoppedAt(stage) : null,
     startedAt: from,
     waitedMs: stage.waitedMs,
     endedAt: ended,
@@ -244,7 +248,7 @@ function testRunOf(at: StageParts, step: StepView, times: number): TestRunItem {
 /** A stage that is a test step by the plan and stopped before pytest started is a failed test run. */
 function stoppedTestOf(at: StageParts): TestRunItem {
   const { common, stage, board, from } = at;
-  const state: RunState = stage.state === 'running' ? 'running' : 'failed';
+  const state: RunState = stage.state === 'running' || stage.state === 'aborted' ? stage.state : 'failed';
   const last = stage.steps.findLast((s) => s.state === 'running') ?? stage.steps.at(-1);
   return {
     ...common,
@@ -256,13 +260,16 @@ function stoppedTestOf(at: StageParts): TestRunItem {
     stageId: stage.id,
     stepId: null,
     state,
-    stoppedAt: state === 'failed' ? stoppedAt(stage) : null,
+    stoppedAt: state === 'failed' || state === 'aborted' ? stoppedAt(stage) : null,
     startedAt: from,
     waitedMs: stage.waitedMs,
     endedAt: stage.endedAt,
     durationMs: stage.endedAt && from ? stage.endedAt - from : null,
     agent: stage.agent,
-    verdict: state === 'failed' ? stoppedAt(stage) : `Getting ready${last ? `: ${stepName(last.command)}` : ''}`,
+    verdict:
+      state === 'failed' || state === 'aborted'
+        ? stoppedAt(stage)
+        : `Getting ready${last ? `: ${stepName(last.command)}` : ''}`,
     progress: null,
     counts: { passed: 0, failed: 0, skipped: 0, done: 0, total: null },
     failing: [],

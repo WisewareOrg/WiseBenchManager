@@ -1,5 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { getHub } from '$lib/server';
+import { trackStream } from '$lib/server/shutdown';
 
 /** The page treats 15 s without a message as a lost connection, so something is sent at least every 5 s. */
 const HEARTBEAT_MS = 4000;
@@ -29,7 +30,16 @@ export const GET = ({ url, request }: RequestEvent<Record<string, never>, '/api/
       const beat = setInterval(() => {
         send(`data: {"topic":"beat","payload":${String(Date.now())}}\n\n`);
       }, HEARTBEAT_MS);
+      const untrack = trackStream(() => {
+        cleanup();
+        try {
+          controller.close();
+        } catch {
+          // Already closed by the client.
+        }
+      });
       cleanup = (): void => {
+        untrack();
         clearInterval(beat);
         for (const u of unsubscribe) u();
         cleanup = (): void => {
