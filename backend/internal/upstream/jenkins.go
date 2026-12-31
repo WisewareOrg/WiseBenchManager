@@ -27,25 +27,6 @@ func JobPath(job string) string {
 	return path
 }
 
-// JobOf is the full name of the job, and the number of the run when there is one, that an address of Jenkins names.
-func JobOf(address string) (job string, number int) {
-	parts := strings.Split(strings.Trim(address, "/"), "/")
-	var names []string
-	for i := 0; i+1 < len(parts); i++ {
-		if parts[i] != "job" {
-			continue
-		}
-		i++
-		if name, err := url.PathUnescape(parts[i]); err == nil {
-			names = append(names, name)
-		}
-	}
-	if n, err := strconv.Atoi(parts[len(parts)-1]); err == nil && len(parts) > 1 && parts[len(parts)-2] != "job" {
-		number = n
-	}
-	return strings.Join(names, "/"), number
-}
-
 func (j Jenkins) address(path string) string { return strings.TrimRight(j.URL, "/") + path }
 
 func (j Jenkins) signed(r *http.Request) { r.SetBasicAuth(j.User, j.Password) }

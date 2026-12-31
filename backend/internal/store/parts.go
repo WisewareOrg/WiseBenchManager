@@ -1,0 +1,149 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store/repository"
+)
+
+const (
+	isBuild = "build"
+	isTest  = "test"
+)
+
+// rest is what a part has beside its columns.
+type rest struct {
+	LastOutputAt console.Time           `json:"lastOutputAt"`
+	Waits        []boundary.Wait        `json:"waits"`
+	Steps        *boundary.Progress     `json:"steps,omitempty"`
+	Failures     []boundary.StepFailure `json:"failures,omitempty"`
+	Products     []boundary.Product     `json:"products,omitempty"`
+	Total        *int                   `json:"total,omitempty"`
+}
+
+// keep adds the parts of a run and their results.
+func keep(ctx context.Context, q *repository.Queries, run int64, of Run) error {
+	var errs []error
+	for i, b := range of.Builds {
+		row, err := rowOf(b.Part, rest{Steps: b.Steps, Failures: b.Failures, Products: b.Products})
+		row.Run, row.Ord, row.Kind, row.Inside = run, int64(i), isBuild, b.Inside
+		if b.Lookups != nil {
+			row.Wanted, row.Found = new(int64(b.Lookups.Wanted)), new(int64(b.Lookups.Found))
+		}
+		_, failed := q.AddPart(ctx, row)
+		errs = append(errs, err, failed)
+	}
+	for i, t := range of.Tests {
+		row, err := rowOf(t.Part, rest{Total: t.Total})
+		row.Run, row.Ord, row.Kind = run, int64(i), isTest
+		part, failed := q.AddPart(ctx, row)
+		errs = append(errs, err, failed)
+		for _, r := range t.Results {
+			errs = append(errs, q.AddResult(ctx, repository.AddResultParams{
+				Part: part, Ord: int64(r.Order), Test: clean(r.Test), File: clean(r.File), Name: clean(r.Name), Outcome: string(r.Outcome),
+				Started: timeOf(r.StartedAt), Ms: r.Ms, Reason: cleaned(r.Reason),
+			}))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func rowOf(p boundary.Part, more rest) (repository.AddPartParams, error) {
+	more.LastOutputAt, more.Waits = p.LastOutputAt, p.Waits
+	text, err := json.Marshal(more)
+	return repository.AddPartParams{
+		Key: clean(p.Key), Machine: cleaned(p.Machine), Label: clean(p.Label), State: string(p.State), Started: timeOf(p.StartedAt),
+		Ended: timeOf(p.EndedAt), CommitID: p.Commit, Rest: text,
+	}, err
+}
+
+// add gives a run a part that is stored of it.
+func (r *Run) add(row repository.Part, results []repository.Result) error {
+	var more rest
+	err := json.Unmarshal(row.Rest, &more)
+	p := boundary.Part{
+		Key: row.Key, Label: row.Label, Machine: row.Machine, State: boundary.PartState(row.State), LastOutputAt: more.LastOutputAt,
+		StartedAt: moment(row.Started), EndedAt: moment(row.Ended), DurationMs: between(row.Started, row.Ended), Commit: row.CommitID,
+		Waits: more.Waits,
+	}
+	if row.Kind == isBuild {
+		r.Builds = append(r.Builds, boundary.Build{Part: p, BuildPart: boundary.BuildPart{
+			Inside: row.Inside, Products: listed(more.Products), Steps: more.Steps, Working: []boundary.WorkingStep{},
+			Lookups: lookups(row.Wanted, row.Found), Failures: listed(more.Failures),
+		}})
+		return err
+	}
+	t := boundary.TestRun{Part: p, TestPart: boundary.TestPart{Total: more.Total}}
+	for _, failed := range []bool{true, false} {
+		for _, x := range results {
+			outcome := boundary.ResultOutcome(x.Outcome)
+			if fails(outcome) != failed {
+				continue
+			}
+			t.Results = append(t.Results, boundary.Result{
+				Test: x.Test, File: x.File, Name: x.Name, Outcome: outcome, Order: int(x.Ord), StartedAt: moment(x.Started), Ms: x.Ms,
+				Reason: x.Reason, Values: []boundary.Value{},
+			})
+		}
+	}
+	r.Tests = append(r.Tests, t)
+	return err
+}
+
+// results are those of some test runs, by the test run, in the order the tests ran.
+func (s *Store) results(ctx context.Context, parts []int64) (map[int64][]repository.Result, error) {
+	stored, err := s.queries.ResultsOf(ctx, parts)
+	out := map[int64][]repository.Result{}
+	for _, r := range stored {
+		out[r.Part] = append(out[r.Part], r)
+	}
+	return out, err
+}
+
+func fails(o boundary.ResultOutcome) bool {
+	return o == boundary.ResultOutcomeFailed || o == boundary.ResultOutcomeError
+}
+
+func lookups(wanted, found *int64) *boundary.Lookups {
+	if wanted == nil || found == nil {
+		return nil
+	}
+	return &boundary.Lookups{Wanted: int(*wanted), Found: int(*found)}
+}
+
+// listed is the list, or an empty one where there is none.
+func listed[T any](list []T) []T { return append([]T{}, list...) }
+
+func timeOf(at console.Time) *time.Time {
+	if at == 0 {
+		return nil
+	}
+	return new(time.UnixMilli(int64(at)))
+}
+
+func moment(at *time.Time) console.Time {
+	if at == nil {
+		return 0
+	}
+	return console.Time(at.UnixMilli())
+}
+
+// between is how long something took in milliseconds, or nil when its start or its end is not known.
+func between(started, ended *time.Time) *int64 {
+	if started == nil || ended == nil {
+		return nil
+	}
+	return new(ended.Sub(*started).Milliseconds())
+}
+
+func cleaned(text *string) *string {
+	if text == nil {
+		return nil
+	}
+	return new(clean(*text))
+}
