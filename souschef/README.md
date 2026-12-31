@@ -71,7 +71,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Three thin
 
 ## How it works
 
-`backend/` is a Go server on the standard library, which already serves, streams and fetches all that this needs, with `go-oidc` and `oauth2` for signing in; the pages are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` and `builds` put together what finished builds did and compare them; `live` keeps everything current; `web` answers the browser; `signin` stands in front of it; `words` names things.
+`backend/` is a Go server on the standard library, with `go-oidc` and `oauth2` for signing in; the pages are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` and `runs` find the builds and test runs in it; `records` and `builds` put together what finished builds did and compare them; `live` keeps everything current; `web` answers the browser; `signin` stands in front of it; `words` names things.
 
 `boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
 

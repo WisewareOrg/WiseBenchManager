@@ -129,6 +129,7 @@ func TestWhatARunComesTo(t *testing.T) {
 				c.Line(0, `Stage "compile" skipped due to when conditional`)
 				c.Node(20, 11, "getContext", "")
 				c.Step(21, 10, mock.Bitbake(false)...)
+				c.Node(23, 10, "getContext", "")
 				c.Block(22, 12, "node", "")
 			},
 			want: []string{"Build: running, Building, 50% of tasks done", "Build: running, Waiting for the machine"},

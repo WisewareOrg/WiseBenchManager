@@ -173,6 +173,21 @@ func (c *Console) block(n *node) int {
 	return at
 }
 
+// stage is a stage with what the blocks around it say of it.
+func (c *Console) stage(n *node, over bool) Stage {
+	s := Stage{ID: n.id, Name: n.label, Ended: over || c.ended[n.id]}
+	for up := range c.around(n.id) {
+		s.Agent = cmp.Or(s.Agent, c.agents[up.id])
+		if s.Revision.Commit == "" {
+			s.Revision = c.revisions[up.id]
+		}
+		if branch, ok := strings.CutPrefix(up.label, branchLabel); ok && s.Branch == "" {
+			s.Branch = branch
+		}
+	}
+	return s
+}
+
 // Stages are the run's stages in the order they opened. In a run that is over every stage has ended.
 func (c *Console) Stages(over bool) []Stage {
 	var stages []Stage
@@ -182,18 +197,8 @@ func (c *Console) Stages(over bool) []Stage {
 		if !n.isStage() {
 			continue
 		}
-		s := Stage{ID: n.id, Name: n.label, Ended: over || c.ended[n.id]}
-		for up := range c.around(n.id) {
-			s.Agent = cmp.Or(s.Agent, c.agents[up.id])
-			if s.Revision.Commit == "" {
-				s.Revision = c.revisions[up.id]
-			}
-			if branch, ok := strings.CutPrefix(up.label, branchLabel); ok && s.Branch == "" {
-				s.Branch = branch
-			}
-		}
 		at[n.id] = len(stages)
-		stages = append(stages, s)
+		stages = append(stages, c.stage(n, over))
 	}
 	for _, n := range nodes {
 		i, in := at[c.stageOf(n.id)]
@@ -206,12 +211,15 @@ func (c *Console) Stages(over bool) []Stage {
 				s.First, s.Last = min(cmp.Or(s.First, l.At), l.At), max(s.Last, l.At)
 			}
 		}
-		// The line about a skipped stage is in no node, so it tells only the name; the stage itself then has this node alone.
 		if n.name == "getContext" {
 			s.Skipped = c.skipped[s.Name]
 		} else if n.start == 0 {
 			s.Steps = append(s.Steps, c.Step(n.id))
 		}
+	}
+	// The line about a skipped stage is in no node, so it tells only the name; the stage itself has a getContext and no step.
+	for i := range stages {
+		stages[i].Skipped = stages[i].Skipped && len(stages[i].Steps) == 0
 	}
 	return stages
 }
