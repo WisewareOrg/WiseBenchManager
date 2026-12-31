@@ -79,6 +79,7 @@ export const snapshot = (over: Partial<Snapshot> = {}): Snapshot => ({
   builds: [],
   tests: [],
   coming: [],
+  unread: [],
   ...over,
 });
 

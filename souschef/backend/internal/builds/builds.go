@@ -21,7 +21,7 @@ import (
 // period is how often finished builds are looked for.
 const period = 5 * time.Second
 
-// Build is a build that is over.
+// Build is a build that has ended or that one of its tasks already failed.
 type Build struct {
 	Job    string
 	Number int
@@ -31,6 +31,8 @@ type Build struct {
 	Commit *string
 	// Archived says that its run archived the build's own files.
 	Archived bool
+	// Over says that its run is over, so that nothing here changes again.
+	Over bool
 }
 
 type key struct {
@@ -42,8 +44,9 @@ type key struct {
 type held struct {
 	key
 	record *boundary.BuildRecord
-	// kept says that the record has all that there is to read.
-	kept bool
+	files  records.Files
+	// read says that the files need not be asked for again, and final that the record cannot change either.
+	read, final bool
 }
 
 // Files gives a file a run archived.
@@ -79,8 +82,8 @@ func (k *Keeper) Run(ctx context.Context) {
 	}
 }
 
-// Refresh makes the record of each finished build that has none yet, and drops those Jenkins no longer has. A build
-// whose files cannot be read shows without them, and they are asked for again.
+// Refresh makes the record of each build listed, again on every pass until its run is over, and drops those Jenkins no
+// longer has. A build whose files cannot be read shows without them, and they are asked for again.
 func (k *Keeper) Refresh(ctx context.Context) {
 	listed, read := k.list()
 	if !read {
@@ -91,21 +94,33 @@ func (k *Keeper) Refresh(ctx context.Context) {
 	k.mu.Unlock()
 	var now []held
 	for _, b := range listed {
-		at := key{b.Job, b.Number, b.Page}
-		i := slices.IndexFunc(before, func(h held) bool { return h.key == at })
-		if i >= 0 && (before[i].kept || !b.Archived) {
-			now = append(now, before[i])
-			continue
+		h := held{key: key{b.Job, b.Number, b.Page}}
+		if i := slices.IndexFunc(before, func(o held) bool { return o.key == h.key }); i >= 0 {
+			h = before[i]
 		}
-		files, err := k.filesOf(ctx, b)
-		if err != nil {
-			log.Printf("the files of %s #%d for %s: %v", b.Job, b.Number, b.Page, err)
+		if !h.final {
+			k.make(ctx, b, &h)
 		}
-		now = append(now, held{at, records.New(b.Calls, files, b.Commit), b.Archived && err == nil})
+		now = append(now, h)
 	}
 	k.mu.Lock()
 	k.held, k.ready = now, true
 	k.mu.Unlock()
+}
+
+func (k *Keeper) make(ctx context.Context, b Build, h *held) {
+	if !h.read {
+		files, err := k.filesOf(ctx, b)
+		if err != nil {
+			log.Printf("the files of %s #%d for %s: %v", b.Job, b.Number, b.Page, err)
+		}
+		h.files, h.read = files, err == nil && (b.Archived || b.Over)
+	}
+	h.record = records.New(b.Calls, h.files, b.Commit)
+	h.final = h.read && b.Over
+	if h.final {
+		h.files = nil
+	}
 }
 
 // ArchivePath is where a run archives the files of one of its builds.

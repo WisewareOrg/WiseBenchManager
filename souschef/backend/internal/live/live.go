@@ -62,7 +62,7 @@ type Live struct {
 	first   chan struct{}
 	// open holds the consoles of finished runs read again, the oldest first.
 	open []key
-	// unread holds why a run could not be read, so that each reason is logged once.
+	// unread holds why a run could not be read in the last pass.
 	unread map[key]string
 }
 
@@ -143,27 +143,29 @@ func (l *Live) First(ctx context.Context) {
 }
 
 // refresh is one pass: the runs of every job, the machines and the queue, then each run that is not read to its end. A
-// run that cannot be read is logged and leaves the others as they are.
+// run that cannot be read is named on the pages and in the log, and leaves the others as they are.
 func (l *Live) refresh(ctx context.Context) error {
 	listed, err := l.list(ctx)
-	if err := cmp.Or(err, l.machines(ctx)); err != nil {
+	if err != nil {
 		return err
 	}
+	if err := l.machines(ctx); err != nil {
+		return err
+	}
+	unread := map[key]string{}
 	for _, k := range slices.SortedFunc(maps.Keys(listed), func(a, b key) int {
 		return cmp.Or(cmp.Compare(b.number, a.number), cmp.Compare(a.job, b.job))
 	}) {
-		why := ""
 		if err := l.follow(ctx, k); err != nil {
-			why = err.Error()
+			unread[k] = err.Error()
+			if unread[k] != l.unread[k] {
+				log.Printf("%s #%d is not read: %v", k.job, k.number, err)
+			}
 		}
-		if why != "" && why != l.unread[k] {
-			log.Printf("%s #%d is not read: %s", k.job, k.number, why)
-		}
-		l.unread[k] = why
 	}
 	l.set(func() {
 		maps.DeleteFunc(l.runs, func(k key, _ *held) bool { return !listed[k] })
-		maps.DeleteFunc(l.unread, func(k key, _ string) bool { return !listed[k] })
+		l.unread = unread
 	})
 	return nil
 }
@@ -231,11 +233,11 @@ func (l *Live) machines(ctx context.Context) error {
 			} `json:"task"`
 		} `json:"items"`
 	}
-	if err := cmp.Or(
-		l.jenkins.JSON(ctx, "/computer/api/json?tree=computer[displayName,offline,offlineCauseReason,numExecutors,"+
-			"assignedLabels[name],executors[currentExecutable[url,fullDisplayName]]]", &nodes),
-		l.jenkins.JSON(ctx, "/queue/api/json?tree=items[id,why,inQueueSince,stuck,task[name,url]]", &queue),
-	); err != nil {
+	if err := l.jenkins.JSON(ctx, "/computer/api/json?tree=computer[displayName,offline,offlineCauseReason,numExecutors,"+
+		"assignedLabels[name],executors[currentExecutable[url,fullDisplayName]]]", &nodes); err != nil {
+		return err
+	}
+	if err := l.jenkins.JSON(ctx, "/queue/api/json?tree=items[id,why,inQueueSince,stuck,task[name,url]]", &queue); err != nil {
 		return err
 	}
 	agents, queued := []boundary.AgentView{}, []boundary.QueueItem{}
@@ -296,17 +298,19 @@ func (l *Live) follow(ctx context.Context, k key) error {
 	var described struct {
 		Stages []runs.Reported `json:"stages"`
 	}
-	var unreported error
 	if !from.Build.Building {
 		from.Report = &steps.Report{}
-		unreported = l.report(ctx, k, from.Report)
+		if err := l.report(ctx, k, from.Report); err != nil {
+			return err
+		}
 	}
-	if err := cmp.Or(
-		unreported,
-		optional(l.jenkins.JSON(ctx, at+"/wfapi/describe", &described)),
-		optional(l.jenkins.JSON(ctx, at+"/wfapi/artifacts", &from.Artifacts)),
-		l.console(ctx, k, h),
-	); err != nil {
+	if err := l.jenkins.JSON(ctx, at+"/wfapi/describe", &described); optional(err) != nil {
+		return err
+	}
+	if err := l.jenkins.JSON(ctx, at+"/wfapi/artifacts", &from.Artifacts); optional(err) != nil {
+		return err
+	}
+	if err := l.console(ctx, k, h); err != nil {
 		return err
 	}
 	from.Reported = described.Stages
@@ -382,7 +386,7 @@ func archived(r *runs.Run, path string) bool {
 	return slices.ContainsFunc(r.Artifacts, func(a boundary.Artifact) bool { return a.Path == path })
 }
 
-// Finished lists the builds that are over, the newest first, once Jenkins has been read.
+// Finished lists the builds that ended or already failed, the newest first, once Jenkins has been read.
 func (l *Live) Finished() (all []builds.Build, read bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -393,6 +397,7 @@ func (l *Live) Finished() (all []builds.Build, read bool) {
 		run := l.runs[key{b.Job, b.Number}].run
 		out := builds.Build{
 			Job: b.Job, Number: b.Number, Page: b.Page, Commit: b.Commit, Archived: archived(run, builds.ArchivePath(b.Page)),
+			Over: !run.Running,
 		}
 		for _, id := range b.StepIds {
 			if s := run.Step(id); s.BitBake != nil {

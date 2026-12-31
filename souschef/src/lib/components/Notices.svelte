@@ -1,4 +1,4 @@
-<!-- @component Banners for a lost live connection and for Jenkins not answering. -->
+<!-- @component Banners for a lost live connection, for Jenkins not answering and for runs that cannot be read. -->
 <script lang="ts">
   import { ago } from '#lib/format';
   import { clock } from '#lib/words';
@@ -31,3 +31,12 @@
     </span>
   </div>
 {/if}
+{#each core.unread as run (`${run.job}#${String(run.number)}`)}
+  <div class="notice old" role="status">
+    <Mark state="unstable" />
+    <span>
+      <b>{run.job} #{run.number} cannot be read.</b>
+      {run.error}. It shows as it was last read, or not at all. Trying again every few seconds.
+    </span>
+  </div>
+{/each}

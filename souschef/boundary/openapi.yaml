@@ -465,13 +465,22 @@ components:
         why: { type: string }
         since: { $ref: '#/components/schemas/Time' }
         stuck: { type: boolean }
+    UnreadRun:
+      description: A run that Jenkins lists and that could not be read, and why.
+      type: object
+      required: [job, number, error]
+      properties:
+        job: { type: string }
+        number: { type: integer }
+        error: { type: string }
     Snapshot:
       description: Everything the pages show at one moment.
       type: object
-      required: [jenkins, bakery, agents, queue, builds, tests, coming]
+      required: [jenkins, bakery, unread, agents, queue, builds, tests, coming]
       properties:
         jenkins: { $ref: '#/components/schemas/Health' }
         bakery: { nullable: true, allOf: [{ $ref: '#/components/schemas/Health' }], description: Null when no bakery is configured. }
+        unread: { type: array, items: { $ref: '#/components/schemas/UnreadRun' } }
         agents: { type: array, items: { $ref: '#/components/schemas/AgentView' } }
         queue: { type: array, items: { $ref: '#/components/schemas/QueueItem' } }
         builds: { type: array, items: { $ref: '#/components/schemas/BuildItem' } }

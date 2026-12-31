@@ -61,8 +61,14 @@ func (l *Live) Overview() boundary.Snapshot {
 func (l *Live) snapshot() boundary.Snapshot {
 	s := boundary.Snapshot{
 		Jenkins: l.health, Agents: l.agents, Queue: l.queue, Builds: []boundary.BuildItem{}, Tests: []boundary.TestRunItem{},
-		Coming: []boundary.ComingItem{},
+		Coming: []boundary.ComingItem{}, Unread: []boundary.UnreadRun{},
 	}
+	for k, why := range l.unread {
+		s.Unread = append(s.Unread, boundary.UnreadRun{Job: k.job, Number: k.number, Error: why})
+	}
+	slices.SortFunc(s.Unread, func(a, b boundary.UnreadRun) int {
+		return cmp.Or(cmp.Compare(b.Number, a.Number), cmp.Compare(a.Job, b.Job))
+	})
 	if l.bakery != nil {
 		s.Bakery = new(l.caches.Health)
 	}
@@ -221,7 +227,10 @@ func (l *Live) reopen(ctx context.Context, job string, number int, do func(*held
 	}
 	l.mu.Unlock()
 	again := &held{run: h.run, console: console.New(), report: &steps.Report{}}
-	if err := cmp.Or(l.report(ctx, k, again.report), l.console(ctx, k, again)); err != nil {
+	if err := l.report(ctx, k, again.report); err != nil {
+		return err
+	}
+	if err := l.console(ctx, k, again); err != nil {
 		return err
 	}
 	l.mu.Lock()
