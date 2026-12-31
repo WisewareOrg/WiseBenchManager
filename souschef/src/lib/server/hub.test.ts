@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -120,5 +120,53 @@ describe('which agent is a board', () => {
 		expect(hub.snapshot().tests.map((t) => t.suite)).toEqual(['host']);
 		await hub.refresh();
 		expect(hub.snapshot().tests.map((t) => t.suite)).toEqual(['board']);
+	});
+});
+
+describe('the record a run archived for a build', () => {
+	const recordJson = JSON.stringify({ schema: 1, machine: 'a', job: 'j', number: 1, commit: null, finished: true, result: 'passed', image: null, calls: [], collector: { version: 1, baseline: [], errors: [], updated: 0 } });
+	const settled = async (artifacts: Array<{ name: string; path: string; size: number | null }>) => {
+		const dir = await mkdtemp(join(tmpdir(), 'souschef-'));
+		dirs.push(dir);
+		const store = new Store(dir);
+		const meta = { build: { number: 1, result: 'SUCCESS', building: false, timestamp: 1, duration: 1, actions: [] }, stages: null, artifacts };
+		await store.save('j', 1, { parser: PARSER_VERSION, model: MODEL_VERSION, meta, view: { ...view(1), artifacts }, hasJunit: false }, new ConsoleModel().save(), null);
+		return store;
+	};
+
+	it('is read from Jenkins once and then from disk, and says plainly when the run archived none', async () => {
+		const store = await settled([{ name: 'build-a.json', path: 'records/build-a.json', size: 10 }]);
+		let reads = 0;
+		const mock = (async (u: string) => {
+			if (String(u).includes('/artifact/records/build-a.json')) {
+				reads++;
+				return new Response(recordJson);
+			}
+			return new Response('{}');
+		}) as unknown as typeof fetch;
+		const hub = new Hub(config, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, mock), null, store);
+		await hub.ready;
+		hub.dispose();
+		expect((await hub.record('j', 1, 'a')).status).toBe('ready');
+		expect((await hub.record('j', 1, 'a')).status).toBe('ready');
+		expect(reads).toBe(1);
+		expect(await store.loadRecord('j', 1, 'a')).toBe(recordJson);
+		expect(await hub.record('j', 1, 'b')).toEqual({ status: 'none' });
+	});
+
+	it('reports a record it cannot read, and reads one from the records folder when that is set', async () => {
+		const store = await settled([{ name: 'build-a.json', path: 'records/build-a.json', size: 10 }]);
+		const hub = new Hub(config, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, (async () => new Response('not json')) as unknown as typeof fetch), null, store);
+		await hub.ready;
+		hub.dispose();
+		expect((await hub.record('j', 1, 'a')).status).toBe('error');
+		const folder = await mkdtemp(join(tmpdir(), 'souschef-'));
+		dirs.push(folder);
+		await mkdir(join(folder, 'j', '1'), { recursive: true });
+		await writeFile(join(folder, 'j', '1', 'build-a.json'), recordJson);
+		const withFolder = new Hub({ ...config, recordsDir: folder }, new Jenkins({ url: 'http://jenkins.invalid', user: 'u', password: 'p' }, (async () => new Response('x', { status: 503 })) as unknown as typeof fetch), null, store);
+		await withFolder.ready;
+		withFolder.dispose();
+		expect((await withFolder.record('j', 1, 'a')).status).toBe('ready');
 	});
 });

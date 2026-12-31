@@ -190,3 +190,4 @@ a.part { border-radius: 6px; } a.part:hover { background: var(--raised); } a.par
 .bake-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: var(--s4); align-items: start; }
 .find { background: var(--well); border: 0; color: var(--ink); height: 36px; border-radius: 6px; padding: 0 12px; font: inherit; min-width: 240px; }
 @media (max-width: 1000px) { .bake-cols { grid-template-columns: minmax(0, 1fr); } .bar-row { grid-template-columns: minmax(0, 1fr) 80px 60px; } .bar-row > :nth-child(n+4) { display: none; } }
+.filter button { padding: 5px var(--s3); border-radius: 6px; color: var(--ink-2); font-size: 13px; line-height: 18px; } .filter button:hover { color: var(--ink); } .filter button[aria-current] { background: var(--raised); color: var(--ink); }

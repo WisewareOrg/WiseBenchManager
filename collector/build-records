@@ -1,3 +1,4 @@
 #!/bin/sh
-# Runs the collector from this folder or from wherever it was installed (`pip install collector/` adds the same command).
-exec python3 -m build_records "$@"
+# Runs the collector from this folder, wherever it is called from (`pip install collector/` adds the same command).
+here=$(cd "$(dirname "$0")" && pwd)
+exec env PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" python3 -m build_records "$@"

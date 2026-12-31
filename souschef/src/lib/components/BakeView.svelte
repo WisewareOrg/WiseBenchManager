@@ -5,7 +5,7 @@
 	import Mark from './Mark.svelte';
 
 	/** One BitBake call, read from the console: how far it is, what runs now, what came from the cache, what went wrong. */
-	let { step, now }: { step: StepView; now: number } = $props();
+	let { step, now, issues = true }: { step: StepView; now: number; issues?: boolean } = $props();
 	const p = $derived(step.bitbake!);
 	const live = $derived(step.state === 'running');
 	const s = $derived(p.sstate);
@@ -67,12 +67,12 @@
 				</dl>
 			</section>
 		{/if}
-		<section class="panel">
+		{#if issues}<section class="panel">
 			<h2 class="head">{#if p.errorCount}<span class="t-failed">{plural(p.errorCount, 'error')}</span>, {/if}{plural(p.warningCount, 'warning')}</h2>
 			<ul class="small dim" style="margin-top: 12px">
 				{#each [...p.errors, ...p.warnings] as w (w)}<li style="margin-top: 8px">{w.replace(/^(WARNING|ERROR): /, '')}</li>{/each}
 			</ul>
 			{#if p.warningCount + p.errorCount > p.warnings.length + p.errors.length}<p class="small faint" style="margin-top: 8px">The first few are shown; the raw log has the rest.</p>{/if}
-		</section>
+		</section>{/if}
 	</div>
 </div>
