@@ -105,7 +105,7 @@ export function newestTests(core: Pick<Snapshot, 'tests'>): TestRunItem[] {
 /** How many tests a run counts: what pytest planned, else what it has done. */
 const totalOf = (t: TestRunItem): number => t.counts.total ?? t.counts.done;
 
-/** "raspberry fails 1 of 31 host tests". */
+/** "board-a fails 1 of 31 host tests". */
 function failsSay(t: TestRunItem): string {
   if (t.stoppedAt) return `${t.board!}: ${lowerFirst(t.stoppedAt)}`;
   return `${t.board!} fails ${String(t.counts.failed)} of ${String(totalOf(t))} ${lower(t.label)}`;
