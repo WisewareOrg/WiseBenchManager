@@ -4,16 +4,16 @@ header: |
   How everything ended
 level: 2.5
 links:
-- SYS002: lJG9Ff409gYlFZTdTHqapJBehoQlE-UatylErbmcj0Q=
+- SYS002: umf4NlrLX5s2xF30aXsmF-VxNLFlWs2dYPnGZ2c6hw4=
 normative: true
 rationale: |
   How it ended is the first thing a person wants to know of anything that ran.
 ref: ''
-reviewed: xyz-dEBav5_BGEn2QN5F79PyYNXrfoHKgi7VZwVJ2Nw=
+reviewed: ZTHumpYEMUw87aSAF47KRba9fHg5Map4QY6LUj2dgtE=
 status: proposed
 text: |
-  On an open screen, Souschef shall show whether a run, build or test run that has ended passed,
-  failed or was stopped, within 10 s of its end.
+  On an open screen that shows a run, build or test run that has ended, Souschef shall show whether
+  it passed, failed or was stopped, within 10 s of its end.
 verification-justification: |
   Test. Its checks compare the outcome shown with that of known runs, builds and test runs.
 verification-method: test

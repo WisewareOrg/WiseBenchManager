@@ -7,14 +7,14 @@ links:
 - SYS012: 9TIceaqWkPFICjojBr4mpDV1iN1hYlSiBCiOPrNiG7k=
 normative: true
 rationale: |
-  A figure about the past beside a run in progress is easily read as being about that run.
+  Something about the past beside a run in progress is easily read as being about that run.
 ref: ''
-reviewed: A2o9ZrjJU2u0Yfzw6_jS_HljAYtUa7AeXbcqT5DkQpc=
+reviewed: q-3BedqLBFJwqtIfjo0d88xvAJmKUV9L3wVxe3rb8Gw=
 status: proposed
 text: |
-  Souschef shall show the present state of runs and caches and the figures gathered over past runs
-  in separate views.
+  Souschef shall show unfinished runs and the present state of the caches in separate views from
+  finished runs and the figures gathered over them.
 verification-justification: |
   Test. Its check looks for each kind of information in the views of the other; it does not cover
-  where a run that has just finished is shown.
+  how soon a run that has ended moves from one to the other.
 verification-method: test

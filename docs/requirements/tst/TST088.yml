@@ -1,0 +1,24 @@
+active: false
+derived: false
+header: |
+  Pending: Watched, then looked up
+level: 2.7.1
+links:
+- SRS053: nD8QXvLB_qJrxdEfY74zLAOReHEbOuXnD0kpoJpCQb0=
+normative: true
+rationale: |
+  What is only shown while it happens is lost to whoever was not watching. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: DBaCmYKJMMfTFmtaYGcx8pDpM3NjKrFclh0jBLOzBG8=
+status: proposed
+text: |
+  Given a run in progress with a build that has waited for a machine and a test run that has waited
+  for that build, and a second run whose build is stopped part of the way through. Note all that is
+  shown of each run while it is in progress, let the test run fail and both runs end, and look each
+  of them up among the finished ones. Expect to find what each build and test run waited for, the
+  steps each build worked on, how far it got, and every result.
+verification-justification: |
+  Test. It settles that nothing is dropped when a run ends; it does not cover a run that took place
+  while Souschef was not running.
+verification-method: test
