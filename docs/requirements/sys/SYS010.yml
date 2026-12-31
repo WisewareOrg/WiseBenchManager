@@ -1,18 +1,18 @@
 active: true
 derived: false
 header: |
-  Only for people who sign in
+  Only for people let in
 level: 10.0
 links: []
 normative: true
 rationale: |
   Logs, images and files can hold things not meant for everyone who can reach the address.
 ref: ''
-reviewed: Y3jHIAbAmokAhxEZ8IqHD-p8f1VY0lj5hW5Ux0h6IOM=
+reviewed: CzhuqveEJqIbmFJli6v32t6wCAaWyd5KZAdn8pN0OcI=
 status: proposed
 text: |
-  Souschef shall require people to sign in before they use it.
+  Souschef shall let in only people whom its operator allows, once they have signed in.
 verification-justification: |
   Test. It rests on the checks beneath it of what is refused without a sign-in, of each way to sign
-  in and of how a sign-in ends.
+  in, of who is turned away and of how a sign-in ends.
 verification-method: test

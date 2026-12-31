@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Groups not known
+level: 10.7.2
+links:
+- SRS056: r6qOBNX5uZe4uuOh8XzTwNNiHtsLamg5YQ1FvsW6q4M=
+normative: true
+rationale: |
+  A limit that gives way when an answer is missing protects nothing. It waits for its test, due in
+  pull request #236.
+ref: ''
+reviewed: ZKQhYUHbtFJbkxPWggt3HyL716r2hgvUFWYgeBk8qAc=
+status: proposed
+text: |
+  Given a Souschef whose operator has named a group, and a provider that says nothing of a person's
+  groups, one whose statement of them cannot be understood and one that breaks off before it has
+  made it. Have a person who is in the named group sign in through each. Expect them not to be
+  signed in.
+verification-justification: |
+  Test. It settles that not knowing counts as a refusal; it does not cover a provider that states
+  the wrong groups.
+verification-method: test

@@ -4,7 +4,7 @@ header: |
   Unused sign-in
 level: 10.6
 links:
-- SYS010: Y3jHIAbAmokAhxEZ8IqHD-p8f1VY0lj5hW5Ux0h6IOM=
+- SYS010: CzhuqveEJqIbmFJli6v32t6wCAaWyd5KZAdn8pN0OcI=
 normative: true
 rationale: |
   A sign-in that someone forgot to end would otherwise stay open to whoever uses the computer next.

@@ -4,7 +4,7 @@ header: |
   Signing out
 level: 10.4
 links:
-- SYS010: Y3jHIAbAmokAhxEZ8IqHD-p8f1VY0lj5hW5Ux0h6IOM=
+- SYS010: CzhuqveEJqIbmFJli6v32t6wCAaWyd5KZAdn8pN0OcI=
 normative: true
 rationale: |
   Someone who leaves a shared computer must be able to close the door behind them.
