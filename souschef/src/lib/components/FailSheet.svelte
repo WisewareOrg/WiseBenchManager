@@ -55,7 +55,7 @@
     {#if summary?.doc}<p class="dim" style="margin-top: 4px">{summary.doc}</p>{/if}
   </div>
   {#if pending && !message}
-    <p class="dim" style="font-size: 18px; line-height: 26px">
+    <p class="dim" style="font-size: 16px; line-height: 24px">
       pytest reports the reason when the suite ends. <a
         class="link"
         href={resolve(testHref(run.job, run.number, run.board, run.dir, t.id))}
@@ -65,7 +65,7 @@
     </p>
   {:else}
     <p
-      style="font-size: 18px; line-height: 26px; white-space: pre-line; display: -webkit-box;
+      style="font-size: 16px; line-height: 24px; white-space: pre-line; display: -webkit-box;
         -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden"
     >
       {text ?? 'No message'}
