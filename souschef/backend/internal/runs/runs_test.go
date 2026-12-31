@@ -3,12 +3,16 @@ package runs
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/souschef/backend/internal/mock"
 )
+
+const start = "===== test session starts ====="
 
 const plan = `bench-plan {"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build"},{"id":"unit_checks","kind":"test"},{"id":"soak","kind":"test"}]}]}`
 
@@ -19,8 +23,9 @@ func said(b Build, reported []Reported, write func(c *mock.Console)) []string {
 	read := console.New()
 	// A chunk can end within a line.
 	text := c.String()
-	read.Read(text[:len(text)/2])
-	read.Read(text[len(text)/2:])
+	cut := strings.Index(text, "Running on") + len("Runn")
+	read.Read(text[:cut])
+	read.Read(text[cut:])
 	r := Read(Source{Job: "orchard", Build: b, Reported: reported, Console: read})
 	out := []string{}
 	for _, x := range r.Builds {
@@ -51,7 +56,6 @@ func failing(c *mock.Console, id, in int) {
 }
 
 func TestWhatARunComesTo(t *testing.T) {
-	const start = "===== test session starts ====="
 	for name, c := range map[string]struct {
 		build    Build
 		reported []Reported
@@ -103,6 +107,92 @@ func TestWhatARunComesTo(t *testing.T) {
 			},
 			want: []string{"Compile: running, Building, 50% of tasks done", "Soak: after the compile"},
 		},
+		"a second stage that has not got its machine is still to come, and waits for its turn": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				branch(c)
+				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), mock.Bitbake(true)...)
+				c.Block(10, 3, "{ (unit (apple))", "unit (apple)")
+			},
+			want: []string{"Compile: passed, Built, 75% from the cache", "Unit checks: Waits for its turn", "Soak: after the unit checks"},
+		},
+		"a stage that Jenkins ended before it began is not shown": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				branch(c)
+				c.Block(4, 3, "{ (compile (apple))", "compile (apple)")
+				c.Node(5, 3, "// stage", `startId="4"`)
+			},
+			want: []string{"Compile: Waits for its turn", "Unit checks: after the compile", "Soak: after the unit checks"},
+		},
+		"without a plan, the first stage is a build and what follows is a test run": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				c.Step(6, c.Stage(4, 0, "first", "bigbox"), "+ ls")
+				c.Step(12, c.Stage(10, 0, "second", "bigbox"), "+ make")
+			},
+			want: []string{"Build: running, Getting ready to build", "Second in second: running, Getting ready: make"},
+		},
+		"a stage that stopped before its first step": {
+			build: Build{Result: "FAILURE"},
+			write: func(c *mock.Console) { branch(c); c.Stage(4, 3, "compile (apple)", "bigbox") },
+			want:  []string{"Compile: failed, Stopped before its first step"},
+		},
+		"BitBake that restores from the cache": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				branch(c)
+				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.", "NOTE: Running setscene task 1 of 3")
+			},
+			want: []string{"Compile: running, Restoring from the cache", "Unit checks: after the compile", "Soak: after the unit checks"},
+		},
+		"BitBake that has only planned its tasks": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				branch(c)
+				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.",
+					"Sstate summary: Wanted 1 Local 1 Mirrors 0 Missed 0 Current 0 (100% match, 100% complete)")
+			},
+			want: []string{"Compile: running, BitBake is initialising tasks", "Unit checks: after the compile", "Soak: after the unit checks"},
+		},
+		"BitBake that ended without a word of the cache": {
+			build: Build{Result: "SUCCESS"},
+			write: func(c *mock.Console) {
+				branch(c)
+				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.", "NOTE: Running task 1 of 1",
+					"NOTE: Tasks Summary: Attempted 1 tasks of which 0 didn't need to be rerun and all succeeded.")
+			},
+			want: []string{"Compile: passed, Built"},
+		},
+		"BitBake that failed with an error and no failed task": {
+			build: Build{Result: "FAILURE"},
+			write: func(c *mock.Console) {
+				branch(c)
+				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.", "NOTE: Running task 1 of 1", "ERROR: no space left",
+					"ERROR: script returned exit code 1")
+			},
+			want: []string{"Compile: failed, BitBake: 1 error"},
+		},
+		"BitBake that failed and said nothing of why": {
+			build: Build{Result: "FAILURE"},
+			write: func(c *mock.Console) {
+				branch(c)
+				c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), "Parsing recipes...done.", "NOTE: Running task 1 of 1",
+					"ERROR: script returned exit code 1")
+			},
+			want: []string{"Compile: failed, BitBake failed"},
+		},
+		"a test run that goes on says how far it is": {
+			build: Build{Building: true},
+			write: func(c *mock.Console) {
+				branch(c)
+				c.Step(12, c.Stage(10, 3, "unit (apple)", "bigbox"), "+ pytest checks/quick", start, "collected 3 items",
+					"checks/quick/test_a.py::test_a PASSED [ 33%]", "checks/quick/test_a.py::test_b FAILED [ 66%]")
+			},
+			want: []string{
+				"Unit checks in quick: running, Unit checks, 2 of 3 done, 1 failed", "Compile: Waits for its turn", "Soak: after the unit checks",
+			},
+		},
 		"without a plan or branches, Jenkins and pytest give the names": {
 			build:    Build{Result: "UNSTABLE"},
 			reported: []Reported{{ID: "4", Status: "SUCCESS", Started: 1, Duration: 9}, {Name: "check", Status: "UNSTABLE"}},
@@ -150,5 +240,22 @@ func TestASecondBuildOfABoardTypeHasAPageOfItsOwn(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, []string{"apple wanted 4", "apple~2 wanted 4"}) {
 		t.Errorf("got %q", got)
+	}
+}
+
+// A mock console's clock starts at the zero time; Jenkins says the stage began wait milliseconds before its first step.
+func TestAStageThatWaitedForItsMachineBeginsWhenItsWorkDid(t *testing.T) {
+	c := &mock.Console{}
+	branch(c)
+	c.Step(6, c.Stage(4, 3, "compile (apple)", "bigbox"), mock.Bitbake(true)...)
+	read := console.New()
+	read.Read(c.String())
+	asked := console.Time(time.Time{}.UnixMilli())
+	for wait, want := range map[console.Time]int64{25_000: 25_000, 5_000: 0} {
+		r := Read(Source{Job: "orchard", Build: Build{Result: "SUCCESS"}, Console: read,
+			Reported: []Reported{{ID: "4", Status: "SUCCESS", Started: asked - wait + 3000, Duration: 1}}})
+		if got := r.Builds[0].WaitedMs; got != want {
+			t.Errorf("a wait of %d ms is shown as %d", wait, got)
+		}
 	}
 }

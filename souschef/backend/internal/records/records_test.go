@@ -147,3 +147,72 @@ func TestLayersListsWhatMoved(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+func TestACallThatReportedFailedTasksFailed(t *testing.T) {
+	o := mock.Output{}
+	o.At(0, "Parsing recipes...done.", "NOTE: Tasks Summary: Attempted 4 tasks of which 2 didn't need to be rerun and 1 failed.")
+	r := New([]Call{{Step: 7, Call: bitbake.Read(o)}}, nil, nil)
+	if got := r.Calls[0].Outcome; got != boundary.CallOutcomeFailed {
+		t.Errorf("outcome %s", got)
+	}
+}
+
+func TestACallThatTookNoTimeHasNoLoad(t *testing.T) {
+	o := mock.Output{}
+	o.At(0, "Parsing recipes...done.")
+	if r := New([]Call{{Step: 7, Call: bitbake.Read(o)}}, nil, nil); r.Calls[0].Load != nil {
+		t.Errorf("load %+v", r.Calls[0].Load)
+	}
+}
+
+func TestARecipeIsBuiltWhenOnlyItsSourceWasUnpacked(t *testing.T) {
+	o := mock.Output{}
+	o.At(0, "Parsing recipes...done.")
+	o.Task("lib-1-r0", "unpack", 0, 2, "Succeeded")
+	o.Task("app-1-r0", "unpack", 0, 2, "Succeeded")
+	o.Task("app-1-r0", "compile", 2, 6, "Succeeded")
+	o.Task("app-1-r0", "unpack", 6, 7, "Succeeded")
+	got := Built(New([]Call{{Step: 7, Call: bitbake.Read(o)}}, nil, nil))
+	want := map[string]Rebuild{"lib": {boundary.HowBuilt, 2000}, "app": {boundary.HowCompiled, 7000}}
+	if !maps.Equal(got, want) {
+		t.Errorf("built %v, want %v", got, want)
+	}
+}
+
+func TestReadArchiveSkipsWhatIsNoFileAndRefusesABodyCutShort(t *testing.T) {
+	pack := func(cut int, entries ...tar.Header) []byte {
+		var raw bytes.Buffer
+		w := tar.NewWriter(&raw)
+		for _, h := range entries {
+			if err := w.WriteHeader(&h); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write(bytes.Repeat([]byte("x"), int(h.Size))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		body := raw.Bytes()
+		if cut > 0 {
+			body = body[:cut]
+		}
+		var packed bytes.Buffer
+		zipped := gzip.NewWriter(&packed)
+		if _, err := zipped.Write(body); err != nil {
+			t.Fatal(err)
+		}
+		if err := zipped.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return packed.Bytes()
+	}
+	files, err := ReadArchive(pack(0, tar.Header{Name: "dir/", Typeflag: tar.TypeDir}, tar.Header{Name: "dir/a", Size: 3, Typeflag: tar.TypeReg}))
+	if err != nil || len(files) != 1 || files["dir/a"] != "xxx" {
+		t.Errorf("got %v, %v", files, err)
+	}
+	if _, err := ReadArchive(pack(512+3, tar.Header{Name: "a", Size: 10, Typeflag: tar.TypeReg})); err == nil {
+		t.Error("a file cut short was read")
+	}
+}

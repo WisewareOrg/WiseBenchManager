@@ -74,3 +74,41 @@ func TestReadOfACallThatWasCutOff(t *testing.T) {
 		t.Errorf("summary %v, issues %+v", c.Summary, c.Issues)
 	}
 }
+
+func TestReadKeepsTheTimeOfBitBakesOwnClosingNotes(t *testing.T) {
+	o := mock.Output{}
+	o.At(0, "Parsing recipes...done.")
+	o.At(5, "Summary: There was 1 WARNING message.")
+	if c := Read(o); c.Last-c.Started != 5000 {
+		t.Errorf("the call lasted %d ms", c.Last-c.Started)
+	}
+}
+
+func TestReadTakesTheNumberOfThreadsBitBakeSays(t *testing.T) {
+	o := mock.Output{}
+	o.At(0, "Parsing recipes...done.", "NOTE: using 2/8 bitbake threads")
+	if got := Read(o).Settings["BB_NUMBER_THREADS"]; got != "8" {
+		t.Errorf("threads %q", got)
+	}
+}
+
+func TestATaskThatDidNotRunIsNotCounted(t *testing.T) {
+	o := mock.Output{}
+	o.At(0, "Parsing recipes...done.")
+	o.Task("lib-1-r0", "package_setscene", 1, 2, "Failed")
+	o.Task("lib-1-r0", "package", 2, 3, "Succeeded")
+	o.Task("app-1-r0", "compile", 1, 2, "Skipped")
+	c := Read(o)
+	if len(c.Restored) != 0 || len(c.Ran) != 1 || c.Ran[0].Name != "package" || len(c.Running) != 0 {
+		t.Errorf("restored %+v, ran %+v, running %+v", c.Restored, c.Ran, c.Running)
+	}
+}
+
+func TestARecipeWithNoVersionKeepsItsWholeName(t *testing.T) {
+	o := mock.Output{}
+	o.At(0, "Parsing recipes...done.")
+	o.Task("plain-r0", "compile", 1, 2, "Succeeded")
+	if r := Read(o).Ran[0]; r.Recipe != "plain" || r.Version != "" {
+		t.Errorf("recipe %q version %q", r.Recipe, r.Version)
+	}
+}
