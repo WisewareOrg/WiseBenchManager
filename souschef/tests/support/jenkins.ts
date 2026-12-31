@@ -52,13 +52,35 @@ export interface FakeState {
   files: Record<string, string>;
   /** Paths (as asked, under the Jenkins root) that fail the way an unreachable Jenkins does. */
   unreachable: string[];
+  /** Paths that Jenkins answers with "not found". */
+  missing: string[];
+  /** Replaces the job listing Jenkins gives, when set. */
+  listing?: unknown;
   asked: string[];
 }
 
-export const freshState = (): FakeState => ({ jobs: {}, computers: [], queue: [], files: {}, unreachable: [], asked: [] });
+export const freshState = (): FakeState => ({ jobs: {}, computers: [], queue: [], files: {}, unreachable: [], missing: [], asked: [] });
 
 const json = (o: unknown, status = 200): Response => new Response(JSON.stringify(o), { status });
 const missing = (): Response => new Response('', { status: 404 });
+
+/** A job as the listing gives it: one level of folder for each part of a name with slashes. */
+function listed(name: string, builds: FakeBuild[]): unknown {
+  const parts = name.split('/');
+  const leaf = {
+    name: parts.at(-1),
+    fullName: name,
+    url: `http://jenkins.invalid/job/${parts.map((p) => encodeURIComponent(p)).join('/job/')}/`,
+    builds: builds.map(({ number, building, result, timestamp, duration }) => ({
+      number,
+      building,
+      result,
+      timestamp,
+      duration,
+    })),
+  };
+  return parts.slice(0, -1).reduceRight<unknown>((inner, folder) => ({ name: folder, jobs: [inner] }), leaf);
+}
 
 /** The `fetch` of a Jenkins that holds `state`. */
 export function fakeJenkins(state: FakeState): typeof fetch {
@@ -66,28 +88,22 @@ export function fakeJenkins(state: FakeState): typeof fetch {
     const path = new URL(url).pathname + new URL(url).search;
     state.asked.push(path);
     if (state.unreachable.some((p) => path.includes(p))) throw new TypeError('fetch failed');
+    if (state.missing.some((p) => path.includes(p))) return missing();
     if (path.includes('tree=jobs')) {
-      return json({
-        jobs: Object.entries(state.jobs).map(([name, builds]) => ({
-          name,
-          fullName: name,
-          url: `http://jenkins.invalid/job/${encodeURIComponent(name)}/`,
-          builds: builds.map(({ number, building, result, timestamp, duration }) => ({
-            number,
-            building,
-            result,
-            timestamp,
-            duration,
-          })),
-        })),
-      });
+      if (state.listing !== undefined) return json(state.listing);
+      return json({ jobs: Object.entries(state.jobs).map(([name, builds]) => listed(name, builds)) });
     }
     if (path.startsWith('/computer/')) return json({ computer: state.computers });
     if (path.startsWith('/queue/')) return json({ items: state.queue });
-    const m = /^\/job\/([^/]+)\/(\d+)\/(.*)$/.exec(path);
+    const m = /^((?:\/job\/[^/]+)+)\/(\d+)\/(.*)$/.exec(path);
     if (!m) return missing();
-    const [, job = '', number = '', rest = ''] = m;
-    const build = state.jobs[decodeURIComponent(job)]?.find((b) => b.number === Number(number));
+    const [, jobPath = '', number = '', rest = ''] = m;
+    const job = jobPath
+      .split('/')
+      .filter((_, i) => i % 2 === 0 && i > 0)
+      .map((part) => decodeURIComponent(part))
+      .join('/');
+    const build = state.jobs[job]?.find((b) => b.number === Number(number));
     if (rest.startsWith('artifact/')) {
       const file = state.files[decodeURIComponent(rest.slice('artifact/'.length))];
       return file === undefined ? missing() : new Response(file);

@@ -11,8 +11,8 @@ cleanUpHubs();
 const base = JSON.parse(readFileSync(new URL('../../../tests/fixtures/build-record.json', import.meta.url), 'utf8')) as BuildRecord;
 
 /** The fixture record, changed so that `n` recipes ran a compile task, as text. */
-const recordText = (n: number, over: Partial<BuildRecord> = {}): string => {
-  const call = base.calls.at(0)!;
+const recordText = (n: number, over: Partial<BuildRecord> = {}, bare = false): string => {
+  const call = { ...base.calls.at(0)!, ...(bare ? { image: null, layers: null } : {}) };
   const tasks = Array.from({ length: n }, (_, i): BuildRecord['calls'][number]['tasks'][number] => [
     `recipe${String(i)}`,
     '1',
@@ -99,6 +99,15 @@ describe('the record of a finished build', () => {
     const state = await hubs.hub.record('ci', 3, 'a');
 
     expect(state).toMatchObject({ earlierCompiled: [3], previous: { number: 1 } });
+  });
+
+  it('leaves out of the previous build what its record did not hold', async () => {
+    const hubs = await settledWith([withRecord(1, recordText(1, {}, true)), withRecord(2, recordText(2))]);
+    await hubs.store.saveRecord('ci', 1, 'a', recordText(1, {}, true));
+
+    const got = await hubs.hub.record('ci', 2, 'a');
+
+    expect(got).toMatchObject({ previous: { number: 1, layers: null, packages: null, rootfs_kib: null } });
   });
 
   it('has no previous build when no earlier build kept a record', async () => {
