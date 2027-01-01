@@ -6,10 +6,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 )
 
 // serving is a server that answers with handle, and its address.
@@ -123,7 +126,8 @@ func TestAFileOfARunIsOpenedUnderItsEscapedName(t *testing.T) {
 	}
 }
 
-// bakery is a bakery that signs in anyone and gives each path what answers says; a path it does not list is 404.
+// bakery is a bakery with one project and its cache, which signs in anyone and gives each path the status that answers
+// says; a path it does not list is 404.
 func bakery(t *testing.T, answers map[string]int) (*Bakery, *atomic.Int32) {
 	t.Helper()
 	var logins atomic.Int32
@@ -140,7 +144,7 @@ func bakery(t *testing.T, answers map[string]int) (*Bakery, *atomic.Int32) {
 		}
 		w.WriteHeader(status)
 		if status == http.StatusOK {
-			reply(w, `{"items":[{"slug":"p"}]}`)
+			reply(w, `{"items":[{"slug":"p","backends":["sstate"]}]}`)
 		}
 	})
 	return &Bakery{URL: at, Org: "o"}, &logins
@@ -167,6 +171,19 @@ func TestNoBakeryHoldsNoObjects(t *testing.T) {
 	b, _ := bakery(t, map[string]int{"/orgs/o/projects": 200})
 	if _, err := b.Objects(t.Context()); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a project whose objects are not there: %v", err)
+	}
+}
+
+func TestAProjectWithoutACacheIsPassedOver(t *testing.T) {
+	m := mock.Empty()
+	m.Project("field")
+	m.Cache("orchard", "sstate").Put("first", 7)
+	b := &Bakery{URL: serving(t, m.ServeHTTP) + "/bakery", Org: "org"}
+
+	got, err := b.Objects(t.Context())
+
+	if want := []Object{{Key: "first", Size: 7}}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %v, %v, want %v", got, err, want)
 	}
 }
 

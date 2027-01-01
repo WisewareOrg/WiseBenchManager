@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -72,7 +73,11 @@ func newHouse(t *testing.T, upstreams *mock.Mock) *house {
 func (h *house) start() {
 	h.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	handler, end, err := assemble(ctx, func(name string) string { return h.env[name] }, h.t.TempDir(), h.over)
+	pages := h.t.TempDir()
+	if err := os.WriteFile(filepath.Join(pages, "index.html"), []byte("the pages"), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+	handler, end, err := assemble(ctx, func(name string) string { return h.env[name] }, pages, h.over)
 	if err != nil {
 		cancel()
 		h.t.Fatal(err)

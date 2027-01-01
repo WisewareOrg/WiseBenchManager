@@ -261,6 +261,10 @@ func TestTheSoftwareInEachImage(t *testing.T) {
 	const passed, failed, stopped = boundary.PartStatePassed, boundary.PartStateFailed, boundary.PartStateStopped
 	first := contents("board_64", "orchard-image", "libfruit74 libfruit fruit 74-2 900", "app app app 1.0+git 30")
 	second := contents("board_64", "debug-image", "debugger debugger debugger 14 70")
+	kernel := contents("board_64", "orchard-image",
+		"kernel-module-wet-6.1.2-v8 kernel-module-wet-6.1.2-v8 linux-orchard 6.1.2+git 90", "kernel-6.1.2-v8 kernel-base linux-orchard 6.1.2+git 117",
+		"kernel-module-dry-7.0~rc1 kernel-module-dry-7.0 linux-next 1:7.0~rc1 9",
+		"libpip-2.0-0 pip-2.0 pip-2.0 2.78.6 3", "seed-1.0.1 seed-1.0.1 seed 1.0 3")
 	elsewhere := contents("board_32", "orchard-image", "far far far 3 3")
 	all := map[string]string{}
 	for _, files := range []map[string]string{first, second, elsewhere} {
@@ -282,6 +286,10 @@ func TestTheSoftwareInEachImage(t *testing.T) {
 		"a record of another machine alone":  {passed, "", []boundary.Product{orchard}, elsewhere, map[string][]string{"orchard-image": notRecorded}},
 		"a record with a damaged line": {passed, "", []boundary.Product{orchard},
 			contents("board_64", "orchard-image", "libfruit74 libfruit fruit 74-2 900", "app app"), map[string][]string{"orchard-image": notRecorded}},
+		"packages that have the version of their recipe in their name": {passed, "", []boundary.Product{orchard}, kernel, map[string][]string{"orchard-image": {
+			"kernel-base from linux-orchard 6.1.2+git", "kernel-module-dry from linux-next 1:7.0~rc1", "kernel-module-wet-v8 from linux-orchard 6.1.2+git",
+			"pip-2.0 from pip-2.0 2.78.6", "seed-1.0.1 from seed 1.0",
+		}}},
 		"no files at all": {passed, "", []boundary.Product{orchard}, nil, map[string][]string{"orchard-image": notRecorded}},
 		"a build that failed once its first image was made":      {failed, "image_complete Succeeded", []boundary.Product{orchard, debug}, all, map[string][]string{"orchard-image": inFirst}},
 		"a build that was stopped before its image was whole":    {stopped, "image Succeeded", []boundary.Product{orchard}, all, map[string][]string{}},

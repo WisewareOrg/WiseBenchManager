@@ -40,7 +40,10 @@ func New(now time.Time) *Mock {
 	m.Machine("bigbox", "big").Use(last)
 	m.Machine("rig1", "rig").Offline("Unplugged")
 	m.Queue("group/orchard", "Waiting for big")
-	m.projects = []object{{"slug": "orchard"}, {"slug": "other"}}
+	cache := m.Cache("orchard", sstate)
+	cache.Put("0/sstate:kernel:a:6.1:r0:a:12:aa_package.tar", 2<<20)
+	cache.Put("0/sstate:lib:a:1.0:r0:a:12:bb_package.tar", 1<<20)
+	m.Cache("other", sstate).Put("0/sstate:lib:a:1.0:r0:a:12:cc_package.tar", 1)
 	return m
 }
 

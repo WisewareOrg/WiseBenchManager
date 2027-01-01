@@ -4,6 +4,7 @@ package mock
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,14 +19,16 @@ type Mock struct {
 	machines []*Machine
 	queue    []*queued
 	// projects are bakery's.
-	projects []object
+	projects []*project
 	troubles map[string]trouble
 	asked    map[string]int
+	// changing are the requests that were no GET.
+	changing []string
 }
 
 // Empty is a Jenkins and a bakery that hold nothing.
 func Empty() *Mock {
-	return &Mock{projects: []object{}, troubles: map[string]trouble{}, asked: map[string]int{}}
+	return &Mock{troubles: map[string]trouble{}, asked: map[string]int{}}
 }
 
 // How is what an address does when it fails.
@@ -77,12 +80,22 @@ func (m *Mock) Asked(path string) int {
 	return n
 }
 
-func within(path, root string) bool { return path == root || strings.HasPrefix(path, root+"/") }
-
-// arrive counts a request and gives the trouble it runs into, if there is one.
-func (m *Mock) arrive(path string) (trouble, bool) {
+// Changed are the requests that could change something, as "<method> <path>" in the order they came.
+func (m *Mock) Changed() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return slices.Clone(m.changing)
+}
+
+func within(path, root string) bool { return path == root || strings.HasPrefix(path, root+"/") }
+
+// arrive notes a request and gives the trouble it runs into, if there is one.
+func (m *Mock) arrive(method, path string) (trouble, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if method != http.MethodGet {
+		m.changing = append(m.changing, method+" "+path)
+	}
 	m.asked[path]++
 	for root, t := range m.troubles {
 		if within(path, root) {
@@ -95,7 +108,7 @@ func (m *Mock) arrive(path string) (trouble, bool) {
 // ServeHTTP answers for Jenkins under /jenkins and for bakery under /bakery.
 func (m *Mock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
-	if t, fails := m.arrive(path); fails {
+	if t, fails := m.arrive(r.Method, path); fails {
 		switch t.how {
 		case Refuses:
 			w.WriteHeader(http.StatusInternalServerError)
@@ -143,7 +156,7 @@ func (m *Mock) answer(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if api, ok := strings.CutPrefix(path, "/bakery/api/v1"); ok {
-		bakery(w, r, api, m.projects)
+		m.bakery(w, r, api)
 		return
 	}
 	if user, password, ok := r.BasicAuth(); !ok || user != "reader" || password != "secret" {
