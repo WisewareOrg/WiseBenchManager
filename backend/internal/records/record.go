@@ -22,12 +22,14 @@ const (
 )
 
 // Detail is what a build did, from its BitBake calls and the files its run kept of it, which may be none. A log without
-// times tells nothing, since then nothing says which of the files are of this build.
-func Detail(calls []*bitbake.Call, files Files, started, ended console.Time) boundary.BuildDetail {
+// times tells nothing of its steps and its load, since then nothing says which of the files are of this build.
+func Detail(of boundary.Build, calls []*bitbake.Call, files Files) boundary.BuildDetail {
+	started, ended := of.StartedAt, of.EndedAt
+	out := boundary.BuildDetail{Images: []boundary.BuildImage{}}
 	if len(calls) == 0 || calls[0].Started == 0 {
-		return boundary.BuildDetail{}
+		return out
 	}
-	out := boundary.BuildDetail{Steps: []boundary.BuildStep{}}
+	out.Steps = []boundary.BuildStep{}
 	var processor, memory []sample
 	for i, c := range calls {
 		cut := ended

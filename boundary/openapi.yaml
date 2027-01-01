@@ -83,6 +83,30 @@ paths:
         '200': { description: 'Up to 100 of them, the newest first.', content: { application/json: { schema: { $ref: '#/components/schemas/TestRows' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/machines/{machine}/images/{before}:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
+      - { $ref: '#/components/parameters/Before' }
+    get:
+      operationId: getImages
+      summary: The images that past builds made for one kind of machine.
+      responses:
+        '200': { description: 'Up to 100 of them, the newest first.', content: { application/json: { schema: { $ref: '#/components/schemas/ImageRows' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/machines/{machine}/products/{product}:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
+      - { name: product, in: path, required: true, description: The `name` of a Product., schema: { type: string } }
+    get:
+      operationId: getProduct
+      summary: How long each past build of one product took for one kind of machine, and what it found in the build caches.
+      responses:
+        '200': { description: The history, content: { application/json: { schema: { $ref: '#/components/schemas/ProductHistory' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
   /api/projects/{project}/machines/{machine}/insights:
     parameters:
       - { $ref: '#/components/parameters/InProject' }
@@ -179,13 +203,55 @@ components:
         bucketMs: { type: integer, format: int64, description: How long a stretch is. }
         processor: { type: array, items: { type: number, format: double, nullable: true }, description: 'The share in use, from 0 to 1; null where it was not recorded.' }
         memory: { type: array, items: { type: number, format: double, nullable: true }, description: 'The share in use, from 0 to 1; null where it was not recorded.' }
+    Lookup:
+      description: An output that a build looked for in the build caches.
+      type: object
+      required: [software, step]
+      properties:
+        software: { type: string }
+        step: { type: string, description: The step that makes it. }
+    BuildPlace:
+      description: A build in a past run.
+      type: object
+      required: [job, run, part]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        part: { type: string }
+    Software:
+      description: A piece of software that is installed in an image.
+      type: object
+      required: [name, software, version]
+      properties:
+        name: { type: string, description: The name of its package. }
+        software: { type: string, description: What it was built from. }
+        version: { type: string }
+    Change:
+      description: 'What differs in an image from the one before: software that was added, removed or has another version.'
+      type: object
+      required: [name, was, now]
+      properties:
+        name: { type: string }
+        was: { type: string, nullable: true, description: Its version in the image before; null when it was not in there. }
+        now: { type: string, nullable: true, description: Its version now; null when it is no longer in there. }
+    BuildImage:
+      description: An image that a build made.
+      type: object
+      required: [name, software, since, changes]
+      properties:
+        name: { type: string }
+        software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Software' }, description: By name; null when it was not recorded. }
+        since: { nullable: true, allOf: [{ $ref: '#/components/schemas/BuildPlace' }], description: 'The build that made the image before it; null when there is none, and until the run has ended.' }
+        changes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Change' }, description: 'What differs from the image before, by name; null when there is none, when one of the two was not recorded, and until the run has ended.' }
     BuildDetail:
       description: What a build did that has ended.
       type: object
-      required: [steps, load]
+      required: [steps, load, missed, images]
       properties:
         steps: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/BuildStep' }, description: In the order they started; null when their times were not recorded. }
         load: { nullable: true, allOf: [{ $ref: '#/components/schemas/Load' }], description: Null when it was not recorded. }
+        missed: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Lookup' }, description: What it did not find in the build caches; null when it was not recorded. }
+        images: { type: array, items: { $ref: '#/components/schemas/BuildImage' }, description: The images that it made. }
 
     # What every open page takes from the stream.
     Keeping:
@@ -375,10 +441,11 @@ components:
     File:
       description: A file that a run kept.
       type: object
-      required: [path, size, deleted]
+      required: [path, size, image, deleted]
       properties:
         path: { type: string }
         size: { type: integer, format: int64, nullable: true }
+        image: { type: boolean, nullable: true, description: Whether it is an image; null when the plan of the run does not say what its builds make. }
         deleted: { type: boolean, description: Jenkins no longer has it. }
     LogState:
       description: Whether Jenkins still has the log.
@@ -472,6 +539,42 @@ components:
       properties:
         rows: { type: array, items: { $ref: '#/components/schemas/BuildRow' } }
         next: { type: string, nullable: true, description: The `before` of the page that follows; null when there is none. }
+    ImageRow:
+      description: An image that a past build made; the time and the state are those of the build.
+      allOf:
+        - $ref: '#/components/schemas/Row'
+        - type: object
+          required: [part, name, since, changes]
+          properties:
+            part: { type: string, description: The build that made it. }
+            name: { type: string }
+            since: { nullable: true, allOf: [{ $ref: '#/components/schemas/BuildPlace' }], description: The build that made the image before it; null when there is none. }
+            changes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Change' }, description: 'What differs from the image before, by name; null when there is none, or when one of the two was not recorded.' }
+    ImageRows:
+      description: A page of images.
+      type: object
+      required: [rows, next]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/ImageRow' } }
+        next: { type: string, nullable: true, description: The `before` of the page that follows; null when there is none. }
+    PastBuild:
+      description: A past build of a product.
+      type: object
+      required: [job, run, part, at, state, durationMs, share]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        part: { type: string }
+        at: { type: integer, format: int64, description: 'When the build started, in milliseconds since 1970.' }
+        state: { $ref: '#/components/schemas/PartState' }
+        durationMs: { type: integer, format: int64, nullable: true }
+        share: { type: number, format: double, nullable: true, description: 'What it found of the outputs it looked for in the build caches, from 0 to 1; null when it looked for none or did not say.' }
+    ProductHistory:
+      description: The past builds of a product.
+      type: object
+      required: [builds]
+      properties:
+        builds: { type: array, items: { $ref: '#/components/schemas/PastBuild' }, description: The oldest first. }
     TestRow:
       description: A past test run.
       allOf:

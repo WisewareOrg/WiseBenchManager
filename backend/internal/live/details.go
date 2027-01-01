@@ -42,7 +42,7 @@ func (l *Live) detail(ctx context.Context, limit time.Duration, from runs.Source
 			calls = runs.Calls(from)
 		}
 		files, err := l.files(ctx, run, archive)
-		out.details[b.Key] = records.Detail(calls[b.Key], files, b.StartedAt, b.EndedAt)
+		out.details[b.Key] = records.Detail(b, calls[b.Key], files)
 		if err == nil {
 			out.as[b.Key] = now
 		}
