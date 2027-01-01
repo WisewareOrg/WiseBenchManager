@@ -28,7 +28,7 @@ func TestWhoGetsData(t *testing.T) {
 		h.mock.Cache("orchard", "sstate").Put("first", 100)
 		h.whole("apple", orchard)
 		h.keeps("apple", imagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
-		h.bakes("pear", orchard)
+		testsOn(h.bakes("pear", orchard).run, "rig1")
 		h.start()
 		h.wait()
 		addresses := h.everything(runAt("pear", "1"))

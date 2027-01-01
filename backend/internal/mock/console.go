@@ -113,11 +113,22 @@ func (c *Console) Line(by int, text string) {
 	c.line(by, text)
 }
 
+// Same writes a line of a step with the time of the line before it, as the lines of one burst have.
+func (c *Console) Same(by int, text string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.write(by, text)
+}
+
 func (c *Console) line(by int, text string) {
 	c.at = c.at.Add(time.Second)
 	if c.now != nil {
 		c.at = c.now()
 	}
+	c.write(by, text)
+}
+
+func (c *Console) write(by int, text string) {
 	if by == 0 {
 		fmt.Fprintln(&c.text, html.EscapeString(text))
 		fmt.Fprintln(&c.plain, text)

@@ -445,6 +445,11 @@ func (h *house) everything(goesOn ...string) []string {
 		for _, f := range run.Files {
 			out = append(out, fileAt(run.Job, run.Run, f.Path))
 		}
+		for _, x := range run.Tests {
+			if x.State == boundary.PartStateRunning {
+				out = append(out, outputAt(run.Job, run.Run, x.Key))
+			}
+		}
 	}
 	slices.Sort(out)
 	contract, err := os.ReadFile("../../boundary/openapi.yaml")
@@ -470,7 +475,7 @@ func TestEverythingUsedOnceChangesNoCache(t *testing.T) {
 		h.mock.Cache("orchard", "downloads").Put("first", 100)
 		h.whole("apple", orchard)
 		h.keeps("apple", imagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
-		h.bakes("pear", orchard)
+		testsOn(h.bakes("pear", orchard).run, "rig1")
 		h.start()
 		h.watch("status", "now", "run:apple/1", "run:pear/1")
 		h.wait()
