@@ -1,6 +1,7 @@
 <!-- @component The past builds for one kind of machine, the newest first: all of them, or those that failed. -->
 <script lang="ts">
   import type { BuildRow as Row } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import BuildRow from './BuildRow.svelte';
   import Panel from './Panel.svelte';
   import Switch from './Switch.svelte';
@@ -42,7 +43,7 @@
       </div>
       <ul class="opening" aria-label="Builds">
         {#each shown as row (keyOf(row))}
-          <BuildRow {row} open={keyOf(row) === open} onpress={() => (open = keyOf(row) === open ? '' : keyOf(row))} />
+          <BuildRow {row} open={keyOf(row) === open} onpress={() => (open = pressed(open, keyOf(row)))} />
         {/each}
       </ul>
     </div>

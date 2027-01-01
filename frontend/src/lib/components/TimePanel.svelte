@@ -17,7 +17,7 @@
   const { builds, names, product, onchoose }: Props = $props();
 </script>
 
-{#snippet choice()}<Switch label="Product" options={names} chosen={product ?? ''} {onchoose} />{/snippet}
+{#snippet choice()}<Switch label="Product" options={names} chosen={product} {onchoose} />{/snippet}
 {#snippet only()}{`of ${names.join('')}`}{/snippet}
 
 <Panel

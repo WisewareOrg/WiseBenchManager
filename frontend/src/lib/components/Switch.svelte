@@ -4,7 +4,7 @@
     /** What is chosen. */
     label: string;
     options: string[];
-    chosen: string;
+    chosen: string | undefined;
     onchoose: (option: string) => void;
   }
   const { label, options, chosen, onchoose }: Props = $props();

@@ -12,9 +12,8 @@
   let deep = $state(false);
   let allChanges = $state(false);
   let sought = $state('');
-  const found = $derived(
-    (software ?? []).filter((one) => one.name.toLowerCase().includes(sought.trim().toLowerCase())),
-  );
+  const held = $derived(software ?? []);
+  const found = $derived(held.filter((one) => one.name.toLowerCase().includes(sought.trim().toLowerCase())));
 
   /** How many changes there are since which image, as far as that is known. */
   const difference = $derived.by(() => {
@@ -31,7 +30,7 @@
   });
 </script>
 
-{#snippet sum()}{count(software?.length ?? 0)}{/snippet}
+{#snippet sum()}{count(held.length)}{/snippet}
 {#snippet before()}{difference}{/snippet}
 {#snippet find()}
   <input class="find" type="text" placeholder="Find" aria-label="Find software" bind:value={sought} />

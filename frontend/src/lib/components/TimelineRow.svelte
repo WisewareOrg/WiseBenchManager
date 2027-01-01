@@ -31,10 +31,10 @@
           <span class="cut second" title={stepName(step.step)}>{stepName(step.step)}</span>
           <StepBars steps={[step]} {made} {from} {length} />
           <span class="second took">
-            <span class="unseen">{`from ${duration(step.start - from)} `}</span>{average(step.ms)}{step.state ===
-            'passed'
-              ? ''
-              : `, ${step.state}`}
+            <span class="unseen">{`from ${duration(step.start - from)} `}</span>{[
+              average(step.ms),
+              ...(step.state === 'passed' ? [] : [step.state]),
+            ].join(', ')}
           </span>
         </li>
       {/each}

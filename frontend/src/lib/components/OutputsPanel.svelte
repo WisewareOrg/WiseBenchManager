@@ -2,7 +2,7 @@
 most first. -->
 <script lang="ts">
   import type { Output } from '#lib/boundary';
-  import { outputsOf } from '#lib/builds';
+  import { outputsOf, pressed } from '#lib/builds';
   import { count } from '#lib/format';
   import Icon from './Icon.svelte';
   import Panel from './Panel.svelte';
@@ -14,11 +14,12 @@ most first. -->
   /** The software whose row is open; empty for none. */
   let open = $state('');
 
-  const all = $derived(outputsOf(outputs ?? []));
-  const most = $derived(all[0]?.steps.length ?? 1);
+  const made = $derived(outputs ?? []);
+  const all = $derived(outputsOf(made));
+  const most = $derived(Math.max(...all.map(({ steps }) => steps.length)));
 </script>
 
-{#snippet sum()}{count(outputs?.length ?? 0)}{/snippet}
+{#snippet sum()}{count(made.length)}{/snippet}
 
 <Panel
   title="Outputs made again"
@@ -40,7 +41,7 @@ most first. -->
             <button
               class="row cells opens of-outputs"
               aria-expanded={open === software}
-              onclick={() => (open = open === software ? '' : software)}
+              onclick={() => (open = pressed(open, software))}
             >
               <span class="cut" title={software}>{software}</span>
               <span class="length" style:width={`${String((steps.length / most) * 100)}%`}></span>

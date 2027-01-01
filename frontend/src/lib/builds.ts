@@ -30,13 +30,17 @@ const UNITS = [1, 5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 18_000].
 
 /** The times to write under an axis of this length, at most eight, from its start on. */
 export function ticks(length: number): number[] {
-  const unit = UNITS.find((one) => length / one <= 8) ?? length;
+  // The first that is large enough: all those before which there is one too small, the last of them where none is.
+  const unit = Math.max(1000, ...UNITS.filter((_, i) => length / (UNITS[i - 1] ?? length) > 8));
   return Array.from({ length: Math.ceil(length / unit) }, (_, i) => i * unit);
 }
 
 /** The area under shares of a whole, each one wide and 100 high, with a gap where one is not known. */
 export const area = (shares: Array<number | null>): string =>
   shares.map((share, i) => (share === null ? '' : `M${String(i)} 100V${String(100 - share * 100)}h1V100z`)).join('');
+
+/** The row that is open once one is pressed: that one, or none when it was open before. */
+export const pressed = (open: string, row: string): string => (open === row ? '' : row);
 
 /** What the colours of steps mean. */
 export const COLOURS = [

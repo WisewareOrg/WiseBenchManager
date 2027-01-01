@@ -3,7 +3,7 @@ of software. A moment can be pointed at, which reads out what was in use then. -
 <script lang="ts">
   import type { Build, BuildDetail } from '#lib/boundary';
   import { duration, share } from '#lib/format';
-  import { COLOURS, colourOf, pieces, ticks } from '#lib/builds';
+  import { COLOURS, colourOf, pieces, pressed, ticks } from '#lib/builds';
   import Key from './Key.svelte';
   import LoadGraph from './LoadGraph.svelte';
   import Panel from './Panel.svelte';
@@ -29,26 +29,24 @@ of software. A moment can be pointed at, which reads out what was in use then. -
     new Set(shown.flatMap(({ software, steps }) => steps.map((step) => colourOf(step, again.has(software))))),
   );
 
+  const processor = $derived(detail.load?.processor ?? []);
+  const memory = $derived(detail.load?.memory ?? []);
+  const stretch = $derived(detail.load?.bucketMs ?? 1);
   const from = $derived(build.startedAt ?? Math.min(...all.map(({ start }) => start)));
   /** How long the axis is, in milliseconds; 0 when nothing tells. */
   const length = $derived(
     Math.max(
       build.durationMs ?? 0,
-      (detail.load?.bucketMs ?? 0) * (detail.load?.processor.length ?? 0),
+      stretch * processor.length,
       ...(detail.steps ?? []).map(({ start, ms }) => start + ms - from),
     ),
   );
 
-  const processor = $derived(detail.load?.processor ?? []);
-  const memory = $derived(detail.load?.memory ?? []);
-  const stretch = $derived(detail.load?.bucketMs ?? 1);
   /** The first stretch of time in which both were recorded, else either; below zero when nothing was. */
   const first = $derived.by(() => {
     const known = (shares: Array<number | null>, i: number): boolean => typeof shares[i] === 'number';
     const both = processor.findIndex((_, i) => known(processor, i) && known(memory, i));
-    if (both >= 0) return both;
-    const longer = processor.length > memory.length ? processor : memory;
-    return longer.findIndex((_, i) => known(processor, i) || known(memory, i));
+    return both >= 0 ? both : processor.findIndex((_, i) => known(processor, i) || known(memory, i));
   });
   /** The moment that is pointed at, in seconds from the start; undefined for none. */
   let pointed = $state<number>();
@@ -63,15 +61,10 @@ of software. A moment can be pointed at, which reads out what was in use then. -
     `${duration(moment * 1000)}: ${inUse('processor', processor[at])}, ${inUse('memory', memory[at])}`,
   );
 
-  /** A finger that is lifted leaves the moment as it was. */
-  function left({ pointerType }: PointerEvent): void {
-    if (pointerType === 'mouse') pointed = undefined;
-  }
-
   function follow({ clientX }: PointerEvent): void {
     const box = axis.getBoundingClientRect();
     const place = (clientX - box.left) / box.width;
-    pointed = place < 0 || place > 1 ? undefined : Math.round((place * length) / 1000);
+    pointed = Math.round((Math.min(1, Math.max(0, place)) * length) / 1000);
   }
 </script>
 
@@ -87,7 +80,7 @@ of software. A moment can be pointed at, which reads out what was in use then. -
   {deep}
   ondeep={all.length > FEW ? () => (deep = !deep) : undefined}
 >
-  <div class="timeline" role="presentation" onpointermove={follow} onpointerleave={left}>
+  <div class="timeline" role="presentation" onpointermove={follow} onmouseleave={() => (pointed = undefined)}>
     <LoadGraph title="Processor in use" shares={processor} length={length / stretch} {at} {moment} />
     <LoadGraph title="Memory in use" shares={memory} length={length / stretch} {at} {moment} />
     {#if length > 0}
@@ -115,7 +108,7 @@ of software. A moment can be pointed at, which reads out what was in use then. -
             {from}
             {length}
             open={open === piece.software}
-            onpress={() => (open = open === piece.software ? '' : piece.software)}
+            onpress={() => (open = pressed(open, piece.software))}
           />
         {/each}
       </ul>
