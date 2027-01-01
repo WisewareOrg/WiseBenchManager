@@ -3,6 +3,7 @@
   const PATHS = {
     live: 'M1 8h3l2-5 3 10 2-5h4',
     builds: 'M8 1.5l6 3.2v6.6L8 14.5l-6-3.2V4.7zM2 4.7L8 8l6-3.3M8 8v6.5',
+    images: 'M3 2h8l2 2v10H3zM6 2v3M8.5 2v3',
     open: 'M3 5.5l5 5 5-5',
     fold: 'M8 3L3 8l5 5M13 3L8 8l5 5',
     out: 'M6.5 2H3v12h3.5M10 4.5L13.5 8 10 11.5M13.5 8H6.5',

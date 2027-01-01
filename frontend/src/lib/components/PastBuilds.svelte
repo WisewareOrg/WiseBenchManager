@@ -1,7 +1,7 @@
 <!-- @component The past builds of a project for one kind of machine, the newest first and as many as were asked for. -->
 <script lang="ts">
-  import { ask } from '#lib/ask';
-  import { getBuilds, type BuildRows } from '#lib/boundary';
+  import { askPages } from '#lib/ask';
+  import { getBuilds } from '#lib/boundary';
   import { moment } from '#lib/format';
   import { getLive } from '#lib/live.svelte';
   import Mark from './Mark.svelte';
@@ -11,32 +11,8 @@
 
   /** How many pages of rows are shown. */
   let pages = $state(1);
-  /** What was read last: nothing yet, or null when it could not be read. */
-  let builds = $state<BuildRows | null>();
-
-  /** The first pages of the list as one; null when one of them cannot be read. */
-  async function read(count: number): Promise<BuildRows | null> {
-    const all: BuildRows = { rows: [], next: '0' };
-    for (let i = 0; i < count && all.next !== null; i++) {
-      const page = await ask(getBuilds(project, machine, all.next));
-      if (!page) return null;
-      all.rows.push(...page.rows);
-      all.next = page.next;
-    }
-    return all;
-  }
-
-  // The rows are read again whenever a run has been added to the past.
-  $effect(() => {
-    void live.history();
-    let current = true;
-    void read(pages).then((all) => {
-      if (current) builds = all;
-    });
-    return () => {
-      current = false;
-    };
-  });
+  const answer = live.ask(() => askPages((before) => getBuilds(project, machine, before), pages));
+  const builds = $derived(answer.latest);
 </script>
 
 {#if builds}

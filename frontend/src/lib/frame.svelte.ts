@@ -8,7 +8,7 @@ const KEY = Symbol('frame');
 const KEPT = 'souschef-menu';
 
 /** What a part of the menu is called, in the menu and in the title of its pages. */
-export type Section = 'Live' | 'Builds';
+export type Section = 'Live' | 'Builds' | 'Images';
 
 /** A kind of machine of a project, as both go by in addresses. */
 export interface Kind {

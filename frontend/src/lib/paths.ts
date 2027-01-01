@@ -9,6 +9,9 @@ export const nowPage = (): string => '/';
 /** The past builds of a project for one kind of machine. */
 export const buildsPage = (project: string, machine: string): string => path('builds', project, machine);
 
+/** The images that past builds of a project made for one kind of machine. */
+export const imagesPage = (project: string, machine: string): string => path('images', project, machine);
+
 /** The page of an unfinished run, with a part of it chosen. */
 export const livePage = (job: string, run: string, ...part: string[]): string => path('live', job, run, ...part);
 

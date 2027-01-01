@@ -6,7 +6,7 @@
   import { getProjects } from '#lib/boundary';
   import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
-  import { buildsPage, nowPage } from '#lib/paths';
+  import { buildsPage, imagesPage, nowPage } from '#lib/paths';
   import Icon from './Icon.svelte';
   import MenuSection from './MenuSection.svelte';
 
@@ -62,6 +62,7 @@
       </a>
     </div>
     <MenuSection name="Builds" pageOf={buildsPage}><Icon name="builds" /></MenuSection>
+    <MenuSection name="Images" pageOf={imagesPage}><Icon name="images" /></MenuSection>
   </div>
   <form method="post" action="/auth/logout">
     <button class="top"><Icon name="out" /><span>Sign out</span></button>

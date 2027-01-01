@@ -1,0 +1,69 @@
+<!-- @component The past images of a project for one kind of machine, one image at a time: how its size went, what takes the
+space in it, and what changed from one build to the next. -->
+<script lang="ts">
+  import { askPages } from '#lib/ask';
+  import { getImage, getImages, type ImageHistory } from '#lib/boundary';
+  import { getFrame } from '#lib/frame.svelte';
+  import { getLive } from '#lib/live.svelte';
+  import type { ListView } from '#lib/sizes';
+  import ImagesList from './ImagesList.svelte';
+  import Loading from './Loading.svelte';
+  import MapPanel from './MapPanel.svelte';
+  import SizesPanel from './SizesPanel.svelte';
+  import SoftwarePanel from './SoftwarePanel.svelte';
+
+  const { project, machine }: { project: string; machine: string } = $props();
+  const live = getLive();
+  const frame = getFrame();
+
+  /** The names of the images; undefined until the project is known. */
+  const names = $derived(
+    frame.projects
+      .find((entry) => entry.project === project)
+      ?.machines.filter((of) => of.machine === machine)
+      .flatMap(({ products }) => products.filter(({ image }) => image).map(({ name }) => name)),
+  );
+  let picked = $state('');
+  const name = $derived(names?.includes(picked) ? picked : (names?.[0] ?? ''));
+
+  /** An image from build to build, which is empty when none has made it; null when that cannot be read. */
+  async function historyOf(image: string): Promise<{ name: string; history: ImageHistory | null }> {
+    const none = { images: [], software: [] };
+    if (image === '') return { name: image, history: none };
+    const answer = await getImage(project, machine, image).catch(() => ({ status: 503 as const }));
+    if (answer.status === 200) return { name: image, history: answer.data };
+    return { name: image, history: answer.status === 404 ? none : null };
+  }
+
+  let pages = $state(1);
+  const list = live.ask(() => askPages((before) => getImages(project, machine, before), pages));
+  const one = live.ask(() => historyOf(name));
+  const rows = $derived(list.latest);
+  const shown = $derived(one.latest);
+  const history = $derived(shown?.history);
+
+  /** What a person has made of the list of software. */
+  let view = $state.raw<ListView>({ folded: true, deep: false, sought: '', open: '' });
+</script>
+
+<div class="panels">
+  {#if rows === null || history === null}
+    <p>These images cannot be read.</p>
+  {:else if !rows || !history || !names}
+    <Loading />
+  {:else}
+    <SizesPanel {history} {names} {name} onchoose={(chosen: string) => (picked = chosen)} />
+    {#if history.images.length > 0}
+      <MapPanel
+        {history}
+        chosen={view.open}
+        onchoose={(open: string) => (view = { ...view, folded: false, sought: '', open })}
+      />
+      <ImagesList
+        rows={rows.rows.filter((row) => row.name === shown?.name)}
+        onmore={rows.next === null ? undefined : () => pages++}
+      />
+      <SoftwarePanel {history} {view} onview={(now: ListView) => (view = now)} />
+    {/if}
+  {/if}
+</div>

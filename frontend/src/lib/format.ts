@@ -10,6 +10,9 @@ export const clock = (at: number): string =>
 export const moment = (at: number): string =>
   new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
+/** A time as a day without its year: "14 Jan". */
+export const day = (at: number): string => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
 /** How many milliseconds have passed since a time; null when that is not known. */
 export const since = (from: number | null, now: number): number | null =>
   from === null ? null : Math.max(0, now - from);
@@ -42,6 +45,13 @@ export function size(bytes: number): string {
     unit = larger;
   }
   return `${n.toFixed(unit === 'GiB' || unit === 'TiB' ? 1 : 0)} ${unit}`;
+}
+
+/** How much larger something is than it was: "+20 MiB", "−60 KiB" or "the same". */
+export function growth(bytes: number | null): string {
+  if (bytes === null) return 'not recorded';
+  if (bytes === 0) return 'the same';
+  return `${bytes > 0 ? '+' : '−'}${size(Math.abs(bytes))}`;
 }
 
 /** A count with its thousands apart: "5,297". */

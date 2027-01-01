@@ -78,6 +78,29 @@ export class Live {
     };
   }
 
+  /**
+   * Asks something of the past for as long as the component that asks is there, and again whenever the past or what the
+   * question reads has changed. `latest` is undefined until there is an answer, and an older one until there is a newer.
+   */
+  ask<T>(question: () => Promise<T>): { readonly latest: T | undefined } {
+    let latest = $state.raw<T>();
+    $effect(() => {
+      void this.history();
+      let current = true;
+      void question().then((answer) => {
+        if (current) latest = answer;
+      });
+      return () => {
+        current = false;
+      };
+    });
+    return {
+      get latest() {
+        return latest;
+      },
+    };
+  }
+
   /** Starts to listen, for as long as the page is open. */
   listen(): void {
     setInterval(() => {
