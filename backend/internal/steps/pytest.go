@@ -23,6 +23,8 @@ type Test struct {
 	Took *int64
 	// Reason is the whole of what a test that failed or stopped on an error said of it.
 	Reason *string
+	// Values are what it measured, by their names.
+	Values []boundary.Value
 }
 
 // Pytest is what a pytest session has shown so far.

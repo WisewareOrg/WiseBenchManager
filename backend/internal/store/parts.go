@@ -8,6 +8,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/limits"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store/repository"
 )
 
@@ -48,9 +49,24 @@ func keep(ctx context.Context, q *repository.Queries, run int64, of Run) error {
 				Part: part, Ord: int64(r.Order), Test: clean(r.Test), File: clean(r.File), Name: clean(r.Name), Outcome: string(r.Outcome),
 				Started: timeOf(r.StartedAt), Ms: r.Ms, Reason: cleaned(r.Reason),
 			}))
+			for j, v := range r.Values {
+				errs = append(errs, q.AddValue(ctx, valueRow(part, int64(r.Order), int64(j), v)))
+			}
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func valueRow(part, result, ord int64, v boundary.Value) repository.AddValueParams {
+	out := repository.AddValueParams{Part: part, Result: result, Ord: ord, Name: clean(v.Name), Value: v.Value, Unit: cleaned(v.Unit)}
+	for _, l := range v.Limits {
+		if l.Kind == boundary.LimitKindMax {
+			out.Max, out.MaxRequirement = &l.Bound, cleaned(l.Requirement)
+		} else {
+			out.Min, out.MinRequirement = &l.Bound, cleaned(l.Requirement)
+		}
+	}
+	return out
 }
 
 func rowOf(p boundary.Part, more rest) (repository.AddPartParams, error) {
@@ -63,7 +79,7 @@ func rowOf(p boundary.Part, more rest) (repository.AddPartParams, error) {
 }
 
 // add gives a run a part that is stored of it.
-func (r *Run) add(row repository.Part, results []repository.Result) error {
+func (r *Run) add(row repository.Part, results []repository.Result, values map[tested][]boundary.Value) error {
 	var more rest
 	err := json.Unmarshal(row.Rest, &more)
 	p := boundary.Part{
@@ -87,7 +103,7 @@ func (r *Run) add(row repository.Part, results []repository.Result) error {
 			}
 			t.Results = append(t.Results, boundary.Result{
 				Test: x.Test, File: x.File, Name: x.Name, Outcome: outcome, Order: int(x.Ord), StartedAt: moment(x.Started), Ms: x.Ms,
-				Reason: x.Reason, Values: []boundary.Value{},
+				Reason: x.Reason, Values: listed(values[tested{x.Part, x.Ord}]),
 			})
 		}
 	}
@@ -101,6 +117,22 @@ func (s *Store) results(ctx context.Context, parts []int64) (map[int64][]reposit
 	out := map[int64][]repository.Result{}
 	for _, r := range stored {
 		out[r.Part] = append(out[r.Part], r)
+	}
+	return out, err
+}
+
+// tested tells a test: its test run, and its place in the order the tests ran.
+type tested struct{ part, ord int64 }
+
+// values are what the tests of some test runs measured, by the test.
+func (s *Store) values(ctx context.Context, parts []int64) (map[tested][]boundary.Value, error) {
+	stored, err := s.queries.ValuesOf(ctx, parts)
+	out := map[tested][]boundary.Value{}
+	for _, v := range stored {
+		of := tested{v.Part, v.Result}
+		out[of] = append(out[of], limits.Judge(boundary.Value{
+			Name: v.Name, Value: v.Value, Unit: v.Unit, Limits: limits.Of(v.Max, v.MaxRequirement, v.Min, v.MinRequirement),
+		}))
 	}
 	return out, err
 }

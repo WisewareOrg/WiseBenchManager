@@ -13,6 +13,11 @@ RETURNING id;
 INSERT INTO result (part, ord, test, file, name, outcome, started, ms, reason)
 VALUES (@part, @ord, @test, @file, @name, @outcome, @started, @ms, @reason);
 
+-- name: AddValue :exec
+-- AddValue adds a value to a result.
+INSERT INTO value (part, result, ord, name, value, unit, max, max_requirement, min, min_requirement)
+VALUES (@part, @result, @ord, @name, @value, @unit, @max, @max_requirement, @min, @min_requirement);
+
 -- name: PartsOf :many
 -- PartsOf lists the parts of a run in their order.
 SELECT * FROM part WHERE run = @run ORDER BY kind, ord;
@@ -20,6 +25,10 @@ SELECT * FROM part WHERE run = @run ORDER BY kind, ord;
 -- name: ResultsOf :many
 -- ResultsOf lists the results of some test runs in the order the tests ran.
 SELECT * FROM result WHERE part = ANY(@parts::bigint[]) ORDER BY part, ord;
+
+-- name: ValuesOf :many
+-- ValuesOf lists the values that the tests of some test runs measured, those of a test in their order.
+SELECT * FROM value WHERE part = ANY(@parts::bigint[]) ORDER BY part, result, ord;
 
 -- name: PastParts :many
 -- PastParts lists what started in past runs of a project, of one kind of part and for one kind of machine, the newest

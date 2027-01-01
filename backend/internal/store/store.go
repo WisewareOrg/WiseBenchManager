@@ -151,9 +151,10 @@ func (s *Store) load(ctx context.Context, run Key) (*Run, error) {
 		ids = append(ids, p.ID)
 	}
 	results, unread := s.results(ctx, ids)
-	err = errors.Join(err, unread)
+	values, unvalued := s.values(ctx, ids)
+	err = errors.Join(err, unread, unvalued)
 	for _, p := range parts {
-		err = errors.Join(err, out.add(p, results[p.ID]))
+		err = errors.Join(err, out.add(p, results[p.ID], values))
 	}
 	files, unread := s.queries.FilesOf(ctx, r.ID)
 	if r.FilesGoneEarly != nil {

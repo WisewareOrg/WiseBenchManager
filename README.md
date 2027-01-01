@@ -105,6 +105,13 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
 
    `kind` is `build` or `test`, and a step of any other kind is not shown; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above), and a step runs unless one of those failed. Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
+
+   A value that a test measured, with its limits and the requirements behind them, is a property of that test, `measured:<name>`, written with pytest's `record_property` and passed on by `junit` with `keepProperties: true`. Only `value` is required; `min` and `min_requirement` are the same for a smallest value:
+
+   ```
+   record_property("measured:boot time", '{"value": 41.2, "unit": "s", "max": 60, "max_requirement": "SRS012"}')
+   ```
+
 3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so nothing more is needed for that (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats` and `buildhistory/images`, both of them text. A second build of the same lane in one run is `<lane>~2`; a build inside a test has none.
 
    ```groovy
@@ -118,7 +125,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
 
 ## How it works
 
-`backend/` is a Go server (`cmd/` starts it) on the standard library, with `go-oidc` and `oauth2` for signing in; the pages, in `frontend/`, are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` reads pytest's output and Jenkins' report of the tests; `runs` puts a run together from all of these: its builds and test runs, and how each ended; `records` puts together what a finished build did; `builds` says what fills the caches; `live` keeps everything current and takes ended runs in; `store` keeps the past in PostgreSQL; `web` answers the browser; `signin` stands in front of it; `words` names things.
+`backend/` is a Go server (`cmd/` starts it) on the standard library, with `go-oidc` and `oauth2` for signing in; the pages, in `frontend/`, are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` reads pytest's output and Jenkins' report of the tests; `limits` says how a measured value stands to its limits; `runs` puts a run together from all of these: its builds and test runs, and how each ended; `records` puts together what a finished build did; `builds` says what fills the caches; `live` keeps everything current and takes ended runs in; `store` keeps the past in PostgreSQL; `web` answers the browser; `signin` stands in front of it; `words` names things.
 
 `boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
 

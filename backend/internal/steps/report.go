@@ -2,11 +2,14 @@ package steps
 
 import (
 	"cmp"
+	"encoding/json"
+	"maps"
 	"math"
 	"slices"
 	"strings"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/limits"
 )
 
 // Report is a run's test report as Jenkins gives it.
@@ -33,6 +36,33 @@ type Case struct {
 	Duration float64 `json:"duration"`
 	Details  string  `json:"errorDetails"`
 	Trace    string  `json:"errorStackTrace"`
+	// Properties are what the test says of itself.
+	Properties map[string]string `json:"properties"`
+}
+
+// measured begins the name of a property that holds a measured value.
+const measured = "measured:"
+
+// values are what the test measured, by their names. A property that does not hold a number as its value is left out.
+func (c Case) values() []boundary.Value {
+	var out []boundary.Value
+	for _, property := range slices.Sorted(maps.Keys(c.Properties)) {
+		name, found := strings.CutPrefix(property, measured)
+		var v struct {
+			Value *float64 `json:"value"`
+			Unit  *string  `json:"unit"`
+			Max   *float64 `json:"max"`
+			MaxBy *string  `json:"max_requirement"`
+			Min   *float64 `json:"min"`
+			MinBy *string  `json:"min_requirement"`
+		}
+		if err := json.Unmarshal([]byte(c.Properties[property]), &v); found && err == nil && v.Value != nil {
+			out = append(out, limits.Judge(boundary.Value{
+				Name: name, Value: *v.Value, Unit: v.Unit, Limits: limits.Of(v.Max, v.MaxBy, v.Min, v.MinBy),
+			}))
+		}
+	}
+	return out
 }
 
 // outcome is how a test ended by its report, which does not tell an error from a failure.
@@ -65,7 +95,7 @@ func (c Case) test(files []string) Test {
 		class := strings.ReplaceAll(c.Class[len(file)-len(".py"):], ".", "::")
 		t = named(file+class+"::"+c.Name, "")
 	}
-	t.Outcome, t.Took = c.outcome(), new(int64(math.Round(c.Duration*1000)))
+	t.Outcome, t.Took, t.Values = c.outcome(), new(int64(math.Round(c.Duration*1000))), c.values()
 	if t.Outcome == boundary.ResultOutcomeFailed {
 		t.Reason = reason(cmp.Or(c.Details, c.Trace))
 	}
