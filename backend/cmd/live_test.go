@@ -485,7 +485,7 @@ func TestARunThatVanishesWhileItGoesOnEndsAtItsLastOutput(t *testing.T) {
 				same(t, "the past with it", h.runs(orchard), []string{"pear 1 unknown"})
 				gone := asks[boundary.Run](h, runAt("pear", "1"))
 				same(t, "its end", int64(gone.EndedAt), last)
-				same(t, "its parts", described(gone), []string{"pear 1: apple.compile stopped, 1 of 5", "pear 1: apple.check notrun"})
+				same(t, "its parts", described(gone), []string{"pear 1: apple.compile unknown, 1 of 5", "pear 1: apple.check notrun"})
 
 				h.mock.Show("pear")
 				pear.says(ends("lib", "compile"))
@@ -501,6 +501,69 @@ func TestARunThatVanishesWhileItGoesOnEndsAtItsLastOutput(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
+	const file = "checks/test_a.py::"
+	baked := slices.Concat(begins(), starts(1, 1, "kernel", "compile"), []string{ends("kernel", "compile"), closes})
+	for name, c := range map[string]struct {
+		build, tests []string
+		state        string
+		parts        []string
+	}{
+		"a build that had counted no step": {[]string{"+ just build"}, nil, "unknown",
+			[]string{"pear 1: apple.compile unknown", "pear 1: apple.check notrun"}},
+		"a build in which a step had failed": {
+			slices.Concat(begins(), starts(1, 2, "kernel", "compile"), []string{"NOTE: recipe kernel-1.0-r0: task do_compile: Failed"}), nil, "failed",
+			[]string{"pear 1: apple.compile failed, 1 of 2", "pear 1: apple.check notrun"},
+		},
+		"a test run in which nothing had failed": {baked, []string{file + "test_1 PASSED [ 50%]", file + "test_2 "}, "unknown",
+			[]string{"pear 1: apple.compile passed, 1 of 1", "pear 1: apple.check unknown, test_1 passed, test_2 unfinished"}},
+		"a test run in which a test had failed": {baked, []string{file + "test_1 FAILED [ 50%]", file + "test_2 "}, "failed",
+			[]string{"pear 1: apple.compile passed, 1 of 1", "pear 1: apple.check failed, test_1 failed, test_2 unfinished"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inHouse(t, func(h *house) {
+				console := h.mock.Run("pear", orchard).Console
+				console.Plan(bakePlan)
+				lane := console.Branch("apple")
+				console.Step(console.Stage(lane, "compile (apple)", "bigbox"), c.build...)
+				if c.tests != nil {
+					console.Step(console.Stage(lane, "check (apple)", "rig"),
+						append([]string{"+ pytest -v checks", "===== test session starts =====", "collected 2 items"}, c.tests...)...)
+				}
+				h.start()
+				h.wait()
+
+				h.mock.Hide("pear")
+				h.wait()
+
+				same(t, "the past", h.runs(orchard), []string{"pear 1 " + c.state})
+				same(t, "its parts", described(asks[boundary.Run](h, runAt("pear", "1"))), c.parts)
+			})
+		})
+	}
+}
+
+// Its end is stored at once, but what it left is read later, and by then Jenkins can have deleted it.
+func TestFilesThatGoBeforeTheEndOfTheirRunIsRead(t *testing.T) {
+	inHouse(t, func(h *house) {
+		pear := h.bakes("pear", orchard)
+		pear.run.Console.Archive(pear.compile, "Archiving artifacts")
+		pear.run.Keep(image, []byte("image"))
+		h.start()
+		h.wait()
+
+		h.mock.Fail("/jenkins/job/pear/1", mock.Refuses)
+		pear.run.End("ABORTED")
+		h.wait()
+		pear.run.DropFiles()
+		h.mock.Mend("/jenkins/job/pear/1")
+		h.wait()
+
+		same(t, "the past", h.runs(orchard), []string{"pear 1 stopped"})
+		same(t, "its log and files", h.kept("pear", "1"), "log kept, "+image+" deleted")
+	})
 }
 
 // A run that ends must not wait for the ended ones before it that hang.
