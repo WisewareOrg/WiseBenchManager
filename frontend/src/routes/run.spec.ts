@@ -722,6 +722,17 @@ test('opens one test at a time, and shuts it when it is pressed again', async ({
   await expect(opener(page, /Dries/)).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('opens no test by a key that only passes its bar', async ({ page, souschef }) => {
+  const results = [result({ order: 1 }), result({ name: 'test_wakes', order: 2 })];
+  gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, results })] }));
+  await page.goto(runPage(JOB, '7'));
+
+  await bar(page, /^Boots/).press('Tab');
+
+  await expect(bar(page, /^Wakes/)).toBeFocused();
+  await expect(opened(page)).toHaveCount(0);
+});
+
 test('has an address for a test, which opens it once and in view', async ({ page, souschef }) => {
   const wakes = result({ name: 'test_wakes[a&b=c+1%20]', order: 41, outcome: 'failed', reason: 'late' });
   const board = testRun({ state: 'failed', durationMs: 1000, total: 41, results: [...many.slice(0, 40), wakes] });
@@ -795,6 +806,12 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
     says:
       'Name test_boots File checks/board/test_power.py Place 3 of 5 Started not recorded Took not recorded ' +
       'Outcome passed Open the log',
+  },
+  'one with a limit of no recorded requirement': {
+    of: { values: [value({ limits: [limited('max', 60, null, 20)] })] },
+    says:
+      'Name test_boots File checks/board/test_power.py Place 3 of 5 Started not recorded Took 41 s Outcome passed ' +
+      'Measured boot time 40 s at most 60 s requirement not recorded 20 s left Open the log',
   },
   'one whose place is not known': {
     of: {},

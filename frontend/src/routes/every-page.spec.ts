@@ -14,7 +14,9 @@ import {
   getGetProjectsUrl,
   getGetRebuiltUrl,
   getGetRunUrl,
+  getGetTestOutputUrl,
   getGetTestsUrl,
+  getGetTestUrl,
   type ImageHistory,
   type ImageRow,
   type LatestResult,
@@ -33,6 +35,7 @@ import {
   testsPage,
 } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
+import { scriptedAt, withScripts } from '../../tests/support/scripts';
 import { standingOut } from '../../tests/support/standing-out';
 import {
   at,
@@ -61,6 +64,7 @@ import {
   run,
   status,
   step,
+  testHistory,
   testRow,
   testRun,
   value,
@@ -983,5 +987,98 @@ for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(
     const asked = (): string[] => [...new Set(souschef.asked().map((one) => decodeURIComponent(one)))].sort();
     const expected = [getGetProjectsUrl(), ...wanted].map((one) => `GET ${decodeURIComponent(one)}`).sort();
     await expect.poll(asked).toEqual(expected);
+  });
+}
+
+/** What else is asked for, or there to be seen, once everything on a page of `loud` is pressed. */
+const pressed = new Map<string, (souschef: Souschef) => void>([
+  [
+    'what the tests tell',
+    (souschef): void => {
+      const results = testHistory().results.map((one) => ({ ...one, outcome: 'failed', reason: 'wet' }) as const);
+      const when = { job: 'orchard', run: '1', at: at('09:00:00') };
+      const values = [{ name: 'boot time', unit: 's', points: [{ ...when, value: value() }] }];
+      for (const test of ['checks/board/test_power.py::test_boots', 'dries', 'climbs']) {
+        souschef.answers({ [getGetTestUrl(ORCHARD.project, 'apple', test)]: testHistory({ results, values }) });
+      }
+    },
+  ],
+]);
+/** What comes only after a press, by the page. */
+const comes = new Map([['what the test that is on has printed', 'it is ripe']]);
+/** Pages that `loud` has nothing of, as nothing may stand out there. */
+const quiet: Record<string, { at: string; given: (souschef: Souschef) => void }> = {
+  'what the machines do, and what waits': {
+    at: '/',
+    given: (souschef) => {
+      const user = { name: 'bigbox', job: 'group/meadow', run: '3', part: 'pear.compile', offline: false };
+      const builds = [
+        build({ working: [{ software: 'fruit', step: 'compile', since: null }] }),
+        build({ part: 'apple.b', label: 'Bundle', ...waiting, holder: holder({ kind: 'machine', machines: [user] }) }),
+      ];
+      const work = { job: JOB, run: '7', part: 'apple.compile' };
+      souschef.send(
+        'now',
+        now({
+          runs: [run({ builds })],
+          machines: [machine({ state: 'busy', on: [work, { ...work, job: 'group/meadow', part: null }] })],
+          caches: [cache({ software: [{ software: 'fruit', bytes: 2 ** 20 }] })],
+        }),
+      );
+    },
+  },
+  'what the test that is on has printed': {
+    at: livePage(JOB, '7'),
+    given: (souschef) => {
+      const results = [result({ name: 'test_lasts', outcome: 'running', ms: null, startedAt: at('11:50:00') })];
+      souschef.send(TOPIC, run({ tests: [testRun({ printed: 1, results })] }));
+      souschef.answers({
+        [getGetTestOutputUrl(JOB, '7', 'apple.check')]: { test: 'test_lasts', lines: ['it is ripe'] },
+      });
+    },
+  },
+  'the files of a past run': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const files = [{ path: 'notes.txt', size: 812, image: false, deleted: false }];
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ files }) });
+    },
+  },
+  'the software of a past build': {
+    at: runPage(JOB, '7', 'apple.compile', 'software'),
+    given: (souschef) => {
+      const changes = [
+        { name: 'libfruit', was: '1.0', now: '1.1' },
+        { name: 'libwater', was: null, now: '2.0' },
+        { name: 'libstone', was: '3.0', now: null },
+      ];
+      const since = { job: JOB, run: '6', part: 'apple.compile' };
+      baked(souschef, {}, detail({ images: [buildImage({ since, changes })] }));
+    },
+  },
+};
+for (const [name, { at: address, given }] of Object.entries({ ...loud, ...quiet })) {
+  test(`runs no script in a text that a build, a test or a person chose: ${name}`, async ({ page, souschef }) => {
+    const ran: string[] = [];
+    page.on('dialog', (dialog) => {
+      ran.push(dialog.message());
+      void dialog.dismiss();
+    });
+    const scripts = withScripts(souschef);
+    scripts.answers({ [getGetProjectsUrl()]: [ORCHARD] });
+    given(scripts);
+    pressed.get(name)?.(scripts);
+
+    await page.goto(scriptedAt(address));
+    const main = page.getByRole('main');
+    await expect(main, 'the page shows a text with a script').toContainText('onerror=alert(1)');
+    const buttons = main.getByRole('button');
+    for (let i = 0; i < (await buttons.count()); i += 1) {
+      const button = buttons.nth(i);
+      if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+    }
+    await expect(main).toContainText(comes.get(name) ?? '');
+
+    expect(ran, 'the scripts that ran').toEqual([]);
   });
 }

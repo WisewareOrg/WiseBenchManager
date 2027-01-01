@@ -117,6 +117,22 @@ test('shows the values in the order given, with their requirement, their test an
   await expect(rows(room(page), 'Key')).toHaveText(['limit', 'less than 10 % left', 'beyond the limit']);
 });
 
+test('ends the line of a value without a dot where the latest run did not measure it', async ({ page, souschef }) => {
+  gives(souschef, {
+    margins: [
+      margin({ value: value({ name: 'wake time' }), latest: shares(0.5, null) }),
+      margin({ latest: shares(null, 0.5) }),
+    ],
+  });
+  const dotOf = (name: string): Locator =>
+    rows(room(page), 'Measured values').filter({ hasText: name }).locator('.left-line .dot');
+
+  await page.goto(HERE);
+
+  await expect(dotOf('boot time')).toHaveAttribute('d', /^M1\.5 /);
+  await expect(dotOf('wake time')).toHaveAttribute('d', '');
+});
+
 test('opens a value to what it was in each run and how far that was from each limit it had then', async ({
   page,
   souschef,
@@ -310,6 +326,44 @@ test('lists the limits of zero apart, each with its latest figure, and opens one
     ]);
 });
 
+test('draws a value that was zero in every run on the line of its limit of zero', async ({ page, souschef }) => {
+  const resets = value({ name: 'resets', unit: null, value: 0, limits: [max(0, 'SRS007', 0)], left: null });
+  gives(souschef, { zero: [margin({ value: resets })] });
+  souschef.answers({
+    [historyOf(BOOTS)]: testHistory({ values: [{ name: 'resets', unit: null, points: points(resets, resets) }] }),
+  });
+  const graph = zero(page).getByRole('group', { name: 'resets in each run', exact: true });
+  const edges = (of: Locator, edge: 'top' | 'bottom'): Promise<number[]> =>
+    of.evaluateAll((all, side) => all.map((one) => Math.round(one.getBoundingClientRect()[side])), edge);
+  await page.goto(HERE);
+
+  await opener(zero(page), 'resets').click();
+
+  await expect(graph.locator('.dot')).toHaveCount(2);
+  const [foot] = await edges(graph, 'bottom');
+  expect(await edges(graph.locator('.bound'), 'top')).toEqual([foot, foot]);
+  expect(await edges(graph.locator('.dot'), 'top')).toEqual([foot, foot]);
+});
+
+/** The lists whose rows open, and a row of each. */
+const shutting: Record<string, { within: (page: Page) => Locator; row: string }> = {
+  'Least reliable tests': { within: least, row: 'Boots' },
+  'Limits of zero': { within: zero, row: 'boot time' },
+};
+for (const [name, { within, row }] of Object.entries(shutting)) {
+  test(`shuts an opened row when it is pressed again: ${name}`, async ({ page, souschef }) => {
+    gives(souschef, { reliability: [reliability({ test: BOOTS })], zero: [margin()] });
+    souschef.answers({ [historyOf(BOOTS)]: testHistory() });
+    await page.goto(HERE);
+    await opener(within(page), row).click();
+    await expect(opener(within(page), row)).toHaveAttribute('aria-expanded', 'true');
+
+    await opener(within(page), row).click();
+
+    await expect(opener(within(page), row)).toHaveAttribute('aria-expanded', 'false');
+  });
+}
+
 /** The lists that begin with their first eight rows, and how each gets ten. */
 const long: Record<string, { rows: (page: Page) => Locator; within: (page: Page) => Locator; of: Partial<Insights> }> =
   {
@@ -401,6 +455,17 @@ test('draws every test in every run, the runs in the order they started', async 
 
   await expect.poll(() => lines(rows(every(page), 'Board tests'))).toEqual([`${dries} Dries TST034`, `${boots} Boots`]);
   expect(await lines(rows(every(page), 'Host tests'))).toEqual([`${lints} Lints`]);
+});
+
+test('explains no gap where every test was in every run', async ({ page, souschef }) => {
+  gives(souschef, {
+    reliability: ['dries', 'holds'].map((name) => reliability({ test: name, latest: outcomes('passed', 'passed') })),
+  });
+  await page.goto(HERE);
+
+  await every(page).getByRole('button', { name: 'Every test in every run' }).click();
+
+  await expect(rows(every(page), 'Key')).toHaveText(['passed']);
 });
 
 /** Insights that lack something, and what is said in its place. */

@@ -221,6 +221,43 @@ test('keeps only what one cause set off while that is pressed', async ({ page, s
   await expect(made(page)).toHaveCount(7);
 });
 
+test('keeps to a cause that is pressed in the graph, whatever is chosen or sought', async ({ page, souschef }) => {
+  gives(souschef, { rebuilt: REBUILT });
+  const card = offs(page).filter({ hasText: 'PACKAGECONFIG' });
+  const find = panel(page, 'Made again').getByRole('textbox', { name: 'Find software' });
+  await page.goto(HERE);
+
+  await node(page, 'PACKAGECONFIG, PV').click();
+
+  await expect(node(page, 'PACKAGECONFIG, PV')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => lines(made(page))).toEqual(['jam 2 h 00 m', 'pie 5 m 00 s']);
+
+  await made(page).filter({ hasText: 'pie' }).click();
+
+  await expect(panel(page, 'Why pie was made again')).toBeVisible();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+
+  await find.fill('stone');
+
+  await expect(panel(page, 'Made again'), 'the cause did not set it off').toContainText('No software of that name.');
+
+  await card.click();
+
+  await expect.poll(() => lines(made(page))).toEqual(['stone reused']);
+});
+
+test('shows the first twelve pieces that were made again, and all of them on demand', async ({ page, souschef }) => {
+  gives(souschef, { rebuilt: Array.from({ length: 13 }, (_, i) => again(`seed-${String(i)}`, 1)) });
+  await page.goto(HERE);
+  await expect(made(page)).toHaveCount(12);
+
+  await panel(page, 'Made again').getByRole('button', { name: 'More', exact: true }).click();
+  await expect(made(page)).toHaveCount(13);
+
+  await panel(page, 'Made again').getByRole('button', { name: 'Less', exact: true }).click();
+  await expect(made(page)).toHaveCount(12);
+});
+
 test('shows a change in a piece that was itself taken from the caches', async ({ page, souschef }) => {
   gives(souschef, { rebuilt: [again('jam', 120)] });
 
@@ -250,6 +287,16 @@ test('leads to the end of what a piece needs, and of what needs it', async ({ pa
     await expect(panel(page, `What ${piece} needs, and what needs it`)).toBeVisible();
     await expect.poll(() => columns(page)).toEqual(shows);
   }
+});
+
+test('shows a piece alone that needs nothing and that nothing needs', async ({ page, souschef }) => {
+  gives(souschef, { rebuilt: [again('rope', 1)] });
+  await page.goto(HERE);
+
+  await show(page, 'Neighbours');
+
+  await expect(panel(page, 'What rope needs, and what needs it')).toBeVisible();
+  await expect.poll(() => columns(page)).toEqual([['rope, made again']]);
 });
 
 const seeds = (count: number): string[] => Array.from({ length: count }, (_, i) => `seed-${String(i)}`);
@@ -393,6 +440,47 @@ test('shows what set the work off although the dependencies cannot be read', asy
 
   await expect(page.getByText('The dependencies cannot be read.')).toBeVisible();
   await expect(offs(page)).toHaveCount(4);
+});
+
+test('shows what was made again where no step has a recorded time', async ({ page, souschef }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rebuilt = [again('jam', 0, { causes: [JAM] }), again('pie', 0), again('stone', 0)];
+  gives(souschef, { rebuilt: rebuilt.map((piece) => ({ ...piece, ms: null })) });
+  const needs = page.getByRole('list', { name: 'Needs', exact: true }).getByRole('listitem');
+  await page.goto(HERE);
+
+  await expect
+    .poll(() => lines(offs(page)))
+    .toEqual([
+      'PACKAGECONFIG, PV 1 made again changed, inputs of configure in jam',
+      'SRC_URI 2 made again changed, an input of fetch in soil',
+    ]);
+  expect(await lines(made(page))).toEqual(['jam not recorded', 'pie not recorded', 'stone not recorded']);
+  await expect(panel(page, 'Why jam was made again')).toContainText('time not recorded');
+
+  await made(page).filter({ hasText: 'pie' }).click();
+  await show(page, 'Neighbours');
+
+  await expect.poll(() => lines(needs), 'what was made again comes first').toEqual(['jam', 'stone', 'nuts']);
+});
+
+test('shows what needs what where it is not recorded what was made again', async ({ page, souschef }) => {
+  gives(souschef, { rebuilt: null });
+  await page.goto(HERE);
+  await expect(panel(page, 'What set it off')).toContainText('Not recorded');
+  await expect(panel(page, 'Made again')).toContainText('Not recorded');
+
+  await panel(page, 'Made again').getByRole('textbox', { name: 'Find software' }).fill('STO');
+  await expect.poll(() => lines(made(page))).toEqual(['stone not recorded']);
+  await made(page).click();
+
+  await expect(panel(page, 'stone')).toContainText('Not recorded');
+
+  await show(page, 'Neighbours');
+
+  await expect.poll(() => columns(page)).toEqual([['stone'], ['pie']]);
+  const key = panel(page, 'What stone needs, and what needs it').getByRole('list', { name: 'Key', exact: true });
+  await expect(key.getByRole('listitem')).toHaveText(['not known whether made again']);
 });
 
 test('says that the causes come once the run has finished', async ({ page, souschef }) => {
