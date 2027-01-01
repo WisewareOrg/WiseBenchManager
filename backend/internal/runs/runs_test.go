@@ -876,6 +876,12 @@ func TestTheValuesThatATestMeasured(t *testing.T) {
 			map[string]string{"b": "2", "b_max": "0", "a": "1", "a_max": "3", "requirement": "SRS012"},
 			[]string{"a 1 -, max 3 by SRS012", "b 2 -, max 0 by SRS012"},
 		},
+		"two whose properties are in another order than their names": {
+			map[string]string{"back_late": "1", "back_late_max": "3", "back_s": "2", "back_s_max": "4"}, []string{"back 2 s, max 4 by -", "back late 1 -, max 3 by -"},
+		},
+		"with an empty requirement": {
+			map[string]string{"back_s": "2", "back_s_max": "4", "back_s_max_requirement": "", "back_s_min": "1", "requirement": ""}, []string{"back 2 s, max 4 by -, min 1 by -"},
+		},
 		"with every ending of a name": {
 			map[string]string{
 				"growth_mb": "4", "growth_mb_max": "20", "longest_off_s": "9", "longest_off_s_max": "10", "peak_use": "0.5", "peak_use_max": "0.9",
