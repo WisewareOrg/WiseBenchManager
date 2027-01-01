@@ -192,13 +192,14 @@ main > [role="status"] { margin-bottom: calc(-1 * var(--s2)); }
 .part .second { overflow-wrap: anywhere; }
 .part[aria-current] { background: var(--accent); color: var(--on-accent); }
 .part[aria-current] .second { color: inherit; }
-.axis { position: relative; height: 34px; margin-top: 6px; overflow: hidden; background: var(--ground); border-radius: 6px; }
+.axis { position: relative; isolation: isolate; height: 34px; margin-top: 6px; overflow: hidden; background: var(--ground); border-radius: 6px; }
 .axis:has(.inner) { height: 64px; }
 .stretch { container-type: inline-size; position: absolute; top: 3px; height: 28px; min-width: 3px; border-radius: 5px; background: #565656; border-bottom: 3px solid var(--off); }
+.stretch:not(.waited) { z-index: 1; }
 .stretch.passed { border-color: var(--ok); }
 .stretch.running { border-color: var(--live); }
 .stretch.red { background: var(--fail-fill); border-color: var(--fail); }
-.stretch.waited { top: 17px; height: 0; border: 0; border-top: 2px dotted var(--off); border-radius: 0; background: none; }
+.stretch.waited { top: 17px; height: 0; border: 0; border-top: 2px dotted var(--off); border-radius: 0; background: var(--ground); }
 .stretch.inner { top: 33px; }
 .stretch.chosen { outline: 2px solid var(--ink); outline-offset: -2px; }
 @container (min-width: 90px) {
