@@ -28,12 +28,14 @@ type planned struct {
 	ID    string `json:"id"`
 	Kind  kind   `json:"kind"`
 	Label string `json:"label"`
+	// RunsOn is the label of the machines that it needs, or the name of one; empty when the pipeline says nothing.
+	RunsOn string `json:"runs_on"`
 	// After holds the ids of the steps it follows; the one above it when the pipeline says nothing.
 	After []string `json:"after"`
 
 	// key is the name of its part.
 	key string
-	// part is what it became; nil until it starts.
+	// part is its part; nil until that is found or added.
 	part *part
 }
 

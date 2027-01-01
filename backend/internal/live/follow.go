@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
@@ -21,21 +22,26 @@ type held struct {
 	reading *reading
 	// source is the latest that was read of it.
 	source runs.Source
-	// stored is what the storage has of it; nil until the storage has been asked.
-	stored *store.Run
+	// known is all that is known of it from before, and loaded says that what the storage has is in it.
+	known  *store.Run
+	loaded bool
+	// whole says that it was seen from its start, and seen that it has been read at all.
+	whole, seen bool
 	// saved is how it stood when it was saved last, and trouble why it could not be.
 	saved, trouble string
 	// begun is closed once it has been asked for the first time.
 	begun chan struct{}
 
-	// run is what the pages are told, and unread why it could not be read the last time; Live guards both.
+	// run is what the pages are told, unread why it could not be read the last time, and on its part on each machine that
+	// it uses. Live guards them.
 	run    *boundary.Run
 	unread string
+	on     map[string]string
 }
 
 // follow starts to follow a run, until its end is stored. Until it is read, all that is said of it is that it goes on.
 func (l *Live) follow(ctx context.Context, run store.Key) *held {
-	h := &held{Key: run, reading: newReading(patience), begun: make(chan struct{})}
+	h := &held{Key: run, reading: newReading(patience), known: &store.Run{}, begun: make(chan struct{})}
 	h.reading.console.Watched = true
 	h.source = runs.Source{Job: run.Job, Console: h.reading.console}
 	h.source.Build = runs.Build{Number: run.Number, Building: true, Timestamp: console.Time(run.Started.UnixMilli())}
@@ -44,13 +50,18 @@ func (l *Live) follow(ctx context.Context, run store.Key) *held {
 	l.loops.Go(func() {
 		ctx, done := context.WithCancel(ctx)
 		defer done()
-		l.round(ctx, done, h)
-		close(h.begun)
+		once := sync.OnceFunc(func() { close(h.begun) })
 		for ctx.Err() == nil {
+			l.mu.Lock()
+			probed := l.probed
+			l.mu.Unlock()
+			l.round(ctx, done, h)
+			once()
+			// Right after a probe the machines and the run are of one moment. A probe that hangs holds nothing up.
 			select {
 			case <-ctx.Done():
-			case <-time.After(period):
-				l.round(ctx, done, h)
+			case <-probed:
+			case <-time.After(patience):
 			}
 		}
 	})
@@ -66,15 +77,16 @@ func (h *held) read() *boundary.Run {
 
 // round brings a run up to date and saves it when it stands otherwise than before; done is called once its end is stored.
 func (l *Live) round(ctx context.Context, done func(), h *held) {
+	machines, queue := l.around(h.Key)
 	from, err := h.reading.more(ctx, l.jenkins, h.Job, h.Number)
 	if err == nil {
-		h.source = from
+		h.source, h.source.Machines, h.source.Queue = from, machines, queue
+		h.whole = h.whole || !h.seen && time.Since(h.Started) <= early
+		h.seen = true
 	}
 	wrong := l.recall(ctx, h)
 	run := h.read()
-	if h.stored != nil {
-		keepKnown(run, h.stored)
-	}
+	keepKnown(run, h.known)
 	l.mu.Lock()
 	listed := l.listed
 	l.mu.Unlock()
@@ -85,14 +97,17 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 			closed(run, runs.Ended(as.Result), endOf(as))
 		}
 	}
+	waited(run, h.known, h.whole, h.source.At)
+	now := record(h.Key, run)
+	h.known = &now
 	// Jenkins can say for a moment that it has no such run; whether it is gone is for the list to say.
 	unread := h.unread
 	tell(&unread, fmt.Sprintf("%s #%d is not read", h.Job, h.Number), optional(err))
-	l.set(func() { h.run, h.unread = run, unread })
+	on := runs.On(h.source)
+	l.set(func() { h.run, h.unread, h.on = run, unread, on })
 	if stands := standing(run); wrong == nil && stands != h.saved {
-		now := record(h.Key, run)
 		if wrong = l.past.Save(ctx, now); wrong == nil {
-			h.saved, h.stored = stands, &now
+			h.saved = stands
 			l.kept(now)
 			if now.Ended != nil {
 				done()
@@ -104,16 +119,17 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 
 // recall asks the storage once what it has of a run.
 func (l *Live) recall(ctx context.Context, h *held) error {
-	if h.stored != nil {
+	if h.loaded {
 		return nil
 	}
 	stored, err := l.past.Load(ctx, h.Key)
-	if errors.Is(err, store.ErrUnknown) {
-		stored, err = &store.Run{}, nil
-	}
 	if err == nil {
-		h.stored = stored
+		h.known = stored
 	}
+	if errors.Is(err, store.ErrUnknown) {
+		err = nil
+	}
+	h.loaded = err == nil
 	return err
 }
 
@@ -121,10 +137,10 @@ func (l *Live) recall(ctx context.Context, h *held) error {
 func standing(run *boundary.Run) string {
 	out := fmt.Sprint(run.State, run.EndedAt)
 	for _, b := range run.Builds {
-		out += fmt.Sprint(" ", b.Key, b.State)
+		out += fmt.Sprint(" ", b.Key, b.State, len(b.Waits))
 	}
 	for _, t := range run.Tests {
-		out += fmt.Sprint(" ", t.Key, t.State)
+		out += fmt.Sprint(" ", t.Key, t.State, len(t.Waits))
 	}
 	return out
 }
@@ -188,6 +204,7 @@ func lastOutput(run *boundary.Run) console.Time {
 func closed(run *boundary.Run, state boundary.PartState, at console.Time) {
 	run.State, run.EndedAt = state, at
 	end := func(p *boundary.Part, failed bool) {
+		p.Holder = nil
 		switch p.State {
 		case boundary.PartStateWaiting:
 			p.State = boundary.PartStateNotrun

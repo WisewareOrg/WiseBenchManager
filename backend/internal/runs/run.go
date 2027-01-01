@@ -105,13 +105,30 @@ type Source struct {
 	Sizes []Size
 	// At is when this is asked, which decides what is silent.
 	At console.Time
+	// Machines are the machines that can run something, in Jenkins' order, and Queue what of this run waits in its queue.
+	Machines []Machine
+	Queue    []Waiting
 }
+
+// Machine is a machine, and what uses it; that is empty as far as it is not known.
+type Machine struct {
+	Name   string
+	Labels []string
+	// Busy says that it has no room for another stage.
+	Offline, Busy  bool
+	Job, Run, Part string
+}
+
+// Waiting is a stage that waits for a machine: the stage or branch it names, empty where it names none, and Jenkins' words.
+type Waiting struct{ Label, Why string }
 
 // run is a run being read.
 type run struct {
 	Source
 	plan  []lane
 	parts []*part
+	// pending are the stages that have no machine yet.
+	pending []*stage
 }
 
 // Read reads a run.
@@ -141,12 +158,25 @@ func Read(from Source) boundary.Run {
 	return out
 }
 
+// On gives the part of a run that is on each machine that the run uses, by the machine's name.
+func On(from Source) map[string]string {
+	out := map[string]string{}
+	for _, p := range read(from).parts {
+		if p.state == boundary.PartStateRunning && p.inside == nil {
+			out[p.stage.Agent] = p.key
+		}
+	}
+	return out
+}
+
 func read(from Source) *run {
 	r := &run{Source: from, plan: readPlan(from.Console.Plan)}
 	stages := from.Console.Stages(!from.Build.Building)
 	for _, s := range stages {
 		if at := r.stage(s); at.reached() {
 			r.split(at)
+		} else if !s.Skipped && !at.over {
+			r.pending = append(r.pending, at)
 		}
 	}
 	for _, p := range r.parts {

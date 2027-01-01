@@ -20,7 +20,7 @@ type listing struct {
 	runs map[store.Key]runs.Build
 	// since is the start of the oldest run of a job beyond which the list may have left some out.
 	since map[string]time.Time
-	// newest is the highest number of each job.
+	// newest is the highest number of each job; zero for one that has no run yet.
 	newest map[string]int
 }
 
@@ -57,6 +57,10 @@ func list(ctx context.Context, jenkins upstream.Jenkins, most int) (*listing, er
 }
 
 func (l *listing) add(in folder, most int) {
+	// A folder has no list of runs.
+	if in.Runs != nil {
+		l.newest[in.Name] = 0
+	}
 	for _, r := range in.Runs {
 		run := store.Key{Job: in.Name, Number: r.Number, Started: time.UnixMilli(int64(r.Timestamp)).UTC()}
 		l.runs[run] = r
@@ -75,14 +79,20 @@ func (l *Live) probe(ctx context.Context) {
 	limited, cancel := context.WithTimeout(ctx, patience)
 	defer cancel()
 	listed, err := list(limited, l.jenkins, l.reach())
+	var now yard
+	if err == nil {
+		now, err = look(limited, l.jenkins)
+	}
 	var found []*held
 	l.set(func() {
+		close(l.probed)
+		l.probed = make(chan struct{})
 		if err != nil {
 			l.health = boundary.Health{Error: new(err.Error()), At: l.good}
 			return
 		}
 		l.good = console.Time(time.Now().UnixMilli())
-		l.health, l.listed = boundary.Health{Ok: true}, listed
+		l.health, l.listed, l.yard = boundary.Health{Ok: true}, listed, now
 		for run, as := range listed.runs {
 			if as.Building && l.held[run] == nil {
 				found = append(found, l.follow(ctx, run))

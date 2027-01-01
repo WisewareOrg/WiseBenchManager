@@ -33,6 +33,8 @@ type part struct {
 	// session is what the tests of a test run did, and reported says that the test report has them.
 	session  *steps.Pytest
 	reported bool
+	// holder is what it waits for; nil unless it waits.
+	holder *boundary.Holder
 }
 
 // span is a stretch of a stage: what ran up to a pytest session, and that session unless the stage ended before one.
@@ -165,8 +167,12 @@ func (r *run) add(p *part, label string) {
 		p.key, p.label, declared[i].part = declared[i].key, declared[i].Label, p
 		return
 	}
-	slug := cmp.Or(words.Slug(words.Stage(p.stage.Name)), "stage")
-	p.key, p.label = r.unused(cmp.Or(p.lane, "-")+"."+slug), label
+	p.key, p.label = r.named(p.stage), label
+}
+
+// named is a name for a part that no plan declared, after its stage.
+func (r *run) named(s *stage) string {
+	return r.unused(cmp.Or(s.lane, "-") + "." + cmp.Or(words.Slug(words.Stage(s.Name)), "stage"))
 }
 
 // unused is a name that neither a part nor a declared step has.
@@ -265,27 +271,6 @@ func fails(o boundary.ResultOutcome) bool {
 	return o == boundary.ResultOutcomeFailed || o == boundary.ResultOutcomeError
 }
 
-// unstarted adds the declared steps that have not started. One will not start any more once its lane or the run has
-// ended, or when it follows a build that made nothing or a step that will not start either.
-func (r *run) unstarted() {
-	for _, l := range r.plan {
-		ended := !r.Build.Building || r.Console.Closed(l.Lane)
-		never := map[string]bool{}
-		for i := range l.Steps {
-			d := &l.Steps[i]
-			if d.part != nil {
-				never[d.ID] = d.Kind == build && (d.part.state == boundary.PartStateFailed || d.part.state == boundary.PartStateStopped)
-				continue
-			}
-			state := boundary.PartStateWaiting
-			if ended || slices.ContainsFunc(d.After, func(id string) bool { return never[id] }) {
-				state, never[d.ID] = boundary.PartStateNotrun, true
-			}
-			r.parts = append(r.parts, &part{kind: d.Kind, key: d.key, label: d.Label, lane: l.Lane, state: state})
-		}
-	}
-}
-
 // machine is the kind of machine of a part; empty when it is not known.
 func (r *run) machine(p *part) string {
 	if p.lane != "" {
@@ -315,7 +300,10 @@ func (r *run) machine(p *part) string {
 			return name
 		}
 	}
-	return cmp.Or(own, p.stage.Agent)
+	if own == "" && p.stage != nil {
+		own = p.stage.Agent
+	}
+	return own
 }
 
 // commit is what a part built or tested; empty when nobody recorded it.
@@ -355,12 +343,11 @@ func (r *run) built(p *part) string {
 
 // shown is what the pages are told of any part.
 func (r *run) shown(p *part) boundary.Part {
-	out := boundary.Part{Key: p.key, Label: p.label, State: p.state}
+	out := boundary.Part{Key: p.key, Label: p.label, State: p.state, Holder: p.holder, Machine: boundary.Known(r.machine(p))}
 	if p.stage == nil {
-		out.Machine = &p.lane
 		return out
 	}
-	out.Machine, out.Commit = boundary.Known(r.machine(p)), boundary.Known(r.commit(p))
+	out.Commit = boundary.Known(r.commit(p))
 	out.StartedAt, out.LastOutputAt = p.started, p.last
 	if p.inside != nil {
 		out.Waits = []boundary.Wait{}

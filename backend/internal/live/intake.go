@@ -126,13 +126,15 @@ func (i *intake) look(ctx context.Context, listed *listing) error {
 			}
 		})
 	}
+	var err error
 	for _, run := range i.find(listed) {
-		if err := i.past.Save(ctx, run); err != nil {
-			return err
+		unsaved := i.past.Save(ctx, run)
+		if unsaved == nil {
+			i.kept(run)
 		}
-		i.kept(run)
+		err = errors.Join(err, unsaved)
 	}
-	return nil
+	return err
 }
 
 // marks are the marks that a list changes.
@@ -202,6 +204,7 @@ func (i *intake) take(ctx context.Context, run store.Run) error {
 	if err == nil {
 		read := runs.Read(from)
 		keepKnown(&read, stored)
+		waited(&read, stored, false, read.EndedAt)
 		whole := record(run.Key, &read)
 		whole.Complete = true
 		if err := i.past.Save(ctx, whole); err != nil {

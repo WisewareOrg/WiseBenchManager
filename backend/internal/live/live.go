@@ -35,12 +35,16 @@ type Live struct {
 
 	mu      sync.Mutex
 	changed chan struct{}
-	health  boundary.Health
-	good    console.Time
+	// probed is closed when the next probe is over.
+	probed chan struct{}
+	health boundary.Health
+	good   console.Time
 	// history counts the past runs that were stored.
 	history int
 	// listed is the latest list of runs; nil until there is one.
 	listed *listing
+	// yard is what the machines did and what waited at the same time.
+	yard yard
 	// held are the runs that were seen unfinished, until their end is stored.
 	held map[store.Key]*held
 	// known are the runs that are stored, as far as this is known.
@@ -50,7 +54,7 @@ type Live struct {
 // New makes a Live that reads Jenkins and keeps the past in the storage.
 func New(jenkins upstream.Jenkins, past *store.Store) *Live {
 	return &Live{
-		jenkins: jenkins, past: past, first: make(chan struct{}), changed: make(chan struct{}),
+		jenkins: jenkins, past: past, first: make(chan struct{}), changed: make(chan struct{}), probed: make(chan struct{}),
 		health: boundary.Health{Error: new("Jenkins has not answered yet")},
 		held:   map[store.Key]*held{}, known: map[store.Key]store.Known{},
 	}
@@ -141,6 +145,11 @@ func (l *Live) now() boundary.Now {
 		// While Jenkins does not answer at all, that is said once and not of each run.
 		if h.unread != "" && l.health.Ok {
 			out.Unread = append(out.Unread, boundary.Unread{Job: k.Job, Run: h.run.Run, Error: h.unread})
+		}
+	}
+	for _, w := range l.yard.queue {
+		if _, job := l.listed.newest[w.job]; job && w.run == "" {
+			out.Queued = append(out.Queued, boundary.Queued{Job: w.job, Why: w.Why, Since: w.since})
 		}
 	}
 	return out
