@@ -151,7 +151,7 @@ func ends(software, step string) string {
 
 // begins are the lines that a BitBake call starts with.
 func begins() []string {
-	return []string{"Loading cache...done.", "Build Configuration:", `BB_VERSION           = "2.8.1"`, `MACHINE              = "apple"`, ""}
+	return []string{"Loading cache...done.", "Build Configuration:", `BB_VERSION           = "2.8.1"`, `MACHINE              = "apple"`, `meta                 = "main:1111111"`, ""}
 }
 
 const closes = "NOTE: Tasks Summary: Attempted 5 tasks of which 0 didn't need to be rerun and all succeeded."

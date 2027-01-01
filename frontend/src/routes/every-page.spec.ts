@@ -265,7 +265,10 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
   'what goes on, of a commit whose message nobody recorded': {
     at: '/',
     given: (souschef) => {
-      souschef.send('now', now({ runs: [run({ commit: commit({ message: null }) })], images: images({ bytes: null }) }));
+      souschef.send(
+        'now',
+        now({ runs: [run({ commit: commit({ message: null }) })], images: images({ bytes: null }) }),
+      );
     },
     says: { 'orchard #7': ['08d3b46'] },
   },

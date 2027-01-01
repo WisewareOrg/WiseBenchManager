@@ -69,6 +69,7 @@ func TestWhatABuildDidIsKeptAsSoonAsItEnds(t *testing.T) {
 
 		const all = steps + "; processor 0.5"
 		same(t, "what the build did, while its run goes on", h.did("apple", "1", "apple.compile"), all)
+		same(t, "its layers, while its run goes on", asks[boundary.BuildDetail](h, at).Layers, []boundary.ProductLayers{{Product: "Compile", Count: new(1)}})
 		same(t, "status of a test run that has not started", h.status(buildAt("apple", "1", "apple.check")), http.StatusNotFound)
 
 		b.run.DropFiles()

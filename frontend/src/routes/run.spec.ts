@@ -58,7 +58,12 @@ test('shows how a past run and each part of it ended, when, and what each waited
     }),
   ];
   const tests = [
-    testRun({ state: 'failed', startedAt: at('09:40:00'), durationMs: 1_200_000, commit: commit({ id: '3f2a9c1d55' }) }),
+    testRun({
+      state: 'failed',
+      startedAt: at('09:40:00'),
+      durationMs: 1_200_000,
+      commit: commit({ id: '3f2a9c1d55' }),
+    }),
     testRun({ part: 'pear.check', machine: 'pear', state: 'notrun', startedAt: null }),
   ];
   gives(souschef, ended({ state: 'failed', builds, tests }));
