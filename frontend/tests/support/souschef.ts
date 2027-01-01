@@ -27,6 +27,7 @@ const SIGN_IN = '<!doctype html><h1>Souschef</h1><button>Sign in</button>';
 export class Souschef {
   private readonly bodies = new Map<string, unknown>();
   private readonly failures = new Map<string, number>();
+  private readonly held = new Map<string, Promise<unknown>>();
   private readonly topics = new Map<string, unknown>([['status', status()]]);
   private readonly requests: string[] = [];
   private readonly unanswered: string[] = [];
@@ -41,6 +42,13 @@ export class Souschef {
       this.bodies.set(address, body);
       this.failures.delete(address);
     }
+  }
+
+  /** Keeps the next request for one address waiting, until the function it gives is called with the body. */
+  holds(address: string): (body: unknown) => void {
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    this.held.set(address, promise);
+    return resolve;
   }
 
   /** Answers one address with an error status, until it is given a body. */
@@ -96,6 +104,7 @@ export class Souschef {
   answer(request: IncomingMessage, response: ServerResponse): void {
     const address = request.url ?? '';
     this.requests.push(`${request.method ?? ''} ${address}`);
+    const held = this.held.get(address);
     if (this.refusal !== null) {
       this.away += 1;
       const page = this.signedOut() && request.headers.accept?.includes('text/html');
@@ -105,10 +114,15 @@ export class Souschef {
       response.writeHead(303, { location: '/' }).end();
     } else if (address.startsWith('/api/live?')) {
       this.stream(new URLSearchParams(address.slice(address.indexOf('?'))).getAll('t'), response);
+    } else if (held) {
+      this.held.delete(address);
+      void held.then((body) => {
+        json(response, body);
+      });
     } else if (this.failures.has(address)) {
       response.writeHead(this.failures.get(address) ?? 500).end();
     } else if (this.bodies.has(address)) {
-      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(this.bodies.get(address)));
+      json(response, this.bodies.get(address));
     } else {
       this.unanswered.push(address);
       response.writeHead(404).end();
@@ -126,6 +140,10 @@ export class Souschef {
     response.on('close', () => this.streams.delete(response));
     for (const topic of topics) if (this.topics.has(topic)) write(response, topic, this.topics.get(topic));
   }
+}
+
+function json(response: ServerResponse, body: unknown): void {
+  response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
 }
 
 function write(stream: ServerResponse, topic: string, payload: unknown): void {

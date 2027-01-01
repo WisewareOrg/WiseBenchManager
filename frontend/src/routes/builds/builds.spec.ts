@@ -56,6 +56,25 @@ test('shows a run that ends, and the runs of a server that has started again, un
   await expect(rows(screen)).toContainText(['orchard #3', 'orchard #2', 'orchard #1']);
 });
 
+test('keeps the newer list when the answer to an older question comes later', async ({ page: screen, souschef }) => {
+  const first = buildRow({ run: '1', number: 1 });
+  const second = buildRow({ run: '2', number: 2 });
+  const asked = (): number => souschef.asked().filter((request) => request.endsWith(page('0'))).length;
+  souschef.answers({ [getGetProjectsUrl()]: [PROJECT], [page('0')]: { rows: [second, first], next: null } });
+  const answerLate = souschef.holds(page('0'));
+  await screen.goto(buildsPage(PROJECT.project, MACHINE));
+  await expect.poll(asked).toBeGreaterThan(0);
+  souschef.send('status', status({ history: 8 }));
+  await expect(rows(screen)).toContainText(['orchard #2', 'orchard #1']);
+
+  const late = screen.waitForEvent('requestfinished', (request) => request.url().endsWith(page('0')));
+  answerLate({ rows: [first], next: null });
+  await late;
+  await screen.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+  await expect(rows(screen)).toHaveText([/orchard #2/, /orchard #1/]);
+});
+
 test('says that the builds cannot be read, and shows them once they can', async ({ page: screen, souschef }) => {
   const unread = screen.getByText('These builds cannot be read.');
   souschef.answers({ [getGetProjectsUrl()]: [PROJECT] });
