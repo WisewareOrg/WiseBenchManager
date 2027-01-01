@@ -2,10 +2,10 @@ package steps
 
 import (
 	"cmp"
-	"encoding/json"
 	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
@@ -36,29 +36,51 @@ type Case struct {
 	Properties map[string]string `json:"properties"`
 }
 
-// measured begins the name of a property that holds a measured value.
-const measured = "measured:"
+// units are those that the ending of a property's name can give.
+var units = map[string]string{"_s": "s", "_mb": "MB"}
 
-// values are what the test measured, by their names. A property that does not hold a number as its value is left out.
+// values are what the test measured, by their names: each property that is a number and has one beside it for its largest
+// or smallest, `x_max` or `x_min`. A limit that is no number is not known.
 func (c Case) values() []boundary.Value {
 	var out []boundary.Value
 	for _, property := range slices.Sorted(maps.Keys(c.Properties)) {
-		name, found := strings.CutPrefix(property, measured)
-		var v struct {
-			Value *float64 `json:"value"`
-			Unit  *string  `json:"unit"`
-			Max   *float64 `json:"max"`
-			MaxBy *string  `json:"max_requirement"`
-			Min   *float64 `json:"min"`
-			MinBy *string  `json:"min_requirement"`
+		_, most := c.Properties[property+"_max"]
+		_, least := c.Properties[property+"_min"]
+		value := c.number(property)
+		if value == nil || !most && !least {
+			continue
 		}
-		if err := json.Unmarshal([]byte(c.Properties[property]), &v); found && err == nil && v.Value != nil {
-			out = append(out, limits.Judge(boundary.Value{
-				Name: name, Value: *v.Value, Unit: v.Unit, Limits: limits.Of(v.Max, v.MaxBy, v.Min, v.MinBy),
-			}))
+		name, unit := called(property)
+		out = append(out, limits.Judge(boundary.Value{Name: name, Value: *value, Unit: unit, Limits: limits.Of(
+			c.number(property+"_max"), c.behind(property+"_max"), c.number(property+"_min"), c.behind(property+"_min"),
+		)}))
+	}
+	slices.SortStableFunc(out, func(a, b boundary.Value) int { return cmp.Compare(a.Name, b.Name) })
+	return out
+}
+
+// number is a property as a number; nil when it is not there or is no finite one.
+func (c Case) number(property string) *float64 {
+	n, err := strconv.ParseFloat(c.Properties[property], 64)
+	if err != nil || math.IsInf(n, 0) || math.IsNaN(n) {
+		return nil
+	}
+	return &n
+}
+
+// behind is the requirement behind a limit: its own, else that of the test; nil when neither was recorded.
+func (c Case) behind(limit string) *string {
+	return boundary.Known(cmp.Or(c.Properties[limit+"_requirement"], c.Properties["requirement"]))
+}
+
+// called is the name that a measured value is shown under, and its unit; nil when its property names none.
+func called(property string) (name string, unit *string) {
+	for ending, of := range units {
+		if rest, found := strings.CutSuffix(property, ending); found {
+			return strings.ReplaceAll(rest, "_", " "), &of
 		}
 	}
-	return out
+	return strings.ReplaceAll(property, "_", " "), nil
 }
 
 // outcome is how a test ended by its report, which does not tell an error from a failure.

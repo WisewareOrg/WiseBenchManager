@@ -121,11 +121,15 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    `name` is the product whose build times are followed: the name of its recipe. Name every product, an update bundle too, since only a named one is kept off the list of software that is made again. `image` says that Yocto records what is in it; an update bundle has no such record, so it is `false`. `files` are the archived files that are this product, and count as built images whatever `image` says; a `*` stands for any part of a name between two `/`. Without `makes`, the products are the recipes whose image tasks ran, or else the label of the step, and nothing is known of which files are images.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
 
-   A value that a test measured, with its limits and the requirements behind them, is a property of that test, `measured:<name>`, written with pytest's `record_property` and passed on by `junit` with `keepProperties: true`. Only `value` is required; `min` and `min_requirement` are the same for a smallest value:
+   A test hands on what it measured with pytest's `record_property`, each figure a property of its own, and `junit` passes them on with `keepProperties: true`. A number `x` beside an `x_max` is a measured value with that limit; `x_min` is a least value:
 
+   ```python
+   record_property("back_s", 28.7)
+   record_property("back_s_max", 60)
+   record_property("requirement", "SRS012")
    ```
-   record_property("measured:boot time", '{"value": 41.2, "unit": "s", "max": 60, "max_requirement": "SRS012"}')
-   ```
+
+   This one is shown as "back", 28.7 s of 60 s at most. A number without either limit is not shown. `requirement` names the requirement behind the test's limits; `x_max_requirement` or `x_min_requirement`, where there is one, goes before it. The unit is the ending of the name, `_s` for seconds or `_mb` for MB; any other name has none. A limit that is no finite number counts as not recorded, and an `x` that is none is left out. Two values of one test that differ only in their unit, `run_s` and `run_mb`, have one name, so their histories mix: name them apart.
 
    A test run whose lane built nothing says which commit the image it tests was built from: it prints `board_commit=<40 digits>` on a line of its own. The last such line counts.
 
