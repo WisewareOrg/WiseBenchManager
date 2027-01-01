@@ -30,6 +30,18 @@ paths:
         '410': { $ref: '#/components/responses/Deleted' }
         '502': { $ref: '#/components/responses/Upstream' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/builds/{job}/{run}/{part}:
+    parameters:
+      - { $ref: '#/components/parameters/Job' }
+      - { $ref: '#/components/parameters/WithRun' }
+      - { name: part, in: path, required: true, description: The `part` of a Build., schema: { type: string } }
+    get:
+      operationId: getBuild
+      summary: What a build did that has ended, also while its run goes on.
+      responses:
+        '200': { description: The build, content: { application/json: { schema: { $ref: '#/components/schemas/BuildDetail' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
   /api/caches/space:
     get:
       operationId: getSpace
@@ -115,19 +127,6 @@ components:
       x-go-type: console.Time
       x-go-type-skip-optional-pointer: true
       x-go-type-import: { path: github.com/WisewareOrg/WiseBenchManager/backend/internal/console }
-    CallOutcome:
-      description: How a BitBake call ended.
-      type: string
-      enum: [succeeded, failed, unfinished]
-    Sstate:
-      description: What a BitBake call wanted from the cache and where it found it.
-      type: object
-      required: [wanted, local, mirrors, missed]
-      properties:
-        wanted: { type: integer }
-        local: { type: integer }
-        mirrors: { type: integer }
-        missed: { type: integer }
     Health:
       description: Whether Jenkins answers.
       type: object
@@ -157,73 +156,36 @@ components:
         recipes: { type: array, items: { $ref: '#/components/schemas/Weight' } }
 
     # What a finished build did.
-    Task:
-      description: One task that ran. The last three are null when the run did not keep BitBake's own statistics.
-      type: object
-      required: [recipe, version, task, start, end, failed, cpuMs, rssKib, written]
-      properties:
-        recipe: { type: string }
-        version: { type: string }
-        task: { type: string }
-        start: { type: integer, format: int64, description: Milliseconds from the start of its BitBake call. }
-        end: { type: integer, format: int64 }
-        failed: { type: boolean }
-        cpuMs: { type: integer, format: int64, nullable: true }
-        rssKib: { type: integer, format: int64, nullable: true }
-        written: { type: integer, format: int64, nullable: true, description: Bytes written. }
-    Load:
-      description: How many tasks ran at once and how busy the processor was, from 0 to 1, for each step of time.
-      type: object
-      required: [bucket_s, tasks, processor]
-      properties:
-        bucket_s: { type: integer }
-        tasks: { type: array, items: { type: number, format: double } }
-        processor: { type: array, items: { type: number, format: double, nullable: true } }
-    Package:
-      description: One installed package.
-      type: object
-      required: [name, recipe, version, kib]
-      properties:
-        name: { type: string }
-        recipe: { type: string }
-        version: { type: string }
-        kib: { type: integer, format: int64 }
-    ImageRecord:
-      description: What a build's image holds.
-      type: object
-      required: [rootfs_kib, packages]
-      properties:
-        rootfs_kib: { type: integer, format: int64 }
-        packages: { type: array, items: { $ref: '#/components/schemas/Package' } }
-    CallRecord:
-      description: One call of BitBake within a build.
-      type: object
-      required: [id, outcome, settings, started_ms, duration_ms, sstate, recipe_layers, tasks, restored, load, image, layers]
-      properties:
-        id: { type: string }
-        outcome: { $ref: '#/components/schemas/CallOutcome' }
-        settings: { type: object, additionalProperties: { type: string } }
-        started_ms: { type: integer, format: int64 }
-        duration_ms: { type: integer, format: int64 }
-        sstate: { nullable: true, allOf: [{ $ref: '#/components/schemas/Sstate' }] }
-        recipe_layers: { type: object, additionalProperties: { type: string } }
-        tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
-        restored: { type: object, additionalProperties: { type: integer }, description: How many tasks of each recipe came from the cache. }
-        load: { nullable: true, allOf: [{ $ref: '#/components/schemas/Load' }] }
-        image: { nullable: true, allOf: [{ $ref: '#/components/schemas/ImageRecord' }] }
-        layers: { type: object, additionalProperties: { type: string } }
-    BuildRecord:
-      description: 'What one build did: its BitBake calls in order.'
-      type: object
-      required: [machine, commit, calls]
-      properties:
-        machine: { type: string }
-        commit: { type: string, nullable: true }
-        calls: { type: array, items: { $ref: '#/components/schemas/CallRecord' } }
-    How:
-      description: 'How a recipe the cache did not hold was made: compiled, built with nothing to compile, or only packaged again.'
+    StepState:
+      description: How a step of a build ended.
       type: string
-      enum: [compiled, built, packaged]
+      enum: [passed, failed, stopped]
+    BuildStep:
+      description: A step of a build that started.
+      type: object
+      required: [software, version, step, start, ms, state]
+      properties:
+        software: { type: string }
+        version: { type: string }
+        step: { type: string, description: 'Its name; it ends in `_setscene` when the output was taken from a build cache.' }
+        start: { type: integer, format: int64, description: Milliseconds since 1970. }
+        ms: { type: integer, format: int64, description: 'How long it took, or went on until it was cut off.' }
+        state: { $ref: '#/components/schemas/StepState' }
+    Load:
+      description: How much of the machine was in use, in equal stretches of time from the start of the build to its end.
+      type: object
+      required: [bucketMs, processor, memory]
+      properties:
+        bucketMs: { type: integer, format: int64, description: How long a stretch is. }
+        processor: { type: array, items: { type: number, format: double, nullable: true }, description: 'The share in use, from 0 to 1; null where it was not recorded.' }
+        memory: { type: array, items: { type: number, format: double, nullable: true }, description: 'The share in use, from 0 to 1; null where it was not recorded.' }
+    BuildDetail:
+      description: What a build did that has ended.
+      type: object
+      required: [steps, load]
+      properties:
+        steps: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/BuildStep' }, description: In the order they started; null when their times were not recorded. }
+        load: { nullable: true, allOf: [{ $ref: '#/components/schemas/Load' }], description: Null when it was not recorded. }
 
     # What every open page takes from the stream.
     Keeping:

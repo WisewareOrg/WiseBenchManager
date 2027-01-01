@@ -50,6 +50,9 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/live", s.stream)
 	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) { return s.named(r) }))
 	mux.HandleFunc("GET /api/runs/{job}/{run}/log", s.log)
+	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}", ask(func(r *http.Request) (any, error) {
+		return past(s.Past.Build(r.Context(), r.PathValue("job"), r.PathValue("run"), r.PathValue("part")))
+	}))
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
 	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/builds/{before}", ask(func(r *http.Request) (any, error) {

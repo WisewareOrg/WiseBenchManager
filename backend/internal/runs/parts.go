@@ -9,7 +9,6 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/bitbake"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/records"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/steps"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/words"
 )
@@ -28,7 +27,7 @@ type part struct {
 	// steps are the ids of the steps whose failure is its own.
 	steps []int
 	// calls are the BitBake calls of a build, and inside the test run it was made in.
-	calls  []records.Call
+	calls  []*bitbake.Call
 	inside *part
 	// session is what the tests of a test run did, and reported says that the test report has them.
 	session  *steps.Pytest
@@ -42,7 +41,7 @@ type span struct {
 	steps []int
 	// last is when it wrote its latest line before the session, and heard when the session wrote its own.
 	last, heard console.Time
-	calls       []records.Call
+	calls       []*bitbake.Call
 	// before is how many of the steps ran before the first BitBake call.
 	before  int
 	session *steps.Pytest
@@ -59,9 +58,7 @@ func spans(s *stage) []span {
 		if start >= 0 {
 			own = own[:start]
 		}
-		for _, c := range bitbake.Calls(own) {
-			now.calls = append(now.calls, records.Call{Step: x.ID, Call: c})
-		}
+		now.calls = append(now.calls, bitbake.Calls(own)...)
 		if len(now.calls) == 0 {
 			now.before++
 		}
@@ -199,12 +196,9 @@ func (r *run) within(p *part) {
 	for i, calls := range p.session.Calls {
 		last := calls[len(calls)-1]
 		b := &part{
-			kind: build, label: "Build", key: r.unused(p.key + ".build"), lane: p.lane, stage: p.stage, inside: p,
+			kind: build, label: "Build", key: r.unused(p.key + ".build"), lane: p.lane, stage: p.stage, inside: p, calls: calls,
 			started: calls[0].Started, ended: cmp.Or(last.Closed, last.Last), last: last.Last,
 			over: last.Summary != nil || p.over || i < len(p.session.Calls)-1 || !p.session.Building,
-		}
-		for _, c := range calls {
-			b.calls = append(b.calls, records.Call{Step: p.steps[0], Call: c})
 		}
 		r.parts = append(r.parts, b)
 	}
@@ -247,7 +241,7 @@ func (p *part) judge() {
 		p.state = boundary.PartStateFailed
 	case p.kind == build && p.inside == nil && p.stage.said.Status == "":
 		p.state = boundary.PartStateUnknown
-	case cut, slices.ContainsFunc(p.calls, func(c records.Call) bool { return c.Summary == nil }):
+	case cut, slices.ContainsFunc(p.calls, func(c *bitbake.Call) bool { return c.Summary == nil }):
 		p.state = boundary.PartStateStopped
 	case p.kind == test && p.session.Counts == nil && !p.reported:
 		p.state = boundary.PartStateUnknown
@@ -259,7 +253,7 @@ func (p *part) judge() {
 // bad says whether BitBake or pytest tells of a failure.
 func (p *part) bad() bool {
 	if p.kind == build {
-		return slices.ContainsFunc(p.calls, func(c records.Call) bool { return c.Failed() })
+		return slices.ContainsFunc(p.calls, func(c *bitbake.Call) bool { return c.Failed() })
 	}
 	// The closing line can count a failure that is named nowhere.
 	return p.session.Counts["failed"]+p.session.Counts["error"] > 0 || slices.ContainsFunc(p.session.Tests, func(t steps.Test) bool {
@@ -374,14 +368,14 @@ func (p *part) build() boundary.BuildPart {
 			out.Steps.Done += max(0, n.Done-c.Numbered())
 			out.Steps.Total += n.Total
 		}
-		if n := c.Sstate; n != nil {
+		if n := c.Lookups; n != nil {
 			out.Lookups = cmp.Or(out.Lookups, &boundary.Lookups{})
 			out.Lookups.Wanted += n.Wanted
-			out.Lookups.Found += n.Local + n.Mirrors
+			out.Lookups.Found += n.Found
 		}
 		for _, t := range c.Ran {
 			if t.Failed {
-				out.Failures = append(out.Failures, boundary.StepFailure{Software: t.Recipe, Step: t.Name})
+				out.Failures = append(out.Failures, boundary.StepFailure{Software: t.Recipe, Step: t.Name, Reason: t.Reason})
 			}
 		}
 	}

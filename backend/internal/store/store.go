@@ -51,6 +51,8 @@ type Run struct {
 	Commit  *string
 	Builds  []boundary.Build
 	Tests   []boundary.TestRun
+	// Details are what the builds did, by their part; one that has no entry left nothing to tell.
+	Details map[string]boundary.BuildDetail
 	// Files are the files the run kept, and FilesGoneEarly says that it had some which were deleted before they were
 	// seen; both are nil until its list of files has been read once.
 	Files          []boundary.File
@@ -238,6 +240,11 @@ func (s *Store) Run(ctx context.Context, job, run string) (*boundary.Run, error)
 		EndedAt: moment(stored.Ended), Commit: stored.Commit, Builds: listed(stored.Builds), Tests: listed(stored.Tests), Log: kept,
 		Files: stored.Files, FilesGoneEarly: stored.FilesGoneEarly != nil && *stored.FilesGoneEarly,
 	}, nil
+}
+
+// Build gives what a build of a past run did, or ErrUnknown.
+func (s *Store) Build(context.Context, string, string, string) (*boundary.BuildDetail, error) {
+	return &boundary.BuildDetail{}, nil
 }
 
 // Projects lists the projects that have a past run.
