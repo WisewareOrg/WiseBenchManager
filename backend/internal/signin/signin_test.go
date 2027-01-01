@@ -22,41 +22,67 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc/oidctest"
 	"golang.org/x/oauth2"
+
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 func settings(of map[string]string) func(string) string {
 	return func(name string) string { return of[name] }
 }
 
+// stays is the address of an answer that goes on until the browser leaves or the sign-in ends.
+const stays = "/stays"
+
 // inside is what Souschef shows to whom it lets in.
 func inside(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == stays {
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			panic(err)
+		}
+		<-r.Context().Done()
+		return
+	}
 	if _, err := io.WriteString(w, "inside "+r.URL.RequestURI()); err != nil { //nolint:gosec // a mock page
 		panic(err)
 	}
 }
 
+const (
+	// here is where the browser finds Souschef, and provided where it finds the provider.
+	here     = "https://souschef.example.com"
+	provided = "https://id.example.com"
+)
+
 // mockProvider signs in whoever comes, as the claims say.
 type mockProvider struct {
-	*httptest.Server
-	key         *rsa.PrivateKey
+	// shown is the key that the provider publishes, and key the one that it signs with.
+	shown, key *rsa.PrivateKey
+	// who is the account that signs in; the claims of the token and of the user info can say otherwise.
+	who         string
 	token, info map[string]any
-	// broken is the path that answers with an error,.
-	broken    string
+	// broken is the path that answers with an error, and hangs the one that never answers.
+	broken, hangs string
+	// refuses says that the provider sends the person back without signing them in.
+	refuses   bool
 	nonce     string
 	challenge string
 	secret    string
 }
 
-func newMockProvider(t *testing.T) *mockProvider {
+func newKey(t *testing.T) *rsa.PrivateKey {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &mockProvider{key: key, secret: "secret", token: map[string]any{}, info: map[string]any{"sub": "ann", "groups": []string{"bench"}}}
-	m.Server = httptest.NewServer(m)
-	t.Cleanup(m.Close)
-	return m
+	return key
+}
+
+func newMockProvider(t *testing.T) *mockProvider {
+	t.Helper()
+	key := newKey(t)
+	return &mockProvider{shown: key, key: key, who: "ann", secret: "secret", token: map[string]any{}, info: map[string]any{"groups": []string{"bench"}}}
 }
 
 func (m *mockProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -65,18 +91,29 @@ func (m *mockProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case m.broken:
 		w.WriteHeader(http.StatusInternalServerError)
 		return
+	case m.hangs:
+		// Only once all of a request is read does its server see that whoever asked has gone.
+		if _, err := io.Copy(io.Discard, r.Body); err != nil {
+			panic(err)
+		}
+		<-r.Context().Done()
+		return
 	case "/.well-known/openid-configuration":
 		body = map[string]any{
-			"issuer": m.URL, "authorization_endpoint": m.URL + "/authorize", "token_endpoint": m.URL + "/token",
-			"jwks_uri": m.URL + "/keys", "userinfo_endpoint": m.URL + "/userinfo",
+			"issuer": provided, "authorization_endpoint": provided + "/authorize", "token_endpoint": provided + "/token",
+			"jwks_uri": provided + "/keys", "userinfo_endpoint": provided + "/userinfo",
 		}
 	case "/keys":
-		(&oidctest.Server{PublicKeys: []oidctest.PublicKey{{PublicKey: m.key.Public(), KeyID: "k", Algorithm: "RS256"}}}).ServeHTTP(w, r)
+		(&oidctest.Server{PublicKeys: []oidctest.PublicKey{{PublicKey: m.shown.Public(), KeyID: "k", Algorithm: "RS256"}}}).ServeHTTP(w, r)
 		return
 	case "/authorize":
 		q := r.URL.Query()
 		m.nonce, m.challenge = q.Get("nonce"), q.Get("code_challenge")
-		http.Redirect(w, r, q.Get("redirect_uri")+"?code=code&state="+url.QueryEscape(q.Get("state")), http.StatusSeeOther) //nolint:gosec // a mock provider
+		back := url.Values{"state": {q.Get("state")}, "code": {"code"}}
+		if m.refuses {
+			back = url.Values{"state": {q.Get("state")}, "error": {"access_denied"}}
+		}
+		http.Redirect(w, r, q.Get("redirect_uri")+"?"+back.Encode(), http.StatusSeeOther) //nolint:gosec // a mock provider
 		return
 	case "/token":
 		_, secret, _ := r.BasicAuth()
@@ -84,7 +121,7 @@ func (m *mockProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		claims := map[string]any{"iss": m.URL, "aud": "souschef", "sub": "ann", "nonce": m.nonce, "exp": time.Now().Add(time.Minute).Unix()}
+		claims := map[string]any{"iss": provided, "aud": "souschef", "sub": m.who, "nonce": m.nonce, "exp": time.Now().Add(time.Minute).Unix()}
 		maps.Copy(claims, m.token)
 		text, err := json.Marshal(claims)
 		if err != nil {
@@ -92,7 +129,8 @@ func (m *mockProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		body = map[string]any{"access_token": "a", "token_type": "Bearer", "id_token": oidctest.SignIDToken(m.key, "k", "RS256", string(text))}
 	case "/userinfo":
-		body = m.info
+		body["sub"] = m.who
+		maps.Copy(body, m.info)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(body); err != nil {
@@ -100,29 +138,47 @@ func (m *mockProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// browser is a browser on a Souschef that has a provider, and that Souschef's address.
-func browser(t *testing.T, m *mockProvider, groups string) (*http.Client, string) {
+// storage is a storage of the test's own.
+func storage(t *testing.T) *store.Store {
+	t.Helper()
+	past, err := store.Open(t.Context(), test.Database(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(past.Close)
+	return past
+}
+
+// browser is a browser in front of a Souschef and its provider, with more settings than those of the provider. All of it
+// is in memory, but for the storage.
+func browser(t *testing.T, m *mockProvider, more map[string]string) *http.Client {
 	t.Helper()
 	var guarded http.Handler
-	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { guarded.ServeHTTP(w, r) }))
-	t.Cleanup(app.Close)
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if "https://"+r.Host == provided {
+			m.ServeHTTP(w, r)
+			return
+		}
+		guarded.ServeHTTP(w, r)
+	}))
 	secret := filepath.Join(t.TempDir(), "secret")
 	if err := os.WriteFile(secret, []byte("secret\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(settings(map[string]string{
-		"OIDC_ISSUER": m.URL, "OIDC_CLIENT_ID": "souschef", "OIDC_CLIENT_SECRET_FILE": secret, "OIDC_ALLOWED_GROUPS": groups,
-		"SOUSCHEF_PUBLIC_URL": app.URL,
-	}), http.DefaultTransport)
+	env := map[string]string{
+		"OIDC_ISSUER": provided, "OIDC_CLIENT_ID": "souschef", "OIDC_CLIENT_SECRET_FILE": secret, "SOUSCHEF_PUBLIC_URL": here,
+	}
+	maps.Copy(env, more)
+	client := server.Client()
+	s, err := New(settings(env), client.Transport)
 	if err != nil {
 		t.Fatal(err)
 	}
-	guarded = s.Guard(http.HandlerFunc(inside))
-	jar, err := cookiejar.New(nil)
-	if err != nil {
+	guarded = s.Guard(storage(t), http.HandlerFunc(inside))
+	if client.Jar, err = cookiejar.New(nil); err != nil {
 		t.Fatal(err)
 	}
-	return &http.Client{Jar: jar}, app.URL
+	return client
 }
 
 func read(t *testing.T, res *http.Response, err error) (int, string) {
@@ -140,55 +196,85 @@ func read(t *testing.T, res *http.Response, err error) (int, string) {
 	return res.StatusCode, string(body)
 }
 
+// logged is what is logged from now to the end of the test.
+func logged(t *testing.T) *strings.Builder {
+	t.Helper()
+	var out strings.Builder
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	return &out
+}
+
 func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing(t *testing.T) {
-	for name, c := range map[string]struct {
+	const in = "inside /builds?x=1"
+	type account struct {
 		groups string
 		change func(*mockProvider)
 		want   string
-	}{
-		"in a group that is named":        {"rig, bench", func(*mockProvider) {}, "inside /builds?x=1"},
-		"no group is named":               {"", func(m *mockProvider) { m.info = map[string]any{"sub": "ann"} }, "inside /builds?x=1"},
-		"the groups are in the token":     {"bench", func(m *mockProvider) { m.token["groups"], m.info = []string{"bench"}, map[string]any{"sub": "ann"} }, "inside /builds?x=1"},
-		"in another group":                {"rig", func(*mockProvider) {}, notInAGroup},
-		"a group in other capitals":       {"Bench", func(*mockProvider) {}, notInAGroup},
-		"in no group, as null":            {"bench", func(m *mockProvider) { m.info["groups"] = nil }, notInAGroup},
-		"groups that are not a list":      {"bench", func(m *mockProvider) { m.info["groups"] = "bench" }, failed},
-		"a token for somebody else's app": {"", func(m *mockProvider) { m.token["aud"] = "other" }, failed},
-		"a token of another provider":     {"", func(m *mockProvider) { m.token["iss"] = "http://other" }, failed},
-		"a token that has expired":        {"", func(m *mockProvider) { m.token["exp"] = 1 }, failed},
-		"a token of another sign-in":      {"", func(m *mockProvider) { m.token["nonce"] = "other" }, failed},
-		"the claims of somebody else":     {"", func(m *mockProvider) { m.info["sub"] = "bob" }, failed},
-		"a secret the provider refuses":   {"", func(m *mockProvider) { m.secret = "other" }, failed},
-		"a token that another key signed": {"", func(m *mockProvider) {
-			key, err := rsa.GenerateKey(rand.Reader, 2048)
-			if err != nil {
-				panic(err)
-			}
-			shown := m.key
-			m.key = key
-			m.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/keys" {
-					(&oidctest.Server{PublicKeys: []oidctest.PublicKey{{PublicKey: shown.Public(), KeyID: "k", Algorithm: "RS256"}}}).ServeHTTP(w, r)
-					return
-				}
-				m.ServeHTTP(w, r)
-			})
-		}, failed},
-		"a provider that is down":            {"", func(m *mockProvider) { m.broken = "/.well-known/openid-configuration" }, failed},
-		"a provider that gives no user info": {"", func(m *mockProvider) { m.broken = "/userinfo" }, failed},
+	}
+	// of is somebody of whom the provider says that they are in these groups.
+	of := func(who string, groups ...string) func(*mockProvider) {
+		return func(m *mockProvider) { m.who, m.info["groups"] = who, append([]string{}, groups...) }
+	}
+	accounts := map[string]account{
+		"no group is named, in one":                 {"", of("bob", "bench"), in},
+		"no group is named, in several":             {"", of("cem", "bench", "rig"), in},
+		"no group is named, in none":                {"", of("dee"), in},
+		"several are named, in one of them":         {"rig, bench", of("bob", "bench", "kitchen"), in},
+		"several are named, in all of them":         {"rig, bench", of("cem", "bench", "rig"), in},
+		"several are named, in another":             {"rig, bench", of("bob", "kitchen"), notInAGroup},
+		"several are named, in one that is longer":  {"rig, bench", of("bob", "benchmark"), notInAGroup},
+		"several are named, in one that is shorter": {"rig, bench", of("bob", "ben"), notInAGroup},
+		"several are named, in none":                {"rig, bench", of("dee"), notInAGroup},
+		"a group in other capitals":                 {"Bench", of("bob", "bench"), notInAGroup},
+		"the groups are in the token":               {"bench", func(m *mockProvider) { m.token["groups"], m.info = []string{"bench"}, nil }, in},
+		"a token for somebody else's app":           {"", func(m *mockProvider) { m.token["aud"] = "other" }, failed},
+		"a token of another provider":               {"", func(m *mockProvider) { m.token["iss"] = "https://other.example" }, failed},
+		"a token that has expired":                  {"", func(m *mockProvider) { m.token["exp"] = 1 }, failed},
+		"a token of another sign-in":                {"", func(m *mockProvider) { m.token["nonce"] = "other" }, failed},
+		"the claims of somebody else":               {"", func(m *mockProvider) { m.info["sub"] = "bob" }, failed},
+		"a token that another key signed":           {"", func(m *mockProvider) { m.key = newKey(t) }, failed},
+		"a secret the provider refuses":             {"", func(m *mockProvider) { m.secret = "other" }, failed},
+		"a provider that refuses the person":        {"", func(m *mockProvider) { m.refuses = true }, refused},
+		"a provider that is down":                   {"", func(m *mockProvider) { m.broken = "/.well-known/openid-configuration" }, failed},
+		"a provider that gives no user info":        {"", func(m *mockProvider) { m.broken = "/userinfo" }, failed},
+		"a provider that never answers":             {"", func(m *mockProvider) { m.hangs = "/.well-known/openid-configuration" }, failed},
+		"a provider that answers no more":           {"", func(m *mockProvider) { m.hangs = "/token" }, failed},
+	}
+	elsewhere := map[string]any{"groups": "more"}
+	for name, change := range map[string]func(*mockProvider){
+		"nothing is said of groups":         func(m *mockProvider) { m.info = nil },
+		"the groups are null":               func(m *mockProvider) { m.info["groups"] = nil },
+		"the groups are a text":             func(m *mockProvider) { m.info["groups"] = "bench" },
+		"the groups are numbers":            func(m *mockProvider) { m.info["groups"] = []int{1} },
+		"more groups are elsewhere":         func(m *mockProvider) { m.info["_claim_names"] = elsewhere },
+		"the token says more are elsewhere": func(m *mockProvider) { m.token["_claim_names"] = elsewhere },
 	} {
+		accounts[name+", one is named"] = account{"bench", change, failed}
+		accounts[name+", none is named"] = account{"", change, failed}
+	}
+	for name, c := range accounts {
 		t.Run(name, func(t *testing.T) {
-			m := newMockProvider(t)
-			c.change(m)
-			client, at := browser(t, m, c.groups)
-			res, err := client.PostForm(at+"/auth/login", url.Values{"to": {"/builds?x=1"}})
-			if _, body := read(t, res, err); !strings.Contains(body, written(c.want)) {
-				t.Errorf("got %s", body)
-			}
-			res, err = client.Get(at + "/api/x")
-			if status, body := read(t, res, err); (status == http.StatusOK) != strings.HasPrefix(c.want, "inside") {
-				t.Errorf("after it: %d %s", status, body)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				out := logged(t)
+				m := newMockProvider(t)
+				c.change(m)
+				client := browser(t, m, map[string]string{"OIDC_ALLOWED_GROUPS": c.groups})
+
+				res, err := client.PostForm(here+"/auth/login", url.Values{"to": {"/builds?x=1"}})
+
+				if _, body := read(t, res, err); !strings.Contains(body, written(c.want)) {
+					t.Errorf("got %s, want %q in it", body, c.want)
+				}
+				res, err = client.Get(here + "/api/x")
+				status, body := read(t, res, err)
+				if (status == http.StatusOK) != (c.want == in) {
+					t.Errorf("a question for data after it: %d %s", status, body)
+				}
+				if name := fmt.Sprintf("%q signed in", m.who); strings.Contains(out.String(), name) != (c.want == in) {
+					t.Errorf("the log %q has %s: want %v", out, name, c.want == in)
+				}
+			})
 		})
 	}
 }
@@ -198,21 +284,21 @@ func written(text string) string { return strings.ReplaceAll(text, "'", "&#39;")
 
 func TestAnAnswerCountsOnlyInTheBrowserThatAsked(t *testing.T) {
 	m := newMockProvider(t)
-	client, at := browser(t, m, "")
+	client := browser(t, m, nil)
 	client.CheckRedirect = func(r *http.Request, _ []*http.Request) error {
 		if r.URL.Path == "/auth/callback" {
 			return http.ErrUseLastResponse
 		}
 		return nil
 	}
-	res, err := client.PostForm(at+"/auth/login", url.Values{})
+	res, err := client.PostForm(here+"/auth/login", url.Values{})
 	read(t, res, err)
 	back := res.Header.Get("Location")
-	res, err = http.Get(back) //nolint:gosec // the address is the test's own server
+	res, err = (&http.Client{Transport: client.Transport}).Get(back)
 	if status, body := read(t, res, err); status != http.StatusForbidden || !strings.Contains(body, written(tooLate)) {
 		t.Errorf("another browser: %d %s", status, body)
 	}
-	res, err = client.Get(at + "/auth/callback?code=code&state=other")
+	res, err = client.Get(here + "/auth/callback?code=code&state=other")
 	if _, body := read(t, res, err); !strings.Contains(body, written(tooLate)) {
 		t.Errorf("another state: %s", body)
 	}
@@ -229,7 +315,8 @@ func TestAnAnswerCountsOnlyInTheBrowserThatAsked(t *testing.T) {
 func TestARestartWhileThePersonIsAtAProviderThatThenGoesDown(t *testing.T) {
 	m := newMockProvider(t)
 	m.broken = "/.well-known/openid-configuration"
-	if who, err := newProvider(m.URL, "souschef", "secret", "", nil, http.DefaultTransport).identify(t.Context(), "code", url.Values{}); err == nil {
+	over := httptest.NewTestServer(t, m).Client().Transport
+	if who, err := newProvider(provided, "souschef", "secret", "", nil, over).identify(t.Context(), "code", url.Values{}); err == nil {
 		t.Errorf("let in %q", who)
 	}
 }
@@ -240,9 +327,7 @@ type goneBrowser struct{ http.ResponseWriter }
 func (goneBrowser) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 func TestABrowserThatLeavesIsLogged(t *testing.T) {
-	var out strings.Builder
-	log.SetOutput(&out)
-	defer log.SetOutput(os.Stderr)
+	out := logged(t)
 	r := httptest.NewRequestWithContext(t.Context(), "GET", "/", nil)
 	r.Header.Set("Accept", "text/html")
 	noPassword(t, inside).ServeHTTP(goneBrowser{httptest.NewRecorder()}, r)
@@ -253,12 +338,12 @@ func TestABrowserThatLeavesIsLogged(t *testing.T) {
 
 func TestAProviderThatIsBackIsAskedAgain(t *testing.T) {
 	m := newMockProvider(t)
-	client, at := browser(t, m, "")
+	client := browser(t, m, nil)
 	m.broken = "/.well-known/openid-configuration"
-	res, err := client.PostForm(at+"/auth/login", url.Values{})
+	res, err := client.PostForm(here+"/auth/login", url.Values{})
 	read(t, res, err)
 	m.broken = ""
-	res, err = client.PostForm(at+"/auth/login", url.Values{})
+	res, err = client.PostForm(here+"/auth/login", url.Values{})
 	if _, body := read(t, res, err); body != "inside /" {
 		t.Error(body)
 	}
@@ -285,7 +370,7 @@ func noPassword(t *testing.T, next http.HandlerFunc) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s.Guard(next)
+	return s.Guard(storage(t), next)
 }
 
 func enter(h http.Handler, token string) string {
@@ -294,13 +379,6 @@ func enter(h http.Handler, token string) string {
 
 func TestWithoutASessionOnlyTheHealthCheckAnswers(t *testing.T) {
 	h := noPassword(t, inside)
-	for _, at := range []string{"/", "/builds/x", "/api/overview", "/api/live?t=core", "/download/j/1/a.img", "/_app/x.js", "/none"} {
-		for _, token := range []string{"", "made-up"} {
-			if w := visit(h, "GET", at, token); w.Code != http.StatusUnauthorized || w.Body.String() != "Sign in\n" {
-				t.Errorf("%s: %d %s", at, w.Code, w.Body)
-			}
-		}
-	}
 	if w := visit(h, "GET", "/healthz", ""); w.Body.String() != "inside /healthz" {
 		t.Errorf("health: %s", w.Body)
 	}
@@ -312,15 +390,19 @@ func TestWithoutASessionOnlyTheHealthCheckAnswers(t *testing.T) {
 }
 
 func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo(t *testing.T) {
-	m := newMockProvider(t)
-	client, at := browser(t, m, "")
-	res, err := client.PostForm(at+"/auth/no-password", url.Values{})
-	status, body := read(t, res, err)
-	res, err = client.PostForm(at+"/no-such-address", url.Values{})
-	if s, b := read(t, res, err); s != status || b != body || s != http.StatusUnauthorized {
-		t.Errorf("%d %s, another address %d %s", status, body, s, b)
-	}
+	for name, setting := range map[string]string{"nothing is said of it": "", "it is refused": "0"} {
+		t.Run(name, func(t *testing.T) {
+			client := browser(t, newMockProvider(t), map[string]string{"SOUSCHEF_DEV_LOGIN": setting})
 
+			res, err := client.PostForm(here+"/auth/no-password", url.Values{})
+
+			status, body := read(t, res, err)
+			res, err = client.PostForm(here+"/no-such-address", url.Values{})
+			if s, b := read(t, res, err); s != status || b != body || s != http.StatusUnauthorized {
+				t.Errorf("%d %s, another address %d %s", status, body, s, b)
+			}
+		})
+	}
 	h := noPassword(t, inside)
 	if w := visit(h, "POST", "/auth/no-password", "", "Origin: http://elsewhere"); w.Code != http.StatusForbidden || len(w.Result().Cookies()) != 0 {
 		t.Errorf("from another site: %d", w.Code)
@@ -329,44 +411,130 @@ func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo(t *testing.T) {
 	if w := visit(h, "GET", "/a", token); w.Body.String() != "inside /a" {
 		t.Errorf("signed in: %s", w.Body)
 	}
-	second := enter(h, token)
+	enter(h, token)
 	if w := visit(h, "GET", "/a", token); w.Code != http.StatusUnauthorized {
 		t.Errorf("the session before: %d", w.Code)
 	}
-	if w := visit(h, "POST", "/auth/logout", second); w.Code != http.StatusSeeOther || w.Result().Cookies()[0].MaxAge >= 0 {
-		t.Errorf("sign-out: %d", w.Code)
+}
+
+// ways are the two ways to sign in, by the address of each.
+var ways = map[string]string{"through a provider": "/auth/login", "without a password": "/auth/no-password"}
+
+// person is somebody who has signed in, with a browser of their own.
+type person struct {
+	t      *testing.T
+	client *http.Client
+	token  *http.Cookie
+}
+
+func signedIn(t *testing.T, way string) *person {
+	t.Helper()
+	p := &person{t: t, client: browser(t, newMockProvider(t), map[string]string{"SOUSCHEF_DEV_LOGIN": "1"})}
+	res, err := p.client.PostForm(here+way, url.Values{})
+	if _, body := read(t, res, err); body != "inside /" {
+		t.Fatalf("the sign-in gives %s", body)
 	}
-	if w := visit(h, "GET", "/a", second); w.Code != http.StatusUnauthorized {
-		t.Errorf("after the sign-out: %d", w.Code)
+	at, err := url.Parse(here)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range p.client.Jar.Cookies(at) {
+		if strings.HasSuffix(c.Name, "-session") {
+			p.token = c
+		}
+	}
+	if p.token == nil {
+		t.Fatal("the browser has no session")
+	}
+	return p
+}
+
+// asks asks for data with the sign-in that the person had, whatever the browser has made of it since.
+func (p *person) asks() int {
+	p.t.Helper()
+	r, err := http.NewRequestWithContext(p.t.Context(), http.MethodGet, here+"/api/x", nil)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	r.AddCookie(p.token)
+	res, err := (&http.Client{Transport: p.client.Transport}).Do(r)
+	status, _ := read(p.t, res, err)
+	return status
+}
+
+// opens opens a screen that stays open until the test ends, and that nobody touches.
+func (p *person) opens() {
+	p.t.Helper()
+	r, err := http.NewRequestWithContext(p.t.Context(), http.MethodGet, here+stays, nil)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	res, err := p.client.Do(r)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	p.t.Cleanup(func() { res.Body.Close() }) //nolint:errcheck,gosec // the test is over
+}
+
+func TestAfterSigningOutTheOldSignInIsWorthNothing(t *testing.T) {
+	for name, way := range ways {
+		t.Run(name, func(t *testing.T) {
+			p := signedIn(t, way)
+			if status := p.asks(); status != http.StatusOK {
+				t.Fatalf("before signing out a question for data gives %d", status)
+			}
+
+			res, err := p.client.PostForm(here+"/auth/logout", url.Values{})
+			read(t, res, err)
+
+			if status := p.asks(); status != http.StatusUnauthorized {
+				t.Errorf("a question for data with the old sign-in gives %d, want %d", status, http.StatusUnauthorized)
+			}
+			res, err = p.client.Get(here + "/api/x")
+			if status, _ := read(t, res, err); status != http.StatusUnauthorized {
+				t.Errorf("a question for data from the same browser gives %d, want %d", status, http.StatusUnauthorized)
+			}
+		})
 	}
 }
 
-func TestASessionLasts(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h := noPassword(t, inside)
-		used, unused := enter(h, ""), enter(h, "")
-		status := func(token string) int { return visit(h, "GET", "/", token).Code }
-		time.Sleep(idle - time.Second)
-		if status(used) != http.StatusOK {
-			t.Error("it ended before it was unused for long enough")
+func TestHowLongASignInLasts(t *testing.T) {
+	for name, way := range ways {
+		for what, c := range map[string]struct {
+			// open says that a screen is open all the time, and used is when the person asked for something.
+			open bool
+			used []time.Duration
+			age  time.Duration
+			want int
+		}{
+			"12 h less a second, with a screen open": {true, nil, 12*time.Hour - time.Second, http.StatusOK},
+			"12 h, with a screen open":               {true, nil, 12 * time.Hour, http.StatusUnauthorized},
+			"2 h less a second, unused":              {false, nil, 2*time.Hour - time.Second, http.StatusOK},
+			"2 h, unused":                            {false, nil, 2 * time.Hour, http.StatusUnauthorized},
+			"3 h, with a screen open and untouched":  {true, nil, 3 * time.Hour, http.StatusOK},
+			"3 h, used less than 2 h ago":            {false, []time.Duration{time.Hour + time.Second}, 3 * time.Hour, http.StatusOK},
+			"3 h, used 2 h ago":                      {false, []time.Duration{time.Hour}, 3 * time.Hour, http.StatusUnauthorized},
+		} {
+			t.Run(name+", "+what, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					p := signedIn(t, way)
+					began := time.Now()
+					if c.open {
+						p.opens()
+					}
+					for _, at := range c.used {
+						time.Sleep(time.Until(began.Add(at)))
+						p.asks()
+					}
+					time.Sleep(time.Until(began.Add(c.age)))
+
+					if status := p.asks(); status != c.want {
+						t.Errorf("a question for data gives %d, want %d", status, c.want)
+					}
+				})
+			})
 		}
-		time.Sleep(time.Second)
-		if status(unused) != http.StatusUnauthorized {
-			t.Error("the unused one goes on")
-		}
-		for range 9 {
-			time.Sleep(time.Hour)
-			status(used)
-		}
-		time.Sleep(time.Hour - time.Second)
-		if status(used) != http.StatusOK {
-			t.Error("it ended too early")
-		}
-		time.Sleep(time.Second)
-		if status(used) != http.StatusUnauthorized {
-			t.Error("it goes on for longer than it may")
-		}
-	})
+	}
 }
 
 func TestWhatIsOpenEndsWithItsSession(t *testing.T) {

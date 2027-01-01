@@ -4,6 +4,7 @@ package test
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"net/url"
 	"os"
 	"strings"
@@ -59,6 +60,21 @@ func Lack(t T, address, table string) (back func()) {
 		t.Helper()
 		on(t, address, "ALTER TABLE lacking RENAME TO "+quoted(table))
 	}
+}
+
+// Rows gives each row of a table of the database at an address, as PostgreSQL writes it.
+func Rows(t T, address, table string) []string {
+	t.Helper()
+	database := connect(t, address)
+	found, err := database.Query(context.Background(), "SELECT row::text FROM "+quoted(table)+" AS row")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pgx.CollectRows(found, pgx.RowTo[string])
+	if err := errors.Join(err, database.Close(context.Background())); err != nil {
+		t.Fatal(err)
+	}
+	return rows
 }
 
 // Troubles are the ways in which a storage fails at once. Each takes the database at an address into one of them; calling
