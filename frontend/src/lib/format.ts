@@ -6,12 +6,15 @@ const LARGER_UNITS = ['KiB', 'MiB', 'GiB', 'TiB'];
 export const clock = (at: number): string =>
   new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
+/** A time as a time of day with its seconds. */
+export const clockToTheSecond = (at: number): string => new Date(at).toLocaleTimeString('en-GB');
+
 /** A time as a day and a time of day. */
 export const moment = (at: number): string =>
   new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** A time as a day without its year: "14 Jan". */
-export const day = (at: number): string => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const day = (at: number): string => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /** The days that some times lie on, in the order given, each with how many of the times do. */
 export function daysOf(times: number[]): Array<{ name: string; times: number }> {

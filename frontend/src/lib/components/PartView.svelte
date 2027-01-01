@@ -3,11 +3,8 @@
   import type { Run } from '#lib/boundary';
   import { holderEnding, isBuild, type Named } from '#lib/names';
   import BuildView from './BuildView.svelte';
-  import LimitsPanel from './LimitsPanel.svelte';
-  import OutcomePanel from './OutcomePanel.svelte';
   import Panel from './Panel.svelte';
-  import PartPanel from './PartPanel.svelte';
-  import ResultsPanel from './ResultsPanel.svelte';
+  import TestsView from './TestsView.svelte';
 
   interface Props {
     run: Run;
@@ -32,11 +29,6 @@
   <Panel title={`${of.name} ${of.machine}`}><p class="missing">{note}</p></Panel>
 {:else if isBuild(part)}
   <BuildView {run} {of} build={part} {tab} {now} {pageOf} />
-{:else if part.state !== 'running'}
-  <OutcomePanel {of} tests={part} />
-  <LimitsPanel tests={part} />
-{:else if part.results}
-  <ResultsPanel {of} tests={part} results={part.results} {now} />
 {:else}
-  <PartPanel {of} {now}><p class="missing">Not recorded</p></PartPanel>
+  <TestsView {run} {of} tests={part} {now} />
 {/if}

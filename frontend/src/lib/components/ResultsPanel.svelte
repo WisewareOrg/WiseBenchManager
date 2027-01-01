@@ -1,7 +1,7 @@
-<!-- @component A test run that runs: how far it is, the test that is on, the time of each, and the results so far with the
-failures first. -->
+<!-- @component A test run that runs: how far it is, the test that is on, the time of each, and the tests so far in the order
+they ran. -->
 <script lang="ts">
-  import type { Result, TestRun } from '#lib/boundary';
+  import type { Result, Run, TestRun } from '#lib/boundary';
   import { duration, since } from '#lib/format';
   import type { Named } from '#lib/names';
   import { done, fails, progress } from '#lib/results';
@@ -9,25 +9,26 @@ failures first. -->
   import PartPanel from './PartPanel.svelte';
   import ResultBars from './ResultBars.svelte';
   import ResultLabel from './ResultLabel.svelte';
-  import ResultRow from './ResultRow.svelte';
+  import ResultList from './ResultList.svelte';
   import Verdict from './Verdict.svelte';
 
   interface Props {
+    run: Run;
     of: Named;
     tests: TestRun;
     /** Its results so far. */
     results: Result[];
     now: number;
+    /** The test that is open; empty for none. */
+    open: string;
+    onpress: (test: string) => void;
+    /** Opens a test that is pressed elsewhere than in the list. */
+    onfind: (test: string) => void;
   }
-  const { of, tests, results, now }: Props = $props();
+  const { run, of, tests, results, now, open, onpress, onfind }: Props = $props();
 
   const on = $derived(results.filter(({ outcome }) => outcome === 'running'));
   const failed = $derived(results.filter(fails));
-  /** The failures as the server gives them, and then the newest. */
-  const over = $derived([
-    ...failed,
-    ...results.filter((r) => !fails(r) && r.outcome !== 'running').sort((a, b) => b.order - a.order),
-  ]);
 </script>
 
 <PartPanel {of} {now}>
@@ -53,14 +54,8 @@ failures first. -->
       {:else}
         <p class="minor">Between tests</p>
       {/if}
-      <ResultBars {results} total={tests.total} {now} />
+      <ResultBars {results} total={tests.total} {now} onpress={onfind} />
     </div>
   </div>
-  {#if over.length > 0}
-    <ul class="list" aria-label="Results">
-      {#each over as result (result.order)}
-        <ResultRow {result} {now} />
-      {/each}
-    </ul>
-  {/if}
+  {#if results.length > 0}<ResultList {run} {tests} {results} {now} {open} {onpress} />{/if}
 </PartPanel>

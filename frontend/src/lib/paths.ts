@@ -27,3 +27,12 @@ export const fileOf = (job: string, run: string, file: string): string =>
 
 /** The whole log of a run. */
 export const logOf = (job: string, run: string): string => getGetLogUrl(job, run);
+
+/**
+ * The same log at the line with which a test began. Jenkins writes the time before each line, which tells it from the same
+ * test on another machine. A browser that cannot go to a text shows the log from its top.
+ */
+export function logAt(job: string, run: string, test: string, startedAt: number): string {
+  const line = encodeURIComponent(`[${new Date(startedAt).toISOString()}] ${test}`).replaceAll('-', '%2D');
+  return `${logOf(job, run)}#:~:text=${line}`;
+}

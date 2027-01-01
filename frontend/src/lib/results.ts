@@ -1,9 +1,35 @@
 /** What the pages say of the results of a test run. Pure. */
-import type { Result, TestRun } from './boundary';
+import type { Result, ResultOutcome, TestRun } from './boundary';
 import { duration, since } from './format';
 
+/** What a colour stands for, in the key of a graph. */
+interface Meaning {
+  word: string;
+  colour: string;
+}
+
+const FAILED = { word: 'failed', colour: 'fail' };
+
+/** The word and the colour for how a test ended; an error counts as a failure. */
+export const OUTCOMES: Record<ResultOutcome, Meaning> = {
+  passed: { word: 'passed', colour: 'ok' },
+  failed: FAILED,
+  error: FAILED,
+  skipped: { word: 'skipped', colour: 'off' },
+  unfinished: { word: 'unfinished', colour: 'unmade' },
+  running: { word: 'on now', colour: 'live' },
+};
+
+/** Those of them that some results have, always in the same order. */
+export const meaningsOf = (results: Array<{ outcome: ResultOutcome }>): Meaning[] => [
+  ...new Set(Object.values(OUTCOMES).filter((look) => results.some(({ outcome }) => OUTCOMES[outcome] === look))),
+];
+
 /** Whether a test failed or stopped on an error. */
-export const fails = ({ outcome }: Result): boolean => outcome === 'failed' || outcome === 'error';
+export const fails = ({ outcome }: Pick<Result, 'outcome'>): boolean => outcome === 'failed' || outcome === 'error';
+
+/** In the order they ran. */
+export const inOrder = (results: Result[]): Result[] => [...results].sort((a, b) => a.order - b.order);
 
 /** How many tests have been carried out or skipped; one that is on, or was cut off, is not among them. */
 export const done = (results: Result[]): number =>
@@ -15,8 +41,17 @@ export function progress({ results, total }: TestRun): string {
   return total === null ? `${String(done(results))} done` : `${String(done(results))} of ${String(total)}`;
 }
 
+/** How long a test took, or has been on. */
+export const took = (result: Result, now: number): number | null =>
+  result.outcome === 'running' ? since(result.startedAt, now) : result.ms;
+
+/** Whether a test that ended so was carried out, so that it took a time. */
+export const timed = (outcome: ResultOutcome): boolean => outcome !== 'skipped' && outcome !== 'unfinished';
+
+/** How a test ended and how long it took; the outcome alone for one that was not carried out. */
+export const endedIn = (outcome: ResultOutcome, ms: number | null): string[] =>
+  timed(outcome) ? [outcome, duration(ms)] : [outcome];
+
 /** How long a test took, or has been on; the outcome itself for one that was not carried out. */
-export function timeOf(result: Result, now: number): string {
-  if (result.outcome === 'skipped' || result.outcome === 'unfinished') return result.outcome;
-  return duration(result.outcome === 'running' ? since(result.startedAt, now) : result.ms);
-}
+export const timeOf = (result: Result, now: number): string =>
+  timed(result.outcome) ? duration(took(result, now)) : result.outcome;

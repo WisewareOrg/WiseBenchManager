@@ -1,24 +1,35 @@
-<!-- @component A test run that is over: how many of its tests passed, the time of each, every failure with its reason, and
-the rest on demand. -->
+<!-- @component A test run that is over: how many of its tests passed, the time of each, and all of them in the
+order they ran. -->
 <script lang="ts">
-  import type { ResultOutcome, TestRun } from '#lib/boundary';
+  import type { ResultOutcome, Run, TestRun } from '#lib/boundary';
   import { duration } from '#lib/format';
   import type { Named } from '#lib/names';
   import { fails } from '#lib/results';
   import Commit from './Commit.svelte';
-  import Icon from './Icon.svelte';
   import Gauge from './Gauge.svelte';
   import Panel from './Panel.svelte';
   import ResultBars from './ResultBars.svelte';
-  import ResultRow from './ResultRow.svelte';
+  import ResultList from './ResultList.svelte';
   import StandsOut from './StandsOut.svelte';
   import Verdict from './Verdict.svelte';
 
-  const { of, tests }: { of: Named; tests: TestRun } = $props();
+  interface Props {
+    run: Run;
+    of: Named;
+    tests: TestRun;
+    now: number;
+    /** The test that is open; empty for none. */
+    open: string;
+    onpress: (test: string) => void;
+    /** Opens a test that is pressed elsewhere than in the list. */
+    onfind: (test: string) => void;
+    folded: boolean;
+    onfold: (folded: boolean) => void;
+  }
+  const { run, of, tests, now, open, onpress, onfind, folded, onfold }: Props = $props();
 
   const results = $derived(tests.results ?? []);
   const failed = $derived(results.filter(fails));
-  const rest = $derived(results.filter((result) => !fails(result)));
   const count = (outcome: ResultOutcome): number => results.filter((result) => result.outcome === outcome).length;
   const carriedOut = $derived(count('passed') + failed.length);
   /** What keeps a share of passes from being told; empty when nothing does. */
@@ -28,13 +39,6 @@ the rest on demand. -->
     if (lacking > 0) return `${String(lacking)} of ${String(tests.total)} tests not recorded`;
     return carriedOut === 0 ? 'none carried out' : '';
   });
-  const others = $derived(
-    (['passed', 'skipped', 'unfinished'] as const)
-      .filter((outcome) => count(outcome) > 0)
-      .map((outcome) => `${String(count(outcome))} ${outcome}`)
-      .join(', '),
-  );
-  let open = $state(false);
 </script>
 
 {#snippet verdict()}
@@ -46,7 +50,7 @@ the rest on demand. -->
   {#if count('skipped') > 0}<span>{`${String(count('skipped'))} skipped`}</span>{/if}
 {/snippet}
 
-<Panel title={`${of.name} ${of.machine}`} columns={7}>
+<Panel title={`${of.name} ${of.machine}`} columns={7} {folded} {onfold}>
   {#snippet heading()}
     <span>{of.name}</span>
     <span class="of">{of.machine}</span>
@@ -68,26 +72,9 @@ the rest on demand. -->
           {@render verdict()}
         </Gauge>
       {/if}
-      <div class="card"><ResultBars {results} total={null} now={0} /></div>
+      <div class="card"><ResultBars {results} total={null} {now} onpress={onfind} /></div>
     </div>
-    {#if failed.length > 0}
-      <ul class="list" aria-label="Results">
-        {#each failed as result (result.order)}<ResultRow {result} now={0} />{/each}
-      </ul>
-    {/if}
-    {#if others}
-      <div>
-        <button class="row opens" aria-expanded={open} onclick={() => (open = !open)}>
-          <Icon name="open" />
-          <span>{others}</span>
-        </button>
-        {#if open}
-          <ul class="list" aria-label="Results">
-            {#each rest as result (result.order)}<ResultRow {result} now={0} />{/each}
-          </ul>
-        {/if}
-      </div>
-    {/if}
+    <ResultList {run} {tests} {results} {now} {open} {onpress} />
   {:else}
     <p class="missing">Not recorded</p>
     {#if tests.state === 'failed'}{@render verdict()}{/if}
