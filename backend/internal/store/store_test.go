@@ -147,7 +147,7 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 // A run that an older Souschef stored is read again, as far as Jenkins has it, for what that one did not keep.
 func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
 	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3, "before the steps of builds were kept": 4,
-		"before what builds made was kept": 5} {
+		"before what builds made was kept": 5, "before causes were kept": 6} {
 		t.Run(name, func(t *testing.T) {
 			at := test.Database(t)
 			shipped, err := fs.Glob(migrations, "migrations/*.up.sql")
@@ -414,6 +414,10 @@ func full() Run {
 		Steps:  []boundary.BuildStep{{Software: "kernel", Version: "6.1", Step: "compile", Start: int64(at) + 2000, Ms: 30_000, State: boundary.StepStateFailed}},
 		Load:   &boundary.Load{BucketMs: 5000, Processor: []*float64{new(0.5), nil}, Memory: []*float64{nil, nil}},
 		Missed: []boundary.Lookup{{Software: "kernel", Step: "package"}},
+		Rebuilt: []boundary.Rebuilt{
+			{Software: "kernel", Ms: new(int64(30_000)), Causes: []boundary.Cause{{Software: "tool", Step: "unpack", Inputs: []string{"SRC_URI"}}}},
+			{Software: "lib", Causes: []boundary.Cause{}, NotHeld: true}, {Software: "app"},
+		},
 		Images: []boundary.BuildImage{{Name: "orchard-image", Software: []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "74-2"}}}},
 	}}
 	return run
@@ -469,6 +473,29 @@ func TestWhatABuildDidIsStored(t *testing.T) {
 	}
 }
 
+func TestTheDependenciesOfABuildAreStored(t *testing.T) {
+	s := newShelf(t)
+	run := full()
+	graph := boundary.Graph{Software: []string{"kernel", "tool"}, Needs: [][]int{{0, 1}}}
+	run.Graphs = map[string]boundary.Graph{"apple.image": graph}
+	s.hold(run)
+	run.Graphs = nil
+	s.hold(run) // what is not given stays
+
+	for part, want := range map[string]boundary.Graph{"apple.image": graph, "apple.check.build": {}} {
+		got, err := s.Graph(t.Context(), "apple", "1", part)
+		if err != nil {
+			t.Fatalf("%s: %v", part, err)
+		}
+		same(t, "dependencies in "+part, *got, want)
+	}
+	for _, at := range [][2]string{{"2", "apple.image"}, {"1", "nobody"}, {"1", "apple.check"}} {
+		if _, err := s.Graph(t.Context(), "apple", at[0], at[1]); !errors.Is(err, ErrUnknown) {
+			t.Errorf("dependencies in build %s of run %s: %v, want that it is not known", at[1], at[0], err)
+		}
+	}
+}
+
 func TestTheKindOfPartThatARunLacksIsAnEmptyList(t *testing.T) {
 	s := newShelf(t)
 	s.hold(past(1, boundary.PartStateFailed, nil, nil))
@@ -518,6 +545,7 @@ func TestARowSaysWhatItsPartDid(t *testing.T) {
 	same(t, "names of the build", []any{image.Part, image.Label, image.Inside}, []any{new("apple.image"), new("Label of apple.image"), (*string)(nil)})
 	same(t, "lookups of the build", image.Lookups, run.Builds[0].Lookups)
 	same(t, "failures of the build", image.Failures, run.Builds[0].Failures)
+	same(t, "how much the builds made again", []any{image.Rebuilt, inner.Rebuilt}, []any{new(3), (*int)(nil)})
 	same(t, "products of the build", image.Products, run.Builds[0].Products)
 	same(t, "test run that holds the other build", inner.Inside, new("apple.check"))
 	same(t, "row of the test run", ofTest(check), row(run.Tests[0].Part, int64(run.Tests[0].StartedAt)))

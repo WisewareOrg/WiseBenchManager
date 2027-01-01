@@ -12,11 +12,12 @@ import (
 )
 
 // recorded is what a pipeline keeps of a build whose call of BitBake begins now, with the share of the processor that
-// was in use then and the version of the one piece of software in its image.
+// was in use then and the version of its software: what is in its image, and the kernel that it makes.
 func recorded(processor, version string) []byte {
 	now := time.Now().Unix()
 	return mock.Packed(map[string]string{
-		"build.json": `{"v": 1, "missed": ["kernel:do_compile"]}`,
+		"build.json": `{"v": 1, "missed": ["kernel:do_compile"], "tasks": {"kernel:do_compile": {"hash": "` + version + `", "out": "` + version +
+			`", "needs": ["lib:do_package"], "inputs": {"SRC_URI": "` + version + `"}}}}`,
 		"buildhistory/images/apple/glibc/orchard-image/installed-package-info.txt": "libfruit74 libfruit fruit " + version + " 900\n",
 		"tmp/buildstats/now/build_stats":                                           fmt.Sprintf("Build Started: %d.00 \n", now),
 		"tmp/buildstats/now/reduced_proc_stat.log":                                 fmt.Sprintf("%d\n%s 0 0\n\n", now, processor),

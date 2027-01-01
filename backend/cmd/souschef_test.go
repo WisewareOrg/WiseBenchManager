@@ -178,6 +178,8 @@ func buildAt(job, run, part string) string {
 	return "/api/builds/" + url.PathEscape(job) + "/" + url.PathEscape(run) + "/" + url.PathEscape(part)
 }
 
+func needsAt(job, run, part string) string { return buildAt(job, run, part) + "/dependencies" }
+
 // row is what the rows of every list have; a run in which nothing started has no part.
 type row struct {
 	Job, Run  string
@@ -253,7 +255,9 @@ func (h *house) past() map[string]string {
 			for _, r := range page.Rows {
 				out[runAt(r.Job, r.Run)] = h.figures(r.Job, r.Run)
 				if r.Part != nil && strings.Contains(address, "/builds/") {
-					_, out[buildAt(r.Job, r.Run, *r.Part)] = h.get(buildAt(r.Job, r.Run, *r.Part))
+					for _, address := range []string{buildAt(r.Job, r.Run, *r.Part), needsAt(r.Job, r.Run, *r.Part)} {
+						_, out[address] = h.get(address)
+					}
 				}
 			}
 		}

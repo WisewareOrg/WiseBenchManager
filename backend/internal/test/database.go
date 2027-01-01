@@ -44,6 +44,23 @@ func Database(t T) string {
 	return at.String()
 }
 
+// Outdate makes every run in the database at an address one that is to be read again, as an update does that brings a figure
+// the runs lack.
+func Outdate(t T, address string) {
+	t.Helper()
+	on(t, address, "UPDATE run SET complete = false")
+}
+
+// Lack takes one table of the database at an address away, until back puts it back.
+func Lack(t T, address, table string) (back func()) {
+	t.Helper()
+	on(t, address, "ALTER TABLE "+quoted(table)+" RENAME TO lacking")
+	return func() {
+		t.Helper()
+		on(t, address, "ALTER TABLE lacking RENAME TO "+quoted(table))
+	}
+}
+
 // Troubles are the ways in which a storage fails at once. Each takes the database at an address into one of them; calling
 // back puts it right again.
 var Troubles = map[string]func(t T, address string) (back func()){"full": Full, "refused": Refused, "gone": Gone}
