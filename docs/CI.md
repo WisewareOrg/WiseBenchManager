@@ -10,6 +10,8 @@ What runs on a change, what it enforces, and how to run it here. The rules behin
 | `codeql` | the same | the same | CodeQL finds nothing wrong in the Go, TypeScript and Python code and in the workflows |
 | `pages` | [`souschef-pages.yml`](../.github/workflows/souschef-pages.yml) | Every pull request, and `main` | The system tests: the built pages on the built server, in a browser |
 
+Every job has to pass on a change before it can be merged into `main`.
+
 ## The checks of `wise-ci`
 
 They are the organization's, in [`WisewareOrg/wise-ci`](https://github.com/WisewareOrg/wise-ci/tree/main/wise_ci), where each has a

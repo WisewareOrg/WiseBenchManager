@@ -6,7 +6,7 @@ machinery rather than documentation and has no row.
 
 | Document | Guarantees | Excludes |
 |---|---|---|
-| [`../README.md`](../README.md) | What Souschef shows, how to run, configure, copy and update it, what a pipeline has to tell it, and where the removed bench runner is | How it is built (`ARCHITECTURE.md`); a page's layout (the code) |
+| [`../README.md`](../README.md) | What Souschef shows, how to run, configure, copy and update it, and what a pipeline has to tell it | How it is built (`ARCHITECTURE.md`); a page's layout (the code) |
 | [`../SECURITY.md`](../SECURITY.md) | Where to report a vulnerability, what Souschef protects, each threat with what stands against it, and what is left to the operator | How a requirement it names is checked (its verification item) |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | The parts of Souschef, where each interface is defined, how it works, and the reason where another way was rejected | What Souschef owes its users (`requirements/README.md`); a page's layout (the code) |
 | [`../CLAUDE.md`](../CLAUDE.md) | The rules an agent follows in this repository | A decision's rejected alternative (`ARCHITECTURE.md`) |

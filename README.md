@@ -4,8 +4,6 @@
 
 It is named for the cook who checks each plate before it leaves the kitchen. Jenkins does the cooking and [bakery](https://github.com/jsmith212/bakery) keeps the pantry; Souschef watches both, and writes nothing to either. Builds and tests do not depend on it: if it is down, they carry on.
 
-The bench runner this repository once held is at the tag `v0.10.0`.
-
 ## Run it
 
 You need Docker with its compose plugin, a Jenkins that Souschef may read, and, for the build caches, a bakery.
