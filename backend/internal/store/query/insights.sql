@@ -1,10 +1,12 @@
 -- name: HeldRuns :many
 -- HeldRuns lists the past runs of a project that held a test on one kind of machine, each once for a test, the newest
 -- first: of every test held there in the 30 days up to the latest such run, or of one test alone. A run that held a test
--- twice failed it if it failed once. Of each test it gives the runs up to the last of the counted ones that carried it out.
--- Left out is a test run that named nothing but its failures, without a start or a time, and fewer tests than it had.
+-- twice failed it if it failed once, and its label is the first by name. Of each test it gives the runs up to the last of
+-- the counted ones that carried it out. Left out is a test run that named nothing but its failures, without a start or a
+-- time, and fewer tests than it had.
 WITH held AS (
-    SELECT result.test, min(result.name)::text AS name, run.id, run.job, run.number, run.started, job.name AS job_name,
+    SELECT result.test, min(result.name)::text AS name, min(part.label COLLATE "C")::text AS label, run.id, run.job,
+        run.number, run.started, job.name AS job_name,
         (CASE WHEN bool_or(result.outcome = 'failed') THEN 'failed' WHEN bool_or(result.outcome = 'error') THEN 'error'
             WHEN bool_or(result.outcome = 'passed') THEN 'passed' ELSE 'skipped' END)::text AS outcome
     FROM result
@@ -26,7 +28,7 @@ WITH held AS (
     FROM held
     WINDOW latest AS (PARTITION BY test ORDER BY started DESC, number DESC, job_name DESC)
 )
-SELECT test, name, id AS run, job_name::text AS job, number, started, outcome, until::timestamptz AS until, EXISTS (
+SELECT test, name, label, id AS run, job_name::text AS job, number, started, outcome, until::timestamptz AS until, EXISTS (
         SELECT FROM run AS newer WHERE newer.job = placed.job AND newer.number = placed.number AND newer.started > placed.started
     ) AS older
 FROM placed

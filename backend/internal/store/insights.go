@@ -49,9 +49,13 @@ func (s *Store) Insights(ctx context.Context, project, machine string) (*boundar
 	for _, test := range tests {
 		if passes, of := tally(held[test]); of > 0 {
 			out.Reliability = append(out.Reliability, boundary.Reliability{
-				Test: test, Name: held[test][0].Name, Passes: passes, Runs: of, Share: float64(passes) / float64(of),
+				Test: test, Name: held[test][0].Name, Label: held[test][0].Label,
+				Passes: passes, Runs: of, Share: float64(passes) / float64(of),
 				Latest: latest(held[test], func(r repository.HeldRunsRow) boundary.RunOutcome {
-					return boundary.RunOutcome{Job: r.Job, Run: called(r.Number, r.Older, r.Started), Outcome: boundary.ResultOutcome(r.Outcome)}
+					return boundary.RunOutcome{
+						Job: r.Job, Run: called(r.Number, r.Older, r.Started), At: r.Started.UnixMilli(),
+						Outcome: boundary.ResultOutcome(r.Outcome),
+					}
 				}),
 			})
 		}
