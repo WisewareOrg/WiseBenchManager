@@ -4,7 +4,7 @@ header: |
   Memory use during a build
 level: '5.10'
 links:
-- SYS005: 5qpaoO6w1MlFnwaS-yIQUmvLuxliCb4qqDmgW7VdJ5Y=
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
   A build that runs short of memory slows down or fails without the processor showing why.

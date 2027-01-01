@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Reason given, changed and missing
-level: 3.10.1
+level: 3.9.1
 links:
 - SRS070: FI4ls-AAURHlsfzanvRR0zjqpoRpupjtl6U25t-K1g8=
 normative: true

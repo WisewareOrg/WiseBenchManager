@@ -9,13 +9,13 @@ normative: true
 rationale: |
   When too much stands out, nothing does.
 ref: ''
-reviewed: cTTbjESKx8LGcjwqVyRdpnpvhSW1K5BQnoPRKhSFZ7Q=
-status: proposed
+reviewed: c9ZjvKJwStA6AVIgIc-U1V9A_dEG7njwIlAVVfBhQ2g=
+status: accepted
 text: |
   Souschef shall let nothing stand out except a run or a part of a run that failed, a measured value
   that is beyond a limit or has less than 10 % of one left, a build or test run that is running and
-  has been silent for 30 minutes, a statement that what is shown may be out of date or that figures
-  cannot be kept, and a line that says what is wrong.
+  has been silent for 30 minutes, and a statement that what is shown may be out of date or that
+  figures cannot be kept.
 verification-justification: |
   Test. Its check looks at things of each kind that come close to standing out; it does not try
   everything a screen can show.

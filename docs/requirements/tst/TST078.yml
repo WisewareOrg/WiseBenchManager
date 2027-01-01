@@ -4,14 +4,14 @@ header: |
   Pending: Figures not quite reached
 level: 4.5.2
 links:
-- SRS026: Fencnq14zvKCnhA4AUEMpBQlZlHq7IRLzflDBFabzUE=
+- SRS026: B-C4gemxtCB0YtPRxbqiVzmVcXp5p3bdvnhTJq4JH_4=
 normative: true
 rationale: |
   Each of these is one step away from something that does stand out. It waits for its test, due in
   pull request #236.
 ref: ''
 reviewed: iSoOaZ5N3MpS0OjCdTpncnmhIHer_UcsiMM5fu_BReg=
-status: proposed
+status: accepted
 text: |
   Given measured values with exactly the stated share left and with more, one exactly at a limit of
   zero, a running build silent for slightly less than the stated time, one that has written again

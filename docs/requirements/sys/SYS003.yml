@@ -10,13 +10,12 @@ rationale: |
   holds it up. The study of past results asks something else, and one view that tries to answer
   both answers neither well.
 ref: ''
-reviewed: TuYFB0Uiy03avtpF43fncedqiDqTpPY0hJ6Ut5UGFJw=
-status: proposed
+reviewed: CD1dm_jsOBVbNOBlMUeqBIezNoCqPX0ossUN3Qtwy-s=
+status: accepted
 text: |
   Separately from the past, Souschef shall show what is happening now, down to what every
   unfinished run is doing or waiting for.
 verification-justification: |
-  Test. It rests on the checks beneath it of what runs, what waits, what each machine does, which
-  test results are in, what a test writes, how far builds have got, what is wrong, what happens when
-  the CI server is lost, and that the past is kept apart.
+  Test. It rests on the checks beneath it of what runs, what waits, which test results are in, how
+  far builds have got, what happens when the CI server is lost, and that the past is kept apart.
 verification-method: test

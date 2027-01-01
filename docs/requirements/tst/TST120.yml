@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Idle, offline and busy
-level: 3.9.1
+level: 3.8.1
 links:
 - SRS069: 9EzIlF2IguIo7_Bm48TlhShT7rAbu1kN3Wge4EjQeWk=
 normative: true

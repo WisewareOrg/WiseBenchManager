@@ -2,9 +2,9 @@ active: true
 derived: false
 header: |
   What each machine is doing
-level: 3.9
+level: 3.8
 links:
-- SYS003: TuYFB0Uiy03avtpF43fncedqiDqTpPY0hJ6Ut5UGFJw=
+- SYS003: CD1dm_jsOBVbNOBlMUeqBIezNoCqPX0ossUN3Qtwy-s=
 normative: true
 rationale: |
   Runs share the machines, so a person who plans one wants to know what each of them is taken up

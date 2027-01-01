@@ -2,7 +2,7 @@ active: false
 derived: false
 header: |
   Pending: Tests in turn and side by side
-level: 3.11.1
+level: 3.10.1
 links:
 - SRS071: 9pmZY2c9EyFlLHcVvNiE6C3-M2ju_DKIIx9rB8F3hyo=
 normative: true
