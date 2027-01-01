@@ -300,6 +300,76 @@ func TestAMachineInTheHandsOfARunThatCannotBeRead(t *testing.T) {
 	})
 }
 
+func TestWhichPartUsesTheMachineIsANewCauseOnlyWhenBothAreKnown(t *testing.T) {
+	const pear = "/jenkins/job/pear/1"
+	for name, c := range map[string]struct {
+		before, after func(h *house, pear *baking)
+		want          []string
+	}{
+		"the part becomes known": {
+			func(h *house, _ *baking) { h.mock.Fail(pear, mock.Refuses) }, func(h *house, _ *baking) { h.mock.Mend(pear) },
+			[]string{"machine, bigbox used by pear 1 apple.compile"},
+		},
+		"the part has ended and its run keeps the machine": {
+			func(*house, *baking) {}, func(_ *house, pear *baking) { pear.run.Console.End(pear.compile) },
+			[]string{"machine, bigbox used by pear 1 apple.compile"},
+		},
+		"another part of that run uses it": {func(*house, *baking) {}, func(_ *house, pear *baking) {
+			console := pear.run.Console
+			pear.says(closes)
+			console.Step(console.Stage(pear.lane, "check (apple)", "bigbox"), "+ pytest -v checks", "===== test session starts =====")
+		}, []string{"machine, bigbox used by pear 1 apple.compile", "machine, bigbox used by pear 1 apple.check"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inHouse(t, func(h *house) {
+				user := h.bakes("pear", meadow)
+				h.mock.Machine("bigbox", "big").Use(user.run)
+				run := h.mock.Run("apple", orchard)
+				run.Console.Plan(placedPlan)
+				run.Console.Stage(run.Console.Branch("apple"), "compile (apple)", "")
+				c.before(h, user)
+				h.start()
+				h.wait()
+
+				c.after(h, user)
+				h.wait()
+
+				same(t, "what the build has waited for", causes(asks[boundary.Run](h, runAt("apple", "1")).Builds[0].Waits), c.want)
+			})
+		})
+	}
+}
+
+func TestAWaitGoesOnAfterARestartWhileItsRunCannotBeRead(t *testing.T) {
+	inHouse(t, func(h *house) {
+		const apple, off = "/jenkins/job/apple/1", "machine, bigbox offline"
+		h.mock.Machine("bigbox", "big").Offline("Unplugged")
+		h.start()
+		run := h.mock.Run("apple", orchard)
+		began := time.Now().UnixMilli()
+		run.Console.Plan(placedPlan)
+		run.Console.Stage(run.Console.Branch("apple"), "compile (apple)", "")
+		h.wait()
+
+		h.stop()
+		h.mock.Fail(apple, mock.Refuses)
+		h.start()
+		s := h.watch("now")
+		h.wait()
+
+		unread, _ := only(s, "apple")
+		same(t, "what holds the build while its run cannot be read", cause(unread.Holder), off)
+
+		h.mock.Mend(apple)
+		h.wait()
+
+		build, _ := only(s, "apple")
+		same(t, "what holds the build once its run can be read", cause(build.Holder), off)
+		assertWaited(h.t, "what the build has waited for", build.Waits, off)
+		same(t, "times of that wait", waitTimes(build.Waits), []int64{began, 0})
+	})
+}
+
 func TestRunsThatHaveNotStarted(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.ended("group/orchard", orchard, "SUCCESS")
