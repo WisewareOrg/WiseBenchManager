@@ -3,15 +3,15 @@ package main
 import (
 	"context"
 	"fmt"
-	"io"
+	"maps"
 	"net"
 	"net/http"
-	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"path/filepath"
 	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -21,36 +21,6 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
-
-// start runs the whole program against the mock Jenkins and bakery and gives its address.
-func start(t *testing.T, upstreams *mock.Mock) string {
-	t.Helper()
-	up := httptest.NewServer(upstreams)
-	t.Cleanup(up.Close)
-	pages := t.TempDir()
-	if err := os.WriteFile(filepath.Join(pages, "index.html"), []byte("the pages"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	listen := freePort(t)
-	env := map[string]string{
-		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret",
-		"BAKERY_URL": up.URL + "/bakery", "BAKERY_ORG": "org",
-		"BAKERY_PROJECTS": "orchard", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t), "SOUSCHEF_LISTEN": listen,
-	}
-	ctx, stop := context.WithCancel(t.Context())
-	done := make(chan error)
-	go func() { done <- serve(ctx, func(name string) string { return env[name] }, pages) }()
-	t.Cleanup(func() {
-		stop()
-		if err := <-done; err != nil {
-			t.Error(err)
-		}
-	})
-	at := "http://" + listen
-	waitUntilItAnswers(t, at)
-	signIn(t, at)
-	return at
-}
 
 // freePort is an address of this machine that nothing listens on.
 func freePort(t *testing.T) string {
@@ -79,70 +49,11 @@ func waitUntilItAnswers(t *testing.T, at string) {
 	t.Fatal("the server never answered")
 }
 
-// signIn makes the default client a browser that has signed in.
-func signIn(t *testing.T, at string) {
-	t.Helper()
-	if status, body := get(t, at+"/api/projects"); status != http.StatusUnauthorized {
-		t.Fatalf("before the sign-in: %d %s", status, body)
-	}
-	jar, err := cookiejar.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	http.DefaultClient.Jar = jar
-	t.Cleanup(func() { http.DefaultClient.Jar = nil })
-	res, err := http.PostForm(at+"/auth/no-password", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := res.Body.Close(); err != nil {
-		t.Error(err)
-	}
-}
-
-func get(t *testing.T, address string) (int, string) {
-	t.Helper()
-	res, err := http.Get(address) //nolint:gosec // the address is the test's own server
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := res.Body.Close(); err != nil {
-		t.Error(err)
-	}
-	return res.StatusCode, string(body)
-}
-
 func same(t *testing.T, what string, got, want any) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%s:\n got %v\nwant %v", what, got, want)
 	}
-}
-
-func TestWhatIsAtNoAddress(t *testing.T) {
-	at := start(t, mock.New(time.Now()))
-	const ended = "/api/runs/group%2Forchard/1"
-	for range 500 { // until the run has been taken in
-		if status, body := get(t, at+ended); status == http.StatusOK && strings.Contains(body, "out/apple.img") {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-
-	status, body := get(t, at+"/download/group%2Forchard/1/out/apple.img")
-	same(t, "download", []any{status, body}, []any{200, "image"})
-	for _, path := range []string{
-		"/download/group%2Forchard/1/out/other.img", "/api/runs/group%2Forchard/99", "/api/runs/group%2Forchard/1~5", "/api/nothing",
-	} {
-		status, _ := get(t, at+path)
-		same(t, "status of "+path, status, http.StatusNotFound)
-	}
-	_, page := get(t, at+"/builds/group%2Forchard/apple")
-	same(t, "page", page, "the pages")
 }
 
 func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
@@ -184,6 +95,38 @@ func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTheExampleNamesTheSettingsThatAreRead(t *testing.T) {
+	example, err := os.ReadFile("../../deploy/example.env")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var named []string
+	for _, line := range regexp.MustCompile(`(?m)^(?:# )?([A-Z][A-Z_]*)=`).FindAllSubmatch(example, -1) {
+		// Only the container of the database reads these.
+		if setting := string(line[1]); !strings.HasPrefix(setting, "POSTGRES_") {
+			named = append(named, setting)
+		}
+	}
+	env := map[string]string{
+		"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "BAKERY_URL": "http://y", "BAKERY_ORG": "org",
+		"OIDC_ISSUER": "https://id.example", "OIDC_CLIENT_ID": "souschef", "OIDC_CLIENT_SECRET": "secret", "SOUSCHEF_PUBLIC_URL": "https://souschef.example",
+		"DB_URL": "postgres://127.0.0.1:1/souschef",
+	}
+	asked := map[string]bool{}
+
+	err = serve(t.Context(), func(name string) string {
+		asked[name] = true
+		return env[name]
+	}, "")
+
+	// The database is reached for last, once every setting has been read.
+	if err == nil || !strings.Contains(err.Error(), "connection refused") {
+		t.Fatalf("the program ends with %v, want that its database does not answer", err)
+	}
+	slices.Sort(named)
+	same(t, "the settings that are read, by the example", slices.Sorted(maps.Keys(asked)), named)
 }
 
 func TestTheProgramEndsWithItsStatus(t *testing.T) {

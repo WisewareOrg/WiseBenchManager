@@ -14,8 +14,12 @@ references:
   path: backend/cmd/signin_test.go
   sha: 21fadc5e9536f581ddc1e2e597d87df35d5d7ee9d4dc49ee764b65d5d6eee60f
   type: file
-- keyword: func TestAScreenWhoseSignInEndsGetsNothingMore
-  path: backend/cmd/signin_test.go
+- keyword: func TestWhatIsOpenEndsWithItsSession
+  path: backend/internal/signin/signin_test.go
+  sha: 21fadc5e9536f581ddc1e2e597d87df35d5d7ee9d4dc49ee764b65d5d6eee60f
+  type: file
+- keyword: func TestAStreamEndsWhenItsBrowserLeaves
+  path: backend/internal/web/web_test.go
   sha: 21fadc5e9536f581ddc1e2e597d87df35d5d7ee9d4dc49ee764b65d5d6eee60f
   type: file
 - keyword: makes way for the sign-in when the sign-in has ended

@@ -1,21 +1,21 @@
 active: true
 derived: false
 header: |
-  Settings from a kept copy
+  Settings from the operator
 level: 8.5
 links:
 - SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
 normative: true
 rationale: |
-  One setting that has to be remembered is enough to make the new installation differ from the old
+  One setting that has to be remembered is enough to make a new installation differ from the old
   one.
 ref: ''
 reviewed: vngjwd9TQJmuX3Um8C1jeakCwO8E9V8t7u-T1cDU1Ts=
 status: accepted
 text: |
-  Souschef shall take on every setting of an earlier installation from a copy that its operator has
-  kept, without any of them being entered again by hand.
+  Souschef shall take every setting from what its operator gives it, without any of them being
+  entered by hand.
 verification-justification: |
-  Test. Its checks set up Souschef again and compare every setting; they do not cover how a copy
-  with secrets in it is kept safe.
+  Test. Its check compares the settings that Souschef reads with those that its operator is told of;
+  it does not cover how a copy with secrets in it is kept safe.
 verification-method: test

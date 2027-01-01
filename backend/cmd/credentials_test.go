@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
+	"github.com/coreos/go-oidc/v3/oidc/oidctest"
 )
 
 // text is what several goroutines write and a test then reads.
@@ -52,10 +54,54 @@ const (
 	repeats how = "answers with an error that repeats the request"
 )
 
+// signsIn is a provider that signs in whoever comes.
+func signsIn(key *rsa.PrivateKey) http.Handler {
+	var mu sync.Mutex
+	var nonce string
+	mux := http.NewServeMux()
+	says := func(path string, body func(at string, r *http.Request) map[string]any) {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if err := json.NewEncoder(w).Encode(body("http://"+r.Host, r)); err != nil {
+				panic(err)
+			}
+		})
+	}
+	says("/.well-known/openid-configuration", func(at string, _ *http.Request) map[string]any {
+		return map[string]any{
+			"issuer": at, "authorization_endpoint": at + "/authorize", "token_endpoint": at + "/token", "jwks_uri": at + "/keys",
+			"userinfo_endpoint": at + "/userinfo",
+		}
+	})
+	mux.Handle("/keys", &oidctest.Server{PublicKeys: []oidctest.PublicKey{{PublicKey: key.Public(), KeyID: "k", Algorithm: "RS256"}}})
+	mux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
+		back := r.FormValue("redirect_uri")
+		mu.Lock()
+		nonce = r.FormValue("nonce")
+		mu.Unlock()
+		http.Redirect(w, r, back+"?"+url.Values{"state": {r.FormValue("state")}, "code": {"code"}}.Encode(), http.StatusSeeOther) //nolint:gosec // a mock provider
+	})
+	says("/token", func(at string, r *http.Request) map[string]any {
+		client, _, _ := r.BasicAuth()
+		mu.Lock()
+		defer mu.Unlock()
+		claims, err := json.Marshal(map[string]any{
+			"iss": at, "aud": client, "sub": "dee", "nonce": nonce, "exp": time.Now().Add(time.Minute).Unix(),
+		})
+		if err != nil {
+			panic(err)
+		}
+		return map[string]any{"access_token": "a", "token_type": "Bearer", "id_token": oidctest.SignIDToken(key, "k", "RS256", string(claims))}
+	})
+	says("/userinfo", func(string, *http.Request) map[string]any {
+		return map[string]any{"sub": "dee", "groups": []string{"bench"}}
+	})
+	return mux
+}
+
 // guarded is a house whose servers each ask for a credential of its own, and that keeps all that Souschef says.
 type guarded struct {
 	*house
-	outside outside
 	// upstreams and souschef carry a request to the servers of the outside, and to Souschef.
 	upstreams, souschef http.RoundTripper
 	// credentials are those that the servers take, by the server.
@@ -103,7 +149,7 @@ func newGuarded(t *testing.T, upstreams *mock.Mock) *guarded {
 	}
 	log.SetOutput(g.log)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
-	signsIn := g.outside.signsIn(key)
+	signIn := signsIn(key)
 	up := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if g.fails(w, r) {
 			return
@@ -115,9 +161,11 @@ func newGuarded(t *testing.T, upstreams *mock.Mock) *guarded {
 			strings.HasPrefix(r.URL.Path, "/bakery/") && password != g.credentials["bakery"]:
 			w.WriteHeader(http.StatusUnauthorized)
 		case r.Host == provider:
-			signsIn.ServeHTTP(w, r)
+			signIn.ServeHTTP(w, r)
 		default:
-			g.outside.upstreams(upstreams).ServeHTTP(w, r)
+			// The mock knows one user and password of Jenkins.
+			r.SetBasicAuth("reader", "secret")
+			upstreams.ServeHTTP(w, r)
 		}
 	}))
 	// Souschef stops before the servers that it asks.

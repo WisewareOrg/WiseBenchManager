@@ -12,11 +12,11 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestWhatWasDeletedIsGoneAndWhatNeverWasIsUnknown
-  path: backend/cmd/files_test.go
+  path: backend/internal/web/answers_test.go
   sha: 720d4c708b60243917d96f5b1aab58c1afc6cd4bbf1204cfb2217d3a0a6fee60
   type: file
-- keyword: func TestWhatIsAtNoAddress
-  path: backend/cmd/main_test.go
+- keyword: func TestWhatNobodyKnowsIsNotFound
+  path: backend/internal/web/answers_test.go
   sha: da26254d2894565dd87ed8c72e43d3843ffa8deefb26c01a68ef920ffccb283c
   type: file
 reviewed: 3T_ogJiIoXN8Z2FwywRkcDRhBdJjwPFhMAzAoVM29Hs=

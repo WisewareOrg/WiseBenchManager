@@ -195,10 +195,6 @@ func listAt(project, machine, list, before string) string {
 	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/" + list + "/" + before
 }
 
-func buildsAt(project, machine, before string) string {
-	return listAt(project, machine, "builds", before)
-}
-
 func insightsAt(project, machine string) string {
 	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/insights"
 }
@@ -236,6 +232,20 @@ func buildAt(job, run, part string) string {
 }
 
 func needsAt(job, run, part string) string { return buildAt(job, run, part) + "/dependencies" }
+
+func logAt(job, run string) string { return runAt(job, run) + "/log" }
+
+func fileAt(job, run, path string) string {
+	parts := strings.Split(path, "/")
+	for i := range parts {
+		parts[i] = url.PathEscape(parts[i])
+	}
+	return "/download/" + url.PathEscape(job) + "/" + url.PathEscape(run) + "/" + strings.Join(parts, "/")
+}
+
+func outputAt(job, run, part string) string {
+	return runAt(job, run) + "/tests/" + url.PathEscape(part) + "/output"
+}
 
 // row is what the rows of every list have; a run that failed before anything in it started has no part.
 type row struct {
@@ -288,14 +298,6 @@ func (h *house) runs(project string) []string {
 	}
 	var out []string
 	for _, r := range slices.SortedFunc(maps.Values(found), func(a, b boundary.Run) int { return cmp.Compare(b.StartedAt, a.StartedAt) }) {
-		out = append(out, fmt.Sprintf("%s %s %s", r.Job, r.Run, r.State))
-	}
-	return out
-}
-
-func said(rows []boundary.BuildRow) []string {
-	var out []string
-	for _, r := range rows {
 		out = append(out, fmt.Sprintf("%s %s %s", r.Job, r.Run, r.State))
 	}
 	return out
@@ -366,48 +368,6 @@ func (h *house) undisturbed(settles func(other *house)) map[string]string {
 	defer other.stop()
 	settles(other)
 	return other.past()
-}
-
-func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
-	inHouse(t, func(h *house) {
-		var want []string
-		for n := range 101 {
-			h.mock.Ended("apple", orchard, "SUCCESS")
-			want = append(want, fmt.Sprintf("apple %d passed", n+1))
-		}
-		slices.Reverse(want)
-
-		h.start()
-		h.wait()
-
-		first := asks[boundary.BuildRows](h, buildsAt(orchard, "apple", "0"))
-		same(t, "first page", said(first.Rows), want[:100])
-		if first.Next == nil {
-			t.Fatal("the first page names no next one, though a run is left")
-		}
-		last := asks[boundary.BuildRows](h, buildsAt(orchard, "apple", *first.Next))
-		same(t, "next page", said(last.Rows), want[100:])
-		if last.Next != nil {
-			t.Errorf("the last page names a next one: %q", *last.Next)
-		}
-		for what, address := range map[string]string{
-			"a project nobody knows":           buildsAt("nobody", "-", "0"),
-			"a project no database can name":   buildsAt("\x00", "-", "0"),
-			"a kind of machine nobody knows":   buildsAt(orchard, "nobody", "0"),
-			"a place in the list that is none": buildsAt(orchard, "apple", "9999999999999.x.apple"),
-			"the insights of no project":       insightsAt("nobody", "-"),
-			"the images of no project":         imagesAt("nobody", "-", "0"),
-			"the sizes of an unknown image":    imageAt(orchard, "apple", "nobody"),
-			"a product for no kind of machine": productAt(orchard, "nobody", "orchard-image"),
-			"a test on no kind of machine":     testAt(orchard, "nobody", "a.py::test_a"),
-			"what no project made again":       rebuiltAt("nobody", "-"),
-			"what was made again for no kind":  rebuiltAt(orchard, "nobody"),
-			"the latest results of no project": latestAt("nobody", "-"),
-			"the latest results on no machine": latestAt(orchard, "nobody"),
-		} {
-			same(t, "status of the page of "+what, h.status(address), http.StatusNotFound)
-		}
-	})
 }
 
 func TestTheFiguresStay(t *testing.T) {
@@ -482,14 +442,14 @@ func (h *house) soon(what string, holds func() bool) {
 	h.t.Fatalf("not within 10 s: %s", what)
 }
 
-// takesIn waits until the first runs of the job apple have been read and stored, which is when they are known to be of their
-// project.
+// takesIn waits until the first runs of the job apple have been read whole and stored. Of a run that was only listed it is not
+// known which files it has.
 func (h *house) takesIn(runs int) {
 	h.t.Helper()
 	for n := range runs {
 		address := runAt("apple", fmt.Sprint(n+1))
 		h.soon(address+" is taken in", func() bool {
-			return h.status(address) == http.StatusOK && asks[boundary.Run](h, address).Project == orchard
+			return h.status(address) == http.StatusOK && asks[boundary.Run](h, address).Files != nil
 		})
 	}
 }

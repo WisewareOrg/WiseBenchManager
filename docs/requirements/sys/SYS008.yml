@@ -15,7 +15,7 @@ status: accepted
 text: |
   Souschef shall keep the figures of every run and its own settings for good.
 verification-justification: |
-  Test. It rests on the checks beneath it of what remains after a clean-up of the CI server, a stop,
-  and a copy put back on the same or a new installation, and of what is said when nothing can be
-  kept; making the copies is the operator's concern.
+  Test. It rests on the checks beneath it of what remains after a clean-up of the CI server and a
+  stop, of where the settings come from, and of what is said when nothing can be kept; making copies
+  is the operator's concern.
 verification-method: test

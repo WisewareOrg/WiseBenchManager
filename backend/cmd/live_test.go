@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -229,26 +228,8 @@ func TestARunThatEndsIsWholeWhileOthersHang(t *testing.T) {
 		same(t, "the past", h.runs(orchard), []string{"pear 1 failed"})
 		same(t, "its parts", test.Described(asks[boundary.Run](h, runAt("pear", "1"))), []string{"pear 1: apple.compile failed, 1 of 5", "pear 1: apple.check notrun"})
 		same(t, "its log and files", test.Kept(asks[boundary.Run](h, runAt("pear", "1"))), "log kept, "+image+" kept")
-		same(t, "its image", h.fetch(fileAt("pear", "1", image)).body, "image")
-	})
-}
-
-func TestWhatNoScreenKeepsCurrentIsNothing(t *testing.T) {
-	inHouse(t, func(h *house) {
-		h.start()
-		topics := []string{"", "other", "run:", "run:apple", "run:apple/9", "run:apple/x"}
-		s := h.watch(topics...)
-		h.wait()
-
-		got := map[string]string{}
-		for _, topic := range topics {
-			got[topic] = s.raw(topic)
-		}
-		want := maps.Clone(got)
-		for topic := range want {
-			want[topic] = "null"
-		}
-		same(t, "what the stream says of them", got, want)
+		_, kept := h.get(fileAt("pear", "1", image))
+		same(t, "its image", kept, "image")
 	})
 }
 
