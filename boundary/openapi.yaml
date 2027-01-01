@@ -779,18 +779,20 @@ components:
     RunOutcome:
       description: How a test ended in a past run.
       type: object
-      required: [job, run, outcome]
+      required: [job, run, at, outcome]
       properties:
         job: { type: string }
         run: { type: string, description: What the run goes by in addresses. }
+        at: { type: integer, format: int64, description: 'When the run started, in milliseconds since 1970.' }
         outcome: { $ref: '#/components/schemas/ResultOutcome' }
     Reliability:
       description: How often a test passes.
       type: object
-      required: [test, name, passes, runs, share, latest]
+      required: [test, name, label, passes, runs, share, latest]
       properties:
         test: { type: string }
         name: { type: string }
+        label: { type: string, description: 'The name of the set of tests it belongs to: that of the test run that held it in the last of its latest runs, and the first by name of several.' }
         passes: { type: integer, description: How many of the runs it passed in. }
         runs: { type: integer, description: 'How many past runs carried it out, of the latest 50 at most.' }
         share: { type: number, format: double, description: 'The passes among those runs, from 0 to 1.' }
