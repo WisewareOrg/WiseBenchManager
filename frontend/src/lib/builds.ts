@@ -43,7 +43,7 @@ export const area = (shares: Array<number | null>): string =>
 export const pressed = (open: string, row: string): string => (open === row ? '' : row);
 
 /** What the colours of steps mean. */
-export const COLOURS = [
+export const COLOURS: Array<{ word: string; colour: string }> = [
   { word: 'made again', colour: 'amount' },
   { word: 'reused', colour: 'unmade' },
   { word: 'failed', colour: 'fail' },

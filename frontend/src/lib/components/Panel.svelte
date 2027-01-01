@@ -11,15 +11,15 @@
     /** How many of the page's twelve columns it takes where there is room for panels side by side. */
     columns?: number;
     /** What the header says on its right. */
-    figure?: Snippet;
+    figure?: Snippet | undefined;
     /** What chooses or finds in the panel; hidden while it is folded. */
-    controls?: Snippet;
+    controls?: Snippet | undefined;
     /** Whether there is nothing to show but the header. */
     bare?: boolean;
     /** Whether it shows all it has, over the whole width. */
     deep?: boolean;
     /** Asks for all of it, or for less again; given where there is more than it shows at first. */
-    ondeep?: () => void;
+    ondeep?: (() => void) | undefined;
     /** Whether it is folded at first, and again whenever this changes. */
     folded?: boolean;
     /** Hears of it when a press folds or unfolds the panel. */

@@ -11,7 +11,7 @@
     /** How what the row shows ended. */
     state: PartState;
     /** Where the row leads, when it is a link. */
-    page?: string;
+    page?: string | undefined;
   }
   const { job, run, state, page }: Props = $props();
 </script>

@@ -4,7 +4,7 @@
 
   interface Props {
     label: string;
-    tabs: Array<{ name: string; page: string; open: boolean; count?: number }>;
+    tabs: Array<{ name: string; page: string; open: boolean; count?: number | undefined }>;
   }
   const { label, tabs }: Props = $props();
 </script>
