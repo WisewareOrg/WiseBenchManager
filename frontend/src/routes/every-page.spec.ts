@@ -5,6 +5,7 @@ import {
   type BuildRow,
   getGetBuildsUrl,
   getGetBuildUrl,
+  getGetDependenciesUrl,
   getGetImagesUrl,
   getGetImageUrl,
   getGetInsightsUrl,
@@ -134,6 +135,12 @@ const baked = (souschef: Souschef, of: Partial<Build>, what: BuildDetail): void 
     [getGetBuildUrl(JOB, '7', one.part)]: what,
   });
 };
+/** The same for why it was built, where the build has fruit, which needs water, unless nothing of that was recorded. */
+const explained = (souschef: Souschef, of: Partial<Build>, what: BuildDetail, recorded = true): void => {
+  baked(souschef, of, what);
+  const needs = recorded ? { software: ['fruit', 'water'], needs: [[0, 1]] } : { software: null, needs: null };
+  souschef.answers({ [getGetDependenciesUrl(JOB, '7', 'apple.compile')]: needs });
+};
 /** Answers for the page of the caches: the builds of the image, and what is made again. */
 const cached = (souschef: Souschef, rows: Array<Partial<BuildRow>>, again: MadeAgain = madeAgain()): void => {
   souschef.answers({
@@ -261,6 +268,24 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       baked(souschef, { state: 'failed', warnings }, detail());
     },
     out: ['Failed', 'failed', 'Build, failed, 1 m 00 s'],
+  },
+  'why a past build was built': {
+    at: runPage(JOB, '7', 'apple.compile', 'why'),
+    given: (souschef) => {
+      const causes = [{ software: 'water', step: 'fetch', inputs: ['SRC_URI'] }];
+      const rebuilt = [
+        { software: 'fruit', ms: 60_000, causes, notHeld: false },
+        { software: 'water', ms: 2000, causes, notHeld: false },
+        { software: 'stone', ms: 1000, causes: [], notHeld: true },
+      ];
+      const since = { job: JOB, run: '6', part: 'apple.compile' };
+      const changes = [{ layer: 'meta-fruit', was: '1'.repeat(40), now: null }];
+      const layers = [{ product: 'orchard-image', count: 2, since, changes }];
+      const failures = [{ software: 'fruit', step: 'compile', reason: 'no ladder' }];
+      const steps = [step({ state: 'failed' }), step({ software: 'water', state: 'stopped' })];
+      explained(souschef, { state: 'failed', failures }, detail({ steps, rebuilt, layers }));
+    },
+    out: ['Failed', 'failed', 'Build, failed, 1 m 00 s', 'fruit compile no ladder', 'fruit 1 m 00 s'],
   },
   'a past run with a test run that broke down': {
     at: runPage(JOB, '7'),
@@ -602,6 +627,30 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
     says: { Warnings: ['Not recorded'] },
   },
+  'why a past build was built that recorded nothing': {
+    at: runPage(JOB, '7', 'apple.compile', 'why'),
+    given: (souschef) => {
+      const layers = [{ product: 'orchard-image', count: null, since: null, changes: null }];
+      explained(souschef, { state: 'failed', durationMs: null }, detail({ steps: null, rebuilt: null, layers }), false);
+    },
+    says: {
+      'Layers that changed': ['Not recorded'],
+      'What set it off': ['Not recorded'],
+      'Made again': ['Not recorded'],
+    },
+  },
+  'why a past build was built that recorded neither times nor causes': {
+    at: runPage(JOB, '7', 'apple.compile', 'why'),
+    given: (souschef) => {
+      const rebuilt = [{ software: 'fruit', ms: null, causes: null, notHeld: false }];
+      explained(souschef, { state: 'failed', durationMs: null }, detail({ steps: null, rebuilt }));
+    },
+    says: {
+      'What set it off': ['Not known'],
+      'Made again': ['fruit not recorded'],
+      'Why fruit was made again': ['Not known'],
+    },
+  },
   'a past run whose tests measured nothing': {
     at: runPage(JOB, '7'),
     given: (souschef) => {
@@ -885,6 +934,19 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
     },
     shows: 'Processor in use',
     for: ['/api/live?t=status', getGetRunUrl(JOB, '7'), getGetBuildUrl(JOB, '7', 'apple.compile')],
+  },
+  'why a past build was built': {
+    at: runPage(JOB, '7', 'apple.compile', 'why'),
+    given: (souschef) => {
+      explained(souschef, {}, detail());
+    },
+    shows: 'What set it off',
+    for: [
+      '/api/live?t=status',
+      getGetRunUrl(JOB, '7'),
+      getGetBuildUrl(JOB, '7', 'apple.compile'),
+      getGetDependenciesUrl(JOB, '7', 'apple.compile'),
+    ],
   },
   'an unfinished run': {
     at: livePage(JOB, '7'),
