@@ -1,19 +1,20 @@
 active: true
 derived: false
 header: |
-  Failed tests come first
-level: 4.6
+  Tests in the order they ran
+level: 2.13
 links:
-- SYS004: 9c2GzC2xaXcFhH1C_3HlVB76fhlnzZ9pgk5cCvxScAI=
+- SYS002: null
 normative: true
 rationale: |
-  A test run can hold hundreds of passes, and a person looks at it for the few failures.
+  Whoever looks at a failure needs to see what ran before it, as that can be what caused it.
 ref: ''
 reviewed: 352CsblbzILbw4Zk7Q6i9hWDnLHGizj2jke9yAe1xuQ=
 status: accepted
 text: |
-  Wherever Souschef lists the results of a test run, it shall put the failures first.
+  Wherever Souschef lists the results of a test run, it shall put them in the order in
+  which the tests ran.
 verification-justification: |
-  Test. Its check compares the order of the list with known results; the order among the failures is
-  not settled.
+  Test. Its check compares the order of the results with a known one; whether an earlier test caused
+  a failure is left to the person.
 verification-method: test

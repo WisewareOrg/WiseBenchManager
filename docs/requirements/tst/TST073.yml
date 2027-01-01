@@ -1,13 +1,13 @@
 active: true
 derived: false
 header: |
-  Failures after passes
-level: 4.6.1
+  Failures in their place
+level: 2.13.1
 links:
 - SRS044: f1BsK3mMCaR5q_cNEiR3CD5W2aLsZH_ypQ6VqZ2ytNs=
 normative: true
 rationale: |
-  A failure that comes late is the one that a plain list would put last.
+  A failure that is taken out of its place no longer shows what ran before it.
 ref: ''
 references:
 - keyword: func TestTheResultsOfATestRun
@@ -19,7 +19,7 @@ references:
   path: frontend/src/routes/run.spec.ts
   sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
   type: file
-- keyword: shows how far a test run is, and its failures first
+- keyword: shows how far a test run is, and each test so far in the order they ran
   path: frontend/src/routes/run.spec.ts
   sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
   type: file
@@ -27,8 +27,9 @@ reviewed: t0oEhfuPCTuFeb3oz-JBZlHoqlFqJZ_wKI4vqy6EK2Q=
 status: accepted
 text: |
   Given a finished test run and a running one, in both of which tests failed or stopped on an error
-  after others had passed or been skipped. Look at every list of their results. Expect every failure
-  before every other result.
+  after others had passed or been skipped. Look at every list of their results. Expect the results in
+  the order in which the tests ran, each failure in its place among them.
 verification-justification: |
-  Test. It settles that failures come first; it does not settle the order among them.
+  Test. It settles the order for a test run that has finished and for one that goes on; it does not
+  cover tests that run at the same time.
 verification-method: test

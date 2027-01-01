@@ -14,6 +14,6 @@ status: accepted
 text: |
   On every screen, Souschef shall make what matters stand out from the rest.
 verification-justification: |
-  Test. It rests on the checks beneath it of what stands out, what comes first and what stays
-  quiet; whether these are the right things is learned in use.
+  Test. It rests on the checks beneath it of what stands out and what stays quiet; whether
+  these are the right things is learned in use.
 verification-method: test

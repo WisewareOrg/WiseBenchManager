@@ -14,7 +14,7 @@ references:
   path: backend/cmd/live_test.go
   sha: 81012101733880a65db3d8c4c53f769c8009e077f8c62db4d2c42d094b161784
   type: file
-- keyword: shows how far a test run is, and its failures first
+- keyword: shows how far a test run is, and each test so far in the order they ran
   path: frontend/src/routes/run.spec.ts
   sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
   type: file
