@@ -25,6 +25,18 @@ func keepMessages(ctx context.Context, q *repository.Queries, of Run) error {
 	return q.AddMessages(ctx, told)
 }
 
+// Messages gives the message of each of some commits that a recorded run told.
+func (s *Store) Messages(ctx context.Context, commits []string) (map[string]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, keepTime)
+	defer cancel()
+	stored, err := s.queries.MessagesOf(ctx, commits)
+	out := map[string]string{}
+	for _, c := range stored {
+		out[c.ID] = c.Message
+	}
+	return out, err
+}
+
 // commitOf is a stored commit with its message; nil when it is not known.
 func commitOf(id, message *string) *boundary.Commit {
 	if id == nil {

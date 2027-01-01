@@ -30,6 +30,9 @@ type held struct {
 	whole, seen bool
 	// saved is how it stood when it was saved last, and trouble why it could not be.
 	saved, trouble string
+	// messages are those that the storage told, by their commits, and untold why it could not be asked.
+	messages map[string]string
+	untold   string
 	// begun is closed once it has been asked for the first time.
 	begun chan struct{}
 
@@ -49,7 +52,7 @@ type held struct {
 
 // follow starts to follow a run, until its end is stored. Until it is read, all that is said of it is that it goes on.
 func (l *Live) follow(ctx context.Context, run store.Key) *held {
-	h := &held{Key: run, reading: newReading(patience), known: &store.Run{}, made: newMade(), begun: make(chan struct{})}
+	h := &held{Key: run, reading: newReading(patience), known: &store.Run{}, made: newMade(), begun: make(chan struct{}), messages: map[string]string{}}
 	h.reading.console.Watched = true
 	h.source = runs.Source{Job: run.Job, Console: h.reading.console}
 	h.source.Build = runs.Build{Number: run.Number, Building: true, Timestamp: console.Time(run.Started.UnixMilli())}
@@ -98,6 +101,7 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	run := h.read()
 	keepKnown(run, h.known)
 	keepKnown(run, stored)
+	l.name(ctx, h, run)
 	l.mu.Lock()
 	listed := l.listed
 	l.mu.Unlock()
@@ -139,6 +143,30 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 		}
 	}
 	tell(&h.trouble, fmt.Sprintf("%s #%d is not stored", h.Job, h.Number), wrong)
+}
+
+// name gives the commits that a run did not check out itself the messages that other runs told.
+func (l *Live) name(ctx context.Context, h *held, run *boundary.Run) {
+	commits := []**boundary.Commit{&run.Commit}
+	for i := range run.Tests {
+		commits = append(commits, &run.Tests[i].Commit)
+	}
+	commits = slices.DeleteFunc(commits, func(c **boundary.Commit) bool { return *c == nil || (*c).Message != nil })
+	var unknown []string
+	for _, c := range commits {
+		if _, told := h.messages[(*c).ID]; !told {
+			unknown = append(unknown, (*c).ID)
+		}
+	}
+	if len(unknown) > 0 {
+		told, err := l.past.Messages(ctx, unknown)
+		tell(&h.untold, fmt.Sprintf("the commits of %s #%d have no message", h.Job, h.Number), err)
+		maps.Copy(h.messages, told)
+	}
+	for _, c := range commits {
+		// The pages may be reading the one that is there.
+		*c = &boundary.Commit{ID: (*c).ID, Message: boundary.Known(h.messages[(*c).ID])}
+	}
 }
 
 // recall asks the storage once what it has of a run; what it gives is empty at any other time.

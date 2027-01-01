@@ -20,12 +20,8 @@ type Report struct {
 // Suite is the tests that one step reported.
 type Suite struct {
 	// Blocks are the ids of the blocks that the step is in, the nearest first.
-	Blocks     []string `json:"enclosingBlocks"`
-	Properties struct {
-		// ImageCommit is what the tested image was built from, for a run that did not build it.
-		ImageCommit string `json:"image_commit"`
-	} `json:"properties"`
-	Cases []Case `json:"cases"`
+	Blocks []string `json:"enclosingBlocks"`
+	Cases  []Case   `json:"cases"`
 }
 
 // Case is one test of a report.

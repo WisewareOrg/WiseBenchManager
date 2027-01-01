@@ -24,21 +24,6 @@ var (
 	makes = slices.Concat(leads, caches)
 )
 
-// Signature is what a task was made from. Hash is BitBake's own of all of that, and Out its unified one, which stays when
-// the output is the same as before. Inputs has a digest of each variable and file, and Needs the tasks whose output it takes.
-type Signature struct {
-	Hash   string            `json:"hash"`
-	Out    string            `json:"out"`
-	Needs  []Task            `json:"needs"`
-	Inputs map[string]string `json:"inputs"`
-}
-
-// Signatures are those of the tasks of a build; nil when they were not recorded.
-type Signatures map[Task]Signature
-
-// Signatures are those that a run kept of a build; nil when it kept none. Damaged ones give an error.
-func (f Files) Signatures() (Signatures, error) { return f.distilled().Tasks, nil }
-
 // Graph is what the pieces of software need of each other.
 func (s Signatures) Graph() boundary.Graph {
 	if s == nil {

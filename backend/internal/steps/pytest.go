@@ -60,6 +60,7 @@ var (
 	stageOf     = regexp.MustCompile(`^ERROR at (?:setup|teardown) of `)
 	closing     = regexp.MustCompile(`\bin \d[\d.]*s\b`)
 	counted     = regexp.MustCompile(`(\d+) (\w+)`)
+	testedLine  = regexp.MustCompile(`^board_commit=([0-9a-f]{40})\s*$`)
 
 	outcomes = map[string]boundary.ResultOutcome{
 		"PASSED": boundary.ResultOutcomePassed, "XPASS": boundary.ResultOutcomePassed, "FAILED": boundary.ResultOutcomeFailed,
@@ -70,6 +71,22 @@ var (
 // Start is the index of the line that a pytest session starts with, or -1.
 func Start(lines []console.Line) int {
 	return slices.IndexFunc(lines, func(l console.Line) bool { return strings.Contains(l.Text, "test session starts") })
+}
+
+// Tested is the commit that the tested image was built from, as a test run printed it last; empty when it did not. It stands
+// on a line of its own, or behind the id of a test, where pytest puts what a fixture prints.
+func Tested(lines []console.Line) string {
+	commit := ""
+	for _, l := range lines {
+		text := l.Text
+		if _, rest, begins := readID(text); begins {
+			text = rest
+		}
+		if m := testedLine.FindStringSubmatch(text); m != nil {
+			commit = m[1]
+		}
+	}
+	return commit
 }
 
 // readID takes a test's id off the start of a line; brackets in it balance, so parameters stay whole.

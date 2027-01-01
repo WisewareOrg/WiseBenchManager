@@ -6,3 +6,7 @@ SELECT told.id, told.message
 FROM (SELECT unnest(@commits::text[]) AS id, unnest(@messages::text[]) AS message) AS told
 ORDER BY told.id
 ON CONFLICT (id) DO NOTHING;
+
+-- name: MessagesOf :many
+-- MessagesOf gives those of some commits whose message is stored.
+SELECT * FROM commit_message WHERE id = ANY(@commits::text[]);

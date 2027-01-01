@@ -29,7 +29,7 @@ type part struct {
 	// calls are the BitBake calls of a build, and inside the test run it was made in.
 	calls  []*bitbake.Call
 	inside *part
-	// printed is what each step of a build printed, or the test that it was made in.
+	// printed is what each step of it printed, or for a build in a test that test.
 	printed [][]console.Line
 	// makes is what the plan says that a build makes; nil when it says nothing.
 	makes []product
@@ -51,8 +51,9 @@ type span struct {
 	// printed is what each step wrote before the session, that of the session included.
 	printed [][]console.Line
 	session *steps.Pytest
-	// at is the step that ran the session.
-	at console.Step
+	// at is the step that ran the session, and said what it printed from the start of that on.
+	at   console.Step
+	said []console.Line
 }
 
 func spans(s *stage) []span {
@@ -73,7 +74,8 @@ func spans(s *stage) []span {
 			now.steps = append(now.steps, x.ID)
 			continue
 		}
-		now.session, now.at, now.heard = steps.Read(x.Lines[start:]), x, heard(x.Lines[start:])
+		now.at, now.said = x, x.Lines[start:]
+		now.session, now.heard = steps.Read(now.said), heard(now.said)
 		out = append(out, span{})
 	}
 	return out
@@ -95,6 +97,7 @@ func (r *run) split(s *stage) {
 	builds := slices.ContainsFunc(all, func(x span) bool { return len(x.calls) > 0 })
 	if len(all) == 1 && !builds && r.next(s.lane) == test {
 		p := &part{kind: test, stage: s, session: &steps.Pytest{}, steps: all[0].steps, last: all[0].last, open: true, over: s.over}
+		p.printed = all[0].printed
 		p.started, p.ended = s.First, s.Last
 		r.add(p, words.Stage(s.Name))
 		r.report(s, []*part{p})
@@ -118,7 +121,7 @@ func (r *run) split(s *stage) {
 			continue
 		}
 		p := &part{kind: test, stage: s, session: x.session, steps: []int{x.at.ID}, last: x.heard}
-		p.started, p.ended = x.session.Started, cmp.Or(x.session.Ended, x.session.Last)
+		p.started, p.ended, p.printed = x.session.Started, cmp.Or(x.session.Ended, x.session.Last), [][]console.Line{x.said}
 		p.over = x.session.Counts != nil || s.over
 		p.open = x.session.Counts == nil && i == len(all)-2 && len(all[i+1].steps) == 0
 		if !builds {
@@ -308,7 +311,8 @@ func (r *run) machine(p *part) string {
 	return own
 }
 
-// commit is what a part built or tested; empty when nobody recorded it.
+// commit is what a part built or tested; empty when nobody recorded it. A test run whose lane built nothing tests an image
+// of another run, and says itself which; what it said last counts.
 func (r *run) commit(p *part) string {
 	if p.kind == build {
 		return r.built(p)
@@ -318,14 +322,7 @@ func (r *run) commit(p *part) string {
 			return r.built(o)
 		}
 	}
-	if r.Report != nil {
-		for _, suite := range r.Report.Suites {
-			if slices.Contains(suite.Blocks, strconv.Itoa(p.stage.ID)) && suite.Properties.ImageCommit != "" {
-				return suite.Properties.ImageCommit
-			}
-		}
-	}
-	return ""
+	return steps.Tested(slices.Concat(p.printed...))
 }
 
 // built is the checkout of the run that BitBake names among its layers, else the one of the build's stage. A pipeline

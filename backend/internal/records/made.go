@@ -2,7 +2,6 @@ package records
 
 import (
 	"cmp"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"path"
@@ -27,21 +26,6 @@ func (t *Task) UnmarshalText(text []byte) error {
 		return fmt.Errorf("%q is no task", text)
 	}
 	return nil
-}
-
-// distilled is what a pipeline keeps of BitBake's signatures in build.json. The README states its form.
-type distilled struct {
-	V     int        `json:"v"`
-	Tasks Signatures `json:"tasks"`
-}
-
-// distilled reads build.json. What it gives is empty when there is none, or one that is damaged or of another version.
-func (f Files) distilled() distilled {
-	var out distilled
-	if json.Unmarshal([]byte(f["build.json"]), &out) != nil || out.V != 1 {
-		return distilled{}
-	}
-	return out
 }
 
 // images are those that a build made. Of one that failed or was stopped before its image was whole, the kept files can

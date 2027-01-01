@@ -41,7 +41,7 @@ func (r *reading) more(ctx context.Context, jenkins upstream.Jenkins, job string
 	}
 	if !from.Build.Building {
 		from.Report = &steps.Report{}
-		err := r.ask(ctx, jenkins, at+"/testReport/api/json?tree=suites[enclosingBlocks,properties[image_commit],"+
+		err := r.ask(ctx, jenkins, at+"/testReport/api/json?tree=suites[enclosingBlocks,"+
 			"cases[className,name,status,duration,errorDetails,errorStackTrace,properties]]", from.Report)
 		if optional(err) != nil {
 			return from, err

@@ -115,10 +115,10 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
 
    ```
    "makes": [{"name": "core-image-base", "image": true, "files": ["build/out/*.wic.bz2"]},
-             {"name": "update-bundle", "image": true, "files": ["build/out/*.raucb"]}]
+             {"name": "update-bundle", "image": false, "files": ["build/out/*.raucb"]}]
    ```
 
-   `name` is the product whose build times are followed; for an image it is the name of its recipe. `files` are the archived files that are this image; a `*` stands for any part of a name between two `/`. Without `makes`, the products are the recipes whose image tasks ran, or else the label of the step, and nothing is known of which files are images.
+   `name` is the product whose build times are followed: the name of its recipe. Name every product, an update bundle too, since only a named one is kept off the list of software that is made again. `image` says that Yocto records what is in it; an update bundle has no such record, so it is `false`. `files` are the archived files that are this product, and count as built images whatever `image` says; a `*` stands for any part of a name between two `/`. Without `makes`, the products are the recipes whose image tasks ran, or else the label of the step, and nothing is known of which files are images.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
 
    A value that a test measured, with its limits and the requirements behind them, is a property of that test, `measured:<name>`, written with pytest's `record_property` and passed on by `junit` with `keepProperties: true`. Only `value` is required; `min` and `min_requirement` are the same for a smallest value:
@@ -126,6 +126,8 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    ```
    record_property("measured:boot time", '{"value": 41.2, "unit": "s", "max": 60, "max_requirement": "SRS012"}')
    ```
+
+   A test run whose lane built nothing says which commit the image it tests was built from: it prints `board_commit=<40 digits>` on a line of its own. The last such line counts.
 
 3. **What a build leaves.** BitBake's console output names every task with its time, the layers, how many outputs the caches lacked and which were made again, so nothing more is needed for that (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats` and `buildhistory/images`, both of them text. A second build of the same lane in one run is `<lane>~2`; a build inside a test has none.
 

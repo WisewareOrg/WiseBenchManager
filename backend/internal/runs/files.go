@@ -25,7 +25,7 @@ func (r *run) files() []boundary.File {
 	return out
 }
 
-// image says whether a file is an image by the plan; nil when no build of the plan says what it makes.
+// image says whether a file is one of the built images by the plan, which are the files of any product; nil when no build of the plan says what it makes.
 func (r *run) image(file string) *bool {
 	var out *bool
 	for _, l := range r.plan {
@@ -34,7 +34,7 @@ func (r *run) image(file string) *bool {
 				continue
 			}
 			is := slices.ContainsFunc(s.Makes, func(p product) bool {
-				return p.Image && slices.ContainsFunc(p.Files, func(pattern string) bool {
+				return slices.ContainsFunc(p.Files, func(pattern string) bool {
 					fits, err := path.Match(pattern, file)
 					return err == nil && fits
 				})
