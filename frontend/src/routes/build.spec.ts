@@ -151,6 +151,7 @@ for (const [name, { failures: of, lists }] of Object.entries(failures)) {
     await page.goto(HERE);
 
     await expect(timeline(page)).toBeVisible();
+    await expect(panel(page, 'Failed')).toContainText('Build');
     expect(await lines(rows(page.getByRole('main'), 'Failed steps'))).toEqual(lists);
     await expect(page.getByText('No failed step was recorded.')).toHaveCount(of.length === 0 ? 1 : 0);
   });
