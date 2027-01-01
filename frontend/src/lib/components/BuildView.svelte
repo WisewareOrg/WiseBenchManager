@@ -15,6 +15,7 @@ with why it failed if it did. -->
   import Tabs from './Tabs.svelte';
   import TimelinePanel from './TimelinePanel.svelte';
   import WarningsPanel from './WarningsPanel.svelte';
+  import WhyPanels from './WhyPanels.svelte';
 
   interface Props {
     run: Run;
@@ -37,6 +38,7 @@ with why it failed if it did. -->
     { name: over ? 'Timeline' : 'Steps', key: '' },
     ...(over
       ? [
+          { name: 'Why it was built', key: 'why' },
           { name: 'Build caches', key: 'caches' },
           { name: 'Software', key: 'software' },
         ]
@@ -72,6 +74,8 @@ with why it failed if it did. -->
   <Loading />
 {:else if detail === null}
   <p class="wide-row">This build cannot be read.</p>
+{:else if open === 'why'}
+  <WhyPanels {run} {build} {detail} />
 {:else if open === 'caches'}
   <LookupsPanel lookups={build.lookups} />
   <OutputsPanel outputs={detail.outputs} />
@@ -82,5 +86,5 @@ with why it failed if it did. -->
     <Panel title="Software"><p class="missing">This build made no image.</p></Panel>
   {/each}
 {:else}
-  <TimelinePanel {build} {detail} />
+  <TimelinePanel {build} {detail} why={pageOf(build.part, 'why')} />
 {/if}

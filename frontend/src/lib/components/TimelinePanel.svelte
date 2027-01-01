@@ -1,5 +1,5 @@
-<!-- @component The course of a build on one axis of time: how much of the machine was in use, and the steps of each piece
-of software. A moment can be pointed at, which reads out what was in use then. -->
+<!-- @component The course of a build on one axis of time: how much of the machine was in use, and the steps of each
+piece of software. A moment can be pointed at, which reads out what was in use then. -->
 <script lang="ts">
   import type { Build, BuildDetail } from '#lib/boundary';
   import { duration, share } from '#lib/format';
@@ -10,7 +10,13 @@ of software. A moment can be pointed at, which reads out what was in use then. -
   import Switch from './Switch.svelte';
   import TimelineRow from './TimelineRow.svelte';
 
-  const { build, detail }: { build: Build; detail: BuildDetail } = $props();
+  interface Props {
+    build: Build;
+    detail: BuildDetail;
+    /** The page that tells why it made its software again. */
+    why: string;
+  }
+  const { build, detail, why }: Props = $props();
 
   const FEW = 24;
   const LONGEST = 'Longest first';
@@ -105,6 +111,7 @@ of software. A moment can be pointed at, which reads out what was in use then. -
           <TimelineRow
             {piece}
             made={again.has(piece.software)}
+            {why}
             {from}
             {length}
             open={open === piece.software}

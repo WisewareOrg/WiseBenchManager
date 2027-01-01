@@ -1,5 +1,5 @@
 /** What the page of a build works out from its steps. Pure. */
-import type { BuildStep, Output } from './boundary';
+import type { BuildStep, Output, ProductLayers } from './boundary';
 import { stepName } from './names';
 
 /** A piece of software with the steps that a build took for it. */
@@ -62,4 +62,19 @@ export function outputsOf(outputs: Output[]): Array<{ software: string; steps: s
   const found = new Map<string, string[]>();
   for (const { software, step } of outputs) found.set(software, [...(found.get(software) ?? []), stepName(step)]);
   return [...found].map(([software, steps]) => ({ software, steps })).sort((a, b) => b.steps.length - a.steps.length);
+}
+
+/** What is known of the layers of a build, with the names of the products that it holds for. */
+export type SharedLayers = Omit<ProductLayers, 'product'> & { products: string[] };
+
+/** The layers of a build, once for all products of which the same is known. */
+export function layersOf(layers: ProductLayers[]): SharedLayers[] {
+  const found = new Map<string, SharedLayers>();
+  for (const { product, ...known } of layers) {
+    const key = JSON.stringify(known);
+    const shared = found.get(key) ?? { ...known, products: [] };
+    shared.products.push(product);
+    found.set(key, shared);
+  }
+  return [...found.values()];
 }

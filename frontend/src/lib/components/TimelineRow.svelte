@@ -1,5 +1,6 @@
 <!-- @component A piece of software on the timeline of a build. It opens to its steps. -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { average, duration } from '#lib/format';
   import { stepName } from '#lib/names';
   import type { Piece } from '#lib/builds';
@@ -9,12 +10,14 @@
     piece: Piece;
     /** Whether the build made it again. */
     made: boolean;
+    /** The page that tells why the build made its software again. */
+    why: string;
     from: number;
     length: number;
     open: boolean;
     onpress: () => void;
   }
-  const { piece, made, from, length, open, onpress }: Props = $props();
+  const { piece, made, why, from, length, open, onpress }: Props = $props();
   const { software, steps, ms } = $derived(piece);
 </script>
 
@@ -39,5 +42,8 @@
         </li>
       {/each}
     </ul>
+    {#if made}
+      <a class="button why" href={resolve(`${why}#${encodeURIComponent(software)}`)}>Why it was built</a>
+    {/if}
   {/if}
 </li>
