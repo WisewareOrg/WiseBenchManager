@@ -70,11 +70,11 @@ type Run struct {
 	Complete bool
 }
 
-// Known is a run that is stored, with the paths of its files and the mark it has.
+// Known is a run that is stored, with its files and the mark it has.
 type Known struct {
 	Key
 	Complete bool
-	Files    []string
+	Files    []boundary.File
 	Gone     Gone
 }
 
@@ -130,7 +130,9 @@ func (s *Store) Known(ctx context.Context) ([]Known, error) {
 	out := []Known{}
 	for _, r := range stored {
 		run := Key{r.Name, int(r.Number), r.Started.UTC()}
-		out = append(out, Known{run, r.Complete, r.Files, Gone{run, r.LogGone, r.Gone}})
+		var files []boundary.File
+		err = errors.Join(err, json.Unmarshal(r.Files, &files))
+		out = append(out, Known{run, r.Complete, files, Gone{run, r.LogGone, r.Gone}})
 	}
 	return out, err
 }

@@ -21,9 +21,10 @@ SET ended = EXCLUDED.ended, state = EXCLUDED.state, commit_id = EXCLUDED.commit_
 RETURNING id;
 
 -- name: KnownRuns :many
--- KnownRuns lists every run that is stored, with the paths of its files and of those that are gone.
+-- KnownRuns lists every run that is stored, with its files, written as in the contract, and the paths of those that are gone.
 SELECT job.name, run.number, run.started, run.complete, run.log_gone,
-    coalesce(array_agg(file.path ORDER BY file.ord) FILTER (WHERE file.path IS NOT NULL), '{}')::text[] AS files,
+    coalesce(json_agg(json_build_object('path', file.path, 'size', file.size, 'image', file.image, 'deleted', file.gone)
+        ORDER BY file.ord) FILTER (WHERE file.path IS NOT NULL), '[]')::json AS files,
     coalesce(array_agg(file.path ORDER BY file.ord) FILTER (WHERE file.gone), '{}')::text[] AS gone
 FROM run
 JOIN job ON job.id = run.job

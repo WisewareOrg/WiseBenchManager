@@ -77,7 +77,7 @@ func images(of boundary.Build, calls []*bitbake.Call, files Files) []boundary.Bu
 
 // software is what Yocto's buildhistory lists for an image, by name; nil when that was not kept or is damaged. A line has
 // the name a package is installed under, which can hold the version of a library, then its own name, that of its recipe,
-// and its version.
+// and its version. The packages of a kernel hold the version in their own name too.
 func (f Files) software(machine, image string) []boundary.Software {
 	at := path.Join("buildhistory/images", strings.ReplaceAll(machine, "-", "_"), "*", image, "installed-package-info.txt")
 	names := slices.Sorted(maps.Keys(f))
@@ -94,8 +94,22 @@ func (f Files) software(machine, image string) []boundary.Software {
 		if len(words) < 4 {
 			return nil
 		}
-		out = append(out, boundary.Software{Name: words[1], Software: words[2], Version: words[3]})
+		out = append(out, boundary.Software{Name: unversioned(words[1], words[3]), Software: words[2], Version: words[3]})
 	}
 	slices.SortFunc(out, func(a, b boundary.Software) int { return cmp.Compare(a.Name, b.Name) })
 	return out
+}
+
+// unversioned is the name of a package without its version, so that an upgrade gives the same name. A name has the version
+// as one of the words between its dashes, and only as far as the source of the software has it: `6.12.3` of `1:6.12.3+git`.
+func unversioned(name, version string) string {
+	_, after, epoch := strings.Cut(version, ":")
+	if epoch {
+		version = after
+	}
+	if i := strings.IndexAny(version, "+~-"); i >= 0 {
+		version = version[:i]
+	}
+	words := slices.DeleteFunc(strings.Split(name, "-"), func(word string) bool { return word == version })
+	return strings.Join(words, "-")
 }

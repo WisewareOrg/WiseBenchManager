@@ -24,12 +24,14 @@ const (
 	patience = 4 * time.Second
 )
 
-// Live holds what the pages show. Three kinds of loop keep it current, and none waits for another: one lists the runs,
-// one for each unfinished run follows it, and one takes the ended ones into the storage.
+// Live holds what the pages show. Four kinds of loop keep it current, and none waits for another: one lists the runs,
+// one for each unfinished run follows it, one takes the ended ones into the storage, and one reads the build caches.
 type Live struct {
 	jenkins upstream.Jenkins
-	past    *store.Store
-	loops   sync.WaitGroup
+	// bakery is nil when there is none.
+	bakery *upstream.Bakery
+	past   *store.Store
+	loops  sync.WaitGroup
 	// first is closed once Jenkins has been asked once, and once sees to it that this happens once.
 	first chan struct{}
 	once  sync.Once
@@ -53,12 +55,21 @@ type Live struct {
 	// unkept says why figures could not be kept the last time, by their run; without a run it is of what Jenkins deleted,
 	// or of what the storage was asked at the start.
 	unkept map[store.Key]string
+
+	// caches are what was read of the build caches; nil until bakery has said once which there are. Unlisted says why it did
+	// not the last time.
+	caches   map[upstream.Cache]stock
+	unlisted string
+	// screens counts the open ones that show what goes on, and watched is closed while there is one.
+	screens int
+	watched chan struct{}
 }
 
-// New makes a Live that reads Jenkins and keeps the past in the storage.
-func New(jenkins upstream.Jenkins, past *store.Store) *Live {
+// New makes a Live that reads Jenkins and bakery and keeps the past in the storage.
+func New(jenkins upstream.Jenkins, bakery *upstream.Bakery, past *store.Store) *Live {
 	return &Live{
-		jenkins: jenkins, past: past, first: make(chan struct{}), changed: make(chan struct{}), probed: make(chan struct{}),
+		jenkins: jenkins, bakery: bakery, past: past,
+		first: make(chan struct{}), changed: make(chan struct{}), probed: make(chan struct{}), watched: make(chan struct{}),
 		health: boundary.Health{Error: new("Jenkins has not answered yet")},
 		held:   map[store.Key]*held{}, known: map[store.Key]store.Known{}, unkept: map[store.Key]string{},
 	}
@@ -71,6 +82,7 @@ func (l *Live) Run(ctx context.Context) {
 	l.probe(ctx)
 	l.loops.Go(func() { every(ctx, l.probe) })
 	l.loops.Go(func() { every(ctx, taken.pass) })
+	l.loops.Go(func() { l.tend(ctx) })
 	l.loops.Wait()
 }
 
@@ -141,7 +153,9 @@ func (l *Live) Topic(name string) any {
 
 // now is what goes on. A run that has ended is not in it, also while its end is not stored yet.
 func (l *Live) now() boundary.Now {
-	out := boundary.Now{Runs: []boundary.Run{}, Queued: []boundary.Queued{}, Unread: []boundary.Unread{}}
+	out := boundary.Now{
+		Runs: []boundary.Run{}, Queued: []boundary.Queued{}, Unread: []boundary.Unread{}, Caches: l.stocks(), Images: l.images(),
+	}
 	for _, k := range slices.SortedFunc(maps.Keys(l.held), func(a, b store.Key) int {
 		return cmp.Or(b.Started.Compare(a.Started), cmp.Compare(a.Job, b.Job))
 	}) {
@@ -220,9 +234,8 @@ func (l *Live) save(ctx context.Context, run store.Run) error {
 	if err != nil {
 		return err
 	}
-	stored := store.Known{Key: run.Key, Complete: run.Complete, Gone: store.Gone{Key: run.Key}}
+	stored := store.Known{Key: run.Key, Complete: run.Complete, Files: run.Files, Gone: store.Gone{Key: run.Key}}
 	for _, f := range run.Files {
-		stored.Files = append(stored.Files, f.Path)
 		if f.Deleted {
 			stored.Gone.Files = append(stored.Gone.Files, f.Path)
 		}

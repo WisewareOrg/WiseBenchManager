@@ -16,6 +16,9 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/runs"
 )
 
+// recordsOf begins the path of every file that the pipeline keeps for Souschef.
+const recordsOf = "records/"
+
 // made is what the builds of a run did, by their part.
 type made struct {
 	details map[string]boundary.BuildDetail
@@ -65,7 +68,7 @@ func archiveOf(run *boundary.Run, of boundary.Build) string {
 	if of.Inside != nil || of.Machine == nil {
 		return ""
 	}
-	name, n := "records/"+*of.Machine, 1
+	name, n := recordsOf+*of.Machine, 1
 	for _, b := range run.Builds {
 		if b.Key == of.Key {
 			break

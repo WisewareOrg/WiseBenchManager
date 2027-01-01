@@ -216,9 +216,9 @@ func (l *listing) gone(run store.Known) store.Gone {
 		kept[file.Path] = true
 	}
 	out := store.Gone{Key: run.Key, Log: l.lacks(run.Key), Files: []string{}}
-	for _, path := range run.Files {
-		if !kept[path] {
-			out.Files = append(out.Files, path)
+	for _, f := range run.Files {
+		if !kept[f.Path] {
+			out.Files = append(out.Files, f.Path)
 		}
 	}
 	return out

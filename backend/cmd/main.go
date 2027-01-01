@@ -96,7 +96,7 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 		only := strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' })
 		bakery = &upstream.Bakery{URL: at, Org: env("BAKERY_ORG"), Only: only, Transport: over}
 	}
-	all := live.New(jenkins, past)
+	all := live.New(jenkins, bakery, past)
 	answers := web.Server{Live: all, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Past: past, Pages: pages}
 	ctx, cancel := context.WithCancel(ctx)
 	var loops sync.WaitGroup

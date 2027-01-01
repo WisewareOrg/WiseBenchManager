@@ -28,7 +28,7 @@ SOUSCHEF_ENV_FILE=/path/to/souschef.env sh start.sh
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | what the database's container is made with; `DB_URL` names the same | |
 | `JENKINS_URL`, `JENKINS_USER`, `JENKINS_PASSWORD` | Jenkins, read access | required |
 | `BAKERY_URL` | bakery as the server reaches it; without it nothing is known of the caches | unset |
-| `BAKERY_ORG`, `BAKERY_PROJECTS` | the org to read, and its projects (default all); the server signs in with bakery's no-password account | |
+| `BAKERY_ORG`, `BAKERY_PROJECTS` | the org to read, and its projects (default all); the server signs in with bakery's no-password account. Of a project, the caches of the kinds `sstate` and `downloads` are read, and no other | |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID` | the OpenID Connect provider people sign in with, and Souschef's name there | unset |
 | `OIDC_CLIENT_SECRET_FILE` or `OIDC_CLIENT_SECRET` | a file with the secret agreed with the provider, or the secret | unset |
 | `OIDC_ALLOWED_GROUPS` | the groups let in, separated by commas | everyone the provider signs in |
@@ -149,7 +149,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
 
 `boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
 
-Three kinds of loop read Jenkins, and none waits for another. One reads the list of runs, the machines and the queue every 3 s, which also shows whether Jenkins answers. Each unfinished run is followed by a loop of its own, right after that (the annotated console from a byte offset, the stage data, the files); it is held in memory, and saved when one of its parts starts, ends or waits for something else. What a part waited for is known only from watching: where nobody watched, it is not recorded. The third takes every run that has ended into the database, with its builds, test runs and results, one at a time, so it stays known after Jenkins deletes it. Requests read from memory and from the database, and changes are pushed to the browser over one event stream.
+Three kinds of loop read Jenkins, and none waits for another. One reads the list of runs, the machines and the queue every 3 s, which also shows whether Jenkins answers. Each unfinished run is followed by a loop of its own, right after that (the annotated console from a byte offset, the stage data, the files); it is held in memory, and saved when one of its parts starts, ends or waits for something else. What a part waited for is known only from watching: where nobody watched, it is not recorded. The third takes every run that has ended into the database, with its builds, test runs and results, one at a time, so it stays known after Jenkins deletes it. While a page shows what goes on, a fourth loop reads bakery's build caches every 5 s, each on its own: the files of a cache are listed and added up, because bakery's own sum can be older than 10 s. Requests read from memory and from the database, and changes are pushed to the browser over one event stream.
 
 The logs and files stay in Jenkins and are passed on from there; the database has the list of files, and which of them, and which logs, Jenkins has deleted since. When Jenkins stops answering, the last data is kept, and the stream says since when it is old. An unfinished run that Jenkins no longer has is closed at its last output, and goes on if Jenkins has it again.
 

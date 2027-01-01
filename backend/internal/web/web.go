@@ -221,6 +221,9 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 // tell sends a topic whenever it changes, until the context ends. While the storage cannot be read, the page keeps what
 // it was sent.
 func (s Server) tell(ctx context.Context, topic string, send func(string) error) {
+	if topic == "now" {
+		defer s.Live.Watch()()
+	}
 	sent := ""
 	var broken error
 	for broken == nil && ctx.Err() == nil {
