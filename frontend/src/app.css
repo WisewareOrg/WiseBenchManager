@@ -47,6 +47,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .top > .icon { width: 16px; height: 16px; stroke: currentColor; }
 .top > span + .icon, .item > span + .icon { width: 12px; height: 12px; stroke: var(--ink-3); transform: rotate(-90deg); }
 .top[aria-expanded='true'] > span + .icon, .item[aria-expanded='true'] > span + .icon { transform: none; }
+.top[target] > span + .icon, .item[target] > span + .icon { transform: none; }
 .top:hover, a.item:hover, button.item:hover { background: var(--raised); color: var(--ink); }
 .below { display: grid; grid-template-rows: 0fr; visibility: hidden; }
 .below > div { min-height: 0; overflow: hidden; }
@@ -229,6 +230,7 @@ main > [role="status"] { margin-bottom: calc(-1 * var(--s2)); }
 .opens:hover { background: var(--raised); }
 .opens[aria-expanded='false'] .icon { transform: rotate(-90deg); }
 .panels .button { padding: 5px 10px; border-radius: 8px; white-space: nowrap; }
+.button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .panels .button:hover:not([aria-current]) { background: #4a4a4a; }
 a.name::after { content: ''; position: absolute; inset: 0; }
 .tile:has(a.name) { position: relative; }

@@ -11,6 +11,8 @@
     out: 'M6.5 2H3v12h3.5M10 4.5L13.5 8 10 11.5M13.5 8H6.5',
     menu: 'M2 4h12M2 8h12M2 12h12',
     shut: 'M3 3l10 10M13 3L3 13',
+    links: 'M6.5 9.5l3-3M7 4.5l1.6-1.6a3.2 3.2 0 0 1 4.5 4.5L11.5 9M9 11.5l-1.6 1.6a3.2 3.2 0 0 1-4.5-4.5L4.5 7',
+    away: 'M4 12l8-8M6 4h6v6',
   };
 
   const { name }: { name: keyof typeof PATHS } = $props();

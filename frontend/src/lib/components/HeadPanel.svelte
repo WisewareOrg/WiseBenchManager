@@ -5,6 +5,7 @@ here. -->
   import { clock, duration, moment, since } from '#lib/format';
   import { holderEnding, lanes, type Named, wholeRunName } from '#lib/names';
   import Commit from './Commit.svelte';
+  import Icon from './Icon.svelte';
   import Key from './Key.svelte';
   import Mark from './Mark.svelte';
   import Panel from './Panel.svelte';
@@ -85,6 +86,11 @@ here. -->
   {#snippet figure()}
     <span>{moment(run.startedAt)}</span>
     <span>{took}</span>
+    {#if run.jenkins !== null}
+      <a class="button" href={run.jenkins} target="_blank" rel="noopener external">
+        Open in Jenkins<Icon name="away" />
+      </a>
+    {/if}
   {/snippet}
   <div class="facts">
     <Commit commit={run.commit} />
