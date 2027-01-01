@@ -629,7 +629,7 @@ func TestWhatNoScreenKeepsCurrentIsNothing(t *testing.T) {
 	})
 }
 
-func TestAMeasuredValueIsKeptWithItsRun(t *testing.T) {
+func TestAMeasuredValueIsKeptWithItsRunAndRanked(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.start()
 		run := h.mock.Run("apple", orchard)
@@ -649,5 +649,14 @@ func TestAMeasuredValueIsKeptWithItsRun(t *testing.T) {
 			Name: "boot time", Value: 75, Unit: new("s"), Left: new(-0.25), Standing: new(boundary.StandingBeyond),
 			Limits: []boundary.Limit{{Kind: boundary.LimitKindMax, Bound: 60, Requirement: new("SRS012"), Distance: -15}},
 		}})
+
+		insights := asks[boundary.Insights](h, insightsAt(orchard, "apple"))
+		history := asks[boundary.TestHistory](h, testAt(orchard, "apple", "checks/test_a.py::test_boot"))
+
+		if len(insights.Margins) != 1 || len(history.Values) != 1 || len(history.Values[0].Points) != 1 {
+			h.t.Fatalf("insights %+v and history %+v, want the one value in each", insights, history)
+		}
+		same(t, "what is left of its limit", insights.Margins[0].Value, found.Tests[0].Results[0].Values[0])
+		same(t, "the value in the history of its test", history.Values[0].Points[0].Value, &found.Tests[0].Results[0].Values[0])
 	})
 }

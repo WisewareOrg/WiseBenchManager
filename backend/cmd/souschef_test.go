@@ -154,6 +154,14 @@ func buildsAt(project, machine, before string) string {
 	return listAt(project, machine, "builds", before)
 }
 
+func insightsAt(project, machine string) string {
+	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/insights"
+}
+
+func testAt(project, machine, test string) string {
+	return listAt(project, machine, "tests/of", url.PathEscape(test))
+}
+
 func runAt(job, run string) string {
 	return "/api/runs/" + url.PathEscape(job) + "/" + url.PathEscape(run)
 }
@@ -232,6 +240,14 @@ func (h *house) past() map[string]string {
 			_, out[address] = h.get(address)
 			for _, r := range page.Rows {
 				out[runAt(r.Job, r.Run)] = h.figures(r.Job, r.Run)
+			}
+		}
+		for _, m := range p.Machines {
+			address := insightsAt(p.Project, m.Machine)
+			_, out[address] = h.get(address)
+			for _, r := range asks[boundary.Insights](h, address).Reliability {
+				address := testAt(p.Project, m.Machine, r.Test)
+				_, out[address] = h.get(address)
 			}
 		}
 	}
@@ -349,6 +365,8 @@ func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 			"a project no database can name":   buildsAt("\x00", "-", "0"),
 			"a kind of machine nobody knows":   buildsAt(orchard, "nobody", "0"),
 			"a place in the list that is none": buildsAt(orchard, "-", "9999999999999.x.apple"),
+			"the insights of no project":       insightsAt("nobody", "-"),
+			"a test on no kind of machine":     testAt(orchard, "nobody", "a.py::test_a"),
 		} {
 			same(t, "status of the page of "+what, h.status(address), http.StatusNotFound)
 		}
