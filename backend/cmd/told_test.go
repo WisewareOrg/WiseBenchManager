@@ -89,8 +89,9 @@ func TestEachCommitHasItsOwnMessage(t *testing.T) {
 		known, unnamed := h.checks(second, reaches, first), h.checks(second, reaches, unknown)
 		h.wait()
 
-		same(t, "a run that tests what an older one built, while it goes on", h.commits("3"), all("1 "+climbs, "run", "part"))
-		same(t, "a run that tests what no run built, while it goes on", h.commits("4"), all("3 without a message", "run", "part"))
+		// What they test stands in their reports, which are read once they have ended.
+		same(t, "a run that tests what an older one built, while it goes on", h.commits("3"), all("none", "run", "part"))
+		same(t, "a run that tests what no run built, while it goes on", h.commits("4"), all("none", "run", "part"))
 
 		known.End("SUCCESS")
 		unnamed.End("SUCCESS")
