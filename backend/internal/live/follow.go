@@ -105,21 +105,7 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	keepKnown(run, h.known)
 	keepKnown(run, stored)
 	l.name(ctx, h, run)
-	l.mu.Lock()
-	listed := l.listed
-	l.mu.Unlock()
-	if listed == nil || !listed.lacks(h.Key) {
-		run.Jenkins = new(l.jenkins.Page(h.Job, h.Number))
-	}
-	var cut []string
-	if listed != nil && run.EndedAt == 0 {
-		cut = building(run)
-		if as, there := listed.runs[h.Key]; listed.lacks(h.Key) {
-			closed(run, boundary.PartStateUnknown, lastOutput(run))
-		} else if err != nil && there && !as.Building {
-			closed(run, runs.Ended(as.Result), endOf(as))
-		}
-	}
+	cut := l.asListed(h, run, err == nil)
 	waited(run, joined(waitsOf(stored), waitsOf(h.known)), h.whole, h.source.At)
 	now := record(h.Key, run)
 	now.Details, now.Layers = richer(stored.Details, h.known.Details), overlaid(stored.Layers, h.known.Layers)
@@ -150,6 +136,27 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 		}
 	}
 	tell(&h.trouble, fmt.Sprintf("%s #%d is not stored", h.Job, h.Number), wrong)
+}
+
+// asListed gives a run what the list of the runs knows of it: its page in Jenkins and, where its console does not tell or
+// was not read, its end. It gives the builds that the end cut off.
+func (l *Live) asListed(h *held, run *boundary.Run, read bool) []string {
+	l.mu.Lock()
+	listed := l.listed
+	l.mu.Unlock()
+	if listed == nil || !listed.lacks(h.Key) {
+		run.Jenkins = new(l.jenkins.Page(h.Job, h.Number))
+	}
+	if listed == nil || run.EndedAt != 0 {
+		return nil
+	}
+	cut := building(run)
+	if as, there := listed.runs[h.Key]; listed.lacks(h.Key) {
+		closed(run, boundary.PartStateUnknown, lastOutput(run))
+	} else if !read && there && !as.Building {
+		closed(run, runs.Ended(as.Result), endOf(as))
+	}
+	return cut
 }
 
 // name gives the commits that a run did not check out itself the messages that other runs told.
