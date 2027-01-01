@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Secrets stay secret
+level: 7.12
+links:
+- SYS007: ldtqV5H9E1sdcl82n_2SSVFCrC1LEark1Unm6tgOtVY=
+normative: true
+rationale: |
+  With one of these, somebody could get in whom nobody let in, here or at a server that Souschef
+  reads.
+ref: ''
+reviewed: ICFdxM-J3xRbOXVz1MrdG6M3xScS9h-hyX89Je3x-UY=
+status: proposed
+text: |
+  Souschef shall reveal to nobody a secret among its settings or another person's sign-in.
+verification-justification: |
+  Test. Its checks look for known secrets in what Souschef answers, logs and stores; a secret that a
+  build printed into its own log is not covered.
+verification-method: test

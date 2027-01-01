@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Scripts in a log and in files
+level: 7.10.2
+links:
+- SRS078: XJae4lT_eDHfadf7LzGJsk7Thd9WTw3DgL-DgQt4Udg=
+normative: true
+rationale: |
+  A log or a file that is opened by itself has no screen around it that could keep a script still.
+  It waits for its test, due in pull request #236.
+ref: ''
+reviewed: Z_hvM7zj5PolS0vXL5vZ0ygPxBhPqgPybhZBRuShq64=
+status: proposed
+text: |
+  Given a run whose log holds a script and that keeps files of kinds in which a browser would run
+  one. As a person who is signed in, open the log and each file at its own address. Expect none of
+  the scripts to run.
+verification-justification: |
+  Test. It settles the log and the kinds of file that it tries; it rests on a browser that does with
+  a file as it is told.
+verification-method: test

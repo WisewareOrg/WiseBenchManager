@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Names made to reach further
+level: 7.11.2
+links:
+- SRS079: QOY5osimYvuiuqQOi9oQ0QFPQOmLHceRnR7JrHPRzNg=
+normative: true
+rationale: |
+  Every name in an address is the person's to choose, not only that of a file. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: e_VX48YhsvxDblVvTTX1IH5a0XJSIoIVQnxssNJsNrk=
+status: proposed
+text: |
+  Given a person who is signed in. Let them ask for data by names made to change what is asked of
+  the storage or of the CI server, and for pages by paths that lead out of the pages. Expect nothing
+  to be given from the storage, the CI server or Souschef's own host for any of them.
+verification-justification: |
+  Test. It settles the forms of name and path that it tries, for each kind of data that exists when
+  it runs.
+verification-method: test

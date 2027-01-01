@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Other websites
+level: 7.9
+links:
+- SYS007: ldtqV5H9E1sdcl82n_2SSVFCrC1LEark1Unm6tgOtVY=
+normative: true
+rationale: |
+  A browser can send a person's sign-in along when another website makes it ask, so that website
+  could take what the person may see, or sign them out.
+ref: ''
+reviewed: jrCH_Rnz9d523JQPP9MbBU1bVLZesHPo4KOOxhiPR60=
+status: proposed
+text: |
+  Souschef shall not let another website use a person's sign-in.
+verification-justification: |
+  Test. Its check lets other websites try from the person's browser; it rests on a browser that
+  keeps websites apart as the common ones do.
+verification-method: test

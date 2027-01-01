@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Scripts in what the screens show
+level: 7.10.1
+links:
+- SRS078: XJae4lT_eDHfadf7LzGJsk7Thd9WTw3DgL-DgQt4Udg=
+normative: true
+rationale: |
+  One text that is shown in another way than the rest would be enough. It waits for its test, due in
+  pull request #236.
+ref: ''
+reviewed: nrOecu0uiZFRAkcPrUMQ2feBhtewJrDJsk2SKwQ23B4=
+status: proposed
+text: |
+  Given runs, images and caches in which every text that a build, a test or a person could choose
+  holds a script. As a person who is signed in, open every screen that shows such a text. Expect
+  none of the scripts to run.
+verification-justification: |
+  Test. It settles the texts and screens that exist when it runs, each with the forms of script that
+  it tries.
+verification-method: test
