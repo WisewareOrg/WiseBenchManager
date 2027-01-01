@@ -4,7 +4,7 @@ import { buildsPage } from '../support/addresses';
 const BUILDS = buildsPage('https://git.example/group/orchard.git', 'apple');
 /** Every kind of page, with something that it shows. */
 const PAGES = [
-  { name: 'Live', at: '/', shows: 'Live' },
+  { name: 'Now', at: '/', shows: 'orchard #3' },
   { name: 'Builds', at: BUILDS, shows: 'group/orchard #1' },
 ];
 const WIDTHS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };

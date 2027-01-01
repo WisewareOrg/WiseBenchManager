@@ -1,6 +1,7 @@
 import { getGetBuildsUrl, getGetProjectsUrl } from '../lib/boundary';
+import { lines } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { buildRow, project, status } from '../../tests/support/views';
+import { at, build, buildRow, cache, now, project, run, status } from '../../tests/support/views';
 
 const LOST = 'Souschef has not answered since 12:00. What is shown may be out of date.';
 
@@ -132,4 +133,101 @@ test('makes way for the sign-in when the sign-in has ended', async ({ page, sous
   souschef.refuse(401);
 
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+});
+
+/** What Souschef says of itself, and the statement that then stands on the open page. */
+const statements: Record<string, { of: Parameters<typeof status>[0]; says: string }> = {
+  'Jenkins is lost': {
+    of: { jenkins: { ok: false, error: 'Jenkins did not answer in time', at: at('11:32:00') } },
+    says: 'Jenkins has not answered since 11:32. What is shown may be out of date.',
+  },
+  'Jenkins has never answered': {
+    of: { jenkins: { ok: false, error: 'Jenkins has not answered yet', at: null } },
+    says: 'Jenkins has not answered yet.',
+  },
+  'figures are not kept': {
+    of: { keeping: { ok: false, error: 'the storage is full' } },
+    says: 'Figures cannot be kept: the storage is full.',
+  },
+};
+for (const [name, { of, says }] of Object.entries(statements)) {
+  test(`says so while ${name}, and keeps what it shows`, async ({ page, souschef }) => {
+    const shown = page.getByRole('heading', { name: 'orchard #7', exact: true });
+    souschef.send('now', now({ runs: [run()] }));
+    await page.goto('/');
+    await expect(shown).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('');
+
+    souschef.send('status', status(of));
+    await expect(page.getByRole('status')).toHaveText(says);
+    await expect(shown).toBeVisible();
+
+    souschef.send('status', status());
+    await expect(page.getByRole('status')).toHaveText('');
+  });
+}
+
+test('says of one cache alone that it may be out of date', async ({ page, souschef }) => {
+  const caches = page.getByRole('region', { name: 'Build caches' }).getByRole('listitem');
+  const other = cache({ kind: 'downloads', bytes: 2 ** 30 });
+  const well = ['1.0 GiB Downloads orchard no limit set', '8.7 GiB Shared state orchard no limit set'];
+  souschef.send('now', now({ caches: [other, cache()] }));
+  await page.goto('/');
+  await expect.poll(() => lines(caches)).toEqual(well);
+
+  souschef.send('now', now({ caches: [other, cache({ stale: true, at: at('11:32:00') })] }));
+  await expect.poll(() => lines(caches)).toEqual([well[0], `${well[1]} Not read since 11:32, may be out of date`]);
+  await expect(page.getByRole('status')).toHaveText('');
+
+  souschef.send('now', now({ caches: [other, cache()] }));
+  await expect.poll(() => lines(caches)).toEqual(well);
+});
+
+/** Whom the page no longer hears, and how long a build that started at 11:30 then runs at 12:05. */
+const stands: Record<string, { lose: (souschef: Souschef) => void; runs: string }> = {
+  'Jenkins does not answer': {
+    lose: (souschef) => {
+      souschef.send('status', status({ jenkins: { ok: false, error: 'down', at: at('11:58:00') } }));
+    },
+    runs: 'running 28 m 00 s',
+  },
+  'Souschef does not answer': {
+    lose: (souschef) => {
+      souschef.drop();
+    },
+    runs: 'running 30 m 00 s',
+  },
+};
+for (const [name, { lose, runs }] of Object.entries(stands)) {
+  test(`counts no time on that nobody has read, while ${name}`, async ({ page, souschef }) => {
+    const shown = page.getByRole('region', { name: 'Build apple, orchard #7', exact: true });
+    await page.clock.setFixedTime(at('12:00:00'));
+    souschef.send('now', now({ runs: [run({ builds: [build()] })] }));
+    await page.goto('/');
+    await expect(shown).toContainText('running 30 m 00 s');
+
+    lose(souschef);
+    await expect(page.getByRole('status')).not.toHaveText('');
+    await page.clock.setFixedTime(at('12:05:00'));
+    await expect(page.getByRole('status')).not.toHaveText('');
+
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1500)));
+    await expect(shown).toContainText(runs);
+  });
+}
+
+test('leaves the stream of a page with the page', async ({ page, souschef }) => {
+  souschef.answers({
+    [getGetProjectsUrl()]: [project()],
+    [getGetBuildsUrl(project().project, 'apple', '0')]: { rows: [buildRow()], next: null },
+  });
+  souschef.send('now', now());
+  await page.goto('/');
+  await expect.poll(() => souschef.watching()).toEqual(['/api/live?t=status&t=now']);
+
+  await page.getByRole('link', { name: 'apple' }).click();
+  await expect.poll(() => souschef.watching()).toEqual(['/api/live?t=status']);
+
+  await page.goBack();
+  await expect.poll(() => souschef.watching()).toEqual(['/api/live?t=status&t=now']);
 });

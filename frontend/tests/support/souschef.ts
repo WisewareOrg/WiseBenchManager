@@ -15,10 +15,10 @@ import {
   type PlaywrightWorkerOptions,
   type TestType,
 } from '@playwright/test';
-import { status } from './views';
+import { at, status } from './views';
 
 /** When every test takes place. */
-const NOW = new Date('2030-01-15T12:00:00Z');
+const NOW = new Date(at('12:00:00'));
 
 /** What the server sends in place of a page to a browser that is not signed in. */
 const SIGN_IN = '<!doctype html><h1>Souschef</h1><button>Sign in</button>';
@@ -31,7 +31,7 @@ export class Souschef {
   private readonly topics = new Map<string, unknown>([['status', status()]]);
   private readonly requests: string[] = [];
   private readonly unanswered: string[] = [];
-  private readonly streams = new Set<ServerResponse>();
+  private readonly streams = new Map<ServerResponse, string>();
   private refusal: number | null = null;
   private down = false;
   private away = 0;
@@ -59,13 +59,13 @@ export class Souschef {
   /** Sends a topic to every open stream, and to each that opens later. */
   send(topic: string, payload: unknown): void {
     this.topics.set(topic, payload);
-    for (const stream of this.streams) write(stream, topic, payload);
+    for (const stream of this.streams.keys()) write(stream, topic, payload);
   }
 
   /** Breaks every stream off, and each new one, until `resume` is called. */
   drop(): void {
     this.down = true;
-    for (const stream of this.streams) stream.destroy();
+    for (const stream of this.streams.keys()) stream.destroy();
   }
 
   /** Undoes `drop` and `refuse`. */
@@ -77,12 +77,17 @@ export class Souschef {
   /** Breaks every stream off, and answers everything with an error status; 401 is a sign-in that ended. */
   refuse(status: number): void {
     this.refusal = status;
-    for (const stream of this.streams) stream.destroy();
+    for (const stream of this.streams.keys()) stream.destroy();
   }
 
   /** Every request so far, as "<method> <address>". */
   asked(): string[] {
     return [...this.requests];
+  }
+
+  /** The addresses of the streams that are open. */
+  watching(): string[] {
+    return [...this.streams.values()];
   }
 
   /** The requests that the test gave no answer for. */
@@ -113,7 +118,7 @@ export class Souschef {
       this.refuse(401);
       response.writeHead(303, { location: '/' }).end();
     } else if (address.startsWith('/api/live?')) {
-      this.stream(new URLSearchParams(address.slice(address.indexOf('?'))).getAll('t'), response);
+      this.stream(address, response);
     } else if (held) {
       this.held.delete(address);
       void held.then((body) => {
@@ -129,15 +134,16 @@ export class Souschef {
     }
   }
 
-  private stream(topics: string[], response: ServerResponse): void {
+  private stream(address: string, response: ServerResponse): void {
     if (this.down) {
       this.away += 1;
       response.destroy();
       return;
     }
     response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
-    this.streams.add(response);
+    this.streams.set(response, address);
     response.on('close', () => this.streams.delete(response));
+    const topics = new URLSearchParams(address.slice(address.indexOf('?'))).getAll('t');
     for (const topic of topics) if (this.topics.has(topic)) write(response, topic, this.topics.get(topic));
   }
 }

@@ -1,5 +1,21 @@
 /** Builders for what Souschef's server answers, so a test states only what it is about. */
-import type { BuildRow, ProjectEntry, Status } from '../../src/lib/boundary';
+import type {
+  Build,
+  BuildRow,
+  Cache,
+  Holder,
+  KeptImages,
+  Now,
+  Part,
+  ProjectEntry,
+  Result,
+  Run,
+  Status,
+  TestRun,
+} from '../../src/lib/boundary';
+
+/** A time of the day on which every test takes place, which is noon there. */
+export const at = (time: string): number => Date.parse(`2030-01-15T${time}Z`);
 
 /** What every open page takes from the stream: all is well. */
 export const status = (over: Partial<Status> = {}): Status => ({
@@ -33,5 +49,116 @@ export const buildRow = (over: Partial<BuildRow> = {}): BuildRow => ({
   lookups: null,
   rebuilt: null,
   failures: [],
+  ...over,
+});
+
+/** What goes on: nothing, and no cache. */
+export const now = (over: Partial<Now> = {}): Now => ({
+  runs: [],
+  queued: [],
+  unread: [],
+  caches: [],
+  images: images(),
+  ...over,
+});
+
+/** The images that are kept: none. */
+export const images = (over: Partial<KeptImages> = {}): KeptImages => ({
+  bytes: 0,
+  knownBytes: 0,
+  count: 0,
+  sizeUnknown: 0,
+  stale: false,
+  ...over,
+});
+
+/** A build cache that is well and has no limit. */
+export const cache = (over: Partial<Cache> = {}): Cache => ({
+  project: 'orchard',
+  kind: 'sstate',
+  bytes: 8.7 * 2 ** 30,
+  left: null,
+  stale: false,
+  at: null,
+  ...over,
+});
+
+/** A run that goes on since 11:00, and in which nothing has started. */
+export const run = (over: Partial<Run> = {}): Run => ({
+  job: 'group/orchard',
+  run: '7',
+  number: 7,
+  project: 'https://git.example/group/orchard.git',
+  state: 'running',
+  startedAt: at('11:00:00'),
+  endedAt: null,
+  commit: '08d3b46c51e7a2f90b6d',
+  builds: [],
+  tests: [],
+  files: [],
+  filesGoneEarly: false,
+  log: 'kept',
+  ...over,
+});
+
+/** A part that runs since 11:30, on an apple. */
+const part = (key: string, label: string): Part => ({
+  part: key,
+  label,
+  machine: 'apple',
+  state: 'running',
+  silent: false,
+  lastOutputAt: at('11:59:58'),
+  startedAt: at('11:30:00'),
+  endedAt: null,
+  durationMs: null,
+  commit: '08d3b46c51e7a2f90b6d',
+  holder: null,
+  waits: [],
+});
+
+/** A build that runs and is half done, between two steps. */
+export const build = (over: Partial<Build> = {}): Build => ({
+  ...part('apple.compile', 'Build'),
+  inside: null,
+  products: [],
+  steps: { done: 50, total: 100 },
+  working: [],
+  lookups: null,
+  failures: [],
+  ...over,
+});
+
+/** A test run that runs, of two tests of which none has begun. */
+export const testRun = (over: Partial<TestRun> = {}): TestRun => ({
+  ...part('apple.check', 'Board tests'),
+  total: 2,
+  results: [],
+  ...over,
+});
+
+/** A test that passed in 41 s. */
+export const result = (over: Partial<Result> = {}): Result => {
+  const name = over.name ?? 'test_boots';
+  return {
+    test: `checks/board/test_power.py::${name}`,
+    file: 'checks/board/test_power.py',
+    name,
+    outcome: 'passed',
+    order: 1,
+    startedAt: null,
+    ms: 41_000,
+    reason: null,
+    values: [],
+    ...over,
+  };
+};
+
+/** What a part waits for: words of Jenkins. */
+export const holder = (over: Partial<Holder> = {}): Holder => ({
+  kind: 'jenkins',
+  text: 'Waiting for next available executor',
+  parts: [],
+  machines: [],
   ...over,
 });
