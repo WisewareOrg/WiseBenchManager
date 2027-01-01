@@ -95,6 +95,13 @@ test('has each project below a section where there are several', async ({ page, 
   await expect(link(page, 'meadow')).toHaveAttribute('href', buildsPage('meadow', 'clover'));
 
   await section(page, 'orchard').click();
+  await expect
+    .poll(() => offered(page))
+    .toEqual(below('Builds', 'orchard', 'apple', 'pear', 'Unknown machine', 'meadow'));
+  await section(page, 'orchard').click();
+  await expect.poll(() => offered(page)).toEqual(below('Builds', 'orchard', 'meadow'));
+
+  await section(page, 'orchard').click();
   await link(page, 'pear').click();
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Builds pear, orchard');

@@ -596,8 +596,18 @@ test('names no failure while there is none, and only what is in view', async ({ 
   await expect(rows(shown, 'Key')).toHaveText(['passed']);
 });
 
+test('lists no result of a test run that has none yet', async ({ page, souschef }) => {
+  souschef.send(TOPIC, run({ tests: [testRun()] }));
+
+  await page.goto(livePage(JOB, '7'));
+
+  const shown = panel(page, 'Board tests apple');
+  for (const text of ['0 of 2', 'none failed', 'Between tests']) await expect(shown).toContainText(text);
+  await expect(shown.getByRole('list', { name: 'Results', exact: true })).toHaveCount(0);
+});
+
 /** A part that runs or never ran, and what its own panel says while it is chosen. */
-const parts: Record<string, { of: Partial<Run>; title: string; says: string[] }> = {
+const parts: Record<string, { of: Partial<Run>; part?: string; title: string; says: string[] }> = {
   'a build that goes on': {
     of: {
       builds: [
@@ -613,17 +623,26 @@ const parts: Record<string, { of: Partial<Run>; title: string; says: string[] }>
     title: 'Build apple',
     says: ['50 of 100 steps', 'kernel', 'tool'],
   },
+  'a build that a test run made': {
+    of: {
+      builds: [build({ state: 'passed' }), build({ part: 'apple.check.build', inside: 'apple.check' })],
+      tests: [testRun()],
+    },
+    part: 'apple.check.build',
+    title: 'Build 2 apple, during Board tests',
+    says: ['50 of 100 steps'],
+  },
   'a part that did not run': {
     of: { tests: [testRun({ state: 'notrun', startedAt: null })] },
     title: 'Board tests apple',
     says: ['It did not run.'],
   },
 };
-for (const [name, { of, title, says }] of Object.entries(parts)) {
+for (const [name, { of, part, title, says }] of Object.entries(parts)) {
   test(`shows the chosen part of an unfinished run whole: ${name}`, async ({ page, souschef }) => {
     souschef.send(TOPIC, run(of));
 
-    await page.goto(livePage(JOB, '7'));
+    await page.goto(livePage(JOB, '7', part));
 
     for (const text of says) await expect(panel(page, title)).toContainText(text);
     await expect(panel(page, title).getByRole('button', { name: 'More' })).toHaveCount(0);
