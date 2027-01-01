@@ -49,6 +49,7 @@ import {
   images,
   insights,
   latestResult,
+  machine,
   madeAgain,
   margin,
   now,
@@ -207,6 +208,11 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
           runs: [run({ builds, tests })],
           unread: [{ job: 'group/meadow', run: '3', error: 'Jenkins answered HTTP 500' }],
           queued: [{ job: 'group/orchard', why: 'Waiting for big', since: at('11:32:00') }],
+          machines: [
+            machine({ state: 'busy' }),
+            machine({ name: 'rig1', state: 'offline', reason: 'The rig failed' }),
+            machine({ name: 'rig2', state: 'offline' }),
+          ],
           caches: [
             cache({ stale: true, at: at('11:56:00') }),
             cache({ kind: 'downloads', bytes: 2 ** 30, left: 0 }),
@@ -527,10 +533,12 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     at: '/',
     given: (souschef) => {
       souschef.send('status', status({ jenkins: { ok: false, error: 'Jenkins has not answered yet', at: null } }));
-      souschef.send('now', now({ caches: null, images: images({ bytes: null, stale: true }) }));
+      souschef.send('now', now({ machines: null, caches: null, images: images({ bytes: null, stale: true }) }));
     },
     says: {
       'Running and waiting': ['Not read'],
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+      Machines: ['Not read'],
       'Build caches': ['Not read'],
       'Kept images': ['Not recorded'],
     },

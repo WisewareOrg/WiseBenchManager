@@ -13,6 +13,7 @@ import type {
   Insights,
   KeptImages,
   LatestResult,
+  Machine,
   MadeAgain,
   Margin,
   Now,
@@ -162,6 +163,15 @@ export const now = (over: Partial<Now> = {}): Now => ({
   machines: [],
   caches: [],
   images: images(),
+  ...over,
+});
+
+/** A machine that does nothing. */
+export const machine = (over: Partial<Machine> = {}): Machine => ({
+  name: 'bigbox',
+  state: 'idle',
+  reason: null,
+  on: [],
   ...over,
 });
 

@@ -1,9 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
-import { type Build, getGetProjectsUrl, type KeptImages, type Run } from '../lib/boundary';
+import { type Build, getGetProjectsUrl, type KeptImages, type Machine, type Run } from '../lib/boundary';
 import { livePage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, test } from '../../tests/support/souschef';
-import { at, build, cache, holder, images, now, result, run, testRun } from '../../tests/support/views';
+import { at, build, cache, holder, images, machine, now, result, run, testRun } from '../../tests/support/views';
 
 const IDLE = 'Nothing is running or waiting.';
 const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
@@ -51,7 +51,7 @@ test('shows every unfinished run with its parts, in the order they started', asy
 
   await page.goto('/');
 
-  await expect(titles(page)).toHaveText(['orchard #7', 'pr-625-d5e51a22 #1', 'Build caches', 'Kept images']);
+  await expect(titles(page)).toHaveText(['orchard #7', 'pr-625-d5e51a22 #1', 'Machines', 'Build caches', 'Kept images']);
   const shown = panel(page, 'orchard #7');
   await expect(shown).not.toContainText('08d3b46');
   await expect(panel(page, 'pr-625-d5e51a22 #1')).not.toContainText('commit');
@@ -137,6 +137,7 @@ test('shows a run that is queued, and one that cannot be read, beside the others
     'orchard #6',
     'meadow #3',
     'In the queue',
+    'Machines',
     'Build caches',
     'Kept images',
   ]);
@@ -244,7 +245,7 @@ test('keeps up by itself, and leaves as it is what was folded', async ({ page, s
 
   souschef.send('now', now());
   await expect(page.getByText(IDLE)).toBeVisible();
-  await expect(titles(page)).toHaveText(['Running and waiting', 'Build caches', 'Kept images']);
+  await expect(titles(page)).toHaveText(['Running and waiting', 'Machines', 'Build caches', 'Kept images']);
 });
 
 test('leads to the page of a run and of each of its parts', async ({ page, souschef }) => {
@@ -274,6 +275,71 @@ test('says nothing of what goes on before it is told', async ({ page, souschef }
 
   await expect(page.getByText(IDLE)).toBeVisible();
   await expect(page.getByLabel('Loading')).toHaveCount(0);
+});
+
+test('says what each machine does, and follows it', async ({ page, souschef }) => {
+  const plum = { job: 'group/plum', run: '4' };
+  const runs = [
+    run({
+      builds: [build(), build({ part: 'apple.again', startedAt: at('11:40:00') })],
+      tests: [testRun({ part: 'pear.check', machine: 'pear' })],
+    }),
+    run({ ...plum, number: 4, builds: [build({ part: '-.tools', label: 'Tools', machine: null })] }),
+  ];
+  const on = (...parts: Array<string | null>): Machine['on'] =>
+    parts.map((part) => ({ job: 'group/orchard', run: '7', part }));
+  const machines = [
+    machine(),
+    machine({ name: 'rig1', state: 'busy', on: on('pear.check') }),
+    machine({ name: 'oven', state: 'busy', on: [...on('apple.again'), { ...plum, part: '-.tools' }] }),
+    machine({ name: 'mill', state: 'busy', on: [...on(null), { job: 'meadow', run: '3', part: 'apple.compile' }] }),
+    machine({ name: 'shed', state: 'busy' }),
+    machine({ name: 'rig2', state: 'offline', reason: 'Unplugged by <hand>' }),
+    machine({ name: 'rig3', state: 'offline' }),
+    machine({ name: 'kiln', state: 'offline', reason: 'Too hot', on: on('apple.compile') }),
+  ];
+  souschef.send('now', now({ runs, machines }));
+
+  await page.goto('/');
+
+  const shown = rows(panel(page, 'Machines'), 'Machines');
+  await expect
+    .poll(() => lines(shown))
+    .toEqual([
+      'bigbox doing nothing',
+      'running rig1 Board tests pear, orchard #7',
+      'running oven Build 2 apple, orchard #7 Tools Unknown machine, plum #4',
+      'running mill orchard #7 meadow #3',
+      'shed busy',
+      'rig2 offline: Unplugged by <hand>',
+      'rig3 offline: no reason given',
+      'running kiln offline: Too hot Build apple, orchard #7',
+    ]);
+  const ways = await shown.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  expect(ways).toEqual([
+    livePage('group/orchard', '7', 'pear.check'),
+    livePage('group/orchard', '7', 'apple.again'),
+    livePage('group/plum', '4', '-.tools'),
+    livePage('group/orchard', '7'),
+    livePage('meadow', '3', 'apple.compile'),
+    livePage('group/orchard', '7', 'apple.compile'),
+  ]);
+
+  const barn = machine({ name: 'barn', state: 'offline', reason: 'In repair' });
+  souschef.send('now', now({ machines: [machine({ name: 'rig1' }), machine({ name: 'shed' }), barn] }));
+
+  await expect
+    .poll(() => lines(shown))
+    .toEqual(['rig1 doing nothing', 'shed doing nothing', 'barn offline: In repair']);
+  await expect(page.getByText(IDLE)).toBeVisible();
+});
+
+test('says that there is no machine', async ({ page, souschef }) => {
+  souschef.send('now', now());
+
+  await page.goto('/');
+
+  await expect(panel(page, 'Machines')).toContainText('Jenkins has no machine.');
 });
 
 test('shows the space in each cache, and nothing to change it with', async ({ page, souschef }) => {
