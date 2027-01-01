@@ -149,7 +149,7 @@ const cached = (souschef: Souschef, rows: Array<Partial<BuildRow>>, again: MadeA
       rows: rows.map((of) => buildRow({ products: [IMAGE], ...of })),
       next: null,
     },
-    [getGetRebuiltUrl(ORCHARD.project)]: again,
+    [getGetRebuiltUrl(ORCHARD.project, 'apple')]: again,
   });
 };
 /** What stands out of the failed test run on the page of its run. */
@@ -929,7 +929,11 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
       cached(souschef, [{}]);
     },
     shows: 'orchard #1',
-    for: ['/api/live?t=status', getGetBuildsUrl(ORCHARD.project, 'apple', '0'), getGetRebuiltUrl(ORCHARD.project)],
+    for: [
+      '/api/live?t=status',
+      getGetBuildsUrl(ORCHARD.project, 'apple', '0'),
+      getGetRebuiltUrl(ORCHARD.project, 'apple'),
+    ],
   },
   'a past run': {
     at: runPage(JOB, '7'),

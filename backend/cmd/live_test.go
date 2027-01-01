@@ -616,7 +616,7 @@ func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 
 				same(t, "the past", h.runs(orchard), []string{"pear 1 " + c.state})
 				same(t, "its parts", described(asks[boundary.Run](h, runAt("pear", "1"))), c.parts)
-				same(t, "what the project made again", asks[boundary.MadeAgain](h, rebuiltAt(orchard)), c.again)
+				same(t, "what was made again for that kind of machine", asks[boundary.MadeAgain](h, rebuiltAt(orchard, "apple")), c.again)
 			})
 		})
 	}

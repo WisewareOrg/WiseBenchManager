@@ -77,7 +77,7 @@ func answers(t *testing.T, s *Store) string {
 	add(s.Product(t.Context(), orchard, "apple", "orchard-image"))
 	add(s.Insights(t.Context(), orchard, "apple"))
 	add(s.Test(t.Context(), orchard, "apple", "a.py::test_bad"))
-	add(s.Rebuilt(t.Context(), orchard))
+	add(s.Rebuilt(t.Context(), orchard, "apple"))
 	add(s.Latest(t.Context(), orchard, "apple"))
 	out, err := json.Marshal(all)
 	if err != nil {
@@ -253,7 +253,7 @@ func TestWhatOlderBuildsMadeAgainStays(t *testing.T) {
 			WHEN 2 THEN '{"rebuilt": [{"software": "kernel", "ms": null, "causes": null, "notHeld": false}]}'
 			ELSE '{"rebuilt": null}' END::json FROM p JOIN r ON r.id = p.run`)
 
-	got, err := s.Rebuilt(t.Context(), "apple")
+	got, err := s.Rebuilt(t.Context(), "apple", "-")
 	if err != nil {
 		t.Fatal(err)
 	}

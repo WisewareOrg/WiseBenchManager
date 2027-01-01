@@ -16,7 +16,8 @@ const IMAGE = { name: 'orchard-image', image: true };
 const TOOLS = { name: 'tools', image: false };
 const ORCHARD = project({ machines: [{ machine: 'apple', products: [IMAGE] }] });
 const HERE = cachesPage(ORCHARD.project, 'apple');
-const AGAIN = getGetRebuiltUrl(ORCHARD.project);
+const againFor = (machine: string): string => getGetRebuiltUrl(ORCHARD.project, machine);
+const AGAIN = againFor('apple');
 const buildsOf = (machine: string, before = '0'): string => getGetBuildsUrl(ORCHARD.project, machine, before);
 
 const again = (page: Page): Locator => page.getByRole('region', { name: 'What is made again', exact: true });
@@ -46,8 +47,9 @@ test('shows what is made again as given, with its time in an average run and the
 
   await page.goto(HERE);
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Caches');
-  await expect(again(page)).toContainText('all machines, newest runs count most');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Caches apple');
+  await expect(again(page)).toContainText('newest runs count most');
+  await expect(again(page)).not.toContainText('all machines');
   await expect
     .poll(() => lines(software(page)))
     .toEqual([
@@ -134,10 +136,10 @@ test('shows what share each build found of what it looked for, and more builds o
   await expect(more).toBeHidden();
 });
 
-test('shows the builds of one product and one kind of machine at a time', async ({ page, souschef }) => {
+test('shows the builds of one product at a time', async ({ page, souschef }) => {
   const machines = [
     { machine: 'apple', products: [TOOLS, IMAGE] },
-    { machine: 'pear', products: [TOOLS] },
+    { machine: 'pear', products: [IMAGE] },
   ];
   const lookups = { wanted: 10, found: 5 };
   souschef.answers({
@@ -147,10 +149,8 @@ test('shows the builds of one product and one kind of machine at a time', async 
       rows: [row(3, lookups, { products: [TOOLS] }), row(2, lookups, { products: [IMAGE, TOOLS] }), row(1, lookups)],
       next: null,
     },
-    [buildsOf('pear')]: { rows: [row(4, lookups, { products: [TOOLS] })], next: null },
   });
   const product = found(page).getByRole('group', { name: 'Product', exact: true }).getByRole('button');
-  const machine = found(page).getByRole('group', { name: 'Kind of machine', exact: true }).getByRole('link');
   await page.goto(HERE);
   await expect(product).toHaveText([TOOLS.name, IMAGE.name]);
   await expect(product.last(), 'the first image is shown at first').toHaveAttribute('aria-pressed', 'true');
@@ -160,13 +160,32 @@ test('shows the builds of one product and one kind of machine at a time', async 
   await expect(product.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(product.last()).toHaveAttribute('aria-pressed', 'false');
   await expect(builds(page)).toHaveText([/orchard #3/, /orchard #2/]);
+});
 
-  await expect(machine).toHaveText(['apple', 'pear']);
-  await expect(machine.first()).toHaveAttribute('aria-current', 'true');
-  await machine.last().click();
-  await expect(page).toHaveURL(cachesPage(ORCHARD.project, 'pear'));
-  await expect(builds(page)).toHaveText([/orchard #4/]);
-  await expect(product, 'nothing to choose from').toHaveCount(0);
+test('shows what is made again and the builds of its own kind of machine, with no way to the other on the page', async ({
+  page,
+  souschef,
+}) => {
+  const lookups = { wanted: 10, found: 5 };
+  const machines = ['apple', 'pear'].map((machine) => ({ machine, products: [IMAGE] }));
+  souschef.answers({
+    [getGetProjectsUrl()]: [project({ machines })],
+    [AGAIN]: { runs: 3, software: [piece('fruit', 60_000, 1)] },
+    [againFor('pear')]: { runs: 2, software: [piece('water', 5000, 2)] },
+    [buildsOf('apple')]: { rows: [row(1, lookups)], next: null },
+    [buildsOf('pear')]: { rows: [row(2, lookups)], next: null },
+  });
+
+  await page.goto(cachesPage(ORCHARD.project, 'pear'));
+
+  await expect.poll(() => lines(software(page))).toEqual(['water 5 s 2 of 2 runs']);
+  await expect(builds(page)).toHaveText([/orchard #2/]);
+  await expect(found(page).getByRole('group'), 'nothing to choose from').toHaveCount(0);
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'apple', exact: true }).click();
+
+  await expect.poll(() => lines(software(page))).toEqual(['fruit 1 m 00 s 1 of 3 runs']);
+  await expect(builds(page)).toHaveText([/orchard #1/]);
 });
 
 test('does not say that there is no build while there are older ones to look at', async ({ page, souschef }) => {

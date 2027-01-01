@@ -113,6 +113,8 @@ const others: Record<string, string> = {
   Tests: testsPage(ORCHARD.project, 'apple'),
   // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
   Images: imagesPage(ORCHARD.project, 'apple'),
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
+  Caches: cachesPage(ORCHARD.project, 'apple'),
 };
 for (const [name, apples] of Object.entries(others)) {
   test(`shuts the section that was open when another is pressed: ${name}`, async ({ page }) => {
@@ -175,28 +177,6 @@ test('has each project below a section where there are several', async ({ page, 
   await expect
     .poll(() => offered(page))
     .toEqual(below('Builds', 'orchard', 'apple', 'pear', 'Unknown machine', 'meadow'));
-});
-
-test('has one page of the caches for each project, whatever its kinds of machine', async ({ page, souschef }) => {
-  souschef.answers({ [getGetRebuiltUrl(ORCHARD.project)]: madeAgain(), [getGetRebuiltUrl('meadow')]: madeAgain() });
-  const title = page.getByRole('heading', { level: 1 });
-  await page.goto('/');
-  await link(page, 'Caches').click();
-  await expect(page).toHaveURL(cachesPage(ORCHARD.project, 'apple'));
-  await expect(here(page)).toHaveText(['Caches']);
-  await expect(title).toHaveText('Caches');
-  await page.goto(cachesPage(ORCHARD.project, 'pear'));
-  await expect(here(page), 'another kind of machine is the same page').toHaveText(['Caches']);
-
-  gives(souschef, ORCHARD, MEADOW);
-  await page.goto('/');
-  await section(page, 'Caches').click();
-  await expect.poll(() => offered(page)).toEqual(below('Caches', 'orchard', 'meadow'));
-  await link(page, 'meadow').click();
-
-  await expect(page).toHaveURL(cachesPage('meadow', 'clover'));
-  await expect(here(page)).toHaveText(['meadow']);
-  await expect(title).toHaveText('Caches meadow');
 });
 
 test('says so where there is nothing below a section yet', async ({ page, souschef }) => {
@@ -341,7 +321,7 @@ for (const [name, { at: address, width }] of Object.entries(shelves)) {
     souschef.answers({
       [getGetRunUrl(JOB, '7')]: ended({ builds: [build({ state: 'passed', durationMs: 1000 })] }),
       [getGetBuildUrl(JOB, '7', 'apple.compile')]: detail(),
-      [getGetRebuiltUrl(ORCHARD.project)]: madeAgain(),
+      [getGetRebuiltUrl(ORCHARD.project, 'apple')]: madeAgain(),
     });
     souschef.send('status', status({ links }));
     souschef.send('now', now({ caches: [cache(), cache({ kind: 'downloads', bytes: null, stale: true })] }));

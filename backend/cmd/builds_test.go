@@ -145,8 +145,8 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 		same(t, "size of each image", []*int64{sizes.Images[0].Bytes, sizes.Images[1].Bytes}, []*int64{new(1000 * kib), new(2000 * kib)})
 		same(t, "size of the software in each", sizes.Software, []boundary.SoftwareHistory{{Software: "fruit", Version: new("2"), Bytes: []*int64{new(100 * kib), new(200 * kib)}}})
 		same(t, "the outputs it made again", second.Outputs, []boundary.Output{{Software: "kernel", Step: "package"}})
-		made := asks[boundary.MadeAgain](h, rebuiltAt(orchard))
-		same(t, "what the project made again", made, boundary.MadeAgain{Runs: 2, Software: []boundary.SoftwareMadeAgain{{Software: "kernel", Ms: 60_000, Runs: 2}}})
+		made := asks[boundary.MadeAgain](h, rebuiltAt(orchard, "apple"))
+		same(t, "what was made again for that kind of machine", made, boundary.MadeAgain{Runs: 2, Software: []boundary.SoftwareMadeAgain{{Software: "kernel", Ms: 60_000, Runs: 2}}})
 		same(t, "the layer that changed", second.Layers, []boundary.ProductLayers{{
 			Product: "orchard-image", Count: new(2), Since: &boundary.BuildPlace{Job: "apple", Run: "1", Part: "apple.compile"},
 			Changes: []boundary.LayerChange{{Layer: "meta-orchard", Was: new(strings.Repeat("1", 40)), Now: new(strings.Repeat("2", 40))}},

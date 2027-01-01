@@ -22,12 +22,12 @@ func averages(of *boundary.MadeAgain) []string {
 	return out
 }
 
-// rebuilt is the number of runs of a project that count, and the software that they made again.
-func (s *shelf) rebuilt(project string) (runs int, software []string) {
+// rebuilt is the number of runs of a project that count for a kind of machine, and the software that they made again for it.
+func (s *shelf) rebuilt(project, machine string) (runs int, software []string) {
 	s.t.Helper()
-	got, err := s.Rebuilt(s.t.Context(), project)
+	got, err := s.Rebuilt(s.t.Context(), project, machine)
 	if err != nil {
-		s.t.Fatalf("what %s made again: %v", project, err)
+		s.t.Fatalf("what %s made again for %s: %v", project, machine, err)
 	}
 	return got.Runs, averages(got)
 }
@@ -55,13 +55,17 @@ func TestWhichSoftwareWasMadeAgain(t *testing.T) {
 		"made often": "5", "made by the meadow": "5", "bundle": "5", "meadow-image": "5",
 	}})...)
 
-	for project, want := range map[string][]string{
-		orchard: {"failed", "made for both", "made often", "made once", "only packaged", "stopped"},
-		meadow:  {"bundle", "made by the meadow", "made often"},
+	for _, c := range []struct {
+		project, machine string
+		want             []string
+	}{
+		{orchard, "apple", []string{"failed", "made for both", "made often", "made once", "only packaged"}},
+		{orchard, "pear", []string{"made for both", "stopped"}},
+		{meadow, "apple", []string{"bundle", "made by the meadow", "made often"}},
 	} {
-		got, err := s.Rebuilt(t.Context(), project)
+		got, err := s.Rebuilt(t.Context(), c.project, c.machine)
 		if err != nil {
-			t.Errorf("what %s made again: %v", project, err)
+			t.Errorf("what %s made again for %s: %v", c.project, c.machine, err)
 			continue
 		}
 		var names []string
@@ -69,7 +73,7 @@ func TestWhichSoftwareWasMadeAgain(t *testing.T) {
 			names = append(names, m.Software)
 		}
 		slices.Sort(names)
-		same(t, "software that "+project+" made again", names, want)
+		same(t, "software that "+c.project+" made again for "+c.machine, names, c.want)
 	}
 }
 
@@ -123,7 +127,7 @@ func TestARunCountsHalfForEvery7DaysSinceIt(t *testing.T) {
 			s := newShelf(t)
 			s.hold(dated(orchards, at...)...)
 
-			runs, software := s.rebuilt(orchard)
+			runs, software := s.rebuilt(orchard, "apple")
 
 			same(t, "runs that count", runs, c.runs)
 			same(t, "software made again", software, c.want)
@@ -145,23 +149,24 @@ func TestARunWithAGapDoesNotCount(t *testing.T) {
 	))...)
 	orchards := bakes(orchard,
 		built{machine: "apple", minutes: "1 1 1 1 1F 1", again: map[string]string{"lib": "12 12 99 ? . 12", "timed beside one that is not": ". . . 99 . ."}},
-		built{machine: "pear", minutes: ". . 1 . . 1", again: map[string]string{"only beside the gap": ". . 99 . . ."}, silent: "6"},
-		built{machine: "plum", minutes: ". . 1 . . .", silent: "3"},
+		built{machine: "apple", minutes: ". . 1 . . 1", again: map[string]string{"only beside the gap": ". . 99 . . ."}, silent: "6"},
+		built{machine: "apple", minutes: ". . 1 . . .", silent: "3"},
 	)
-	orchards[5].Builds[1].Part = piece(6, "pear.1", "pear", boundary.PartStateNotrun)
+	orchards[5].Builds[1].Part = piece(6, "apple.1", "apple", boundary.PartStateNotrun)
 	s.hold(atOnce(orchards)...)
 	s.hold(history(grove, line{machine: "apple", test: "test_a", results: "PP"})...)
 
 	for _, c := range []struct {
-		name, project string
-		runs          int
-		want          []string
+		name, project, machine string
+		runs                   int
+		want                   []string
 	}{
-		{"every run has a build that did not report", meadow, 0, nil},
-		{"the 1st, 2nd and 6th run made it, the 5th failed before its first step, and the other two have a gap", orchard, 4, []string{"lib 9000 ms, 3 runs"}},
-		{"all runs only tested", grove, 0, []string{}},
+		{"every run has a build that did not report", meadow, "apple", 0, nil},
+		{"only a build for another kind of machine did not report", meadow, "pear", 1, []string{"lib 5000 ms, 1 runs"}},
+		{"the 1st, 2nd and 6th run made it, the 5th failed before its first step, and the other two have a gap", orchard, "apple", 4, []string{"lib 9000 ms, 3 runs"}},
+		{"all runs only tested", grove, "apple", 0, []string{}},
 	} {
-		runs, software := s.rebuilt(c.project)
+		runs, software := s.rebuilt(c.project, c.machine)
 		same(t, "runs that count where "+c.name, runs, c.runs)
 		same(t, "software made again where "+c.name, software, c.want)
 	}
@@ -173,7 +178,7 @@ func TestTheTimeInAnAverageRun(t *testing.T) {
 		built{machine: "apple", minutes: "1 1 1 1 1 1 .", again: map[string]string{
 			"long, once":      "60 . . . . . .",
 			"short, often":    "15 15 15 15 15 . .",
-			"for both boards": ". 18 . . . . .",
+			"for both boards": ". 24 . . . . .",
 			"in every other":  "6 . 6 . 6 . .",
 			"equal":           ". . 18 . . . .",
 			"in both":         ". . . 12 . . .",
@@ -185,18 +190,19 @@ func TestTheTimeInAnAverageRun(t *testing.T) {
 	s.hold(atOnce(bakes(meadow, built{machine: "apple", minutes: "1 1", again: map[string]string{"in both": "7 8"}}))...)
 
 	for _, c := range []struct {
-		project string
-		runs    int
-		want    []string
+		project, machine string
+		runs             int
+		want             []string
 	}{
-		{orchard, 6, []string{
-			"short, often 12500 ms, 5 runs", "long, once 10000 ms, 1 runs", "for both boards 5000 ms, 1 runs", "equal 3000 ms, 1 runs",
+		{orchard, "apple", 6, []string{
+			"short, often 12500 ms, 5 runs", "long, once 10000 ms, 1 runs", "for both boards 4000 ms, 1 runs", "equal 3000 ms, 1 runs",
 			"in every other 3000 ms, 3 runs", "in both 2000 ms, 1 runs",
 		}},
-		{meadow, 2, []string{"in both 7500 ms, 2 runs"}},
+		{orchard, "pear", 2, []string{"for both boards 6000 ms, 1 runs"}},
+		{meadow, "apple", 2, []string{"in both 7500 ms, 2 runs"}},
 	} {
-		runs, software := s.rebuilt(c.project)
-		same(t, "runs of "+c.project+" that count", runs, c.runs)
-		same(t, "software that "+c.project+" made again", software, c.want)
+		runs, software := s.rebuilt(c.project, c.machine)
+		same(t, "runs of "+c.project+" that count for "+c.machine, runs, c.runs)
+		same(t, "software that "+c.project+" made again for "+c.machine, software, c.want)
 	}
 }
