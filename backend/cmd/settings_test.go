@@ -259,7 +259,7 @@ func TestSouschefIsSetUpFromTheKeptCopy(t *testing.T) {
 			s := h.watch("status", "now")
 			h.soon("the run is in the database that the copy names", func() bool { return len(test.Rows(t, database, "run")) == 1 })
 			h.soon("the build caches are read", func() bool { return strings.Contains(s.raw("now"), `"sstate"`) })
-			got["build caches"] = slices.Sorted(maps.Keys(space(s)))
+			got["build caches"] = slices.Sorted(maps.Keys(test.Space(shown[boundary.Now](s, "now").Caches)))
 			links := shown[boundary.Status](s, "status").Links
 			got["the way to Jenkins"], got["the way to bakery"] = links.Jenkins, orDash(links.Bakery)
 			o.mu.Lock()

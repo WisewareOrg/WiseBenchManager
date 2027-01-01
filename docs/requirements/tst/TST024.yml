@@ -11,7 +11,7 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestABuildCacheThatCouldNeverBeRead
-  path: backend/cmd/caches_test.go
+  path: backend/internal/live/caches_test.go
   sha: 9e36a9ed8457c0e964ddce5d0e298422986e11aefbef1fbc888f8355813eb3a3
   type: file
 - keyword: shows the space in each cache, and nothing to change it with

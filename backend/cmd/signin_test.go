@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
@@ -27,7 +28,7 @@ func TestWhoGetsData(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.mock.Cache("orchard", "sstate").Put("first", 100)
 		h.whole("apple", orchard)
-		h.keeps("apple", imagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
+		h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
 		testsOn(h.bakes("pear", orchard).run, "rig1")
 		h.start()
 		h.wait()

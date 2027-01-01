@@ -18,12 +18,8 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 )
 
-const (
-	// bakePlan declares a build and a test run for one lane.
-	bakePlan = `{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build"},{"id":"check","kind":"test"}]}]}`
-	// quiet is how long a part writes nothing until it stands out.
-	quiet = 30 * time.Minute
-)
+// quiet is how long a part writes nothing until it stands out.
+const quiet = 30 * time.Minute
 
 // screen is an open page that nobody touches: what its stream has sent last of each topic.
 type screen struct {
@@ -166,7 +162,7 @@ type baking struct {
 func (h *house) bakes(job, source string) *baking {
 	b := &baking{run: h.mock.Run(job, source)}
 	c := b.run.Console
-	c.Plan(bakePlan)
+	c.Plan(mock.BakePlan)
 	b.lane = c.Branch("apple")
 	b.compile = c.Stage(b.lane, "compile (apple)", "bigbox")
 	b.baker = c.Step(b.compile, begins()...)
@@ -214,7 +210,7 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 			{"nothing runs", func() {}, nil},
 			{"the build starts and has said nothing", func() {
 				run = h.mock.Run("apple", orchard)
-				run.Console.Plan(bakePlan)
+				run.Console.Plan(mock.BakePlan)
 				lane = run.Console.Branch("apple")
 				compile = run.Console.Stage(lane, "compile (apple)", "bigbox")
 			}, []string{"apple 2: apple.compile running", waits}},
@@ -601,7 +597,7 @@ func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			inHouse(t, func(h *house) {
 				console := h.mock.Run("pear", orchard).Console
-				console.Plan(bakePlan)
+				console.Plan(mock.BakePlan)
 				lane := console.Branch("apple")
 				console.Step(console.Stage(lane, "compile (apple)", "bigbox"), c.build...)
 				if c.tests != nil {
@@ -673,7 +669,7 @@ func TestWorkWithoutTimesInItsLogFallsSilent(t *testing.T) {
 		run := h.mock.Run("pear", orchard)
 		c := run.Console
 		c.Untimed = true
-		c.Plan(bakePlan)
+		c.Plan(mock.BakePlan)
 		c.Step(c.Stage(c.Branch("apple"), "compile (apple)", "bigbox"), begins()...)
 		s := h.watch("now")
 		h.wait()

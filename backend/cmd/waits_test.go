@@ -11,7 +11,7 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 )
 
-// placedPlan is bakePlan with the label of the machines that each part needs.
+// placedPlan is mock.BakePlan with the label of the machines that each part needs.
 const placedPlan = `{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","runs_on":"big"},{"id":"check","kind":"test","runs_on":"rig"}]}]}`
 
 func orDash(s *string) string {
@@ -263,12 +263,12 @@ func TestWhichChangeIsANewCause(t *testing.T) {
 		words []string
 		want  []string
 	}{
-		"other words of Jenkins":                  {bakePlan, []string{"one", "other"}, []string{`jenkins, "one"`, `jenkins, "other"`}},
-		"words that come":                         {bakePlan, []string{"", "one"}, []string{`jenkins, "one"`}},
-		"words that go":                           {bakePlan, []string{"one", ""}, []string{`jenkins, "one"`}},
-		"a countdown":                             {bakePlan, []string{quietly + "9 sec", quietly + "1 sec"}, []string{`jenkins, "` + quietly + `1 sec"`}},
-		"a countdown that is over":                {bakePlan, []string{quietly + "9 sec", "one"}, []string{`jenkins, "` + quietly + `9 sec"`, `jenkins, "one"`}},
-		"names that differ by a number":           {bakePlan, []string{"rig1 is off", "rig2 is off"}, []string{`jenkins, "rig1 is off"`, `jenkins, "rig2 is off"`}},
+		"other words of Jenkins":                  {mock.BakePlan, []string{"one", "other"}, []string{`jenkins, "one"`, `jenkins, "other"`}},
+		"words that come":                         {mock.BakePlan, []string{"", "one"}, []string{`jenkins, "one"`}},
+		"words that go":                           {mock.BakePlan, []string{"one", ""}, []string{`jenkins, "one"`}},
+		"a countdown":                             {mock.BakePlan, []string{quietly + "9 sec", quietly + "1 sec"}, []string{`jenkins, "` + quietly + `1 sec"`}},
+		"a countdown that is over":                {mock.BakePlan, []string{quietly + "9 sec", "one"}, []string{`jenkins, "` + quietly + `9 sec"`, `jenkins, "one"`}},
+		"names that differ by a number":           {mock.BakePlan, []string{"rig1 is off", "rig2 is off"}, []string{`jenkins, "rig1 is off"`, `jenkins, "rig2 is off"`}},
 		"other words, held by the same machine":   {placedPlan, []string{"one", "other"}, []string{`machine, bigbox offline, "other"`}},
 		"words that go, held by the same machine": {placedPlan, []string{"one", ""}, []string{`machine, bigbox offline, "one"`}},
 	} {
