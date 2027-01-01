@@ -4,44 +4,79 @@
 
 It is named for the cook who checks each plate before it leaves the kitchen. Jenkins does the cooking and [bakery](https://github.com/jsmith212/bakery) keeps the pantry; Souschef watches both, and writes nothing to either. Builds and tests do not depend on it: if it is down, they carry on.
 
-The bench runner this repository once held is at the tag `v0.10.0`; its deprecated decision records are in [`docs/decisions/`](docs/decisions/README.md), the first being [ADR 0001 rev 3](docs/decisions/0001-implement-the-runner-on-pytest.md).
+The bench runner this repository once held is at the tag `v0.10.0`.
 
 ## Run it
 
-```
-SOUSCHEF_ENV_FILE=/path/to/souschef.env docker compose -f deploy/docker-compose.yaml up -d --build
+You need Docker with its compose plugin, a Jenkins that Souschef may read, and, for the build caches, a bakery.
+
+1. Copy `deploy/example.env` to a place outside the repository that only you can read, and fill it in. [Settings](#settings) says what each line does. Needed are the database's password, in two lines, the three lines of Jenkins, and one way to sign in.
+2. Start Souschef and its database:
+
+   ```
+   export SOUSCHEF_ENV_FILE=/path/to/souschef.env
+   docker compose -f deploy/docker-compose.yaml up -d --build
+   ```
+
+3. Open `http://127.0.0.1:18090` and sign in. Every run that Jenkins still holds is listed at once; what was in it follows, at about a second for each run.
+
+Every `docker compose` command below needs `SOUSCHEF_ENV_FILE` too. If Souschef does not come up, `docker compose -f deploy/docker-compose.yaml logs souschef` says why, and names the setting where one is missing or wrong.
+
+Souschef runs as user 1000 and group 100 on a read-only root filesystem, and the published port can be reached from this machine alone. What it records is in the database, whose files are in the volume `db-data`. `/healthz` says whether Souschef itself is up, whatever Jenkins and bakery are doing.
+
+To let other machines in, put a proxy with HTTPS in front of the port, as [Signing in](#signing-in) says.
+
+### Settings
+
+All settings are environment variables in that one file, which both containers read. Nothing can be set in the pages, and the browser never gets to see a setting but the two public addresses. After a change, run the `up` command again. A value with a space or a sign such as `$`, `&` or `#` stands in single quotes.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `DB_URL` | the PostgreSQL database, `postgres://user:password@host:5432/name`. A character such as `/` or `@` in the password is written as in any address, `%2F` or `%40` | required |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | what the database's container is made with at its first start, and only then; `DB_URL` names the same | |
+| `JENKINS_URL`, `JENKINS_USER`, `JENKINS_PASSWORD` | Jenkins as the server reaches it, and an account there that can read; an API token does as the password | required |
+| `JENKINS_PUBLIC_URL` | Jenkins as people reach it, for the links to it; `http://` or `https://` | `JENKINS_URL`, without a user and password in it |
+| `BAKERY_URL` | bakery as the server reaches it; without it nothing is known of the caches | unset |
+| `BAKERY_ORG` | the organisation in bakery to read; the server signs in there with bakery's no-password account | required with `BAKERY_URL` |
+| `BAKERY_PROJECTS` | the projects to read, separated by commas. Of each, the caches of the kinds `sstate` and `downloads` are read, and no other | all of the organisation |
+| `BAKERY_PUBLIC_URL` | bakery as people reach it, for the links to it; `http://` or `https://` | `BAKERY_URL`, without a user and password in it |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID` | the OpenID Connect provider people sign in with, and Souschef's name there | unset |
+| `OIDC_CLIENT_SECRET` or `OIDC_CLIENT_SECRET_FILE` | the secret agreed with the provider, or a file that holds it | unset |
+| `OIDC_ALLOWED_GROUPS` | the groups let in, separated by commas | everyone the provider signs in |
+| `SOUSCHEF_PUBLIC_URL` | Souschef as the browser reaches it, with nothing behind the host; required with a provider | unset |
+| `SOUSCHEF_DEV_LOGIN` | `1` turns on the no-password account: whoever can reach the address gets in | off |
+| `SOUSCHEF_LISTEN` | the address that Souschef listens at without a container. In the container it is always port 18090, and the line `ports` of the compose file says where that can be reached | `127.0.0.1:18090` |
+
+A file that a setting names has to be in the container. Mount it with a compose file of your own, and give that with a second `-f` in every command:
+
+```yaml
+services:
+  souschef:
+    volumes:
+      - /path/to/secret:/run/secrets/souschef:ro   # OIDC_CLIENT_SECRET_FILE=/run/secrets/souschef
 ```
 
-This starts Souschef on `127.0.0.1:18090` and its PostgreSQL database, which keeps what it recorded in a volume. The settings file is a filled-in copy of `deploy/example.env`, kept outside the repository; both containers read it.
+User 1000 or group 100 has to be able to read it.
 
-Without containers, against a database of your own:
+**That file is the copy of your settings.** Keep it, with the files it names and any compose file of your own, and Souschef is set up again on another machine by the same commands. A newer version takes an older copy: a setting that it does not know is ignored. The database is copied [apart from it](#a-copy-of-what-it-recorded).
+
+### Without containers
+
+With a PostgreSQL 18 of your own, whose address is in `DB_URL`:
 
 ```
 SOUSCHEF_ENV_FILE=/path/to/souschef.env sh start.sh
 ```
 
-`start.sh` installs, generates and builds what is missing, then serves on `127.0.0.1:18090`. It needs node, go and sqlc, which `mise install` brings. `deploy/example.env` lists the settings. All of them are environment variables; the server reads them and the browser never sees them.
+It installs, generates and builds what is missing, then serves. It needs node, go and sqlc, which `mise install` brings. `SOUSCHEF_LISTEN` says where.
 
-| Variable | Meaning | Default |
-|---|---|---|
-| `DB_URL` | the PostgreSQL database, `postgres://user:password@host:5432/name` | required |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | what the database's container is made with; `DB_URL` names the same | |
-| `JENKINS_URL`, `JENKINS_USER`, `JENKINS_PASSWORD` | Jenkins, read access | required |
-| `JENKINS_PUBLIC_URL` | Jenkins as people reach it, for the links to it; `http://` or `https://` | `JENKINS_URL`, without a user and password in it |
-| `BAKERY_URL` | bakery as the server reaches it; without it nothing is known of the caches | unset |
-| `BAKERY_ORG`, `BAKERY_PROJECTS` | the org to read, and its projects (default all); the server signs in with bakery's no-password account. Of a project, the caches of the kinds `sstate` and `downloads` are read, and no other | |
-| `BAKERY_PUBLIC_URL` | bakery as people reach it, for the links to it; `http://` or `https://` | `BAKERY_URL`, without a user and password in it |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID` | the OpenID Connect provider people sign in with, and Souschef's name there | unset |
-| `OIDC_CLIENT_SECRET_FILE` or `OIDC_CLIENT_SECRET` | a file with the secret agreed with the provider, or the secret | unset |
-| `OIDC_ALLOWED_GROUPS` | the groups let in, separated by commas | everyone the provider signs in |
-| `SOUSCHEF_PUBLIC_URL` | Souschef as the browser reaches it; required with a provider | unset |
-| `SOUSCHEF_DEV_LOGIN` | `1` turns on the no-password account: whoever can reach the address gets in | off |
+### A newer version
 
-`-listen` gives another address and `-pages` another folder of built pages. The container (`Dockerfile`) is built with `docker build -t souschef .`; it runs as 1000:100 on a read-only root filesystem, listens on port 18090 and keeps nothing on disk. `/healthz` says whether the app itself is up, whatever Jenkins and bakery are doing.
+Get the new source, and run the `up` command again. Souschef brings its tables up to date when it starts; an older version does not start on them any more, so [make a copy](#a-copy-of-what-it-recorded) before. Where a version records something new, it reads the runs again that Jenkins still has.
 
 ### An update that was cut off
 
-Souschef brings its tables up to date when it starts. If it is cut off in the middle of that, it does not start again, and its log says `Dirty database version N`. Nothing recorded is lost. Stop Souschef and open the database:
+If Souschef is cut off while it brings its tables up to date, it does not start again, and its log says `Dirty database version N`. Nothing recorded is lost. Stop Souschef and open the database:
 
 ```
 docker compose -f deploy/docker-compose.yaml stop souschef
@@ -78,13 +113,28 @@ docker compose -f deploy/docker-compose.yaml exec -T db sh -c '
 docker compose -f deploy/docker-compose.yaml start souschef
 ```
 
-The copy goes into a database of its own first, so there has to be room for both, and a copy that is damaged costs nothing: the command fails and the present figures stay. After a cut, run the same command again. A copy from an older Souschef is brought up to date at the start. Runs recorded after the copy are taken from Jenkins again, as far as it still has them.
+The copy goes into a database of its own first, so there has to be room for both, and a copy that is damaged costs nothing: the command fails and the present figures stay. Souschef is stopped then; `docker compose -f deploy/docker-compose.yaml start souschef` starts it on them. After a cut, run the same command again. A copy from an older Souschef is brought up to date at the start. Runs recorded after the copy are taken from Jenkins again, as far as it still has them.
+
+The copy holds the figures of every project in readable form, so keep it where only you can read it. Souschef makes none by itself: how often is yours to decide.
+
+### A new major version of PostgreSQL
+
+The compose file stays on PostgreSQL 18, and updates within it need nothing of you. A new major version cannot read the files of the one before, and its container does not start on a volume that holds them. To move to one:
+
+1. Make a copy with the old version, as above.
+2. In the compose file, put in the new image and give the volume a new name, `db-data-19` for example, in both places where it stands. Then run the `up` command. PostgreSQL begins with an empty database, and the old volume stays as it is.
+3. Put the copy back, as above.
+4. Once all is there, delete the old volume: `docker volume rm souschef_db-data`.
+
+Until then the way back is the old compose file.
 
 ## Signing in
 
+Souschef speaks plain HTTP. Where people sign in through a provider, put a proxy with HTTPS in front; the provider and `SOUSCHEF_PUBLIC_URL` must use HTTPS, except on the machine itself. With the no-password account alone it is your choice, and without HTTPS whoever can listen on the network can read along. [`SECURITY.md`](SECURITY.md) says what Souschef protects and what it leaves to you.
+
 Souschef asks who you are itself, so whoever reaches it past a proxy is asked too. Everything but `/healthz` needs a session, and the server does not start unless a provider or the no-password account is set. A session ends after 12 hours, after 2 hours unused, and on "Sign out"; an open page counts as use. Sessions are kept in the database, under a hash of what the browser holds, so a restart of the server ends none. While the database cannot be reached, whoever is signed in stays so and can sign out, and nobody new can sign in. Signing out here does not sign out at the provider.
 
-At the provider, register a confidential client with the authorization code flow, PKCE (S256), the scopes `openid profile groups` and the redirect address `<SOUSCHEF_PUBLIC_URL>/auth/callback`. Souschef reads the claim `groups` from the ID token and from UserInfo, and lets nobody in of whom it cannot tell the groups, also when `OIDC_ALLOWED_GROUPS` is not set: one of the two must have a list, which can be empty, and neither may say that the groups are to be had elsewhere (`_claim_names`). Some providers, Authelia among them, send `null` for a person in no group; give that person one. The provider and `SOUSCHEF_PUBLIC_URL` must use HTTPS, except on the machine itself. For a private certificate authority, mount its certificate and name it in `SSL_CERT_FILE`. A proxy in front must pass on the `Host` header and must not buffer `/api/live`.
+At the provider, register a confidential client with the authorization code flow, PKCE (S256), the scopes `openid profile groups` and the redirect address `<SOUSCHEF_PUBLIC_URL>/auth/callback`. Souschef reads the claim `groups` from the ID token and from UserInfo, and lets nobody in of whom it cannot tell the groups, also when `OIDC_ALLOWED_GROUPS` is not set: one of the two must have a list, which can be empty, and neither may say that the groups are to be had elsewhere (`_claim_names`). Some providers, Authelia among them, send `null` for a person in no group; give that person one. For a private certificate authority, mount its certificate and name it in `SSL_CERT_FILE`, which goes into the file of settings like the others. A proxy in front must pass on the `Host` header and must not buffer `/api/live`.
 
 ## What it shows
 
@@ -95,7 +145,7 @@ The menu at the side leads to each page and folds to a column of icons; on a pho
 - **Insights** shows, for each project and kind of machine, the measured values with the least room left to their limits, the tests that pass least often, and the values whose limit is zero, over the 30 days up to the latest run with a test. A value or test opens to every past run, with the reason of each failure. A picture of every test in every run tells a bad run from a bad test.
 - **Tests** shows, for each project and kind of machine, the latest result of each set of tests and under it every past test run: how each of its tests ended, how long each took, and how many failed or passed. One with failures opens to them and their reasons.
 - **Images** shows, for each project and kind of machine, the installed size of the image that each past build made and how much it changed, what takes the space in the newest one, and the images that differ from the one before. An image opens to the software that was added, removed, or has another version or size. Sizes come from what the build leaves (below); an image without them is a gap.
-- **Caches** shows, for each project, the software that its builds make again and what that costs in an average run, where recent runs count more, and for each kind of machine how much of what each past build looked for it found in the build caches.
+- **Caches** shows, for each project and kind of machine, the software that the builds make again and what that costs in an average run, where recent runs count more, and how much of what each past build looked for it found in the build caches.
 - **The page of a run** opens from Live while the run goes on and has an address of its own once it is over, `/runs/<job>/<run>`. It shows when each build and test run waited, what for, and when it ran; for the one that is chosen, what it does now, with what the test that is on has printed, and each of its tests in the order they ran, with the reason of each failure, and how much room each measured value left to its limits. A test opens from there, from the bar of its time or from a value it measured: its full name and file, its place, when it began, how long it took, what it measured, and the way to its line in the log. A build that is over shows, a tab at a time, when each step ran with the processor and memory in use, what it found in the build caches and what it made again, the software in each image with what changed since the one before, and its warnings; why a step failed stands above. Below are the files the run kept and its whole log, for as long as Jenkins has them, and so is the way to the run in Jenkins, at the top.
 
 A page keeps up by itself. When Souschef, Jenkins or a build cache does not answer, it says since when, and keeps what it last showed; when figures cannot be kept, it says why.
@@ -167,17 +217,9 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
 
    `bitbake -S none <targets>` writes the signatures of all tasks; a normal build writes only a few. It comes after the build, because only then is each task's unified hash settled. What was there before goes first: BitBake removes no old signature file, and does not notice that its cache of the recipes for `-S` is out of date. Files that are damaged, or that do not fit the list, count as not recorded.
 
-## How it works
-
-`backend/` is a Go server (`cmd/` starts it) on the standard library, with `go-oidc` and `oauth2` for signing in; the pages, in `frontend/`, are static files it serves, drawn in the browser from what it answers. Its packages: `upstream` reads Jenkins and bakery; `console` says which step printed each line; `bitbake` is the one reader of BitBake's output; `steps` reads pytest's output and Jenkins' report of the tests; `limits` says how a measured value stands to its limits; `runs` puts a run together from all of these: its builds and test runs, and how each ended; `records` puts together what a finished build did, and why it made software again; `live` keeps everything current and takes ended runs in; `store` keeps the past in PostgreSQL; `web` answers the browser; `signin` stands in front of it; `words` names things.
-
-`boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
-
-Three kinds of loop read Jenkins, and none waits for another. One reads the list of runs, the machines and the queue every 3 s, which also shows whether Jenkins answers. Each unfinished run is followed by a loop of its own, right after that (the annotated console from a byte offset, the stage data, the files); it is held in memory, and saved when one of its parts starts, ends or waits for something else. What a part waited for is known only from watching: where nobody watched, it is not recorded. The third takes every run that has ended into the database, with its builds, test runs and results, one at a time, so it stays known after Jenkins deletes it. While a page shows what goes on, a fourth loop reads bakery's build caches every 5 s, each on its own: the files of a cache are listed and added up, in all and for each piece of software that their names tell, because bakery's own sum can be older than 10 s. Requests read from memory and from the database, and changes are pushed to the browser over one event stream.
-
-The logs and files stay in Jenkins and are passed on from there; the database has the list of files, and which of them, and which logs, Jenkins has deleted since. When Jenkins stops answering, the last data is kept, and the stream says since when it is old. An unfinished run that Jenkins no longer has is closed at its last output, and goes on if Jenkins has it again.
-
 ## Develop
+
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) says how Souschef is built and why, [`docs/TESTING.md`](docs/TESTING.md) what each kind of test covers, and [`docs/README.md`](docs/README.md) lists every document.
 
 ```
 sh generate.sh                # installs and generates; `mise install` does this too
@@ -195,7 +237,5 @@ The server's tests need a PostgreSQL server, on which each makes a database of i
 docker run -d --name souschef-test-db -p 127.0.0.1:5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine
 export TEST_DB_URL='postgres://postgres@127.0.0.1:5433/postgres?sslmode=disable&pool_max_conns=4'
 ```
-
-The queries of the storage are the SQL files in `backend/internal/store/query`, and its tables the numbered ones in `migrations` beside them. `sqlc` makes the Go code from both, untracked. A migration that has been merged is never edited.
 
 Tests write the data they need. For `npm --prefix frontend run dev`, sign in at `127.0.0.1:18090` first; the browser sends the same cookie to both ports.
