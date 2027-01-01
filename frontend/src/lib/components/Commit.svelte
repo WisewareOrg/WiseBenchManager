@@ -16,9 +16,9 @@ message alone. -->
   <span class="commit">
     <span title={commit?.id}>commit <span class="mono">{shortCommit(commit?.id ?? null)}</span></span>
     {#if commit}
-      <span class={['cut', commit.message === null ? 'minor' : 'second']} title={commit.message}
-        >{commit.message ?? 'message not recorded'}</span
-      >
+      <span class={['cut', commit.message === null ? 'minor' : 'second']} title={commit.message}>
+        {commit.message ?? 'message not recorded'}
+      </span>
     {/if}
   </span>
 {:else if commit?.message}
