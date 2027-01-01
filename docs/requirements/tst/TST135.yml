@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Nothing to do
+level: 3.9.2
+links:
+- SRS069: 6b7BMSJL1YQqmfe-xkwlbV1865FFpm9vwwaGQMxRDK0=
+normative: true
+rationale: |
+  An empty screen does not tell a bench at rest from a screen that has failed to load. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: O4rx2U66AtwXc4Uiw6lstv_-Su8_2ajAcRXsRWp1pvU=
+status: proposed
+text: |
+  Given an open screen and several machines, none of which has any work while no run is going on or
+  waiting. Look at the machines. Expect each to be shown as idle.
+verification-justification: |
+  Test. It settles that rest is stated machine by machine, not that a person wants it so.
+verification-method: test

@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Quiet line, offline machine, warnings
+level: 4.5.3
+links:
+- SRS026: Ja_iPORpClw6EjxGH1ChgyvxgSvx3oKdRz7RiKU4Gho=
+normative: true
+rationale: |
+  Each of these is easily drawn like a failure, and a machine can be taken away on purpose. It waits
+  for its test, due in pull request #236.
+ref: ''
+reviewed: MilgS6iPBqwH-xmf3kHmJd8Ai5ErCKuULnvGbAvBI04=
+status: proposed
+text: |
+  Given a build that gave warnings, and nothing wrong, then a machine that goes offline. Look at
+  every screen that shows the build, its warnings, the machine or the line on whether anything is
+  wrong. Expect none of them to stand out, apart from the line once the machine is offline.
+verification-justification: |
+  Test. It settles that these stay quiet; it does not try everything a screen can show.
+verification-method: test
