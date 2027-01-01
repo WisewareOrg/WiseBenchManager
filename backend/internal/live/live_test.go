@@ -26,7 +26,7 @@ func TestAStorageThatIsGoneFromTheStartOnlyDelaysTheRuns(t *testing.T) {
 		back := test.Gone(t, database)
 		jenkins := upstream.Jenkins{URL: "http://example.com/jenkins", User: "reader", Password: "secret", Transport: up.Client().Transport}
 
-		go New(jenkins, past).Run(t.Context())
+		go New(jenkins, nil, past).Run(t.Context())
 		time.Sleep(10 * time.Second)
 		back()
 		time.Sleep(10 * time.Second)

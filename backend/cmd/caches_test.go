@@ -270,7 +270,7 @@ func (h *house) keeps(job, plan string, files map[string]int) *mock.Run {
 
 func TestTheSpaceOfTheKeptImages(t *testing.T) {
 	inHouse(t, func(h *house) {
-		var first, second *mock.Run
+		var first, second, third *mock.Run
 		h.start()
 		s := h.watch("now")
 		for _, moment := range []struct {
@@ -291,6 +291,8 @@ func TestTheSpaceOfTheKeptImages(t *testing.T) {
 			{"Jenkins is back", func() { h.mock.Mend("/jenkins") }, "3 take 578"},
 			{"the files of the first run are deleted", func() { first.DropFiles() }, "2 take 78"},
 			{"the other run is deleted whole", func() { second.Delete() }, "0 take 0"},
+			{"a run that goes on keeps one", func() { third = h.keeps("plum", imagesPlan, map[string]int{"out/plum.img": 9}) }, "1 take 9"},
+			{"its files are deleted while it goes on", func() { third.DropFiles() }, "0 take 0"},
 		} {
 			moment.happens()
 			h.wait()
@@ -313,6 +315,7 @@ func TestTheSpaceOfImagesThatAreNotAllKnown(t *testing.T) {
 		"the plan does not say which files are images": {bakePlan, map[string]int{"out/pear.img": 70}, "", "1 take not known, 500 known, 0 not read"},
 		"there is no plan":                             {"", map[string]int{"out/pear.img": 70}, "", "1 take not known, 500 known, 0 not read"},
 		"the run cannot be read":                       {imagesPlan, map[string]int{"out/pear.img": 70}, pear, "1 take not known, 500 known, 0 not read"},
+		"Jenkins has not answered a single time":       {imagesPlan, map[string]int{"out/pear.img": 70}, "/jenkins", "0 take not known, 0 known, 0 not read, out of date"},
 		"only records, and nothing says what they are": {"", map[string]int{"records/pear.tar.gz": 70}, "", "1 take 500"},
 		"the size of a file that is no image is not told": {
 			imagesPlan, map[string]int{"out/notes.log": 70}, pear + "/wfapi/artifacts", "1 take 500",
@@ -386,13 +389,7 @@ func TestEverythingUsedOnceChangesNoCache(t *testing.T) {
 		for _, address := range h.everything(runAt("pear", "1")) {
 			same(t, "status of "+address, h.status(address), http.StatusOK)
 		}
-		res, err := h.browser.PostForm(h.at+"/auth/logout", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := res.Body.Close(); err != nil {
-			t.Fatal(err)
-		}
+		h.signOut()
 		h.wait()
 
 		// Bakery gives nothing to whoever has not signed in.

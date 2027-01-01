@@ -33,7 +33,7 @@ func serving(t *testing.T, m *mock.Mock) (Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	all := live.New(jenkins, past)
+	all := live.New(jenkins, nil, past)
 	ctx, stop := context.WithCancel(t.Context())
 	var loops sync.WaitGroup
 	loops.Go(func() { all.Run(ctx) })

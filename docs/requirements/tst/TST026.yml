@@ -12,9 +12,9 @@ ref: ''
 references:
 - keyword: func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain
   path: backend/cmd/souschef_test.go
-  sha: 478834b30b0fd96c063f91c012be6c3b45befe365ea7cc55a72c4394802f7c15
+  sha: 8b139914f5d726da20eba335b736b9b26812152d86796c972c0d9850dc101fbd
   type: file
-reviewed: o6-UFSZm6w5C92loZIyZiRqQM4VTFo46i-tsUtWTqSw=
+reviewed: P2QnewWY1Q1baSqB8q2quIBbJFR_zUjFF_y6assf-Ss=
 status: accepted
 text: |
   Given a project whose own name and the names of its steps, tests and machines are all new to

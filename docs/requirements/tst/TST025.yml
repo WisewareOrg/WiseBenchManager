@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Everything used once
+  Everything used once
 level: 6.2.1
 links:
 - SRS014: lGot8HgyzMGSkTT1ftxgx-sY9vEwPp1Y2sauzrLY6fg=
 normative: true
 rationale: |
-  Any part of Souschef could change a cache by mistake, not only the part that shows them. It waits
-  for its test, due in pull request #236.
+  Any part of Souschef could change a cache by mistake, not only the part that shows them.
 ref: ''
-reviewed: -VW503K3ps98Yj6EHleS37Q5UBQxBDahjusNjmiga5I=
+references:
+- keyword: func TestEverythingUsedOnceChangesNoCache
+  path: backend/cmd/caches_test.go
+  sha: 951104c2ca63aeb67f7cf853ae1d582a1eb10974eb9d6b740ed2f35d188eed0d
+  type: file
+reviewed: k9MHmo0zuX0E1QOvm40s55WQvPAGVlFI0uDSI9mp2Pc=
 status: accepted
 text: |
   Given build caches and kept images with known contents. Use everything Souschef offers a person.

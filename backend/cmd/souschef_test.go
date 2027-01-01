@@ -72,6 +72,13 @@ func newHouse(t *testing.T, upstreams *mock.Mock) *house {
 // start starts Souschef on the house's database and signs the browser in.
 func (h *house) start() {
 	h.t.Helper()
+	h.open()
+	h.signIn()
+}
+
+// open starts Souschef on the house's database, for a browser that has no cookies yet.
+func (h *house) open() {
+	h.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	pages := h.t.TempDir()
 	if err := os.WriteFile(filepath.Join(pages, "index.html"), []byte("the pages"), 0o600); err != nil {
@@ -90,26 +97,40 @@ func (h *house) start() {
 		end()
 		h.stop = func() {}
 	}
-	h.signIn()
 }
 
-func (h *house) signIn() {
+// newJar makes the browser one that has no cookies.
+func (h *house) newJar() {
 	h.t.Helper()
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		h.t.Fatal(err)
 	}
 	h.browser.Jar = jar
-	res, err := h.browser.PostForm(h.at+"/auth/no-password", nil)
+}
+
+func (h *house) signIn() {
+	h.t.Helper()
+	h.newJar()
+	h.post("/auth/no-password")
+	if len(h.cookies()) == 0 {
+		h.t.Fatal("the browser is not signed in")
+	}
+}
+
+func (h *house) signOut() {
+	h.t.Helper()
+	h.post("/auth/logout")
+}
+
+// cookies are those of the browser, by which Souschef knows it.
+func (h *house) cookies() []*http.Cookie {
+	h.t.Helper()
+	at, err := url.Parse(h.at)
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	if err := res.Body.Close(); err != nil {
-		h.t.Fatal(err)
-	}
-	if at, err := url.Parse(h.at); err != nil || len(jar.Cookies(at)) == 0 {
-		h.t.Fatalf("the browser is not signed in: %v", err)
-	}
+	return h.browser.Jar.Cookies(at)
 }
 
 // wait lets the stated 10 s pass, and then all that they set going.
@@ -121,6 +142,17 @@ func (h *house) wait() {
 func (h *house) get(address string) (status int, body string) {
 	h.t.Helper()
 	res, err := h.browser.Get(h.at + address)
+	return h.read(res, err)
+}
+
+func (h *house) post(address string) (status int, body string) {
+	h.t.Helper()
+	res, err := h.browser.PostForm(h.at+address, nil)
+	return h.read(res, err)
+}
+
+func (h *house) read(res *http.Response, err error) (status int, body string) {
+	h.t.Helper()
 	if err != nil {
 		h.t.Fatal(err)
 	}
