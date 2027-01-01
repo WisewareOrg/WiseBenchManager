@@ -154,10 +154,10 @@ Beside each commit stands the first line of its message, as Jenkins prints it wh
 
 Souschef reads facts from Jenkins and does not infer them from names. Which step failed, and when a stage is over, comes from the stage data, so Jenkins needs the plugin `pipeline-rest-api`. Three things come from the pipeline.
 
-1. **The plan.** As the first thing a run does it prints one console line, `bench-plan {...}`, declaring for each lane (a parallel branch: a board type, a variant) its steps in order:
+1. **The plan.** As the first thing a run does it prints one console line, `souschef-plan {...}`, declaring for each lane (a parallel branch: a board type, a variant) its steps in order:
 
    ```
-   bench-plan {"v":2,"lanes":[{"lane":"a","steps":[
+   souschef-plan {"v":2,"lanes":[{"lane":"a","steps":[
      {"id":"build","kind":"build","label":"Build","runs_on":"builder"},
      {"id":"unit","kind":"test","label":"Unit tests","runs_on":"builder","after":["build"]}]}]}
    ```
