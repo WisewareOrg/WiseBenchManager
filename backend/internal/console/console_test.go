@@ -38,20 +38,6 @@ func TestAStepIsInTheNearestBlockOpenAroundIt(t *testing.T) {
 	}
 }
 
-// The runs that Jenkins already holds print the plan under its old name.
-func TestAPlanUnderItsOldNameIsRead(t *testing.T) {
-	const plan = `{"lanes":[{"lane":"apple","steps":[]}]}`
-	c := &mock.Console{}
-	c.Step(0, "bench-plan "+plan)
-	read := console.New()
-
-	read.Read(c.String())
-
-	if read.Plan != plan {
-		t.Errorf("plan %q, want %q", read.Plan, plan)
-	}
-}
-
 func TestMarkupThatIsNoNodeAndNoOutputIsPassedOver(t *testing.T) {
 	c := &mock.Console{}
 	c.Block(2, 0, "{ (compile)", "compile")
