@@ -131,6 +131,29 @@ paths:
         '200': { description: The history, content: { application/json: { schema: { $ref: '#/components/schemas/ProductHistory' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/rebuilt:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+    get:
+      operationId: getRebuilt
+      summary: 'What the past builds of a project made again, and what that costs in an average run, for all its kinds of machine together.'
+      responses:
+        '200': { description: What was made again, content: { application/json: { schema: { $ref: '#/components/schemas/MadeAgain' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/machines/{machine}/latest:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
+    get:
+      operationId: getLatest
+      summary: The latest result of each set of tests run of late on one kind of machine.
+      responses:
+        '200':
+          description: 'The results, by the name of the set.'
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/LatestResult' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
   /api/projects/{project}/machines/{machine}/insights:
     parameters:
       - { $ref: '#/components/parameters/InProject' }
@@ -791,6 +814,34 @@ components:
         run: { type: string, description: What the run goes by in addresses. }
         at: { type: integer, format: int64, description: 'When the run started, in milliseconds since 1970.' }
         latest: { type: array, items: { $ref: '#/components/schemas/RunLeft' }, description: 'The latest past runs that held its test, 16 at most, the oldest first.' }
+    SoftwareMadeAgain:
+      description: What making a piece of software again costs a project.
+      type: object
+      required: [software, ms, runs]
+      properties:
+        software: { type: string }
+        ms: { type: integer, format: int64, description: 'How long its steps took in an average run of those that count, where a run counts half as much as one that started 7 days later.' }
+        runs: { type: integer, description: How many of the runs that count made it again. }
+    MadeAgain:
+      description: What the past builds of a project made again.
+      type: object
+      required: [runs, software]
+      properties:
+        runs: { type: integer, description: 'How many runs count: those with a build in which every build reported what it made again, and how long that took.' }
+        software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/SoftwareMadeAgain' }, description: 'The longest first, without the products of the project; null when it has runs with a build and none of them counts.' }
+    LatestResult:
+      description: The latest result of a set of tests.
+      type: object
+      required: [label, job, run, part, at, state, passed, failed]
+      properties:
+        label: { type: string, description: The name of the set. }
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        part: { type: string }
+        at: { type: integer, format: int64, description: 'When the test run started, in milliseconds since 1970.' }
+        state: { allOf: [{ $ref: '#/components/schemas/PartState' }], description: It passed or failed. }
+        passed: { type: integer, nullable: true, description: How many tests passed; null when not every test has a result. }
+        failed: { type: integer, description: How many tests failed. }
     Insights:
       description: The tests held in the 30 days up to the latest past run that held one.
       type: object

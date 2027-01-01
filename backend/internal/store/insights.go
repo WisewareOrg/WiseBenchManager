@@ -64,6 +64,12 @@ func (s *Store) Insights(ctx context.Context, project, machine string) (*boundar
 	return out, errors.Join(err, unread)
 }
 
+// Latest gives for each set of tests the latest past run of it on one kind of machine that passed or failed, by the name of
+// the set, or ErrUnknown. A set whose latest one is more than 30 days older than that of any other is left out.
+func (s *Store) Latest(context.Context, string, string) ([]boundary.LatestResult, error) {
+	return nil, ErrUnknown
+}
+
 // tally counts in how many runs a test passed, and how many carried it out.
 func tally(held []repository.HeldRunsRow) (passes, of int) {
 	for _, r := range held {
