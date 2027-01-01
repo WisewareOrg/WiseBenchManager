@@ -265,7 +265,7 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
   'what goes on, of a commit whose message nobody recorded': {
     at: '/',
     given: (souschef) => {
-      souschef.send('now', now({ runs: [run({ commit: commit({ message: null }) })] }));
+      souschef.send('now', now({ runs: [run({ commit: commit({ message: null }) })], images: images({ bytes: null }) }));
     },
     says: { 'orchard #7': ['08d3b46'] },
   },
@@ -273,7 +273,7 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     at: runPage(JOB, '7'),
     given: (souschef) => {
       const unnamed = commit({ message: null });
-      const tests = [testRun({ ...over, state: 'passed', commit: unnamed, total: 1, results: [result()] })];
+      const tests = [testRun({ ...over, state: 'stopped', commit: unnamed, total: null, results: null })];
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ commit: unnamed, tests }) });
     },
     says: {
