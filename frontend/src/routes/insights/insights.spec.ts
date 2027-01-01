@@ -212,8 +212,8 @@ test('shows the tests in the order given, with their share of passes and how eac
     ]);
 });
 
-test('opens a test to its time in each run and the reason of every failure', async ({ page, souschef }) => {
-  const well = 'checks/board/test_power.py::test_lasts';
+test('opens a test to its file, its time in each run and the reason of every failure', async ({ page, souschef }) => {
+  const well = 'checks/board/test_wear.py::test_lasts';
   gives(souschef, {
     reliability: [
       reliability({ test: BOOTS, passes: 1, runs: 4, share: 0.25 }),
@@ -235,10 +235,13 @@ test('opens a test to its time in each run and the reason of every failure', asy
   });
   const failures = rows(least(page), 'Failures');
   await page.goto(HERE);
+  await expect(opener(least(page), 'Boots')).toBeVisible();
+  await expect(least(page), 'the list itself stays short').not.toContainText('test_power.py');
 
   await opener(least(page), 'Boots').click();
 
   await expect(opener(least(page), 'Boots')).toHaveAttribute('aria-expanded', 'true');
+  await expect(least(page)).toContainText('test_power.py');
   await expect(least(page)).toContainText('passed in 1 of 4 runs');
   await expect
     .poll(() => told(least(page), 'Time of Boots in each run'))
@@ -263,6 +266,7 @@ test('opens a test to its time in each run and the reason of every failure', asy
   await opener(least(page), 'Lasts').click();
 
   await expect(opener(least(page), 'Boots'), 'one row is open at a time').toHaveAttribute('aria-expanded', 'false');
+  await expect(least(page)).toContainText('test_wear.py');
   await expect(least(page)).toContainText('passed in 1 of 1 run');
   await expect(least(page)).toContainText('None failed.');
   await expect(failures).toHaveCount(0);
