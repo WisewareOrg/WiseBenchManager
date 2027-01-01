@@ -503,6 +503,70 @@ func TestARunThatVanishesWhileItGoesOnEndsAtItsLastOutput(t *testing.T) {
 	}
 }
 
+// Jenkins' summary can lack for a moment a stage that it has told of before, as it did in the second a run ended.
+func TestAStageThatJenkinsTellsOfNoMoreStandsAsItDid(t *testing.T) {
+	for name, c := range map[string]struct {
+		ends func(b *baking)
+		// says is Jenkins' word for the run.
+		says, state string
+		parts       []string
+	}{
+		"a build that passed": {func(*baking) {}, "SUCCESS", "passed",
+			[]string{"pear 1: apple.compile passed, 2 of 5", "pear 1: apple.check notrun"}},
+		"a build that failed by Jenkins' word alone": {func(b *baking) { b.run.Console.Fail(b.baker, 1) }, "FAILURE", "failed",
+			[]string{"pear 1: apple.compile failed, 2 of 5", "pear 1: apple.check notrun"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inHouse(t, func(h *house) {
+				pear := h.bakes("pear", orchard)
+				h.start()
+				s := h.watch("now", "run:pear/1")
+				pear.says(ends("lib", "compile"), closes)
+				c.ends(pear)
+				pear.run.Console.End(pear.compile)
+				pear.run.Console.End(pear.lane)
+				h.wait()
+				same(t, "its parts while Jenkins tells of the stage", goingOn(s), c.parts)
+
+				pear.run.Console.Omit(pear.compile)
+				h.wait()
+				same(t, "its parts while it goes on", goingOn(s), c.parts)
+
+				pear.run.End(c.says)
+				h.wait()
+				same(t, "its parts on its page once it has ended", described(shown[boundary.Run](s, "run:pear/1")), c.parts)
+				same(t, "the past", h.runs(orchard), []string{"pear 1 " + c.state})
+			})
+		})
+	}
+}
+
+// The files of a run can be read later than its end, and then all of the run is read once more.
+func TestAStoredStateIsNotLostToAStageThatJenkinsTellsOfNoMore(t *testing.T) {
+	const records = "records/apple.tar.gz"
+	inHouse(t, func(h *house) {
+		pear := h.bakes("pear", orchard)
+		pear.run.Keep(records, recorded("0.5", "1"))
+		h.mock.Fail("/jenkins/job/pear/1/artifact/"+records, mock.Refuses)
+		h.start()
+		h.wait()
+		pear.says(ends("lib", "compile"), closes)
+		pear.run.End("SUCCESS")
+		h.wait()
+		const did = "kernel compile passed, lib compile passed"
+		parts := []string{"pear 1: apple.compile passed, 2 of 5", "pear 1: apple.check notrun"}
+		same(t, "its parts while its files cannot be read", described(asks[boundary.Run](h, runAt("pear", "1"))), parts)
+		same(t, "what its build did while its files cannot be read", h.did("pear", "1", "apple.compile"), did+"; no load")
+
+		pear.run.Console.Omit(pear.compile)
+		h.mock.Mend("/jenkins/job/pear/1/artifact/" + records)
+		h.wait()
+
+		same(t, "what its build did once its files are read", h.did("pear", "1", "apple.compile"), did+"; processor 0.5")
+		same(t, "its parts once its files are read", described(asks[boundary.Run](h, runAt("pear", "1"))), parts)
+	})
+}
+
 func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 	const file = "checks/test_a.py::"
 	baked := slices.Concat(begins(), starts(1, 1, "kernel", "compile"), []string{ends("kernel", "compile"), closes})

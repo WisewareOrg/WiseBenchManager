@@ -41,8 +41,10 @@ type block struct {
 	// node is the block of the machine that a stage runs on, or the stage itself.
 	node int
 	// status is Jenkins' word for how it ended; empty while nothing in it failed.
-	status        string
-	over          bool
+	status string
+	over   bool
+	// omitted says that Jenkins' summary lacks the stage.
+	omitted       bool
 	opened, ended time.Time
 	steps         []*step
 }
@@ -249,6 +251,13 @@ func (c *Console) Fail(id, status int) {
 	c.exit = cmp.Or(c.exit, status)
 }
 
+// Omit leaves a stage out of Jenkins' summary from now on. Jenkins does that for a moment when a run ends.
+func (c *Console) Omit(stage int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.block(stage).omitted = true
+}
+
 // Abort stops a step, and its stage with it. Given a stage, no step of it is named.
 func (c *Console) Abort(id int) { c.breaks(id, aborted) }
 
@@ -353,7 +362,7 @@ func (c *Console) stages() []object {
 	defer c.mu.Unlock()
 	out := []object{}
 	for _, b := range c.blocks {
-		if b.stage != "" {
+		if b.stage != "" && !b.omitted {
 			out = append(out, c.view(b))
 		}
 	}
