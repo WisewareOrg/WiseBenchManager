@@ -45,14 +45,25 @@ type Run struct {
 	// seen; both are nil until its list of files has been read once.
 	Files          []boundary.File
 	FilesGoneEarly *bool
+	// LogGone says that Jenkins no longer has the log. Mark keeps it; Save leaves it as it is.
+	LogGone bool
 	// Complete says that all that Jenkins had of the run has been read.
 	Complete bool
 }
 
-// Known is a run that is stored.
+// Known is a run that is stored, with the paths of its files and the mark it has.
 type Known struct {
 	Key
 	Complete bool
+	Files    []string
+	Gone     Gone
+}
+
+// Gone is the mark of a run: whether Jenkins no longer has its log, and the paths of the files that it no longer has.
+type Gone struct {
+	Key
+	Log   bool
+	Files []string
 }
 
 // Store is the storage.
@@ -89,7 +100,8 @@ func (s *Store) Known(ctx context.Context) ([]Known, error) {
 	stored, err := s.queries.KnownRuns(ctx)
 	out := []Known{}
 	for _, r := range stored {
-		out = append(out, Known{Key{r.Name, int(r.Number), r.Started.UTC()}, r.Complete})
+		run := Key{r.Name, int(r.Number), r.Started.UTC()}
+		out = append(out, Known{run, r.Complete, r.Files, Gone{run, r.LogGone, r.Gone}})
 	}
 	return out, err
 }
@@ -100,7 +112,10 @@ func (s *Store) Load(ctx context.Context, run Key) (*Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &Run{Key: run, Project: r.Source, Ended: r.Ended, State: boundary.PartState(r.State), Commit: r.CommitID, Complete: r.Complete}
+	out := &Run{
+		Key: run, Project: r.Source, Ended: r.Ended, State: boundary.PartState(r.State), Commit: r.CommitID,
+		FilesGoneEarly: r.FilesGoneEarly, LogGone: r.LogGone, Complete: r.Complete,
+	}
 	parts, err := s.queries.PartsOf(ctx, r.ID)
 	ids := []int64{}
 	for _, p := range parts {
@@ -111,6 +126,14 @@ func (s *Store) Load(ctx context.Context, run Key) (*Run, error) {
 	for _, p := range parts {
 		err = errors.Join(err, out.add(p, results[p.ID]))
 	}
+	files, unread := s.queries.FilesOf(ctx, r.ID)
+	if r.FilesGoneEarly != nil {
+		out.Files = []boundary.File{}
+	}
+	for _, f := range files {
+		out.Files = append(out.Files, boundary.File{Path: f.Path, Size: f.Size, Deleted: f.Gone})
+	}
+	err = errors.Join(err, unread)
 	return out, err
 }
 
@@ -121,10 +144,29 @@ func (s *Store) Save(ctx context.Context, run Run) error {
 		job, wrong := q.SaveJob(ctx, repository.SaveJobParams{Name: clean(run.Job), Source: clean(run.Project), Started: run.Started})
 		id, err := q.SaveRun(ctx, repository.SaveRunParams{
 			Job: job, Number: int64(run.Number), Started: run.Started, Ended: run.Ended, State: string(run.State), CommitID: run.Commit,
-			Complete: run.Complete,
+			FilesGoneEarly: run.FilesGoneEarly, Complete: run.Complete,
 		})
 		// After a first failure the database refuses the rest.
-		return errors.Join(wrong, err, q.DropParts(ctx, id), keep(ctx, q, id, run))
+		err = errors.Join(wrong, err, q.DropParts(ctx, id), keep(ctx, q, id, run), q.DropFiles(ctx, id))
+		for i, f := range run.Files {
+			err = errors.Join(err, q.AddFile(ctx, repository.AddFileParams{
+				Run: id, Ord: int64(i), Path: clean(f.Path), Size: f.Size, Gone: f.Deleted,
+			}))
+		}
+		return err
+	})
+}
+
+// Mark stores what Jenkins no longer has of some runs, or has again.
+func (s *Store) Mark(ctx context.Context, gone []Gone) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		var errs []error
+		for _, g := range gone {
+			id, err := q.MarkRun(ctx, repository.MarkRunParams{Gone: g.Log, Job: clean(g.Job), Number: int64(g.Number), Started: g.Started})
+			errs = append(errs, err, q.MarkFiles(ctx, repository.MarkFilesParams{Paths: g.Files, Run: id}))
+		}
+		return errors.Join(errs...)
 	})
 }
 
@@ -151,9 +193,14 @@ func (s *Store) Run(ctx context.Context, job, run string) (*boundary.Run, error)
 	if err != nil {
 		return nil, err
 	}
+	kept := boundary.LogStateKept
+	if stored.LogGone {
+		kept = boundary.LogStateDeleted
+	}
 	return &boundary.Run{
 		Job: job, Run: run, Number: n, Project: cmp.Or(stored.Project, job), State: stored.State, StartedAt: started.UnixMilli(),
-		EndedAt: moment(stored.Ended), Commit: stored.Commit, Builds: stored.Builds, Tests: stored.Tests, Log: boundary.LogStateKept,
+		EndedAt: moment(stored.Ended), Commit: stored.Commit, Builds: stored.Builds, Tests: stored.Tests, Log: kept,
+		Files: stored.Files, FilesGoneEarly: stored.FilesGoneEarly != nil && *stored.FilesGoneEarly,
 	}, nil
 }
 

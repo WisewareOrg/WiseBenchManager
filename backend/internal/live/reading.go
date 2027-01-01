@@ -27,7 +27,7 @@ func newReading() *reading {
 func (r *reading) more(ctx context.Context, jenkins upstream.Jenkins, job string, number int) (runs.Source, error) {
 	at := fmt.Sprintf("%s/%d", upstream.JobPath(job), number)
 	from := runs.Source{Job: job, Console: r.console}
-	if err := jenkins.JSON(ctx, at+"/api/json?tree=number,result,building,timestamp,duration,actions[remoteUrls]", &from.Build); err != nil {
+	if err := jenkins.JSON(ctx, at+"/api/json?tree=number,result,building,timestamp,duration,actions[remoteUrls],artifacts[relativePath]", &from.Build); err != nil {
 		return from, err
 	}
 	if !from.Build.Building {
@@ -42,8 +42,10 @@ func (r *reading) more(ctx context.Context, jenkins upstream.Jenkins, job string
 		return from, err
 	}
 	var err error
-	from.Reported, err = r.stages(ctx, jenkins, at)
-	return from, err
+	if from.Reported, err = r.stages(ctx, jenkins, at); err != nil {
+		return from, err
+	}
+	return from, optional(jenkins.JSON(ctx, at+"/wfapi/artifacts", &from.Sizes))
 }
 
 // optional leaves out what a run does not have.

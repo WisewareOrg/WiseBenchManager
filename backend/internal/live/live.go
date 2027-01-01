@@ -38,13 +38,8 @@ type key struct {
 type held struct {
 	reading *reading
 	run     boundary.Run
-	files   []artifact
 	// calls are the BitBake calls of each build of a run that has ended, by part.
 	calls map[string][]records.Call
-}
-
-type artifact struct {
-	Path string `json:"path"`
 }
 
 // Live holds what the pages show.
@@ -218,10 +213,6 @@ func (l *Live) follow(ctx context.Context, k key) error {
 	if err != nil {
 		return optional(err)
 	}
-	at := fmt.Sprintf("%s/%d/wfapi/artifacts", upstream.JobPath(k.job), k.number)
-	if err := l.jenkins.JSON(ctx, at, &now.files); optional(err) != nil {
-		return err
-	}
 	from.Run = strconv.Itoa(k.number)
 	now.run = runs.Read(from)
 	if !from.Build.Building {
@@ -241,22 +232,6 @@ func (l *Live) OnNow(job, run string) *boundary.Run {
 		}
 	}
 	return nil
-}
-
-// Archived says whether a run that is held archived a file.
-func (l *Live) Archived(job string, number int, path string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	for k, h := range l.runs {
-		if k.job == job && k.number == number && h.archived(path) {
-			return true
-		}
-	}
-	return false
-}
-
-func (h *held) archived(path string) bool {
-	return slices.ContainsFunc(h.files, func(a artifact) bool { return a.Path == path })
 }
 
 // Finished lists the builds of the runs that have ended, the newest first, once Jenkins has been read.
@@ -296,7 +271,7 @@ func (h *held) archive(machine string, n int) string {
 	if n > 1 {
 		path = fmt.Sprintf("records/%s~%d.tar.gz", machine, n)
 	}
-	if !h.archived(path) {
+	if !slices.ContainsFunc(h.run.Files, func(f boundary.File) bool { return f.Path == path }) {
 		return ""
 	}
 	return path

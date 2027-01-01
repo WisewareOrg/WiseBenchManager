@@ -13,21 +13,27 @@ RETURNING id;
 
 -- name: SaveRun :one
 -- SaveRun adds a run, or replaces what is stored of it, and gives its id.
-INSERT INTO run (job, number, started, ended, state, commit_id, complete)
-VALUES (@job, @number, @started, @ended, @state, @commit_id, @complete)
+INSERT INTO run (job, number, started, ended, state, commit_id, files_gone_early, complete)
+VALUES (@job, @number, @started, @ended, @state, @commit_id, @files_gone_early, @complete)
 ON CONFLICT (job, number, started) DO UPDATE
-SET ended = EXCLUDED.ended, state = EXCLUDED.state, commit_id = EXCLUDED.commit_id, complete = EXCLUDED.complete
+SET ended = EXCLUDED.ended, state = EXCLUDED.state, commit_id = EXCLUDED.commit_id,
+    files_gone_early = EXCLUDED.files_gone_early, complete = EXCLUDED.complete
 RETURNING id;
 
 -- name: KnownRuns :many
--- KnownRuns lists every run that is stored.
-SELECT job.name, run.number, run.started, run.complete
-FROM run JOIN job ON job.id = run.job;
+-- KnownRuns lists every run that is stored, with the paths of its files and of those that are gone.
+SELECT job.name, run.number, run.started, run.complete, run.log_gone,
+    coalesce(array_agg(file.path ORDER BY file.ord) FILTER (WHERE file.path IS NOT NULL), '{}')::text[] AS files,
+    coalesce(array_agg(file.path ORDER BY file.ord) FILTER (WHERE file.gone), '{}')::text[] AS gone
+FROM run
+JOIN job ON job.id = run.job
+LEFT JOIN file ON file.run = run.id
+GROUP BY job.name, run.id;
 
 -- name: LoadRun :one
 -- LoadRun gives what is stored of a run; its source is empty where none is known.
 SELECT run.id, (CASE WHEN job.project = job.name THEN '' ELSE job.project END)::text AS source, run.ended, run.state,
-    run.commit_id, run.complete
+    run.commit_id, run.complete, run.log_gone, run.files_gone_early
 FROM run JOIN job ON job.id = run.job
 WHERE job.name = @job AND run.number = @number AND run.started = @started;
 

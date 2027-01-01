@@ -98,7 +98,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
 
 `boundary/openapi.yaml` is the contract between the two. The Go types (`oapi-codegen`) and the pages' types and calls (`orval`) are generated from it by `npm run generate` and are not tracked. The event stream sends the same types.
 
-One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once. A second loop stores every run that has ended, with its builds, test runs and results, in the database, so it stays known after Jenkins deletes it. The logs and files stay in Jenkins. When Jenkins stops answering, the last data is kept, and the stream says since when it is old.
+One loop reads Jenkins every 3 s (the annotated console from a byte offset, the stage data, machines, queue) and holds the result in memory; requests read from there. Changes are pushed to the browser over one event stream. A run that is over is read once. A second loop stores every run that has ended, with its builds, test runs and results, in the database, so it stays known after Jenkins deletes it. The logs and files stay in Jenkins and are passed on from there; the database has the list of files, and which of them, and which logs, Jenkins has deleted since. When Jenkins stops answering, the last data is kept, and the stream says since when it is old.
 
 ## Develop
 

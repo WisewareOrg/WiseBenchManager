@@ -32,6 +32,9 @@ type Build struct {
 	Actions  []struct {
 		Remotes []string `json:"remoteUrls"`
 	} `json:"actions"`
+	Artifacts []struct {
+		Path string `json:"relativePath"`
+	} `json:"artifacts"`
 }
 
 // Source is the address that the run checked its source out from, without the user and password in it; empty when it
@@ -82,6 +85,12 @@ type ReportedStep struct {
 	Status string `json:"status"`
 }
 
+// Size is how big a file is that the run kept, in bytes.
+type Size struct {
+	Path string `json:"path"`
+	Size *int64 `json:"size"`
+}
+
 // Source is everything a run is read from.
 type Source struct {
 	Job string
@@ -91,6 +100,8 @@ type Source struct {
 	Reported []Reported
 	Report   *steps.Report
 	Console  *console.Console
+	// Sizes can lack some of the files.
+	Sizes []Size
 }
 
 // run is a run being read.
@@ -106,7 +117,7 @@ func Read(from Source) boundary.Run {
 	out := boundary.Run{
 		Job: from.Job, Run: from.Run, Number: from.Build.Number, Project: cmp.Or(from.Build.Source(), from.Job),
 		State: boundary.PartStateRunning, StartedAt: int64(from.Build.Timestamp), Log: boundary.LogStateKept,
-		Builds: []boundary.Build{}, Tests: []boundary.TestRun{},
+		Builds: []boundary.Build{}, Tests: []boundary.TestRun{}, Files: r.files(), FilesGoneEarly: r.goneEarly(),
 	}
 	if !from.Build.Building {
 		out.State, out.EndedAt = Ended(from.Build.Result), from.Build.Timestamp+console.Time(from.Build.Duration)

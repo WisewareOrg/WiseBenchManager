@@ -225,6 +225,17 @@ func (c *Console) Stages(over bool) []Stage {
 	return stages
 }
 
+// Steps are all the steps of the run, also those in no stage, in no order.
+func (c *Console) Steps() []Step {
+	var steps []Step
+	for _, n := range c.nodes {
+		if n.start == 0 {
+			steps = append(steps, Step{ID: n.id, Command: n.command(), Lines: n.lines})
+		}
+	}
+	return steps
+}
+
 // command is what a step ran: a shell step echoes its commands, substitutions first and the command itself last.
 func (n *node) command() string {
 	command := n.name

@@ -73,14 +73,22 @@ func (j Jenkins) Console(ctx context.Context, job string, number int, after Chun
 	return next, nil
 }
 
+// Log opens the whole log of a run as plain text. Jenkins gives no length, so it is -1.
+func (j Jenkins) Log(ctx context.Context, job string, number int) (io.ReadCloser, int64, error) {
+	return j.open(ctx, fmt.Sprintf("%s/%d/consoleText", JobPath(job), number))
+}
+
 // Artifact opens a file a run archived; the length is -1 when Jenkins does not give one.
 func (j Jenkins) Artifact(ctx context.Context, job string, number int, path string) (io.ReadCloser, int64, error) {
 	parts := strings.Split(path, "/")
 	for i := range parts {
 		parts[i] = url.PathEscape(parts[i])
 	}
-	at := j.address(fmt.Sprintf("%s/%d/artifact/%s", JobPath(job), number, strings.Join(parts, "/")))
-	res, err := send(ctx, j.Transport, "Jenkins", http.MethodGet, at, j.signed)
+	return j.open(ctx, fmt.Sprintf("%s/%d/artifact/%s", JobPath(job), number, strings.Join(parts, "/")))
+}
+
+func (j Jenkins) open(ctx context.Context, path string) (io.ReadCloser, int64, error) {
+	res, err := send(ctx, j.Transport, "Jenkins", http.MethodGet, j.address(path), j.signed)
 	if err != nil {
 		return nil, 0, err
 	}

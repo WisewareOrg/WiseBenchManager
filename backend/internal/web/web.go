@@ -13,10 +13,12 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/live"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
@@ -46,14 +48,7 @@ func (s Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", ask(func(*http.Request) (any, error) { return "ok", nil }))
 	mux.HandleFunc("GET /api/live", s.stream)
-	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) {
-		s.ready(r)
-		job, run := r.PathValue("job"), r.PathValue("run")
-		if on := s.Live.OnNow(job, run); on != nil {
-			return on, nil
-		}
-		return past(s.Past.Run(r.Context(), job, run))
-	}))
+	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) { return s.run(r) }))
 	mux.HandleFunc("GET /api/runs/{job}/{run}/log", s.log)
 	mux.HandleFunc("GET /api/caches/missing", ask(func(*http.Request) (any, error) { return s.Builds.Missing(), nil }))
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
@@ -70,13 +65,14 @@ func (s Server) Handler() http.Handler {
 	return mux
 }
 
-// number is the number of the run in the address of a request; zero, which names no run, when it is none.
-func number(r *http.Request) int {
-	n, err := strconv.Atoi(r.PathValue("run"))
-	if err != nil {
-		return 0
+// run is the run that an address names, whether it goes on or has ended.
+func (s Server) run(r *http.Request) (*boundary.Run, error) {
+	s.ready(r)
+	job, run := r.PathValue("job"), r.PathValue("run")
+	if on := s.Live.OnNow(job, run); on != nil {
+		return on, nil
 	}
-	return n
+	return past(s.Past.Run(r.Context(), job, run))
 }
 
 // ready waits until Jenkins has been read once, so that a page which opens as the program starts is not empty.
@@ -86,10 +82,13 @@ func (s Server) ready(r *http.Request) {
 	s.Live.First(ctx)
 }
 
-// errStorage is all that a browser is told of a storage that fails; the log has the rest.
-var errStorage = errors.New("the storage cannot be read")
+var (
+	// errStorage is all that a browser is told of a storage that fails; the log has the rest.
+	errStorage = errors.New("the storage cannot be read")
+	errDeleted = errors.New("it was deleted in Jenkins")
+)
 
-func past(body any, err error) (any, error) {
+func past[T any](body T, err error) (T, error) {
 	if err != nil && !errors.Is(err, store.ErrUnknown) {
 		log.Print("the storage is not read: ", err)
 		err = errStorage
@@ -112,6 +111,9 @@ func answer(w http.ResponseWriter, body any, err error) {
 		}
 		if errors.Is(err, errStorage) {
 			status = http.StatusServiceUnavailable
+		}
+		if errors.Is(err, errDeleted) {
+			status = http.StatusGone
 		}
 		http.Error(w, err.Error(), status)
 		return
@@ -161,32 +163,67 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 
 var notInAName = regexp.MustCompile(`[^\w.-]`)
 
-// log passes on what a run printed.
-func (s Server) log(w http.ResponseWriter, _ *http.Request) {
-	answer(w, nil, store.ErrUnknown)
-}
-
-// download passes on a file a run archived, so the browser needs neither the address of Jenkins nor an account there.
-func (s Server) download(w http.ResponseWriter, r *http.Request) {
-	job, at := r.PathValue("job"), r.PathValue("path")
-	if !s.Live.Archived(job, number(r), at) {
-		answer(w, nil, store.ErrUnknown)
-		return
-	}
-	file, size, err := s.Jenkins.Artifact(r.Context(), job, number(r), at)
+// log passes on all that a run has printed.
+func (s Server) log(w http.ResponseWriter, r *http.Request) {
+	run, err := s.run(r)
 	if err != nil {
 		answer(w, nil, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/octet-stream")
+	as := map[string]string{"Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff"}
+	pass(w, run.Log == boundary.LogStateDeleted, as, func() (io.ReadCloser, int64, error) {
+		return s.Jenkins.Log(r.Context(), run.Job, run.Number)
+	})
+}
+
+// download passes on a file a run archived, so the browser needs neither the address of Jenkins nor an account there.
+func (s Server) download(w http.ResponseWriter, r *http.Request) {
+	run, err := s.run(r)
+	if err != nil {
+		answer(w, nil, err)
+		return
+	}
+	i := slices.IndexFunc(run.Files, func(f boundary.File) bool { return f.Path == r.PathValue("path") })
+	if i < 0 {
+		answer(w, nil, store.ErrUnknown)
+		return
+	}
+	at := run.Files[i].Path
+	as := map[string]string{
+		"Content-Type":        "application/octet-stream",
+		"Content-Disposition": `attachment; filename="` + notInAName.ReplaceAllString(path.Base(at), "_") + `"`,
+	}
+	pass(w, run.Files[i].Deleted, as, func() (io.ReadCloser, int64, error) {
+		return s.Jenkins.Artifact(r.Context(), run.Job, run.Number, at)
+	})
+}
+
+// pass sends on what Jenkins has under the headers given, unless it is known to be deleted. An answer that breaks off is aborted, so that the
+// browser does not take a part for the whole.
+func pass(w http.ResponseWriter, deleted bool, as map[string]string, open func() (io.ReadCloser, int64, error)) {
+	if deleted {
+		answer(w, nil, errDeleted)
+		return
+	}
+	from, size, err := open()
+	if errors.Is(err, upstream.ErrNotFound) {
+		err = errDeleted
+	}
+	if err != nil {
+		answer(w, nil, err)
+		return
+	}
+	for name, value := range as {
+		w.Header().Set(name, value)
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+notInAName.ReplaceAllString(path.Base(at), "_")+`"`)
 	if size >= 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	}
-	_, err = io.Copy(w, file)
-	if err := errors.Join(err, file.Close()); err != nil {
+	_, err = io.Copy(w, from)
+	if err := errors.Join(err, from.Close()); err != nil {
 		log.Print("a download broke off: ", err)
+		panic(http.ErrAbortHandler)
 	}
 }
 
