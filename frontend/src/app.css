@@ -254,6 +254,11 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 /* what takes the space in a build cache: as many columns as fit, each read downwards */
 .spaces { columns: 260px; column-gap: var(--s4); margin-top: 6px; }
 .spaces > li { grid-template-columns: minmax(0, 1fr) 64px 62px; min-height: 22px; break-inside: avoid; }
+/* what the test that is on prints, below its row */
+.on-now { flex-wrap: nowrap; color: inherit; }
+.printed { position: relative; margin-top: var(--s1); }
+.printed > [role='region'] { height: 164px; overflow-y: auto; padding: var(--s2) var(--s3); border-radius: var(--r-ctl); background: var(--line); overflow-wrap: anywhere; white-space: pre-wrap; font: 400 12px/18px var(--mono); font-variant-ligatures: none; }
+.printed > .button { position: absolute; right: var(--s4); bottom: var(--s2); }
 /* what each machine does: a row for each, a card where there is room */
 .machines { display: grid; }
 .machines > li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-width: 0; min-height: 30px; padding: var(--s1) 6px; overflow-wrap: anywhere; }

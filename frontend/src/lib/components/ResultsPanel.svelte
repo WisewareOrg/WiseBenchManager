@@ -2,13 +2,12 @@
 they ran. -->
 <script lang="ts">
   import type { Result, Run, TestRun } from '#lib/boundary';
-  import { duration, since } from '#lib/format';
   import type { Named } from '#lib/names';
   import { done, fails, progress } from '#lib/results';
   import Gauge from './Gauge.svelte';
+  import OnNow from './OnNow.svelte';
   import PartPanel from './PartPanel.svelte';
   import ResultBars from './ResultBars.svelte';
-  import ResultLabel from './ResultLabel.svelte';
   import ResultList from './ResultList.svelte';
   import Verdict from './Verdict.svelte';
 
@@ -27,7 +26,6 @@ they ran. -->
   }
   const { run, of, tests, results, now, open, onpress, onfind }: Props = $props();
 
-  const on = $derived(results.filter(({ outcome }) => outcome === 'running'));
   const failed = $derived(results.filter(fails));
 </script>
 
@@ -42,18 +40,7 @@ they ran. -->
     {/if}
     <div class="card">
       <p class="caption">On now</p>
-      {#if on.length > 0}
-        <ul aria-label="Test on now">
-          {#each on as result (result.order)}
-            <li class="measured">
-              <ResultLabel {result} />
-              <span class="amount">{duration(since(result.startedAt, now))}</span>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="minor">Between tests</p>
-      {/if}
+      <OnNow {run} {tests} {results} {now} />
       <ResultBars {results} total={tests.total} {now} onpress={onfind} />
     </div>
   </div>
