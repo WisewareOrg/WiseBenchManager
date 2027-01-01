@@ -569,22 +569,25 @@ func TestAStoredStateIsNotLostToAStageThatJenkinsTellsOfNoMore(t *testing.T) {
 
 func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 	const file = "checks/test_a.py::"
+	// Nobody read the rest of a build that was on, so what it made again is not known. One that had ended before counts.
+	kernel := boundary.MadeAgain{Runs: 1, Software: []boundary.SoftwareMadeAgain{{Software: "kernel", Runs: 1}}}
 	baked := slices.Concat(begins(), starts(1, 1, "kernel", "compile"), []string{ends("kernel", "compile"), closes})
 	for name, c := range map[string]struct {
 		build, tests []string
 		state        string
 		parts        []string
+		again        boundary.MadeAgain
 	}{
 		"a build that had counted no step": {[]string{"+ just build"}, nil, "unknown",
-			[]string{"pear 1: apple.compile unknown", "pear 1: apple.check notrun"}},
+			[]string{"pear 1: apple.compile unknown", "pear 1: apple.check notrun"}, boundary.MadeAgain{}},
 		"a build in which a step had failed": {
 			slices.Concat(begins(), starts(1, 2, "kernel", "compile"), []string{"NOTE: recipe kernel-1.0-r0: task do_compile: Failed"}), nil, "failed",
-			[]string{"pear 1: apple.compile failed, 1 of 2", "pear 1: apple.check notrun"},
+			[]string{"pear 1: apple.compile failed, 1 of 2", "pear 1: apple.check notrun"}, boundary.MadeAgain{},
 		},
 		"a test run in which nothing had failed": {baked, []string{file + "test_1 PASSED [ 50%]", file + "test_2 "}, "unknown",
-			[]string{"pear 1: apple.compile passed, 1 of 1", "pear 1: apple.check unknown, test_1 passed, test_2 unfinished"}},
+			[]string{"pear 1: apple.compile passed, 1 of 1", "pear 1: apple.check unknown, test_1 passed, test_2 unfinished"}, kernel},
 		"a test run in which a test had failed": {baked, []string{file + "test_1 FAILED [ 50%]", file + "test_2 "}, "failed",
-			[]string{"pear 1: apple.compile passed, 1 of 1", "pear 1: apple.check failed, test_1 failed, test_2 unfinished"}},
+			[]string{"pear 1: apple.compile passed, 1 of 1", "pear 1: apple.check failed, test_1 failed, test_2 unfinished"}, kernel},
 	} {
 		t.Run(name, func(t *testing.T) {
 			inHouse(t, func(h *house) {
@@ -604,6 +607,7 @@ func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 
 				same(t, "the past", h.runs(orchard), []string{"pear 1 " + c.state})
 				same(t, "its parts", described(asks[boundary.Run](h, runAt("pear", "1"))), c.parts)
+				same(t, "what the project made again", asks[boundary.MadeAgain](h, rebuiltAt(orchard)), c.again)
 			})
 		})
 	}
