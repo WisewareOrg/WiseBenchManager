@@ -97,8 +97,8 @@ func steps(c *bitbake.Call, files Files, root string, cut console.Time) []bounda
 func moment(text, name string) console.Time {
 	for line := range strings.Lines(text) {
 		if at, found := strings.CutPrefix(line, name); found {
-			if seconds, err := strconv.ParseFloat(strings.TrimSpace(at), 64); err == nil {
-				return console.Time(seconds * 1000)
+			if seconds := numbers(at); len(seconds) > 0 {
+				return console.Time(seconds[0] * 1000)
 			}
 		}
 	}
@@ -121,22 +121,32 @@ func samples(text string, few int, share func([]float64) float64) []sample {
 		if err != nil {
 			continue
 		}
-		figures := []float64{}
-		for _, word := range strings.Fields(lines[i+1]) {
-			if n, err := strconv.ParseFloat(word, 64); err == nil {
-				figures = append(figures, n)
-			}
-		}
+		figures := numbers(lines[i+1])
 		if len(figures) < few {
 			continue
 		}
-		// JSON has no word for what is no number.
-		if x := share(figures); !math.IsNaN(x) && !math.IsInf(x, 0) {
+		if x := share(figures); finite(x) {
 			out = append(out, sample{second * 1000, x})
 		}
 	}
 	return out
 }
+
+// numbers reads the numbers of a line; nil when one of its words is none.
+func numbers(line string) []float64 {
+	var out []float64
+	for _, word := range strings.Fields(line) {
+		n, err := strconv.ParseFloat(word, 64)
+		if err != nil || !finite(n) {
+			return nil
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// finite says whether something is a number that JSON can hold.
+func finite(x float64) bool { return !math.IsNaN(x) && !math.IsInf(x, 0) }
 
 // busy is the processor's share, from those of its users, of the system and of waiting for input and output.
 func busy(figures []float64) float64 { return figures[0] + figures[1] }
