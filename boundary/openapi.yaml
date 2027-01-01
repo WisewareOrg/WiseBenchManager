@@ -886,10 +886,11 @@ components:
     PastResult:
       description: A result of a test in a past run.
       type: object
-      required: [job, run, at, outcome, ms, reason]
+      required: [job, run, part, at, outcome, ms, reason]
       properties:
         job: { type: string }
         run: { type: string, description: What the run goes by in addresses. }
+        part: { type: string, description: The test run that held it. }
         at: { type: integer, format: int64, description: 'When the run started, in milliseconds since 1970.' }
         outcome: { $ref: '#/components/schemas/ResultOutcome' }
         ms: { type: integer, format: int64, nullable: true }
