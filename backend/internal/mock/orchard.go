@@ -13,6 +13,9 @@ import (
 var Commit = strings.Repeat("b", 40)
 
 const (
+	// Message is that of Commit.
+	Message = "feat: riper"
+
 	plan = `{"v":2,"extra":1,"lanes":[` + `{"lane":"apple","steps":[` + steps + `]},{"lane":"pear","steps":[` + steps + `]}]}`
 
 	steps = `{"id":"compile","kind":"build","label":"Compile","runs_on":"big"},` +
@@ -52,7 +55,7 @@ func compiled(c *Console, whole bool) (apple int) {
 	apple = c.Branch("apple")
 	c.Branch("pear")
 	stage := c.Stage(apple, "compile (apple)", "bigbox")
-	c.Checkout(stage, Commit)
+	c.Checkout(stage, Commit, Message)
 	c.Step(stage, Bitbake(whole)...)
 	return apple
 }

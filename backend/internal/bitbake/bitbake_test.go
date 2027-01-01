@@ -20,9 +20,10 @@ func TestReadTakesWhatBitBakePrinted(t *testing.T) {
 	if c.Started != console.Time(mock.Start.Add(10*time.Second).UnixMilli()) || c.Last-c.Started != 100_000 || c.Machine != "board-64" {
 		t.Errorf("started %d, last %d, for %s", c.Started, c.Last, c.Machine)
 	}
-	layers := map[string]string{"meta": "main:111", "meta-poky": "main:111", "meta-yocto-bsp": "main:111", "meta-ours": "HEAD:222"}
+	// The layer meta-local is outside git, so it has no revision.
+	layers := map[string]string{"meta": "111", "meta-poky": "111", "meta-yocto-bsp": "111", "meta-ours": "222"}
 	if !maps.Equal(c.Layers, layers) {
-		t.Errorf("layers %v", c.Layers)
+		t.Errorf("layers %v, want %v", c.Layers, layers)
 	}
 	if want := (boundary.Lookups{Wanted: 9, Found: 6}); *c.Lookups != want {
 		t.Errorf("lookups %+v", *c.Lookups)

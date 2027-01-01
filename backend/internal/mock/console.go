@@ -209,15 +209,25 @@ func (c *Console) Step(in int, lines ...string) int { return c.step(in, "sh", li
 // Archive runs a step that archives files. It prints the lines: "Archiving artifacts", and what more it has to say.
 func (c *Console) Archive(in int, lines ...string) int { return c.step(in, "archiveArtifacts", lines) }
 
-// Checkout checks a commit out.
-func (c *Console) Checkout(in int, commit string) int {
-	id := c.step(in, "checkout", []string{
-		"Checking out Revision " + commit + " (refs/remotes/origin/main)", `Commit message: "feat: riper"`,
-	})
+// Checkout checks a commit out. Of its message Jenkins prints what stands before the first empty line, in one line. In no
+// stage and no branch it is the checkout that reads the pipeline, whose lines are in no node.
+func (c *Console) Checkout(in int, commit, message string) {
+	paragraph, _, _ := strings.Cut(message, "\n\n")
+	lines := []string{
+		"Checking out Revision " + commit + " (refs/remotes/origin/main)",
+		`Commit message: "` + strings.ReplaceAll(paragraph, "\n", " ") + `"`,
+	}
+	if in != 0 {
+		c.step(in, "checkout", lines)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.commit = commit
-	return id
+	if in == 0 {
+		for _, l := range lines {
+			c.line(0, l)
+		}
+	}
 }
 
 func (c *Console) step(in int, name string, lines []string) int {

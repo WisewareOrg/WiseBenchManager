@@ -26,6 +26,8 @@ type built struct {
 	// contents is what its image holds, by the product: `lib-1,app-2`; `-` where that was not recorded, and `x` where no
 	// image was made.
 	contents map[string]string
+	// layers is the revision of each of its layers: `meta=1,orchard=4`; `-` where that was not recorded.
+	layers string
 }
 
 // bakes gives the runs that lines tell of, all of the one job of a project. Run n begins at hour n.
@@ -35,7 +37,7 @@ func bakes(project string, lines ...built) []Run {
 		for n, minutes := range strings.Fields(l.minutes) {
 			if n == len(out) {
 				run := past(n+1, boundary.PartStatePassed, nil, nil)
-				run.Job, run.Project, run.Details = nameOf(project), project, map[string]boundary.BuildDetail{}
+				run.Job, run.Project, run.Details, run.Layers = nameOf(project), project, map[string]boundary.BuildDetail{}, map[string]map[string]string{}
 				out = append(out, run)
 			}
 			if minutes == "." {
@@ -66,6 +68,9 @@ func bakes(project string, lines ...built) []Run {
 			}
 			out[n].Builds = append(out[n].Builds, b)
 			out[n].Details[b.Key] = detail
+			if layers := word(l.layers, n); layers != "-" {
+				out[n].Layers[b.Key] = revisions(layers)
+			}
 		}
 	}
 	return out
@@ -77,6 +82,15 @@ func word(text string, n int) string {
 		return words[n]
 	}
 	return "-"
+}
+
+func revisions(layers string) map[string]string {
+	out := map[string]string{}
+	for one := range strings.SplitSeq(layers, ",") {
+		name, revision, _ := strings.Cut(one, "=")
+		out[name] = revision
+	}
+	return out
 }
 
 func software(contents string) []boundary.Software {
@@ -240,6 +254,78 @@ func TestWhatChangedSinceTheImageBefore(t *testing.T) {
 		}
 		same(t, "list of the images for "+machine, listed, want)
 		same(t, "images as their builds show them, for "+machine, shown, want)
+	}
+}
+
+// relayered says for each product of a past build what its layers are compared with, and which of how many differ.
+func (s *shelf) relayered(run, part string) []string {
+	s.t.Helper()
+	detail, err := s.Build(s.t.Context(), "orchard", run, part)
+	if err != nil {
+		s.t.Fatalf("build %s of run %s: %v", part, run, err)
+	}
+	out := []string{}
+	for _, l := range detail.Layers {
+		count := "-"
+		if l.Count != nil {
+			count = fmt.Sprint(*l.Count)
+		}
+		var differ []boundary.Change
+		if l.Changes != nil {
+			differ = []boundary.Change{}
+		}
+		for _, c := range l.Changes {
+			differ = append(differ, boundary.Change{Name: c.Layer, Was: c.Was, Now: c.Now})
+		}
+		slices.SortFunc(differ, func(a, b boundary.Change) int { return cmp.Compare(a.Name, b.Name) })
+		out = append(out, fmt.Sprintf("%s, %s layers, %s", l.Product, count, changed(l.Since, differ)))
+	}
+	return out
+}
+
+func TestWhichLayersChangedSinceTheBuildBefore(t *testing.T) {
+	s := newShelf(t)
+	orchards := bakes(orchard,
+		built{machine: "apple", products: "orchard-image", minutes: "1 1F 1 . 1 1* 1",
+			layers: "meta=1,orchard=3,old=7,same=1 meta=1,orchard=4,old=7,same=1 meta=2,orchard=3,new=1,same=1 . meta=2,orchard=5,new=1,same=1 meta=8 meta=2,orchard=5,new=1,same=1"},
+		built{machine: "apple", products: "debug-image", minutes: ". 1 . . . . .", layers: ". meta=9,same=1"},
+		built{machine: "apple", products: "orchard-image debug-image", minutes: ". . . 1 . . .", layers: ". . . meta=2,orchard=5,new=1,same=1"},
+		built{machine: "pear", products: "orchard-image", minutes: ". 1 1 . 1 . .", layers: ". meta=6 meta=7 . meta=7"},
+		built{machine: "apple", products: "orchard-image", minutes: ". . . . . . 1", layers: ". . . . . . meta=3,orchard=5,new=1,same=1"},
+	)
+	slices.Reverse(orchards) // the order they were stored in tells nothing
+	s.hold(orchards...)
+	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: ". 1 1 1 1", layers: ". meta=5 meta=5 meta=5 meta=5"})...)
+
+	for _, c := range []struct {
+		name, run, part string
+		want            []string
+	}{
+		{"the build before it failed, and one layer went on, one back, one came and one went", "3", "apple.0",
+			[]string{"orchard-image, 4 layers, since 2 apple.0: meta 1 to 2, new added 1, old removed 7, orchard 4 to 3"}},
+		{"each of two products has a build of its own before it", "4", "apple.2", []string{
+			"orchard-image, 4 layers, since 3 apple.0: orchard 3 to 5",
+			"debug-image, 4 layers, since 2 apple.1: meta 9 to 2, new added 1, orchard added 5",
+		}},
+		{"no layer differs", "5", "apple.0", []string{"orchard-image, 4 layers, since 4 apple.2: no difference"}},
+		{"the run before it still goes on", "7", "apple.0", []string{"orchard-image, 4 layers, since 5 apple.0: no difference"}},
+		{"the build before it is in the same run", "7", "apple.4", []string{"orchard-image, 4 layers, since 7 apple.0: meta 2 to 3"}},
+		{"another kind of machine", "3", "pear.3", []string{"orchard-image, 1 layers, since 2 pear.3: meta 6 to 7"}},
+	} {
+		same(t, c.name, s.relayered(c.run, c.part), c.want)
+	}
+}
+
+func TestLayersWithNothingToCompareThemWith(t *testing.T) {
+	s := newShelf(t)
+	s.hold(bakes(orchard, built{machine: "apple", products: "orchard-image", minutes: "1 1 1", layers: "meta=1 - meta=1"})...)
+
+	for name, c := range map[string]struct{ run, want string }{
+		"the first of its product":                  {"1", "orchard-image, 1 layers, the first: not known"},
+		"a build that did not record its layers":    {"2", "orchard-image, - layers, since 1 apple.0: not known"},
+		"a build after one that did not record any": {"3", "orchard-image, 1 layers, since 2 apple.0: not known"},
+	} {
+		same(t, name, s.relayered(c.run, "apple.0"), []string{c.want})
 	}
 }
 

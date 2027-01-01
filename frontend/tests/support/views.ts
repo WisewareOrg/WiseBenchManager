@@ -3,6 +3,7 @@ import type {
   Build,
   BuildRow,
   Cache,
+  Commit,
   Holder,
   KeptImages,
   Now,
@@ -84,6 +85,13 @@ export const cache = (over: Partial<Cache> = {}): Cache => ({
   ...over,
 });
 
+/** What a run is built from. */
+export const commit = (over: Partial<Commit> = {}): Commit => ({
+  id: '08d3b46c51e7a2f90b6d',
+  message: 'feat: a longer ladder',
+  ...over,
+});
+
 /** A run that goes on since 11:00, and in which nothing has started. */
 export const run = (over: Partial<Run> = {}): Run => ({
   job: 'group/orchard',
@@ -93,7 +101,7 @@ export const run = (over: Partial<Run> = {}): Run => ({
   state: 'running',
   startedAt: at('11:00:00'),
   endedAt: null,
-  commit: '08d3b46c51e7a2f90b6d',
+  commit: commit(),
   builds: [],
   tests: [],
   files: [],
@@ -113,7 +121,7 @@ const part = (key: string, label: string): Part => ({
   startedAt: at('11:30:00'),
   endedAt: null,
   durationMs: null,
-  commit: '08d3b46c51e7a2f90b6d',
+  commit: commit(),
   holder: null,
   waits: [],
 });
@@ -127,6 +135,7 @@ export const build = (over: Partial<Build> = {}): Build => ({
   working: [],
   lookups: null,
   failures: [],
+  warnings: [],
   ...over,
 });
 

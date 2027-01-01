@@ -45,7 +45,8 @@ test('shows every unfinished run with its parts, in the order they started', asy
       testRun({ part: 'pear.host', label: 'Host tests', machine: 'pear', ...waits }),
     ],
   });
-  const other = run({ job: 'meadow/main%2Fpr-625-d5e51a22', run: '1', number: 1, startedAt: at('10:00:00') });
+  const job = 'meadow/main%2Fpr-625-d5e51a22';
+  const other = run({ job, run: '1', number: 1, startedAt: at('10:00:00'), commit: null });
   souschef.send('now', now({ runs: [orchard, other] }));
 
   await page.goto('/');
@@ -53,6 +54,7 @@ test('shows every unfinished run with its parts, in the order they started', asy
   await expect(titles(page)).toHaveText(['orchard #7', 'pr-625-d5e51a22 #1', 'Build caches', 'Kept images']);
   const shown = panel(page, 'orchard #7');
   await expect(shown).not.toContainText('08d3b46');
+  await expect(panel(page, 'pr-625-d5e51a22 #1')).not.toContainText('commit');
   await expect(shown).toContainText('running 1 h 00 m');
   await expect(page.getByTitle('meadow/main/pr-625-d5e51a22 #1').first()).toBeVisible();
   expect(await lines(rows(shown, 'apple'))).toEqual([

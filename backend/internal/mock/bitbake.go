@@ -31,7 +31,7 @@ func KernelBuild() Output {
 	o.At(0, "+ just build", "WARNING: Host distribution is not known")
 	o.At(10, "2030-01-02 03:04:15 - INFO     - Loading cache...done.", "", "Build Configuration:",
 		`BB_VERSION           = "2.8.1"`, `MACHINE              = "board-64"`, "meta                 ", "meta-poky",
-		`meta-yocto-bsp       = "main:111"`, `meta-ours            = "HEAD:222"`, "",
+		`meta-yocto-bsp       = "main:111"`, `meta-ours            = "HEAD:222"`, `meta-local           = "<unknown>:<unknown>"`, "",
 		"Initialising tasks...Sstate summary: Wanted 9 Local 5 Mirrors 1 Missed 3 Current 7 (66% match, 81% complete)")
 	o.At(20,
 		"NOTE: Running setscene task 1 of 9 (virtual:native:/w/poky/meta/recipes-devtools/tool/tool_1.0.bb:do_package_setscene)",

@@ -8,6 +8,7 @@ import {
   build,
   buildRow,
   cache,
+  commit,
   ended,
   holder,
   images,
@@ -261,6 +262,26 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       'Room left to each limit': ['Not recorded'],
     },
   },
+  'what goes on, of a commit whose message nobody recorded': {
+    at: '/',
+    given: (souschef) => {
+      souschef.send('now', now({ runs: [run({ commit: commit({ message: null }) })] }));
+    },
+    says: { 'orchard #7': ['08d3b46'] },
+  },
+  'a past run of a commit whose message nobody recorded': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const unnamed = commit({ message: null });
+      const tests = [testRun({ ...over, state: 'passed', commit: unnamed, total: 1, results: [result()] })];
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ commit: unnamed, tests }) });
+    },
+    says: {
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+      Passed: ['commit 08d3b46', 'message not recorded'],
+      'Board tests apple': ['commit 08d3b46', 'message not recorded'],
+    },
+  },
   'a past run whose tests measured nothing': {
     at: runPage(JOB, '7'),
     given: (souschef) => {
@@ -320,6 +341,53 @@ for (const [name, { at: address, given, says }] of Object.entries(gaps)) {
     }
     await expect(page.getByRole('main')).not.toContainText(MADE_UP, { useInnerText: true });
     await expect(page.getByRole('main')).not.toContainText('Nothing is running or waiting.');
+  });
+}
+
+const LADDER = 'fix: the "<b>top</b>" & all &amp; more';
+const ROPE = 'feat: a rope';
+
+/** Each page that shows commits, and the message in each of its panels that has one. */
+const messages: Record<string, { at: string; given: (souschef: Souschef) => void; has: Record<string, string> }> = {
+  'what goes on': {
+    at: '/',
+    given: (souschef) => {
+      const other = run({ run: '8', number: 8, commit: commit({ message: ROPE }) });
+      souschef.send('now', now({ runs: [run({ commit: commit({ message: LADDER }) }), other] }));
+    },
+    has: { 'orchard #7': LADDER, 'orchard #8': ROPE },
+  },
+  'a past run': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const rope = commit({ message: ROPE });
+      const tests = [testRun({ ...over, state: 'passed', commit: rope, total: 1, results: [result()] })];
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ commit: commit({ message: LADDER }), tests }) });
+    },
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+    has: { Passed: LADDER, 'Board tests apple': ROPE },
+  },
+  'an unfinished run': {
+    at: livePage(JOB, '7'),
+    given: (souschef) => {
+      const builds = [build({ commit: commit({ message: LADDER }) })];
+      souschef.send(TOPIC, run({ commit: commit({ message: ROPE }), builds }));
+    },
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+    has: { Running: ROPE, 'Build apple': LADDER },
+  },
+};
+for (const [name, { at: address, given, has }] of Object.entries(messages)) {
+  test(`shows each commit with its own message, unchanged: ${name}`, async ({ page, souschef }) => {
+    given(souschef);
+
+    await page.goto(address);
+
+    for (const [title, message] of Object.entries(has)) {
+      const panel = page.getByRole('region', { name: title, exact: true });
+      await expect(panel).toContainText(message, { useInnerText: true });
+      await expect(panel).not.toContainText(message === ROPE ? LADDER : ROPE, { useInnerText: true });
+    }
   });
 }
 

@@ -159,7 +159,7 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 // A run that an older Souschef stored is read again, as far as Jenkins has it, for what that one did not keep.
 func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
 	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3, "before the steps of builds were kept": 4,
-		"before what builds made was kept": 5, "before causes were kept": 6} {
+		"before what builds made was kept": 5, "before causes were kept": 6, "before messages, warnings and layers were kept": 8} {
 		t.Run(name, func(t *testing.T) {
 			at := test.Database(t)
 			shipped, err := fs.Glob(migrations, "migrations/*.up.sql")
@@ -178,8 +178,9 @@ func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = before.pool.Exec(t.Context(), `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id)
-				INSERT INTO run (job, number, started, ended, state, complete) SELECT id, 1, now(), now(), 'passed', true FROM j`)
+			_, err = before.pool.Exec(t.Context(), `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
+				r AS (INSERT INTO run (job, number, started, ended, state, commit_id, complete) SELECT id, 1, now(), now(), 'passed', 'aaaaaaa', true FROM j RETURNING id)
+				INSERT INTO part (run, key, ord, kind, label, state, rest) SELECT id, '-.image', 0, 'build', 'Image', 'passed', '{}' FROM r`)
 			before.Close()
 			if err != nil {
 				t.Fatal(err)
@@ -201,6 +202,11 @@ func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
 				t.Fatal(err)
 			}
 			same(t, "files of the run", run.Files, []boundary.File(nil))
+			same(t, "commit of the run", run.Commit, &boundary.Commit{ID: "aaaaaaa"})
+			if len(run.Builds) != 1 {
+				t.Fatalf("builds %+v, want the one that is stored", run.Builds)
+			}
+			same(t, "warnings of its build", run.Builds[0].Warnings, []boundary.Warning(nil))
 		})
 	}
 }
@@ -386,11 +392,11 @@ func TestAPageGoesOnWhereTheOneBeforeItEnded(t *testing.T) {
 	same(t, "number of pages of both", pages, 4)
 }
 
-// full is a run with every figure that W3 brings.
+// full is a run with every figure.
 func full() Run {
 	at := console.Time(began.Add(time.Hour).UnixMilli())
 	run := past(1, boundary.PartStateFailed, nil, nil)
-	run.Commit = new(strings.Repeat("a", 40))
+	run.Commit = &boundary.Commit{ID: strings.Repeat("a", 40), Message: new("feat: a \"longer\" <b>ladder</b>")}
 	part := func(name string, state boundary.PartState, from, ms int64) boundary.Part {
 		p := piece(1, name, "apple", state)
 		p.Label = "Label of " + name
@@ -405,8 +411,9 @@ func full() Run {
 	}}}
 	image.Products = []boundary.Product{{Name: "orchard-sdk"}, {Name: "orchard-image", Image: true}, {Name: "debug-image", Image: true}}
 	image.Failures = []boundary.StepFailure{{Software: "kernel", Step: "compile", Reason: nil}}
+	image.Warnings = []boundary.Warning{{Text: "lib-1.0-r0 do_package: two things\nand more", Count: 4}, {Text: "the oven is hot", Count: 1}}
 	inner := build(part("apple.check.build", boundary.PartStatePassed, 43_000, 2000))
-	inner.Inside, inner.Waits = new("apple.check"), []boundary.Wait{}
+	inner.Inside, inner.Waits, inner.Warnings = new("apple.check"), []boundary.Wait{}, []boundary.Warning{}
 	check := boundary.TestRun{Part: part("apple.check", boundary.PartStateFailed, 42_000, 9000), TestPart: boundary.TestPart{
 		Total: new(3), Results: []boundary.Result{
 			{Test: "a.py::test_bad", File: "a.py", Name: "test_bad", Outcome: boundary.ResultOutcomeFailed, Order: 2, StartedAt: at + 44_000,
@@ -425,6 +432,7 @@ func full() Run {
 	run.FilesGoneEarly, run.Files = new(false), []boundary.File{
 		{Path: "out/apple.img", Size: new(int64(5)), Image: new(true)}, {Path: "out/apple.sum", Image: new(false), Deleted: true}, {Path: "notes"},
 	}
+	run.Layers = map[string]map[string]string{"apple.image": {"meta": "111", "meta-orchard": "222"}}
 	run.Details = map[string]boundary.BuildDetail{"apple.image": {
 		Steps:  []boundary.BuildStep{{Software: "kernel", Version: "6.1", Step: "compile", Start: int64(at) + 2000, Ms: 30_000, State: boundary.StepStateFailed}},
 		Load:   &boundary.Load{BucketMs: 5000, Processor: []*float64{new(0.5), nil}, Memory: []*float64{nil, nil}},
@@ -474,7 +482,14 @@ func TestWhatABuildDidIsStored(t *testing.T) {
 	}
 
 	same(t, "what is loaded", loaded.Details, run.Details)
-	for part, want := range map[string]boundary.BuildDetail{"apple.image": run.Details["apple.image"], "apple.check.build": {Images: []boundary.BuildImage{}}} {
+	same(t, "layers that are loaded", loaded.Layers, run.Layers)
+	first := run.Details["apple.image"]
+	for _, p := range run.Builds[0].Products {
+		first.Layers = append(first.Layers, boundary.ProductLayers{Product: p.Name, Count: new(2)})
+	}
+	for part, want := range map[string]boundary.BuildDetail{
+		"apple.image": first, "apple.check.build": {Images: []boundary.BuildImage{}, Layers: []boundary.ProductLayers{}},
+	} {
 		got, err := s.Build(t.Context(), "apple", "1", part)
 		if err != nil {
 			t.Fatalf("%s: %v", part, err)

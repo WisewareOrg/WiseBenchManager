@@ -3,7 +3,7 @@ import { getGetLogUrl, getGetProjectsUrl, getGetRunUrl, type Run } from '../lib/
 import { fileOf, livePage, runPage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, ended, holder, result, run, status, testRun, value } from '../../tests/support/views';
+import { at, build, commit, ended, holder, result, run, status, testRun, value } from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const TOPIC = `run:${JOB}/7`;
@@ -58,7 +58,7 @@ test('shows how a past run and each part of it ended, when, and what each waited
     }),
   ];
   const tests = [
-    testRun({ state: 'failed', startedAt: at('09:40:00'), durationMs: 1_200_000, commit: '3f2a9c1d55' }),
+    testRun({ state: 'failed', startedAt: at('09:40:00'), durationMs: 1_200_000, commit: commit({ id: '3f2a9c1d55' }) }),
     testRun({ part: 'pear.check', machine: 'pear', state: 'notrun', startedAt: null }),
   ];
   gives(souschef, ended({ state: 'failed', builds, tests }));

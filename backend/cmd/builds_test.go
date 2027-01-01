@@ -94,7 +94,10 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 				`{"name":"orchard-image","image":true,"files":["out/*.img"]}]}]}]}`)
 			run.Keep("records/apple.tar.gz", recorded("0.5", version))
 			run.Keep("out/apple.img", []byte("image"))
-			baked(run, run.Console.Branch("apple"), "compile (apple)")
+			compile := run.Console.Stage(run.Console.Branch("apple"), "compile (apple)", "bigbox")
+			baker := run.Console.Step(compile, builtFrom(strings.Repeat(version, 40))...)
+			time.Sleep(time.Minute)
+			run.Console.Line(baker, "packed")
 			run.End("SUCCESS")
 			time.Sleep(time.Hour)
 		}
@@ -112,6 +115,10 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 		same(t, "what changed in the second image", [][]boundary.Change{images[0].Changes, second.Images[0].Changes}, [][]boundary.Change{changes, changes})
 		same(t, "its software", second.Images[0].Software, []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "2"}})
 		same(t, "what the caches lacked", second.Missed, []boundary.Lookup{{Software: "kernel", Step: "compile"}})
+		same(t, "the layer that changed", second.Layers, []boundary.ProductLayers{{
+			Product: "orchard-image", Count: new(2), Since: &boundary.BuildPlace{Job: "apple", Run: "1", Part: "apple.compile"},
+			Changes: []boundary.LayerChange{{Layer: "meta-orchard", Was: new(strings.Repeat("1", 40)), Now: new(strings.Repeat("2", 40))}},
+		}})
 		same(t, "builds, the oldest first", []string{builds[0].Run, builds[1].Run}, []string{"1", "2"})
 		same(t, "share that was found", *builds[0].Share, 0.75)
 		kept := map[string]*bool{}

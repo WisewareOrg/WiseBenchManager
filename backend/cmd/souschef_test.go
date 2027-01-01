@@ -355,7 +355,7 @@ func (h *house) whole(job, source string) *mock.Run {
 	run := h.mock.Run(job, source)
 	c := run.Console
 	apple := c.Branch("apple")
-	c.Checkout(apple, mock.Commit)
+	c.Checkout(apple, mock.Commit, mock.Message)
 	run.Keep("records/apple.tar.gz", recorded("0.5", fmt.Sprint(time.Now().Unix())))
 	baker := c.Step(c.Stage(apple, "image (apple)", "bigbox"), append(mock.Bitbake(true),
 		"NOTE: recipe orchard-image-1.0-r0: task do_rootfs: Started", "NOTE: recipe orchard-image-1.0-r0: task do_rootfs: Succeeded")...)
@@ -547,6 +547,11 @@ func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
 	}
 }
 
+// builtFrom is the output of a BitBake call on a commit.
+func builtFrom(commit string) []string {
+	return strings.Split(strings.ReplaceAll(strings.Join(mock.Bitbake(true), "\n"), mock.Commit, commit), "\n")
+}
+
 func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
 	inHouse(t, func(h *house) {
 		const plan = `{"lanes":[{"lane":"velvet-9","steps":[{"id":"knit","kind":"build","label":"Knit the cloth"},` +
@@ -557,9 +562,9 @@ func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
 			c := run.Console
 			c.Plan(plan)
 			lane := c.Branch("velvet-9")
-			c.Checkout(lane, commit)
+			c.Checkout(lane, commit, mock.Message)
 			c.Step(c.Stage(lane, "knit (velvet-9)", "spindle"),
-				strings.Split(strings.ReplaceAll(strings.Join(mock.Bitbake(true), "\n"), mock.Commit, commit), "\n")...)
+				builtFrom(commit)...)
 			time.Sleep(time.Hour)
 			tug := c.Stage(lane, "tug (velvet-9)", "spindle")
 			result, closing := "PASSED", "1 passed"
@@ -601,7 +606,7 @@ func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
 			}
 			build, tests := run.Builds[0], run.Tests[0]
 			same(t, "commit, build, test run and test of run "+name, []string{
-				*run.Commit, build.Label + " " + string(build.State), tests.Label + " " + string(tests.State),
+				run.Commit.ID, build.Label + " " + string(build.State), tests.Label + " " + string(tests.State),
 				tests.Results[0].Test + " " + string(tests.Results[0].Outcome),
 			}, want)
 		}

@@ -900,7 +900,9 @@ func TestTheValuesThatATestMeasured(t *testing.T) {
 }
 
 func TestTheCommitOfEachPart(t *testing.T) {
+	const climbs, reaches, marked = "feat: a ladder", "fix: a longer ladder", `fix: "the" <b>top</b> & all &amp; "more"`
 	older, newer := strings.Repeat("a", 40), strings.Repeat("c", 40)
+	first, second, unnamed := older+" "+climbs, newer+" "+reaches, older+" -"
 	// built is the output of a BitBake call on a commit.
 	built := func(commit string) []string {
 		return strings.Split(strings.ReplaceAll(strings.Join(mock.Bitbake(true), "\n"), mock.Commit, commit), "\n")
@@ -909,39 +911,39 @@ func TestTheCommitOfEachPart(t *testing.T) {
 		happens func(r *mock.Run, c *mock.Console, apple int)
 		want    map[string]string
 	}{
-		"the branch gained a commit after the run had started, and the run stays on its own": {func(_ *mock.Run, c *mock.Console, apple int) {
-			c.Checkout(0, older)
-			c.Checkout(apple, newer)
+		"the branch gained a commit after the run had started, and the run goes back to its own, which it read the pipeline from": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(0, older, climbs)
+			c.Checkout(apple, newer, reaches)
 			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), built(older)...)
 			c.Step(c.Stage(apple, "check (apple)", "rig"), passing()...)
-		}, map[string]string{"run": older, "apple.compile": older, "apple.check": older}},
+		}, map[string]string{"run": first, "apple.compile": first, "apple.check": first}},
 		"a build that failed before BitBake named its layers": {func(r *mock.Run, c *mock.Console, apple int) {
-			c.Checkout(0, newer)
-			c.Checkout(apple, older)
+			c.Checkout(0, newer, reaches)
+			c.Checkout(apple, older, climbs)
 			c.Fail(c.Step(c.Stage(apple, "compile (apple)", "bigbox"), "+ just build"), 2)
 			r.End("FAILURE")
-		}, map[string]string{"run": older, "apple.compile": older}},
+		}, map[string]string{"run": first, "apple.compile": first}},
 		"a test that builds something else": {func(_ *mock.Run, c *mock.Console, apple int) {
-			c.Checkout(0, older)
-			c.Checkout(0, newer)
+			c.Checkout(0, older, climbs)
+			c.Checkout(0, newer, reaches)
 			check := c.Stage(apple, "check (apple)", "rig")
 			c.Step(check, slices.Concat(pytest("checks/quick/test_a.py::test_build "), built(newer), []string{"PASSED [100%]", "===== 1 passed in 9.00s ====="})...)
 			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), built(older)...)
-		}, map[string]string{"run": older, "apple.check": older, "apple.check.build": newer, "apple.compile": older}},
+		}, map[string]string{"run": first, "apple.check": first, "apple.check.build": second, "apple.compile": first}},
 		"a test that builds, and nothing names the commit of the image it runs on": {func(_ *mock.Run, c *mock.Console, apple int) {
-			c.Checkout(0, newer)
+			c.Checkout(0, newer, reaches)
 			c.Step(c.Stage(apple, "check (apple)", "rig"), slices.Concat(pytest("checks/quick/test_a.py::test_build "), built(newer), []string{"PASSED [100%]", "===== 1 passed in 9.00s ====="})...)
-		}, map[string]string{"run": newer, "apple.check": "-", "apple.check.build": newer}},
-		"a run that only tests, and its report names the commit of the image": {func(r *mock.Run, c *mock.Console, apple int) {
-			c.Checkout(0, newer)
+		}, map[string]string{"run": second, "apple.check": "-", "apple.check.build": second}},
+		"a run that only tests, and its report names a commit that it did not check out": {func(r *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(0, newer, reaches)
 			check := c.Stage(apple, "check (apple)", "rig")
 			c.Step(check, passing()...)
 			r.Report(mock.Suite{In: []int{check, apple}, Properties: map[string]string{"image_commit": older},
 				Cases: []mock.Case{{Class: "checks.quick.test_a", Name: "test_a", Status: "PASSED"}}})
 			r.End("SUCCESS")
-		}, map[string]string{"run": older, "apple.check": older}},
+		}, map[string]string{"run": unnamed, "apple.check": unnamed}},
 		"a run that only tests, and nothing names the commit of the image": {func(r *mock.Run, c *mock.Console, apple int) {
-			c.Checkout(0, newer)
+			c.Checkout(0, newer, reaches)
 			c.Step(c.Stage(apple, "check (apple)", "rig"), passing()...)
 			r.End("SUCCESS")
 		}, map[string]string{"run": "-", "apple.check": "-"}},
@@ -949,13 +951,152 @@ func TestTheCommitOfEachPart(t *testing.T) {
 			c.Fail(c.Step(c.Stage(apple, "compile (apple)", "bigbox"), "+ git fetch"), 128)
 			r.End("FAILURE")
 		}, map[string]string{"run": "-", "apple.compile": "-"}},
+		"a run that checked nothing out, and BitBake names a commit": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), built(older)...)
+		}, map[string]string{"run": "-", "apple.compile": "-"}},
+		"a message of several lines": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(apple, older, climbs+"\n\nIt reaches the top\nof every tree.")
+			bake(c, apple, "compile (apple)")
+		}, map[string]string{"run": first, "apple.compile": first}},
+		"a message with characters that mean something on a page": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(apple, older, marked)
+			bake(c, apple, "compile (apple)")
+		}, map[string]string{"run": older + " " + marked, "apple.compile": older + " " + marked}},
+		"two lanes that check out different commits at once": {func(_ *mock.Run, c *mock.Console, apple int) {
+			pear := c.Branch("pear")
+			one, other := c.Step(apple), c.Step(pear)
+			c.Line(one, "Checking out Revision "+older+" (detached)")
+			c.Line(other, "Checking out Revision "+newer+" (detached)")
+			c.Line(one, `Commit message: "`+climbs+`"`)
+			c.Line(other, `Commit message: "`+reaches+`"`)
+			bake(c, apple, "compile (apple)")
+			bake(c, pear, "compile (pear)")
+		}, map[string]string{"run": first, "apple.compile": first, "pear.compile": second}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			run := told(t, func(r *mock.Run) { c.happens(r, r.Console, r.Console.Branch("apple")) })
 
-			got := parts(t, run, func(p boundary.Part) string { return text(p.Commit) })
-			got["run"] = text(run.Commit)
-			same(t, "commits", got, c.want)
+			both := func(c *boundary.Commit) string {
+				if c == nil {
+					return "-"
+				}
+				return c.ID + " " + text(c.Message)
+			}
+			got := parts(t, run, func(p boundary.Part) string { return both(p.Commit) })
+			got["run"] = both(run.Commit)
+			same(t, "commits with their messages", got, c.want)
+		})
+	}
+}
+
+func TestTheWarningsOfABuild(t *testing.T) {
+	const odd, hot, closes = "lib-1.0-r0 do_package: odd file", "the oven is hot", "NOTE: Tasks Summary: Attempted 4 tasks of which 3 didn't need to be rerun and "
+	// call is a call of BitBake that says something and comes to an end.
+	call := func(end string, says ...string) []string {
+		return slices.Concat([]string{"Loading cache...done.", `BB_VERSION           = "2.8.1"`}, says, []string{closes + end})
+	}
+	const passes, fails = "all succeeded.", "1 failed."
+	compile := func(prints []string) func(r *mock.Run, c *mock.Console, apple int) {
+		return func(r *mock.Run, c *mock.Console, apple int) {
+			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), prints...)
+			r.End("SUCCESS")
+		}
+	}
+	for name, c := range map[string]struct {
+		happens func(r *mock.Run, c *mock.Console, apple int)
+		// want has the warnings of each build, each with how often it came; nil where they are not known.
+		want map[string][]string
+	}{
+		"none":               {compile(call(passes)), map[string][]string{"apple.compile": {}}},
+		"one":                {compile(call(passes, "WARNING: "+hot)), map[string][]string{"apple.compile": {"1 " + hot}}},
+		"one that came back": {compile(call(passes, "WARNING: "+odd, "WARNING: "+hot, "WARNING: "+odd, "WARNING: "+odd)), map[string][]string{"apple.compile": {"3 " + odd, "1 " + hot}}},
+		"one over several lines": {
+			compile(call(passes, "WARNING: lib-1.0-r0 do_compile: two things:", "  the first", "the second", "NOTE: Executing Tasks", "no part of it")),
+			map[string][]string{"apple.compile": {"1 lib-1.0-r0 do_compile: two things:\n  the first\nthe second"}},
+		},
+		"the same words about two pieces of software": {
+			compile(call(passes, "WARNING: "+odd, "WARNING: app-2-r0 do_package: odd file")),
+			map[string][]string{"apple.compile": {"1 " + odd, "1 app-2-r0 do_package: odd file"}},
+		},
+		"one with the progress of BitBake right behind it": {
+			compile(slices.Concat([]string{"+ just build", "WARNING: " + hot}, call(passes))), map[string][]string{"apple.compile": {"1 " + hot}},
+		},
+		"two before BitBake says what it builds, where the build is stopped": {func(r *mock.Run, c *mock.Console, apple int) {
+			c.Abort(c.Step(c.Stage(apple, "compile (apple)", "bigbox"), "+ just build", "WARNING: "+hot, "WARNING: "+odd))
+			r.End("ABORTED")
+		}, map[string][]string{"apple.compile": {"1 " + hot, "1 " + odd}}},
+		"in two calls, of which the second fails": {func(r *mock.Run, c *mock.Console, apple int) {
+			stage := c.Stage(apple, "compile (apple)", "bigbox")
+			c.Step(stage, call(passes, "WARNING: "+hot, "WARNING: "+odd)...)
+			c.Fail(c.Step(stage, call(fails, "WARNING: the door is open", "WARNING: "+hot)...), 1)
+			r.End("FAILURE")
+		}, map[string][]string{"apple.compile": {"2 " + hot, "1 " + odd, "1 the door is open"}}},
+		"through a tool that wraps BitBake": {func(r *mock.Run, c *mock.Console, apple int) {
+			step := c.Step(c.Stage(apple, "compile (apple)", "bigbox"), "+ just build")
+			for _, l := range call(passes, "WARNING: lib-1.0-r0 do_compile: two things:", "the first", "WARNING: "+hot) {
+				c.Line(step, "2030-01-02 03:04:15 - INFO     - "+l)
+			}
+			r.End("SUCCESS")
+		}, map[string][]string{"apple.compile": {"1 lib-1.0-r0 do_compile: two things:\nthe first", "1 " + hot}}},
+		"beside those of a test and of another lane": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Step(c.Stage(c.Branch("pear"), "compile (pear)", "bigbox"), call(passes, "WARNING: of the pear")...)
+			stage := c.Stage(apple, "compile (apple)", "bigbox")
+			c.Step(stage, call(passes, "WARNING: of the apple")...)
+			c.Step(stage, slices.Concat(pytest("collected 2 items", "checks/quick/test_a.py::test_build "), call(passes, "WARNING: of the build inside"),
+				[]string{"PASSED [ 50%]", "checks/quick/test_a.py::test_boot ", "WARNING: of the test", "PASSED [100%]", "===== 2 passed in 9.00s ====="})...)
+		}, map[string][]string{"pear.compile": {"1 of the pear"}, "apple.compile": {"1 of the apple"}, "apple.compile~2.build": {"1 of the build inside"}}},
+		"of a build that goes on": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), mock.Bitbake(false)...)
+		}, map[string][]string{"apple.compile": {"1 the oven is <hot>"}}},
+		"of a build that has not started": {func(_ *mock.Run, c *mock.Console, _ int) { c.Plan(plan) }, map[string][]string{"apple.compile": nil}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := told(t, func(r *mock.Run) { c.happens(r, r.Console, r.Console.Branch("apple")) })
+
+			got := map[string][]string{}
+			for _, b := range run.Builds {
+				got[b.Key] = nil
+				if b.Warnings != nil {
+					got[b.Key] = []string{}
+				}
+				for _, w := range b.Warnings {
+					got[b.Key] = append(got[b.Key], fmt.Sprintf("%d %s", w.Count, w.Text))
+				}
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("warnings:\n got %#v\nwant %#v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestTheLayersOfABuild(t *testing.T) {
+	// lists is a call of BitBake that lists a layer, and silent one that lists none.
+	lists := func(revision string) []string {
+		return []string{"Loading cache...done.", "Build Configuration:", `BB_VERSION           = "2.8.1"`, `meta                 = "main:` + revision + `"`, ""}
+	}
+	silent := []string{"Loading cache...done.", "Sstate summary: Wanted 4 Local 2 Mirrors 1 Missed 1 Current 0 (75% match, 75% complete)"}
+	for name, c := range map[string]struct {
+		calls [][]string
+		want  map[string]string
+	}{
+		"two calls that list them":    {[][]string{lists("111"), lists("222")}, map[string]string{"meta": "111"}},
+		"only the second of two does": {[][]string{silent, lists("222")}, map[string]string{"meta": "222"}},
+		"no call does":                {[][]string{silent, silent}, nil},
+		"BitBake was never called":    {nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := mock.Empty()
+			run := m.Past("orchard", "", mock.Start)
+			stage := run.Console.Stage(run.Console.Branch("apple"), "compile (apple)", "bigbox")
+			run.Console.Step(stage, "+ just build")
+			for _, prints := range c.calls {
+				run.Console.Step(stage, prints...)
+			}
+
+			got := Layers(Calls(source(t, m))["apple.compile"])
+
+			same(t, "layers", got, c.want)
 		})
 	}
 }
