@@ -140,7 +140,12 @@ func (m *mockProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // storage is a storage of the test's own.
 func storage(t *testing.T) *store.Store {
 	t.Helper()
-	past, err := store.Open(t.Context(), test.Database(t))
+	return storageAt(t, test.Database(t))
+}
+
+func storageAt(t *testing.T, address string) *store.Store {
+	t.Helper()
+	past, err := store.Open(t.Context(), address)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,11 +370,16 @@ func visit(h http.Handler, method, at, token string, header ...string) *httptest
 
 func noPassword(t *testing.T, next http.HandlerFunc) http.Handler {
 	t.Helper()
+	return noPasswordOn(t, storage(t), next)
+}
+
+func noPasswordOn(t *testing.T, past *store.Store, next http.HandlerFunc) http.Handler {
+	t.Helper()
 	s, err := New(settings(map[string]string{"SOUSCHEF_DEV_LOGIN": "1"}), http.DefaultTransport)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s.Guard(storage(t), next)
+	return s.Guard(past, next)
 }
 
 func enter(h http.Handler, token string) string {

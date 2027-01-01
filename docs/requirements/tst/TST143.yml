@@ -11,7 +11,7 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestASignInOutlivesARestartAndNothingStoredIsOne
-  path: backend/cmd/signin_test.go
+  path: backend/internal/signin/storage_test.go
   sha: 9f420ff55fc1b7ffa9e9f0bd549becc84dcef70aa0af6d42f826c500d990173c
   type: file
 reviewed: 7N-BevD_Y82BqQV1SF1KDvCKHAwOAEL-9_KMnnv_rl0=

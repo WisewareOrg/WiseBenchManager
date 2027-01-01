@@ -16,7 +16,7 @@ references:
   sha: fd80e950337d888eb974d147f795ffb53f3efeb6706d69063f29828090243d2a
   type: file
 - keyword: func TestAScreenIsOpenWhileTheStorageOnlyReads
-  path: backend/cmd/signin_test.go
+  path: backend/internal/signin/storage_test.go
   sha: 21fadc5e9536f581ddc1e2e597d87df35d5d7ee9d4dc49ee764b65d5d6eee60f
   type: file
 - keyword: keeps its stream while the tab is hidden
