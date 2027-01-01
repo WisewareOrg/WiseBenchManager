@@ -102,6 +102,50 @@ func TestTheWholeLog(t *testing.T) {
 	})
 }
 
+// The pages lead to a test in the log by the words of its first line: the time it started, and its id.
+func TestTheLogHasEachTestWhereItStarted(t *testing.T) {
+	inHouse(t, func(h *house) {
+		write := func(run *mock.Run) {
+			c := run.Console
+			lanes := []int{
+				c.Step(c.Stage(c.Branch("apple"), "check (apple)", "rig1"), pytest()...),
+				c.Step(c.Stage(c.Branch("pear"), "check (pear)", "rig2"), pytest()...),
+			}
+			for _, line := range []string{"checks/test_a.py::test_1 ", "PASSED [ 50%]", "checks/test_a.py::test_2[TST034] ", "PASSED [100%]"} {
+				for _, lane := range lanes {
+					time.Sleep(time.Millisecond)
+					c.Line(lane, line)
+				}
+			}
+		}
+		ended := h.mock.Run("apple", orchard)
+		write(ended)
+		ended.End("SUCCESS")
+		write(h.mock.Run("apple", orchard))
+		h.start()
+		h.wait()
+
+		for _, run := range []string{"1", "2"} {
+			log := strings.Split(h.fetch(logAt("apple", run)).body, "\n")
+			found := map[string]int{}
+			for _, part := range asks[boundary.Run](h, runAt("apple", run)).Tests {
+				for _, x := range part.Results {
+					first := fmt.Sprintf("[%s] %s ", time.UnixMilli(int64(x.StartedAt)).UTC().Format("2006-01-02T15:04:05.000Z"), x.Test)
+					for _, line := range log {
+						if line == first {
+							found[part.Key+" "+x.Name]++
+						}
+					}
+				}
+			}
+
+			same(t, "lines that the tests of run "+run+" start with", found, map[string]int{
+				"apple.check test_1": 1, "apple.check test_2[TST034]": 1, "pear.check test_1": 1, "pear.check test_2[TST034]": 1,
+			})
+		}
+	})
+}
+
 func TestWhatCannotBeHadIsAnError(t *testing.T) {
 	for name, c := range map[string]struct {
 		how    mock.How
