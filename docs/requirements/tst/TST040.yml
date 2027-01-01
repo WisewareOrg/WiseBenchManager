@@ -4,7 +4,7 @@ header: |
   Pending: Outcomes that are no failure
 level: 4.5.1
 links:
-- SRS026: Ja_iPORpClw6EjxGH1ChgyvxgSvx3oKdRz7RiKU4Gho=
+- SRS026: Fencnq14zvKCnhA4AUEMpBQlZlHq7IRLzflDBFabzUE=
 normative: true
 rationale: |
   Each of these is easily taken for a failure. It waits for its test, due in pull request #236.

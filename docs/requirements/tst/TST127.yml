@@ -4,7 +4,7 @@ header: |
   Pending: Warnings not recorded
 level: 5.17.2
 links:
-- SRS073: 81n20w3EX3fRuGthCLaxr4C9ArD0LSOMO4AOD1WCw0I=
+- SRS073: xFMn78c1C8_G4W-anIZtxOORJq1aDuO1vVZ7xp-gDoc=
 normative: true
 rationale: |
   A build that nobody could check would otherwise pass for a clean one. It waits for its test, due

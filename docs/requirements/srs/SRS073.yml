@@ -4,16 +4,17 @@ header: |
   Warnings of a build
 level: 5.17
 links:
-- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
+- SYS005: 5qpaoO6w1MlFnwaS-yIQUmvLuxliCb4qqDmgW7VdJ5Y=
 normative: true
 rationale: |
   A warning often names what will fail in a later build, and in a build that passed nobody reads the
   log to find it.
 ref: ''
-reviewed: 1t6RDjLpgQFrmwqpZJ2WcHVEACRPK8w8uWz1U4MDBxQ=
+reviewed: moC1mUoYebI9mm-O1bfA88hvdxce-9NqBhs9r8GMcHA=
 status: proposed
 text: |
-  For each finished build, Souschef shall show each different warning that it gave.
+  For each build that has started, Souschef shall show each different warning that it has given, on
+  an open screen within 10 s of its being given.
 verification-justification: |
   Test. Its checks compare the warnings shown with those the builds gave; which of them matter stays
   a judgement.

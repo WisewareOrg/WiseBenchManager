@@ -4,7 +4,7 @@ header: |
   Pending: Nothing to do
 level: 3.9.2
 links:
-- SRS069: 6b7BMSJL1YQqmfe-xkwlbV1865FFpm9vwwaGQMxRDK0=
+- SRS069: 9EzIlF2IguIo7_Bm48TlhShT7rAbu1kN3Wge4EjQeWk=
 normative: true
 rationale: |
   An empty screen does not tell a bench at rest from a screen that has failed to load. It waits for

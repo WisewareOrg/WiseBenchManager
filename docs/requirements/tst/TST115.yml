@@ -4,24 +4,23 @@ header: |
   Pending: Builds and test runs in trouble
 level: 3.8.1
 links:
-- SRS067: JDKEcC-3n6lXVeOrHL8pgN9gZHnwuY3BzSMpcVeK49Y=
+- SRS067: uwY_-tP1iDYpGJjN70u0Ud2y1DB_6WkhgRGgL4nU9n0=
 normative: true
 rationale: |
   A kind of trouble that the line does not know would be covered up by it, which is worse than no
   line at all. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: n91JX9Ajq_7KyHnB9qIlxlHdTUG0oSbkST8DMiF-EkE=
+reviewed: GrNjVco6fURGaxb3rBSxXb9zJzkvYpoD7hKp5NUVFc4=
 status: proposed
 text: |
-  Given an open screen and nothing wrong. Let each of these happen alone and then be put right, and
-  leave the screen untouched: a step of a build fails, a test fails, and a whole run fails before
-  any build or test run in it began, and each time the run ends as failed and a later one passes and
-  ends; a test that passes measures a value beyond its limit, and a later run that ends measures it
-  within the limit; a running build and a running test run fall silent for the time after which
-  silence stands out, and write again. Expect the line to say that something is wrong once the
-  stated time has passed since each of them happened and until it is put right, and that nothing is
-  wrong once that time has passed since then.
+  Given an open screen, nothing wrong and two runs in progress. Let each of these happen alone, and
+  leave the screen untouched: in the first run a step of a build fails, then that run ends; in the
+  second a test that passes measures a value beyond its limit, then a test fails, then that run
+  ends; in a third a running build and then a running test run fall silent for exactly the stated
+  silence, and write again. Expect the line to say what is wrong once the stated time has passed
+  since each of them happened, and that nothing is once that time has passed since a run with
+  trouble ended or the silence did.
 verification-justification: |
-  Test. It settles that each kind of trouble in the work itself is counted and let go of again; the
-  machines and servers around it have a check of their own.
+  Test. It settles that each kind of trouble in an unfinished run is told and let go of again;
+  servers and storage have a check of their own.
 verification-method: test

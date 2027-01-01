@@ -4,7 +4,7 @@ header: |
   Pending: Boards and sets with different pasts
 level: 1.9.1
 links:
-- SRS068: o2xGYi8O5l4DYCZrv8mUuAD7jKkK4wXlZTfBBFO7Gac=
+- SRS068: 6r-rmyOJcO1-Ex6pUDWYFIZBuRhYNX_ISbZS5FOv7es=
 normative: true
 rationale: |
   A result from another board, another project or an older run would be taken for the present state

@@ -1,21 +1,23 @@
 active: true
 derived: false
 header: |
-  Anything wrong at present
+  What is wrong at present
 level: 3.8
 links:
-- SYS003: CD1dm_jsOBVbNOBlMUeqBIezNoCqPX0ossUN3Qtwy-s=
+- SYS003: TuYFB0Uiy03avtpF43fncedqiDqTpPY0hJ6Ut5UGFJw=
 normative: true
 rationale: |
-  A person who looks in now and then wants to know whether they are needed, without going through
-  every screen for it.
+  A person who looks in now and then wants to know whether they are needed, and for what, without
+  going through every screen for it.
 ref: ''
-reviewed: 5s05oKeNPbYPZa0tvNWgw0hGti43C8J_eC0hRG_J7bc=
+reviewed: CMVorkLlSnkL38oz7BM2LHOvdtpN4i7AIkznFSYOo0U=
 status: proposed
 text: |
-  On an open screen, Souschef shall say in one line whether anything is wrong, within 10 s of a
-  change.
+  On an open screen, Souschef shall say in one line what is wrong, or that nothing is, within 10 s
+  of a change, where these are wrong: a failure or a measured value beyond a limit in an unfinished
+  run, a build or test run that is running and has written nothing to its log for 30 minutes, a CI
+  server or a build cache that cannot be read, and figures of a run that cannot be kept.
 verification-justification: |
-  Test. Its checks let each thing that counts as wrong come and go; whether the line is noticed at a
-  glance stays a judgement.
+  Test. Its checks let each of these come and go; whether the line is understood at a glance stays a
+  judgement. A machine that is offline is not among them, as it can be so on purpose.
 verification-method: test

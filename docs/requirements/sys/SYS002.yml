@@ -10,12 +10,13 @@ rationale: |
   for each piece. The CI server can hold several projects, and those that build in other ways than
   with Yocto are left out for now.
 ref: ''
-reviewed: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
-status: accepted
+reviewed: Xcv-B95VPaHzVs5VPS4u7LI2Xh-lqQioDx6chiq1k7w=
+status: proposed
 text: |
   Souschef shall give the data and files of every run of any Yocto project on the CI server in one
-  place.
+  place, with a way from there to each run itself.
 verification-justification: |
   Test. It rests on the checks beneath it of which runs are there, what is shown of each, its log
-  and files, and a project never met before; that project samples the ones there could be.
+  and files, the way to it on the CI server, and a project never met before; that project samples
+  the ones there could be.
 verification-method: test

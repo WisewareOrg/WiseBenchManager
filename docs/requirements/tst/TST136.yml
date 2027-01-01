@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Warnings coming in
+level: 5.17.3
+links:
+- SRS073: xFMn78c1C8_G4W-anIZtxOORJq1aDuO1vVZ7xp-gDoc=
+normative: true
+rationale: |
+  A warning that shows only at the end comes too late for a person who could have stopped a long
+  build. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: lwAKX9NgLHvokfNy5C8r6mwg20xnneiGfPeHr3z1yR0=
+status: proposed
+text: |
+  Given an open screen that shows a running build. Let it give a warning, then the same one again,
+  then another, and leave the screen untouched. Expect each different warning once, when the stated
+  time has passed since it was given.
+verification-justification: |
+  Test. It settles that warnings arrive in time, not that a person notices them.
+verification-method: test

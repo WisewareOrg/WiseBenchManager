@@ -4,17 +4,17 @@ header: |
   Latest result on each board
 level: 1.9
 links:
-- SYS001: KNm3yHGdXD80u9aJWMl5ErEJzFiFF-AfdY0Qghykhyc=
+- SYS001: oPG45gKUy42IW6bw4eiZIw1A4uhWkqk7s2Yki5dkZ54=
 normative: true
 rationale: |
   It tells where the product stands on each board, also when nothing has run for days. Each set
   stands for itself, since a short one that passed would otherwise hide a long one that failed.
 ref: ''
-reviewed: N2wuH2K8Pq5ptNjIHE1HFv0qt8XKNZ7Ydsgg0iHzHFU=
+reviewed: 1x6nbNv1PBkAt4dCrOS-R3axAd4Q5_mOqDswUjzOrsY=
 status: proposed
 text: |
-  For each project, Souschef shall show the latest result of each set of tests on each kind of
-  machine.
+  For each project, kind of machine and set of tests, Souschef shall show the latest result, unless
+  it is more than 30 days older than the newest one of any set of tests there.
 verification-justification: |
   Test. Its checks compare the results shown with runs of known outcome; they do not tell whether a
   result still holds for the source as it is now.

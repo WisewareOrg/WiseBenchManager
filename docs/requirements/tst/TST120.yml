@@ -4,21 +4,22 @@ header: |
   Pending: Idle, offline and busy
 level: 3.9.1
 links:
-- SRS069: 6b7BMSJL1YQqmfe-xkwlbV1865FFpm9vwwaGQMxRDK0=
+- SRS069: 9EzIlF2IguIo7_Bm48TlhShT7rAbu1kN3Wge4EjQeWk=
 normative: true
 rationale: |
   A machine that looks free and is not, or is missing from the screen, sends a person the wrong way.
   It waits for its test, due in pull request #236.
 ref: ''
-reviewed: r3nX6vx_ajxIsNJbO0BwnU-jhvDG9KQBhXoSxk5AjRg=
+reviewed: 7QSyPu4F5b93PA63538o-Ok7cA8Id3hrLob5XbcCNa4=
 status: proposed
 text: |
   Given an open screen and machines that are idle, offline, busy with a build, busy with a test run
   of another run, busy with several builds at once, busy with work that belongs to no run Souschef
   shows, and taken offline while a build on them goes on. Look at them, then let each become what
-  another was, and leave the screen untouched. Expect each machine with what it is doing and the
-  right builds and test runs, none named for the work that belongs to no run, and the new state once
-  the stated time has passed since each change.
+  another was, let a machine be added and another be removed, and leave the screen untouched. Expect
+  exactly the machines there are, each with what it is doing and every build and test run it is
+  working on, none named for the work that belongs to no run, and each change once the stated time
+  has passed since.
 verification-justification: |
   Test. It settles each state and the changes between them for machines the CI server tells of.
 verification-method: test

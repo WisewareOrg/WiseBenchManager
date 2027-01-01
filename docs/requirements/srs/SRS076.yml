@@ -4,7 +4,7 @@ header: |
   From the build caches to their server
 level: 6.7
 links:
-- SYS006: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
+- SYS006: c-y4zmz76phli93dotgzGvljHDvmKIzr0ehJJYUzJJI=
 normative: true
 rationale: |
   Souschef only shows the build caches, so a person who finds one full has to act on the cache

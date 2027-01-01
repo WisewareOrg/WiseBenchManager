@@ -31,7 +31,7 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Layer | A set of Yocto's build instructions that a build takes from one state of a source. Between two builds a layer differs when that state does, or when only one of them used it |
 | Warning | A message that a build itself marks as a warning; a build that gives one has not failed for that |
 | Test run | The part of a run that carries out one set of tests |
-| Latest result | Of a set of tests, or of a build product, in one project on one kind of machine: the outcome of the last of its test runs, or of its builds, in past runs, leaving out those that neither passed nor failed. It is dropped once that one started more than 30 days before the newest such test run of any set there, or the newest such build of any product there |
+| Latest result | Of a set of tests in one project on one kind of machine: how the last of its test runs in a past run ended, those that neither passed nor failed left out |
 | Recorded run | A run that Souschef has found on the CI server, whether or not the CI server still holds it |
 | Past run | A recorded run that has finished |
 | Figures of a run | Everything Souschef shows of a run except its log and the files it keeps |
@@ -42,7 +42,6 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Share of a limit left | The distance from a measured value to its limit, divided by the size of the limit whatever its sign; below zero when the value is beyond the limit. Of two limits, the one with less left counts. A limit of zero has no share |
 | Part of a run | A build, a step of a build, a test run or a test |
 | Failed | Of a test: it failed or stopped on an error. Of a test run: a test in it failed, or it broke down. Of a run: a build or a test run in it failed, or it broke down. Of a build: it ended because something went wrong, or someone stopped it after a step in it had failed. Of a step: it ended because something went wrong. What was skipped did not fail, nor did what someone stopped before anything in it had failed |
-| Wrong | Said of the present, when at least one of these holds: a latest result is a failure, or a test run that is one measured a value beyond a limit; of a project's past runs that passed or failed, the last one failed before any build or test run in it began; something in an unfinished run has failed, has measured a value beyond a limit, or is running and has been silent for so long that it stands out; a machine is offline; the CI server or a build cache cannot be read; the figures of a run cannot be kept |
 | Kind of machine | A type of board, or of server, that a test run uses or a build product is made for |
 | Machine | A server or a board that the CI server gives builds or test runs to. It is offline while the CI server has lost it or it has been taken out of use, even if work on it goes on; otherwise it is busy while it works on something, and idle while it does not |
 | Stand out | To be shown in a way that Souschef keeps for what matters and uses for nothing else |

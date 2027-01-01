@@ -4,7 +4,7 @@ header: |
   Thinnest margins first
 level: 1.7
 links:
-- SYS001: KNm3yHGdXD80u9aJWMl5ErEJzFiFF-AfdY0Qghykhyc=
+- SYS001: oPG45gKUy42IW6bw4eiZIw1A4uhWkqk7s2Yki5dkZ54=
 normative: true
 rationale: |
   The thinnest margin is where a requirement is most likely to be broken next. Taking a share of the

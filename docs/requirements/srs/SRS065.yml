@@ -4,7 +4,7 @@ header: |
   Installed size of each piece of software
 level: 5.15
 links:
-- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
+- SYS005: 5qpaoO6w1MlFnwaS-yIQUmvLuxliCb4qqDmgW7VdJ5Y=
 normative: true
 rationale: |
   A few pieces of software can make up most of an image, and one that grows a little every time is

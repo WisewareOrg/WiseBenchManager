@@ -4,22 +4,21 @@ header: |
   Pending: Several things wrong, some put right
 level: 3.8.2
 links:
-- SRS067: JDKEcC-3n6lXVeOrHL8pgN9gZHnwuY3BzSMpcVeK49Y=
+- SRS067: uwY_-tP1iDYpGJjN70u0Ud2y1DB_6WkhgRGgL4nU9n0=
 normative: true
 rationale: |
-  One thing put right, or a result from somewhere else, could otherwise clear what is still wrong.
-  It waits for its test, due in pull request #236.
+  One thing put right could otherwise clear what is still wrong. It waits for its test, due in pull
+  request #236.
 ref: ''
-reviewed: 5tzOmERJWGEAtjOIyjYYRdWCWUUrOUlhrOLjC0WaQQs=
+reviewed: QdX7Lz4u0NZngITMy1ogrfJYRhEMnXcQUTrzh0q7x10=
 status: proposed
 text: |
-  Given an open screen, a set of tests that failed on one kind of machine and has passed since on
-  another, a build product whose build failed, slightly less than the time after which a latest
-  result is dropped before the newest build there, and whose later build was stopped before anything
-  in it failed, and a machine that is offline. Let the machine come back, then a run end in which
-  the build product was built without a failure, then one in which the set of tests passed on the
-  first kind of machine as well. Expect the line to say that something is wrong until the last of
-  these has happened, and not once the stated time has passed since then.
+  Given an open screen, a build cache that cannot be read, a running build that has been silent for
+  longer than the stated silence, and a test that failed in another unfinished run. Let the build
+  cache be read again, then the build write again, then the run with the failed test end. Expect the
+  line, once the stated time has passed since each change, to say something that is still wrong and
+  nothing that is not, and after the last that nothing is wrong.
 verification-justification: |
-  Test. It settles that what is wrong is judged thing by thing; it does not try every combination.
+  Test. It settles that what is wrong is judged thing by thing; it does not say which of several is
+  told first.
 verification-method: test

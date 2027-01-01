@@ -4,17 +4,17 @@ header: |
   From a run to the CI server
 level: 2.12
 links:
-- SYS002: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
+- SYS002: Xcv-B95VPaHzVs5VPS4u7LI2Xh-lqQioDx6chiq1k7w=
 normative: true
 rationale: |
   The CI server is where a run is started again or stopped, which Souschef does not do, and a person
   would otherwise have to look the run up there.
 ref: ''
-reviewed: pg6qiA7V6oeVAvH_URhnZ6--ks7CzLw0A0dBhzwwK5Q=
+reviewed: gOqWAQ6zL1nADWED_YzH7U6hNuXsKLsGCtIJe4ukMyA=
 status: proposed
 text: |
-  From each run that the CI server still holds, Souschef shall let a person go to that run on the CI
-  server.
+  For as long as the CI server holds a run, and no longer, Souschef shall let a person go from it to
+  that run on the CI server.
 verification-justification: |
   Test. Its checks follow the way from runs of each kind; what the CI server then shows the person,
   or asks them to sign in for, is its own concern.

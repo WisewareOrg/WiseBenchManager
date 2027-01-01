@@ -4,21 +4,20 @@ header: |
   Pending: Sets that are no longer run
 level: 1.9.2
 links:
-- SRS068: o2xGYi8O5l4DYCZrv8mUuAD7jKkK4wXlZTfBBFO7Gac=
+- SRS068: 6r-rmyOJcO1-Ex6pUDWYFIZBuRhYNX_ISbZS5FOv7es=
 normative: true
 rationale: |
   A set that the project has given up would otherwise keep its last result for good, and a board
   that rests for a while would lose all of its own. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: v4yITNmWCQICdALTYyt0anyUlyMQut0BNjfvSPrHxk8=
+reviewed: oyBVglGDSZndeak7P9liomClHTaawLDMCxURr8Up6vU=
 status: proposed
 text: |
-  Given one kind of machine whose newest result of any set of tests is older than the time after
-  which a latest result is dropped, with runs since that only built. Given one set that last passed
-  or failed slightly less than that time before the newest result, and one that did so slightly more
-  than that time before it and also in the newest run on another kind of machine. Look at the latest
-  results. Expect the first set to have one on the first kind of machine, and the second only on the
-  other.
+  Given one kind of machine whose newest result of any set of tests is older than the stated time,
+  with runs since that only built. Given one set that last passed or failed slightly less than that
+  time before the newest result, and one that did so slightly more than that time before it and also
+  in the newest run on another kind of machine. Look at the latest results. Expect the first set to
+  have one on the first kind of machine, and the second only on the other.
 verification-justification: |
   Test. It settles both sides of the time on two kinds of machine, not that the time suits every
   project.
