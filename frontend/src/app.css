@@ -282,6 +282,11 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .of-again { grid-template-columns: minmax(0, 1fr) minmax(40px, 0.7fr) 104px 92px; }
 .of-found { grid-template-columns: 150px minmax(0, 1fr) 48px 132px; }
 .of-found.heads > :nth-child(2) { text-align: left; }
+.of-builds { grid-template-columns: 14px 150px minmax(0, 1fr) 84px 104px 132px 14px; }
+.of-builds > .what { display: flex; gap: var(--s2); min-width: 0; text-align: left; }
+.of-builds > .what > .during { flex: none; }
+.of-builds > .early { grid-column: span 2; text-align: right; }
+.of-builds.heads > :nth-child(2) { text-align: left; }
 .row:has(a.name) { position: relative; }
 .row:has(a.name):hover { background: var(--raised); }
 .length { display: block; height: 8px; min-width: 1px; border-radius: 3px; background: var(--amount); }
@@ -315,13 +320,6 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 @container (min-width: 48px) and (min-height: 22px) { .map span:first-child { display: block; } }
 @container (min-width: 48px) and (min-height: 38px) { .map span + span { display: block; } }
 
-/* a list is one framed card with a line between rows */
-.rows { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
-.rows > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); }
-.rows > li + li { border-top: 1px solid var(--line); }
-.run { font-weight: 600; overflow-wrap: anywhere; }
-.run.failed { padding: 1px 6px; border-radius: 6px; background: var(--fail-fill); color: var(--on-fail); }
-.when { margin-left: auto; color: var(--ink-3); }
 .button { padding: var(--s2) var(--s4); border-radius: var(--r-ctl); background: var(--raised); }
 
 @media (max-width: 699px) {
@@ -359,6 +357,9 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 	.of-again { grid-template-columns: minmax(0, 1fr) 104px 92px; }
 	.of-found { grid-template-columns: 146px minmax(0, 1fr) 48px; }
 	.of-images { grid-template-columns: minmax(0, 1fr) 80px 80px 14px; }
+	.of-builds { grid-template-columns: 14px minmax(0, 1fr) 84px 14px; }
+	.of-builds > .what, .of-builds > .early { grid-row: 2; grid-column: 2 / -1; text-align: left; }
+	.of-builds > .what:not(:has(.during)) { display: none; }
 	.of-software { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 58px 84px 14px; }
 	.of-changes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 80px; }
 	.figure { padding-left: 6px; }

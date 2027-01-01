@@ -1,7 +1,7 @@
 <!-- @component A size from image to image: a bar for each, and below it how much it changed, on a scale of its own, since
 a small change cannot be seen in the bars. -->
 <script lang="ts">
-  import { day, growth, moment, size } from '#lib/format';
+  import { daysOf, growth, moment, size } from '#lib/format';
   import { runName } from '#lib/names';
   import { type Sized, steps } from '#lib/sizes';
 
@@ -51,16 +51,7 @@ a small change cannot be seen in the bars. -->
     }),
   );
 
-  /** The days on which the images were built, each with how many there are of it. */
-  const days = $derived.by(() => {
-    const found: Array<{ name: string; images: number }> = [];
-    for (const name of sizes.map(({ at }) => day(at))) {
-      const last = found.at(-1);
-      if (last?.name === name) last.images++;
-      else found.push({ name, images: 1 });
-    }
-    return found;
-  });
+  const days = $derived(daysOf(sizes.map(({ at }) => at)));
 </script>
 
 <div class="sizes" style:--bars={sizes.length}>
@@ -89,8 +80,8 @@ a small change cannot be seen in the bars. -->
     {#if most > 0}<path class="base" d={`M0 ${String(line)}H${String(sizes.length)}`} />{/if}
   </svg>
   <div class="days">
-    {#each days as { name, images }, i (i)}
-      <span style:grid-column={`span ${String(images)}`}><span>{name}</span></span>
+    {#each days as { name, times }, i (i)}
+      <span style:grid-column={`span ${String(times)}`}><span>{name}</span></span>
     {/each}
   </div>
 </div>

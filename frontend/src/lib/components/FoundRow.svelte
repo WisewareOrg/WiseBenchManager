@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { BuildRow } from '#lib/boundary';
   import { count, moment, share } from '#lib/format';
+  import { runPage } from '#lib/paths';
   import PastRun from './PastRun.svelte';
 
   interface Props {
@@ -20,7 +21,7 @@
 </script>
 
 <li class="row cells of-found">
-  <PastRun job={row.job} run={row.run} state={row.state} {part} />
+  <PastRun job={row.job} run={row.run} state={row.state} page={runPage(row.job, row.run, part)} />
   {#if lookups}
     <span class="track">
       <span

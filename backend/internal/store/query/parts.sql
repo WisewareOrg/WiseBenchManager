@@ -37,8 +37,8 @@ SELECT * FROM value WHERE part = ANY(@parts::bigint[]) ORDER BY part, result, or
 
 -- name: PastParts :many
 -- PastParts lists what started in past runs of a project, of one kind of part and for one kind of machine, the newest
--- first; the list goes on after the row that the page before ended with. Among builds, a run in which nothing started has
--- a row of its own, without a part.
+-- first; the list goes on after the row that the page before ended with. Among builds, a run that failed before anything
+-- in it started has a row of its own, without a part.
 SELECT job.name, run.number, run.started AS run_started, run.ended AS run_ended, run.state AS run_state,
     run.commit_id AS run_commit, EXISTS (
         SELECT FROM run AS newer WHERE newer.job = run.job AND newer.number = run.number AND newer.started > run.started
@@ -51,7 +51,7 @@ LEFT JOIN part ON part.run = run.id AND part.state <> 'notrun'
 LEFT JOIN commit_message AS of_run ON of_run.id = run.commit_id
 LEFT JOIN commit_message AS of_part ON of_part.id = part.commit_id
 WHERE job.project = @project AND run.ended IS NOT NULL
-    AND (part.kind = @kind::text AND coalesce(part.machine, '-') = @machine::text OR part.id IS NULL AND @kind::text = 'build')
+    AND (part.kind = @kind::text AND coalesce(part.machine, '-') = @machine::text OR part.id IS NULL AND run.state = 'failed' AND @kind::text = 'build')
     AND (@newest::boolean OR (coalesce(part.started, run.started), run.started, run.number, job.name, coalesce(part.ord, 0))
         < (@since::timestamptz, @started::timestamptz, @number::bigint, @job::text, @place::bigint))
 ORDER BY since DESC, run.started DESC, run.number DESC, job.name DESC, place DESC

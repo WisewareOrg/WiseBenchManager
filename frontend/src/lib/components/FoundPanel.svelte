@@ -2,8 +2,8 @@
 machine are chosen here. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { BuildRow, Product, ProjectEntry } from '#lib/boundary';
-  import { machineName, productsOf } from '#lib/names';
+  import type { BuildRow, ProjectEntry } from '#lib/boundary';
+  import { machineName, productShown, productsOf } from '#lib/names';
   import { cachesPage } from '#lib/paths';
   import FoundRow from './FoundRow.svelte';
   import Key from './Key.svelte';
@@ -22,12 +22,7 @@ machine are chosen here. -->
 
   const products = $derived(productsOf(entry, machine));
   let picked = $state('');
-  /** The product that is shown: an image at first, where there is one. */
-  const product = $derived(
-    [({ name }: Product) => name === picked, ({ image }: Product) => image, () => true]
-      .flatMap((fits) => products.filter((one) => fits(one)))
-      .at(0)?.name,
-  );
+  const product = $derived(productShown(products, picked));
 
   /** The builds of the product. A run in which nothing was built is none. */
   const builds = $derived(

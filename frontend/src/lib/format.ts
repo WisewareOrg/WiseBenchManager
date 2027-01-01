@@ -13,6 +13,17 @@ export const moment = (at: number): string =>
 /** A time as a day without its year: "14 Jan". */
 export const day = (at: number): string => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
+/** The days that some times lie on, in the order given, each with how many of the times do. */
+export function daysOf(times: number[]): Array<{ name: string; times: number }> {
+  const days: Array<{ name: string; times: number }> = [];
+  for (const name of times.map((at) => day(at))) {
+    const last = days.at(-1);
+    if (last?.name === name) last.times++;
+    else days.push({ name, times: 1 });
+  }
+  return days;
+}
+
 /** How many milliseconds have passed since a time; null when that is not known. */
 export const since = (from: number | null, now: number): number | null =>
   from === null ? null : Math.max(0, now - from);

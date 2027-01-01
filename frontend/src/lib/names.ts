@@ -8,14 +8,21 @@ export const machineName = (machine: string): string => (machine === '-' ? 'Unkn
 export const productsOf = ({ machines }: ProjectEntry, machine: string): Product[] =>
   machines.filter((of) => of.machine === machine).flatMap(({ products }) => products);
 
-/** The whole number of a commit, of which 7 characters are enough to tell it from others. */
-const COMMIT = /(?<![0-9a-f])([0-9a-f]{7})(?:[0-9a-f]{33}|[0-9a-f]{57})(?![0-9a-f])/g;
+/** The product to show of several: the one picked, else the first that is an image, else the first. */
+export const productShown = (products: Product[], picked: string): string | undefined =>
+  (products.find(({ name }) => name === picked) ?? products.find(({ image }) => image) ?? products.at(0))?.name;
+
+/** The whole number of a commit, with what joins it to the name before it. */
+const COMMIT = /((?<=.)[-_.])?(?<![0-9a-f])([0-9a-f]{7})(?:[0-9a-f]{33}|[0-9a-f]{57})(?![0-9a-f])/g;
 
 /**
- * The last part of a job's name, with a commit's number in it cut short. Jenkins writes a branch with its slashes
- * escaped.
+ * The last part of a job's name, without the commit's number that a name may end with; where there is nothing else, the
+ * 7 characters that tell a commit from others. Jenkins writes a branch with its slashes escaped.
  */
-export const jobName = (job: string): string => decodeURIComponent(job).replace(/^.*\//, '').replace(COMMIT, '$1');
+export const jobName = (job: string): string =>
+  decodeURIComponent(job)
+    .replace(/^.*\//, '')
+    .replace(COMMIT, (_whole, joint: string | undefined, short: string) => (joint === undefined ? short : ''));
 
 /** The number of a run, from what it goes by in addresses. */
 export const runNumber = (run: string): string => `#${run.replace(/~.*$/, '')}`;
@@ -49,6 +56,9 @@ export function resultName(name: string): ResultName {
     .replaceAll('_', ' ');
   return { words: words.charAt(0).toUpperCase() + words.slice(1), tag: name.slice(bracket + 1).replace(/\]$/, '') };
 }
+
+/** A step of a build as words. */
+export const stepName = (step: string): string => step.replaceAll('_', ' ');
 
 /** A build or a test run of a run. */
 export type Part = Build | TestRun;

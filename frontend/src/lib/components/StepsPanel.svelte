@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { Build } from '#lib/boundary';
   import { count, duration, share, since } from '#lib/format';
-  import type { Named } from '#lib/names';
+  import { type Named, stepName } from '#lib/names';
   import Gauge from './Gauge.svelte';
   import PartPanel from './PartPanel.svelte';
 
@@ -15,7 +15,7 @@
 
   const working = $derived(
     build.working
-      .map(({ software, step, since: from }) => ({ software, step: step.replaceAll('_', ' '), ms: since(from, now) }))
+      .map(({ software, step, since: from }) => ({ software, step: stepName(step), ms: since(from, now) }))
       .sort((a, b) => (b.ms ?? -1) - (a.ms ?? -1)),
   );
   const longest = $derived(Math.max(1, ...working.map(({ ms }) => ms ?? 0)));

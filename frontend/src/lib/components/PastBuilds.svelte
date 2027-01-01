@@ -1,33 +1,53 @@
-<!-- @component The past builds of a project for one kind of machine, the newest first and as many as were asked for. -->
+<!-- @component The past builds of a project for one kind of machine: how long those of a product took, and all of them
+one by one. -->
 <script lang="ts">
-  import { askPages } from '#lib/ask';
-  import { getBuilds } from '#lib/boundary';
-  import { moment } from '#lib/format';
+  import { ask, askPages } from '#lib/ask';
+  import { getBuilds, getProduct } from '#lib/boundary';
+  import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
-  import Mark from './Mark.svelte';
+  import { productShown, productsOf } from '#lib/names';
+  import BuildsPanel from './BuildsPanel.svelte';
+  import Loading from './Loading.svelte';
+  import Panel from './Panel.svelte';
+  import TimePanel from './TimePanel.svelte';
 
   const { project, machine }: { project: string; machine: string } = $props();
   const live = getLive();
+  const frame = getFrame();
 
-  /** How many pages of rows are shown. */
+  /** What is built for this kind of machine; undefined until the project is known. */
+  const products = $derived.by(() => {
+    const entry = frame.projects.find((one) => one.project === project);
+    return entry && productsOf(entry, machine);
+  });
+  let picked = $state('');
+  const product = $derived(productShown(products ?? [], picked));
+
   let pages = $state(1);
-  const answer = live.ask(() => askPages((before) => getBuilds(project, machine, before), pages));
-  const builds = $derived(answer.latest);
+  const list = live.ask(() => askPages((before) => getBuilds(project, machine, before), pages));
+  const one = live.ask(async () =>
+    product === undefined ? { builds: [] } : await ask(getProduct(project, machine, product)),
+  );
+  const builds = $derived(list.latest);
+  const history = $derived(one.latest);
 </script>
 
-{#if builds}
-  <ul class="rows" aria-label="Builds">
-    {#each builds.rows as row (`${row.job} ${row.run} ${String(row.part)}`)}
-      <li>
-        <Mark state={row.state} />
-        <span class={['run', { failed: row.state === 'failed' }]}>{`${row.job} #${row.run}`}</span>
-        <time class="when">{moment(row.startedAt)}</time>
-      </li>
-    {/each}
-  </ul>
-  {#if builds.next !== null}
-    <button class="button" onclick={() => pages++}>More</button>
+<div class="panels">
+  {#if products && history !== undefined}
+    <TimePanel
+      builds={history?.builds ?? null}
+      names={products.map(({ name }) => name)}
+      {product}
+      onchoose={(chosen: string) => (picked = chosen)}
+    />
+  {:else}
+    <Loading />
   {/if}
-{:else if builds === null}
-  <p>These builds cannot be read.</p>
-{/if}
+  {#if builds}
+    <BuildsPanel rows={builds.rows} onmore={builds.next === null ? undefined : () => pages++} />
+  {:else if builds === null}
+    <Panel title="Builds, run by run"><p class="missing">These builds cannot be read.</p></Panel>
+  {:else}
+    <Loading />
+  {/if}
+</div>
