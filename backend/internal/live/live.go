@@ -7,6 +7,7 @@ import (
 	"log"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -84,11 +85,12 @@ func every(ctx context.Context, do func(context.Context)) {
 	}
 }
 
-// tell logs a trouble, unless it is the one that was told last.
+// tell logs a trouble, unless it is the one that was told last. Of several errors it is the first: after that the
+// database refuses the rest.
 func tell(last *string, what string, err error) {
 	now := ""
 	if err != nil {
-		now = err.Error()
+		now, _, _ = strings.Cut(err.Error(), "\n")
 	}
 	if now != *last && now != "" {
 		log.Printf("%s: %s", what, now)
