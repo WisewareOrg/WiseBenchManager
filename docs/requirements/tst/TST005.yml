@@ -4,19 +4,19 @@ header: |
   Pending: Runs of every outcome
 level: 2.1.1
 links:
-- SRS003: nnPnKdSjIqzewUXGEvYB0RVEn4kOpo_VqttCodHtYvc=
+- SRS003: fgxHSN0Xs_9UeFRRloUJmIX6FLtIbk3ienhnRrB_qRk=
 normative: true
 rationale: |
   The runs that ended badly are the ones a person most needs to find. It waits for its test, due in
   pull request #236.
 ref: ''
-reviewed: qt6I08cIbGQhIAABB6gNIQgBP9gE4-ne88jI_-wHq3g=
+reviewed: ZaPvh6_F7KpA0a6s4xIKrT4HcRsBm7Ge6aD0qnB33OU=
 status: accepted
 text: |
   Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project,
-  and one that ended before any build or test run in it began. Look at the runs. Expect none of them
-  to be missing.
+  and two that ended before any build or test run in them began, one failed and one stopped. Look at
+  the runs. Expect every run to be shown but the stopped one.
 verification-justification: |
   Test. It settles that no kind of run is left out; it does not cover how many runs can be shown at
-  once.
+  once, nor a run that passed before any build or test run in it began.
 verification-method: test

@@ -7,12 +7,14 @@ links:
 - SYS002: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
 normative: true
 rationale: |
-  A run that is missing without a word looks the same as a run that never happened.
+  A run that is missing without a word looks the same as a run that never happened. A run that did
+  nothing is noise among the ones that did.
 ref: ''
-reviewed: qSMFxgoVcYk1gm0KSmfWafyC1CuRfTFgRlsCb0UgP44=
+reviewed: Ascx-NvQE-bjZh6wP1uabH0xEJDAnHRxRPIARoAe1IA=
 status: accepted
 text: |
-  Souschef shall show every run the CI server holds.
+  Souschef shall show every run the CI server holds, except one that ended without failing before any
+  build or test run in it began.
 verification-justification: |
   Test. Its checks compare the runs shown with those on a CI server whose contents are known.
 verification-method: test

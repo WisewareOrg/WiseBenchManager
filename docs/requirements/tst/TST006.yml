@@ -4,7 +4,7 @@ header: |
   One unreadable run
 level: 2.1.2
 links:
-- SRS003: nnPnKdSjIqzewUXGEvYB0RVEn4kOpo_VqttCodHtYvc=
+- SRS003: fgxHSN0Xs_9UeFRRloUJmIX6FLtIbk3ienhnRrB_qRk=
 normative: true
 rationale: |
   One damaged run must not take the others away, nor vanish itself.
