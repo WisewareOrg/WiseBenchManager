@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Different reasons
+  Different reasons
 level: 2.9.1
 links:
 - SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
 normative: true
 rationale: |
-  A reason beside the wrong test misleads more than none. It waits for its test, due in pull request
-  #236.
+  A reason beside the wrong test misleads more than none.
 ref: ''
-reviewed: zvg7dcHl8zFt8yuIZVpmLGATFVIxLo_I42AuvGaz2PM=
+references:
+- keyword: func TestTheReasonOfEachFailure
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: shows every result of a past test run in the order given, and each failure
+    with its whole reason
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: 4iTvzuq0rejpD1RjxTlwgKWVPQICG9tDGp3w-r952Y0=
 status: accepted
 text: |
   Given a test run with a test that failed because a measured value was beyond its limit, one that

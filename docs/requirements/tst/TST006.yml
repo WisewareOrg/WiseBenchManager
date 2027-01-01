@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: One unreadable run
+  One unreadable run
 level: 2.1.2
 links:
 - SRS003: nnPnKdSjIqzewUXGEvYB0RVEn4kOpo_VqttCodHtYvc=
 normative: true
 rationale: |
-  One damaged run must not take the others away, nor vanish itself. It waits for its test, due in
-  pull request #236.
+  One damaged run must not take the others away, nor vanish itself.
 ref: ''
-reviewed: dWWdn8dpqmJSlV_S4JRZnwo4ZY8a-tvR9UBzBDB_wmg=
+references:
+- keyword: func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole
+  path: backend/cmd/souschef_test.go
+  sha: 8b139914f5d726da20eba335b736b9b26812152d86796c972c0d9850dc101fbd
+  type: file
+- keyword: func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell
+  path: backend/cmd/live_test.go
+  sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
+  type: file
+- keyword: shows a run that is queued, and one that cannot be read, beside the others
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: 9C5tTE6o84uBeWSRLMUvNJRMhRYI3ULvINWgNB_oMsc=
 status: accepted
 text: |
   Given a CI server that holds a run whose details cannot be read, among others that can. Look at

@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Test run cut short
+  Test run cut short
 level: 2.2.2
 links:
 - SRS004: 6CsVQz23vAbhB4jQG_loohAeph7Vey763Skcl9qQGYQ=
 normative: true
 rationale: |
-  A test run cut short must not look like a good one. It waits for its test, due in pull request
-  #236.
+  A test run cut short must not look like a good one.
 ref: ''
-reviewed: gCH3hhIFdw049TERVrkop2DjA1NqTEEe3BUpa6Dfc6E=
+references:
+- keyword: func TestTheResultsOfATestRun
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: says what the results of a past test run are worth
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: GENB1s64l1DO228yV2aZSULx3WUqEr3b21Ll5_YpI-0=
 status: accepted
 text: |
   Given a test run that was stopped before all its tests had run. Look at the test run. Expect the

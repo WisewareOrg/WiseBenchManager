@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: No results left
+  No results left
 level: 2.2.3
 links:
 - SRS004: 6CsVQz23vAbhB4jQG_loohAeph7Vey763Skcl9qQGYQ=
 normative: true
 rationale: |
-  A test run that broke down before it could report is easily taken for a clean one. It waits for
-  its test, due in pull request #236.
+  A test run that broke down before it could report is easily taken for a clean one.
 ref: ''
-reviewed: cMnWcRsuyE6DUr8VAGp6IwHN8LID3U78kbza4ki8Dis=
+references:
+- keyword: func TestTheResultsOfATestRun
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 334d4eed7dfd494ce23eb6c08bb9c61a55194db9a24ad121dc4326ce4a770591
+  type: file
+- keyword: says what the results of a past test run are worth
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: Me3fRw_3rzcB3EhkAA_Jsp2rFzDZ0masYxT6lA0HKzk=
 status: accepted
 text: |
   Given a finished test run that left no test results. Look at the test run. Expect it not to be

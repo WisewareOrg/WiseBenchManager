@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: CI server lost and back
+  CI server lost and back
 level: 3.3.1
 links:
 - SRS009: 1BFTe3gksLPkVg8IJ2S_auGTVg121dKbyFCqLo3wMjc=
 normative: true
 rationale: |
   Each way of losing the CI server looks different to a program, and all of them look the same to a
-  person. It waits for its test, due in pull request #236.
+  person.
 ref: ''
-reviewed: uPpmpABZ6A9waco0Lt6ycTghjN-8Cpn2bzVfc81r5kk=
+references:
+- keyword: func TestJenkinsIsLostAndComesBack
+  path: backend/cmd/live_test.go
+  sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
+  type: file
+- keyword: and keeps what it shows
+  path: frontend/src/routes/layout.spec.ts
+  sha: aa67cc4ef276c4bd54a36734e748ec7595e8db130dfcc182f67fd4cd97bce68e
+  type: file
+reviewed: Z8Do1byexoU0lwfKrtZVYg-nAbBVtFgFUd_cDhkSGQQ=
 status: accepted
 text: |
   Given an open screen that shows runs. Make the CI server refuse to answer, then not answer at all,

@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Room, little room and none
+  Room, little room and none
 level: 6.5.1
 links:
 - SRS049: 6kzeJVMAbYQx4vVbmJ0xDWkEyuCzPMnpPMkfEJJsAcs=
 normative: true
 rationale: |
-  A build cache shown with room it does not have would let builds stop without warning. It waits for
-  its test, due in pull request #236.
+  A build cache shown with room it does not have would let builds stop without warning.
 ref: ''
-reviewed: k1SFA3VLFG9DxX7r4WSQUI1Tv5WsYhFCol5hyr3u2hw=
+references:
+- keyword: func TestTheSpaceInEachBuildCache
+  path: backend/cmd/caches_test.go
+  sha: 951104c2ca63aeb67f7cf853ae1d582a1eb10974eb9d6b740ed2f35d188eed0d
+  type: file
+- keyword: shows the space in each cache, and nothing to change it with
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: cOTnK3Zsunbgs7oXau-JVAHcwkD3l8bBF1_NSa0Be78=
 status: accepted
 text: |
   Given an open screen and several build caches, one with much space left, one with little and one

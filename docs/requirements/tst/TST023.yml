@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Empty and filled build caches
+  Empty and filled build caches
 level: 6.1.1
 links:
 - SRS013: pQP4FyLmL8b70H3P7OZM8RmAVcuhH1j3BFcVr9lXyio=
 normative: true
 rationale: |
-  One build cache's space shown for another would explain a build wrongly. It waits for its test,
-  due in pull request #236.
+  One build cache's space shown for another would explain a build wrongly.
 ref: ''
-reviewed: jTtm7a4fTjYacCQwz1NtIdTSxyNpNlvUxf1WqTaWnJ4=
+references:
+- keyword: func TestTheSpaceInEachBuildCache
+  path: backend/cmd/caches_test.go
+  sha: 951104c2ca63aeb67f7cf853ae1d582a1eb10974eb9d6b740ed2f35d188eed0d
+  type: file
+- keyword: keeps up by itself, and leaves what was opened open
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+- keyword: shows the space in each cache, and nothing to change it with
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: qmCn1bXgnVtx1nR1F2LB_TkpcCcQdw0mLZbzojo54cE=
 status: accepted
 text: |
   Given an open screen, an empty build cache and several that hold something. Look at them, then let

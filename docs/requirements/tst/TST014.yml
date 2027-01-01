@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Parts that start and end
+  Parts that start and end
 level: 3.1.2
 links:
 - SRS007: 5WMhfHHYAjZNe4Q58JAPlcXZrlS4xJ8OvMLwJYyVtWM=
 normative: true
 rationale: |
-  A part that stays on as running hides that its result is ready. It waits for its test, due in pull
-  request #236.
+  A part that stays on as running hides that its result is ready.
 ref: ''
-reviewed: TK-A_vQc_batflWFxtsQ3KKzHrPlBYbgi8lm2gNKPUc=
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
+  type: file
+- keyword: keeps up by itself, and leaves what was opened open
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: ezOwCIBOR8_LYD4rGYuzUDwRZDnL2UExvakYVQhmdx0=
 status: accepted
 text: |
   Given an open screen that shows what is running. Let a build and a test run start, and later end,

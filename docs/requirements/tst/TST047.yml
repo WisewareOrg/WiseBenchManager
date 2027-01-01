@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Images kept and removed
+  Images kept and removed
 level: 6.3.1
 links:
 - SRS032: edAznoBAYWX5erRd6N-GzPwe4VEWvSKGpsjhwh5T5SI=
 normative: true
 rationale: |
-  An image that is gone and still counted would hide that space has been freed. It waits for its
-  test, due in pull request #236.
+  An image that is gone and still counted would hide that space has been freed.
 ref: ''
-reviewed: deg8AviI7zyH0RY58kVKcsK3J0p6P2u5Sie2HH6vTW8=
+references:
+- keyword: func TestTheSpaceOfTheKeptImages
+  path: backend/cmd/caches_test.go
+  sha: 951104c2ca63aeb67f7cf853ae1d582a1eb10974eb9d6b740ed2f35d188eed0d
+  type: file
+- keyword: shows the space that the kept images take
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: aek_knvAN9OP4LNh5nYjCFgXupvVGnazqo7c1kqloyA=
 status: accepted
 text: |
   Given an open screen and no kept image. Let images from different runs be kept, then one of them

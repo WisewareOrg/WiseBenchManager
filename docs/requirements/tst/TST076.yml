@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Requirement known and unknown
+  Requirement known and unknown
 level: 1.5.1
 links:
 - SRS047: U5CPVJ4AqKFJ0qUpujyYVNRKKvdcXT14D2F-RT8MMwk=
 normative: true
 rationale: |
-  A margin put down to the wrong requirement would send the work to the wrong place. It waits for
-  its test, due in pull request #236.
+  A margin put down to the wrong requirement would send the work to the wrong place.
 ref: ''
-reviewed: 62jmum48mcgavsCrG3HRLykxGWurRPv1hP1dzIeV1HQ=
+references:
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: shows what is left to each limit, the thinnest first, and the requirement
+    behind it
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: qNhR9qm8t5NbeusG7O5SGrqMUWzkpr0uqNaOHN1aWWI=
 status: accepted
 text: |
   Given measured values whose limits come from different requirements, two values that share one, a

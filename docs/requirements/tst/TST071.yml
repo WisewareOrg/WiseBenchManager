@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Build cache lost and back
+  Build cache lost and back
 level: 6.4.1
 links:
 - SRS042: JIFbsI9ezTUOMXS-Y7UJjVpFNlsRNmcVyS3j2-qFX2M=
 normative: true
 rationale: |
-  Each way of losing it looks different to a program, and all of them look the same to a person. It
-  waits for its test, due in pull request #236.
+  Each way of losing it looks different to a program, and all of them look the same to a person.
 ref: ''
-reviewed: dYKlURuHJC3_kmay22Q22BnoJEMv7GPP0Wr9soBQGGY=
+references:
+- keyword: func TestABuildCacheIsLostAndComesBack
+  path: backend/cmd/caches_test.go
+  sha: 951104c2ca63aeb67f7cf853ae1d582a1eb10974eb9d6b740ed2f35d188eed0d
+  type: file
+- keyword: says of one cache alone that it may be out of date
+  path: frontend/src/routes/layout.spec.ts
+  sha: aa67cc4ef276c4bd54a36734e748ec7595e8db130dfcc182f67fd4cd97bce68e
+  type: file
+reviewed: tRudmAODv7lMp6BPDwhpAB7hhhkn8tMgqdC0gvokEWw=
 status: accepted
 text: |
   Given an open screen that shows two build caches. Make one of them refuse to be read, then give no

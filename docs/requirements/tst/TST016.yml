@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Part that will never start
+  Part that will never start
 level: 3.2.2
 links:
 - SRS008: 1kgupckAyD412KAfXKc3g28-H-iVl3MS0b-5TkGluu4=
 normative: true
 rationale: |
-  A person would otherwise wait for something that will not come. It waits for its test, due in pull
-  request #236.
+  A person would otherwise wait for something that will not come.
 ref: ''
-reviewed: ygAF3EF7ps2PO3JDpMemEKcwRcxk2KuTPLMcogUn8C8=
+references:
+- keyword: func TestWhatWillNotStart
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: func TestWhatHoldsAPartThatHasNotStarted
+  path: backend/internal/runs/holders_test.go
+  sha: 73bd2979e8b97b16b428241c4354c09860505a12e7405f28740d08773fc13407
+  type: file
+- keyword: shows every unfinished run with its parts, in the order they started
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: Uhp5vXrnMMT6DQuLpkX4jtJaAP7xTRG95Y7_02teLBY=
 status: accepted
 text: |
   Given a test run that will not start because the build before it failed. Look at the test run.

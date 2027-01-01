@@ -1,16 +1,29 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Value with no known limit
+  Value with no known limit
 level: 1.1.2
 links:
 - SRS001: oIRxEKLDScN8EM4RO7A53mVMp6IM2hAxjht50HiBbUA=
 normative: true
 rationale: |
-  An invented margin is worse than none, because a person would act on it. It waits for its test,
-  due in pull request #236.
+  An invented margin is worse than none, because a person would act on it.
 ref: ''
-reviewed: exfDyv8GK4yxth7gmC30iKIwcKYCUtaQy69CN_Uw4xs=
+references:
+- keyword: func TestHowAValueStandsToItsLimits
+  path: backend/internal/limits/limits_test.go
+  sha: beb01ff963e27d847b002450691d94e2755f66b1a3b2963e79391d092eb15b36
+  type: file
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: shows what is left to each limit, the thinnest first, and the requirement
+    behind it
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: TgLDNkVHY3p4tuzI-IhFRANuaMcVjrZhDx7G1Rx1FbE=
 status: accepted
 text: |
   Given a test run with a measured value whose limit was not recorded. Look at the test run. Expect

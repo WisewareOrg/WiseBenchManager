@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: No step reported yet
+  No step reported yet
 level: 3.5.2
 links:
 - SRS030: rxFwzg5JRJKFeYKTLUtLiprZor6cnFOroA-NRtpnhgE=
 normative: true
 rationale: |
-  A build that has only just begun is easily taken for one that is stuck. It waits for its test, due
-  in pull request #236.
+  A build that has only just begun is easily taken for one that is stuck.
 ref: ''
-reviewed: FFMwnGOjFhpyMFoxJw-yU-H9IUYRXQXOEoSJO-GBVzk=
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 334d4eed7dfd494ce23eb6c08bb9c61a55194db9a24ad121dc4326ce4a770591
+  type: file
+reviewed: _YVvmmhswEfFLdtmzLu99YW5rbgFwSpcd8UVUp0EfVg=
 status: accepted
 text: |
   Given a running build that has not reported any step yet. Look at the build. Expect no step to be

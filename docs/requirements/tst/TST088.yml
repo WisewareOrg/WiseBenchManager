@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Same, older and newer commits
+  Same, older and newer commits
 level: 2.8.1
 links:
 - SRS054: Ru4cTtmU42fumo9tGc1jTkaBqpMmYm8q4KZkw4HacXs=
 normative: true
 rationale: |
-  The newest commit is easily shown in place of the one that was used. It waits for its test, due in
-  pull request #236.
+  The newest commit is easily shown in place of the one that was used.
 ref: ''
-reviewed: -LUjMrt9hmslbYo4_nYzof5Y6lkQlXl2yRddzffqjOc=
+references:
+- keyword: func TestTheCommitOfEachPart
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: shows how a past run and each part of it ended, when, and what each waited
+    for
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: ppvPY9qIH3a6OmVcbXV6RqJr7Tt2fC72N22N4Bfh0y0=
 status: accepted
 text: |
   Given runs of different commits, two runs of the same commit, a run of an older commit than the

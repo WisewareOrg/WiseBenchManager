@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Space left not known
+  Space left not known
 level: 6.5.2
 links:
 - SRS049: 6kzeJVMAbYQx4vVbmJ0xDWkEyuCzPMnpPMkfEJJsAcs=
 normative: true
 rationale: |
-  A made-up figure would be taken for room that may not be there. It waits for its test, due in pull
-  request #236.
+  A made-up figure would be taken for room that may not be there.
 ref: ''
-reviewed: k10DadMp4GRBXxUpBBw5ktRAt9ziPAnL7G390x7Xi9Y=
+references:
+- keyword: func TestTheSpaceInEachBuildCache
+  path: backend/cmd/caches_test.go
+  sha: 951104c2ca63aeb67f7cf853ae1d582a1eb10974eb9d6b740ed2f35d188eed0d
+  type: file
+- keyword: shows the space in each cache, and nothing to change it with
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: 0AcY1BXOoV4ISKkExc2xPaIlF7DNj3P2yzjBCkWdw40=
 status: accepted
 text: |
   Given a build cache whose contents can be read and whose space left cannot. Look at it. Expect no

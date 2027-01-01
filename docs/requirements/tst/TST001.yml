@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Values around their limits
+  Values around their limits
 level: 1.1.1
 links:
 - SRS001: oIRxEKLDScN8EM4RO7A53mVMp6IM2hAxjht50HiBbUA=
 normative: true
 rationale: |
-  A margin shown on the wrong side of a limit would hide a failure. It waits for its test, due in
-  pull request #236.
+  A margin shown on the wrong side of a limit would hide a failure.
 ref: ''
-reviewed: p_mLdmEvhn5QmASahYDLZzCf_mpFpkdyjr6A3fZ96Dc=
+references:
+- keyword: func TestHowAValueStandsToItsLimits
+  path: backend/internal/limits/limits_test.go
+  sha: beb01ff963e27d847b002450691d94e2755f66b1a3b2963e79391d092eb15b36
+  type: file
+- keyword: shows what is left to each limit, the thinnest first, and the requirement
+    behind it
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: EbJAKJ9unrr3opPUiu9KELiEwWzRldkfTxnF9lmWg0w=
 status: accepted
 text: |
   Given a test run with measured values inside, exactly at and beyond their limits, for limits that

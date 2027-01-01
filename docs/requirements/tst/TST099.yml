@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Storage full, refused and gone
+  Storage full, refused and gone
 level: 8.4.1
 links:
 - SRS061: e7iAcWGqnwBMfJ7QdMzpEvEZUutLPw5sHyzI04ssexA=
 normative: true
 rationale: |
-  Souschef can look healthy while it keeps nothing, because the live screens go on working. It waits
-  for its test, due in pull request #236.
+  Souschef can look healthy while it keeps nothing, because the live screens go on working.
 ref: ''
-reviewed: M8QEZhdXqTlhx1zhTFa8He2NbGkRV6qGVsGwpYxmFUY=
+references:
+- keyword: func TestFiguresThatCannotBeKept
+  path: backend/cmd/storage_test.go
+  sha: 795c03dd5fbb68278682a891195cd17a18963a006c4c17005d999b75bb8c66d9
+  type: file
+- keyword: func TestAnEndedRunThatCannotBeKept
+  path: backend/cmd/storage_test.go
+  sha: 795c03dd5fbb68278682a891195cd17a18963a006c4c17005d999b75bb8c66d9
+  type: file
+- keyword: and keeps what it shows
+  path: frontend/src/routes/layout.spec.ts
+  sha: aa67cc4ef276c4bd54a36734e748ec7595e8db130dfcc182f67fd4cd97bce68e
+  type: file
+reviewed: vnJd-klzYHQkRn1QgfObSRwDNMwPvl3G_EjqVDDLE3E=
 status: accepted
 text: |
   Given an open screen and a run in progress. Let the storage for the figures be full, then refuse

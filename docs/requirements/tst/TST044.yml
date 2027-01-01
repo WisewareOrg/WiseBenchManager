@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: One step and several at once
+  One step and several at once
 level: 3.5.1
 links:
 - SRS030: rxFwzg5JRJKFeYKTLUtLiprZor6cnFOroA-NRtpnhgE=
 normative: true
 rationale: |
-  A build that does several things at once is easily shown as doing one. It waits for its test, due
-  in pull request #236.
+  A build that does several things at once is easily shown as doing one.
 ref: ''
-reviewed: ixG0gKtblc9JYpQBZ8ufMOh3Z2jPXGzDqoODojVLGaI=
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
+  type: file
+- keyword: shows how far a build is and which steps it is on
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: 7U3RPvzQSp7Y-OrX8aPJP0k58dMUj-F15TP71BIP6Jg=
 status: accepted
 text: |
   Given an open screen that shows a running build. Let it work on one step, then on several at the

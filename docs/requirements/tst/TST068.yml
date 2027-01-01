@@ -1,16 +1,26 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Each way to end
+  Each way to end
 level: 2.5.1
 links:
 - SRS041: jsa74DI_eG7L_496jsMofmrt7foKA405icJ0-IO44RQ=
 normative: true
 rationale: |
   A run that never got as far as a build, or that carried on after a failure, is one whose outcome
-  is easily lost. It waits for its test, due in pull request #236.
+  is easily lost.
 ref: ''
-reviewed: mW-OIwcbGRMFdDKfijMeO_yKKx1ZW_L_kU9ghaWqJvY=
+references:
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: shows how a past run and each part of it ended, when, and what each waited
+    for
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: GNY6f9qVTliwuCKrZ_wnVAjW4qBVv4a3GIfcysM50tY=
 status: accepted
 text: |
   Given runs, builds and test runs that passed, failed and were stopped, a run that failed before

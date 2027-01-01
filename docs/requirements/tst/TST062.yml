@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: No measured values
+  No measured values
 level: 1.1.3
 links:
 - SRS001: oIRxEKLDScN8EM4RO7A53mVMp6IM2hAxjht50HiBbUA=
 normative: true
 rationale: |
-  A test run that measured nothing would otherwise look like one with nothing to worry about. It
-  waits for its test, due in pull request #236.
+  A test run that measured nothing would otherwise look like one with nothing to worry about.
 ref: ''
-reviewed: oefKQ-16TJKQrWkFXoqQHaQ8GNVB5wryJPqJFpdcvKE=
+references:
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 334d4eed7dfd494ce23eb6c08bb9c61a55194db9a24ad121dc4326ce4a770591
+  type: file
+reviewed: uAgjV_JakMTOj3P4_PovKau_JYC_G7C06nhJSlxmLcQ=
 status: accepted
 text: |
   Given a test run that recorded no measured values. Look at the test run. Expect it not to be shown

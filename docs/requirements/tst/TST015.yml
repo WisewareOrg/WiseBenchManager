@@ -1,16 +1,29 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Each cause of waiting
+  Each cause of waiting
 level: 3.2.1
 links:
 - SRS008: 1kgupckAyD412KAfXKc3g28-H-iVl3MS0b-5TkGluu4=
 normative: true
 rationale: |
   The causes call for different action: one passes by itself, the other can depend on someone else's
-  work. It waits for its test, due in pull request #236.
+  work.
 ref: ''
-reviewed: HwHFYOHu0krTvZWec25t3JxDS2j6m9cdHy-hN6KdKv4=
+references:
+- keyword: func TestWhatHoldsAPartThatHasNotStarted
+  path: backend/internal/runs/holders_test.go
+  sha: 73bd2979e8b97b16b428241c4354c09860505a12e7405f28740d08773fc13407
+  type: file
+- keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
+  path: backend/cmd/waits_test.go
+  sha: 2313242849cad4c5c04db227f141e2ad94989e83b83aa14fb11cef47288dd85d
+  type: file
+- keyword: says what each waiting part waits for
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: C7CLQr3L8vN4WKJzaq-S1AETWuAZABB1xvtd0ECOND8=
 status: accepted
 text: |
   Given an open screen, a test run held by the build of its own run, and a build and a test run held

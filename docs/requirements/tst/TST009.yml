@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Finished and unfinished logs
+  Finished and unfinished logs
 level: 2.3.1
 links:
 - SRS005: 9JRcDFTXYu7qW6gxxvFvVLxUdaJc0L2xKSDRSfCpkZY=
 normative: true
 rationale: |
-  A log with lines missing can hide the very line that explains a failure. It waits for its test,
-  due in pull request #236.
+  A log with lines missing can hide the very line that explains a failure.
 ref: ''
-reviewed: eaqhJ40W6TNpkX7Uf9Y2-wiIHbdg-82kzrQRYc63Nxs=
+references:
+- keyword: func TestTheWholeLog
+  path: backend/cmd/files_test.go
+  sha: 9701b3b7148dd5dee342594fe498d1237523604c781781809d92f921f0aba9c2
+  type: file
+- keyword: offers the log and the files
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: lbBWfgZKSUnFMsfyjyHYrf0pRobEcThqyoWcXzsgdyY=
 status: accepted
 text: |
   Given a finished run and an unfinished one. Look at the log of each. Expect every line written so

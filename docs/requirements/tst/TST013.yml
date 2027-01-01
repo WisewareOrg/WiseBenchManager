@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: None, one and several running
+  None, one and several running
 level: 3.1.1
 links:
 - SRS007: 5WMhfHHYAjZNe4Q58JAPlcXZrlS4xJ8OvMLwJYyVtWM=
 normative: true
 rationale: |
   Both a missing part and one that is no longer running would mislead a person about what the
-  machines are doing. It waits for its test, due in pull request #236.
+  machines are doing.
 ref: ''
-reviewed: yVmJFoXmCAnyR_JLENxCcAN_Qyvm1-of36Anpbozc3U=
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
+  type: file
+- keyword: shows every unfinished run with its parts, in the order they started
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: FGueQcUkGHMNnkdKbdJdyyVGsA_i1-S914fdu0lc_z0=
 status: accepted
 text: |
   Given a CI server on which no part, one part and several parts of runs are running, beside others

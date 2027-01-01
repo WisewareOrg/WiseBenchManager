@@ -1,16 +1,29 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Failures after passes
+  Failures after passes
 level: 4.6.1
 links:
 - SRS044: f1BsK3mMCaR5q_cNEiR3CD5W2aLsZH_ypQ6VqZ2ytNs=
 normative: true
 rationale: |
-  A failure that comes late is the one that a plain list would put last. It waits for its test, due
-  in pull request #236.
+  A failure that comes late is the one that a plain list would put last.
 ref: ''
-reviewed: 4lxbJDB5ZYYBNT2Nv_Cr9iZ4PsmdLxVfwTqY3MQf7ec=
+references:
+- keyword: func TestTheResultsOfATestRun
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: shows every result of a past test run in the order given, and each failure
+    with its whole reason
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+- keyword: shows how far a test run is, and its failures first
+  path: frontend/src/routes/now.spec.ts
+  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  type: file
+reviewed: ou2EOEnt2iZZa2NIglaWDF4cHdm5ogDi_qYiyqbQ9qs=
 status: accepted
 text: |
   Given a finished test run and a running one, in both of which tests failed or stopped on an error

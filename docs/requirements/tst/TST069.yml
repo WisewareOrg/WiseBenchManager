@@ -1,15 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Ending while someone watches
+  Ending while someone watches
 level: 2.5.2
 links:
 - SRS041: jsa74DI_eG7L_496jsMofmrt7foKA405icJ0-IO44RQ=
 normative: true
 rationale: |
-  A person who is watching waits for exactly this. It waits for its test, due in pull request #236.
+  A person who is watching waits for exactly this.
 ref: ''
-reviewed: FukOmJgAEzlE2QX1Ylaw3W96I8P6wgyKDbLJiRQdmIo=
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
+  type: file
+- keyword: shows a run to its end while someone watches, with the same part chosen
+  path: frontend/src/routes/run.spec.ts
+  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  type: file
+reviewed: cr46w1QEYMC10BZm3bjwhCHYZk9xA7XNhTMjzK0zwJE=
 status: accepted
 text: |
   Given an open screen that shows one run, with a build and a test run. Let the build pass, the test

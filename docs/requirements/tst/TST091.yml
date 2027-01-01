@@ -1,15 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Failure without a reason
+  Failure without a reason
 level: 2.9.2
 links:
 - SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
 normative: true
 rationale: |
-  A test that says nothing has failed all the same. It waits for its test, due in pull request #236.
+  A test that says nothing has failed all the same.
 ref: ''
-reviewed: igSOmpB94sJroH_wzOTaYVVflrblaKPMNH1hKvuDIvY=
+references:
+- keyword: func TestTheReasonOfEachFailure
+  path: backend/internal/runs/runs_test.go
+  sha: b15bf03419f56fd518436e6e7f91364efa6d85f2dfe078dcd8f858e795163e50
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 334d4eed7dfd494ce23eb6c08bb9c61a55194db9a24ad121dc4326ce4a770591
+  type: file
+reviewed: QEoIJwlwdDFMe6KhP_2znR6djaik2hhzfUegcSkxan0=
 status: accepted
 text: |
   Given a test that failed and gave no reason, among others that gave one. Look at the results.
