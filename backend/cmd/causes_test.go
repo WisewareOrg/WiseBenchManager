@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -29,11 +28,10 @@ const (
 	stopped = "Aborted"
 )
 
-// signatures are the steps of a build as `build.json` has them: an image is a cake on a plate, the sdk is bread, and both need
+// signatures are the files that say what the steps of a build were made from: an image is a cake on a plate, the sdk is bread, and both need
 // flour.
-func (b bake) signatures(t *testing.T) string {
-	t.Helper()
-	tasks := map[string]any{}
+func (b bake) signatures() map[string]string {
+	tasks := map[string]mock.Signature{}
 	hash := func(software string) string { return software + " " + b.versions[software] }
 	made := map[string]string{"flour": "", "cake": "flour", "plate": ""}
 	if b.product == "sdk" {
@@ -44,13 +42,11 @@ func (b bake) signatures(t *testing.T) string {
 		if need != "" {
 			own, needs = own+" from "+hash(need), []string{need + ":do_package"}
 		}
-		tasks[software+":do_package"] = map[string]any{"hash": own, "out": own, "needs": needs, "inputs": map[string]string{"SRC_URI": b.versions[software]}}
+		tasks[mock.Stamp(software, "package")] = mock.Signature{
+			Task: "do_package", Hash: own, Out: own, Needs: needs, Variables: map[string]string{"SRC_URI": b.versions[software]},
+		}
 	}
-	text, err := json.Marshal(map[string]any{"v": 1, "tasks": tasks})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(text)
+	return mock.Signed(tasks)
 }
 
 // kneads starts a build in a stage of a run, up to the last piece that it makes again. What it gives lets that piece end, and
@@ -94,7 +90,7 @@ func (h *house) starts(b bake) (ends func()) {
 	run := h.mock.Run("apple", orchard)
 	run.Console.Plan(fmt.Sprintf(`{"lanes":[{"lane":%q,"steps":[{"id":"compile","kind":"build","makes":[{"name":%q,"image":false}]}]}]}`, b.machine, b.product))
 	if b.versions != nil {
-		run.Keep("records/"+b.machine+".tar.gz", mock.Packed(map[string]string{"build.json": b.signatures(h.t)}))
+		run.Keep("records/"+b.machine+".tar.gz", mock.Packed(b.signatures()))
 	}
 	built := h.kneads(run, run.Console.Branch(b.machine), "compile", b)
 	return func() {
@@ -248,7 +244,7 @@ func TestTwoBuildsInOneRun(t *testing.T) {
 		same(t, "status of the dependencies while the build goes on", h.status(at), http.StatusNotFound)
 
 		first()
-		run.Keep("records/apple.tar.gz", mock.Packed(map[string]string{"build.json": b.signatures(t)}))
+		run.Keep("records/apple.tar.gz", mock.Packed(b.signatures()))
 		second := h.kneads(run, lane, "again", b)
 		h.wait()
 
@@ -256,7 +252,7 @@ func TestTwoBuildsInOneRun(t *testing.T) {
 		same(t, "dependencies of the first build, while the run goes on", asks[boundary.Graph](h, at), graph)
 
 		second()
-		run.Keep("records/apple~2.tar.gz", mock.Packed(map[string]string{"build.json": b.signatures(t)}))
+		run.Keep("records/apple~2.tar.gz", mock.Packed(b.signatures()))
 		run.End("SUCCESS")
 		h.wait()
 

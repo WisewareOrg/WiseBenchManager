@@ -513,7 +513,7 @@ func TestWhatABuildMakes(t *testing.T) {
 }
 
 func TestWhichFilesAreImages(t *testing.T) {
-	paths := []string{"out/apple.img", "out/apple.img.sum", "out/deep/apple.img", "out/apple.sdk", "records/apple.tar.gz"}
+	paths := []string{"out/apple.img", "out/apple.bundle", "out/apple.img.sum", "out/deep/apple.img", "out/apple.sdk", "records/apple.tar.gz"}
 	makes := func(products string) string {
 		return `{"lanes":[{"lane":"pear","steps":[{"id":"compile","kind":"build"}]},{"lane":"apple","steps":[{"id":"check","kind":"test"},` +
 			`{"id":"compile","kind":"build","makes":[` + products + `]}]}]}`
@@ -521,11 +521,11 @@ func TestWhichFilesAreImages(t *testing.T) {
 	const image, other, unknown = "an image", "no image", "not known"
 	for name, c := range map[string]struct {
 		plan string
-		// first is what the first file is, and rest what the others are.
+		// first is what the image file and the bundle are, and rest what the others are.
 		first, rest string
 	}{
-		"those of an image, and not those of another product": {
-			makes(`{"name":"orchard-sdk","image":false,"files":["out/*.sdk"]},{"name":"orchard-image","image":true,"files":["nowhere/*","out/*.img"]}`), image, other,
+		"those of every product, whether its contents are recorded or not": {
+			makes(`{"name":"bundle","image":false,"files":["out/*.bundle"]},{"name":"orchard-image","image":true,"files":["nowhere/*","out/*.img"]}`), image, other,
 		},
 		"none where no product has files":  {makes(`{"name":"orchard-image","image":true}`), other, other},
 		"none by a pattern that is broken": {makes(`{"name":"orchard-image","image":true,"files":["out/[*.img"]}`), other, other},
@@ -554,7 +554,7 @@ func TestWhichFilesAreImages(t *testing.T) {
 			for _, path := range paths {
 				want[path] = c.rest
 			}
-			want[paths[0]] = c.first
+			want[paths[0]], want[paths[1]] = c.first, c.first
 			same(t, "files", got, want)
 		})
 	}
@@ -907,6 +907,10 @@ func TestTheCommitOfEachPart(t *testing.T) {
 	built := func(commit string) []string {
 		return strings.Split(strings.ReplaceAll(strings.Join(mock.Bitbake(true), "\n"), mock.Commit, commit), "\n")
 	}
+	// prints is a test run that says something before its first test.
+	prints := func(lines ...string) []string {
+		return slices.Concat(pytest("collected 1 item"), lines, []string{"checks/quick/test_a.py::test_a PASSED [100%]", "===== 1 passed in 1.00s ====="})
+	}
 	for name, c := range map[string]struct {
 		happens func(r *mock.Run, c *mock.Console, apple int)
 		want    map[string]string
@@ -934,14 +938,30 @@ func TestTheCommitOfEachPart(t *testing.T) {
 			c.Checkout(0, newer, reaches)
 			c.Step(c.Stage(apple, "check (apple)", "rig"), slices.Concat(pytest("checks/quick/test_a.py::test_build "), built(newer), []string{"PASSED [100%]", "===== 1 passed in 9.00s ====="})...)
 		}, map[string]string{"run": second, "apple.check": "-", "apple.check.build": second}},
-		"a run that only tests, and its report names a commit that it did not check out": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a run that only tests, and each of its test runs prints the commit of its image": {func(_ *mock.Run, c *mock.Console, apple int) {
 			c.Checkout(0, newer, reaches)
-			check := c.Stage(apple, "check (apple)", "rig")
-			c.Step(check, passing()...)
-			r.Report(mock.Suite{In: []int{check, apple}, Properties: map[string]string{"image_commit": older},
-				Cases: []mock.Case{{Class: "checks.quick.test_a", Name: "test_a", Status: "PASSED"}}})
-			r.End("SUCCESS")
+			c.Step(c.Stage(apple, "check (apple)", "rig"), prints("board_commit="+older)...)
+			c.Step(c.Stage(c.Branch("pear"), "check (pear)", "rig"), prints("board_commit="+newer)...)
+		}, map[string]string{"run": unnamed, "apple.check": unnamed, "pear.check": second}},
+		"a test run that prints two commits": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(0, newer, reaches)
+			c.Step(c.Stage(apple, "check (apple)", "rig"), prints("board_commit="+newer, "board_commit="+older)...)
 		}, map[string]string{"run": unnamed, "apple.check": unnamed}},
+		"a test run that prints the commit in its first test, right behind the name of that": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(0, newer, reaches)
+			c.Step(c.Stage(apple, "check (apple)", "rig"), pytest("collected 1 item", "checks/quick/test_a.py::test_a board_commit="+older, "PASSED [100%]",
+				"===== 1 passed in 1.00s =====")...)
+		}, map[string]string{"run": unnamed, "apple.check": unnamed}},
+		"a test run that prints a commit cut short, and one behind other words": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(0, newer, reaches)
+			c.Step(c.Stage(apple, "check (apple)", "rig"), pytest("collected 1 item", "board_commit="+older[:39], "the board says board_commit="+older,
+				"checks/quick/test_a.py::test_a it says board_commit="+older, "PASSED [100%]", "===== 1 passed in 1.00s =====")...)
+		}, map[string]string{"run": "-", "apple.check": "-"}},
+		"a test run that prints another commit than the run built its image from": {func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Checkout(0, newer, reaches)
+			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), built(newer)...)
+			c.Step(c.Stage(apple, "check (apple)", "rig"), prints("board_commit="+older)...)
+		}, map[string]string{"run": second, "apple.compile": second, "apple.check": second}},
 		"a run that only tests, and nothing names the commit of the image": {func(r *mock.Run, c *mock.Console, apple int) {
 			c.Checkout(0, newer, reaches)
 			c.Step(c.Stage(apple, "check (apple)", "rig"), passing()...)

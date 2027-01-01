@@ -11,16 +11,16 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 )
 
-// checks is a run that builds nothing and tests an image that was built from a commit, as its report says. It goes on.
+// checks is a run that builds nothing and tests an image that was built from a commit, as it prints. It goes on.
 func (h *house) checks(newest, message, tested string) *mock.Run {
 	run := h.mock.Run("apple", orchard)
 	c := run.Console
 	apple := c.Branch("apple")
 	c.Checkout(apple, newest, message)
 	check := c.Stage(apple, "check (apple)", "rig")
-	c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collected 1 item",
+	c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collected 1 item", "board_commit="+tested,
 		"checks/quick/test_a.py::test_ok PASSED [100%]", "===== 1 passed in 9.00s =====")
-	run.Report(mock.Suite{In: []int{check, apple}, Properties: map[string]string{"image_commit": tested}, Cases: []mock.Case{
+	run.Report(mock.Suite{In: []int{check, apple}, Cases: []mock.Case{
 		{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 2},
 	}})
 	return run
@@ -89,9 +89,8 @@ func TestEachCommitHasItsOwnMessage(t *testing.T) {
 		known, unnamed := h.checks(second, reaches, first), h.checks(second, reaches, unknown)
 		h.wait()
 
-		// What they test stands in their reports, which are read once they have ended.
-		same(t, "a run that tests what an older one built, while it goes on", h.commits("3"), all("none", "run", "part"))
-		same(t, "a run that tests what no run built, while it goes on", h.commits("4"), all("none", "run", "part"))
+		same(t, "a run that tests what an older one built, while it goes on", h.commits("3"), all("1 "+climbs, "run", "part"))
+		same(t, "a run that tests what no run built, while it goes on", h.commits("4"), all("3 without a message", "run", "part"))
 
 		known.End("SUCCESS")
 		unnamed.End("SUCCESS")

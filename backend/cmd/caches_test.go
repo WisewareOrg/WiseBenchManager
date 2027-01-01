@@ -238,9 +238,9 @@ func TestAScreenThatIsOpenedLongAfterTheLastOne(t *testing.T) {
 	})
 }
 
-// imagesPlan is a plan whose build says that the .img files in out are images.
+// imagesPlan is a plan whose build says that the .img files in out are images, and the .bundle files one that is made of them.
 const imagesPlan = `{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","makes":[` +
-	`{"name":"orchard-image","image":true,"files":["out/*.img"]}]}]}]}`
+	`{"name":"orchard-image","image":true,"files":["out/*.img"]},{"name":"bundle","image":false,"files":["out/*.bundle"]}]}]}]}`
 
 // images is what a screen shows of the kept images.
 func images(s *screen) string {
@@ -283,8 +283,8 @@ func TestTheSpaceOfTheKeptImages(t *testing.T) {
 				first = h.keeps("apple", imagesPlan, map[string]int{"out/apple.img": 500, "out/notes.log": 30, "records/apple.tar.gz": 4})
 			}, "1 take 500"},
 			{"that run has ended", func() { first.End("SUCCESS") }, "1 take 500"},
-			{"another run keeps two", func() {
-				second = h.keeps("pear", imagesPlan, map[string]int{"out/pear.img": 70, "out/debug.img": 8})
+			{"another run keeps one and a bundle", func() {
+				second = h.keeps("pear", imagesPlan, map[string]int{"out/pear.img": 70, "out/pear.bundle": 8})
 				second.End("FAILURE")
 			}, "3 take 578"},
 			{"Jenkins is lost", func() { h.mock.Fail("/jenkins", mock.Refuses) }, "3 take 578, out of date"},

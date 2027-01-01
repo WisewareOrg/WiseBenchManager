@@ -1,7 +1,6 @@
 package records
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
@@ -22,7 +21,7 @@ type task struct{ name, needs, inputs string }
 // tasks it needs gave. The result of a task is its hash, unless same says what it gave.
 func signed(t *testing.T, same map[string]string, tasks ...task) Signatures {
 	t.Helper()
-	byName, out := map[string]task{}, map[string]map[string]any{}
+	byName, files := map[string]task{}, map[string]mock.Signature{}
 	for _, x := range tasks {
 		byName[x.name] = x
 	}
@@ -47,17 +46,18 @@ func signed(t *testing.T, same map[string]string, tasks ...task) Signatures {
 		if given, fixed := same[name]; fixed {
 			result = given
 		}
-		out[full(name)] = map[string]any{"hash": hash, "out": result, "needs": needs, "inputs": inputs}
+		software, step, _ := strings.Cut(name, ":")
+		files[mock.Stamp(software, step)] = mock.Signature{Task: "do_" + step, Hash: hash, Out: result, Needs: needs, Variables: inputs}
 		return result
 	}
 	for name := range byName {
 		gives(name)
 	}
-	text, err := json.Marshal(map[string]any{"v": 1, "tasks": out})
+	out, err := kept(t, mock.Signed(files)).Signatures()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return kept(t, map[string]string{"build.json": string(text)}).Signatures()
+	return out
 }
 
 // ran is a call of BitBake that carried out some steps in turn, each for a second.
@@ -306,8 +306,7 @@ func TestTheDependenciesBetweenTheSoftwareOfABuild(t *testing.T) {
 			[]string{"bread: flour", "cake: flour milk", "flour: wheat", "milk:", "plate:", "wheat:"},
 		},
 		"on something that recorded no step of its own": {signed(t, nil, task{"cake:compile", "egg:compile", ""}), []string{"cake: egg", "egg:"}},
-		"nothing in it": {signed(t, nil), []string{}},
-		"no record":     {nil, nil},
+		"no record": {nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			graph := c.of.Graph()
@@ -331,18 +330,123 @@ func TestTheDependenciesBetweenTheSoftwareOfABuild(t *testing.T) {
 	}
 }
 
-func TestARecordOfSignaturesThatIsDamaged(t *testing.T) {
-	const good = `{"v": 1, "tasks": {"cake:do_compile": {"hash": "1", "out": "2", "needs": [], "inputs": {}}}}`
-	same(t, "signatures that are whole", slices.Collect(maps.Keys(kept(t, map[string]string{"build.json": good}).Signatures())), []Task{{Software: "cake", Step: "compile"}})
-	for name, text := range map[string]string{
-		"of a later kind": strings.Replace(good, `"v": 1`, `"v": 2`, 1), "broken off": good[:len(good)/2], "without the steps": `{"v": 1}`,
-		"with a name that is none": strings.Replace(good, "cake:do_compile", "cake", 1),
+func TestTheSignaturesOfABuild(t *testing.T) {
+	type digests = map[string]string
+	// The digests are the first 8 digits that `printf '"thick"' | sha256sum` gives, with the quotes of JSON.
+	const thick, thin, abc, tainted = "957d2abf", "a33d36a7", "6cc43f85", "c99e9abd"
+	cake := Task{Software: "cake", Step: "compile"}
+	// compiled is the cake with one thing about it changed.
+	compiled := func(change func(s *mock.Signature)) map[string]string {
+		s := mock.Signature{Task: "do_compile", Hash: "h1", Out: "o1", Needs: []string{"flour:do_package"},
+			Variables: map[string]string{"CFLAGS": "thick"}, Files: [][2]string{{"fix.patch", "abc"}}}
+		change(&s)
+		return mock.Signed(map[string]mock.Signature{mock.Stamp("cake", "compile"): s, mock.Stamp("flour", "package"): {
+			Task: "do_package", Hash: "h2", Out: "o2", Needs: []string{"wheat:do_fetch"}, Variables: map[string]string{"CFLAGS": "thin"}}})
+	}
+	for name, c := range map[string]struct {
+		change func(s *mock.Signature)
+		inputs digests
+	}{
+		"as it is":           {func(*mock.Signature) {}, digests{"CFLAGS": thick, "fix.patch": abc}},
+		"a variable changed": {func(s *mock.Signature) { s.Variables["CFLAGS"] = "thin" }, digests{"CFLAGS": thin, "fix.patch": abc}},
+		"a file changed":     {func(s *mock.Signature) { s.Files[0][1] = "thin" }, digests{"CFLAGS": thick, "fix.patch": thin}},
+		"it was tainted":     {func(s *mock.Signature) { s.Taint = "nostamp:1" }, digests{"CFLAGS": thick, "fix.patch": abc, "taint": tainted}},
 	} {
-		if got := kept(t, map[string]string{"build.json": text}).Signatures(); got != nil {
-			t.Errorf("%s: %v, want none", name, got)
+		got, err := kept(t, compiled(c.change)).Signatures()
+
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		same(t, name, got, Signatures{
+			cake:                                 {Hash: "h1", Out: "o1", Needs: []Task{{Software: "flour", Step: "package"}}, Inputs: c.inputs},
+			{Software: "flour", Step: "package"}: {Hash: "h2", Out: "o2", Needs: []Task{{Software: "wheat", Step: "fetch"}}, Inputs: digests{"CFLAGS": thin}},
+		})
+	}
+}
+
+func TestTwoFilesOfOneNameAreOneInput(t *testing.T) {
+	// digest is that of the two files together, which are all that the cake is made from.
+	digest := func(first, second string) string {
+		got, err := kept(t, mock.Signed(map[string]mock.Signature{mock.Stamp("cake", "fetch"): {
+			Task: "do_fetch", Hash: "h", Files: [][2]string{{"defconfig", first}, {"defconfig", second}},
+		}})).Signatures()
+		if err != nil {
+			t.Fatal(err)
+		}
+		inputs := got[Task{Software: "cake", Step: "fetch"}].Inputs
+		if len(inputs) != 1 || inputs["defconfig"] == "" {
+			t.Fatalf("inputs %v, want the one file name", inputs)
+		}
+		return inputs["defconfig"]
+	}
+
+	before := digest("a", "b")
+
+	same(t, "digest of the same two in another order", digest("b", "a"), before)
+	if digest("a", "c") == before || digest("c", "b") == before {
+		t.Error("the digest stays although one of the two files changed")
+	}
+}
+
+func TestTheSourceThatTheCompilersShare(t *testing.T) {
+	got, err := kept(t, mock.Signed(map[string]mock.Signature{"tmp/stamps/work-shared/gcc-13.5.0-r0.do_fetch.sigdata": {Task: "do_fetch", Hash: "h"}})).Signatures()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	same(t, "tasks", slices.Collect(maps.Keys(got)), []Task{{Software: "gcc-source-13.5.0", Step: "fetch"}})
+}
+
+func TestSignaturesThatAreNotRecorded(t *testing.T) {
+	cake, flour := mock.Stamp("cake", "compile"), mock.Stamp("flour", "compile")
+	compiled := mock.Signature{Task: "do_compile", Hash: "h"}
+	// both are the files of two tasks, with some more or others in their place.
+	both := func(more map[string]mock.Signature) map[string]string {
+		files := map[string]mock.Signature{cake: compiled, flour: compiled}
+		maps.Copy(files, more)
+		return mock.Signed(files)
+	}
+	// with is those files with one of them changed.
+	with := func(file string, change func(text string) string) map[string]string {
+		out := both(nil)
+		out[file] = change(out[file])
+		return out
+	}
+	without := func(file string) map[string]string {
+		out := both(nil)
+		delete(out, file)
+		return out
+	}
+	const paths, bodies = "signatures.txt", "signatures.zst"
+	// again are signatures packed in a window of their own.
+	again := func(window int) map[string]string {
+		body := `{"task":"do_compile","taskhash":"h","unihash":"o","varvals":{},"file_checksum_values":[],"runtaskdeps":[]}`
+		return map[string]string{paths: cake + ".1\n", bodies: mock.Squeezed(body, window)}
+	}
+	for name, files := range map[string]map[string]string{"two tasks": both(nil), "a window of 32 MB": again(32 << 20)} {
+		if got, err := kept(t, files).Signatures(); err != nil || len(got) == 0 {
+			t.Errorf("%s: %v, %v, want that they are read", name, got, err)
 		}
 	}
-	if got := (Files)(nil).Signatures(); got != nil {
-		t.Errorf("without a file: %v, want none", got)
+	for name, files := range map[string]map[string]string{"neither file": {"readme": "x"}, "nothing in either": mock.Signed(nil)} {
+		if got, err := kept(t, files).Signatures(); got != nil || err != nil {
+			t.Errorf("%s: %v, %v, want none and nothing wrong", name, got, err)
+		}
+	}
+	for name, files := range map[string]map[string]string{
+		"the paths alone":             without(bodies),
+		"the signatures alone":        without(paths),
+		"a path too many":             with(paths, func(text string) string { return text + mock.Stamp("plate", "compile") + ".1\n" }),
+		"a signature too many":        with(paths, func(text string) string { return text[:strings.Index(text, "\n")+1] }),
+		"a path of another step":      both(map[string]mock.Signature{cake: {Task: "do_package", Hash: "h"}}),
+		"another shared source":       both(map[string]mock.Signature{"tmp/stamps/work-shared/llvm-18.1-r0.do_compile.sigdata": compiled}),
+		"one task twice":              both(map[string]mock.Signature{strings.Replace(cake, "1.0", "1.1", 1): compiled}),
+		"one without its hash":        both(map[string]mock.Signature{flour: {Task: "do_compile"}}),
+		"they break off":              with(bodies, func(text string) string { return text[:len(text)/2] }),
+		"a window of more than 32 MB": again(64 << 20),
+	} {
+		if got, err := kept(t, files).Signatures(); got != nil || err == nil {
+			t.Errorf("%s: %v, %v, want none and an error", name, got, err)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -18,15 +19,17 @@ import (
 func recorded(processor, version string) []byte {
 	now := time.Now().Unix()
 	const image = "buildhistory/images/apple/glibc/orchard-image/"
-	return mock.Packed(map[string]string{
-		"build.json": `{"v": 1, "tasks": {"kernel:do_compile": {"hash": "` + version + `", "out": "` + version +
-			`", "needs": ["lib:do_package"], "inputs": {"SRC_URI": "` + version + `"}}}}`,
+	files := mock.Signed(map[string]mock.Signature{mock.Stamp("kernel", "compile"): {
+		Task: "do_compile", Hash: version, Out: version, Needs: []string{"lib:do_package"}, Variables: map[string]string{"SRC_URI": version},
+	}})
+	maps.Copy(files, map[string]string{
 		image + "image-info.txt":                   "IMAGESIZE = " + version + "000\n",
 		image + "installed-package-sizes.txt":      version + "00\tKiB\tlibfruit74\n",
 		image + "installed-package-info.txt":       "libfruit74 libfruit fruit " + version + " " + version + "00\n",
 		"tmp/buildstats/now/build_stats":           fmt.Sprintf("Build Started: %d.00 \n", now),
 		"tmp/buildstats/now/reduced_proc_stat.log": fmt.Sprintf("%d\n%s 0 0\n\n", now, processor),
 	})
+	return mock.Packed(files)
 }
 
 // did says what is told of a build: its steps in their order, and the use of the processor as it began.

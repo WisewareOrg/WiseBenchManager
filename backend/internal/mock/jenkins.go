@@ -80,12 +80,10 @@ func (r *Run) Keep(path string, body []byte) {
 	r.files = append(r.files, file{path, body})
 }
 
-// Suite is the tests that one step reported, the ids of the blocks that it is in, the nearest first, and what the suite
-// says of itself.
+// Suite is the tests that one step reported, and the ids of the blocks that it is in, the nearest first.
 type Suite struct {
-	In         []int
-	Cases      []Case
-	Properties map[string]string
+	In    []int
+	Cases []Case
 }
 
 // Case is a test of a report, and what the test says of itself. Status is Jenkins' word: PASSED, FIXED, FAILED,
@@ -115,7 +113,7 @@ func (r *Run) Report(suites ...Suite) {
 				"properties": texts(c.Properties),
 			})
 		}
-		all = append(all, object{"name": "pytest", "enclosingBlocks": in, "cases": cases, "properties": texts(s.Properties)})
+		all = append(all, object{"name": "pytest", "enclosingBlocks": in, "cases": cases, "properties": object{}})
 	}
 	r.report = object{"suites": all}
 }
