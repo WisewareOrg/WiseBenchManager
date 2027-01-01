@@ -21,7 +21,7 @@
   }
 </script>
 
-<Panel title="Build caches" columns={9}>
+<Panel title="Build caches" columns={8}>
   {#if caches}
     {#if caches.length > 0}
       <ul class="caches" aria-label="Build caches">

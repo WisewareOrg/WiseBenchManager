@@ -1,37 +1,69 @@
-<!-- @component The menu: what is live, the past of each project on each kind of machine, and signing out. -->
+<!-- @component The menu at the side: it shows what is below one section and hides the rest. -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import { ask } from '#lib/ask';
-  import { getProjects, type ProjectEntry } from '#lib/boundary';
-  import { machineName } from '#lib/names';
+  import { getProjects } from '#lib/boundary';
+  import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
-  import MenuLink from './MenuLink.svelte';
+  import { buildsPage, nowPage } from '#lib/paths';
+  import Icon from './Icon.svelte';
+  import MenuSection from './MenuSection.svelte';
 
   const live = getLive();
-  let projects = $state<ProjectEntry[]>([]);
-  const past = $derived(
-    projects.flatMap(({ project, name, machines }) =>
-      machines.map(({ machine }) => ({
-        href: `/builds/${encodeURIComponent(project)}/${encodeURIComponent(machine)}`,
-        label: `${name}, ${machineName(machine)}`,
-      })),
-    ),
-  );
+  const frame = getFrame();
+  const section = $derived(frame.place?.section ?? '');
+  let sections: HTMLElement;
 
   // A run that was added to the past can be the first of its project. While they cannot be read, the last ones stay.
   $effect(() => {
     void live.history();
     void ask(getProjects()).then((all) => {
-      projects = all ?? projects;
+      frame.projects = all ?? frame.projects;
     });
+  });
+
+  const address = (): string => page.url.pathname;
+  // Whoever arrives at a page sees its section open, unless that would lie over the page.
+  $effect(() => {
+    void address();
+    frame.open = frame.folded ? '' : section;
+    frame.peek = false;
+    frame.shown = false;
   });
 </script>
 
-<nav class="menu" aria-label="Main">
-  <b class="brand">Souschef</b>
-  <MenuLink href="/" label="Live" />
-  <h2>History</h2>
-  {#each past as { href, label } (href)}
-    <MenuLink {href} {label} />
-  {/each}
-  <form method="post" action="/auth/logout"><button>Sign out</button></form>
+<svelte:window
+  onkeydown={({ key }: KeyboardEvent) => {
+    if (key === 'Escape' && frame.folded) frame.open = '';
+  }}
+  onclick={(event: MouseEvent) => {
+    if (frame.folded && !event.composedPath().includes(sections)) frame.open = '';
+  }}
+/>
+
+<nav id="menu" class="menu" aria-label="Main">
+  <div class="brand">
+    <a href={resolve(nowPage())}>Souschef</a>
+    <button
+      aria-label={frame.folded ? 'Unfold the menu' : 'Fold the menu'}
+      aria-expanded={!frame.folded}
+      onclick={() => {
+        frame.fold();
+      }}
+    >
+      <Icon name="fold" />
+    </button>
+  </div>
+  <div class="sections" bind:this={sections}>
+    <div class={['section', { here: section === 'Live' }]}>
+      <a class="top" href={resolve(nowPage())} aria-current={section === 'Live' ? 'page' : undefined}>
+        <Icon name="live" /><span>Live</span>
+      </a>
+    </div>
+    <MenuSection name="Builds" pageOf={buildsPage}><Icon name="builds" /></MenuSection>
+  </div>
+  <form method="post" action="/auth/logout">
+    <button class="top"><Icon name="out" /><span>Sign out</span></button>
+  </form>
 </nav>

@@ -1,8 +1,7 @@
-<!-- @component A titled panel. It folds to its header, and one with a second depth grows to the full width to show
-all. -->
+<!-- @component A titled panel, which folds to its header. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import { View } from '#lib/view.svelte';
+  import { type Snippet, untrack } from 'svelte';
+  import Icon from './Icon.svelte';
 
   interface Props {
     /** The whole title, also as its tooltip. */
@@ -13,23 +12,14 @@ all. -->
     columns?: number;
     /** What the header says on its right. */
     figure?: Snippet;
-    /** Whether there is more to show than the first depth does. */
-    deep?: boolean;
     /** Whether there is nothing to show but the header. */
     bare?: boolean;
-    view?: View;
+    /** Whether it is folded at first. */
+    folded?: boolean;
     children?: Snippet;
   }
-  const {
-    title,
-    heading,
-    columns = 12,
-    figure,
-    deep = false,
-    bare = false,
-    view = new View(),
-    children,
-  }: Props = $props();
+  const { title, heading, columns = 12, figure, bare = false, folded = false, children }: Props = $props();
+  let shut = $state(untrack(() => folded));
 </script>
 
 {#snippet name()}
@@ -38,11 +28,11 @@ all. -->
   </h2>
 {/snippet}
 
-<section class="panel" aria-label={title} style:--columns={view.all ? 12 : columns}>
+<section class="panel" aria-label={title} style:--columns={columns}>
   <header>
     {#if !bare}
-      <button class="fold" aria-expanded={!view.folded} onclick={() => (view.folded = !view.folded)}>
-        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5l5 5 5-5" /></svg>
+      <button class="fold" aria-expanded={!shut} onclick={() => (shut = !shut)}>
+        <Icon name="open" />
         {@render name()}
       </button>
     {:else}
@@ -51,15 +41,8 @@ all. -->
     {#if figure}
       <div class="figure">{@render figure()}</div>
     {/if}
-    {#if deep}
-      <button class="depth" aria-label={view.all ? 'Less' : 'More'} onclick={() => (view.all = !view.all)}>
-        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M9.5 2H14v4.5M14 2L9 7M6.5 14H2V9.5M2 14l5-5" />
-        </svg>
-      </button>
-    {/if}
   </header>
-  {#if children && !bare && !view.folded}
+  {#if children && !bare && !shut}
     <div class="body">{@render children()}</div>
   {/if}
 </section>

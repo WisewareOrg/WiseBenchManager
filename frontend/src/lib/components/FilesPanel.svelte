@@ -3,14 +3,17 @@
   import type { Run } from '#lib/boundary';
   import { size } from '#lib/format';
   import { fileOf } from '#lib/paths';
-  import { foldedOnPhone } from '#lib/view.svelte';
   import Panel from './Panel.svelte';
 
   const { run }: { run: Run } = $props();
-  const view = foldedOnPhone();
 
   /** A name cut in its middle, so that its beginning and its ending stay. */
   const cut = (path: string): string => path.replace(/^(.{24}).{8,}(.{24})$/, '$1…$2');
+  /** How many there are, where that is known. */
+  const number = $derived.by(() => {
+    if (run.files?.length) return run.files.length;
+    return run.files && !run.filesGoneEarly ? 'none' : '';
+  });
   const none = $derived.by(() => {
     if (run.files === null) return 'Not recorded';
     if (run.filesGoneEarly) return 'This run kept files that Jenkins deleted before Souschef saw them.';
@@ -18,9 +21,9 @@
   });
 </script>
 
-<Panel title="Files of this run" columns={7} {view}>
+<Panel title="Files of this run" columns={7} folded>
   {#snippet figure()}
-    {#if run.files?.length}<span>{run.files.length}</span>{/if}
+    <span>{number}</span>
   {/snippet}
   {#if run.files?.length}
     <ul class="list" aria-label="Files of this run">

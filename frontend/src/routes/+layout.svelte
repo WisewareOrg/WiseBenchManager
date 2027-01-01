@@ -4,14 +4,16 @@
   import type { Snippet } from 'svelte';
   import Menu from '#lib/components/Menu.svelte';
   import Statements from '#lib/components/Statements.svelte';
+  import { provideFrame } from '#lib/frame.svelte';
   import { provideLive } from '#lib/live.svelte';
 
   const { children }: { children: Snippet } = $props();
   provideLive().listen();
+  const frame = provideFrame();
 </script>
 
 <a class="skip" href="#main">Skip to the page</a>
-<div class="app">
+<div class={['app', { folded: frame.folded, shown: frame.shown }]}>
   <Menu />
   <main id="main">
     <Statements />

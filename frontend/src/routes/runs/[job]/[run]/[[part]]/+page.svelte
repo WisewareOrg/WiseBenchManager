@@ -2,19 +2,25 @@
 <script lang="ts">
   import { getRun, type Run } from '#lib/boundary';
   import Loading from '#lib/components/Loading.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
   import RunView from '#lib/components/RunView.svelte';
   import { getLive } from '#lib/live.svelte';
-  import { runName } from '#lib/names';
+  import { chosenPart } from '#lib/names';
   import { runPage } from '#lib/paths';
 
   const { params }: { params: { job: string; run: string; part?: string } } = $props();
   const live = getLive();
-  const name = $derived(runName(params.job, params.run));
   const pageOf = (part: string): string => runPage(params.job, params.run, part);
 
   let run = $state.raw<Run>();
   /** Why there is no run to show; empty while it is on its way. */
   let trouble = $state('');
+
+  /** The kind of machine that the chosen part is for; null while that is not known. */
+  const kind = $derived.by(() => {
+    const chosen = run && chosenPart(run, params.part);
+    return run && chosen ? { project: run.project, machine: chosen.part.machine ?? '-' } : null;
+  });
 
   // What Jenkins deletes changes a past run, and so does what is read of it later.
   $effect(() => {
@@ -33,9 +39,7 @@
   });
 </script>
 
-<svelte:head><title>{`${name} · Souschef`}</title></svelte:head>
-
-<h1 class="unseen">{name}</h1>
+<PageHead section="Builds" {kind} run={params} />
 <div class="panels">
   {#if run}
     <RunView {run} part={params.part} now={live.time} {pageOf} />

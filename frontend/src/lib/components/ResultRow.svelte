@@ -3,6 +3,7 @@
   import type { Result } from '#lib/boundary';
   import { fails, timeOf } from '#lib/results';
   import Mark from './Mark.svelte';
+  import Reason from './Reason.svelte';
   import ResultLabel from './ResultLabel.svelte';
   import StandsOut from './StandsOut.svelte';
 
@@ -14,6 +15,6 @@
   <ResultLabel {result} />
   <span class="amount">{timeOf(result, now)}</span>
   {#if fails(result)}
-    <p class="reason">{result.reason ?? 'reason not recorded'}</p>
+    <Reason text={result.reason ?? 'reason not recorded'} />
   {/if}
 </StandsOut>

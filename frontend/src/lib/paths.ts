@@ -3,6 +3,12 @@ import { getGetLogUrl } from './boundary';
 
 const path = (...pieces: string[]): string => pieces.map((piece) => `/${encodeURIComponent(piece)}`).join('');
 
+/** What is running and waiting. */
+export const nowPage = (): string => '/';
+
+/** The past builds of a project for one kind of machine. */
+export const buildsPage = (project: string, machine: string): string => path('builds', project, machine);
+
 /** The page of an unfinished run, with a part of it chosen. */
 export const livePage = (job: string, run: string, ...part: string[]): string => path('live', job, run, ...part);
 

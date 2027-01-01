@@ -3,13 +3,12 @@ here. -->
 <script lang="ts">
   import type { PartState, Run } from '#lib/boundary';
   import { clock, duration, moment, since } from '#lib/format';
-  import { holderEnding, lanes, type Named, runName, runNumber } from '#lib/names';
+  import { holderEnding, lanes, type Named, wholeRunName } from '#lib/names';
   import Commit from './Commit.svelte';
   import Key from './Key.svelte';
   import Mark from './Mark.svelte';
   import Panel from './Panel.svelte';
   import PartLink from './PartLink.svelte';
-  import RunName from './RunName.svelte';
   import StandsOut from './StandsOut.svelte';
 
   interface Props {
@@ -23,6 +22,7 @@ here. -->
 
   const isChosen = (of: Named): boolean => of.part.part === chosen?.part.part;
   const rows = $derived(lanes(run));
+  const outcome = $derived(run.state.charAt(0).toUpperCase() + run.state.slice(1));
   /** A stretch of the time axis in which a part waited or ran. */
   interface Stretch {
     of: Named;
@@ -74,20 +74,21 @@ here. -->
   });
 </script>
 
-<Panel title={runName(run.job, run.run)}>
-  {#snippet heading()}<RunName job={run.job} run={run.run} />{/snippet}
+<Panel title={outcome}>
+  {#snippet heading()}
+    {#if run.state === 'failed'}
+      <StandsOut look="red" class="chip">{outcome}</StandsOut>
+    {:else}
+      <span class="outcome"><Mark state={run.state} />{outcome}</span>
+    {/if}
+  {/snippet}
   {#snippet figure()}
     <span>{moment(run.startedAt)}</span>
     <span>{took}</span>
   {/snippet}
   <div class="facts">
-    {#if run.state === 'failed'}
-      <StandsOut look="red" class="chip">failed</StandsOut>
-    {:else}
-      <span class="outcome"><Mark state={run.state} />{run.state}</span>
-    {/if}
     <Commit commit={run.commit} />
-    <span class="minor">{`${decodeURIComponent(run.job)} ${runNumber(run.run)}`}</span>
+    <span class="minor">{wholeRunName(run.job, run.run)}</span>
   </div>
   {#each rows as row (row.machine)}
     <div class="lane axis-of">

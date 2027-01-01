@@ -6,6 +6,7 @@ the rest on demand. -->
   import type { Named } from '#lib/names';
   import { fails } from '#lib/results';
   import Commit from './Commit.svelte';
+  import Icon from './Icon.svelte';
   import Gauge from './Gauge.svelte';
   import Panel from './Panel.svelte';
   import ResultBars from './ResultBars.svelte';
@@ -77,7 +78,7 @@ the rest on demand. -->
     {#if others}
       <div>
         <button class="row opens" aria-expanded={open} onclick={() => (open = !open)}>
-          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5l5 5 5-5" /></svg>
+          <Icon name="open" />
           <span>{others}</span>
         </button>
         {#if open}

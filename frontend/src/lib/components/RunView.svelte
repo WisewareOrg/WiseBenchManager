@@ -3,7 +3,7 @@ and its log. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Run } from '#lib/boundary';
-  import { firstChoice, named } from '#lib/names';
+  import { chosenPart, firstChoice } from '#lib/names';
   import FilesPanel from './FilesPanel.svelte';
   import HeadPanel from './HeadPanel.svelte';
   import LogPanel from './LogPanel.svelte';
@@ -21,10 +21,7 @@ and its log. -->
 
   /** What is chosen where the address names no part. It stays so while the run goes on. */
   const first = untrack(() => firstChoice(run));
-  const all = $derived(named(run));
-  const chosen = $derived(
-    [part, first, firstChoice(run)].flatMap((key) => all.filter((other) => other.part.part === key)).at(0),
-  );
+  const chosen = $derived(chosenPart(run, part, first));
 </script>
 
 <HeadPanel {run} {chosen} {now} {pageOf} />

@@ -4,14 +4,27 @@ import type { Build, Holder, HolderMachine, Run, TestRun } from './boundary';
 /** A kind of machine; the server says `-` for one that is not known. */
 export const machineName = (machine: string): string => (machine === '-' ? 'Unknown machine' : machine);
 
-/** What the last part of a job's name is. Jenkins writes a branch with its slashes escaped. */
-export const jobName = (job: string): string => decodeURIComponent(job).replace(/^.*\//, '');
+/** The whole number of a commit, of which 7 characters are enough to tell it from others. */
+const COMMIT = /(?<![0-9a-f])([0-9a-f]{7})(?:[0-9a-f]{33}|[0-9a-f]{57})(?![0-9a-f])/g;
+
+/**
+ * The last part of a job's name, with a commit's number in it cut short. Jenkins writes a branch with its slashes
+ * escaped.
+ */
+export const jobName = (job: string): string => decodeURIComponent(job).replace(/^.*\//, '').replace(COMMIT, '$1');
 
 /** The number of a run, from what it goes by in addresses. */
 export const runNumber = (run: string): string => `#${run.replace(/~.*$/, '')}`;
 
 /** A run by the last part of its job's name and its number: "kiosk #19". */
 export const runName = (job: string, run: string): string => `${jobName(job)} ${runNumber(run)}`;
+
+/** The same where there is no room for a long name of a job. The number is never cut. */
+export const shortRunName = (job: string, run: string): string =>
+  `${jobName(job).replace(/^(.{24}).+$/, '$1…')} ${runNumber(run)}`;
+
+/** A run by the whole name of its job, folders and all. */
+export const wholeRunName = (job: string, run: string): string => `${decodeURIComponent(job)} ${runNumber(run)}`;
 
 /** A commit, as far as it takes to tell it from others. */
 export const shortCommit = (commit: string | null): string => commit?.slice(0, 7) ?? 'not recorded';
@@ -107,18 +120,19 @@ export function lanes(run: Run): Lane[] {
   });
 }
 
-/** A name of a run that is too long to stand in a sentence, as far as it is left out. */
-const CUT = /^(.{14}).{3,} (?=#\d+$)/;
-
 /** The parts of a run with their names. */
-export const named = (run: Run): Named[] => lanes(run).flatMap(({ parts }) => parts);
+const named = (run: Run): Named[] => lanes(run).flatMap(({ parts }) => parts);
+
+/** The part that one of these keys names, the first that does; else the one to look at first. */
+export const chosenPart = (run: Run, ...keys: Array<string | undefined>): Named | undefined =>
+  [...keys, firstChoice(run)].flatMap((key) => named(run).filter(({ part }) => part.part === key)).at(0);
 
 function user(machine: HolderMachine, run: Run): string {
   if (machine.offline) return 'offline';
   if (machine.job === null || machine.run === null) return 'in use';
   const own = machine.job === run.job && machine.run === run.run;
   const by = named(run).find(({ part }) => own && part.part === machine.part);
-  return `in use by ${by ? `${by.name} ${by.machine}` : runName(machine.job, machine.run).replace(CUT, '$1… ')}`;
+  return `in use by ${by ? `${by.name} ${by.machine}` : shortRunName(machine.job, machine.run)}`;
 }
 
 /** What a part of a run waits for, or waited for; `after` is the word that stands before the parts it follows. */

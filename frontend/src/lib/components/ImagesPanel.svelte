@@ -2,7 +2,6 @@
 <script lang="ts">
   import type { KeptImages } from '#lib/boundary';
   import { clock, size } from '#lib/format';
-  import { foldedOnPhone } from '#lib/view.svelte';
   import Panel from './Panel.svelte';
   import StandsOut from './StandsOut.svelte';
 
@@ -12,7 +11,6 @@
     readAt: number | null;
   }
   const { images, readAt }: Props = $props();
-  const view = foldedOnPhone();
 
   const { bytes, knownBytes, count, sizeUnknown, stale } = $derived(images);
   const sum = $derived.by(() => {
@@ -21,16 +19,7 @@
   });
 </script>
 
-{#snippet doubt()}
-  {#if stale && readAt !== null}
-    <StandsOut look="yellow" class="chip">{`Not read since ${clock(readAt)}, may be out of date`}</StandsOut>
-  {/if}
-{/snippet}
-
-<Panel title="Kept images" columns={3} {view}>
-  {#snippet figure()}
-    {#if view.folded}<span>{sum}</span>{@render doubt()}{/if}
-  {/snippet}
+<Panel title="Kept images" columns={4}>
   {#if sum === 'Not recorded'}
     <p class="missing">{sum}</p>
   {:else}
@@ -40,5 +29,7 @@
       {#if sizeUnknown > 0}<span class="minor">{`${String(sizeUnknown)} not read`}</span>{/if}
     </div>
   {/if}
-  {@render doubt()}
+  {#if stale && readAt !== null}
+    <StandsOut look="yellow" class="chip">{`Not read since ${clock(readAt)}, may be out of date`}</StandsOut>
+  {/if}
 </Panel>

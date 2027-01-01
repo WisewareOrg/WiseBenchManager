@@ -86,8 +86,10 @@ At the provider, register a confidential client with the authorization code flow
 
 ## What it shows
 
-- **Live** shows each unfinished run with its builds and tests: how far each is, which steps and tests are on now, what has failed so far, and what a waiting part waits for. Under them stand the runs in Jenkins' queue, the space that each build cache takes and can still take, and that of the images Jenkins keeps.
-- **History** lists, for each project and kind of machine, the past builds, the newest first. A run in which nothing started has one row, under every kind of machine of its project. It keeps up by itself when a run ends.
+The menu at the side leads to each page and folds to a column of icons; on a phone it is behind the button beside the title.
+
+- **Live** shows each unfinished run with its builds and tests: how far each is, which step or test is on now, how many tests have failed so far, and what a waiting part waits for. Under them stand the runs in Jenkins' queue, the space that each build cache takes and can still take, and that of the images Jenkins keeps.
+- **Builds** lists, for each project and kind of machine, the past builds, the newest first. A run in which nothing started has one row, under every kind of machine of its project. It keeps up by itself when a run ends.
 - **The page of a run** opens from Live while the run goes on and has an address of its own once it is over, `/runs/<job>/<run>`. It shows when each build and test run waited, what for, and when it ran; for the one that is chosen, what it does now, or how many of its tests passed, why the others failed, and how much room each measured value left to its limits. Below are the files the run kept and its whole log, for as long as Jenkins has them.
 
 A page keeps up by itself. When Souschef, Jenkins or a build cache does not answer, it says since when, and keeps what it last showed; when figures cannot be kept, it says why.

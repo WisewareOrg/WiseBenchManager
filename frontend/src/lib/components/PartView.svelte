@@ -5,6 +5,7 @@
   import LimitsPanel from './LimitsPanel.svelte';
   import OutcomePanel from './OutcomePanel.svelte';
   import Panel from './Panel.svelte';
+  import PartPanel from './PartPanel.svelte';
   import ResultsPanel from './ResultsPanel.svelte';
   import StepsPanel from './StepsPanel.svelte';
 
@@ -21,9 +22,11 @@
 
 {#if part.state === 'running'}
   {#if isBuild(part)}
-    <StepsPanel {run} {of} build={part} {now} whole />
+    <StepsPanel {of} build={part} {now} />
+  {:else if part.results}
+    <ResultsPanel {of} tests={part} results={part.results} {now} />
   {:else}
-    <ResultsPanel {run} {of} tests={part} {now} whole columns={12} />
+    <PartPanel {of} {now}><p class="missing">Not recorded</p></PartPanel>
   {/if}
 {:else if isBuild(part) || note}
   <Panel title={`${of.name} ${of.machine}`}><p class="missing">{note}</p></Panel>
