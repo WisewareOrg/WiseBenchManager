@@ -42,6 +42,18 @@ paths:
         '200': { description: The build, content: { application/json: { schema: { $ref: '#/components/schemas/BuildDetail' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/builds/{job}/{run}/{part}/dependencies:
+    parameters:
+      - { $ref: '#/components/parameters/Job' }
+      - { $ref: '#/components/parameters/WithRun' }
+      - { name: part, in: path, required: true, description: The `part` of a Build., schema: { type: string } }
+    get:
+      operationId: getDependencies
+      summary: 'What each piece of software of a build needs that has ended, also while its run goes on.'
+      responses:
+        '200': { description: The dependencies, content: { application/json: { schema: { $ref: '#/components/schemas/Graph' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
   /api/caches/space:
     get:
       operationId: getSpace
@@ -243,14 +255,39 @@ components:
         software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Software' }, description: By name; null when it was not recorded. }
         since: { nullable: true, allOf: [{ $ref: '#/components/schemas/BuildPlace' }], description: 'The build that made the image before it; null when there is none, and until the run has ended.' }
         changes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Change' }, description: 'What differs from the image before, by name; null when there is none, when one of the two was not recorded, and until the run has ended.' }
+    Cause:
+      description: A step whose own inputs changed since the build that made the software before.
+      type: object
+      required: [software, step, inputs]
+      properties:
+        software: { type: string }
+        step: { type: string }
+        inputs: { type: array, items: { type: string }, description: 'The names of what changed; `dependencies` when it needs other steps than before.' }
+    Rebuilt:
+      description: A piece of software that a build made again instead of taking it from the build caches.
+      type: object
+      required: [software, ms, causes, notHeld]
+      properties:
+        software: { type: string }
+        ms: { type: integer, format: int64, nullable: true, description: How long its steps took together; null when their times were not recorded. }
+        causes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Cause' }, description: 'Every change that set it off, by software and step; null when none is known.' }
+        notHeld: { type: boolean, description: Nothing had changed and the build caches no longer held it. }
+    Graph:
+      description: What the pieces of software of a build need of each other.
+      type: object
+      required: [software, needs]
+      properties:
+        software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { type: string }, description: By name; null when it was not recorded. }
+        needs: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }, description: 'Pairs of places in `software`: the first needs the second. Null when it was not recorded.' }
     BuildDetail:
       description: What a build did that has ended.
       type: object
-      required: [steps, load, missed, images]
+      required: [steps, load, missed, rebuilt, images]
       properties:
         steps: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/BuildStep' }, description: In the order they started; null when their times were not recorded. }
         load: { nullable: true, allOf: [{ $ref: '#/components/schemas/Load' }], description: Null when it was not recorded. }
         missed: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Lookup' }, description: What it did not find in the build caches; null when it was not recorded. }
+        rebuilt: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Rebuilt' }, description: 'What it made again, the longest first; null when it was not recorded.' }
         images: { type: array, items: { $ref: '#/components/schemas/BuildImage' }, description: The images that it made. }
 
     # What every open page takes from the stream.

@@ -13,11 +13,14 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 )
 
-// task is a step that makes an output.
-type task boundary.Lookup
+// Task is a step of a piece of software.
+type Task boundary.Lookup
 
-// UnmarshalText reads a task as BitBake writes it, `<recipe>:do_<task>`.
-func (t *task) UnmarshalText(text []byte) error {
+// MarshalText writes a task as BitBake does, `<recipe>:do_<task>`.
+func (t Task) MarshalText() ([]byte, error) { return []byte(t.Software + ":do_" + t.Step), nil }
+
+// UnmarshalText reads a task as BitBake writes it.
+func (t *Task) UnmarshalText(text []byte) error {
 	t.Software, t.Step, _ = strings.Cut(string(text), ":do_")
 	if t.Software == "" || t.Step == "" {
 		return fmt.Errorf("%q is no task", text)
@@ -28,7 +31,7 @@ func (t *task) UnmarshalText(text []byte) error {
 // distilled is what a pipeline keeps of BitBake's signatures in build.json. The README states its form.
 type distilled struct {
 	V      int    `json:"v"`
-	Missed []task `json:"missed"`
+	Missed []Task `json:"missed"`
 }
 
 // distilled reads build.json. What it gives is empty when there is none, or one that is damaged or of another version.
@@ -42,7 +45,7 @@ func (f Files) distilled() distilled {
 
 // missed are the outputs that a build did not find in the caches; nil when it missed some and nothing names them, or when
 // nothing says whether it did.
-func missed(counted *boundary.Lookups, named []task) []boundary.Lookup {
+func missed(counted *boundary.Lookups, named []Task) []boundary.Lookup {
 	if named == nil && (counted == nil || counted.Found < counted.Wanted) {
 		return nil
 	}

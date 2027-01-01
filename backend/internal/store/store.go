@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/records"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store/repository"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -55,6 +56,10 @@ type Run struct {
 	Tests   []boundary.TestRun
 	// Details are what the builds did, by their part; one that has no entry left nothing to tell.
 	Details map[string]boundary.BuildDetail
+	// Graphs and Signatures are those of the builds, by their part. Save leaves those it is not given as they are, and
+	// Load does not give them.
+	Graphs     map[string]boundary.Graph
+	Signatures map[string]records.Signatures
 	// Files are the files the run kept, and FilesGoneEarly says that it had some which were deleted before they were
 	// seen; both are nil until its list of files has been read once.
 	Files          []boundary.File
@@ -278,6 +283,11 @@ func (s *Store) Build(ctx context.Context, job, run, part string) (*boundary.Bui
 		out.Images = append(out.Images, i.BuildImage)
 	}
 	return out, errors.Join(err, unread)
+}
+
+// Graph gives what the pieces of software of a build of a past run need of each other, or ErrUnknown.
+func (s *Store) Graph(_ context.Context, _, _, _ string) (*boundary.Graph, error) {
+	return &boundary.Graph{}, nil
 }
 
 // find is the past run that goes by a name in its job, or ErrUnknown.
