@@ -12,6 +12,9 @@ export const buildsPage = (project: string, machine: string): string => path('bu
 /** The images that past builds of a project made for one kind of machine. */
 export const imagesPage = (project: string, machine: string): string => path('images', project, machine);
 
+/** What a project makes again, and what its past builds for one kind of machine found in the build caches. */
+export const cachesPage = (project: string, machine: string): string => path('caches', project, machine);
+
 /** The page of an unfinished run, with a part of it chosen. */
 export const livePage = (job: string, run: string, ...part: string[]): string => path('live', job, run, ...part);
 

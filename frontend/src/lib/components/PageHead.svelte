@@ -19,11 +19,13 @@
     if (section === 'Live') return nowPage();
     return kind && buildsPage(kind.project, kind.machine);
   });
-  /** The kind of machine, and its project where that is not the only one. */
+  /** The kind of machine, where the page is of one, and its project where that is not the only one. */
   const of = $derived.by(() => {
     if (!kind) return '';
     const project = frame.projects.length > 1 && frame.projects.find((entry) => entry.project === kind.project);
-    return `${machineName(kind.machine)}${project ? `, ${project.name}` : ''}`;
+    return [...(section === 'Caches' ? [] : [machineName(kind.machine)]), ...(project ? [project.name] : [])].join(
+      ', ',
+    );
   });
   const title = $derived(run ? runName(run.job, run.run) : `${section} ${of}`.trim());
 </script>

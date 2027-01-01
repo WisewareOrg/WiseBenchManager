@@ -1,8 +1,12 @@
 /** The names that the pages give to what the server only marks. Pure. */
-import type { Build, Holder, HolderMachine, Run, TestRun } from './boundary';
+import type { Build, Holder, HolderMachine, Product, ProjectEntry, Run, TestRun } from './boundary';
 
 /** A kind of machine; the server says `-` for one that is not known. */
 export const machineName = (machine: string): string => (machine === '-' ? 'Unknown machine' : machine);
+
+/** What a project makes for a kind of machine. */
+export const productsOf = ({ machines }: ProjectEntry, machine: string): Product[] =>
+  machines.filter((of) => of.machine === machine).flatMap(({ products }) => products);
 
 /** The whole number of a commit, of which 7 characters are enough to tell it from others. */
 const COMMIT = /(?<![0-9a-f])([0-9a-f]{7})(?:[0-9a-f]{33}|[0-9a-f]{57})(?![0-9a-f])/g;

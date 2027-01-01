@@ -7,8 +7,7 @@
   import { runPage } from '#lib/paths';
   import Commit from './Commit.svelte';
   import Icon from './Icon.svelte';
-  import RunName from './RunName.svelte';
-  import StandsOut from './StandsOut.svelte';
+  import PastRun from './PastRun.svelte';
 
   interface Props {
     row: ImageRow;
@@ -40,9 +39,7 @@
 
 <li>
   <button class="row cells opens of-images" aria-expanded={open} onclick={onpress}>
-    <StandsOut look={state === 'failed' ? 'red' : null} class={['name', { chip: state === 'failed' }]}>
-      <RunName {job} {run} />
-    </StandsOut>
+    <PastRun {job} {run} {state} />
     <span>{bytes === null ? 'not recorded' : size(bytes)}</span>
     <span>{since ? growth(row.grew) : 'first'}</span>
     <span class="pieces">{pieces}</span>

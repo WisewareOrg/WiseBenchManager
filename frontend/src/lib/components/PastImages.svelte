@@ -5,6 +5,7 @@ space in it, and what changed from one build to the next. -->
   import { getImage, getImages, type ImageHistory } from '#lib/boundary';
   import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
+  import { productsOf } from '#lib/names';
   import type { ListView } from '#lib/sizes';
   import ImagesList from './ImagesList.svelte';
   import Loading from './Loading.svelte';
@@ -17,12 +18,10 @@ space in it, and what changed from one build to the next. -->
   const frame = getFrame();
 
   /** The names of the images; undefined until the project is known. */
-  const names = $derived(
-    frame.projects
-      .find((entry) => entry.project === project)
-      ?.machines.filter((of) => of.machine === machine)
-      .flatMap(({ products }) => products.filter(({ image }) => image).map(({ name }) => name)),
-  );
+  const names = $derived.by(() => {
+    const entry = frame.projects.find((one) => one.project === project);
+    return entry && productsOf(entry, machine).flatMap(({ name, image }) => (image ? [name] : []));
+  });
   let picked = $state('');
   const name = $derived(names?.includes(picked) ? picked : (names?.[0] ?? ''));
 
