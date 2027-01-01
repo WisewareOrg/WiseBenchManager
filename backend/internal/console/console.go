@@ -48,7 +48,7 @@ const (
 )
 
 var (
-	planLine    = regexp.MustCompile(`^bench-plan (\{.*\})\s*$`)
+	planLine    = regexp.MustCompile(`^souschef-plan (\{.*\})\s*$`)
 	skipLine    = regexp.MustCompile(`^Stage "(.+)" skipped`)
 	agentLine   = regexp.MustCompile(`^Running on (\S+)`)
 	commitLine  = regexp.MustCompile(`^Checking out Revision (\w{7,40}) \(.*\)`)
@@ -74,7 +74,7 @@ type Console struct {
 	Messages map[string]string
 	// unsaid is the commit that a node checked out last, until its message comes; zero stands for no node.
 	unsaid map[int]string
-	// Plan is the JSON of the pipeline's bench-plan line.
+	// Plan is the JSON of the pipeline's souschef-plan line.
 	Plan string
 }
 
@@ -115,7 +115,7 @@ func (c *Console) Read(chunk string) {
 func (c *Console) notice(l Line, n *node) {
 	text := l.Text
 	switch {
-	case c.Plan == "" && strings.HasPrefix(text, "bench-plan "):
+	case c.Plan == "" && strings.HasPrefix(text, "souschef-plan "):
 		if m := planLine.FindStringSubmatch(text); m != nil {
 			c.Plan = m[1]
 		}
