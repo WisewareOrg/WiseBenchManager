@@ -678,7 +678,9 @@ const ways: Record<string, (page: Page) => Promise<void>> = {
   'its bar': (page) => bar(page, /^Wakes/).click(),
   'its bar, from the keyboard': (page) => bar(page, /^Wakes/).press('Enter'),
   'a value it measured': (page) =>
-    rows(panel(page, 'Room left to each limit'), 'Measured values').getByRole('button', { name: /^boot time/ }).click(),
+    rows(panel(page, 'Room left to each limit'), 'Measured values')
+      .getByRole('button', { name: /^boot time/ })
+      .click(),
 };
 for (const [name, press] of Object.entries(ways)) {
   test(`opens a test at its place among the others: ${name}`, async ({ page, souschef }) => {
@@ -758,8 +760,7 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
   'one whose place is not known': {
     of: {},
     total: 30,
-    says:
-      'Name test_boots File checks/board/test_power.py Started not recorded Took 41 s Outcome passed Open the log',
+    says: 'Name test_boots File checks/board/test_power.py Started not recorded Took 41 s Outcome passed Open the log',
   },
   'one that was skipped': {
     of: { outcome: 'skipped', ms: null, startedAt: at('09:01:12') },
