@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Installed size of each image
+level: 5.14
+links:
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
+normative: true
+rationale: |
+  An image that grows with every build takes longer to install and in the end no longer fits its
+  device, and no single image shows it.
+ref: ''
+reviewed: 1pxs9VzZKD0442FQRkUS2syCUSfCHZbNndMDPqqb70U=
+status: proposed
+text: |
+  For each project, kind of machine and image name, Souschef shall show the installed size of each
+  image that a build in a past run made, in the order the builds ran.
+verification-justification: |
+  Test. Its checks compare the sizes and their order with those of known images; they do not say how
+  much room a device has.
+verification-method: test

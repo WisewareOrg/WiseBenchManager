@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Software sizes not recorded
+level: 5.15.2
+links:
+- SRS065: sRgt8Xzu1vMYCrFXX4QXTJOVhd3elTgmxNJpi3kMtBg=
+normative: true
+rationale: |
+  Software of unknown size would otherwise seem to have left the image and come back. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: 0LBthJALhDoxyrH5H40_nBtjnqY4vVKyyT6OAXbh1p0=
+status: proposed
+text: |
+  Given an image whose contents the build did not record and one whose software it recorded without
+  the installed sizes, each made between two images whose software and installed sizes are known.
+  Look at the installed sizes of the software for that image name. Expect no size of any software to
+  be shown for the first two images, and the software not to be shown as missing from them.
+verification-justification: |
+  Test. It settles that unknown is mistaken neither for zero nor for removed; it does not say why
+  the record is missing.
+verification-method: test

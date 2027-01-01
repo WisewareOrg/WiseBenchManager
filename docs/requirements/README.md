@@ -42,6 +42,7 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Kind of machine | A type of board, or of server, that a test run uses or a build product is made for |
 | Stand out | To be shown in a way that Souschef keeps for what matters and uses for nothing else |
 | Image | What a build makes to be installed on a device |
+| Installed size | Of an image, or of a piece of software in one: the space that its files take up on a device once the image is installed there; the file that the image comes in can have another size |
 | Build cache | A store of outputs that later builds can use again |
 | Cache | A build cache, or the built images that are still kept |
 | Cache server | The server that holds and manages the build caches |

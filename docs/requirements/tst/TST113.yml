@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: No sizes to compare with
+level: 5.16.2
+links:
+- SRS066: RATTy1QxVXoOeQK0e0OXvTAd6KiiO6yzoH7kOCvnb-U=
+normative: true
+rationale: |
+  All software would otherwise seem to have been added at its whole size. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: I13UcI90PVfEp6wtR7EgOw6WUa6-eS6GfiNLh0kHQtk=
+status: proposed
+text: |
+  Given an image that is the first of its name, one whose previous image has no recorded installed
+  sizes, and one that has none itself. Look at each image. Expect no difference in installed size to
+  be shown for any software.
+verification-justification: |
+  Test. It settles that a missing comparison is not mistaken for growth; it does not say why the
+  sizes are missing.
+verification-method: test

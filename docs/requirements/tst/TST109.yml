@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Installed size not recorded
+level: 5.14.2
+links:
+- SRS064: 2uiAZdaYo_7dQ3hNkz3TC31BviAJHfgu1ym5mT1yTSA=
+normative: true
+rationale: |
+  A made-up size would look like a sudden change. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: Nz9hC0UaGKcU6o8eElvu8SzEQusCZbvoxitTn9aP66I=
+status: proposed
+text: |
+  Given an image whose installed size the build did not record, made between two whose installed
+  sizes are known. Look at the installed sizes for its name. Expect the image to be shown without
+  one, and the other two with theirs.
+verification-justification: |
+  Test. It settles that nothing is made up; it does not say why the size is missing.
+verification-method: test

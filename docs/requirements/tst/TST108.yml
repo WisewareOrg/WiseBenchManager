@@ -1,0 +1,25 @@
+active: false
+derived: false
+header: |
+  Pending: Images that grow, shrink and stay
+level: 5.14.1
+links:
+- SRS064: 2uiAZdaYo_7dQ3hNkz3TC31BviAJHfgu1ym5mT1yTSA=
+normative: true
+rationale: |
+  The installed sizes of different images in one row would show growth that never happened, as would
+  the size of the file that an image comes in. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: NmPcD8pa2QAdmWUh29aLmA-OYVMQMKygrPhHz1PTsOQ=
+status: proposed
+text: |
+  Given images that grew, that shrank and that kept their size from one build to the next, each in a
+  file whose size is not its installed size, of different names, of two projects and for two kinds
+  of machine. Among the builds are one that made two images, two in the same run that made an image
+  of the same name, one that made a product that is no image, one that failed before its image was
+  made and one that has made its image in a run that is still going. Look at the installed sizes for
+  each image name. Expect each image made in a past run with its correct installed size, in the
+  order the builds ran, and no others.
+verification-justification: |
+  Test. It settles the sizes and their order; it does not say what made an image grow.
+verification-method: test

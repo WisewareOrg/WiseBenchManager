@@ -1,0 +1,22 @@
+active: true
+derived: false
+header: |
+  Installed size of each piece of software
+level: 5.15
+links:
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
+normative: true
+rationale: |
+  A few pieces of software can make up most of an image, and one that grows a little every time is
+  missed when only two images are compared.
+ref: ''
+reviewed: b8WX1XZ8nSeVbUV8McrL2L81p1tOv7b5XkttQ4gK0s4=
+status: proposed
+text: |
+  For each project, kind of machine and image name, Souschef shall show the installed size of each
+  piece of software in each image that a build in a past run made, in the order the builds ran, with
+  the software that is largest in the latest image first.
+verification-justification: |
+  Test. Its checks compare the sizes and their order with those of images whose contents are known;
+  they do not say which software could be left out.
+verification-method: test
