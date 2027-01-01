@@ -88,27 +88,43 @@ test('shows the 24 pieces that took the longest, and all of them on demand', asy
 });
 
 test('tells how much of the processor and the memory was in use at each moment', async ({ page, souschef }) => {
-  const load = { bucketMs: 50_000, processor: [1, 0.456, 0, null], memory: [0.05, 0.5, 0.999, 0.2] };
+  const load = { bucketMs: 40_000, processor: [null, 1, 0.456, 0, null], memory: [null, 0.05, 0.5, 0.999, 0.2] };
   gives(souschef, { load });
   const moment = timeline(page).getByRole('slider', { name: 'Moment' });
+  const first = '40 s: processor 100 %, memory 5 %';
   await page.goto(HERE);
+  await expect(moment, 'the first moment that has a figure').toHaveAttribute('aria-valuetext', first);
 
   for (const [second, says] of [
-    ['0', '0 s: processor 100 %, memory 5 %'],
-    ['99', '1 m 39 s: processor 45 %, memory 50 %'],
-    ['100', '1 m 40 s: processor 0 %, memory 99 %'],
-    ['150', '2 m 30 s: processor not recorded, memory 20 %'],
-    ['200', '3 m 20 s: processor not recorded, memory 20 %'],
+    ['0', '0 s: no processor figure, no memory figure'],
+    ['119', '1 m 59 s: processor 45 %, memory 50 %'],
+    ['120', '2 m 00 s: processor 0 %, memory 99 %'],
+    ['200', '3 m 20 s: no processor figure, memory 20 %'],
   ] as const) {
     await moment.fill(second);
     await expect(moment).toHaveAttribute('aria-valuetext', says);
   }
+  await expect(timeline(page)).toContainText('none at 3 m 20 s');
+  await expect(timeline(page)).not.toContainText('ot recorded');
 
   const graph = await timeline(page).getByRole('img', { name: 'Memory in use' }).boundingBox();
   if (!graph) throw new Error('the graph of the memory is not drawn');
-  await page.mouse.move(graph.x + graph.width * 0.375, graph.y + graph.height / 2);
+  await page.mouse.move(graph.x + graph.width / 2, graph.y + graph.height / 2);
+  await expect(moment).toHaveAttribute('aria-valuetext', '1 m 40 s: processor 45 %, memory 50 %');
 
-  await expect(moment).toHaveAttribute('aria-valuetext', '1 m 15 s: processor 45 %, memory 50 %');
+  await page.mouse.move(0, 0);
+
+  await expect(moment).toHaveAttribute('aria-valuetext', first);
+});
+
+test('has no moment to choose where a build recorded neither', async ({ page, souschef }) => {
+  gives(souschef, { load: { bucketMs: 100_000, processor: [null, null], memory: [null, null] } });
+
+  await page.goto(HERE);
+
+  await expect(timeline(page)).toContainText('Processor in use Not recorded', { useInnerText: true });
+  await expect(timeline(page)).toContainText('Memory in use Not recorded', { useInnerText: true });
+  await expect(timeline(page).getByRole('slider')).toHaveCount(0);
 });
 
 const LONG = Array.from({ length: 12 }, (_, i) => `line ${String(i + 1)}`).join('\n');
