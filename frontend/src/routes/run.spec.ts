@@ -1,9 +1,28 @@
 import type { Locator, Page } from '@playwright/test';
-import { getGetBuildUrl, getGetLogUrl, getGetProjectsUrl, getGetRunUrl, type Run } from '../lib/boundary';
+import {
+  getGetBuildUrl,
+  getGetLogUrl,
+  getGetProjectsUrl,
+  getGetRunUrl,
+  getGetTestOutputUrl,
+  type Run,
+} from '../lib/boundary';
 import { fileOf, livePage, runPage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, commit, detail, ended, holder, result, run, status, testRun, value } from '../../tests/support/views';
+import {
+  at,
+  build,
+  commit,
+  detail,
+  ended,
+  holder,
+  result,
+  run,
+  status,
+  testRun,
+  value,
+} from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const TOPIC = `run:${JOB}/7`;
@@ -628,8 +647,123 @@ test('lists no result of a test run that has none yet', async ({ page, souschef 
   await page.goto(livePage(JOB, '7'));
 
   const shown = panel(page, 'Board tests apple');
-  for (const text of ['0 of 2', 'none failed', 'Between tests']) await expect(shown).toContainText(text);
+  for (const text of ['0 of 2', 'none failed']) await expect(shown).toContainText(text);
   await expect(shown.getByRole('list', { name: 'Results', exact: true })).toHaveCount(0);
+});
+
+/** What the test that is on has written, in the panel of its test run. */
+const OUTPUT = getGetTestOutputUrl(JOB, '7', 'apple.check');
+const onNow = (page: Page): Locator => rows(panel(page, 'Board tests apple'), 'Test on now').getByRole('button');
+const printed = (page: Page): Locator =>
+  panel(page, 'Board tests apple').getByRole('region', { name: 'What this test prints', exact: true });
+const askedForOutput = (souschef: Souschef): number =>
+  souschef.asked().filter((request) => request === `GET ${OUTPUT}`).length;
+/** A run with a test that is on and has written so many lines. */
+const going = (name: string, count: number | null): Run => {
+  const on = result({ name, outcome: 'running', ms: null, startedAt: at('11:59:48') });
+  return run({ tests: [testRun({ printed: count, results: [on] })] });
+};
+/** Lets a test be on that has written these lines; null when the log does not tell. */
+const writes = (souschef: Souschef, name: string, lines: string[] | null): void => {
+  souschef.answers({ [OUTPUT]: { test: result({ name }).test, lines } });
+  souschef.send(TOPIC, going(name, lines?.length ?? null));
+};
+
+test('shows on demand what the test on now has printed, and goes on to the next test', async ({ page, souschef }) => {
+  const lines = ['up', '', '  <deep> and dry'];
+  writes(souschef, 'test_boots', lines);
+  await page.goto(livePage(JOB, '7'));
+  await expect(onNow(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(printed(page)).toHaveCount(0);
+  expect(askedForOutput(souschef), 'nobody has asked to see it').toBe(0);
+
+  await onNow(page).click();
+  await expect.poll(() => printed(page).innerText()).toBe(lines.join('\n'));
+
+  writes(souschef, 'test_boots', [...lines, 'in the same moment']);
+  await expect.poll(() => printed(page).innerText()).toBe([...lines, 'in the same moment'].join('\n'));
+
+  writes(souschef, 'test_holds', ['a', 'b', 'c', 'as many as the one before']);
+  await expect.poll(() => printed(page).innerText()).toBe('a\nb\nc\nas many as the one before');
+  await expect(onNow(page)).toContainText('Holds');
+  await expect(onNow(page)).toHaveAttribute('aria-expanded', 'true');
+
+  await onNow(page).click();
+  await expect(printed(page)).toHaveCount(0);
+  writes(souschef, 'test_climbs', ['d']);
+  await expect(onNow(page)).toContainText('Climbs');
+  expect(askedForOutput(souschef), 'once for each change while it was open').toBe(3);
+});
+
+/** What the server can say of the output other than lines, and what is then read. */
+const wordless: Record<string, { lines: string[] | null; says: string }> = {
+  'it has printed nothing': { lines: [], says: 'This test has printed nothing yet.' },
+  'the log does not tell': { lines: null, says: 'The log does not tell which test printed what.' },
+};
+for (const [name, { lines: given, says }] of Object.entries(wordless)) {
+  test(`says so where there is no output to show: ${name}`, async ({ page, souschef }) => {
+    writes(souschef, 'test_boots', given);
+    await page.goto(livePage(JOB, '7'));
+
+    await onNow(page).click();
+
+    await expect(printed(page)).toHaveText(says);
+  });
+}
+
+test('says that no test can be told from another where a test run names none', async ({ page, souschef }) => {
+  souschef.send(TOPIC, run({ tests: [testRun({ total: 2, results: [] })] }));
+
+  await page.goto(livePage(JOB, '7'));
+
+  const shown = panel(page, 'Board tests apple');
+  await expect(shown).toContainText('The log does not tell which test printed what.');
+  await expect(shown).not.toContainText('Between tests');
+});
+
+test('keeps the output it has while it cannot be read', async ({ page, souschef }) => {
+  writes(souschef, 'test_boots', ['up']);
+  souschef.fails(OUTPUT, 500);
+  await page.goto(livePage(JOB, '7'));
+  await onNow(page).click();
+  await expect(printed(page)).toHaveText('This output cannot be read.');
+
+  writes(souschef, 'test_boots', ['up', 'and on']);
+  await expect.poll(() => printed(page).innerText()).toBe('up\nand on');
+
+  const asked = askedForOutput(souschef);
+  souschef.fails(OUTPUT, 500);
+  souschef.send(TOPIC, going('test_boots', 3));
+  await expect.poll(() => askedForOutput(souschef)).toBe(asked + 1);
+  await expect.poll(() => printed(page).innerText()).toBe('up\nand on');
+});
+
+test('follows the end of a long output until one looks further up', async ({ page, souschef }) => {
+  const long = Array.from({ length: 100 }, (_, i) => `line ${String(i)}`);
+  const toTheEnd = page.getByRole('button', { name: 'Go to the end', exact: true });
+  const fromEnd = (): Promise<number> =>
+    printed(page).evaluate((box) => Math.round(box.scrollHeight - box.clientHeight - box.scrollTop));
+  writes(souschef, 'test_boots', long);
+  await page.goto(livePage(JOB, '7'));
+  await onNow(page).click();
+  await expect(printed(page)).toContainText('line 99');
+  await expect.poll(fromEnd).toBeLessThan(2);
+  await expect(toTheEnd).toHaveCount(0);
+
+  await printed(page).evaluate((box) => {
+    box.scrollTop = 0;
+  });
+  await expect(toTheEnd).toBeVisible();
+  writes(souschef, 'test_boots', [...long, 'line 100']);
+  await expect(printed(page)).toContainText('line 100');
+  expect(await printed(page).evaluate((box) => box.scrollTop), 'it stays where one reads').toBe(0);
+
+  await toTheEnd.click();
+  await expect.poll(fromEnd).toBeLessThan(2);
+  await expect(toTheEnd).toHaveCount(0);
+  writes(souschef, 'test_boots', [...long, 'line 100', 'line 101']);
+  await expect(printed(page)).toContainText('line 101');
+  await expect.poll(fromEnd).toBeLessThan(2);
 });
 
 /** A part that runs or never ran, and what its own panel says while it is chosen. */
