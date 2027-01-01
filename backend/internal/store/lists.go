@@ -78,14 +78,11 @@ func (s *Store) Tests(ctx context.Context, project, machine, before string) (*bo
 
 // page gives the rows of a list from the one that before names on, and what names the page after it.
 func (s *Store) page(ctx context.Context, kind, project, machine, before string) ([]repository.PastPartsRow, *string, error) {
-	projects, err := s.Projects(ctx)
-	if err != nil {
+	if err := s.knows(ctx, project, machine); err != nil {
 		return nil, nil, err
 	}
-	after, wrong := place(before)
-	if wrong != nil || !slices.ContainsFunc(projects, func(p boundary.ProjectEntry) bool {
-		return p.Project == project && slices.ContainsFunc(p.Machines, func(m boundary.ProjectMachine) bool { return m.Machine == machine })
-	}) {
+	after, err := place(before)
+	if err != nil {
 		return nil, nil, ErrUnknown
 	}
 	after.Kind, after.Project, after.Machine, after.Rows = kind, project, machine, rows+1
@@ -96,6 +93,17 @@ func (s *Store) page(ctx context.Context, kind, project, machine, before string)
 	last := stored[rows-1]
 	next := fmt.Sprintf("%d.%d.%d.%d.%s", last.Since.UnixMilli(), last.RunStarted.UnixMilli(), last.Number, last.Place, last.Name)
 	return stored[:rows], &next, err
+}
+
+// knows gives ErrUnknown for a project that has no past run, and for a kind of machine that none of its past runs had.
+func (s *Store) knows(ctx context.Context, project, machine string) error {
+	projects, err := s.Projects(ctx)
+	if err == nil && !slices.ContainsFunc(projects, func(p boundary.ProjectEntry) bool {
+		return p.Project == project && slices.ContainsFunc(p.Machines, func(m boundary.ProjectMachine) bool { return m.Machine == machine })
+	}) {
+		err = ErrUnknown
+	}
+	return err
 }
 
 // place reads from the `next` of a page the row that it ended with.

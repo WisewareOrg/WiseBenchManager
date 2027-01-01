@@ -8,7 +8,6 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/limits"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store/repository"
 )
 
@@ -130,9 +129,7 @@ func (s *Store) values(ctx context.Context, parts []int64) (map[tested][]boundar
 	out := map[tested][]boundary.Value{}
 	for _, v := range stored {
 		of := tested{v.Part, v.Result}
-		out[of] = append(out[of], limits.Judge(boundary.Value{
-			Name: v.Name, Value: v.Value, Unit: v.Unit, Limits: limits.Of(v.Max, v.MaxRequirement, v.Min, v.MinRequirement),
-		}))
+		out[of] = append(out[of], judged(v))
 	}
 	return out, err
 }
