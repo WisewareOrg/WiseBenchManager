@@ -5,7 +5,7 @@
   import PageHead from '#lib/components/PageHead.svelte';
   import RunView from '#lib/components/RunView.svelte';
   import { getLive } from '#lib/live.svelte';
-  import { chosenPart } from '#lib/names';
+  import { chosenPart, isBuild } from '#lib/names';
   import { runPage } from '#lib/paths';
 
   const { params }: { params: { job: string; run: string; part?: string; tab?: string } } = $props();
@@ -16,11 +16,9 @@
   /** Why there is no run to show; empty while it is on its way. */
   let trouble = $state('');
 
+  const chosen = $derived(run && chosenPart(run, params.part)?.part);
   /** The kind of machine that the chosen part is for; null while that is not known. */
-  const kind = $derived.by(() => {
-    const chosen = run && chosenPart(run, params.part);
-    return run && chosen ? { project: run.project, machine: chosen.part.machine ?? '-' } : null;
-  });
+  const kind = $derived(run && chosen ? { project: run.project, machine: chosen.machine ?? '-' } : null);
 
   // What Jenkins deletes changes a past run, and so does what is read of it later.
   $effect(() => {
@@ -39,7 +37,7 @@
   });
 </script>
 
-<PageHead section="Builds" {kind} run={params} />
+<PageHead section={chosen && !isBuild(chosen) ? 'Tests' : 'Builds'} {kind} run={params} />
 <div class="panels">
   {#if run}
     <RunView {run} part={params.part} tab={params.tab} now={live.time} {pageOf} />

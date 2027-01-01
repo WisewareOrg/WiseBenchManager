@@ -3,7 +3,7 @@
   import { resolve } from '$app/paths';
   import { getFrame, type Place } from '#lib/frame.svelte';
   import { machineName, runName, shortRunName, wholeRunName } from '#lib/names';
-  import { buildsPage, nowPage } from '#lib/paths';
+  import { buildsPage, nowPage, testsPage } from '#lib/paths';
   import Icon from './Icon.svelte';
 
   const { section, kind = null, run = null }: Pick<Place, 'section'> & Partial<Place> = $props();
@@ -17,7 +17,7 @@
   /** The page that a run was opened from; null until its kind of machine is known. */
   const back = $derived.by(() => {
     if (section === 'Live') return nowPage();
-    return kind && buildsPage(kind.project, kind.machine);
+    return kind && (section === 'Tests' ? testsPage : buildsPage)(kind.project, kind.machine);
   });
   /** The kind of machine, where the page is of one, and its project where that is not the only one. */
   const of = $derived.by(() => {

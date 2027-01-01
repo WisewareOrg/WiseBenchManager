@@ -12,6 +12,9 @@ export const buildsPage = (project: string, machine: string): string => path('bu
 /** What the past tests of a project tell on one kind of machine. */
 export const insightsPage = (project: string, machine: string): string => path('insights', project, machine);
 
+/** The past test runs of a project on one kind of machine, and the latest result of each set of tests. */
+export const testsPage = (project: string, machine: string): string => path('tests', project, machine);
+
 /** The images that past builds of a project made for one kind of machine. */
 export const imagesPage = (project: string, machine: string): string => path('images', project, machine);
 

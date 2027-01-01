@@ -458,6 +458,18 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .of-room.heads > :nth-child(2) { text-align: left; }
 .of-zero { grid-template-columns: minmax(0, 1fr) 84px 72px 14px; }
 .of-tests { grid-template-columns: minmax(0, 1fr) 46px minmax(110px, 0.6fr) 14px; }
+.of-testruns { grid-template-columns: 14px 150px 120px minmax(0, 1fr) 92px 84px 132px 14px; }
+.cells > .times, .cells > .set { text-align: left; }
+.of-testruns.heads > :nth-child(-n + 4) { text-align: left; }
+.times > .bars { height: 20px; max-width: calc(var(--bars) * 13px); }
+.explained { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4); margin-bottom: var(--s1); }
+.latest { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s2); }
+.latest > .card { display: grid; gap: var(--s1); }
+.of-run:hover { text-decoration: underline; }
+@container (max-width: 949px) {
+	.roomy { display: none; }
+	.of-testruns { grid-template-columns: 14px 150px 120px minmax(0, 1fr) 92px 132px 14px; }
+}
 .cells > .share { justify-self: end; }
 .value-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; overflow-wrap: anywhere; }
 .value-name > .second { min-width: 0; max-width: 100%; }
@@ -523,6 +535,11 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 	.of-results { grid-template-columns: 14px 18px minmax(0, 1fr) auto 14px; row-gap: 0; }
 	.of-results > .file { grid-row: 2; grid-column: 3 / -1; font-size: 12px; }
 	.cells > .room { display: none; }
+	.of-testruns { grid-template-columns: 14px minmax(0, 1fr) minmax(0, 1fr) 14px; }
+	.of-testruns > .set, .of-testruns > .times { grid-row: 2; }
+	.of-testruns > .set { grid-column: 2; }
+	.of-testruns > .times { grid-column: 3 / -1; }
+	.of-testruns.heads > .set { display: none; }
 	.of-runs, .of-set > li { grid-template-columns: 118px repeat(var(--runs), minmax(0, 1fr)); gap: 0 1px; }
 	.of-builds { grid-template-columns: 14px minmax(0, 1fr) 84px 14px; }
 	.of-builds > .what, .of-builds > .early { grid-row: 2; grid-column: 2 / -1; text-align: left; }
