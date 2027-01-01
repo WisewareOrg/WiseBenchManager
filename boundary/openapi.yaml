@@ -30,14 +30,6 @@ paths:
         '410': { $ref: '#/components/responses/Deleted' }
         '502': { $ref: '#/components/responses/Upstream' }
         '503': { $ref: '#/components/responses/Storage' }
-  /api/caches/missing:
-    get:
-      operationId: getMissing
-      summary: The recipes that more than one build had to build.
-      responses:
-        '200':
-          description: The recipes, the one that cost most first; null while the builds are still being read.
-          content: { application/json: { schema: { type: array, nullable: true, items: { $ref: '#/components/schemas/Missing' } } } }
   /api/caches/space:
     get:
       operationId: getSpace
@@ -205,29 +197,10 @@ components:
         machine: { type: string }
         commit: { type: string, nullable: true }
         calls: { type: array, items: { $ref: '#/components/schemas/CallRecord' } }
-    LastBuild:
-      description: The newest build that had to build a recipe.
-      type: object
-      required: [job, number, part]
-      properties:
-        job: { type: string }
-        number: { type: integer }
-        part: { type: string }
     How:
       description: 'How a recipe the cache did not hold was made: compiled, built with nothing to compile, or only packaged again.'
       type: string
       enum: [compiled, built, packaged]
-    Missing:
-      description: 'A recipe the cache did not hold: in how many of the builds, and the task time that cost.'
-      type: object
-      required: [recipe, layer, built, of, spent_ms, last]
-      properties:
-        recipe: { type: string }
-        layer: { type: string }
-        built: { type: integer }
-        of: { type: integer }
-        spent_ms: { type: integer, format: int64 }
-        last: { $ref: '#/components/schemas/LastBuild' }
 
     # What every open page takes from the stream.
     Keeping:
@@ -245,6 +218,32 @@ components:
         jenkins: { $ref: '#/components/schemas/Health' }
         keeping: { $ref: '#/components/schemas/Keeping' }
         history: { type: integer, description: It goes up when a past run is saved. }
+
+    # What goes on.
+    Queued:
+      description: A run that Jenkins has not started yet.
+      type: object
+      required: [job, why, since]
+      properties:
+        job: { type: string }
+        why: { type: string, description: Jenkins' own words. }
+        since: { type: integer, format: int64, description: Milliseconds since 1970. }
+    Unread:
+      description: An unfinished run that could not be read.
+      type: object
+      required: [job, run, error]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What it goes by in addresses. }
+        error: { type: string }
+    Now:
+      description: What goes on and what waits to begin.
+      type: object
+      required: [runs, queued, unread]
+      properties:
+        runs: { type: array, items: { $ref: '#/components/schemas/Run' }, description: 'The unfinished runs, the newest first.' }
+        queued: { type: array, items: { $ref: '#/components/schemas/Queued' } }
+        unread: { type: array, items: { $ref: '#/components/schemas/Unread' } }
 
     # The past, from the storage.
     PartState:

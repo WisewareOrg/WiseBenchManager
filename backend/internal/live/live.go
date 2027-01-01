@@ -13,10 +13,9 @@ import (
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/records"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/runs"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 )
 
@@ -38,13 +37,12 @@ type key struct {
 type held struct {
 	reading *reading
 	run     boundary.Run
-	// calls are the BitBake calls of each build of a run that has ended, by part.
-	calls map[string][]records.Call
 }
 
 // Live holds what the pages show.
 type Live struct {
 	jenkins upstream.Jenkins
+	past    *store.Store
 
 	mu     sync.Mutex
 	runs   map[key]*held
@@ -58,18 +56,21 @@ type Live struct {
 	unread map[key]string
 }
 
-// New makes a Live.
-func New(jenkins upstream.Jenkins) *Live {
+// New makes a Live that reads Jenkins and keeps the past in the storage.
+func New(jenkins upstream.Jenkins, past *store.Store) *Live {
 	return &Live{
-		jenkins: jenkins, runs: map[key]*held{}, health: boundary.Health{Error: new("Jenkins has not answered yet")},
+		jenkins: jenkins, past: past, runs: map[key]*held{}, health: boundary.Health{Error: new("Jenkins has not answered yet")},
 		changed: make(chan struct{}), first: make(chan struct{}), unread: map[key]string{},
 	}
 }
 
 // Run keeps everything current until the context ends.
 func (l *Live) Run(ctx context.Context) {
+	var loops sync.WaitGroup
+	defer loops.Wait()
+	loops.Go(func() { newIntake(l.jenkins, l.past, l.stored).run(ctx) })
 	once := sync.OnceFunc(func() { close(l.first) })
-	Every(ctx, period, func(ctx context.Context) {
+	every(ctx, period, func(ctx context.Context) {
 		err := l.refresh(ctx)
 		l.set(func() {
 			if err == nil {
@@ -81,8 +82,8 @@ func (l *Live) Run(ctx context.Context) {
 	})
 }
 
-// Every does something again and again, with a wait between, until the context ends.
-func Every(ctx context.Context, wait time.Duration, do func(context.Context)) {
+// every does something again and again, with a wait between, until the context ends.
+func every(ctx context.Context, wait time.Duration, do func(context.Context)) {
 	for ctx.Err() == nil {
 		do(ctx)
 		select {
@@ -108,8 +109,8 @@ func (l *Live) set(change func()) {
 	l.changed = make(chan struct{})
 }
 
-// Stored tells the open pages that a past run was stored.
-func (l *Live) Stored() { l.set(func() { l.history++ }) }
+// stored tells the open pages that a past run was stored.
+func (l *Live) stored() { l.set(func() { l.history++ }) }
 
 // Changed is closed at the next change.
 func (l *Live) Changed() <-chan struct{} {
@@ -216,7 +217,7 @@ func (l *Live) follow(ctx context.Context, k key) error {
 	from.Run = strconv.Itoa(k.number)
 	now.run = runs.Read(from)
 	if !from.Build.Building {
-		now.calls, now.reading = runs.Calls(from), nil
+		now.reading = nil
 	}
 	l.set(func() { l.runs[k] = &now })
 	return nil
@@ -232,47 +233,4 @@ func (l *Live) OnNow(job, run string) *boundary.Run {
 		}
 	}
 	return nil
-}
-
-// Finished lists the builds of the runs that have ended, the newest first, once Jenkins has been read.
-func (l *Live) Finished() (all []builds.Build, read bool) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	for _, k := range slices.SortedFunc(maps.Keys(l.runs), func(a, b key) int { return cmp.Compare(b.started, a.started) }) {
-		all = append(all, l.runs[k].builds(k)...)
-	}
-	return all, l.good != 0
-}
-
-// builds are the builds of a run that has ended, the newest first.
-func (h *held) builds(k key) []builds.Build {
-	var out []builds.Build
-	// ofMachine is how many builds that are in no test the run has had for each kind of machine.
-	ofMachine := map[string]int{}
-	for _, b := range h.run.Builds {
-		calls, ended := h.calls[b.Key]
-		if !ended {
-			continue
-		}
-		build := builds.Build{Job: k.job, Number: k.number, Part: b.Key, Commit: b.Commit, Calls: calls}
-		if b.Inside == nil && b.Machine != nil {
-			ofMachine[*b.Machine]++
-			build.Archive = h.archive(*b.Machine, ofMachine[*b.Machine])
-		}
-		out = append(out, build)
-	}
-	slices.Reverse(out)
-	return out
-}
-
-// archive is where a run kept the files of the nth build for a kind of machine; empty when it kept none.
-func (h *held) archive(machine string, n int) string {
-	path := "records/" + machine + ".tar.gz"
-	if n > 1 {
-		path = fmt.Sprintf("records/%s~%d.tar.gz", machine, n)
-	}
-	if !slices.ContainsFunc(h.run.Files, func(f boundary.File) bool { return f.Path == path }) {
-		return ""
-	}
-	return path
 }

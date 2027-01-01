@@ -1,3 +1,4 @@
+// Package builds says what fills the build caches.
 package builds
 
 import (

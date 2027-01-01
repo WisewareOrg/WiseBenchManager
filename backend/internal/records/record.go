@@ -148,13 +148,3 @@ func Built(r *boundary.BuildRecord) map[string]Rebuild {
 	}
 	return out
 }
-
-// Layer is the layer a recipe came from; empty when the console did not say.
-func Layer(r *boundary.BuildRecord, recipe string) string {
-	for _, c := range r.Calls {
-		if l := c.RecipeLayers[recipe]; l != "" {
-			return l
-		}
-	}
-	return ""
-}

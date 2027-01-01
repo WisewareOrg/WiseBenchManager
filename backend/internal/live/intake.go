@@ -22,8 +22,8 @@ const (
 	relist = 10 * time.Minute
 )
 
-// Intake brings every run that has ended into the storage.
-type Intake struct {
+// intake brings every run that has ended into the storage.
+type intake struct {
 	jenkins upstream.Jenkins
 	past    *store.Store
 	// stored is called after a past run was stored.
@@ -41,14 +41,14 @@ type Intake struct {
 	newest map[string]int
 }
 
-// NewIntake makes an Intake, which calls stored each time it has stored a past run.
-func NewIntake(jenkins upstream.Jenkins, past *store.Store, stored func()) *Intake {
-	return &Intake{jenkins: jenkins, past: past, stored: stored, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}}
+// newIntake makes an intake, which calls stored each time it has stored a past run.
+func newIntake(jenkins upstream.Jenkins, past *store.Store, stored func()) *intake {
+	return &intake{jenkins: jenkins, past: past, stored: stored, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}}
 }
 
-// Run takes runs in until the context ends.
-func (i *Intake) Run(ctx context.Context) {
-	Every(ctx, period, func(ctx context.Context) {
+// run takes runs in until the context ends.
+func (i *intake) run(ctx context.Context) {
+	every(ctx, period, func(ctx context.Context) {
 		trouble := ""
 		if err := i.round(ctx); err != nil {
 			trouble = err.Error()
@@ -62,7 +62,7 @@ func (i *Intake) Run(ctx context.Context) {
 
 // round lists the runs, marks what Jenkins no longer has, stores each new one with its state, and then reads each that is not complete, the oldest first
 // and those that failed the last time at the end.
-func (i *Intake) round(ctx context.Context) error {
+func (i *intake) round(ctx context.Context) error {
 	if err := i.recall(ctx); err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func (i *Intake) round(ctx context.Context) error {
 }
 
 // recall reads once which runs are stored.
-func (i *Intake) recall(ctx context.Context) error {
+func (i *intake) recall(ctx context.Context) error {
 	if i.known != nil {
 		return nil
 	}
@@ -138,7 +138,7 @@ type listing struct {
 
 // list lists the runs, all of them every now and then and the latest otherwise, and finds the ended ones that are not
 // complete.
-func (i *Intake) list(ctx context.Context) (listing, error) {
+func (i *intake) list(ctx context.Context) (listing, error) {
 	out := listing{time.Since(i.listed) >= relist, map[store.Key][]string{}, map[string]time.Time{}}
 	fields := "fullName,allBuilds[number,result,building,timestamp,duration,artifacts[relativePath]]"
 	most := 0
@@ -160,7 +160,7 @@ func (i *Intake) list(ctx context.Context) (listing, error) {
 }
 
 // reach is how many runs of a job have to be listed to have every one that is known to keep files.
-func (i *Intake) reach() int {
+func (i *intake) reach() int {
 	most := latest
 	for _, run := range i.known {
 		if len(run.Files) > len(run.Gone.Files) {
@@ -171,7 +171,7 @@ func (i *Intake) reach() int {
 }
 
 // find goes through a folder of a list that has at most so many runs of each job, or all of them when that is zero.
-func (i *Intake) find(in folder, most int, out listing) {
+func (i *intake) find(in folder, most int, out listing) {
 	for _, r := range in.Runs {
 		started := time.UnixMilli(r.Started).UTC()
 		run := store.Run{
@@ -197,7 +197,7 @@ func (i *Intake) find(in folder, most int, out listing) {
 }
 
 // mark stores what a list no longer has of the runs that are stored, or has again.
-func (i *Intake) mark(ctx context.Context, listed listing) error {
+func (i *intake) mark(ctx context.Context, listed listing) error {
 	var changed []store.Gone
 	for _, run := range i.known {
 		files, there := listed.files[run.Key]
@@ -230,7 +230,7 @@ func (i *Intake) mark(ctx context.Context, listed listing) error {
 
 // take reads the rest of a run and stores it. A run that cannot be read stays open; one that Jenkins no longer has does
 // not. Only a storage that fails is an error.
-func (i *Intake) take(ctx context.Context, run store.Run) error {
+func (i *intake) take(ctx context.Context, run store.Run) error {
 	stored, err := i.past.Load(ctx, run.Key)
 	if err != nil {
 		return err
@@ -260,7 +260,7 @@ func (i *Intake) take(ctx context.Context, run store.Run) error {
 	return nil
 }
 
-func (i *Intake) save(ctx context.Context, run store.Run) error {
+func (i *intake) save(ctx context.Context, run store.Run) error {
 	err := i.past.Save(ctx, run)
 	if err == nil {
 		known := store.Known{Key: run.Key, Complete: run.Complete}

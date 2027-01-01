@@ -11,7 +11,6 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/records"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/steps"
 )
 
@@ -19,6 +18,8 @@ const (
 	// failed and aborted are Jenkins' words for a stage or a step that failed or was stopped.
 	failed  = "FAILED"
 	aborted = "ABORTED"
+	// quiet is how long a part that runs writes nothing until it is silent, in milliseconds.
+	quiet = 30 * 60 * 1000
 )
 
 // Build is a run as Jenkins reports it.
@@ -102,6 +103,8 @@ type Source struct {
 	Console  *console.Console
 	// Sizes can lack some of the files.
 	Sizes []Size
+	// At is when this is asked, which decides what is silent.
+	At console.Time
 }
 
 // run is a run being read.
@@ -133,17 +136,6 @@ func Read(from Source) boundary.Run {
 			out.Builds = append(out.Builds, boundary.Build{Part: shown, BuildPart: p.build()})
 		} else {
 			out.Tests = append(out.Tests, boundary.TestRun{Part: shown, TestPart: p.tests()})
-		}
-	}
-	return out
-}
-
-// Calls gives the BitBake calls of each build of a run, by part.
-func Calls(from Source) map[string][]records.Call {
-	out := map[string][]records.Call{}
-	for _, p := range read(from).parts {
-		if p.kind == build && p.stage != nil {
-			out[p.key] = p.calls
 		}
 	}
 	return out
