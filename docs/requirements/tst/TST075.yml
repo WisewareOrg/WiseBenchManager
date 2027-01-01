@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Before and after the longest time
+  Before and after the longest time
 level: 7.5.1
 links:
 - SRS046: 1rxnu8_aJrl063skFBKSbG7CfeD8_DNzrn6p-WIpmXM=
 normative: true
 rationale: |
-  A sign-in that ends too early is a nuisance, and one that does not end is a danger. It waits for
-  its test, due in pull request #236.
+  A sign-in that ends too early is a nuisance, and one that does not end is a danger.
 ref: ''
-reviewed: fAu-jjmQSiyUFHiPQtN74hi-b6-_3LVLHR89oSr7jwE=
+references:
+- keyword: func TestHowLongASignInLasts
+  path: backend/internal/signin/signin_test.go
+  sha: fd80e950337d888eb974d147f795ffb53f3efeb6706d69063f29828090243d2a
+  type: file
+reviewed: juGxfP826YnGCJPjaePsCeB4vsLoGa4cGqgBXMD0tJg=
 status: accepted
 text: |
   Given a person who signed in slightly less than the stated time ago and one who signed in slightly

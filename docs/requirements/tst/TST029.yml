@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Account not confirmed
+  Account not confirmed
 level: 7.2.2
 links:
 - SRS017: k_3_YD431eksO6SJ0o0IehmgOB_uZHF5yl-GslPa8FE=
 normative: true
 rationale: |
-  A sign-in that gives way when something goes wrong protects nothing. It waits for its test, due in
-  pull request #236.
+  A sign-in that gives way when something goes wrong protects nothing.
 ref: ''
-reviewed: -v2QYmK9ApObpbhROtICmP6DXzQ25S4GRsCYxTXvpV0=
+references:
+- keyword: func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing
+  path: backend/internal/signin/signin_test.go
+  sha: fd80e950337d888eb974d147f795ffb53f3efeb6706d69063f29828090243d2a
+  type: file
+reviewed: eM0OZ836OZF9aMJl7gfCrEdO5C2h2fXKHkJbyv8CSag=
 status: accepted
 text: |
   Given a provider that refuses the person, one that does not answer and one whose answer is forged.

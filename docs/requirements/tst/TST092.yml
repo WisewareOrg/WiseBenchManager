@@ -1,16 +1,21 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Inside and outside the groups
+  Inside and outside the groups
 level: 7.7.1
 links:
 - SRS056: y1JEQl_fxhJEHCN_h5KaTVJBoAK_lL28vPR80Wowlb4=
 normative: true
 rationale: |
   A limit that asks for every group, or takes a similar name for the right one, fails without anyone
-  noticing. It waits for its test, due in pull request #236.
+  noticing.
 ref: ''
-reviewed: El5JPY-LAmSgfm57DA0ckJFLtDHk3fXWrDGYcRddz-M=
+references:
+- keyword: func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing
+  path: backend/internal/signin/signin_test.go
+  sha: fd80e950337d888eb974d147f795ffb53f3efeb6706d69063f29828090243d2a
+  type: file
+reviewed: qtUKoY_Zxgt5X0WbZknRJvwK3ln5gn9HKzYxY2RBev4=
 status: accepted
 text: |
   Given a Souschef whose operator has named several groups, and people who are in one of them, in

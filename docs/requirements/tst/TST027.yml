@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: With and without a sign-in
+  With and without a sign-in
 level: 7.1.1
 links:
 - SRS016: UWDOFeQGlULZJS3V7WRgWjkC5wrMGvIMEkcbAQaIU7Y=
 normative: true
 rationale: |
-  A file or a live update is as easily left open as a page, so each kind is asked for. It waits for
-  its test, due in pull request #236.
+  A file or a live update is as easily left open as a page, so each kind is asked for.
 ref: ''
-reviewed: cj-SHTDv15ifWFBDw76K5_FJr3Zqa1MH-2Gzb0mFE7s=
+references:
+- keyword: func TestWhoGetsData
+  path: backend/cmd/signin_test.go
+  sha: 21fadc5e9536f581ddc1e2e597d87df35d5d7ee9d4dc49ee764b65d5d6eee60f
+  type: file
+- keyword: func TestAScreenWhoseSignInEndsGetsNothingMore
+  path: backend/cmd/signin_test.go
+  sha: 21fadc5e9536f581ddc1e2e597d87df35d5d7ee9d4dc49ee764b65d5d6eee60f
+  type: file
+- keyword: makes way for the sign-in when the sign-in has ended
+  path: frontend/src/routes/layout.spec.ts
+  sha: c1b6c835c7b2dc45b050eb0e3470479bb9e4ef5214e63626c92db9b94cdf223c
+  type: file
+reviewed: tmnSsnvn2Gz-Mu0aC7kgjgGRT3so1OynZo6FOQ9n3wg=
 status: accepted
 text: |
   Given a person who has not signed in, one with a forged sign-in, one whose sign-in has ended, one

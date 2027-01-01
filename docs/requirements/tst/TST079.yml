@@ -1,16 +1,29 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Used, unused and left open
+  Used, unused and left open
 level: 7.6.1
 links:
 - SRS048: Akts_RL-6ifL2kTw8oUAroUR0gGTP7vsoPljcntIX3g=
 normative: true
 rationale: |
   A person who only watches a screen is still using it, and would be shut out by a time that counts
-  clicks. It waits for its test, due in pull request #236.
+  clicks.
 ref: ''
-reviewed: nCKk2DAY05cVTNMNN17F8Z6LmFxoHeZvwKHB9t615QA=
+references:
+- keyword: func TestHowLongASignInLasts
+  path: backend/internal/signin/signin_test.go
+  sha: fd80e950337d888eb974d147f795ffb53f3efeb6706d69063f29828090243d2a
+  type: file
+- keyword: func TestAScreenIsOpenWhileTheStorageOnlyReads
+  path: backend/cmd/signin_test.go
+  sha: 21fadc5e9536f581ddc1e2e597d87df35d5d7ee9d4dc49ee764b65d5d6eee60f
+  type: file
+- keyword: keeps its stream while the tab is hidden
+  path: frontend/src/routes/layout.spec.ts
+  sha: c1b6c835c7b2dc45b050eb0e3470479bb9e4ef5214e63626c92db9b94cdf223c
+  type: file
+reviewed: u3m1L-JDBTNhABAjaavhD_tuX4VHmjV_2oQQg1SRIxY=
 status: accepted
 text: |
   Given sign-ins of the same age, one last used slightly less than the stated time ago, one last

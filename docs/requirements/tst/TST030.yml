@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Operator has allowed it
+  Operator has allowed it
 level: 7.3.1
 links:
 - SRS018: RtBSyWgDD5s6oEyQcrav4HQm6tK_NzdB6srY-RLd7Aw=
 normative: true
 rationale: |
-  Without it, Souschef could not be used where there is no provider. It waits for its test, due in
-  pull request #236.
+  Without it, Souschef could not be used where there is no provider.
 ref: ''
-reviewed: -hGo5LpA-8nSeLL_aDcoUm6XSYTimKDgE4enF9zOJmo=
+references:
+- keyword: func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo
+  path: backend/internal/signin/signin_test.go
+  sha: fd80e950337d888eb974d147f795ffb53f3efeb6706d69063f29828090243d2a
+  type: file
+reviewed: YRGXo3a7zqTGRibLND0EbrZsJzU6wJHCF-B5NspWxdc=
 status: accepted
 text: |
   Given a Souschef whose operator has allowed signing in without a password. Have a person sign in
