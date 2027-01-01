@@ -107,6 +107,18 @@ paths:
         '200': { description: 'Up to 100 of them, the newest first.', content: { application/json: { schema: { $ref: '#/components/schemas/ImageRows' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/machines/{machine}/images/of/{name}:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
+      - { name: name, in: path, required: true, description: The `name` of an ImageRow., schema: { type: string } }
+    get:
+      operationId: getImage
+      summary: 'The installed size of each image of one name that past builds made for one kind of machine, and of the software in it.'
+      responses:
+        '200': { description: The history, content: { application/json: { schema: { $ref: '#/components/schemas/ImageHistory' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
   /api/projects/{project}/machines/{machine}/products/{product}:
     parameters:
       - { $ref: '#/components/parameters/InProject' }
@@ -233,11 +245,12 @@ components:
     Software:
       description: A piece of software that is installed in an image.
       type: object
-      required: [name, software, version]
+      required: [name, software, version, bytes]
       properties:
         name: { type: string, description: The name of its package. }
         software: { type: string, description: What it was built from. }
         version: { type: string }
+        bytes: { type: integer, format: int64, nullable: true, description: 'Its installed size; null when the sizes in its image were not recorded.' }
     Change:
       description: 'What differs in an image from the one before: software that was added, removed or has another version.'
       type: object
@@ -249,9 +262,10 @@ components:
     BuildImage:
       description: An image that a build made.
       type: object
-      required: [name, software, since, changes]
+      required: [name, bytes, software, since, changes]
       properties:
         name: { type: string }
+        bytes: { type: integer, format: int64, nullable: true, description: Its installed size; null when it was not recorded. }
         software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Software' }, description: By name; null when it was not recorded. }
         since: { nullable: true, allOf: [{ $ref: '#/components/schemas/BuildPlace' }], description: 'The build that made the image before it; null when there is none, and until the run has ended.' }
         changes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Change' }, description: 'What differs from the image before, by name; null when there is none, when one of the two was not recorded, and until the run has ended.' }
@@ -637,12 +651,50 @@ components:
       allOf:
         - $ref: '#/components/schemas/Row'
         - type: object
-          required: [part, name, since, changes]
+          required: [part, name, bytes, grew, since, sized, changes]
           properties:
             part: { type: string, description: The build that made it. }
             name: { type: string }
+            bytes: { type: integer, format: int64, nullable: true, description: Its installed size; null when it was not recorded. }
+            grew: { type: integer, format: int64, nullable: true, description: 'How much larger it is than the image before, below zero when it is smaller; null when one of the two sizes is not known.' }
             since: { nullable: true, allOf: [{ $ref: '#/components/schemas/BuildPlace' }], description: The build that made the image before it; null when there is none. }
-            changes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Change' }, description: 'What differs from the image before, by name; null when there is none, or when one of the two was not recorded.' }
+            sized: { type: boolean, description: The sizes of the software are known for it and for the image before. }
+            changes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/SoftwareChange' }, description: 'The software that differs from the image before, the greatest change in size first; null when there is none before, or when the contents of one of the two were not recorded.' }
+    SoftwareChange:
+      description: A piece of software that was added, removed, or has another version or size than in the image before.
+      type: object
+      required: [software, was, now, grew]
+      properties:
+        software: { type: string }
+        was: { type: string, nullable: true, description: Its version in the image before; null when it was not in there. }
+        now: { type: string, nullable: true, description: Its version now; null when it is no longer in there. }
+        grew: { type: integer, format: int64, nullable: true, description: 'How much larger it is, below zero when it is smaller; the whole of it where only one of the two images has it. Null when the sizes of one of the two are not known.' }
+    PastImage:
+      description: An image of a name that a past build made.
+      type: object
+      required: [job, run, part, at, bytes, sized]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        part: { type: string }
+        at: { type: integer, format: int64, description: 'When the build started, in milliseconds since 1970.' }
+        bytes: { type: integer, format: int64, nullable: true, description: Its installed size; null when it was not recorded. }
+        sized: { type: boolean, description: The sizes of the software in it are known. }
+    SoftwareHistory:
+      description: A piece of software from image to image.
+      type: object
+      required: [software, version, bytes]
+      properties:
+        software: { type: string }
+        version: { type: string, nullable: true, description: Its version in the latest image whose sizes are known; null when that does not hold it. }
+        bytes: { type: array, items: { type: integer, format: int64, nullable: true }, description: 'Its installed size in each of the images, in their order; null where the image does not hold it, or its sizes are not known.' }
+    ImageHistory:
+      description: The past images of one name.
+      type: object
+      required: [images, software]
+      properties:
+        images: { type: array, items: { $ref: '#/components/schemas/PastImage' }, description: The oldest first. }
+        software: { type: array, items: { $ref: '#/components/schemas/SoftwareHistory' }, description: 'By its size in the latest image whose sizes are known, the largest first, then what that one does not hold.' }
     ImageRows:
       description: A page of images.
       type: object
