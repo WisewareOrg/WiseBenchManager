@@ -19,7 +19,7 @@ func recorded(processor, version string) []byte {
 	now := time.Now().Unix()
 	const image = "buildhistory/images/apple/glibc/orchard-image/"
 	return mock.Packed(map[string]string{
-		"build.json": `{"v": 1, "missed": ["kernel:do_compile"], "tasks": {"kernel:do_compile": {"hash": "` + version + `", "out": "` + version +
+		"build.json": `{"v": 1, "tasks": {"kernel:do_compile": {"hash": "` + version + `", "out": "` + version +
 			`", "needs": ["lib:do_package"], "inputs": {"SRC_URI": "` + version + `"}}}}`,
 		image + "image-info.txt":                   "IMAGESIZE = " + version + "000\n",
 		image + "installed-package-sizes.txt":      version + "00\tKiB\tlibfruit74\n",
@@ -103,6 +103,7 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 			compile := run.Console.Stage(run.Console.Branch("apple"), "compile (apple)", "bigbox")
 			prints := builtFrom(strings.Repeat(version, 40))
 			ends := slices.IndexFunc(prints, func(line string) bool { return strings.HasSuffix(line, "do_compile: Succeeded") })
+			prints = slices.Insert(prints, ends+1, "NOTE: recipe kernel-6.1-r0: task do_package: Started", "NOTE: recipe kernel-6.1-r0: task do_package: Succeeded")
 			baker := run.Console.Step(compile, prints[:ends]...)
 			time.Sleep(time.Minute)
 			for _, line := range prints[ends:] {
@@ -135,7 +136,7 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 		}
 		same(t, "size of each image", []*int64{sizes.Images[0].Bytes, sizes.Images[1].Bytes}, []*int64{new(1000 * kib), new(2000 * kib)})
 		same(t, "size of the software in each", sizes.Software, []boundary.SoftwareHistory{{Software: "fruit", Version: new("2"), Bytes: []*int64{new(100 * kib), new(200 * kib)}}})
-		same(t, "what the caches lacked", second.Missed, []boundary.Lookup{{Software: "kernel", Step: "compile"}})
+		same(t, "the outputs it made again", second.Outputs, []boundary.Output{{Software: "kernel", Step: "package"}})
 		made := asks[boundary.MadeAgain](h, rebuiltAt(orchard))
 		same(t, "what the project made again", made, boundary.MadeAgain{Runs: 2, Software: []boundary.SoftwareMadeAgain{{Software: "kernel", Ms: 60_000, Runs: 2}}})
 		same(t, "the layer that changed", second.Layers, []boundary.ProductLayers{{

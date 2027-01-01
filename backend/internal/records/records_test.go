@@ -3,7 +3,6 @@ package records
 import (
 	"archive/tar"
 	"bytes"
-	"cmp"
 	"compress/gzip"
 	"fmt"
 	"maps"
@@ -363,63 +362,62 @@ func TestTheSoftwareInEachImage(t *testing.T) {
 	}
 }
 
-func TestWhatTheCachesLacked(t *testing.T) {
-	const names = `{"v": 1, "missed": ["linux-board:do_package", "tool-native:do_populate_sysroot"], "tasks": {}}`
-	looked := func(wanted, found int) mock.Output {
+func TestWhichOutputsABuildMadeAgain(t *testing.T) {
+	// call is a BitBake call that did not find two of the nine outputs it looked for, whatever it did then.
+	call := func(steps ...string) mock.Output {
 		o := mock.Output{}
-		o.At(0, "Loading cache...done.", fmt.Sprintf("Sstate summary: Wanted %d Local %d Mirrors 1 Missed %d Current 7 (0%% match, 0%% complete)", wanted, found-1, wanted-found))
-		o.At(2, "NOTE: Executing Tasks")
+		o.At(0, "Loading cache...done.", "Sstate summary: Wanted 9 Local 6 Mirrors 1 Missed 2 Current 7 (77% match, 87% complete)")
+		for i, step := range steps {
+			words := strings.Fields(step)
+			o.Task(words[0]+"-1-r0", words[1], i+1, i+2, words[2])
+		}
 		return o
 	}
-	silent, untimed := mock.Output{}, looked(9, 7)
-	silent.At(0, "Loading cache...done.")
-	silent.At(2, "NOTE: Executing Tasks")
+	cut := call("lib package Succeeded")
+	cut.At(9, "NOTE: recipe app-1-r0: task do_package: Started")
+	untimed := call("lib package Succeeded")
 	for i := range untimed {
 		untimed[i].At = 0
 	}
-	missed := []boundary.Lookup{{Software: "linux-board", Step: "package"}, {Software: "tool-native", Step: "populate_sysroot"}}
 	for name, c := range map[string]struct {
 		calls []mock.Output
-		// record is build.json; empty when it was not kept.
-		record string
-		want   []boundary.Lookup
+		want  []string
 	}{
-		"some were missed":                           {[]mock.Output{looked(9, 7)}, names, missed},
-		"all were missed in the second of two calls": {[]mock.Output{looked(5, 5), looked(3, 1)}, names, missed},
-		"some were missed, and the log has no times": {[]mock.Output{untimed}, names, missed},
-		"none were missed":                           {[]mock.Output{looked(9, 9)}, `{"v": 1, "missed": [], "tasks": {}}`, []boundary.Lookup{}},
-		"none were missed, and nothing names them":   {[]mock.Output{looked(9, 9), looked(4, 4)}, "", []boundary.Lookup{}},
-		"the log does not say, but the record does":  {[]mock.Output{silent}, names, missed},
-		"some were missed, and nothing names them":   {[]mock.Output{looked(9, 7)}, "", nil},
-		"neither the log nor a record tells":         {[]mock.Output{silent}, "", nil},
-		"a record of a later kind":                   {[]mock.Output{looked(9, 7)}, strings.Replace(names, `"v": 1`, `"v": 2`, 1), nil},
-		"a record that broke off":                    {[]mock.Output{looked(9, 7)}, names[:len(names)/2], nil},
-		"a record without the list":                  {[]mock.Output{looked(9, 7)}, `{"v": 1, "tasks": {}}`, nil},
-		"a name that is none":                        {[]mock.Output{looked(9, 7)}, strings.Replace(names, "linux-board:do_package", "linux-board", 1), nil},
-		"a damaged record though none were missed":   {[]mock.Output{looked(9, 9)}, "{", []boundary.Lookup{}},
+		"all came from the caches": {[]mock.Output{call("lib package_setscene Succeeded", "app populate_sysroot_setscene Succeeded")}, []string{}},
+		"some did": {[]mock.Output{call("lib package_setscene Succeeded", "lib populate_sysroot Succeeded", "app package Succeeded")},
+			[]string{"app package", "lib populate_sysroot"}},
+		"none did, and the step of one failed": {[]mock.Output{call("lib populate_sysroot Succeeded", "lib package Succeeded", "app package Failed")},
+			[]string{"app package", "lib package", "lib populate_sysroot"}},
+		"one was not found and not made either": {[]mock.Output{call("lib package Succeeded")}, []string{"lib package"}},
+		"steps ran whose output no cache can hold": {[]mock.Output{call("lib fetch Succeeded", "lib unpack Succeeded", "lib patch Succeeded", "lib configure Succeeded",
+			"lib compile Succeeded", "lib install Succeeded", "lib package Succeeded", "image rootfs Succeeded", "app compile Failed")}, []string{"lib package"}},
+		"in two calls, one of them in both": {[]mock.Output{call("lib package Succeeded", "lib deploy Failed"), call("lib deploy Succeeded", "app package Succeeded")},
+			[]string{"app package", "lib deploy", "lib package"}},
+		"the build was stopped in the middle of one": {[]mock.Output{cut}, []string{"app package", "lib package"}},
+		"the log has no times":                       {[]mock.Output{untimed}, []string{"lib package"}},
+		"it did not call BitBake":                    {[]mock.Output{}, []string{}},
+		"the log does not show the build":            {nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var calls []*bitbake.Call
+			if c.calls != nil {
+				calls = []*bitbake.Call{}
+			}
 			for _, printed := range c.calls {
 				calls = append(calls, bitbake.Read(printed))
 			}
-			files := map[string]string{"buildhistory/readme": "x"}
-			if c.record != "" {
-				files["build.json"] = c.record
-			}
-			build := lasted(at(0), at(20))
-			for _, call := range calls {
-				if call.Lookups != nil {
-					build.Lookups = cmp.Or(build.Lookups, &boundary.Lookups{})
-					build.Lookups.Wanted += call.Lookups.Wanted
-					build.Lookups.Found += call.Lookups.Found
-				}
-			}
 
-			got := Detail(build, calls, kept(t, files)).Missed
+			list := Detail(lasted(at(0), at(20)), calls, nil).Outputs
 
+			var got []string
+			if list != nil {
+				got = []string{}
+			}
+			for _, o := range list {
+				got = append(got, o.Software+" "+o.Step)
+			}
 			if !reflect.DeepEqual(got, c.want) {
-				t.Errorf("missed:\n got %#v\nwant %#v", got, c.want)
+				t.Errorf("outputs made again:\n got %#v\nwant %#v", got, c.want)
 			}
 		})
 	}

@@ -46,11 +46,7 @@ func (b bake) signatures(t *testing.T) string {
 		}
 		tasks[software+":do_package"] = map[string]any{"hash": own, "out": own, "needs": needs, "inputs": map[string]string{"SRC_URI": b.versions[software]}}
 	}
-	missed := []string{}
-	for _, software := range b.again {
-		missed = append(missed, software+":do_package")
-	}
-	text, err := json.Marshal(map[string]any{"v": 1, "missed": missed, "tasks": tasks})
+	text, err := json.Marshal(map[string]any{"v": 1, "tasks": tasks})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,19 +140,23 @@ func TestWhichBuildARebuildIsComparedWith(t *testing.T) {
 		{"the first", bake{"apple", "image", []string{"flour", "cake", "plate"}, passes, versions{"flour": "1"}},
 			map[string]string{"flour": notKnown, "cake": notKnown, "plate": notKnown}},
 		{"another product, with a piece of its own", bake{"apple", "sdk", []string{"bread"}, passes, versions{"flour": "1"}}, map[string]string{"bread": notKnown}},
-		{"flour changes, and the cake fails", bake{"apple", "image", []string{"flour", "cake"}, fails, versions{"flour": "2"}},
+		{"flour changes and fails, so the cake is never come to", bake{"apple", "image", []string{"flour"}, fails, versions{"flour": "2"}},
+			map[string]string{"flour": flourChanged}},
+		{"the same source, and both are made", bake{"apple", "image", []string{"flour", "cake"}, passes, versions{"flour": "2"}},
 			map[string]string{"flour": flourChanged, "cake": flourChanged}},
-		{"the same source, stopped at the cake", bake{"apple", "image", []string{"flour", "cake"}, stopped, versions{"flour": "2"}},
+		{"flour changes again, and the cake fails", bake{"apple", "image", []string{"flour", "cake"}, fails, versions{"flour": "3"}},
+			map[string]string{"flour": flourChanged, "cake": flourChanged}},
+		{"the same source, stopped at the cake", bake{"apple", "image", []string{"flour", "cake"}, stopped, versions{"flour": "3"}},
 			map[string]string{"flour": gone, "cake": flourChanged}},
-		{"another machine, for which nothing was made before", bake{"pear", "image", []string{"cake"}, passes, versions{"flour": "2"}}, map[string]string{"cake": notKnown}},
-		{"the same source for the first machine, and it passes", bake{"apple", "image", []string{"cake"}, passes, versions{"flour": "2"}}, map[string]string{"cake": flourChanged}},
-		{"the plate changes, and comes from the caches", bake{"apple", "image", nil, passes, versions{"flour": "2", "plate": "2"}}, map[string]string{}},
+		{"another machine, for which nothing was made before", bake{"pear", "image", []string{"cake"}, passes, versions{"flour": "3"}}, map[string]string{"cake": notKnown}},
+		{"the same source for the first machine, and it passes", bake{"apple", "image", []string{"cake"}, passes, versions{"flour": "3"}}, map[string]string{"cake": flourChanged}},
+		{"the plate changes, and comes from the caches", bake{"apple", "image", nil, passes, versions{"flour": "3", "plate": "2"}}, map[string]string{}},
 		{"a build without a record", bake{"apple", "image", []string{"plate"}, passes, nil}, map[string]string{"plate": notKnown}},
-		{"nothing changes, and the plate is gone from the caches", bake{"apple", "image", []string{"plate"}, passes, versions{"flour": "2", "plate": "2"}},
+		{"nothing changes, and the plate is gone from the caches", bake{"apple", "image", []string{"plate"}, passes, versions{"flour": "3", "plate": "2"}},
 			map[string]string{"plate": gone}},
-		{"the plate changes again", bake{"apple", "image", []string{"plate"}, passes, versions{"flour": "2", "plate": "3"}},
+		{"the plate changes again", bake{"apple", "image", []string{"plate"}, passes, versions{"flour": "3", "plate": "3"}},
 			map[string]string{"plate": "plate package SRC_URI"}},
-		{"the other product, with the flour that changed long ago", bake{"apple", "sdk", []string{"bread"}, passes, versions{"flour": "2"}}, map[string]string{"bread": flourChanged}},
+		{"the other product, with the flour that changed long ago", bake{"apple", "sdk", []string{"bread"}, passes, versions{"flour": "3"}}, map[string]string{"bread": flourChanged}},
 	}
 	inHouse(t, func(h *house) {
 		h.start()

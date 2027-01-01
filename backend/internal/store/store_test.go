@@ -510,9 +510,9 @@ func full() Run {
 	}
 	run.Layers = map[string]map[string]string{"apple.image": {"meta": "111", "meta-orchard": "222"}}
 	run.Details = map[string]boundary.BuildDetail{"apple.image": {
-		Steps:  []boundary.BuildStep{{Software: "kernel", Version: "6.1", Step: "compile", Start: int64(at) + 2000, Ms: 30_000, State: boundary.StepStateFailed}},
-		Load:   &boundary.Load{BucketMs: 5000, Processor: []*float64{new(0.5), nil}, Memory: []*float64{nil, nil}},
-		Missed: []boundary.Lookup{{Software: "kernel", Step: "package"}},
+		Steps:   []boundary.BuildStep{{Software: "kernel", Version: "6.1", Step: "compile", Start: int64(at) + 2000, Ms: 30_000, State: boundary.StepStateFailed}},
+		Load:    &boundary.Load{BucketMs: 5000, Processor: []*float64{new(0.5), nil}, Memory: []*float64{nil, nil}},
+		Outputs: []boundary.Output{{Software: "kernel", Step: "package"}},
 		Rebuilt: []boundary.Rebuilt{
 			{Software: "kernel", Ms: new(int64(30_000)), Causes: []boundary.Cause{{Software: "tool", Step: "unpack", Inputs: []string{"SRC_URI"}}}},
 			{Software: "lib", Causes: []boundary.Cause{}, NotHeld: true}, {Software: "app"},

@@ -53,7 +53,7 @@ func signed(t *testing.T, same map[string]string, tasks ...task) Signatures {
 	for name := range byName {
 		gives(name)
 	}
-	text, err := json.Marshal(map[string]any{"v": 1, "missed": []string{}, "tasks": out})
+	text, err := json.Marshal(map[string]any{"v": 1, "tasks": out})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func bakery(change map[string]string) []task {
 
 func TestWhyACakeWasMadeAgain(t *testing.T) {
 	type changes = map[string]string
-	lacks := []boundary.Lookup{{Software: "cake", Step: "package"}, {Software: "wheat", Step: "compile"}}
+	all := []string{"cake:configure", "cake:compile", "cake:package"}
 	before := signed(t, nil, bakery(nil)...)
 	needing := func(needs string) []task {
 		out := bakery(nil)
@@ -116,55 +116,97 @@ func TestWhyACakeWasMadeAgain(t *testing.T) {
 	}
 	for name, c := range map[string]struct {
 		before, now Signatures
-		missed      []boundary.Lookup
+		steps       []string
 		want        string
 	}{
-		"it changed itself":                  {before, signed(t, nil, bakery(changes{"cake:compile": "do_compile=1 CFLAGS=2"})...), lacks, "cake compile: CFLAGS"},
-		"several of its own inputs changed":  {before, signed(t, nil, bakery(changes{"cake:compile": "do_compile=2 TASTE=1"})...), lacks, "cake compile: CFLAGS TASTE do_compile"},
-		"two of its own steps changed":       {before, signed(t, nil, bakery(changes{"cake:configure": "do_configure=2", "cake:package": "do_package=2"})...), lacks, "cake configure: do_configure, cake package: do_package"},
-		"what it is made from changed":       {before, signed(t, nil, bakery(changes{"milk:compile": "do_compile=1 CFLAGS=2"})...), lacks, "milk compile: CFLAGS"},
-		"something three steps back changed": {before, signed(t, nil, bakery(changes{"wheat:fetch": "SRC_URI=2"})...), lacks, "wheat fetch: SRC_URI"},
-		"three of these at once": {before, signed(t, nil, bakery(changes{"cake:compile": "do_compile=1 CFLAGS=2", "milk:compile": "do_compile=2 CFLAGS=1", "wheat:fetch": "SRC_URI=2"})...), lacks,
+		"it changed itself":                  {before, signed(t, nil, bakery(changes{"cake:compile": "do_compile=1 CFLAGS=2"})...), all, "cake compile: CFLAGS"},
+		"several of its own inputs changed":  {before, signed(t, nil, bakery(changes{"cake:compile": "do_compile=2 TASTE=1"})...), all, "cake compile: CFLAGS TASTE do_compile"},
+		"two of its own steps changed":       {before, signed(t, nil, bakery(changes{"cake:configure": "do_configure=2", "cake:package": "do_package=2"})...), all, "cake configure: do_configure, cake package: do_package"},
+		"what it is made from changed":       {before, signed(t, nil, bakery(changes{"milk:compile": "do_compile=1 CFLAGS=2"})...), all, "milk compile: CFLAGS"},
+		"something three steps back changed": {before, signed(t, nil, bakery(changes{"wheat:fetch": "SRC_URI=2"})...), all, "wheat fetch: SRC_URI"},
+		"three of these at once": {before, signed(t, nil, bakery(changes{"cake:compile": "do_compile=1 CFLAGS=2", "milk:compile": "do_compile=2 CFLAGS=1", "wheat:fetch": "SRC_URI=2"})...), all,
 			"cake compile: CFLAGS, milk compile: do_compile, wheat fetch: SRC_URI"},
-		"a change along the way to another": {before, signed(t, nil, bakery(changes{"flour:compile": "do_compile=2", "wheat:fetch": "SRC_URI=2"})...), lacks,
+		"a change along the way to another": {before, signed(t, nil, bakery(changes{"flour:compile": "do_compile=2", "wheat:fetch": "SRC_URI=2"})...), all,
 			"flour compile: do_compile, wheat fetch: SRC_URI"},
-		"something changed that it is not made from": {before, signed(t, nil, bakery(changes{"plate:compile": "do_compile=2"})...), lacks, "gone from the caches"},
-		"it needs one thing more": {before, signed(t, nil, append(needing("cake:configure flour:compile milk:compile sugar:compile"), task{"sugar:compile", "", "do_compile=1"})...), lacks,
+		"something changed that it is not made from": {before, signed(t, nil, bakery(changes{"plate:compile": "do_compile=2"})...), all, "gone from the caches"},
+		"it needs one thing more": {before, signed(t, nil, append(needing("cake:configure flour:compile milk:compile sugar:compile"), task{"sugar:compile", "", "do_compile=1"})...), all,
 			"cake compile: dependencies"},
-		"it needs one thing less": {before, signed(t, nil, needing("cake:configure flour:compile")...), lacks, "cake compile: dependencies"},
+		"it needs one thing less": {before, signed(t, nil, needing("cake:configure flour:compile")...), all, "cake compile: dependencies"},
 		"it needs something else, and what it kept changed": {before, signed(t, nil, func() []task {
 			out := needing("cake:configure flour:compile")
 			out[2].inputs = "do_compile=2"
 			return out
-		}()...), lacks, "cake compile: dependencies, flour compile: do_compile"},
-		"nothing changed, and the caches lacked it":       {before, signed(t, nil, bakery(nil)...), lacks, "gone from the caches"},
-		"nothing changed, and the caches did not lack it": {before, signed(t, nil, bakery(nil)...), lacks[1:], "not known"},
+		}()...), all, "cake compile: dependencies, flour compile: do_compile"},
+		"nothing changed, and it made an output again":        {before, signed(t, nil, bakery(nil)...), all, "gone from the caches"},
+		"nothing changed, and it only came near to an output": {before, signed(t, nil, bakery(nil)...), all[:2], "not known"},
 		"what it is made from changed, and came out the same": {signed(t, changes{"milk:compile": "whole"}, bakery(nil)...),
-			signed(t, changes{"milk:compile": "whole"}, bakery(changes{"milk:compile": "do_compile=2"})...), lacks, "gone from the caches"},
+			signed(t, changes{"milk:compile": "whole"}, bakery(changes{"milk:compile": "do_compile=2"})...), all, "gone from the caches"},
 		"what it is made from came out otherwise, though nothing changed": {signed(t, changes{"milk:compile": "whole"}, bakery(nil)...),
-			signed(t, changes{"milk:compile": "sour"}, bakery(nil)...), lacks, "not known"},
-		"this build kept no record":            {before, nil, lacks, "not known"},
-		"no build before it kept a record":     {nil, before, lacks, "not known"},
-		"the record before it did not know it": {signed(t, nil, task{"plate:compile", "", "do_compile=1"}), before, lacks, "not known"},
+			signed(t, changes{"milk:compile": "sour"}, bakery(nil)...), all, "not known"},
+		"this build kept no record":            {before, nil, all, "not known"},
+		"no build before it kept a record":     {nil, before, all, "not known"},
+		"the record before it did not know it": {signed(t, nil, task{"plate:compile", "", "do_compile=1"}), before, all, "not known"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			asked := []string{}
-			calls := []*bitbake.Call{ran("cake:configure", "cake:compile", "cake:package")}
-			did := boundary.BuildDetail{Missed: c.missed, Rebuilt: []boundary.Rebuilt{{Software: "cake", Ms: new(int64(3000))}}}
+			calls := []*bitbake.Call{ran(c.steps...)}
+			did := Detail(lasted(at(0), at(20)), calls, nil)
+			took := int64(len(c.steps)) * 1000
 
 			got := Explain(did, calls, c.now, func(software string) Signatures {
 				asked = append(asked, software)
 				return c.before
 			})
 
-			if len(got) != 1 || got[0].Software != "cake" || got[0].Ms == nil || *got[0].Ms != 3000 {
-				t.Fatalf("made again: %+v, want the cake alone, which took 3 s", got)
+			if len(got) != 1 || got[0].Software != "cake" || got[0].Ms == nil || *got[0].Ms != took {
+				t.Fatalf("made again: %+v, want the cake alone, which took %d ms", got, took)
 			}
 			same(t, "why", because(got[0]), c.want)
 			for _, software := range asked {
 				same(t, "software that an earlier build is looked for", software, "cake")
 			}
 		})
+	}
+}
+
+func TestWhatABuildLeftUnmade(t *testing.T) {
+	// steps are those of a build in turn, each with how it ended.
+	steps := func(text string) []boundary.BuildStep {
+		out := []boundary.BuildStep{}
+		for step := range strings.SplitSeq(text, ", ") {
+			words := strings.Fields(step)
+			out = append(out, boundary.BuildStep{Software: words[0], Step: words[1], State: boundary.StepState(words[2])})
+		}
+		return out
+	}
+	const passed, failed, stopped = boundary.PartStatePassed, boundary.PartStateFailed, boundary.PartStateStopped
+	const both = "cake package passed, cake populate_sysroot passed"
+	now := boundary.BuildDetail{Outputs: []boundary.Output{
+		{Software: "cake", Step: "package"}, {Software: "cake", Step: "populate_sysroot"}, {Software: "plate", Step: "package"},
+	}}
+	early := boundary.BuildDetail{Outputs: []boundary.Output{{Software: "plate", Step: "package"}}}
+	for name, c := range map[string]struct {
+		state boundary.PartState
+		did   []boundary.BuildStep
+		now   boundary.BuildDetail
+		want  bool
+	}{
+		"it passed, and never came to the cake":               {passed, steps("plate package passed"), now, false},
+		"it failed, and never came to the cake":               {failed, steps("plate package failed"), now, true},
+		"it was stopped, and never came to the cake":          {stopped, steps("plate package stopped"), now, true},
+		"it finished both":                                    {failed, steps(both + ", plate package failed"), now, false},
+		"it finished one and failed at the other":             {failed, steps("cake package passed, cake populate_sysroot failed"), now, true},
+		"it finished one and was stopped at the other":        {stopped, steps("cake package passed, cake populate_sysroot stopped"), now, true},
+		"it took one from the caches and finished the other":  {failed, steps("cake package_setscene passed, cake populate_sysroot passed, plate package failed"), now, false},
+		"it took both from the caches":                        {stopped, steps("cake package_setscene passed, cake populate_sysroot_setscene passed"), now, false},
+		"it finished only another output of the cake":         {failed, steps("cake deploy passed, plate package failed"), now, true},
+		"it finished both of something else":                  {failed, steps("bread package passed, bread populate_sysroot passed"), now, true},
+		"the times of its steps are not known":                {failed, nil, now, true},
+		"this build fails before it comes to an output of it": {failed, steps(both + ", plate package failed"), early, true},
+	} {
+		if got := Unmade(c.state, boundary.BuildDetail{Steps: c.did}, c.now, "cake"); got != c.want {
+			t.Errorf("%s: left the cake unmade: %t, want %t", name, got, c.want)
+		}
 	}
 }
 
@@ -236,14 +278,21 @@ func TestWhatABuildMadeAgain(t *testing.T) {
 }
 
 func TestEveryStepThatTheCachesCanHoldMakesSoftwareAgain(t *testing.T) {
-	steps := strings.Fields(`fetch unpack patch configure compile install
-		package packagedata package_qa package_write_ipk package_write_deb package_write_rpm populate_sysroot populate_lic recipe_qa deploy deploy_archives
-		deploy_source_date_epoch image_complete image_qa sign_images populate_sdk populate_sdk_ext
+	leading := strings.Fields("fetch unpack patch configure compile install")
+	outputs := strings.Fields(`package packagedata package_qa package_write_ipk package_write_deb package_write_rpm populate_sysroot populate_lic recipe_qa
+		deploy deploy_archives deploy_source_date_epoch image_complete image_qa sign_images populate_sdk populate_sdk_ext
 		create_spdx create_runtime_spdx create_package_spdx create_rootfs_spdx create_image_spdx create_image_sbom_spdx`)
-	for _, step := range steps {
-		if got := Detail(lasted(at(0), at(20)), []*bitbake.Call{ran("lib:" + step)}, nil).Rebuilt; len(got) != 1 {
-			t.Errorf("%s: made again %+v, want lib", step, got)
+	for _, step := range slices.Concat(leading, outputs) {
+		got := Detail(lasted(at(0), at(20)), []*bitbake.Call{ran("lib:" + step)}, nil)
+
+		if len(got.Rebuilt) != 1 {
+			t.Errorf("%s: made again %+v, want lib", step, got.Rebuilt)
 		}
+		want := []boundary.Output{}
+		if slices.Contains(outputs, step) {
+			want = append(want, boundary.Output{Software: "lib", Step: step})
+		}
+		same(t, "outputs made again by "+step, got.Outputs, want)
 	}
 }
 
@@ -283,10 +332,10 @@ func TestTheDependenciesBetweenTheSoftwareOfABuild(t *testing.T) {
 }
 
 func TestARecordOfSignaturesThatIsDamaged(t *testing.T) {
-	const good = `{"v": 1, "missed": [], "tasks": {"cake:do_compile": {"hash": "1", "out": "2", "needs": [], "inputs": {}}}}`
+	const good = `{"v": 1, "tasks": {"cake:do_compile": {"hash": "1", "out": "2", "needs": [], "inputs": {}}}}`
 	same(t, "signatures that are whole", slices.Collect(maps.Keys(kept(t, map[string]string{"build.json": good}).Signatures())), []Task{{Software: "cake", Step: "compile"}})
 	for name, text := range map[string]string{
-		"of a later kind": strings.Replace(good, `"v": 1`, `"v": 2`, 1), "broken off": good[:len(good)/2], "without the steps": `{"v": 1, "missed": []}`,
+		"of a later kind": strings.Replace(good, `"v": 1`, `"v": 2`, 1), "broken off": good[:len(good)/2], "without the steps": `{"v": 1}`,
 		"with a name that is none": strings.Replace(good, "cake:do_compile", "cake", 1),
 	} {
 		if got := kept(t, map[string]string{"build.json": text}).Signatures(); got != nil {
