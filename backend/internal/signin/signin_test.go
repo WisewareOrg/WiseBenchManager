@@ -20,11 +20,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/coreos/go-oidc/v3/oidc/oidctest"
-	"golang.org/x/oauth2"
-
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
+	"github.com/coreos/go-oidc/v3/oidc/oidctest"
+	"golang.org/x/oauth2"
 )
 
 func settings(of map[string]string) func(string) string {
@@ -418,7 +417,7 @@ func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo(t *testing.T) {
 }
 
 // ways are the two ways to sign in, by the address of each.
-var ways = map[string]string{"through a provider": "/auth/login", "without a password": "/auth/no-password"}
+var ways = map[string]string{"through a provider": "/auth/login", "without a password": "/auth/no-password"} // #nosec G101 -- addresses
 
 // person is somebody who has signed in, with a browser of their own.
 type person struct {
@@ -495,6 +494,20 @@ func TestAfterSigningOutTheOldSignInIsWorthNothing(t *testing.T) {
 				t.Errorf("a question for data from the same browser gives %d, want %d", status, http.StatusUnauthorized)
 			}
 		})
+	}
+}
+
+func TestSigningOutWithAMadeUpSignInEndsNobodyElses(t *testing.T) {
+	h := noPassword(t, inside)
+	token := enter(h, "")
+
+	out := visit(h, "POST", "/auth/logout", "made-up")
+
+	if out.Code != http.StatusSeeOther {
+		t.Errorf("signing out gives %d, want %d", out.Code, http.StatusSeeOther)
+	}
+	if w := visit(h, "GET", "/a", token); w.Code != http.StatusOK {
+		t.Errorf("a question for data from somebody else gives %d, want %d", w.Code, http.StatusOK)
 	}
 }
 

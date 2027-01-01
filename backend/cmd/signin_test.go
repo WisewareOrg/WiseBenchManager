@@ -37,7 +37,7 @@ func TestWhoGetsData(t *testing.T) {
 		h.signIn()
 		signedIn := h.cookies()
 
-		forged := []*http.Cookie{{Name: signedIn[0].Name, Value: strings.Repeat("A", len(signedIn[0].Value))}}
+		forged := []*http.Cookie{{Name: signedIn[0].Name, Value: strings.Repeat("A", len(signedIn[0].Value))}} // #nosec G124 -- the browser's side of it
 		for who, cookies := range map[string][]*http.Cookie{"who never signed in": nil, "with a forged sign-in": forged, "whose sign-in has ended": ended} {
 			h.as(cookies)
 			for _, address := range append([]string{"/api/live?t=status&t=now&t=run:pear/1"}, addresses...) {
@@ -211,4 +211,73 @@ func TestSignInsWhileTheStorageIsGone(t *testing.T) {
 		synctest.Wait()
 		same(t, "number of stored sign-ins after the next request", len(test.Rows(t, h.database, "sessions")), 1)
 	})
+}
+
+// opensAgain starts Souschef again, so that it has seen nobody yet, and gives the cookies of somebody who was signed in.
+func (h *house) opensAgain() []*http.Cookie {
+	h.t.Helper()
+	h.start()
+	cookies := h.cookies()
+	h.stop()
+	h.open()
+	return cookies
+}
+
+func TestASignInThatCannotBeLookedUp(t *testing.T) {
+	inHouse(t, func(h *house) {
+		cookies := h.opensAgain()
+		asks := func(accept string) (status int, kind, body string) {
+			request, err := http.NewRequestWithContext(h.t.Context(), http.MethodGet, h.at+"/", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Header.Set("Accept", accept)
+			res, err := h.browser.Do(request)
+			status, body = h.read(res, err)
+			kind, _, _ = strings.Cut(res.Header.Get("Content-Type"), ";")
+			return status, kind, body
+		}
+
+		back := test.Gone(t, h.database)
+
+		for accept, want := range map[string]string{"text/html": "text/html", "application/json": "text/plain"} {
+			h.as(cookies)
+			if status, kind, body := asks(accept); status != http.StatusServiceUnavailable || kind != want || !strings.Contains(body, noStorage) {
+				t.Errorf("who asks for %s gets %d %s %s, want %d %s and %q", accept, status, kind, body, http.StatusServiceUnavailable, want, noStorage)
+			}
+			h.newJar()
+			status, _, _ := asks(accept)
+			same(t, "who has no cookie and asks for "+accept, status, http.StatusUnauthorized)
+		}
+
+		back()
+		h.wait()
+		h.as(cookies)
+		same(t, "a question for data once the storage is back", h.status("/api/projects"), http.StatusOK)
+	})
+}
+
+func TestSigningOutIsTheFirstThingAfterARestart(t *testing.T) {
+	for name, trouble := range map[string]func(h *house) (back func()){
+		"the storage answers": func(*house) func() { return func() {} },
+		"the storage is gone": func(h *house) func() { return test.Gone(h.t, h.database) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			inHouse(t, func(h *house) {
+				cookies := h.opensAgain()
+
+				back := trouble(h)
+				h.as(cookies)
+				h.signOut()
+
+				h.as(cookies)
+				same(t, "a question with the old sign-in", h.status("/"), http.StatusUnauthorized)
+				back()
+				h.wait()
+				same(t, "a question with it once the storage answers", h.status("/"), http.StatusUnauthorized)
+				h.still()
+				same(t, "number of stored sign-ins after that question", len(test.Rows(t, h.database, "sessions")), 0)
+			})
+		})
+	}
 }
