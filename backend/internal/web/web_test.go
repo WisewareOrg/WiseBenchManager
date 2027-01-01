@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,6 +107,35 @@ func TestPagesAreFilesOfTheFolderAndAnyOtherAddressIsThePage(t *testing.T) {
 		s.Handler().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Body.String() != want[0] || w.Header().Get("Cache-Control") != want[1] {
 			t.Errorf("%s: %q, %q", path, w.Body, w.Header().Get("Cache-Control"))
+		}
+	}
+}
+
+func TestNoPathLeadsOutOfThePages(t *testing.T) {
+	s, pages := serving(t, mock.New(time.Now()))
+	outside := filepath.Join(filepath.Dir(pages), "outside.txt")
+	for file, text := range map[string]string{filepath.Join(pages, "index.html"): "the page", outside: "not for the browser"} {
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	up := httptest.NewServer(s.Handler())
+	t.Cleanup(up.Close)
+
+	for _, path := range []string{
+		"/../outside.txt", "/_app/../../outside.txt", "/..%2Foutside.txt", "/%2e%2e/outside.txt", "/%2e%2e%2foutside.txt",
+		"/_app/..%2f..%2foutside.txt", "/..%5Coutside.txt", "/" + outside, "/" + url.PathEscape(outside),
+	} {
+		res, err := http.Get(up.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(res.Body)
+		if err := errors.Join(err, res.Body.Close()); err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode < http.StatusBadRequest && string(body) != "the page" {
+			t.Errorf("%s gives %d %s, want the page or a refusal", path, res.StatusCode, body)
 		}
 	}
 }
