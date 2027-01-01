@@ -11,11 +11,11 @@ rationale: |
   press what that website hides from them. Either way it could take what the person may see, or sign
   them out.
 ref: ''
-reviewed: MzpBxE0RGkVL9V89Aqn9bxzuyJY7_AFklfOsqVjfmqo=
+reviewed: cZsCWDVQxuZd6tfkvNVbRsta_hB8cVaFxnkHFxpAT3s=
 status: accepted
 text: |
   Souschef shall let no other website use a person's sign-in without the person knowing it.
 verification-justification: |
-  Test. Its check lets other websites try from the person's browser; it rests on a browser that
-  keeps websites apart as the common ones do.
+  Test. Its checks look at what Souschef answers to another website and whether its pages may be
+  shown inside one; that a browser keeps to those answers is not checked.
 verification-method: test

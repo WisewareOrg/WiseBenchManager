@@ -4,7 +4,7 @@ header: |
   Pending: Scripts in what the screens show
 level: 7.10.1
 links:
-- SRS078: kYJD3xoHi6Veu42UwmRrkpZhcy4Ym1yusIO1wz9KIes=
+- SRS078: h30cqxaGQex3A_scxxtoyJgnOOfqMMch0P5MVcxqdM4=
 normative: true
 rationale: |
   One text that is shown in another way than the rest would be enough. It waits for its test, due in

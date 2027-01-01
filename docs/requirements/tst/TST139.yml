@@ -4,19 +4,20 @@ header: |
   Pending: Scripts in a log and in files
 level: 7.10.2
 links:
-- SRS078: kYJD3xoHi6Veu42UwmRrkpZhcy4Ym1yusIO1wz9KIes=
+- SRS078: h30cqxaGQex3A_scxxtoyJgnOOfqMMch0P5MVcxqdM4=
 normative: true
 rationale: |
   A log or a file that is opened by itself has no screen around it that could keep a script still.
   It waits for its test, due in pull request #236.
 ref: ''
-reviewed: NBUuRIIOrX9t8kLMks-RDGEAb6ynXa_JppruBa-s0xQ=
+reviewed: XS2FsunlP_Oqi8OxxCTWLp5oUUxtnGTovlZIOPxxTkQ=
 status: accepted
 text: |
   Given a run whose log holds a script and that keeps files of kinds in which a browser would run
-  one. As a person who is signed in, open the log and each file by itself. Expect none of the
-  scripts to run.
+  one. As a person who is signed in, ask for the log and for each file. Expect the log to be sent as
+  plain text that is not to be taken for anything else, and each file as one to be saved and not
+  opened.
 verification-justification: |
-  Test. It settles the log and the kinds of file that it tries; it rests on a browser that does with
-  a file as it is told.
+  Test. It settles how Souschef sends the log and the kinds of file that it tries; that a browser
+  does as it is told is not checked.
 verification-method: test
