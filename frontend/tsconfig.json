@@ -14,7 +14,9 @@
 		"verbatimModuleSyntax": true,
 		"isolatedModules": true,
 		"noEmit": true,
-		"types": ["@sveltejs/kit", "node"]
+		"types": ["@sveltejs/kit", "node"],
+		// A type checker with a svelte of its own takes its types from the one the pages use.
+		"paths": { "svelte": ["./node_modules/svelte"] }
 	},
 	"include": ["src/**/*.ts", "src/**/*.svelte", "tests/**/*.ts", "*.config.ts"]
 }

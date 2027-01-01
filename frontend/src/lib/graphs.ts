@@ -1,6 +1,6 @@
 /** The paths of the graphs in which each run has a column of width 1. Pure. */
 
-/** A dot in the middle of a column: a line without length, which its round ends make a dot however the graph is stretched. */
+/** A dot in the middle of a column: a line without length, which its round ends make a dot however wide the graph is. */
 export const dot = (column: number, height: number | null): string =>
   height === null ? '' : `M${String(column + 0.5)} ${String(height)}h0`;
 

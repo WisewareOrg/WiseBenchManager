@@ -1,5 +1,5 @@
-<!-- @component What the test that is on has printed, read again whenever it has printed more. It stays at the end until one
-scrolls up. -->
+<!-- @component What the test that is on has printed, read again whenever it has printed more. It stays at the end until
+one scrolls up. -->
 <script lang="ts">
   import { ask } from '#lib/ask';
   import { getTestOutput, type TestOutput } from '#lib/boundary';
@@ -17,9 +17,10 @@ scrolls up. -->
 
   /** The last answer there was, which stays while there is no newer one. */
   let kept: TestOutput | null = null;
+  /** What the question is about: with how much the test has printed, so that it is asked again when that changes. */
+  const about = $derived({ job, run, part, printed });
   const output = live.ask(async () => {
-    void printed;
-    kept = (await ask(getTestOutput(job, run, part))) ?? kept;
+    kept = (await ask(getTestOutput(about.job, about.run, about.part))) ?? kept;
     return kept;
   });
 
@@ -28,14 +29,15 @@ scrolls up. -->
   const wordless = $derived.by(() => {
     if (output.latest === undefined) return '';
     if (output.latest === null) return 'This output cannot be read.';
-    return output.latest.lines ? 'This test has printed nothing yet.' : 'The log does not tell which test printed what.';
+    return output.latest.lines
+      ? 'This test has printed nothing yet.'
+      : 'The log does not tell which test printed what.';
   });
 
   let box: HTMLElement;
   let following = $state(true);
   $effect(() => {
-    void text;
-    if (following) box.scrollTop = box.scrollHeight;
+    if (following && text !== '') box.scrollTop = box.scrollHeight;
   });
 
   function scrolled(): void {
@@ -44,7 +46,8 @@ scrolls up. -->
 </script>
 
 <div class="printed">
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -- without it the keyboard cannot scroll the box in every browser -->
+  <!-- Without a tabindex the keyboard cannot scroll the box in every browser. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div role="region" aria-label="What this test prints" tabindex="0" bind:this={box} onscroll={scrolled}>
     {#if output.latest?.lines?.length}{text}{:else}<span class="missing">{wordless}</span>{/if}
   </div>

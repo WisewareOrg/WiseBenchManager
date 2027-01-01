@@ -52,16 +52,18 @@ export const silence = (ms: number | null): string => duration(ms).replace(/ m \
 /** A part of a whole in per cent, rounded down, so that 100 % is the whole. */
 export const share = (part: number, whole: number): string => `${String(Math.floor((part * 100) / whole))} %`;
 
-/** A size: "512 B", "821 MiB" or "8.7 GiB". */
+/** A size: "512 B", "821 MiB" or "8.7 GiB". What would round to 1024 of a unit is 1 of the next. */
 export function size(bytes: number): string {
   let n = bytes;
   let unit = 'B';
+  let text = String(bytes);
   for (const larger of LARGER_UNITS) {
-    if (n < 1024) break;
+    if (Number(text) < 1024) break;
     n /= 1024;
     unit = larger;
+    text = n.toFixed(unit === 'GiB' || unit === 'TiB' ? 1 : 0);
   }
-  return `${n.toFixed(unit === 'GiB' || unit === 'TiB' ? 1 : 0)} ${unit}`;
+  return `${text} ${unit}`;
 }
 
 /** How much larger something is than it was: "+20 MiB", "−60 KiB" or "the same". */

@@ -31,7 +31,9 @@
       total={all}
       {now}
       open={result.test === open}
-      onpress={() => onpress(result.test)}
+      onpress={() => {
+        onpress(result.test);
+      }}
     />
   {/each}
 </ul>

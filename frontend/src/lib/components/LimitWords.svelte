@@ -1,4 +1,4 @@
-<!-- @component A limit of a measured value: what it allows, the requirement behind it, and how far the value is from it. -->
+<!-- @component A limit of a measured value: what it allows, the requirement behind it, and how far off the value is. -->
 <script lang="ts">
   import type { Limit } from '#lib/boundary';
   import { bound, distance } from '#lib/values';

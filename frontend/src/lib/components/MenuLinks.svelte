@@ -1,4 +1,4 @@
-<!-- @component The ways to the servers that Souschef reads, each in a tab of its own. A single one stands there by itself. -->
+<!-- @component The ways to the servers that Souschef reads, each in a tab of its own. A single one stands by itself. -->
 <script lang="ts">
   import type { Links } from '#lib/boundary';
   import Icon from './Icon.svelte';
