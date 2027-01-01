@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: nrOecu0uiZFRAkcPrUMQ2feBhtewJrDJsk2SKwQ23B4=
-status: proposed
+status: accepted
 text: |
   Given runs, images and caches in which every text that a build, a test or a person could choose
   holds a script. As a person who is signed in, open every screen that shows such a text. Expect

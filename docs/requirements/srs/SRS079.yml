@@ -11,7 +11,7 @@ rationale: |
   people who are let in.
 ref: ''
 reviewed: is1UYvnm6eH6RQgTk18E0QI820GEMBHEpaotSJalLOg=
-status: proposed
+status: accepted
 text: |
   Whatever a person asks for, Souschef shall give them nothing from the servers it reads, its
   storage or its own host but its pages, what those show, and the logs and files of recorded runs.

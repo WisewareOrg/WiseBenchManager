@@ -11,7 +11,7 @@ rationale: |
   It waits for its test, due in pull request #236.
 ref: ''
 reviewed: NBUuRIIOrX9t8kLMks-RDGEAb6ynXa_JppruBa-s0xQ=
-status: proposed
+status: accepted
 text: |
   Given a run whose log holds a script and that keeps files of kinds in which a browser would run
   one. As a person who is signed in, open the log and each file by itself. Expect none of the

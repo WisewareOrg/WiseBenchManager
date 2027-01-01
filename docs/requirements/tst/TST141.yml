@@ -10,14 +10,14 @@ rationale: |
   Every name in an address is the person's to choose, not only that of a file. It waits for its
   test, due in pull request #236.
 ref: ''
-reviewed: 7yPbt3PptAvu9CZWrb-XjMmvzUuErJGdswIcWoKKFJk=
-status: proposed
+reviewed: QB3n8WBCvZ54ad2ueAzt_PqQFcpgatqcqpeJMDlUYx0=
+status: accepted
 text: |
   Given a person who is signed in. Let them ask for each kind of data by a name that holds a part of
   a query to the storage, by one that holds a path to something else on the CI server and by one
   longer than any that exists, and for a page by a path that leads out of the pages, each path once
-  as it is and once encoded. Expect every name to be taken for an unknown one, and no file from
-  outside the pages to be given.
+  as it is and once encoded. Expect nothing from the storage, the CI server or
+  the host to be given for any of them but a page of Souschef.
 verification-justification: |
   Test. It settles the forms of name and path that it tries, for each kind of data that exists when
   it runs.

@@ -11,7 +11,7 @@ rationale: |
   waits for its test, due in pull request #236.
 ref: ''
 reviewed: n3EfFLKaGR-SIwK7WhQz8jG-sHm4oKW9BOLRjd6L0uk=
-status: proposed
+status: accepted
 text: |
   Given settings whose credentials are all known, some of them as a part of an address, and a person
   who signs in. Ask for every kind of data, log and file while every server that Souschef uses

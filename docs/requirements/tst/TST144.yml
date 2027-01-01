@@ -11,7 +11,7 @@ rationale: |
   not see. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: gHPRAKB5j4z7y-Wq9vpgzrMglzp9aaCGwUz2V8Kt27c=
-status: proposed
+status: accepted
 text: |
   Given a person who is signed in and has two other websites open in the same browser, one under the
   host name of Souschef and one under another. Let each website place each page of Souschef unseen
