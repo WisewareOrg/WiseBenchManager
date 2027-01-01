@@ -6,13 +6,16 @@ level: 7.0
 links: []
 normative: true
 rationale: |
-  Logs, images and files can hold things not meant for everyone who can reach the address.
+  Logs, images and files can hold things not meant for everyone who can reach the address, and
+  Souschef itself can reach more than it shows.
 ref: ''
-reviewed: boyeBZNc5XSoKvz8DrFNX3qDXjm1-4czaGf9qEe96fY=
+reviewed: rsmlQQa2fdFMvn5duxYN6W_E9X3-I9frcShawzXxq40=
 status: accepted
 text: |
-  Souschef shall let in only people who have signed in and whom its operator allows.
+  Souschef shall let in only people who have signed in and whom its operator allows, and let nobody
+  get more through it than it is there to show.
 verification-justification: |
   Test. It rests on the checks beneath it of what is refused without a sign-in, of each way to sign
-  in, of who is turned away, of how a sign-in ends and of the ways around a sign-in.
+  in, of who is turned away, of how a sign-in ends, of the ways around a sign-in and of what is
+  given to nobody.
 verification-method: test

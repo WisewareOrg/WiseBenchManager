@@ -1,24 +1,25 @@
 active: false
 derived: false
 header: |
-  Pending: Secrets in answers and in the log
+  Pending: Credentials in answers and in the log
 level: 7.12.1
 links:
-- SRS080: vJlFlPH5WczHiW2xiXbbFSFyEzg4x4onZ96FcVRohyA=
+- SRS080: NZfX-CtkUgw_xZqhgWd6rpW8ut9VcMANf6j0t1oLe6w=
 normative: true
 rationale: |
   A message about a failure often repeats the address that was asked, with the password in it. It
   waits for its test, due in pull request #236.
 ref: ''
-reviewed: q_bqKz3RydgiMIb-fXvbC3t62kFQMdugr4ramgxR-I4=
+reviewed: n3EfFLKaGR-SIwK7WhQz8jG-sHm4oKW9BOLRjd6L0uk=
 status: proposed
 text: |
-  Given settings whose secrets are all known, some of them as a part of an address, and a person who
-  is signed in. Use everything that Souschef offers, once while every server that it uses answers
-  and once while each of them fails, and start it with settings that it cannot use. Expect none of
-  the secrets in any answer or in the log, and the sign-in only in the answer that gives it to the
-  person.
+  Given settings whose credentials are all known, some of them as a part of an address, and a person
+  who signs in. Ask for every kind of data, log and file while every server that Souschef uses
+  answers, and again while each of them gives no answer, refuses, and answers with an error that
+  repeats the request; and start Souschef once with each credential wrong and once with each address
+  unusable. Expect none of the credentials in any answer or in the log, and the sign-in only in the
+  answer that gives it to the person.
 verification-justification: |
-  Test. It settles the failures that it brings about; it does not find a secret that was written in
-  another form.
+  Test. It settles the failures that it brings about; it does not find a credential that was written
+  in another form.
 verification-method: test

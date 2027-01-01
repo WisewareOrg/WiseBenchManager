@@ -4,17 +4,17 @@ header: |
   Nothing beyond what is there to see
 level: 7.11
 links:
-- SYS007: boyeBZNc5XSoKvz8DrFNX3qDXjm1-4czaGf9qEe96fY=
+- SYS007: rsmlQQa2fdFMvn5duxYN6W_E9X3-I9frcShawzXxq40=
 normative: true
 rationale: |
-  Souschef itself can reach more on the CI server and in its storage than its operator opens to the
+  Souschef itself can reach more on those servers and in its storage than its operator opens to the
   people who are let in.
 ref: ''
-reviewed: zKymQODINYOY5k0fv600TTj69V9j_kcnZHCHSHgR594=
+reviewed: is1UYvnm6eH6RQgTk18E0QI820GEMBHEpaotSJalLOg=
 status: proposed
 text: |
-  Whatever a person asks for, Souschef shall give them nothing but its own pages, the data of
-  recorded runs, machines and caches, and the logs and files of those runs.
+  Whatever a person asks for, Souschef shall give them nothing from the servers it reads, its
+  storage or its own host but its pages, what those show, and the logs and files of recorded runs.
 verification-justification: |
   Test. Its checks ask by made-up names and paths; they try known ways to reach further and cannot
   show that there is no other.

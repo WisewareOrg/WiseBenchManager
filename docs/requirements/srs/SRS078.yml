@@ -4,7 +4,7 @@ header: |
   Scripts from builds and tests
 level: '7.10'
 links:
-- SYS007: boyeBZNc5XSoKvz8DrFNX3qDXjm1-4czaGf9qEe96fY=
+- SYS007: rsmlQQa2fdFMvn5duxYN6W_E9X3-I9frcShawzXxq40=
 normative: true
 rationale: |
   They hold whatever a build or a test wrote. A script among it that ran as a part of Souschef could

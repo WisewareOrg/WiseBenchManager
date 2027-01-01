@@ -4,7 +4,7 @@ header: |
   Pending: Two other websites
 level: 7.9.1
 links:
-- SRS077: jnXJFOja1oFyhCb_7A_5jPFCjFUe5iLCIxVOIIF9hv4=
+- SRS077: 5JuEqFoTdJjGjamvj9mJhI1j0nG7hDOqf5i-lw48k3c=
 normative: true
 rationale: |
   A browser keeps websites under one host name less apart than others, and the CI server can be such

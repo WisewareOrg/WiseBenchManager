@@ -51,6 +51,7 @@ An item says what is wanted, never how Souschef provides it. Its `rationale` say
 | Cache | A build cache, or the built images that are still kept |
 | Cache server | The server that holds and manages the build caches |
 | Setting | A choice about how Souschef works for everyone who uses it, secrets included; what a person opens or closes on their own screen is none |
+| Credential | A password or a secret key among the settings, which is Souschef's own, or a sign-in, which is the person's |
 | Operator | Whoever installs Souschef and chooses its settings |
 | Group | A set of people that the provider keeps under a name |
 | Provider | The service that holds people's accounts and tells Souschef who someone is |

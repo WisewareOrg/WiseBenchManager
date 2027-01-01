@@ -4,7 +4,7 @@ header: |
   Sign-ins in the storage
 level: 7.12.2
 links:
-- SRS080: vJlFlPH5WczHiW2xiXbbFSFyEzg4x4onZ96FcVRohyA=
+- SRS080: NZfX-CtkUgw_xZqhgWd6rpW8ut9VcMANf6j0t1oLe6w=
 normative: true
 rationale: |
   Whoever reads the storage or a copy of it could otherwise go on as that person.

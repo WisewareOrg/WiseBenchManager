@@ -1,20 +1,19 @@
 active: true
 derived: false
 header: |
-  Secrets stay secret
+  Credentials
 level: 7.12
 links:
-- SYS007: boyeBZNc5XSoKvz8DrFNX3qDXjm1-4czaGf9qEe96fY=
+- SYS007: rsmlQQa2fdFMvn5duxYN6W_E9X3-I9frcShawzXxq40=
 normative: true
 rationale: |
-  With one of these, somebody could get in whom nobody let in, here or at a server that Souschef
-  reads.
+  With one, somebody could get in whom nobody let in, here or at a server that Souschef reads.
 ref: ''
-reviewed: ICFdxM-J3xRbOXVz1MrdG6M3xScS9h-hyX89Je3x-UY=
+reviewed: 1dbDXxzOFIxertPtQv853Kk9Qg-gjre1i8ScXs_n3w8=
 status: proposed
 text: |
-  Souschef shall reveal to nobody a secret among its settings or another person's sign-in.
+  Souschef shall reveal to nobody a credential of its own or of another person.
 verification-justification: |
-  Test. Its checks look for known secrets in what Souschef answers, logs and stores; a secret that a
-  build printed into its own log is not covered.
+  Test. Its checks look for known credentials in what Souschef answers, logs and stores; a password
+  that a build printed into its own log is not covered.
 verification-method: test

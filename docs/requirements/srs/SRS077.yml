@@ -4,16 +4,17 @@ header: |
   Other websites
 level: 7.9
 links:
-- SYS007: boyeBZNc5XSoKvz8DrFNX3qDXjm1-4czaGf9qEe96fY=
+- SYS007: rsmlQQa2fdFMvn5duxYN6W_E9X3-I9frcShawzXxq40=
 normative: true
 rationale: |
-  A browser can send a person's sign-in along when another website makes it ask, so that website
-  could take what the person may see, or sign them out.
+  A browser can send a person's sign-in along when another website makes it ask, and a person can
+  press what that website hides from them. Either way it could take what the person may see, or sign
+  them out.
 ref: ''
-reviewed: jrCH_Rnz9d523JQPP9MbBU1bVLZesHPo4KOOxhiPR60=
+reviewed: MzpBxE0RGkVL9V89Aqn9bxzuyJY7_AFklfOsqVjfmqo=
 status: proposed
 text: |
-  Souschef shall not let another website use a person's sign-in.
+  Souschef shall let no other website use a person's sign-in without the person knowing it.
 verification-justification: |
   Test. Its check lets other websites try from the person's browser; it rests on a browser that
   keeps websites apart as the common ones do.
