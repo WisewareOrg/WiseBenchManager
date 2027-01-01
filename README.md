@@ -107,10 +107,10 @@ The copy holds the figures of every project in readable form, so keep it where o
 
 ### A new major version of PostgreSQL
 
-The compose file stays on PostgreSQL 18, and updates within it need nothing of you. A new major version cannot read the files of the one before, and its container does not start on a volume that holds them. To move to one:
+The compose file names PostgreSQL 18, and updates within 18 need nothing of you. A new major version cannot read the files of the one before, and its container does not start on a volume that holds them. When the compose file of a newer Souschef names one, or you want to move by yourself:
 
 1. Make a copy with the old version, as above.
-2. In the compose file, put in the new image and give the volume a new name, `db-data-19` for example, in both places where it stands. Then run the `up` command. PostgreSQL begins with an empty database, and the old volume stays as it is.
+2. In the compose file, see that the new image is there, and give the volume a new name, `db-data-19` for example, in both places where it stands. Then run the `up` command. PostgreSQL begins with an empty database, and the old volume stays as it is.
 3. Put the copy back, as above.
 4. Once all is there, delete the old volume: `docker volume rm souschef_db-data`.
 
