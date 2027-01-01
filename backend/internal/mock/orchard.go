@@ -18,7 +18,8 @@ const (
 
 	plan = `{"v":2,"extra":1,"lanes":[` + `{"lane":"apple","steps":[` + steps + `]},{"lane":"pear","steps":[` + steps + `]}]}`
 
-	steps = `{"id":"compile","kind":"build","label":"Compile","runs_on":"big"},` +
+	steps = `{"id":"compile","kind":"build","label":"Compile","runs_on":"big",` +
+		`"makes":[{"name":"orchard-image","image":true,"files":["out/*.img"]}]},` +
 		`{"id":"unit","kind":"test","label":"Unit checks","runs_on":"big"},{"id":"pack","kind":"other"},` +
 		`{"id":"soak","kind":"test","label":"Soak runs","runs_on":"rig","after":["unit"]}`
 )
