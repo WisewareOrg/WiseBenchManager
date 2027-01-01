@@ -171,10 +171,10 @@ func (m *Mock) jenkins(w http.ResponseWriter, r *http.Request, path string) {
 		answer(w, r, object{"jobs": m.below("")})
 		return
 	case "/computer/api/json":
-		answer(w, r, object{"computer": m.machines})
+		answer(w, r, object{"computer": m.computers()})
 		return
 	case "/queue/api/json":
-		answer(w, r, object{"items": m.queue})
+		answer(w, r, object{"items": m.items()})
 		return
 	}
 	for _, j := range m.jobs {

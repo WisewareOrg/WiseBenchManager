@@ -15,6 +15,9 @@ import (
 // the time it is written at; on any other console every line is a second after the one before. Whatever is opened gets
 // the next free id, and gives it.
 type Console struct {
+	// Untimed leaves the times out, as a pipeline does that does not ask for them.
+	Untimed bool
+
 	mu   sync.Mutex
 	text strings.Builder
 	// plain is the same without the annotation.
@@ -116,6 +119,11 @@ func (c *Console) line(by int, text string) {
 	if by == 0 {
 		fmt.Fprintln(&c.text, html.EscapeString(text))
 		fmt.Fprintln(&c.plain, text)
+		return
+	}
+	if c.Untimed {
+		fmt.Fprintln(&c.plain, text)
+		fmt.Fprintf(&c.text, "<span class=\"pipeline-node-%d\">%s\n</span>", by, html.EscapeString(text))
 		return
 	}
 	stamp := c.at.UTC().Format("2006-01-02T15:04:05.000Z")
@@ -271,6 +279,14 @@ func (c *Console) find(id int) (*block, *step) {
 		}
 	}
 	panic(fmt.Sprintf("the mock console has no stage or step %d", id))
+}
+
+// waits says whether a stage still has no machine, and gives its name.
+func (c *Console) waits(stage int) (name string, waits bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b := c.block(stage)
+	return b.stage, !b.over && b.node == b.id
 }
 
 // End closes a branch or a stage, with what is open in it, while the run goes on.

@@ -64,22 +64,29 @@ test('takes up a project that is new, and keeps those it has while they cannot b
   await expect(orchard).toBeVisible();
 });
 
-const troubles: Record<string, (souschef: Souschef) => void> = {
-  'breaks off': (souschef) => {
-    souschef.drop();
+/** How a stream is lost, and when the page has met that: a refused one it asks about once more. */
+const troubles: Record<string, { lose: (souschef: Souschef) => void; met: (souschef: Souschef) => boolean }> = {
+  'breaks off': {
+    lose: (souschef) => {
+      souschef.drop();
+    },
+    met: (souschef) => souschef.turnedAway() > 0,
   },
-  'is refused': (souschef) => {
-    souschef.refuse(502);
+  'is refused': {
+    lose: (souschef) => {
+      souschef.refuse(502);
+    },
+    met: (souschef) => souschef.asked().includes(`HEAD ${getGetProjectsUrl()}`),
   },
 };
-for (const [name, trouble] of Object.entries(troubles)) {
+for (const [name, { lose, met }] of Object.entries(troubles)) {
   test(`says so while the stream ${name}`, async ({ page, souschef }) => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expect(page.getByText(LOST)).toBeHidden();
 
-    trouble(souschef);
-    await expect.poll(() => souschef.turnedAway(), { timeout: 15_000 }).toBeGreaterThan(0);
+    lose(souschef);
+    await expect.poll(() => met(souschef), { timeout: 15_000 }).toBe(true);
     await expect(page.getByText(LOST)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 
@@ -98,6 +105,24 @@ test('says so while the stream is silent', async ({ page, souschef }) => {
 
   souschef.send('beat', 0);
   await expect(page.getByText(LOST)).toBeHidden();
+});
+
+test('keeps its stream while the tab is hidden', async ({ page, souschef }) => {
+  const streams = (): number => souschef.asked().filter((request) => request.startsWith('GET /api/live')).length;
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect.poll(streams).toBe(1);
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+    Object.defineProperty(document, 'hidden', { value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  souschef.answers({ [getGetProjectsUrl()]: [project()] });
+  souschef.send('status', status({ history: 2 }));
+
+  await expect(page.getByRole('link', { name: 'orchard' })).toBeAttached();
+  expect(streams()).toBe(1);
 });
 
 test('makes way for the sign-in when the sign-in has ended', async ({ page, souschef }) => {

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
@@ -949,20 +950,129 @@ func TestTheReportCompletesWhatTheConsoleLost(t *testing.T) {
 	}
 }
 
-func TestTheCallsOfEachBuild(t *testing.T) {
+func TestHowFarABuildIs(t *testing.T) {
+	starts := func(n, of int, software string) []string {
+		return []string{
+			fmt.Sprintf("NOTE: Running task %d of %d (/w/meta/recipes-x/%s/%s_1.0.bb:do_compile)", n, of, software, software),
+			"NOTE: recipe " + software + "-1.0-r0: task do_compile: Started",
+		}
+	}
+	restores := func(n, of int, software string) []string {
+		return []string{
+			fmt.Sprintf("NOTE: Running setscene task %d of %d (/w/meta/recipes-x/%s/%s_1.0.bb:do_package_setscene)", n, of, software, software),
+			"NOTE: recipe " + software + "-1.0-r0: task do_package_setscene: Started",
+		}
+	}
+	const call, done = "Loading cache...done.", "NOTE: recipe kernel-1.0-r0: task do_compile: Succeeded"
+	for name, c := range map[string]struct {
+		prints []string
+		// far is the number of steps done and of all; empty when nobody knows.
+		far string
+		on  []string
+	}{
+		"only outputs of the caches are numbered": {append([]string{call}, restores(1, 2, "lib")...), "", []string{"lib package_setscene"}},
+		"an output comes from a cache after the first step has begun": {
+			slices.Concat([]string{call}, starts(1, 4, "kernel"), restores(2, 2, "lib")), "0 of 4", []string{"kernel compile", "lib package_setscene"},
+		},
+		"a step that has nothing to run": {
+			slices.Concat([]string{call}, starts(1, 4, "kernel"), []string{"NOTE: Running noexec task 2 of 4 (/w/meta/recipes-x/image/image_1.0.bb:do_build)"}),
+			"1 of 4", []string{"kernel compile"},
+		},
+		"a step that failed is done": {
+			slices.Concat([]string{call}, starts(1, 4, "kernel"), []string{"NOTE: recipe kernel-1.0-r0: task do_compile: Failed"}), "1 of 4", nil,
+		},
+		"two calls": {slices.Concat([]string{call}, starts(4, 4, "kernel"), []string{done, call}, starts(1, 3, "lib")), "4 of 7", []string{"lib compile"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := told(t, func(r *mock.Run) {
+				r.Console.Step(r.Console.Stage(r.Console.Branch("apple"), "compile (apple)", "bigbox"), c.prints...)
+			})
+
+			build := only(t, run.Builds)
+			far := ""
+			if build.Steps != nil {
+				far = fmt.Sprintf("%d of %d", build.Steps.Done, build.Steps.Total)
+			}
+			var on []string
+			for _, w := range build.Working {
+				on = append(on, w.Software+" "+w.Step)
+			}
+			slices.Sort(on)
+			same(t, "steps done", far, c.far)
+			same(t, "steps that are on", on, c.on)
+		})
+	}
+}
+
+func TestWhatHasWrittenNothingForHalfAnHourIsSilent(t *testing.T) {
+	const limit = 30 * time.Minute
+	works := func(c *mock.Console, lane int) { c.Step(c.Stage(lane, "compile", "bigbox"), mock.Bitbake(false)...) }
+	checks := func(c *mock.Console, lane int) {
+		c.Step(c.Stage(lane, "check", "rig"), pytest("checks/quick/test_a.py::test_a ")...)
+	}
+	for name, c := range map[string]struct {
+		happens func(c *mock.Console, lane int)
+		// after is how long after the last output of the lane Souschef is asked.
+		after time.Duration
+		want  map[string]bool
+	}{
+		"a build, a second too early":    {works, limit - time.Second, map[string]bool{"apple.compile": false}},
+		"a build, at the time":           {works, limit, map[string]bool{"apple.compile": true}},
+		"a build, later":                 {works, 2 * limit, map[string]bool{"apple.compile": true}},
+		"a test run, a second too early": {checks, limit - time.Second, map[string]bool{"apple.check": false}},
+		"a test run, at the time":        {checks, limit, map[string]bool{"apple.check": true}},
+		"a test run, later":              {checks, 2 * limit, map[string]bool{"apple.check": true}},
+		"what has ended, and what has not started": {func(c *mock.Console, lane int) {
+			c.Plan(plan)
+			c.End(bake(c, lane, "compile"))
+		}, 2 * limit, map[string]bool{"apple.compile": false, "apple.unit_checks": false, "apple.soak": false}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := mock.Empty()
+			r := m.Past("orchard", "", mock.Start)
+			c.happens(r.Console, r.Console.Branch("apple"))
+			from := source(t, m)
+			from.At = last(Read(from)) + console.Time(c.after.Milliseconds())
+
+			got := map[string]bool{}
+			run := Read(from)
+			for _, b := range run.Builds {
+				got[b.Key] = b.Silent
+			}
+			for _, x := range run.Tests {
+				got[x.Key] = x.Silent
+			}
+			same(t, "what is silent", got, c.want)
+		})
+	}
+}
+
+// last is when a part of a run wrote something last.
+func last(r boundary.Run) console.Time {
+	out := console.Time(0)
+	for _, b := range r.Builds {
+		out = max(out, b.LastOutputAt)
+	}
+	for _, x := range r.Tests {
+		out = max(out, x.LastOutputAt)
+	}
+	return out
+}
+
+func TestOneSilentPartStandsOutBesideOneThatWrites(t *testing.T) {
 	m := mock.Empty()
 	r := m.Past("orchard", "", mock.Start)
-	apple := r.Console.Branch("apple")
-	image := r.Console.Stage(apple, "image (apple)", "bigbox")
-	r.Console.Step(image, append(mock.Bitbake(true), mock.Bitbake(true)...)...)
-	r.Console.Step(image, mock.Bitbake(true)...)
-	r.Console.Step(r.Console.Stage(apple, "check (apple)", "rig"), testThatBuilds("")...)
-	r.End("FAILURE")
-
-	got := map[string]int{}
-	for part, calls := range Calls(source(t, m)) {
-		got[part] = len(calls)
+	apple, pear := r.Console.Branch("apple"), r.Console.Branch("pear")
+	r.Console.Step(r.Console.Stage(apple, "compile", "bigbox"), mock.Bitbake(false)...)
+	checks := r.Console.Step(r.Console.Stage(pear, "check", "rig"), pytest("checks/quick/test_a.py::test_a ")...)
+	for range 30 * 60 { // a line a second
+		r.Console.Line(checks, "still at it")
 	}
+	from := source(t, m)
+	from.At = last(Read(from))
 
-	same(t, "number of calls", got, map[string]int{"apple.image": 3, "apple.check.build": 2})
+	run := Read(from)
+
+	same(t, "the build is silent", only(t, run.Builds).Silent, true)
+	same(t, "the test run is silent", only(t, run.Tests).Silent, false)
 }

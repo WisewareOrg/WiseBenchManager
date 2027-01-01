@@ -25,6 +25,7 @@ const (
 // run 3 goes on.
 func New(now time.Time) *Mock {
 	m := Empty()
+	var last *Run
 	for i, write := range []func(*Run){over, stopped, goesOn} {
 		started := now.Add(time.Duration(i-3) * time.Hour)
 		if i == 2 {
@@ -34,14 +35,11 @@ func New(now time.Time) *Mock {
 		run.Keep("records/apple.tar.gz", records(run.number))
 		run.Console.Plan(plan)
 		write(run)
+		last = run
 	}
-	busy := object{"currentExecutable": object{"url": "http://jenkins/job/group/job/orchard/3/"}}
-	m.machines = []object{
-		{"displayName": "bigbox", "numExecutors": 1, "assignedLabels": []object{{"name": "big"}, {"name": "bigbox"}}, "executors": []object{busy, {}}},
-		{"displayName": "rig1", "numExecutors": 1, "offline": true, "offlineCauseReason": "Unplugged", "assignedLabels": []object{{"name": "rig"}}},
-		{"displayName": "main", "numExecutors": 0},
-	}
-	m.queue = []object{{"id": 1, "why": "Waiting for big", "inQueueSince": 1000, "task": object{"name": "orchard", "url": "http://jenkins/job/group/job/orchard/"}}}
+	m.Machine("bigbox", "big").Use(last)
+	m.Machine("rig1", "rig").Offline("Unplugged")
+	m.Queue("group/orchard", "Waiting for big")
 	m.projects = []object{{"slug": "orchard"}, {"slug": "other"}}
 	return m
 }

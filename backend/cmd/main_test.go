@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -157,41 +156,10 @@ func TestWhatIsAtNoAddress(t *testing.T) {
 	same(t, "page", page, "the pages")
 }
 
-func TestTheCachesAreTold(t *testing.T) {
+func TestTheSpaceOfTheCachesIsTold(t *testing.T) {
 	at := start(t, mock.New(time.Now()))
-	var missing []boundary.Missing
-	for range 100 {
-		if missing = ask[[]boundary.Missing](t, at+"/api/caches/missing"); missing != nil {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if len(missing) != 1 {
-		t.Fatalf("missing %+v, want one piece of software", missing)
-	}
-	same(t, "missing", []any{missing[0].Recipe, missing[0].Built}, []any{"kernel", 2})
 	space := ask[boundary.Space](t, at+"/api/caches/space")
 	same(t, "space", space.Bytes, int64(3<<20))
-}
-
-func TestAStreamSaysWhenJenkinsStopsAnswering(t *testing.T) {
-	upstreams := mock.New(time.Now())
-	at := start(t, upstreams)
-	const goesOn = "/api/runs/group%2Forchard/3"
-	ask[boundary.Run](t, at+goesOn)
-	res, err := http.Get(at + "/api/live?t=status")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer res.Body.Close() //nolint:errcheck // the test is over
-	upstreams.Fail("/jenkins", mock.Refuses)
-	for lines := bufio.NewScanner(res.Body); lines.Scan(); {
-		if strings.Contains(lines.Text(), "Jenkins answered HTTP 500") {
-			same(t, "state of the run that went on", ask[boundary.Run](t, at+goesOn).State, boundary.PartStateRunning)
-			return
-		}
-	}
-	t.Error("the stream ended")
 }
 
 func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {

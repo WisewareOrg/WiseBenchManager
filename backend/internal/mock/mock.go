@@ -15,8 +15,8 @@ type object = map[string]any
 type Mock struct {
 	mu       sync.Mutex
 	jobs     []*job
-	machines []object
-	queue    []object
+	machines []*Machine
+	queue    []*queued
 	// projects are bakery's.
 	projects []object
 	troubles map[string]trouble
@@ -25,7 +25,7 @@ type Mock struct {
 
 // Empty is a Jenkins and a bakery that hold nothing.
 func Empty() *Mock {
-	return &Mock{machines: []object{}, queue: []object{}, projects: []object{}, troubles: map[string]trouble{}, asked: map[string]int{}}
+	return &Mock{projects: []object{}, troubles: map[string]trouble{}, asked: map[string]int{}}
 }
 
 // How is what an address does when it fails.
@@ -40,6 +40,8 @@ const (
 	Lacks
 	// BreaksOff sends the first half of the answer and then ends the connection.
 	BreaksOff
+	// Nonsense answers HTTP 200 with a page that is no answer.
+	Nonsense
 )
 
 type trouble struct {
@@ -100,6 +102,9 @@ func (m *Mock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		case Lacks:
 			http.NotFound(w, r)
+			return
+		case Nonsense:
+			write(w, []byte("<html>Please wait</html>"))
 			return
 		case BreaksOff:
 			half := &firstHalf{ResponseWriter: w}

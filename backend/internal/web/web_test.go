@@ -11,12 +11,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/live"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 )
 
@@ -26,11 +29,22 @@ func serving(t *testing.T, m *mock.Mock) (Server, string) {
 	up := httptest.NewServer(m)
 	t.Cleanup(up.Close)
 	jenkins := upstream.Jenkins{URL: up.URL + "/jenkins", User: "reader", Password: "secret"}
-	all := live.New(jenkins)
-	go all.Run(t.Context())
+	past, err := store.Open(t.Context(), test.Database(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := live.New(jenkins, past)
+	ctx, stop := context.WithCancel(t.Context())
+	var loops sync.WaitGroup
+	loops.Go(func() { all.Run(ctx) })
+	t.Cleanup(func() {
+		stop()
+		loops.Wait()
+		past.Close()
+	})
 	all.First(t.Context())
 	pages := t.TempDir()
-	return Server{Live: all, Builds: builds.New(all.Finished, jenkins), Space: &builds.Scale{Objects: (*upstream.Bakery)(nil).Objects}, Jenkins: jenkins, Pages: pages}, pages
+	return Server{Live: all, Space: &builds.Scale{Objects: (*upstream.Bakery)(nil).Objects}, Jenkins: jenkins, Past: past, Pages: pages}, pages
 }
 
 // gone is the connection of a browser that has left: nothing can be written to it.

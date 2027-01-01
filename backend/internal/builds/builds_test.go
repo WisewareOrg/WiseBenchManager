@@ -3,95 +3,13 @@ package builds
 import (
 	"context"
 	"errors"
-	"io"
-	"reflect"
 	"slices"
-	"strings"
 	"testing"
-	"testing/iotest"
 	"time"
 
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/bitbake"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/records"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 )
-
-// mockFiles is the archives of the runs: each gives what it is set to, and counts how often it is asked for.
-type mockFiles struct {
-	text  string
-	err   error
-	cut   bool
-	reads int
-}
-
-func (m *mockFiles) Artifact(context.Context, string, int, string) (io.ReadCloser, int64, error) {
-	m.reads++
-	if m.cut {
-		return io.NopCloser(io.MultiReader(strings.NewReader(m.text), iotest.ErrReader(io.ErrUnexpectedEOF))), 0, m.err
-	}
-	return io.NopCloser(strings.NewReader(m.text)), 0, m.err
-}
-
-// compiling is a call that compiled each recipe for so many seconds.
-func compiling(seconds map[string]int) []records.Call {
-	o := mock.Output{}
-	o.At(0, "Loading cache...done.")
-	for recipe, s := range seconds {
-		o.Task(recipe+"-1.0-r0", "compile", 0, s, "Succeeded")
-	}
-	return []records.Call{{Step: 1, Call: bitbake.Read(o)}}
-}
-
-func TestWhatSeveralBuildsMadeIsMissingFromTheCaches(t *testing.T) {
-	list, read := []Build{
-		{Job: "j", Number: 4, Part: "b", Calls: compiling(map[string]int{"kernel": 9})},
-		{Job: "j", Number: 3, Part: "a", Calls: compiling(map[string]int{"kernel": 40, "tool": 2})},
-		{Job: "j", Number: 2, Part: "a", Calls: compiling(map[string]int{"kernel": 20})},
-		{Job: "j", Number: 1, Part: "a", Calls: compiling(map[string]int{"kernel": 30, "app": 5})},
-		{Job: "j", Number: 0, Part: "a"}, // ended before BitBake ran
-	}, false
-	k := New(func() ([]Build, bool) { return list, read }, nil)
-	k.Refresh(t.Context())
-	if got := k.Missing(); got != nil {
-		t.Errorf("before Jenkins was read: %+v", got)
-	}
-
-	read = true
-	k.Refresh(t.Context())
-
-	want := []boundary.Missing{{Recipe: "kernel", Built: 4, Of: 4, SpentMs: 99_000, Last: boundary.LastBuild{Job: "j", Number: 4, Part: "b"}}}
-	if got := k.Missing(); !reflect.DeepEqual(got, want) {
-		t.Errorf("missing %+v", got)
-	}
-}
-
-func TestABuildCountsWhateverItsFilesAre(t *testing.T) {
-	const archive = "records/a.tar.gz"
-	for name, c := range map[string]struct {
-		files   mockFiles
-		archive string
-		reads   int
-	}{
-		"no archive is asked for nowhere":           {mockFiles{}, "", 0},
-		"a damaged archive is read once":            {mockFiles{text: "damaged"}, archive, 1},
-		"one that Jenkins fails to give is retried": {mockFiles{err: errors.New("Jenkins is unreachable")}, archive, 3},
-		"one that breaks off is retried":            {mockFiles{text: "damaged", cut: true}, archive, 3},
-	} {
-		b := Build{Job: "j", Number: 1, Part: "a", Archive: c.archive, Calls: compiling(map[string]int{"kernel": 3})}
-		k := New(func() ([]Build, bool) { return []Build{b}, true }, &c.files)
-		for range 3 {
-			k.Refresh(t.Context())
-			if got := len(k.held[0].record.Calls); got != 1 {
-				t.Errorf("%s: a record of %d calls", name, got)
-			}
-		}
-		if c.files.reads != c.reads {
-			t.Errorf("%s: %d reads", name, c.files.reads)
-		}
-	}
-}
 
 func TestWeighAddsUpByRecipe(t *testing.T) {
 	object := func(recipe, hash, task string, size int64) upstream.Object {

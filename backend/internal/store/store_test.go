@@ -417,6 +417,23 @@ func TestAStoredRunIsTheRunThatWasSaved(t *testing.T) {
 	}
 }
 
+func TestTheKindOfPartThatARunLacksIsAnEmptyList(t *testing.T) {
+	s := newShelf(t)
+	s.hold(past(1, boundary.PartStateFailed, nil, nil))
+
+	got, err := s.Run(t.Context(), "apple", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// An empty list and none at all look alike when they are printed, but not in JSON.
+	lists, err := json.Marshal([]any{got.Builds, got.Tests})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same(t, "builds and test runs", string(lists), "[[],[]]")
+}
+
 func TestARowSaysWhatItsPartDid(t *testing.T) {
 	s := newShelf(t)
 	run := full()
