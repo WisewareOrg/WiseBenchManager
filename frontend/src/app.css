@@ -257,11 +257,12 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .machines b { flex: none; max-width: 50%; }
 .doing { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .doing > .stack { min-width: 0; text-align: right; }
+.doing .whole { white-space: nowrap; }
 .doing a:hover { text-decoration: underline; }
 @container (min-width: 950px) {
 	.machines { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s2); }
 	.machines > li, .machines > li + li { padding: var(--s2) var(--s3); border: 1px solid var(--card); border-radius: var(--r-card); }
-	.doing > .stack > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.doing > .stack > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: no-preference) {
 	.pulse { animation: breathe 2s ease-in-out infinite; }

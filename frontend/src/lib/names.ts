@@ -157,14 +157,14 @@ export function buildBefore(run: Run, { job, run: number, part }: BuildPlace): s
   return own ? `${own.name} of this run` : shortRunName(job, number);
 }
 
-/** What a machine works on: "Build apple, orchard #7", or the run alone where none of these runs has the part. */
-export function workName({ job, run, part }: MachineWork, runs: Run[]): string {
-  const own = runs
+/** The part of a run that a machine works on: "Build apple"; empty where none of these runs has it. */
+export const partName = ({ job, run, part }: MachineWork, runs: Run[]): string =>
+  runs
     .filter((one) => one.job === job && one.run === run)
     .flatMap((one) => named(one))
-    .find((one) => one.part.part === part);
-  return `${own ? `${own.name} ${own.machine}, ` : ''}${shortRunName(job, run)}`;
-}
+    .filter((one) => one.part.part === part)
+    .map(({ name, machine }) => `${name} ${machine}`)
+    .join('');
 
 function user(machine: HolderMachine, run: Run): string {
   if (machine.offline) return 'offline';

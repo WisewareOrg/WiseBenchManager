@@ -3,7 +3,7 @@ offline may be on purpose, so neither stands out. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Machine, Run } from '#lib/boundary';
-  import { workName } from '#lib/names';
+  import { partName, shortRunName, wholeRunName } from '#lib/names';
   import { livePage } from '#lib/paths';
   import Mark from './Mark.svelte';
   import Panel from './Panel.svelte';
@@ -27,7 +27,9 @@ offline may be on purpose, so neither stands out. -->
       name: machine.name,
       said: stateOf(machine),
       works: machine.on.map((work) => ({
-        name: workName(work, runs),
+        part: partName(work, runs),
+        run: shortRunName(work.job, work.run),
+        whole: wholeRunName(work.job, work.run),
         page: livePage(work.job, work.run, ...(work.part === null ? [] : [work.part])),
       })),
     })),
@@ -45,7 +47,9 @@ offline may be on purpose, so neither stands out. -->
             <span class="stack">
               {#if said}<span title={said}>{said}</span>{/if}
               {#each works as work (work.page)}
-                <a href={resolve(work.page)} title={work.name}>{work.name}</a>
+                <a href={resolve(work.page)} title={work.whole}>
+                  {#if work.part}{`${work.part}, `}{/if}<span class="whole">{work.run}</span>
+                </a>
               {/each}
             </span>
           </span>
