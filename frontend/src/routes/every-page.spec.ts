@@ -158,7 +158,7 @@ const failedTests = [
   'Board tests, failed, 2 m 00 s',
   '1 failed',
   'Dries, failed, 1 m 02 s',
-  'Dries 1 m 02 s wet',
+  '2 Dries test_power.py 1 m 02 s wet',
   'Measured values',
   '-25 %',
   'Measured values',
@@ -670,7 +670,7 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     says: {
       // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
       Failed: ['Board tests waited 22 s; for what is not recorded.'],
-      'Board tests apple': ['Boots not recorded reason not recorded'],
+      'Board tests apple': ['1 Boots test_power.py not recorded reason not recorded'],
       'Room left to each limit': ['Not recorded'],
     },
   },
@@ -695,7 +695,11 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       souschef.send(TOPIC, run({ tests: [testRun({ startedAt: null, total: null, results })] }));
     },
     says: {
-      'Board tests apple': ['2 done', 'Dries 41 s reason not recorded', 'Boots not recorded'],
+      'Board tests apple': [
+        '2 done',
+        '1 Dries test_power.py 41 s reason not recorded',
+        '2 Boots test_power.py not recorded',
+      ],
     },
   },
   'an unfinished run whose tests tell nothing': {

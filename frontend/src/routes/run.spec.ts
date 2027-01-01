@@ -5,6 +5,7 @@ import {
   getGetProjectsUrl,
   getGetRunUrl,
   getGetTestOutputUrl,
+  type Result,
   type Run,
 } from '../lib/boundary';
 import { fileOf, livePage, runPage } from '../../tests/support/addresses';
@@ -234,14 +235,15 @@ test('shows every result of a past test run in the order given, and each failure
   );
   await page.goto(runPage(JOB, '7'));
   const shown = panel(page, 'Board tests apple');
-  const failures = [
-    `failed Back after a fault TST034 1 m 02 s the arm is down assert 61.8 < 60`,
-    'error Holds 5 s the rig is gone',
-  ];
-  const rest = shown.getByRole('button', { name: '2 passed, 1 skipped' });
   for (const text of ['1 m 11 s', '2 of 4', '2 failed', '1 skipped']) await expect(shown).toContainText(text);
-  expect(await lines(rows(shown, 'Results'))).toEqual(failures);
-  const bars = shown.getByRole('group', { name: 'Time of each test' }).getByRole('img');
+  expect(await lines(rows(shown, 'Results'))).toEqual([
+    'passed 1 Starts test_power.py 41 s',
+    'skipped 2 Dries test_power.py skipped',
+    'failed 3 Back after a fault TST034 test_power.py 1 m 02 s the arm is down assert 61.8 < 60',
+    'error 4 Holds test_power.py 5 s the rig is gone',
+    'passed 5 Climbs test_power.py 2 s',
+  ]);
+  const bars = shown.getByRole('group', { name: 'Time of each test' }).getByRole('button');
   expect(await labels(bars)).toEqual([
     'Starts, passed, 41 s',
     'Dries, skipped',
@@ -250,17 +252,6 @@ test('shows every result of a past test run in the order given, and each failure
     'Climbs, passed, 2 s',
   ]);
   await expect(rows(shown, 'Key')).toHaveText(['passed', 'failed', 'skipped']);
-  await expect(rest).toHaveAttribute('aria-expanded', 'false');
-
-  await rest.click();
-
-  await expect(rest).toHaveAttribute('aria-expanded', 'true');
-  expect(await lines(rows(shown, 'Results'))).toEqual([
-    ...failures,
-    'passed Starts 41 s',
-    'skipped Dries skipped',
-    'passed Climbs 2 s',
-  ]);
 });
 
 const numbered = (count: number): string[] => Array.from({ length: count }, (_, i) => `line ${String(i + 1)}`);
@@ -288,7 +279,9 @@ for (const [name, { reason, first, folds }] of Object.entries(reasons)) {
     const shown = rows(panel(page, 'Board tests apple'), 'Results');
     const opens = shown.getByRole('button', { name: 'Show the whole reason' });
     await expect(shown).toHaveCount(1);
-    expect(await lines(shown)).toEqual([`failed Boots 41 s ${first}${folds ? ' Show the whole reason' : ''}`]);
+    expect(await lines(shown)).toEqual([
+      `failed 1 Boots test_power.py 41 s ${first}${folds ? ' Show the whole reason' : ''}`,
+    ]);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over, 'the page is wider than the window').toBeLessThanOrEqual(0);
     await expect(opens).toHaveCount(folds ? 1 : 0);
@@ -299,15 +292,15 @@ for (const [name, { reason, first, folds }] of Object.entries(reasons)) {
 
     const closes = shown.getByRole('button', { name: 'Show less' });
     await expect(closes).toHaveAttribute('aria-expanded', 'true');
-    expect(await lines(shown)).toEqual([`failed Boots 41 s ${whole} Show less`]);
+    expect(await lines(shown)).toEqual([`failed 1 Boots test_power.py 41 s ${whole} Show less`]);
     await closes.click();
-    await expect.poll(() => lines(shown)).toEqual([`failed Boots 41 s ${first} Show the whole reason`]);
+    await expect.poll(() => lines(shown)).toEqual([`failed 1 Boots test_power.py 41 s ${first} Show the whole reason`]);
   });
 }
 
 test('leaves the whole reason of a failure open while a test run goes on', async ({ page, souschef }) => {
   const failed = result({ outcome: 'failed', reason: numbered(20).join('\n') });
-  const whole = `failed Boots 41 s ${numbered(20).join(' ')} Show less`;
+  const whole = `failed 1 Boots test_power.py 41 s ${numbered(20).join(' ')} Show less`;
   souschef.send(TOPIC, run({ tests: [testRun({ total: 3, results: [failed] })] }));
   await page.goto(livePage(JOB, '7'));
   const shown = rows(panel(page, 'Board tests apple'), 'Results');
@@ -319,28 +312,34 @@ test('leaves the whole reason of a failure open while a test run goes on', async
     run({ tests: [testRun({ total: 3, results: [failed, result({ name: 'test_dries', order: 2 })] })] }),
   );
 
-  await expect.poll(() => lines(shown)).toEqual([whole, 'passed Dries 41 s']);
+  await expect.poll(() => lines(shown)).toEqual([whole, 'passed 2 Dries test_power.py 41 s']);
 });
 
 /** Results that leave tests out, and what is and what is not said of them then. */
-const partial: Record<string, { of: Parameters<typeof testRun>[0]; says: string[]; never: RegExp }> = {
+const partial: Record<string, { of: Parameters<typeof testRun>[0]; says: string[]; lists: string[]; never: RegExp }> = {
   'it was cut short': {
     of: {
       state: 'stopped',
       total: 9,
-      results: [result(), result({ name: 'test_holds', order: 2, outcome: 'unfinished', ms: null })],
+      results: [
+        result({ startedAt: at('09:00:01') }),
+        result({ name: 'test_holds', order: 2, outcome: 'unfinished', ms: null, startedAt: at('09:00:42') }),
+      ],
     },
-    says: ['7 of 9 tests not recorded', '1 passed, 1 unfinished'],
+    says: ['7 of 9 tests not recorded'],
+    lists: ['passed 1 Boots test_power.py 41 s', 'unfinished 2 Holds test_power.py unfinished'],
     never: /none failed|2 passed| of 2/,
   },
   'it broke down though no test failed': {
-    of: { state: 'failed', total: 31, results: [result()] },
-    says: ['30 of 31 tests not recorded', 'broke down', '1 passed'],
+    of: { state: 'failed', total: 31, results: [result({ startedAt: at('09:00:01') })] },
+    says: ['30 of 31 tests not recorded', 'broke down'],
+    lists: ['passed 1 Boots test_power.py 41 s'],
     never: /none failed|0 failed/,
   },
   'only its failures have names': {
     of: { state: 'failed', total: 30, results: [result({ outcome: 'failed', reason: 'wet' })] },
     says: ['29 of 30 tests not recorded', '1 failed'],
+    lists: ['failed Boots test_power.py 41 s wet'],
     never: /0 of 1|29 passed|0 passed/,
   },
   'every test failed': {
@@ -352,6 +351,7 @@ const partial: Record<string, { of: Parameters<typeof testRun>[0]; says: string[
       ],
     },
     says: ['0 of 2', '2 failed'],
+    lists: ['failed 1 Boots test_power.py 41 s wet', 'error 2 Holds test_power.py 41 s the rig is gone'],
     never: /0 passed|none failed|broke down/,
   },
   'every test was skipped': {
@@ -363,25 +363,29 @@ const partial: Record<string, { of: Parameters<typeof testRun>[0]; says: string[
       ],
     },
     says: ['none carried out', '2 skipped'],
+    lists: ['skipped 1 Boots test_power.py skipped', 'skipped 2 Holds test_power.py skipped'],
     never: /\d of \d|%|NaN|0 passed/,
   },
   'nobody knows how many tests there were': {
     of: { state: 'passed', total: null, results: [result()] },
-    says: ['number of tests not recorded', '1 passed'],
+    says: ['number of tests not recorded'],
+    lists: ['passed 1 Boots test_power.py 41 s'],
     never: / of \d|none failed|%/,
   },
   'nothing failed': {
     of: { state: 'passed', total: 1, results: [result()] },
-    says: ['1 of 1', 'none failed', '1 passed'],
+    says: ['1 of 1', 'none failed'],
+    lists: ['passed 1 Boots test_power.py 41 s'],
     never: /not rec/,
   },
   'it ended before its first test': {
     of: { state: 'stopped', total: 9, results: [] },
     says: ['Not recorded'],
+    lists: [],
     never: /none failed| of /,
   },
 };
-for (const [name, { of, says, never }] of Object.entries(partial)) {
+for (const [name, { of, says, lists, never }] of Object.entries(partial)) {
   test(`says what the results of a past test run are worth: ${name}`, async ({ page, souschef }) => {
     gives(souschef, ended({ tests: [testRun({ durationMs: 60_000, ...of })] }));
 
@@ -389,6 +393,7 @@ for (const [name, { of, says, never }] of Object.entries(partial)) {
 
     const shown = panel(page, 'Board tests apple');
     for (const text of says) await expect(shown).toContainText(text);
+    expect(await lines(rows(shown, 'Results'))).toEqual(lists);
     await expect(shown).not.toContainText(never, { useInnerText: true });
   });
 }
@@ -416,7 +421,10 @@ test('shows what is left to each limit, the thinnest first, and the requirement 
     value({ name: 'wake time', value: 75, limits: [max(60, null, -15)], left: -0.25, standing: 'beyond' }),
     value({ name: 'resets', value: 3, unit: null, limits: [max(0, 'SRS007', -3)], left: null, standing: 'beyond' }),
   ];
-  const results = [result({ values }), result({ name: 'test_wakes', order: 2, values: others })];
+  const results = [
+    result({ name: 'test_boots[SRS012]', values }),
+    result({ name: 'test_wakes[TST031]', order: 2, values: others }),
+  ];
   gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 60_000, results })] }));
 
   await page.goto(runPage(JOB, '7'));
@@ -424,12 +432,12 @@ test('shows what is left to each limit, the thinnest first, and the requirement 
   const shown = panel(page, 'Room left to each limit');
   await expect(rows(shown, 'Measured values')).toHaveCount(6);
   expect(await lines(rows(shown, 'Measured values'))).toEqual([
-    'resets 3 beyond at most 0 SRS007 3 beyond',
-    'wake time 75 s -25 % at most 60 s requirement not recorded 15 s beyond',
-    'supply 4.9 V 2 % at most 5 V SRS001 0.1 V left at least 4.5 V SRS002 0.4 V left',
-    'boot time 40 s 33 % at most 60 s SRS012 20 s left',
-    'noise 12 dB limit not recorded',
-    'stalls 0 at most 0 SRS007 0 left',
+    'resets Wakes TST031 3 beyond at most 0 SRS007 3 beyond',
+    'wake time Wakes TST031 75 s -25 % at most 60 s requirement not recorded 15 s beyond',
+    'supply Boots SRS012 4.9 V 2 % at most 5 V SRS001 0.1 V left at least 4.5 V SRS002 0.4 V left',
+    'boot time Boots 40 s 33 % at most 60 s SRS012 20 s left',
+    'noise Boots SRS012 12 dB limit not recorded',
+    'stalls Boots SRS012 0 at most 0 SRS007 0 left',
   ]);
   await expect(rows(shown, 'Key')).toHaveText(['limit', 'less than 10 % left', 'beyond the limit']);
 });
@@ -539,12 +547,14 @@ test('shows a run to its end while someone watches, with the same part chosen', 
 
   const first = result({ name: 'test_starts', order: 1 });
   goes([testRun({ results: [first] }), later]);
-  await expect.poll(() => lines(rows(shown, 'Results'))).toEqual(['passed Starts 41 s']);
+  await expect.poll(() => lines(rows(shown, 'Results'))).toEqual(['passed 1 Starts test_power.py 41 s']);
   await expect(shown).toContainText('1 of 2');
 
   const second = result({ name: 'test_dries', order: 2, outcome: 'failed', ms: 1000, reason: 'wet' });
   goes([testRun({ state: 'failed', durationMs: 1_500_000, results: [second, first] }), later]);
-  await expect.poll(() => lines(rows(shown, 'Results'))).toEqual(['failed Dries 1 s wet']);
+  await expect
+    .poll(() => lines(rows(shown, 'Results')))
+    .toEqual(['passed 1 Starts test_power.py 41 s', 'failed 2 Dries test_power.py 1 s wet']);
   await expect.poll(() => lines(chosen(page))).toEqual(['failed Board tests 25 m 00 s']);
 
   goes(
@@ -590,7 +600,7 @@ test('says that a build is between two steps', async ({ page, souschef }) => {
   await expect(panel(page, 'Build apple')).toContainText('Between steps');
 });
 
-test('shows how far a test run is, and its failures first', async ({ page, souschef }) => {
+test('shows how far a test run is, and each test so far in the order they ran', async ({ page, souschef }) => {
   const reason = 'AssertionError: back after 61.8 s\nassert 61.8 < 60';
   const results = [
     result({ name: 'TestPower::test_back_after_a_fault[TST034]', order: 2, outcome: 'failed', ms: 61_800, reason }),
@@ -603,19 +613,12 @@ test('shows how far a test run is, and its failures first', async ({ page, sousc
   souschef.send(TOPIC, run({ tests: [testRun({ total: 31, results })] }));
   await page.goto(livePage(JOB, '7'));
   const shown = panel(page, 'Board tests apple');
-  const list = rows(shown, 'Results');
-  const first = [
-    'failed Back after a fault TST034 1 m 02 s AssertionError: back after 61.8 s assert 61.8 < 60',
-    'error Holds 5 s the rig is gone',
-    'passed Climbs 2 s',
-    'skipped Dries skipped',
-  ];
   await expect(shown).toContainText('running 30 m 00 s');
   await expect(shown).toContainText('5 of 31');
   await expect(shown).toContainText('2 failed');
   expect(await lines(rows(shown, 'Test on now'))).toEqual(['Boots TST035 12 s']);
-  const bars = shown.getByRole('group', { name: 'Time of each test' }).getByRole('img');
-  expect(await bars.evaluateAll((all) => all.map((bar) => bar.getAttribute('aria-label')))).toEqual([
+  const bars = shown.getByRole('group', { name: 'Time of each test' }).getByRole('button');
+  expect(await labels(bars)).toEqual([
     'Starts, passed, 41 s',
     'Back after a fault TST034, failed, 1 m 02 s',
     'Dries, skipped',
@@ -625,8 +628,14 @@ test('shows how far a test run is, and its failures first', async ({ page, sousc
   ]);
   await expect(rows(shown, 'Key')).toHaveText(['passed', 'failed', 'skipped', 'on now', 'still to come']);
 
-  await expect(list).toHaveCount(5);
-  expect(await lines(list)).toEqual([...first, 'passed Starts 41 s']);
+  expect(await lines(rows(shown, 'Results'))).toEqual([
+    'passed 1 Starts test_power.py 41 s',
+    'failed 2 Back after a fault TST034 test_power.py 1 m 02 s AssertionError: back after 61.8 s assert 61.8 < 60',
+    'skipped 3 Dries test_power.py skipped',
+    'error 4 Holds test_power.py 5 s the rig is gone',
+    'passed 5 Climbs test_power.py 2 s',
+    'running 6 Boots TST035 test_power.py 12 s',
+  ]);
 });
 
 test('names no failure while there is none, and only what is in view', async ({ page, souschef }) => {
@@ -650,6 +659,219 @@ test('lists no result of a test run that has none yet', async ({ page, souschef 
   for (const text of ['0 of 2', 'none failed']) await expect(shown).toContainText(text);
   await expect(shown.getByRole('list', { name: 'Results', exact: true })).toHaveCount(0);
 });
+
+/** The tests of a run, each to be opened. */
+const opener = (page: Page, name: RegExp): Locator =>
+  panel(page, 'Board tests apple').getByRole('list', { name: 'Results', exact: true }).getByRole('button', { name });
+const bar = (page: Page, name: RegExp): Locator =>
+  panel(page, 'Board tests apple').getByRole('group', { name: 'Time of each test' }).getByRole('button', { name });
+const opened = (page: Page): Locator =>
+  panel(page, 'Board tests apple').getByRole('group', { name: 'This test', exact: true });
+/** More tests than a window holds; the last has failed and measured a value. */
+const many = [
+  ...Array.from({ length: 40 }, (_, i) => result({ name: `test_step_${String(i + 1)}`, order: i + 1 })),
+  result({ name: 'test_wakes[TST031]', order: 41, outcome: 'failed', reason: 'late', values: [value()] }),
+];
+
+/** What one can press to open a test, besides its row. */
+const ways: Record<string, (page: Page) => Promise<void>> = {
+  'its bar': (page) => bar(page, /^Wakes/).click(),
+  'its bar, from the keyboard': (page) => bar(page, /^Wakes/).press('Enter'),
+  'a value it measured': (page) =>
+    rows(panel(page, 'Room left to each limit'), 'Measured values').getByRole('button', { name: /^boot time/ }).click(),
+};
+for (const [name, press] of Object.entries(ways)) {
+  test(`opens a test at its place among the others: ${name}`, async ({ page, souschef }) => {
+    gives(souschef, ended({ tests: [testRun({ state: 'failed', durationMs: 1000, total: 41, results: many })] }));
+    await page.goto(runPage(JOB, '7'));
+    await expect(opener(page, /Wakes/)).toHaveAttribute('aria-expanded', 'false');
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await expect(opener(page, /Wakes/)).not.toBeInViewport();
+
+    await press(page);
+
+    await expect(opener(page, /Wakes/)).toHaveAttribute('aria-expanded', 'true');
+    await expect(opener(page, /Wakes/)).toBeInViewport();
+    await expect(opened(page)).toContainText('41 of 41');
+
+    await press(page);
+    await expect(opener(page, /Wakes/), 'it leads there again').toHaveAttribute('aria-expanded', 'true');
+  });
+}
+
+test('opens one test at a time, and shuts it when it is pressed again', async ({ page, souschef }) => {
+  const results = [result(), result({ name: 'test_dries', order: 2 })];
+  gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, results })] }));
+  await page.goto(runPage(JOB, '7'));
+  await expect(opened(page)).toHaveCount(0);
+
+  await opener(page, /Boots/).click();
+  await expect(opened(page)).toContainText('test_boots');
+
+  await opener(page, /Dries/).click();
+  await expect(opened(page)).toHaveCount(1);
+  await expect(opened(page)).toContainText('test_dries');
+  await expect(opener(page, /Boots/)).toHaveAttribute('aria-expanded', 'false');
+
+  await opener(page, /Dries/).click();
+  await expect(opened(page)).toHaveCount(0);
+  await expect(opener(page, /Dries/)).toHaveAttribute('aria-expanded', 'false');
+});
+
+const limited = (kind: 'max' | 'min', limit: number, requirement: string | null, distance: number) =>
+  ({ kind, bound: limit, requirement, distance }) as const;
+/** A test, and what it says once it is opened; it is the third of five. */
+const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boolean; says: string }> = {
+  'one of which all is known': {
+    of: {
+      name: 'TestPower::test_back_after_a_fault[TST034]',
+      outcome: 'failed',
+      startedAt: at('09:01:12'),
+      ms: 62_000,
+      reason: 'late',
+      values: [
+        value({ name: 'wake time', value: 75, limits: [limited('max', 60, 'SRS012', -15)] }),
+        value({
+          name: 'supply',
+          value: 4.9,
+          unit: 'V',
+          limits: [limited('max', 5, 'SRS001', 0.1), limited('min', 4.5, 'SRS012', 0.4)],
+        }),
+        value({ name: 'noise', value: 12, unit: 'dB', limits: [], left: null, standing: null }),
+      ],
+    },
+    says:
+      'Name TestPower::test_back_after_a_fault[TST034] File checks/board/test_power.py Requirement SRS012 SRS001 ' +
+      'Place 3 of 5 Started 09:01:12 Took 1 m 02 s Outcome failed Measured ' +
+      'wake time 75 s at most 60 s SRS012 15 s beyond ' +
+      'supply 4.9 V at most 5 V SRS001 0.1 V left at least 4.5 V SRS012 0.4 V left ' +
+      'noise 12 dB limit not recorded Open the log at this test',
+  },
+  'one of which little is known': {
+    of: { ms: null },
+    says:
+      'Name test_boots File checks/board/test_power.py Place 3 of 5 Started not recorded Took not recorded ' +
+      'Outcome passed Open the log',
+  },
+  'one whose place is not known': {
+    of: {},
+    total: 30,
+    says:
+      'Name test_boots File checks/board/test_power.py Started not recorded Took 41 s Outcome passed Open the log',
+  },
+  'one that was skipped': {
+    of: { outcome: 'skipped', ms: null, startedAt: at('09:01:12') },
+    says:
+      'Name test_boots File checks/board/test_power.py Place 3 of 5 Started 09:01:12 Outcome skipped ' +
+      'Open the log at this test',
+  },
+  'the one on now': {
+    of: { outcome: 'running', ms: null, startedAt: at('11:59:48') },
+    total: 31,
+    live: true,
+    says:
+      'Name test_boots File checks/board/test_power.py Place 3 of 31 Started 11:59:48 Took 12 s Outcome on now ' +
+      'Open the log at this test',
+  },
+};
+for (const [name, { of, total = 5, live, says }] of Object.entries(tellings)) {
+  test(`says all that is known of an opened test: ${name}`, async ({ page, souschef }) => {
+    const others = [1, 2, 4, 5].map((order) => result({ name: `test_other_${String(order)}`, order }));
+    const results = [...(live ? others.slice(0, 2) : others), result({ order: 3, ...of })];
+    gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, total, results })] }));
+    souschef.send(TOPIC, run({ tests: [testRun({ total, results })] }));
+    await page.goto((live ? livePage : runPage)(JOB, '7'));
+
+    await opener(page, /Boots|Back after/).click();
+
+    await expect.poll(() => lines(opened(page))).toEqual([says]);
+  });
+}
+
+test('leaves an opened test open while its test run goes on and ends', async ({ page, souschef }) => {
+  const on = result({ outcome: 'running', ms: null, startedAt: at('11:59:48') });
+  const over = result({ startedAt: at('11:59:48'), ms: 9000 });
+  const next = result({ name: 'test_dries', order: 2, startedAt: at('11:59:57'), ms: 2000 });
+  souschef.send(TOPIC, run({ tests: [testRun({ results: [on] })] }));
+  await page.goto(livePage(JOB, '7'));
+  await opener(page, /Boots/).click();
+  await expect(opened(page)).toContainText('on now');
+
+  souschef.send(TOPIC, run({ tests: [testRun({ results: [over, next] })] }));
+  await expect(opener(page, /Dries/)).toBeVisible();
+  await expect(opened(page)).toContainText(/Took\s+9 s\s+Outcome\s+passed/, { useInnerText: true });
+
+  souschef.send(TOPIC, run({ tests: [testRun({ state: 'passed', durationMs: 11_000, results: [over, next] })] }));
+  await expect(panel(page, 'Room left to each limit')).toBeVisible();
+  await expect(opener(page, /Boots/)).toHaveAttribute('aria-expanded', 'true');
+  await expect(opened(page)).toContainText('test_boots');
+});
+
+for (const live of [false, true]) {
+  test(`leads to the place of a test in the log of ${live ? 'an unfinished' : 'a past'} run`, async ({
+    page,
+    souschef,
+  }) => {
+    const name = 'test_back-to-back[TST034]';
+    const begins = (time: string): string => `[2030-01-15T${time}Z] checks/board/test_power.py::${name} `;
+    const filling = Array.from({ length: 500 }, (_, i) => `[2030-01-15T09:00:00.000Z] line ${String(i)}`);
+    // Another kind of machine runs the same test in the same run.
+    const log = [...filling, begins('09:01:12.345'), ...filling, begins('09:01:12.346'), ...filling].join('\n');
+    await page.context().route(
+      (url) => url.pathname === LOG,
+      (route) => route.fulfill({ contentType: 'text/plain; charset=utf-8', body: log }),
+    );
+    const results = [result({ name, startedAt: at('09:01:12.346') })];
+    gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, total: 1, results })] }));
+    souschef.send(TOPIC, run({ tests: [testRun({ total: 1, results })] }));
+    await page.goto((live ? livePage : runPage)(JOB, '7'));
+    await opener(page, /Back-to-back/).click();
+
+    const arrives = page.context().waitForEvent('page');
+    await opened(page).getByRole('link', { name: 'Open the log at this test', exact: true }).click();
+    const reading = await arrives;
+
+    const inView = (line: string): Promise<boolean> =>
+      reading.evaluate((text) => {
+        const shown = document.querySelector('pre')?.firstChild;
+        const from = shown?.textContent?.indexOf(text) ?? -1;
+        if (!shown || from < 0) return false;
+        const range = document.createRange();
+        range.setStart(shown, from);
+        range.setEnd(shown, from + text.length);
+        const { top, bottom } = range.getBoundingClientRect();
+        return top >= 0 && bottom <= window.innerHeight;
+      }, line);
+    await expect.poll(() => inView(begins('09:01:12.346'))).toBe(true);
+    expect(await inView(begins('09:01:12.345')), 'the same test on the other kind of machine').toBe(false);
+  });
+}
+
+/** What an opened test has of a log in which its place is not known, or that is gone. */
+const logs: Record<string, { of: Partial<Run>; startedAt: number | null; says: string; to: string[] }> = {
+  'nobody knows where in it': { of: {}, startedAt: null, says: 'Open the log', to: [LOG] },
+  'it was deleted': {
+    of: { log: 'deleted' },
+    startedAt: at('09:01:12'),
+    says: 'Jenkins has deleted this log.',
+    to: [],
+  },
+};
+for (const [name, { of, startedAt, says, to }] of Object.entries(logs)) {
+  test(`offers of the log of a test what there is: ${name}`, async ({ page, souschef }) => {
+    const results = [result({ startedAt })];
+    gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, total: 1, results })], ...of }));
+    await page.goto(runPage(JOB, '7'));
+
+    await opener(page, /Boots/).click();
+
+    await expect(opened(page)).toContainText(says);
+    const links = opened(page).getByRole('link');
+    expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')))).toEqual(to);
+  });
+}
 
 /** What the test that is on has written, in the panel of its test run. */
 const OUTPUT = getGetTestOutputUrl(JOB, '7', 'apple.check');
