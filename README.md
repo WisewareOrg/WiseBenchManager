@@ -126,7 +126,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    record_property("measured:boot time", '{"value": 41.2, "unit": "s", "max": 60, "max_requirement": "SRS012"}')
    ```
 
-3. **What a build leaves.** BitBake's console output names every task with its time, the layers and what the cache lacked, so nothing more is needed for that (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats` and `buildhistory/images`, both of them text. A second build of the same lane in one run is `<lane>~2`; a build inside a test has none.
+3. **What a build leaves.** BitBake's console output names every task with its time, the layers, how many outputs the caches lacked and which were made again, so nothing more is needed for that (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats` and `buildhistory/images`, both of them text. A second build of the same lane in one run is `<lane>~2`; a build inside a test has none.
 
    ```groovy
    sh '''
@@ -137,16 +137,23 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    archiveArtifacts artifacts: "records/${MACHINE}.tar.gz", allowEmptyArchive: true
    ```
 
-   What the caches lacked, why something was made again and what depends on what cannot be told from those. For that the archive holds one more file at its root, `build.json`, distilled from BitBake's signatures ([ADR 0008 rev 1](docs/decisions/0008-archive-one-distilled-signature-file.md)):
+   Why something was made again and what depends on what cannot be told from those. For that the archive holds two more files at its root, made from BitBake's own signature files (`*.sigdata.*`):
 
-   ```json
-   {"v": 1,
-    "missed": ["wpewebkit:do_package"],
-    "tasks": {"wpewebkit:do_compile": {"hash": "…", "out": "…", "needs": ["wpewebkit:do_configure"],
-                                       "inputs": {"SRC_URI": "1f0c2a9b", "fix.patch": "77ab01c2"}}}}
+   - `signatures.txt`: the path of each signature file, one a line. The path names the recipe, which the file itself does not.
+   - `signatures.zst`: the contents of those files, unpacked, one after the other in that order, and packed together with zstd in a window of at most 32 MB (`--long=25`).
+
+   They are BitBake's own files, so that a pipeline needs only a few lines of shell and no program that knows their form; Souschef distils them. They are packed together because each is nearly the same as the next: 329 MB of them take 3.3 MB, and 69 MB as BitBake packs them.
+
+   ```sh
+   rm -f "build/tmp-$MACHINE"/cache/bb_cache_SiggenRecipeInfo.dat*
+   find "build/tmp-$MACHINE/stamps" -name '*.sigdata.*' -delete
+   # in the build's environment, its output kept off the run's log: bitbake -S none <targets>
+   cd build
+   find "tmp-$MACHINE/stamps" -name '*.sigdata.*' | sort > signatures.txt
+   xargs zstd -dqc < signatures.txt | zstd -q --long=25 > signatures.zst
    ```
 
-   `missed` are the outputs that were looked for in the build caches and not found. `tasks` has every task of what was built, a task being `<recipe>:do_<task>`: `hash` is BitBake's task hash and `out` its unified hash, `needs` are the tasks it needs, and `inputs` has a short digest of each variable and file that it is made from, a taint included. `bitbake -S none <targets>` writes the signatures of all of them; a normal build writes only a few. A file with another `v`, or one that is damaged, counts as not recorded.
+   `bitbake -S none <targets>` writes the signatures of all tasks; a normal build writes only a few. It comes after the build, because only then is each task's unified hash settled. What was there before goes first: BitBake removes no old signature file, and does not notice that its cache of the recipes for `-S` is out of date. Files that are damaged, or that do not fit the list, count as not recorded.
 
 ## How it works
 
