@@ -96,6 +96,27 @@ test('shows how a past run and each part of it ended, when, and what each waited
   );
 });
 
+test('shows a past run whose end nobody knows', async ({ page, souschef }) => {
+  const builds = [build({ state: 'unknown', startedAt: at('09:10:00') })];
+  gives(souschef, ended({ state: 'unknown', endedAt: null, builds }));
+
+  await page.goto(runPage(JOB, '7'));
+
+  const head = panel(page, 'orchard #7');
+  await expect(head).toContainText('how long is not recorded');
+  expect(await lines(rows(head, 'apple'))).toEqual(['unknown Build not recorded']);
+  await expect(head.getByRole('group', { name: 'When each part ran' }).getByRole('img')).toHaveCount(0);
+});
+
+test('says in the words of Jenkins what a part waited for', async ({ page, souschef }) => {
+  const waits = [{ from: at('09:00:00'), until: at('09:00:10'), holder: holder() }];
+  gives(souschef, ended({ builds: [build({ state: 'passed', startedAt: at('09:00:10'), durationMs: 1000, waits })] }));
+
+  await page.goto(runPage(JOB, '7'));
+
+  await expect(panel(page, 'orchard #7')).toContainText('Build waited 10 s: Waiting for next available executor.');
+});
+
 /** The run of each address, and the part that is then chosen. */
 const choices: Record<string, { of: Partial<Run>; part?: string; is: string }> = {
   'the one that the address names': {
@@ -203,6 +224,33 @@ const partial: Record<string, { of: Parameters<typeof testRun>[0]; says: string[
     of: { state: 'failed', total: 30, results: [result({ outcome: 'failed', reason: 'wet' })] },
     says: ['29 of 30 tests not recorded', '1 failed'],
     never: /0 of 1|29 passed|0 passed/,
+  },
+  'every test failed': {
+    of: {
+      state: 'failed',
+      results: [
+        result({ outcome: 'failed', reason: 'wet' }),
+        result({ name: 'test_holds', order: 2, outcome: 'error', reason: 'the rig is gone' }),
+      ],
+    },
+    says: ['0 of 2', '2 failed'],
+    never: /0 passed|none failed|broke down/,
+  },
+  'every test was skipped': {
+    of: {
+      state: 'passed',
+      results: [
+        result({ outcome: 'skipped', ms: null }),
+        result({ name: 'test_holds', order: 2, outcome: 'skipped', ms: null }),
+      ],
+    },
+    says: ['none carried out', '2 skipped'],
+    never: / of |%|NaN|0 passed/,
+  },
+  'nobody knows how many tests there were': {
+    of: { state: 'passed', total: null, results: [result()] },
+    says: ['number of tests not recorded', '1 passed'],
+    never: / of \d|none failed|%/,
   },
   'nothing failed': {
     of: { state: 'passed', total: 1, results: [result()] },
@@ -441,7 +489,7 @@ test('shows what has changed of a past run once the past has', async ({ page, so
 });
 
 /** A run that there is nothing to show of, and what the page says instead. */
-const absent: Record<string, { given: (souschef: Souschef) => void; at: string; says: string }> = {
+const absent: Record<string, { given: (souschef: Souschef, page: Page) => unknown; at: string; says: string }> = {
   'a past run that Souschef does not know': {
     given: (souschef) => {
       souschef.fails(getGetRunUrl(JOB, '7'), 404);
@@ -463,10 +511,19 @@ const absent: Record<string, { given: (souschef: Souschef) => void; at: string; 
     at: runPage(JOB, '7'),
     says: 'This run cannot be read.',
   },
+  'a past run while nobody answers': {
+    given: (_souschef, page) =>
+      page.route(
+        (url) => url.pathname === getGetRunUrl(JOB, '7'),
+        (route) => route.abort('connectionrefused'),
+      ),
+    at: runPage(JOB, '7'),
+    says: 'This run cannot be read.',
+  },
 };
 for (const [name, { given, at: address, says }] of Object.entries(absent)) {
   test(`says that there is nothing to show of ${name}`, async ({ page, souschef }) => {
-    given(souschef);
+    await given(souschef, page);
 
     await page.goto(address);
 
