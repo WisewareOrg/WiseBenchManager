@@ -265,7 +265,7 @@ func building(run *boundary.Run) []string {
 func forget(details map[string]boundary.BuildDetail, builds []string) {
 	for _, part := range builds {
 		if d, made := details[part]; made {
-			d.Rebuilt = nil
+			d.Outputs, d.Rebuilt = nil, nil
 			details[part] = d
 		}
 	}

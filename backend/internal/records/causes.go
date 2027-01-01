@@ -10,16 +10,19 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 )
 
-// makes are the tasks that make an output which a build cache can hold, or that lead to one: those up to the install, and
-// those that Yocto lists in SSTATETASKS.
-var makes = []string{
-	"fetch", "unpack", "patch", "configure", "compile", "install",
-	"collect_packagedata", "create_image_sbom_spdx", "create_image_spdx", "create_package_spdx", "create_rootfs_spdx",
-	"create_runtime_spdx", "create_spdx", "deploy", "deploy_archives", "deploy_source_date_epoch", "gcc_stash_builddir",
-	"image_complete", "image_qa", "locked_sigs", "package", "package_qa", "package_write_deb", "package_write_ipk",
-	"package_write_rpm", "packagedata", "populate_lic", "populate_sdk", "populate_sdk_ext", "populate_sysroot", "recipe_qa",
-	"sign_images", "stash_locale",
-}
+// leads are the tasks that lead to an output which a build cache can hold, and caches those that make one: Yocto lists them
+// in SSTATETASKS.
+var (
+	leads  = []string{"fetch", "unpack", "patch", "configure", "compile", "install"}
+	caches = []string{
+		"collect_packagedata", "create_image_sbom_spdx", "create_image_spdx", "create_package_spdx", "create_rootfs_spdx",
+		"create_runtime_spdx", "create_spdx", "deploy", "deploy_archives", "deploy_source_date_epoch", "gcc_stash_builddir",
+		"image_complete", "image_qa", "locked_sigs", "package", "package_qa", "package_write_deb", "package_write_ipk",
+		"package_write_rpm", "packagedata", "populate_lic", "populate_sdk", "populate_sdk_ext", "populate_sysroot", "recipe_qa",
+		"sign_images", "stash_locale",
+	}
+	makes = slices.Concat(leads, caches)
+)
 
 // Signature is what a task was made from. Hash is BitBake's own of all of that, and Out its unified one, which stays when
 // the output is the same as before. Inputs has a digest of each variable and file, and Needs the tasks whose output it takes.
@@ -109,6 +112,24 @@ func rebuilt(calls []*bitbake.Call, steps []boundary.BuildStep) []boundary.Rebui
 	return out
 }
 
+// outputs are those that the calls made again and that a build cache can hold, by name, also where the step failed. Like what
+// was made again they are empty without a call, and nil where the calls are.
+func outputs(calls []*bitbake.Call) []boundary.Output {
+	if calls == nil {
+		return nil
+	}
+	out := []boundary.Output{}
+	for _, t := range tasks(calls) {
+		if slices.Contains(caches, t.Step) && !slices.Contains(out, boundary.Output(t)) {
+			out = append(out, boundary.Output(t))
+		}
+	}
+	slices.SortFunc(out, func(a, b boundary.Output) int {
+		return cmp.Or(cmp.Compare(a.Software, b.Software), cmp.Compare(a.Step, b.Step))
+	})
+	return out
+}
+
 // tasks are those that the calls started, but for those that take an output from the caches.
 func tasks(calls []*bitbake.Call) []Task {
 	var out []Task
@@ -122,18 +143,26 @@ func tasks(calls []*bitbake.Call) []Task {
 	return out
 }
 
-// Unmade says whether a build that did not pass may have left a piece of software unmade: it made an output of it
-// again and is not known to have finished the step that makes it, or nothing says what it made again. Now is the build that
-// is compared with it.
+// Unmade says whether a build that did not pass may have left a piece of software unmade. It did not when it finished every
+// output of the piece that the build now made again, or took it from the caches. Where the build now came to no output of the
+// piece, nothing tells.
 func Unmade(state boundary.PartState, did, now boundary.BuildDetail, software string) bool {
 	if state == boundary.PartStatePassed {
 		return false
 	}
-	return did.Outputs == nil || slices.ContainsFunc(did.Outputs, func(m boundary.Output) bool {
-		return m.Software == software && !slices.ContainsFunc(did.Steps, func(s boundary.BuildStep) bool {
-			return s.Software == software && s.Step == m.Step && s.State == boundary.StepStatePassed
-		})
-	})
+	again := 0
+	for _, o := range now.Outputs {
+		if o.Software != software {
+			continue
+		}
+		again++
+		if !slices.ContainsFunc(did.Steps, func(s boundary.BuildStep) bool {
+			return s.Software == software && strings.TrimSuffix(s.Step, "_setscene") == o.Step && s.State == boundary.StepStatePassed
+		}) {
+			return true
+		}
+	}
+	return again == 0
 }
 
 // Explain gives what a build made again, with every change that set each piece off. Before gives the signatures of the build
@@ -163,7 +192,7 @@ func Explain(of boundary.BuildDetail, calls []*bitbake.Call, now Signatures, bef
 			return cmp.Or(cmp.Compare(a.Software, b.Software), cmp.Compare(a.Step, b.Step))
 		})
 		r.Causes = s.causes
-		if !s.changed && slices.ContainsFunc(of.Outputs, func(m boundary.Output) bool { return m.Software == r.Software }) {
+		if !s.changed && slices.ContainsFunc(of.Outputs, func(o boundary.Output) bool { return o.Software == r.Software }) {
 			r.Causes, r.NotHeld = []boundary.Cause{}, true
 		}
 	}
