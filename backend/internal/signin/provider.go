@@ -3,9 +3,11 @@ package signin
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -49,6 +51,26 @@ func errorCode(named string) string {
 	return "no error code of OAuth"
 }
 
+// watched carries requests to the provider, and logs why it cannot be reached or the HTTP status with which it refuses. Of the
+// errors only those of the connection are told: others can quote the provider's answer.
+type watched struct{ http.RoundTripper }
+
+func (w watched) RoundTrip(r *http.Request) (*http.Response, error) {
+	res, err := w.RoundTripper.RoundTrip(r)
+	_, cut := errors.AsType[net.Error](err)
+	_, distrusted := errors.AsType[*tls.CertificateVerificationError](err)
+	due, _ := r.Context().Deadline()
+	switch {
+	case err == nil && res.StatusCode >= http.StatusBadRequest:
+		log.Printf("the sign-in provider answered HTTP %d", res.StatusCode)
+	case err != nil && !time.Now().Before(due): // what the error says then is left to chance
+		log.Print("the sign-in provider did not answer in time")
+	case cut || distrusted:
+		log.Printf("the sign-in provider cannot be reached: %q", err.Error())
+	}
+	return res, err
+}
+
 // provider is the OpenID Connect provider that says who somebody is.
 type provider struct {
 	issuer string
@@ -64,7 +86,7 @@ type provider struct {
 
 func newProvider(issuer, id, secret, back string, groups []string, over http.RoundTripper) *provider {
 	return &provider{
-		issuer: issuer, groups: groups, client: &http.Client{Timeout: timeout, Transport: over},
+		issuer: issuer, groups: groups, client: &http.Client{Timeout: timeout, Transport: watched{over}},
 		config: oauth2.Config{
 			ClientID: id, ClientSecret: secret, RedirectURL: back, Scopes: []string{oidc.ScopeOpenID, "profile", "groups"},
 		},
@@ -149,7 +171,7 @@ func (p *provider) identify(ctx context.Context, code string, started url.Values
 	ctx = oidc.ClientContext(ctx, p.client)
 	token, err := config.Exchange(ctx, code, oauth2.VerifierOption(started.Get("verifier")))
 	if refusal, is := errors.AsType[*oauth2.RetrieveError](err); is {
-		return "", fmt.Errorf("the provider refused to trade the code: HTTP %d, %s", refusal.Response.StatusCode, errorCode(refusal.ErrorCode))
+		return "", fmt.Errorf("the provider refused to trade the code with %s", errorCode(refusal.ErrorCode))
 	}
 	if err != nil {
 		return "", errNoTrade
