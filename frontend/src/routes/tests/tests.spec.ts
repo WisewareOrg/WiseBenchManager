@@ -255,6 +255,8 @@ for (const [name, { address, says, lacks, left }] of Object.entries(questions)) 
 test('shows a run that ends while someone looks, and leaves an opened one open', async ({ page, souschef }) => {
   gives(souschef, [failed(1)], [latestResult({ state: 'failed', passed: 0, failed: 1 })]);
   const first = list(page).getByRole('button', { name: /orchard #1 / });
+  /** The test runs, without the failures in an opened one. */
+  const runs = rows(list(page), 'Tests').filter({ hasText: /orchard #/ });
   await page.goto(HERE);
   await first.click();
   await expect(rows(latest(page), 'Latest results')).toHaveText([/1 failed\s+orchard #1/]);
@@ -262,7 +264,7 @@ test('shows a run that ends while someone looks, and leaves an opened one open',
   gives(souschef, [row(2), failed(1)], [latestResult({ run: '2' })]);
   souschef.send('status', status({ history: 2 }));
 
-  await expect(rows(list(page), 'Tests')).toHaveText([/orchard #2/, /orchard #1/]);
+  await expect(runs).toHaveText([/orchard #2/, /orchard #1/]);
   await expect(rows(latest(page), 'Latest results')).toHaveText([/1 passed\s+orchard #2/]);
   await expect(first).toHaveAttribute('aria-expanded', 'true');
   await expect(rows(list(page), 'Failures')).toHaveText([/wet/]);

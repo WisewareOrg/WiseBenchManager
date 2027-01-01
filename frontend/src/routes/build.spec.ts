@@ -72,6 +72,21 @@ test('shows the steps of each piece of software with their start and their time'
   expect(await lines(rows(timeline(page), 'Steps of stone'))).toEqual(['package setscene from 2 s 1 s, stopped']);
 });
 
+test('begins with the first step where the start of the build is not recorded', async ({ page, souschef }) => {
+  const steps = [
+    step({ software: 'water', start: at('09:00:12'), ms: 30_000 }),
+    step({ step: 'fetch', start: at('09:00:05'), ms: 7000 }),
+  ];
+  gives(souschef, { steps }, { startedAt: null });
+  await page.goto(HERE);
+
+  await pieces(page).filter({ hasText: 'fruit' }).click();
+  await expect.poll(() => lines(rows(timeline(page), 'Steps of fruit'))).toEqual(['fetch from 0 s 7 s']);
+
+  await pieces(page).filter({ hasText: 'water' }).click();
+  await expect.poll(() => lines(rows(timeline(page), 'Steps of water'))).toEqual(['compile from 7 s 30 s']);
+});
+
 test('shows the 24 pieces that took the longest, and all of them on demand', async ({ page, souschef }) => {
   const steps = Array.from({ length: 26 }, (_, i) =>
     step({ software: `piece-${String(i)}`, start: at('09:00:00') + i, ms: 60_000 + i * 1000 }),
@@ -116,6 +131,35 @@ test('tells how much of the processor and the memory was in use at each moment',
 
   await expect(moment).toHaveAttribute('aria-valuetext', first);
 });
+
+/** Builds that recorded one of the two alone, from the second stretch on, and what is read out first. */
+const alone: Record<
+  string,
+  { processor: Array<number | null>; memory: Array<number | null>; says: string; lacks: string }
+> = {
+  'the processor': {
+    processor: [null, 0.7],
+    memory: [null, null],
+    says: '1 m 40 s: processor 70 %, no memory figure',
+    lacks: 'Memory in use Not recorded',
+  },
+  'the memory': {
+    processor: [null, null],
+    memory: [null, 0.4],
+    says: '1 m 40 s: no processor figure, memory 40 %',
+    lacks: 'Processor in use Not recorded',
+  },
+};
+for (const [name, { processor, memory, says, lacks }] of Object.entries(alone)) {
+  test(`reads out the first figure of the only one that a build recorded: ${name}`, async ({ page, souschef }) => {
+    gives(souschef, { load: { bucketMs: 100_000, processor, memory } });
+
+    await page.goto(HERE);
+
+    await expect(timeline(page).getByRole('slider', { name: 'Moment' })).toHaveAttribute('aria-valuetext', says);
+    await expect(timeline(page)).toContainText(lacks, { useInnerText: true });
+  });
+}
 
 test('has no moment to choose where a build recorded neither', async ({ page, souschef }) => {
   gives(souschef, { load: { bucketMs: 100_000, processor: [null, null], memory: [null, null] } });
