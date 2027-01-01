@@ -12,7 +12,7 @@ ref: ''
 references:
 - keyword: func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole
   path: backend/cmd/souschef_test.go
-  sha: 96dfac1bccb5f197738aa46e9847e2e8f5bc53451ad1ca11946efa942407e39f
+  sha: 0d1359638bbc5aff21b06df6231f786952c4d2d3d5bd1b3c1cfbc8380bf81ae9
   type: file
 - keyword: func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell
   path: backend/cmd/live_test.go
@@ -22,7 +22,7 @@ references:
   path: frontend/src/routes/now.spec.ts
   sha: 0ef1b43493aa184259e133eef3c88feafaf50f42c1b0458ec851b236df8b4021
   type: file
-reviewed: W32IXmdQL0as49yLn-P3omCD0jgRVK06vOQV6MwGKvE=
+reviewed: cw_eugPBJWlWX6A1aH92ZusS4pxbdC2FprtD8TgLZbg=
 status: accepted
 text: |
   Given a CI server that holds a run whose details cannot be read, among others that can. Look at

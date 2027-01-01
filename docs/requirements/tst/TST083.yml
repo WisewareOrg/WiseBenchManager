@@ -12,11 +12,11 @@ ref: ''
 references:
 - keyword: func TestTheFiguresStay
   path: backend/cmd/souschef_test.go
-  sha: 96dfac1bccb5f197738aa46e9847e2e8f5bc53451ad1ca11946efa942407e39f
+  sha: 0d1359638bbc5aff21b06df6231f786952c4d2d3d5bd1b3c1cfbc8380bf81ae9
   type: file
 - keyword: func TestSouschefIsKilledWhileItTakesInARun
   path: backend/cmd/souschef_test.go
-  sha: 96dfac1bccb5f197738aa46e9847e2e8f5bc53451ad1ca11946efa942407e39f
+  sha: 0d1359638bbc5aff21b06df6231f786952c4d2d3d5bd1b3c1cfbc8380bf81ae9
   type: file
 - keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
   path: backend/cmd/waits_test.go
@@ -24,9 +24,9 @@ references:
   type: file
 - keyword: func TestAnUpdateKeepsTheFigures
   path: backend/internal/store/store_test.go
-  sha: 5c73e3e1b2e014731a88dd52e5591414a87901a113d6463ac6ba9534c2165d66
+  sha: a585ba9d031262f19ec709090efdfe095ed5a005a23ab8f259bcc60bedb4aebb
   type: file
-reviewed: O8R0e2BnIPyQ0sM0qJZECeSEyxPkNkNchdaSQjYj-K0=
+reviewed: tM3j7dSwUaXw4MnSJbyZM3xjOU4IEqyP1gHqG0dsoiA=
 status: accepted
 text: |
   Given the figures of several runs, some of which the CI server has deleted, and a run in progress
