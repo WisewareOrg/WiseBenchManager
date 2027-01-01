@@ -100,6 +100,10 @@ func TestTheTimelineOfABuild(t *testing.T) {
 			"tool-native 1.0 package_setscene: 20.5 for 9, passed", "lib 2-3 package: 30 for 10, passed",
 			"linux-board 6.1+git compile: 30.25 for 59.5, passed", "image 1.0 rootfs: 90 for 10, passed",
 		}},
+		"times that are no numbers": {[]mock.Output{stopped}, kept(t, map[string]string{
+			"tmp/buildstats/now/build_stats":         fmt.Sprintf("Build Started: %d.50 \n", mock.Start.Unix()),
+			"tmp/buildstats/now/lib-1-r0/do_compile": "Started: NaN\nEnded: Inf\n",
+		}), []string{"lib 1 compile: 1 for 5, passed", "app 2 compile: 4 for 26, stopped"}},
 		"a step failed, and others never ran": {[]mock.Output{failed}, nil, []string{"lib 1 unpack: 1 for 1, passed", "lib 1 compile: 2 for 4, failed"}},
 		"cut off in the middle of a step":     {[]mock.Output{stopped}, nil, []string{"lib 1 compile: 1 for 5, passed", "app 2 compile: 4 for 26, stopped"}},
 		"cut off, and then called again": {[]mock.Output{again, mock.KernelBuild()[2:]}, nil, []string{
@@ -153,6 +157,10 @@ func TestTheLoadOfABuild(t *testing.T) {
 		"no record of the processor": {sampled(t, nil, memory), none, gap},
 		"no record of the memory":    {sampled(t, processor, nil), full, none},
 		"nothing in the middle":      {sampled(t, map[int]string{1: "1 0 0", 11: "0.5 0 0"}, nil), []string{"1", "-", "0.5", "-"}, none},
+		"damaged lines": {sampled(t,
+			map[int]string{1: "0.5 0 0", 6: "NaN 0 0", 11: "Inf 0 0", 16: "0.5"},
+			map[int]string{1: "1000 300 100 100 500 500", 6: "1000 10 20", 11: "0 0 0 0 0 0", 16: "1000 x 20 20 500 500"},
+		), []string{"0.5", "-", "-", "-"}, []string{"0.5", "-", "-", "-"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := mock.Output{}
