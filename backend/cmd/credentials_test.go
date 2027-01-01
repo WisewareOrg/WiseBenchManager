@@ -232,6 +232,7 @@ func (g *guarded) enter() {
 func (g *guarded) asksForAll(addresses []string) {
 	g.t.Helper()
 	cookies := g.cookies()
+	s := g.watch("status", "now", "run:apple/1", "run:pear/1")
 	var asked sync.WaitGroup
 	for _, address := range addresses {
 		asked.Go(func() {
@@ -241,9 +242,8 @@ func (g *guarded) asksForAll(addresses []string) {
 			}
 		})
 	}
-	asked.Wait()
-	s := g.watch("status", "now", "run:apple/1", "run:pear/1")
 	g.wait()
+	asked.Wait()
 	s.leave()
 	for _, way := range []string{"/auth/login", "/auth/no-password"} {
 		g.newJar()
@@ -369,23 +369,51 @@ func TestNoCredentialIsToldAtAStartThatCannotWork(t *testing.T) {
 		settings map[string]string
 		starts   bool
 	}{
-		"a wrong password for Jenkins":              {map[string]string{"JENKINS_PASSWORD": wrong}, true},
-		"a wrong password for bakery":               {map[string]string{"BAKERY_URL": "http://" + as + "@upstream.example.com/bakery"}, true},
-		"a wrong secret for the provider":           {map[string]string{"OIDC_CLIENT_SECRET": wrong}, true},
-		"somebody the database does not know":       {map[string]string{"DB_URL": "{database as}"}, false},
-		"no address of Jenkins":                     {map[string]string{"JENKINS_URL": "http://" + as + "@upstream.example.com:port/"}, false},
-		"no address of Jenkins, but one for people": {map[string]string{"JENKINS_URL": "http://" + as + "@upstream.example.com:port/", "JENKINS_PUBLIC_URL": "https://ci.example"}, true},
-		"another kind of address of Jenkins":        {map[string]string{"JENKINS_URL": "ftp://" + as + "@upstream.example.com/"}, false},
-		"no address of bakery":                      {map[string]string{"BAKERY_URL": "http://" + as + "@upstream.example.com:port/"}, false},
-		"no address of bakery, but one for people":  {map[string]string{"BAKERY_URL": "http://" + as + "@upstream.example.com:port/", "BAKERY_PUBLIC_URL": "https://bakery.example"}, true},
-		"no way to Jenkins for people":              {map[string]string{"JENKINS_PUBLIC_URL": "http://" + as + "@ci.example:port/"}, false},
-		"no way to bakery for people":               {map[string]string{"BAKERY_PUBLIC_URL": "http://" + as + "@bakery.example:port/"}, false},
-		"no address of the provider":                {map[string]string{"OIDC_ISSUER": "https://" + as + "@id.example.com:port/"}, false},
-		"an open way to the provider":               {map[string]string{"OIDC_ISSUER": "http://" + as + "@id.example.com/"}, false},
-		"no address of Souschef":                    {map[string]string{"SOUSCHEF_PUBLIC_URL": "https://" + as + "@souschef.example.com:port/"}, false},
-		"an address inside Souschef":                {map[string]string{"SOUSCHEF_PUBLIC_URL": "https://" + as + "@souschef.example.com/inside"}, false},
-		"no address of the database":                {map[string]string{"DB_URL": "postgres://" + as + "@127.0.0.1:port/souschef"}, false},
-		"no database at the address":                {map[string]string{"DB_URL": "postgres://" + as + "@127.0.0.1:1/souschef"}, false},
+		"a wrong password for Jenkins": {map[string]string{"JENKINS_PASSWORD": wrong}, true},
+		"a wrong password for bakery": {map[string]string{
+			"BAKERY_URL": "http://" + as + "@upstream.example.com/bakery",
+		}, true},
+		"a wrong secret for the provider":     {map[string]string{"OIDC_CLIENT_SECRET": wrong}, true},
+		"somebody the database does not know": {map[string]string{"DB_URL": "{database as}"}, false},
+		"no address of Jenkins": {map[string]string{
+			"JENKINS_URL": "http://" + as + "@upstream.example.com:port/",
+		}, false},
+		"no address of Jenkins, but one for people": {map[string]string{
+			"JENKINS_URL":        "http://" + as + "@upstream.example.com:port/",
+			"JENKINS_PUBLIC_URL": "https://ci.example",
+		}, true},
+		"another kind of address of Jenkins": {map[string]string{
+			"JENKINS_URL": "ftp://" + as + "@upstream.example.com/",
+		}, false},
+		"no address of bakery": {map[string]string{
+			"BAKERY_URL": "http://" + as + "@upstream.example.com:port/",
+		}, false},
+		"no address of bakery, but one for people": {map[string]string{
+			"BAKERY_URL":        "http://" + as + "@upstream.example.com:port/",
+			"BAKERY_PUBLIC_URL": "https://bakery.example",
+		}, true},
+		"no way to Jenkins for people": {map[string]string{
+			"JENKINS_PUBLIC_URL": "http://" + as + "@ci.example:port/",
+		}, false},
+		"no way to bakery for people": {map[string]string{
+			"BAKERY_PUBLIC_URL": "http://" + as + "@bakery.example:port/",
+		}, false},
+		"no address of the provider": {map[string]string{
+			"OIDC_ISSUER": "https://" + as + "@id.example.com:port/",
+		}, false},
+		"an open way to the provider": {map[string]string{"OIDC_ISSUER": "http://" + as + "@id.example.com/"}, false},
+		"no address of Souschef": {map[string]string{
+			"SOUSCHEF_PUBLIC_URL": "https://" + as + "@souschef.example.com:port/",
+		}, false},
+		"an address inside Souschef": {map[string]string{
+			"SOUSCHEF_PUBLIC_URL": "https://" + as + "@souschef.example.com/inside",
+		}, false},
+		"no address of the database": {map[string]string{
+			"DB_URL": "postgres://" + as + "@127.0.0.1:port/souschef",
+		}, false},
+		"no database at the address": {map[string]string{
+			"DB_URL": "postgres://" + as + "@127.0.0.1:1/souschef",
+		}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			inGuarded(t, func(g *guarded, addresses []string) {
