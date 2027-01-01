@@ -144,44 +144,52 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 	}
 }
 
-// A run that was stored before Souschef kept lists of files is read again, and until then nobody knows what it kept.
-func TestAnUpdateReadsAgainWhatOlderRunsKept(t *testing.T) {
-	at := test.Database(t)
-	older := fstest.MapFS{}
-	for _, name := range []string{"migrations/000001_runs.up.sql", "migrations/000002_parts.up.sql"} {
-		body, err := migrations.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		older[name] = &fstest.MapFile{Data: body}
-	}
-	before, err := open(t.Context(), at, older)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = before.pool.Exec(t.Context(), `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id)
-		INSERT INTO run (job, number, started, ended, state, complete) SELECT id, 1, now(), now(), 'passed', true FROM j`)
-	before.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
+// A run that an older Souschef stored is read again, as far as Jenkins has it, for what that one did not keep.
+func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
+	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3} {
+		t.Run(name, func(t *testing.T) {
+			at := test.Database(t)
+			shipped, err := fs.Glob(migrations, "migrations/*.up.sql")
+			if err != nil || len(shipped) <= of {
+				t.Fatalf("there is no migration after the first %d: %v, %v", of, shipped, err)
+			}
+			older := fstest.MapFS{}
+			for _, name := range shipped[:of] {
+				body, err := migrations.ReadFile(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				older[name] = &fstest.MapFile{Data: body}
+			}
+			before, err := open(t.Context(), at, older)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = before.pool.Exec(t.Context(), `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id)
+				INSERT INTO run (job, number, started, ended, state, complete) SELECT id, 1, now(), now(), 'passed', true FROM j`)
+			before.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
 
-	updated, err := Open(t.Context(), at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(updated.Close)
+			updated, err := Open(t.Context(), at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(updated.Close)
 
-	known, err := updated.Known(t.Context())
-	if err != nil || len(known) != 1 {
-		t.Fatalf("stored runs %+v, %v", known, err)
+			known, err := updated.Known(t.Context())
+			if err != nil || len(known) != 1 {
+				t.Fatalf("stored runs %+v, %v", known, err)
+			}
+			same(t, "whether all of the run is stored", known[0].Complete, false)
+			run, err := updated.Run(t.Context(), "apple", "1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			same(t, "files of the run", run.Files, []boundary.File(nil))
+		})
 	}
-	same(t, "whether all of the run is stored", known[0].Complete, false)
-	run, err := updated.Run(t.Context(), "apple", "1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	same(t, "files of the run", run.Files, []boundary.File(nil))
 }
 
 // repair does what the README says after a migration that was cut off or failed: it sets the number of the last one that
@@ -385,7 +393,13 @@ func full() Run {
 	check := boundary.TestRun{Part: part("apple.check", boundary.PartStateFailed, 42_000, 9000), TestPart: boundary.TestPart{
 		Total: new(3), Results: []boundary.Result{
 			{Test: "a.py::test_bad", File: "a.py", Name: "test_bad", Outcome: boundary.ResultOutcomeFailed, Order: 2, StartedAt: at + 44_000,
-				Ms: new(int64(5)), Reason: new("it fell\nfar"), Values: []boundary.Value{}},
+				Ms: new(int64(5)), Reason: new("it fell\nfar"), Values: []boundary.Value{
+					{Name: "boot time", Value: 75, Unit: new("s"), Limits: []boundary.Limit{
+						{Kind: boundary.LimitKindMax, Bound: 60, Requirement: new("SRS012"), Distance: -15},
+						{Kind: boundary.LimitKindMin, Bound: 50, Distance: 25},
+					}, Left: new(-0.25), Standing: new(boundary.StandingBeyond)},
+					{Name: "image size", Value: 0.1, Limits: []boundary.Limit{}},
+				}},
 			{Test: "a.py::test_ok", File: "a.py", Name: "test_ok", Outcome: boundary.ResultOutcomePassed, Order: 1, Values: []boundary.Value{}},
 		}}}
 	lost := boundary.TestRun{Part: piece(1, "apple.soak", "", boundary.PartStateUnknown)}

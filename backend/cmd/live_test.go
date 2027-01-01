@@ -628,3 +628,26 @@ func TestWhatNoScreenKeepsCurrentIsNothing(t *testing.T) {
 		same(t, "what the stream says of them", got, want)
 	})
 }
+
+func TestAMeasuredValueIsKeptWithItsRun(t *testing.T) {
+	inHouse(t, func(h *house) {
+		h.start()
+		run := h.mock.Run("apple", orchard)
+		check := run.Console.Stage(run.Console.Branch("apple"), "check (apple)", "rig")
+		run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collected 1 item", "checks/test_a.py::test_boot PASSED [100%]",
+			"===== 1 passed in 2.00s =====")
+		run.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{{Class: "checks.test_a", Name: "test_boot", Status: "PASSED", Properties: map[string]string{
+			"measured:boot time": `{"value": 75, "unit": "s", "max": 60, "max_requirement": "SRS012"}`,
+		}}}})
+		run.End("SUCCESS")
+		h.wait()
+
+		found := asks[boundary.Run](h, runAt("apple", "1"))
+
+		same(t, "the past", h.runs(orchard), []string{"apple 1 passed"})
+		same(t, "what its test measured", found.Tests[0].Results[0].Values, []boundary.Value{{
+			Name: "boot time", Value: 75, Unit: new("s"), Left: new(-0.25), Standing: new(boundary.StandingBeyond),
+			Limits: []boundary.Limit{{Kind: boundary.LimitKindMax, Bound: 60, Requirement: new("SRS012"), Distance: -15}},
+		}})
+	})
+}

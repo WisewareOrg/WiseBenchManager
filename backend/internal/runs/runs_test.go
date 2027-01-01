@@ -710,6 +710,59 @@ func TestTheReasonOfEachFailure(t *testing.T) {
 	same(t, "number of results", len(got), len(want))
 }
 
+func TestTheValuesThatATestMeasured(t *testing.T) {
+	for name, c := range map[string]struct {
+		properties map[string]string
+		want       []string
+	}{
+		"with all that can be said of it": {
+			map[string]string{"measured:boot time": `{"value": 41.5, "unit": "s", "max": 60, "max_requirement": "SRS012", "min": 1, "min_requirement": "SRS013"}`},
+			[]string{"boot time 41.5 s, max 60 by SRS012, min 1 by SRS013"},
+		},
+		"with its value alone": {map[string]string{"measured:load": `{"value": 0}`}, []string{"load 0 -"}},
+		"with nothing in the place of what is not known": {
+			map[string]string{"measured:load": `{"value": 2, "unit": null, "max": null, "max_requirement": null}`}, []string{"load 2 -"},
+		},
+		"with a limit whose requirement was not recorded": {map[string]string{"measured:load": `{"value": 2, "min": -3.5}`}, []string{"load 2 -, min -3.5 by -"}},
+		"two that share a requirement, by their names": {
+			map[string]string{"measured:b": `{"value": 2, "max": 0, "max_requirement": "SRS012"}`, "measured:a": `{"value": 1, "max": 3, "max_requirement": "SRS012"}`},
+			[]string{"a 1 -, max 3 by SRS012", "b 2 -, max 0 by SRS012"},
+		},
+		"beside what is none": {
+			map[string]string{"measured:a": "41.5 s", "measured:b": `{"unit": "s", "max": 60}`, "measured:c": `{"value": "fast"}`, "owner": `{"value": 1}`, "measured:d": `{"value": 4}`},
+			[]string{"d 4 -"},
+		},
+		"none": {nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := told(t, func(r *mock.Run) {
+				check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
+				r.Console.Step(check, passing()...)
+				r.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{{Class: "checks.quick.test_a", Name: "test_a", Status: "PASSED", Properties: c.properties}}})
+				r.End("SUCCESS")
+			})
+
+			result := only(t, only(t, run.Tests).Results)
+
+			var got []string
+			for _, v := range result.Values {
+				line := fmt.Sprintf("%s %v %s", v.Name, v.Value, text(v.Unit))
+				for _, l := range v.Limits {
+					line += fmt.Sprintf(", %s %v by %s", l.Kind, l.Bound, text(l.Requirement))
+				}
+				got = append(got, line)
+				if v.Limits == nil {
+					t.Errorf("the limits of %s are not a list", v.Name)
+				}
+			}
+			same(t, "values", got, c.want)
+			if result.Values == nil {
+				t.Error("the values are not a list")
+			}
+		})
+	}
+}
+
 func TestTheCommitOfEachPart(t *testing.T) {
 	older, newer := strings.Repeat("a", 40), strings.Repeat("c", 40)
 	// built is the output of a BitBake call on a commit.

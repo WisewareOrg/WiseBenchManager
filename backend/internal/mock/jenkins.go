@@ -88,11 +88,13 @@ type Suite struct {
 	Properties map[string]string
 }
 
-// Case is a test of a report. Status is Jenkins' word: PASSED, FIXED, FAILED, REGRESSION or SKIPPED.
+// Case is a test of a report, and what the test says of itself. Status is Jenkins' word: PASSED, FIXED, FAILED,
+// REGRESSION or SKIPPED.
 type Case struct {
 	Class, Name, Status string
 	Seconds             float64
 	Details, Trace      string
+	Properties          map[string]string
 }
 
 // Report keeps the test report of the run.
@@ -110,13 +112,19 @@ func (r *Run) Report(suites ...Suite) {
 			cases = append(cases, object{
 				"className": c.Class, "name": c.Name, "status": c.Status, "duration": c.Seconds,
 				"errorDetails": orNull(c.Details), "errorStackTrace": orNull(c.Trace),
+				"properties": texts(c.Properties),
 			})
 		}
-		properties := map[string]string{}
-		maps.Copy(properties, s.Properties)
-		all = append(all, object{"name": "pytest", "enclosingBlocks": in, "cases": cases, "properties": properties})
+		all = append(all, object{"name": "pytest", "enclosingBlocks": in, "cases": cases, "properties": texts(s.Properties)})
 	}
 	r.report = object{"suites": all}
+}
+
+// texts are properties as Jenkins gives them: an empty object where there are none.
+func texts(properties map[string]string) map[string]string {
+	out := map[string]string{}
+	maps.Copy(out, properties)
+	return out
 }
 
 // orNull is a text as Jenkins gives it: null where there is none.
@@ -322,7 +330,8 @@ func parse(tree string) (fields []field, rest string) {
 	return fields, strings.TrimPrefix(tree, "]")
 }
 
-// pick gives the fields of an answer that were asked for, and no other, as Jenkins does.
+// pick gives the fields of an answer that were asked for, and no other, as Jenkins does. Of properties it gives all that
+// there are, whichever were asked for.
 func pick(from any, fields []field) any {
 	switch from := from.(type) {
 	case []any:
@@ -338,8 +347,11 @@ func pick(from any, fields []field) any {
 			if list, ok := value.([]any); ok {
 				value = list[min(f.from, len(list)):min(f.to, len(list))]
 			}
+			if there && f.name != "properties" {
+				value = pick(value, f.in)
+			}
 			if there {
-				out[f.name] = pick(value, f.in)
+				out[f.name] = value
 			}
 		}
 		return out
