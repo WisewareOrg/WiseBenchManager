@@ -289,22 +289,38 @@ for (const [name, { needs, rebuilt, show: what, few }] of Object.entries(crowds)
   });
 }
 
-test('shows the shortest way of each cause where all ways are too many to read', async ({ page, souschef }) => {
-  const between = seeds(45);
-  const needs = graph(`jam: soil ${between.join(' ')}`, ...between.map((seed) => `${seed}: soil`), 'pie: jam');
-  gives(souschef, { rebuilt: [again('jam', 120), ...[...between, 'pie', 'soil'].map((one) => again(one, 1))] }, needs);
-  const shortest = [['SRC_URI'], ['soil, made again'], ['jam, made again'], ['pie, made again']];
-  await page.goto(HERE);
-  await expect.poll(() => columns(page)).toEqual(shortest);
+const ROW = Array.from({ length: 9 }, (_, i) => `graft-${String(i + 1)}`);
 
-  await page.getByRole('button', { name: 'All 48 pieces', exact: true }).click();
+/** Graphs with more between a cause and the chosen piece than can be read, and the shortest way through each. */
+const mazes: Record<string, { needs: Graph; rebuilt: Rebuilt[]; shortest: string[][]; all: number }> = {
+  'too many pieces': {
+    needs: graph(`jam: soil ${seeds(45).join(' ')}`, ...seeds(45).map((seed) => `${seed}: soil`), 'pie: jam'),
+    rebuilt: [again('jam', 120), ...[...seeds(45), 'pie', 'soil'].map((one) => again(one, 1))],
+    shortest: [['SRC_URI'], ['soil, made again'], ['jam, made again'], ['pie, made again']],
+    all: 48,
+  },
+  'too many in a row': {
+    needs: graph(...ROW.slice(1).map((one, i) => `${one}: graft-${String(i + 1)}`), 'graft-9: graft-1'),
+    rebuilt: ROW.map((one, i) => again(one, i + 1, { causes: [{ ...SOIL, software: 'graft-1' }] })).reverse(),
+    shortest: [['SRC_URI'], ['graft-1, made again'], ['graft-9, made again']],
+    all: 9,
+  },
+};
+for (const [name, { needs, rebuilt, shortest, all }] of Object.entries(mazes)) {
+  test(`shows the shortest way of each cause where all ways cannot be read: ${name}`, async ({ page, souschef }) => {
+    gives(souschef, { rebuilt }, needs);
+    await page.goto(HERE);
+    await expect.poll(() => columns(page)).toEqual(shortest);
 
-  await expect(nodes(page).filter({ hasText: 'seed-' })).toHaveCount(45);
+    await page.getByRole('button', { name: `All ${String(all)} pieces`, exact: true }).click();
 
-  await page.getByRole('button', { name: 'Only the shortest paths', exact: true }).click();
+    await expect(nodes(page).and(page.getByRole('button', { name: /, made again$/ }))).toHaveCount(all);
 
-  await expect.poll(() => columns(page)).toEqual(shortest);
-});
+    await page.getByRole('button', { name: 'Only the shortest paths', exact: true }).click();
+
+    await expect.poll(() => columns(page)).toEqual(shortest);
+  });
+}
 
 test('tells the same in lines on a phone, where each piece can be pressed', async ({ page, souschef }) => {
   await page.setViewportSize({ width: 390, height: 844 });
