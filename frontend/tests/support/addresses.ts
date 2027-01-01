@@ -1,8 +1,13 @@
 /** Where the pages are. */
 
+const kindOf = (group: string, project: string, machine: string): string =>
+  ['', group, encodeURIComponent(project), encodeURIComponent(machine)].join('/');
+
 /** The past builds of a project for one kind of machine. */
-export const buildsPage = (project: string, machine: string): string =>
-  `/builds/${encodeURIComponent(project)}/${encodeURIComponent(machine)}`;
+export const buildsPage = (project: string, machine: string): string => kindOf('builds', project, machine);
+
+/** The images that past builds of a project made for one kind of machine. */
+export const imagesPage = (project: string, machine: string): string => kindOf('images', project, machine);
 
 const partOf = (group: string, job: string, run: string, part?: string): string =>
   ['', group, ...[job, run, ...(part === undefined ? [] : [part])].map((one) => encodeURIComponent(one))].join('/');

@@ -5,9 +5,12 @@ import type {
   Cache,
   Commit,
   Holder,
+  ImageHistory,
+  ImageRow,
   KeptImages,
   Now,
   Part,
+  PastImage,
   ProjectEntry,
   Result,
   Run,
@@ -51,6 +54,43 @@ export const buildRow = (over: Partial<BuildRow> = {}): BuildRow => ({
   lookups: null,
   rebuilt: null,
   failures: [],
+  ...over,
+});
+
+/** A line of the past images: one that grew by 1 MiB since the one before, and nobody knows through what. */
+export const imageRow = (over: Partial<ImageRow> = {}): ImageRow => ({
+  job: 'orchard',
+  run: '2',
+  number: 2,
+  state: 'passed',
+  startedAt: Date.parse('2030-01-14T09:00:00Z'),
+  durationMs: 3_600_000,
+  commit: commit(),
+  part: 'apple.compile',
+  name: 'orchard-image',
+  bytes: 300 * 2 ** 20,
+  grew: 2 ** 20,
+  since: { job: 'orchard', run: '1', part: 'apple.compile' },
+  sized: true,
+  changes: [],
+  ...over,
+});
+
+/** A past image, of 300 MiB. */
+export const pastImage = (over: Partial<PastImage> = {}): PastImage => ({
+  job: 'orchard',
+  run: '1',
+  part: 'apple.compile',
+  at: Date.parse('2030-01-14T09:00:00Z'),
+  bytes: 300 * 2 ** 20,
+  sized: true,
+  ...over,
+});
+
+/** The past images of one name: a single one, with one piece of software in it. */
+export const imageHistory = (over: Partial<ImageHistory> = {}): ImageHistory => ({
+  images: [pastImage()],
+  software: [{ software: 'fruit', version: '1.0', bytes: [100 * 2 ** 20] }],
   ...over,
 });
 

@@ -1,6 +1,15 @@
 /** What holds for every page alike: each has a row in each of these tables. */
-import { getGetBuildsUrl, getGetProjectsUrl, getGetRunUrl, type Run } from '../lib/boundary';
-import { buildsPage, livePage, runPage } from '../../tests/support/addresses';
+import {
+  getGetBuildsUrl,
+  getGetImagesUrl,
+  getGetImageUrl,
+  getGetProjectsUrl,
+  getGetRunUrl,
+  type ImageHistory,
+  type ImageRow,
+  type Run,
+} from '../lib/boundary';
+import { buildsPage, imagesPage, livePage, runPage } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { standingOut } from '../../tests/support/standing-out';
 import {
@@ -11,8 +20,11 @@ import {
   commit,
   ended,
   holder,
+  imageHistory,
+  imageRow,
   images,
   now,
+  pastImage,
   project,
   result,
   run,
@@ -21,7 +33,7 @@ import {
   value,
 } from '../../tests/support/views';
 
-const ORCHARD = project();
+const ORCHARD = project({ machines: [{ machine: 'apple', products: [{ name: 'orchard-image', image: true }] }] });
 
 test.beforeEach(async ({ page, souschef }) => {
   await page.clock.setFixedTime(at('12:00:00'));
@@ -56,6 +68,13 @@ const mixed = (of: Partial<Run>): Run => {
       testRun({ part: 'apple.soak', label: 'Soak tests', startedAt: null, state: 'notrun' }),
     ],
     ...of,
+  });
+};
+/** Answers for the page of images: its rows, and the image from build to build. */
+const pictured = (souschef: Souschef, rows: ImageRow[], history: ImageHistory = imageHistory()): void => {
+  souschef.answers({
+    [getGetImagesUrl(ORCHARD.project, 'apple', '0')]: { rows, next: null },
+    [getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image')]: history,
   });
 };
 /** What stands out of the failed test run on the page of its run. */
@@ -161,6 +180,22 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
       souschef.send(TOPIC, mixed({ state: 'running', endedAt: null, builds }));
     },
     out: [...failedTests.slice(0, 2), 'silent for 34 m', 'silent for 34 m'],
+  },
+  'past images': {
+    at: imagesPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      const grown = [{ software: 'fruit', was: '1.0', now: '1.1', grew: 200 * 2 ** 20 }];
+      pictured(
+        souschef,
+        [
+          imageRow({ run: '4', number: 4, grew: 200 * 2 ** 20, changes: grown }),
+          imageRow({ run: '3', number: 3, state: 'failed' }),
+          imageRow({ state: 'stopped' }),
+        ],
+        imageHistory({ images: [pastImage(), pastImage({ run: '4', bytes: 500 * 2 ** 20 })], software: [] }),
+      );
+    },
+    out: ['orchard #3'],
   },
 };
 for (const [name, { at: address, given, out }] of Object.entries(loud)) {
@@ -331,6 +366,25 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     },
     says: { 'Board tests apple': ['Not recorded'] },
   },
+  'past images': {
+    at: imagesPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      const unknown = { bytes: null, sized: false };
+      pictured(
+        souschef,
+        [
+          imageRow({ ...unknown, grew: null, changes: null }),
+          imageRow({ ...unknown, run: '1', number: 1, grew: null, since: null, changes: null }),
+        ],
+        { images: [pastImage(unknown), pastImage({ ...unknown, run: '2' })], software: [] },
+      );
+    },
+    says: {
+      'Size of each image': ['Not recorded'],
+      'What takes the space': ['Not recorded'],
+      'Images, run by run': ['1 left out: changes not recorded'],
+    },
+  },
 };
 for (const [name, { at: address, given, says }] of Object.entries(gaps)) {
   test(`says what is not recorded, and makes nothing up: ${name}`, async ({ page, souschef }) => {
@@ -351,7 +405,10 @@ const LADDER = 'fix: the "<b>top</b>" & all &amp; more';
 const ROPE = 'feat: a rope';
 
 /** Each page that shows commits, and the message in each of its panels that has one. */
-const messages: Record<string, { at: string; given: (souschef: Souschef) => void; has: Record<string, string> }> = {
+const messages: Record<
+  string,
+  { at: string; given: (souschef: Souschef) => void; opens?: string; has: Record<string, string> }
+> = {
   'what goes on': {
     at: '/',
     given: (souschef) => {
@@ -379,12 +436,22 @@ const messages: Record<string, { at: string; given: (souschef: Souschef) => void
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
     has: { Running: ROPE, 'Build apple': LADDER },
   },
+  'an opened image': {
+    at: imagesPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      const other = imageRow({ run: '3', number: 3, commit: commit({ message: ROPE }) });
+      pictured(souschef, [other, imageRow({ commit: commit({ message: LADDER }) })]);
+    },
+    opens: 'orchard #2',
+    has: { 'Images, run by run': LADDER },
+  },
 };
-for (const [name, { at: address, given, has }] of Object.entries(messages)) {
+for (const [name, { at: address, given, opens, has }] of Object.entries(messages)) {
   test(`shows each commit with its own message, unchanged: ${name}`, async ({ page, souschef }) => {
     given(souschef);
 
     await page.goto(address);
+    if (opens !== undefined) await page.getByRole('button', { name: opens }).click();
 
     for (const [title, message] of Object.entries(has)) {
       const panel = page.getByRole('region', { name: title, exact: true });
@@ -411,6 +478,18 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
     },
     shows: 'orchard #1',
     for: ['/api/live?t=status', getGetBuildsUrl(ORCHARD.project, 'apple', '0')],
+  },
+  'past images': {
+    at: imagesPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      pictured(souschef, [imageRow()]);
+    },
+    shows: 'orchard #2',
+    for: [
+      '/api/live?t=status',
+      getGetImagesUrl(ORCHARD.project, 'apple', '0'),
+      getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image'),
+    ],
   },
   'a past run': {
     at: runPage(JOB, '7'),
