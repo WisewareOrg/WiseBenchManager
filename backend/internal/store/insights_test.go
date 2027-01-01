@@ -249,6 +249,54 @@ func TestTheLeastReliableTestStandsFirst(t *testing.T) {
 	first := ranked[0]
 	same(t, "whole name of the first", first.Test, "a.py::test_bad")
 	same(t, "its oldest run shown", first.Latest[0].Job+" "+first.Latest[0].Run, "orchard 1")
+	var starts []int64
+	for _, x := range first.Latest {
+		starts = append(starts, x.At)
+	}
+	hour := func(n time.Duration) int64 { return began.Add(n * time.Hour).UnixMilli() }
+	same(t, "when its runs started", starts, []int64{hour(1), hour(2), hour(3), hour(4)})
+}
+
+func TestATestBelongsToTheSetThatHeldItLast(t *testing.T) {
+	s := newShelf(t)
+	s.hold(history(orchard,
+		line{machine: "apple", set: "smoke", test: "test_stays", results: "PP."},
+		line{machine: "apple", set: "soak", test: "test_to_smoke", results: "P.."},
+		line{machine: "apple", set: "smoke", test: "test_to_smoke", results: ".F."},
+		line{machine: "apple", set: "smoke", test: "test_to_soak", results: "P.."},
+		line{machine: "apple", set: "soak", test: "test_to_soak", results: ".P."},
+		line{machine: "apple", set: "smoke", test: "test_skipped_last", results: "P.."},
+		line{machine: "apple", set: "soak", test: "test_skipped_last", results: ".S."},
+		line{machine: "apple", set: "soak", test: "test_in_three", results: ".P."},
+		line{machine: "apple", set: "smoke", test: "test_in_three", results: ".P."},
+		line{machine: "apple", set: "stress", test: "test_in_three", results: ".P."},
+		line{machine: "apple", set: "smoke", test: "test_cut_off", results: "P.."},
+		line{machine: "apple", set: "soak", test: "test_cut_off", results: ".U."},
+		line{machine: "apple", set: "smoke", test: "test_dots", results: "P.."},
+		line{machine: "apple", set: "soak", test: "test_dots", results: ".D."},
+		line{machine: "apple", set: "smoke", test: "test_goes_on", results: "P.."},
+		line{machine: "apple", set: "soak", test: "test_goes_on", results: "..*"},
+		line{machine: "pear", set: "soak", test: "test_stays", results: ".P."},
+	)...)
+	s.hold(history(meadow, line{machine: "apple", set: "stress", test: "test_stays", results: "PPP"})...)
+
+	for _, c := range []struct {
+		project, machine string
+		want             map[string]string
+	}{
+		{orchard, "apple", map[string]string{
+			"test_stays": "smoke", "test_to_smoke": "smoke", "test_to_soak": "soak", "test_skipped_last": "soak", "test_in_three": "smoke",
+			"test_cut_off": "smoke", "test_dots": "smoke", "test_goes_on": "smoke",
+		}},
+		{orchard, "pear", map[string]string{"test_stays": "soak"}},
+		{meadow, "apple", map[string]string{"test_stays": "stress"}},
+	} {
+		sets := map[string]string{}
+		for _, r := range s.insights(c.project, c.machine).Reliability {
+			sets[r.Name] = r.Label
+		}
+		same(t, "set of each test of "+c.project+" on "+c.machine, sets, c.want)
+	}
 }
 
 func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
