@@ -89,7 +89,6 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
       '2 failed',
       'Dries TST034, failed, 1 m 02 s',
       'Holds, error, 5 s',
-      'Key',
       'Dries TST034 1 m 02 s wet',
       'Holds 5 s the rig is gone',
       'silent for 34 m',

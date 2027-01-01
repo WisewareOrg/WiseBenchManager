@@ -272,8 +272,8 @@ test('keeps up by itself, and leaves what was opened open', async ({ page, sousc
   await builds.getByRole('button', { name: 'More' }).click();
   await expect(rows(builds, 'Steps on now')).toHaveCount(5);
 
-  await page.clock.setFixedTime(at('12:00:30'));
-  await expect(builds).toContainText('running 30 m 30 s');
+  await page.clock.setFixedTime(at('12:00:10'));
+  await expect(builds).toContainText('running 30 m 10 s');
 
   const later = build({
     steps: { done: 90, total: 100 },

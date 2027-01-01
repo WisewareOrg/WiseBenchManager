@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: signs out at ${width} width
   path: frontend/src/routes/layout.spec.ts
-  sha: c1b6c835c7b2dc45b050eb0e3470479bb9e4ef5214e63626c92db9b94cdf223c
+  sha: aa67cc4ef276c4bd54a36734e748ec7595e8db130dfcc182f67fd4cd97bce68e
   type: file
-reviewed: r9zKqy95rOGVBwGv1Zi6PUxyGUHV7vu6Lk5cbjRGVS4=
+reviewed: ALj_SWXLeBaSG4UemQY3IO-PPyjjKbbSO2X4zPsXjYo=
 status: accepted
 text: |
   Given a person who is signed in, once through a provider and once without a password. Have them

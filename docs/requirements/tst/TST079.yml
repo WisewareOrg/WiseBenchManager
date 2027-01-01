@@ -21,9 +21,9 @@ references:
   type: file
 - keyword: keeps its stream while the tab is hidden
   path: frontend/src/routes/layout.spec.ts
-  sha: c1b6c835c7b2dc45b050eb0e3470479bb9e4ef5214e63626c92db9b94cdf223c
+  sha: aa67cc4ef276c4bd54a36734e748ec7595e8db130dfcc182f67fd4cd97bce68e
   type: file
-reviewed: u3m1L-JDBTNhABAjaavhD_tuX4VHmjV_2oQQg1SRIxY=
+reviewed: x450m3uDocnVRKQgv51pybO_9WHk5DKXRbsRaJasVS0=
 status: accepted
 text: |
   Given sign-ins of the same age, one last used slightly less than the stated time ago, one last

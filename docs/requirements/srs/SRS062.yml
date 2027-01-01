@@ -7,18 +7,18 @@ links:
 - SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
 normative: true
 rationale: |
-  Work that run after run does again costs time that no single build shows, and the longest total
-  is where a remedy saves most. Two runs and 30 days are starting values, the 30 days being those
-  of the lists of what to improve.
+  Work that is done again costs time that no single build shows. Averaged over the runs, a long
+  rebuild that happens now and then does not hide what costs a little in nearly every run, and 7
+  days is a starting value: shorter, and such a rebuild leads the list right after it happened.
 ref: ''
-reviewed: 8pwvrmGxxl7KvjjHzlePWr-0qDd06tqg5gWM9Lze93Q=
+reviewed: JXYVqwN6eQUmJM1OVlZ8cPH9t4tmoxg89Zh4sWr6190=
 status: proposed
 text: |
-  For each project, Souschef shall list the software that finished builds made again in at least
-  two of the past runs in the 30 days up to the latest past run with a build, with the total time
-  that its steps took in those builds, longest first.
+  For each project, Souschef shall list the software that finished builds made again, build products
+  left out, with the time that its steps took in an average past run with a finished build, longest
+  first, where a run counts half as much as one that started 7 days later, and not at all when a
+  finished build in it did not report its steps.
 verification-justification: |
   Test. Its checks compare the list and the times with those of known builds; they do not say
-  whether the work could have been avoided, nor how much sooner a build would have ended without
-  it.
+  whether the work could have been avoided, nor how much sooner a build would have ended without it.
 verification-method: test

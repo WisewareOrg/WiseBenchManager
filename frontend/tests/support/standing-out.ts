@@ -6,13 +6,15 @@ const LOOKS = ['rgb(165, 29, 45)', 'rgb(245, 194, 17)', 'rgb(246, 97, 81)'];
 
 /**
  * The text, or the label where there is no text, of each element drawn in one of these looks, from the top of the page
- * down. What is inside such an element belongs to it.
+ * down. What is inside such an element belongs to it. A key only explains the colours, so it is left out.
  */
 export const standingOut = (page: Page): Promise<string[]> =>
   page.evaluate((looks) => {
     const drawn = (element: Element): boolean => {
       const { width, height } = element.getBoundingClientRect();
-      if (!element.checkVisibility() || width + height === 0) return false;
+      if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || width + height === 0) {
+        return false;
+      }
       const style = getComputedStyle(element);
       const colours = [style.backgroundColor];
       if ([...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) {
@@ -26,7 +28,9 @@ export const standingOut = (page: Page): Promise<string[]> =>
       }
       return colours.some((colour) => looks.includes(colour));
     };
-    const found = [...document.querySelectorAll('body *')].filter((element) => drawn(element));
+    const found = [...document.querySelectorAll('body *')].filter(
+      (element) => !element.closest('[aria-label="Key"]') && drawn(element),
+    );
     const outermost = found.filter((element) => !found.some((other) => other !== element && other.contains(element)));
     return outermost.map((element) => {
       const text = element instanceof HTMLElement ? element.innerText.replaceAll(/\s+/g, ' ').trim() : '';
