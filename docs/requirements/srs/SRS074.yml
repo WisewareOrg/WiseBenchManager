@@ -11,7 +11,7 @@ rationale: |
   look when a build takes longer, fails or makes a different image.
 ref: ''
 reviewed: MHWU5qyeV1XNaHi044rFX7lu-jBQn0b_8OCU3jOhelU=
-status: proposed
+status: accepted
 text: |
   For each build product of a finished build, Souschef shall show which layers differ from those of
   the previous build of the same build product for the same project and kind of machine.

@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: qmw7hgLVp54ewPAxdtNUSsyqN07byjjSY_DiJ3IA4Tc=
-status: proposed
+status: accepted
 text: |
   Given a running test that has written nothing yet, and a running test run whose log does not tell
   which test wrote a line. Look at each. Expect no lines at the first test, and the tests of the

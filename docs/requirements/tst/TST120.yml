@@ -11,7 +11,7 @@ rationale: |
   It waits for its test, due in pull request #236.
 ref: ''
 reviewed: 7QSyPu4F5b93PA63538o-Ok7cA8Id3hrLob5XbcCNa4=
-status: proposed
+status: accepted
 text: |
   Given an open screen and machines that are idle, offline, busy with a build, busy with a test run
   of another run, busy with several builds at once, busy with work that belongs to no run Souschef

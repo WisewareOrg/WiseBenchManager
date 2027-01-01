@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: MSfTSOrrAPStITcfio4wXmpyHS4pI1vLBynI-z7_Bks=
-status: proposed
+status: accepted
 text: |
   Given an image that is the first of its name, one whose previous image has no recorded installed
   sizes, and one that has none itself. Look at each image. Expect no software to be shown as grown

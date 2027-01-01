@@ -11,7 +11,7 @@ rationale: |
   waits for its test, due in pull request #236.
 ref: ''
 reviewed: vNfl6aLPPy3N6_HRxim6QevqzyWzOX4gPWJeDQPbgMg=
-status: proposed
+status: accepted
 text: |
   Given an open screen and machines that are offline for different reasons, one that is offline
   without a reason, and one that is idle. Look at them, then let the reason of one change and the

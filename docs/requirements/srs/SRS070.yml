@@ -11,7 +11,7 @@ rationale: |
   go and look.
 ref: ''
 reviewed: r--P7YM5yY0T_4cr6wvI2GF1ppSOuXI822yxi-0rRLs=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show for each offline machine the reason that the CI server
   gives, within 10 s of a change.

@@ -11,7 +11,7 @@ rationale: |
   the size of the file that an image comes in. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: a0kOpJq1FMJM14vcjyliCed-iEzKWpCbeG-AOY_zelI=
-status: proposed
+status: accepted
 text: |
   Given images that grew, that shrank and that kept their size from one build to the next, each in a
   file whose size is not its installed size, of different names, of two projects and for two kinds

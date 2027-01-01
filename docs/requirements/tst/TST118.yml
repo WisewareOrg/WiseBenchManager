@@ -11,7 +11,7 @@ rationale: |
   of this one. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: lZBALh-c1l_Dwn__knDJR4XyRuwOKzr-qhIB_dmEUQc=
-status: proposed
+status: accepted
 text: |
   Given two projects in which nothing is running, and a third with a run in progress, each with sets
   of tests of the same names, on two kinds of machine. Given sets that passed and then failed, that

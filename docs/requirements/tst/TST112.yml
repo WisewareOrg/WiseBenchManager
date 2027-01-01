@@ -11,7 +11,7 @@ rationale: |
   for its test, due in pull request #236.
 ref: ''
 reviewed: gj7RtnPinvnA9QtIsALNgVAwrwskM9_QXyvs6lqEmF4=
-status: proposed
+status: accepted
 text: |
   Given an image in which, since the previous one of its name, one piece of software grew with a new
   version, one grew with the same version, one shrank by more than either grew, one kept its size,

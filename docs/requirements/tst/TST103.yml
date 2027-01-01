@@ -11,7 +11,7 @@ rationale: |
   person after work that was never done again. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: V3beVUemEF_SohJdm8CavpU-DyaZhmp3pgfv9t5kq4Y=
-status: proposed
+status: accepted
 text: |
   Given past runs of two projects with builds for two kinds of machine, among them a build that
   failed while making a piece of software and one that was stopped while making another, and a run

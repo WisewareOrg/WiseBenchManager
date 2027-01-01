@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: swtINnB2Cdymg7oxdVZpucDR6RlCKR1IrWpDMOeKrJ4=
-status: proposed
+status: accepted
 text: |
   Given a build that is the first of its product, one whose previous build did not record its
   layers, and one that did not record its own. Look at each build. Expect no layer to be shown as

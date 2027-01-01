@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: CosOSwoJBuxT_YyTv0p-7bWe8tv6SdM6deFShW4lgCI=
-status: proposed
+status: accepted
 text: |
   Given a build with one layer whose source had moved on since the previous build, one whose source
   had gone back to an older state, one that was added, one that was dropped and one that stayed the

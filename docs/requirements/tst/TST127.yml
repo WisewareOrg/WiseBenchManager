@@ -11,7 +11,7 @@ rationale: |
   in pull request #236.
 ref: ''
 reviewed: XFdGOBVYEP9ioAHg9sCRb0AE16d4joLFAlPktscJ1yA=
-status: proposed
+status: accepted
 text: |
   Given a finished build whose log was deleted before Souschef could read it. Look at the build.
   Expect it not to be shown as a build without warnings.

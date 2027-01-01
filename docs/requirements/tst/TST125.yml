@@ -11,7 +11,7 @@ rationale: |
   test, due in pull request #236.
 ref: ''
 reviewed: 4jykLL8cgTAoRdbXTlP3K3rbmtedjb9JBtTJShPQm9Y=
-status: proposed
+status: accepted
 text: |
   Given a run that tests an image whose commit is known and whose message nobody recorded. Look at
   the run. Expect the commit with no message that is not its own.

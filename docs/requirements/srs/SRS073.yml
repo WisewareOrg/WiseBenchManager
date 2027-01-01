@@ -11,7 +11,7 @@ rationale: |
   log to find it.
 ref: ''
 reviewed: moC1mUoYebI9mm-O1bfA88hvdxce-9NqBhs9r8GMcHA=
-status: proposed
+status: accepted
 text: |
   For each build that has started, Souschef shall show each different warning that it has given, on
   an open screen within 10 s of its being given.

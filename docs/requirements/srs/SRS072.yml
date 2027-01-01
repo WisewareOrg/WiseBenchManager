@@ -11,7 +11,7 @@ rationale: |
   changed.
 ref: ''
 reviewed: lllQNX-0amG8fTR75aPomvL9wnpEUXblk-5rIUr80x8=
-status: proposed
+status: accepted
 text: |
   Beside each commit that it shows, Souschef shall show the first line of the commit's message.
 verification-justification: |

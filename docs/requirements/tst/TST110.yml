@@ -11,7 +11,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: DcYGDoXhKlp2KDokq4HFN-bZkOW-VkyXQ6BeGfWOkIA=
-status: proposed
+status: accepted
 text: |
   Given several images of the same name in which one piece of software grew a little each time, one
   shrank, one kept its size, one was added later, one was removed and one consists of several parts,

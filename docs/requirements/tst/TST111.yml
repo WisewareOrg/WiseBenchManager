@@ -12,7 +12,7 @@ rationale: |
   #236.
 ref: ''
 reviewed: vuZ99OWjxh3UDSiXoSH6NU7gFCTPsI9eY88dv7fCVg8=
-status: proposed
+status: accepted
 text: |
   Given an image whose contents the build did not record and one whose software it recorded without
   the installed sizes, each made between two images whose software and installed sizes are known,

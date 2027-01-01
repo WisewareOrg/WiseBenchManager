@@ -11,7 +11,7 @@ rationale: |
   test, due in pull request #236.
 ref: ''
 reviewed: sFLzk6OUdBvfGJV2JWksE3OWTeqdF97iHGixm7lNmIs=
-status: proposed
+status: accepted
 text: |
   Given an open screen and a run with two test runs going on at the same time beside a build, all of
   which write to the log in turns. Let a test in each write one line, then many, then end and the

@@ -11,7 +11,7 @@ rationale: |
   device, and no single image shows it.
 ref: ''
 reviewed: 1pxs9VzZKD0442FQRkUS2syCUSfCHZbNndMDPqqb70U=
-status: proposed
+status: accepted
 text: |
   For each project, kind of machine and image name, Souschef shall show the installed size of each
   image that a build in a past run made, in the order the builds ran.

@@ -11,7 +11,7 @@ rationale: |
   waits for its test, due in pull request #236.
 ref: ''
 reviewed: CRpYEiFIVG9YZ5p35ZxyILeMzZh237g9QpZkBeUil_4=
-status: proposed
+status: accepted
 text: |
   Given a project in which every past run has a build that did not report its steps, one of them
   beside a build that did. Given a second project in which a piece of software was made again in

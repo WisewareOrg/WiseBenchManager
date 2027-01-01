@@ -11,7 +11,7 @@ rationale: |
   without a new version.
 ref: ''
 reviewed: XTOfe2fBTJ_2Dg0Crvts87pRD8YWgi8gaXtiOpfoCCo=
-status: proposed
+status: accepted
 text: |
   For each image, Souschef shall show how much each piece of software has grown or shrunk in
   installed size since the previous image of the same name for the same project and kind of machine,

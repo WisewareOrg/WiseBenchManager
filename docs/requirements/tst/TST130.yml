@@ -11,7 +11,7 @@ rationale: |
   pull request #236.
 ref: ''
 reviewed: PY2qff99VpAszjlapNgrgYmDCstj9UWbm0_Rk_QVzzE=
-status: proposed
+status: accepted
 text: |
   Given a CI server that people reach at another address than Souschef does, with a finished run, an
   unfinished one, one it has deleted, and one it has deleted whose number a newer run has taken. Go

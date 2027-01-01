@@ -12,7 +12,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: JmBu3W62oBk-NemVAQrh2Roaasaupgoc3NcAWTWwmsA=
-status: proposed
+status: accepted
 text: |
   Given a project with past runs that started the stated time apart, others that started closer
   together and others further apart. Given one piece of software made again only in the earliest

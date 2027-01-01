@@ -11,7 +11,7 @@ rationale: |
   server.
 ref: ''
 reviewed: 6Aa1g09CD-TlppbW8s1u6Gff_AwbTo7fNewKWHzkSwc=
-status: proposed
+status: accepted
 text: |
   Wherever Souschef shows the build caches, it shall let a person go to the cache server.
 verification-justification: |

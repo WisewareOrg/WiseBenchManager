@@ -12,7 +12,7 @@ rationale: |
   software they are for.
 ref: ''
 reviewed: 4tH53xFIXzJLL_wZUdE1f7ZboZqifsdMuDViD05VLfM=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show how much space the outputs that builds have made of each
   piece of software take up in each build cache, most first, within 10 s of a change.

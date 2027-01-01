@@ -11,7 +11,7 @@ rationale: |
   missed when only two images are compared.
 ref: ''
 reviewed: da2ZkOdIHHK7UmukAq4jWJXHl6tsJ2ugc9QqHMDPZUU=
-status: proposed
+status: accepted
 text: |
   For each project, kind of machine and image name, Souschef shall show the installed size of each
   piece of software in each image that a build in a past run made, the images in the order the

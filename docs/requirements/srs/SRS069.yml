@@ -11,7 +11,7 @@ rationale: |
   with. A list of what is running does not show the machines that do nothing.
 ref: ''
 reviewed: 1eew7PBsuz1zre_6lfIWFcvkTFKB3Wqz5aTO7F0Q4IA=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show for each machine whether it is idle, offline or busy, and
   which builds or test runs it is working on, within 10 s of a change.

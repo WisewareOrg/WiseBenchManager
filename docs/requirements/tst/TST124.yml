@@ -11,7 +11,7 @@ rationale: |
   due in pull request #236.
 ref: ''
 reviewed: ke8zMYcXxjvEY60lEPtBNFhC1N4nyfH_w8v9farKKXs=
-status: proposed
+status: accepted
 text: |
   Given runs of commits whose messages have one line, several lines and characters with a meaning of
   their own on a screen, two runs of the same commit, a run whose project gained a commit after the

@@ -11,7 +11,7 @@ rationale: |
   among those of everything else that runs.
 ref: ''
 reviewed: OwDdGP9srdD21_gcd_X7yjLWKCABC641MDJHXVM9seQ=
-status: proposed
+status: accepted
 text: |
   On an open screen, Souschef shall show what each running test has written to the log, apart from
   the rest of the log, within 10 s of its being written.

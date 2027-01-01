@@ -11,7 +11,7 @@ rationale: |
   would otherwise have to look the run up there.
 ref: ''
 reviewed: gOqWAQ6zL1nADWED_YzH7U6hNuXsKLsGCtIJe4ukMyA=
-status: proposed
+status: accepted
 text: |
   For as long as the CI server holds a run, and no longer, Souschef shall let a person go from it to
   that run on the CI server.

@@ -11,7 +11,7 @@ rationale: |
   test, due in pull request #236.
 ref: ''
 reviewed: kdGCk1GDLxyboJLpo9TbrA8EZ8VqeS53YRnfpkKF07k=
-status: proposed
+status: accepted
 text: |
   Given an open screen, an empty build cache and two that hold outputs of several pieces of
   software, one piece in both of them, one with outputs of several versions, and some fetched

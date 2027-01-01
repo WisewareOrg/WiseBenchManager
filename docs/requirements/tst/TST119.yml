@@ -11,7 +11,7 @@ rationale: |
   that rests for a while would lose all of its own. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: RcrY77GRZ-GZRGiT4rJ3Z9woRaa4y_Y5gZ_hjn_amQs=
-status: proposed
+status: accepted
 text: |
   Given one kind of machine whose newest result of any set of tests is older than the stated time,
   with runs since that only built. Given one set whose last test run to pass or fail started

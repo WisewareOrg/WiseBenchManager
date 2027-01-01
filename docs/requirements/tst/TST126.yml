@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: n68u7Ah_g38LPzZaQg5lGoJsDrMcMviNw1q8HgfYvjI=
-status: proposed
+status: accepted
 text: |
   Given finished builds that passed, failed and were stopped, among them one that gave no warning,
   one that gave one, and one that gave several, of which one came many times, one runs over several

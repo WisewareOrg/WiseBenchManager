@@ -11,7 +11,7 @@ rationale: |
   for its test, due in pull request #236.
 ref: ''
 reviewed: b0e78wIOxHzqm6iqhGLJvuy53lhVkZXNPEOpjvukN70=
-status: proposed
+status: accepted
 text: |
   Given a cache server that people reach at another address than Souschef does, with a build cache
   that can be read and one that cannot. Go to the cache server from every view that shows a build

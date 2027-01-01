@@ -10,7 +10,7 @@ rationale: |
   A made-up size would look like a sudden change. It waits for its test, due in pull request #236.
 ref: ''
 reviewed: Nz9hC0UaGKcU6o8eElvu8SzEQusCZbvoxitTn9aP66I=
-status: proposed
+status: accepted
 text: |
   Given an image whose installed size the build did not record, made between two whose installed
   sizes are known. Look at the installed sizes for its name. Expect the image to be shown without

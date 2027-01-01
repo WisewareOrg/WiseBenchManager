@@ -12,7 +12,7 @@ rationale: |
   makes them, and 7 days is a starting value.
 ref: ''
 reviewed: ZKCC0Zb8cIkmXOsZR5R-Ueq2a4egzbmUvSs6pmJueVM=
-status: proposed
+status: accepted
 text: |
   For each project, over its past runs with a build except those in which a build did not report
   every step it ran, Souschef shall list the software made again, build products left out, with the

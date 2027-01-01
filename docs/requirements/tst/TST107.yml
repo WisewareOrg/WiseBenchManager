@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: EAtH0RtvyegyHu0Qai7iUUZmIR0uTPAWdx4-GLp1gTQ=
-status: proposed
+status: accepted
 text: |
   Given a build cache whose space can be read and whose contents cannot, and one that holds only
   fetched sources. Look at the space of each piece of software in them. Expect the first not to be
