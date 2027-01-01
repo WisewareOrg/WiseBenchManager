@@ -58,16 +58,6 @@ User 1000 or group 100 has to be able to read it.
 
 **That file is the copy of your settings.** Keep it, with the files it names and any compose file of your own, and Souschef is set up again on another machine by the same commands. A newer version takes an older copy: a setting that it does not know is ignored. The database is copied [apart from it](#a-copy-of-what-it-recorded).
 
-### Without containers
-
-With a PostgreSQL 18 of your own, whose address is in `DB_URL`:
-
-```
-SOUSCHEF_ENV_FILE=/path/to/souschef.env sh start.sh
-```
-
-It installs, generates and builds what is missing, then serves. It needs node, go and sqlc, which `mise install` brings. `SOUSCHEF_LISTEN` says where.
-
 ### A newer version
 
 Get the new source, and run the `up` command again. Souschef brings its tables up to date when it starts; an older version does not start on them any more, so [make a copy](#a-copy-of-what-it-recorded) before. Where a version records something new, it reads the runs again that Jenkins still has.
@@ -219,21 +209,39 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
 
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) says how Souschef is built and why, [`docs/TESTING.md`](docs/TESTING.md) what each kind of test covers, and [`docs/README.md`](docs/README.md) lists every document.
 
+### Start it for working on it
+
+`mise install` brings the tools, the packages of the pages and the generated code. Then, with the PostgreSQL server [below](#test-it) and in front of a mock Jenkins and bakery:
+
 ```
-sh generate.sh                # installs and generates; `mise install` does this too
-npm --prefix frontend run generate   # after a change to boundary/openapi.yaml
-npm --prefix frontend test    # the pages' own functions
-npm --prefix frontend run check      # svelte-check
-go -C backend test ./...      # the server, whole against a mock Jenkins and bakery, and the readers
-npm --prefix frontend run test:pages    # each page in a browser, with the server's answers mocked
-npm --prefix frontend run test:system   # the built pages on the built server; DB_URL names an empty database
+npm --prefix frontend run build
+go -C backend run ./internal/mock/serve 127.0.0.1:18191   # the mock; the rest goes into a second shell
+
+export DB_URL='postgres://postgres@127.0.0.1:5433/postgres?sslmode=disable' SOUSCHEF_DEV_LOGIN=1
+export JENKINS_URL=http://127.0.0.1:18191/jenkins JENKINS_USER=reader JENKINS_PASSWORD=secret
+export BAKERY_URL=http://127.0.0.1:18191/bakery BAKERY_ORG=org
+go -C backend run ./cmd -pages ../frontend/build
 ```
 
-The server's tests need a PostgreSQL server, on which each makes a database of its own:
+Souschef is then at `http://127.0.0.1:18090`. With settings of your own in place of the `export` lines, it reads a real Jenkins: `set -a; . /path/to/souschef.env; set +a`.
+
+To see each change of the pages at once, sign in there first, and run `npm --prefix frontend run dev` beside it; the browser sends the same cookie to both ports. After a change to `boundary/openapi.yaml` or to the SQL of the storage, run `npm --prefix frontend run generate`.
+
+### Test it
+
+The server's tests need Docker and a PostgreSQL server, on which each makes a database of its own:
 
 ```
 docker run -d --name souschef-test-db -p 127.0.0.1:5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine
 export TEST_DB_URL='postgres://postgres@127.0.0.1:5433/postgres?sslmode=disable&pool_max_conns=4'
 ```
 
-Tests write the data they need. For `npm --prefix frontend run dev`, sign in at `127.0.0.1:18090` first; the browser sends the same cookie to both ports.
+```
+go -C backend test ./...      # the server, whole against a mock Jenkins and bakery, and the readers
+npm --prefix frontend test    # the pages' own functions
+npm --prefix frontend run check      # svelte-check
+npm --prefix frontend run test:pages    # each page in a browser, with the server's answers mocked
+npm --prefix frontend run test:system   # the built pages on the built server; DB_URL names an empty database
+```
+
+Tests write the data they need. [`docs/CI.md`](docs/CI.md) has the checks that a change has to pass.
