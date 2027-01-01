@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { type Build, getGetProjectsUrl, type KeptImages, type Machine, type Run } from '../lib/boundary';
+import { type Build, type Cache, getGetProjectsUrl, type KeptImages, type Machine, type Run } from '../lib/boundary';
 import { livePage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, test } from '../../tests/support/souschef';
@@ -375,11 +375,59 @@ test('shows the space in each cache, and nothing to change it with', async ({ pa
     'Not read Shared state swamp',
     '812 B attic swamp no limit set',
   ]);
-  for (const name of ['Build caches', 'Kept images']) {
-    await expect(panel(page, name).getByRole('button')).toHaveCount(1);
-    await expect(panel(page, name).getByRole('button')).toHaveAccessibleName(name);
+  for (const [name, buttons] of Object.entries({
+    'Build caches': ['Build caches', 'More'],
+    'Kept images': ['Kept images'],
+  })) {
+    await expect(panel(page, name).getByRole('button')).toHaveText(buttons);
     await expect(panel(page, name).getByRole('link')).toHaveCount(0);
   }
+});
+
+test('shows on demand what takes the space in each cache, and follows it', async ({ page, souschef }) => {
+  const pieces = (...all: Array<[string, number]>): Cache['software'] =>
+    all.map(([software, mib]) => ({ software, bytes: mib * 2 ** 20 }));
+  const small = Array.from({ length: 12 }, (_, i): [string, number] => [`lib-${String(i)}`, 90 - i]);
+  const meadow = cache({ project: 'meadow', bytes: 2 ** 30, stale: true, at: at('11:32:00') });
+  const caches = [
+    cache({ kind: 'downloads', bytes: 4 * 2 ** 30 }),
+    cache({ software: pieces(['kernel', 4096], ['webkit', 1536], ...small) }),
+    { ...meadow, software: pieces(['kernel', 512]) },
+    cache({ project: 'pasture' }),
+    cache({ project: 'swamp', bytes: 0, software: [] }),
+  ];
+  souschef.send('now', now({ caches }));
+  await page.goto('/');
+  const shown = panel(page, 'Build caches');
+  const spaces = shown.getByRole('group', { name: /^What takes the space in / });
+  const spaceIn = (project: string): Locator =>
+    shown.getByRole('group', { name: `What takes the space in Shared state, ${project}`, exact: true });
+  const piecesIn = (project: string): Promise<string[]> => lines(spaceIn(project).getByRole('listitem'));
+  await expect(rows(shown, 'Build caches')).toHaveCount(caches.length);
+  await expect(spaces).toHaveCount(0);
+
+  await shown.getByRole('button', { name: 'More', exact: true }).click();
+
+  await expect(spaces, 'the sources name no software').toHaveCount(4);
+  expect(await piecesIn('orchard')).toEqual([
+    'kernel 4.0 GiB',
+    'webkit 1.5 GiB',
+    ...small.map(([name, mib]) => `${name} ${String(mib)} MiB`),
+  ]);
+  expect(await piecesIn('meadow')).toEqual(['kernel 512 MiB']);
+  await expect(spaceIn('pasture')).toContainText('Not read');
+  await expect(spaceIn('swamp')).toContainText('Nothing in it.');
+  await expect(rows(shown, 'Build caches')).toHaveCount(caches.length);
+
+  souschef.send('now', now({ caches: [cache({ software: pieces(['lib-3', 2048], ['webkit', 1536]) })] }));
+  await expect.poll(() => piecesIn('orchard')).toEqual(['lib-3 2.0 GiB', 'webkit 1.5 GiB']);
+  await expect(spaces).toHaveCount(1);
+
+  await shown.getByRole('button', { name: 'Less', exact: true }).click();
+  await expect(spaces).toHaveCount(0);
+
+  souschef.send('now', now({ caches: [cache({ kind: 'downloads' })] }));
+  await expect(shown.getByRole('button')).toHaveText(['Build caches']);
 });
 
 /** What is kept, and every line that is then said of it. */
