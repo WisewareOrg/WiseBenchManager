@@ -705,7 +705,7 @@ func TestAMeasuredValueIsKeptWithItsRunAndRanked(t *testing.T) {
 		run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collected 1 item", "checks/test_a.py::test_boot PASSED [100%]",
 			"===== 1 passed in 2.00s =====")
 		run.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{{Class: "checks.test_a", Name: "test_boot", Status: "PASSED", Properties: map[string]string{
-			"measured:boot time": `{"value": 75, "unit": "s", "max": 60, "max_requirement": "SRS012"}`,
+			"boot_time_s": "75", "boot_time_s_max": "60", "requirement": "SRS012",
 		}}}})
 		run.End("SUCCESS")
 		h.wait()

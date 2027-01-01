@@ -851,22 +851,53 @@ func TestTheValuesThatATestMeasured(t *testing.T) {
 		properties map[string]string
 		want       []string
 	}{
-		"with all that can be said of it": {
-			map[string]string{"measured:boot time": `{"value": 41.5, "unit": "s", "max": 60, "max_requirement": "SRS012", "min": 1, "min_requirement": "SRS013"}`},
-			[]string{"boot time 41.5 s, max 60 by SRS012, min 1 by SRS013"},
+		"with a largest, beside facts that have no limit": {
+			map[string]string{"back_s": "28.7", "back_s_max": "60", "requirement": "TST011", "uptime_s": "15.07", "runs": "3", "kernel": "6.12.124-v8"},
+			[]string{"back 28.7 s, max 60 by TST011"},
 		},
-		"with its value alone": {map[string]string{"measured:load": `{"value": 0}`}, []string{"load 0 -"}},
-		"with nothing in the place of what is not known": {
-			map[string]string{"measured:load": `{"value": 2, "unit": null, "max": null, "max_requirement": null}`}, []string{"load 2 -"},
+		"with a smallest": {
+			map[string]string{"free_mb": "120", "free_mb_min": "100.5", "requirement": "SRS012"}, []string{"free 120 MB, min 100.5 by SRS012"},
 		},
-		"with a limit whose requirement was not recorded": {map[string]string{"measured:load": `{"value": 2, "min": -3.5}`}, []string{"load 2 -, min -3.5 by -"}},
+		"with both, from one requirement": {
+			map[string]string{"back_s": "41.5", "back_s_max": "60", "back_s_min": "1", "requirement": "SRS012"},
+			[]string{"back 41.5 s, max 60 by SRS012, min 1 by SRS012"},
+		},
+		"with both, from two requirements": {
+			map[string]string{
+				"back_s": "41.5", "back_s_max": "60", "back_s_max_requirement": "SRS013", "back_s_min": "1",
+				"cold_s": "50", "cold_s_max": "70", "cold_s_min": "2", "cold_s_min_requirement": "SRS014", "requirement": "SRS012",
+			},
+			[]string{"back 41.5 s, max 60 by SRS013, min 1 by SRS012", "cold 50 s, max 70 by SRS012, min 2 by SRS014"},
+		},
+		"with a limit whose requirement was not recorded": {
+			map[string]string{"load": "2", "load_min": "-3.5", "other_max_requirement": "SRS012"}, []string{"load 2 -, min -3.5 by -"},
+		},
 		"two that share a requirement, by their names": {
-			map[string]string{"measured:b": `{"value": 2, "max": 0, "max_requirement": "SRS012"}`, "measured:a": `{"value": 1, "max": 3, "max_requirement": "SRS012"}`},
+			map[string]string{"b": "2", "b_max": "0", "a": "1", "a_max": "3", "requirement": "SRS012"},
 			[]string{"a 1 -, max 3 by SRS012", "b 2 -, max 0 by SRS012"},
 		},
-		"beside what is none": {
-			map[string]string{"measured:a": "41.5 s", "measured:b": `{"unit": "s", "max": 60}`, "measured:c": `{"value": "fast"}`, "owner": `{"value": 1}`, "measured:d": `{"value": 4}`},
-			[]string{"d 4 -"},
+		"with every ending of a name": {
+			map[string]string{
+				"growth_mb": "4", "growth_mb_max": "20", "longest_off_s": "9", "longest_off_s_max": "10", "peak_use": "0.5", "peak_use_max": "0.9",
+				"speed_kmh": "7", "speed_kmh_max": "8", "stalls": "0", "stalls_max": "0",
+			},
+			[]string{
+				"growth 4 MB, max 20 by -", "longest off 9 s, max 10 by -", "peak use 0.5 -, max 0.9 by -", "speed kmh 7 -, max 8 by -", "stalls 0 -, max 0 by -",
+			},
+		},
+		"with a limit that is no finite number": {
+			map[string]string{
+				"a_s": "1", "a_s_max": "inf", "b_s": "2", "b_s_max": "nan", "c_s": "3", "c_s_max": "None", "d_s": "4", "d_s_max": "-inf", "d_s_min": "2",
+				"requirement": "SRS012",
+			},
+			[]string{"a 1 s", "b 2 s", "c 3 s", "d 4 s, min 2 by SRS012"},
+		},
+		"beside what is no finite number or is not there": {
+			map[string]string{
+				"a_s": "None", "a_s_max": "60", "b_s": "inf", "b_s_max": "60", "c_s": "nan", "c_s_max": "60", "d_s": "fast", "d_s_max": "60",
+				"e_s": "", "e_s_max": "60", "f_s": "5", "f_s_max": "60", "g_s_max": "60",
+			},
+			[]string{"f 5 s, max 60 by -"},
 		},
 		"none": {nil, nil},
 	} {
