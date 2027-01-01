@@ -22,7 +22,7 @@ const (
 )
 
 // Detail is what a build did, from its BitBake calls and the files its run kept of it, which may be none. What it made again
-// is not explained yet.
+// is not explained yet. Calls are nil where the log does not show the build.
 func Detail(of boundary.Build, calls []*bitbake.Call, files Files) boundary.BuildDetail {
 	timed, load := course(calls, files, of.StartedAt, of.EndedAt)
 	return boundary.BuildDetail{

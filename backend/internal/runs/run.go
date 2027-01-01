@@ -159,11 +159,12 @@ func Read(from Source) boundary.Run {
 	return out
 }
 
-// Calls gives the BitBake calls of each build of a run, by its part.
+// Calls gives the BitBake calls of each build of a run, by its part. A build that called BitBake for nothing has an empty list,
+// and one that the log does not show has none.
 func Calls(from Source) map[string][]*bitbake.Call {
 	out := map[string][]*bitbake.Call{}
 	for _, p := range read(from).parts {
-		out[p.key] = p.calls
+		out[p.key] = append([]*bitbake.Call{}, p.calls...)
 	}
 	return out
 }

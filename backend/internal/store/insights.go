@@ -66,8 +66,25 @@ func (s *Store) Insights(ctx context.Context, project, machine string) (*boundar
 
 // Latest gives for each set of tests the latest past run of it on one kind of machine that passed or failed, by the name of
 // the set, or ErrUnknown. A set whose latest one is more than 30 days older than that of any other is left out.
-func (s *Store) Latest(context.Context, string, string) ([]boundary.LatestResult, error) {
-	return nil, ErrUnknown
+func (s *Store) Latest(ctx context.Context, project, machine string) ([]boundary.LatestResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, askTime)
+	defer cancel()
+	if err := s.knows(ctx, project, machine); err != nil {
+		return nil, err
+	}
+	stored, err := s.queries.LatestResults(ctx, repository.LatestResultsParams{Project: project, Machine: machine})
+	out := []boundary.LatestResult{}
+	for _, r := range stored {
+		result := boundary.LatestResult{
+			Label: r.Label, Job: r.Job, Run: called(r.Number, r.Older, r.Started), Part: r.Key, At: r.Since.UnixMilli(),
+			State: boundary.PartState(r.State), Failed: int(r.Failed),
+		}
+		if r.Whole {
+			result.Passed = new(int(r.Passed))
+		}
+		out = append(out, result)
+	}
+	return out, err
 }
 
 // tally counts in how many runs a test passed, and how many carried it out.

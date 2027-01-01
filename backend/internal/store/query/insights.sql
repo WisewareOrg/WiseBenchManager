@@ -70,3 +70,34 @@ JOIN job ON job.id = run.job
 WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND run.ended IS NOT NULL
     AND result.test = @test
 ORDER BY run.started, run.number, job.name, part.ord, result.ord;
+
+-- name: LatestResults :many
+-- LatestResults lists for each set of tests of a project, which goes by its label, the past test run on one kind of machine
+-- that started last among those that passed or failed, with its numbers of tests. It is whole if it names every test it
+-- had, which one that names none of an unknown number does not. Left out is a set whose latest one started more than 30
+-- days before that of another.
+WITH ended AS (
+    SELECT DISTINCT ON (part.label) part.id, part.label, part.key, part.state, (part.rest ->> 'total')::bigint AS total,
+        job.name AS job, run.job AS of_job, run.number, run.started, coalesce(part.started, run.started) AS since
+    FROM part
+    JOIN run ON run.id = part.run
+    JOIN job ON job.id = run.job
+    WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND run.ended IS NOT NULL
+        AND part.kind = 'test' AND part.state IN ('passed', 'failed')
+    ORDER BY part.label, since DESC, run.started DESC, run.number DESC, job.name DESC, part.ord DESC
+), placed AS (
+    SELECT ended.*, max(since) OVER () AS until FROM ended
+)
+SELECT placed.label, placed.key, placed.state, placed.job, placed.number, placed.started, placed.since::timestamptz AS since,
+    EXISTS (
+        SELECT FROM run AS newer
+        WHERE newer.job = placed.of_job AND newer.number = placed.number AND newer.started > placed.started
+    ) AS older, (count(result.test) >= coalesce(placed.total, 1))::boolean AS whole,
+    count(*) FILTER (WHERE result.outcome = 'passed') AS passed,
+    count(*) FILTER (WHERE result.outcome IN ('failed', 'error')) AS failed
+FROM placed
+LEFT JOIN result ON result.part = placed.id
+WHERE placed.since >= placed.until - interval '720 hours'
+GROUP BY placed.id, placed.label, placed.key, placed.state, placed.total, placed.job, placed.of_job, placed.number, placed.started,
+    placed.since
+ORDER BY placed.label COLLATE "C";

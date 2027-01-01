@@ -80,9 +80,10 @@ func (s Signatures) Has(software string) bool {
 	return false
 }
 
-// rebuilt is what the calls made again, the longest first, with the time of its steps; nil without a call.
+// rebuilt is what the calls made again, the longest first, with the time of its steps. Without a call it is empty, and it is
+// nil where the calls are, since the log does not show such a build.
 func rebuilt(calls []*bitbake.Call, steps []boundary.BuildStep) []boundary.Rebuilt {
-	if len(calls) == 0 {
+	if calls == nil {
 		return nil
 	}
 	took := map[string]int64{}

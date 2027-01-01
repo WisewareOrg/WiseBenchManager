@@ -101,7 +101,9 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	l.mu.Lock()
 	listed := l.listed
 	l.mu.Unlock()
+	var cut []string
 	if listed != nil && run.EndedAt == 0 {
+		cut = building(run)
 		if as, there := listed.runs[h.Key]; listed.lacks(h.Key) {
 			closed(run, boundary.PartStateUnknown, lastOutput(run))
 		} else if err != nil && there && !as.Building {
@@ -114,6 +116,7 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	if h.seen {
 		lacks := l.detail(ctx, patience, h.source, run, h.made)
 		tell(&h.unmade, fmt.Sprintf("the files of %s #%d are not read", h.Job, h.Number), lacks)
+		forget(h.made.details, cut)
 		now.Details, now.Graphs = richer(now.Details, h.made.details), h.made.graphs
 		now.Layers = overlaid(now.Layers, h.made.layers)
 		// The signatures are large, and only the intake needs them.
@@ -245,6 +248,27 @@ func lastOutput(run *boundary.Run) console.Time {
 		last = max(last, t.LastOutputAt)
 	}
 	return last
+}
+
+// building are the builds of a run that are on.
+func building(run *boundary.Run) []string {
+	var out []string
+	for _, b := range run.Builds {
+		if b.State == boundary.PartStateRunning {
+			out = append(out, b.Key)
+		}
+	}
+	return out
+}
+
+// forget takes away what some builds made again that were on when their run was closed: nobody has read what else they made.
+func forget(details map[string]boundary.BuildDetail, builds []string) {
+	for _, part := range builds {
+		if d, made := details[part]; made {
+			d.Rebuilt = nil
+			details[part] = d
+		}
+	}
 }
 
 // closed ends a run of which nobody can read how its parts ended. One that had failed so far has failed, and so has then

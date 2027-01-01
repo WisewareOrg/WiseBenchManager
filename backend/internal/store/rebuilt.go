@@ -2,12 +2,39 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store/repository"
 )
+
+// keepRebuilt adds what a build made again.
+func keepRebuilt(ctx context.Context, q *repository.Queries, build int64, made []boundary.Rebuilt) error {
+	var errs []error
+	for _, r := range made {
+		errs = append(errs, q.AddRebuilt(ctx, repository.AddRebuiltParams{Part: build, Software: clean(r.Software), Ms: r.Ms}))
+	}
+	return errors.Join(errs...)
+}
 
 // Rebuilt gives what the past builds of a project made again and what that costs in an average run, where the latest runs
 // count most, or ErrUnknown.
-func (s *Store) Rebuilt(context.Context, string) (*boundary.MadeAgain, error) {
-	return nil, ErrUnknown
+func (s *Store) Rebuilt(ctx context.Context, project string) (*boundary.MadeAgain, error) {
+	ctx, cancel := context.WithTimeout(ctx, askTime)
+	defer cancel()
+	if _, err := s.entry(ctx, project); err != nil {
+		return nil, err
+	}
+	stored, err := s.queries.MadeAgain(ctx, project)
+	out := &boundary.MadeAgain{Software: []boundary.SoftwareMadeAgain{}}
+	for _, r := range stored {
+		out.Runs = int(r.Counted)
+		if r.Counted == 0 && r.Built > 0 {
+			out.Software = nil
+		}
+		if r.Software != "" {
+			out.Software = append(out.Software, boundary.SoftwareMadeAgain{Software: r.Software, Ms: r.Ms, Runs: int(r.Runs)})
+		}
+	}
+	return out, err
 }

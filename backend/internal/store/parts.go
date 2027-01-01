@@ -47,7 +47,7 @@ func keep(ctx context.Context, q *repository.Queries, run int64, of Run) error {
 		}
 		part, failed := q.AddPart(ctx, row)
 		errs = append(errs, err, failed)
-		errs = append(errs, keepProducts(ctx, q, part, b.Products, detail.Images))
+		errs = append(errs, keepProducts(ctx, q, part, b.Products, detail.Images), keepRebuilt(ctx, q, part, detail.Rebuilt))
 		if told {
 			detail.Images, detail.Layers = nil, nil
 			body, err := json.Marshal(detail)
