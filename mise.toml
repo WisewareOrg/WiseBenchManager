@@ -11,4 +11,4 @@ node.compile = false
 
 [hooks]
 # Souschef's types are generated from its contract and not tracked, and the shared checks read a clean checkout.
-postinstall = "sh generate.sh"
+postinstall = "npm ci --ignore-scripts --prefix frontend && npm run generate --prefix frontend"

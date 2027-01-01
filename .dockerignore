@@ -1,7 +1,6 @@
 *
 !mise.toml
 !mise.lock
-!generate.sh
 !backend
 !boundary
 !frontend

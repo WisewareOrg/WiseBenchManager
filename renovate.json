@@ -1,14 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>WisewareOrg/wise-renovate#v1.8.0"],
-  "packageRules": [
-    {
-      "description": "A new major version of PostgreSQL cannot read the files of the one before, so an operator moves to it by hand.",
-      "matchPackageNames": ["postgres"],
-      "allowedVersions": "/^18(\\.|-|$)/",
-      "groupName": "PostgreSQL"
-    }
-  ],
   "customManagers": [
     {
       "customType": "regex",

@@ -7,7 +7,9 @@ WORKDIR /src
 COPY mise.toml mise.lock ./
 RUN mise --no-hooks install node go sqlc
 COPY . .
-RUN sh generate.sh && npm run build --prefix frontend
+RUN npm ci --ignore-scripts --prefix frontend \
+	&& npm run generate --prefix frontend \
+	&& npm run build --prefix frontend
 RUN CGO_ENABLED=0 GOTOOLCHAIN=local go -C backend build -o /souschef ./cmd
 
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e

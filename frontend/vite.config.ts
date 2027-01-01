@@ -9,7 +9,7 @@ export default defineConfig({
     // Measures the pages' tests, and only where VITE_COVERAGE is true.
     istanbul({ include: 'src/**/*.{ts,svelte}', extension: ['.ts', '.svelte'], requireEnv: true }),
   ],
-  // The pages ask the server that start.sh runs.
+  // The pages ask the server at the address where it listens unless SOUSCHEF_LISTEN names another.
   server: { proxy: { '/api': 'http://127.0.0.1:18090', '/download': 'http://127.0.0.1:18090' } },
   test: { include: ['src/**/*.test.ts'] },
 });
