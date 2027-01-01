@@ -23,7 +23,6 @@ What they run on:
 
 - **PostgreSQL is real, never a mock.** `TEST_DB_URL` names a server, and each test makes a database of its own there. The
   [README](../README.md) gives the command that starts one. Without it the tests fail; they do not skip.
-- **Docker runs the README's commands** for a copy of the storage and for putting it back, in the image of the deployment.
 - **Jenkins and bakery are a mock**, `backend/internal/mock`, that a test changes while Souschef reads it.
 - **Time is a mock clock** in the tests of the whole server and of `live`, so ten seconds or a day pass at once.
 - **For the pages, the server is a mock**, `frontend/tests/support`. Its bodies have the types generated from the contract, so

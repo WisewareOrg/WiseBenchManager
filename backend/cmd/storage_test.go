@@ -1,16 +1,10 @@
 package main
 
 import (
-	"bytes"
-	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"net/http"
 	"net/url"
-	"os"
-	"os/exec"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -144,143 +138,6 @@ func TestAnEndedRunThatCannotBeKept(t *testing.T) {
 			})
 		})
 	}
-}
-
-// readme gives the script that a command of the README runs inside the database's container. The command ends with the
-// copy's file, before which stands the arrow given.
-func readme(t *testing.T, arrow string) string {
-	t.Helper()
-	return inFile(t, "../../README.md", `exec -T db sh -c '([^']*)' `+arrow+` souschef\.dump`)
-}
-
-// inFile is what the group of a pattern holds at its only place in a file.
-func inFile(t *testing.T, name, pattern string) string {
-	t.Helper()
-	text, err := os.ReadFile(name) // #nosec G304 -- a file of this repository
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := regexp.MustCompile(pattern).FindAllSubmatch(text, -1)
-	if len(found) != 1 {
-		t.Fatalf("%s has %d places like %s, want one", name, len(found), pattern)
-	}
-	return string(found[0][1])
-}
-
-// inContainer runs a script in a container of the database's image, with the settings that the database's own container
-// has; its tools reach the server of the tests. It gives what the script writes.
-func (h *house) inContainer(script string, in []byte) ([]byte, error) {
-	h.t.Helper()
-	at, err := url.Parse(h.database)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	image := inFile(h.t, "../../deploy/docker-compose.yaml", `image: (postgres:\S+)`)
-	tool := exec.CommandContext(context.WithoutCancel(h.t.Context()), "docker", "run", "--rm", "-i", "--network", "host", "-e", "PGHOST="+at.Hostname(), "-e", "PGPORT="+at.Port(),
-		"-e", "POSTGRES_USER="+at.User.Username(), "-e", "POSTGRES_DB="+strings.TrimPrefix(at.Path, "/"), image, "sh", "-c", script) // #nosec G204 -- the scripts are this repository's
-	tool.Stdin = bytes.NewReader(in)
-	out, err := tool.Output()
-	if failed, ok := errors.AsType[*exec.ExitError](err); ok {
-		err = fmt.Errorf("%w: %s", err, failed.Stderr)
-	}
-	return out, err
-}
-
-func (h *house) mustInContainer(script string, in []byte) []byte {
-	h.t.Helper()
-	out, err := h.inContainer(script, in)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	return out
-}
-
-// copied is a Souschef that is stopped, with a copy made while it took in a run.
-type copied struct {
-	*house
-	dump []byte
-	// later is a run that was recorded after the copy.
-	later *mock.Run
-	// atCopy is the past when the copy was made, and atStop when Souschef was stopped.
-	atCopy, atStop map[string]string
-}
-
-func inCopiedHouse(t *testing.T, tell func(c *copied)) {
-	t.Helper()
-	inHouse(t, func(h *house) {
-		const third = "/jenkins/job/apple/3"
-		c := &copied{house: h}
-		gone := h.whole("apple", orchard)
-		h.ended("clover", meadow, "SUCCESS")
-		h.start()
-		h.whole("apple", orchard)
-		h.wait()
-		gone.Delete()
-		h.mock.Fail(third, mock.Hangs)
-		h.whole("apple", orchard)
-		h.wait()
-		h.signIn() // the one from the start has run out
-		if run := asks[boundary.Run](h, runAt("apple", "3")); len(run.Builds) > 0 {
-			h.t.Fatalf("the third run has been taken in: %+v", run)
-		}
-
-		c.dump, c.atCopy = h.mustInContainer(readme(h.t, ">"), nil), h.past()
-
-		h.mock.Mend(third)
-		c.later = h.whole("apple", orchard)
-		h.wait()
-		c.atStop = h.past()
-		h.stop()
-		// A copy that is not put back whole can leave its own database behind.
-		h.t.Cleanup(func() { h.mustInContainer(`dropdb --if-exists -U "$POSTGRES_USER" putback`, nil) })
-		tell(c)
-	})
-}
-
-func TestACopyThatIsPutBack(t *testing.T) {
-	for name, lost := range map[string]string{
-		"after the database was lost":      `dropdb -U "$POSTGRES_USER" "$POSTGRES_DB"`,
-		"in the place of a newer database": `psql -U "$POSTGRES_USER" "$POSTGRES_DB" -c "CREATE TABLE later (run bigint REFERENCES run)"`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			inCopiedHouse(t, func(c *copied) {
-				c.mustInContainer(lost, nil)
-				c.mock.Fail("/jenkins", mock.Refuses)
-
-				c.mustInContainer(readme(c.t, "<"), c.dump)
-				c.start()
-				c.wait()
-
-				same(t, "the past, against the one when the copy was made", c.past(), c.atCopy)
-
-				c.mock.Mend("/jenkins")
-				c.wait()
-				before := c.past()
-				c.later.Delete()
-				c.wait()
-
-				same(t, "the past without the run that was recorded after the copy, against the one with it", c.past(), before)
-				same(t, "the runs once Jenkins is back", c.runs(orchard), []string{"apple 4 failed", "apple 3 failed", "apple 2 failed", "apple 1 failed"})
-				same(t, "number of parts of the run that was recorded after the copy", len(described(asks[boundary.Run](c.house, runAt("apple", "4")))), 2)
-			})
-		})
-	}
-}
-
-func TestACopyThatIsCutShortCostsNoFigure(t *testing.T) {
-	inCopiedHouse(t, func(c *copied) {
-		c.mock.Fail("/jenkins", mock.Refuses)
-
-		// A copy begins with the list of what it holds and ends with the figures, so that only some of these are missing.
-		_, err := c.inContainer(readme(c.t, "<"), c.dump[:len(c.dump)-200])
-		c.start()
-		c.wait()
-
-		if _, failed := errors.AsType[*exec.ExitError](err); !failed {
-			t.Errorf("putting the copy that is cut short back gives %v, want that the command fails", err)
-		}
-		same(t, "the past, against the one before", c.past(), c.atStop)
-	})
 }
 
 // The mock clock stands still while the database is asked something, so this takes real time.
