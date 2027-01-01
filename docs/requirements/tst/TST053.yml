@@ -1,15 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Nothing to compare with
+  Nothing to compare with
 level: 5.7.2
 links:
 - SRS036: z9t7KLD_VZnB9m7R_6X2sImm3twEFQvwuUjuoq6YB-c=
 normative: true
 rationale: |
-  Everything would otherwise seem to be new. It waits for its test, due in pull request #236.
+  Everything would otherwise seem to be new.
 ref: ''
-reviewed: CnDWxpzn8JqslKQtmDbn_k_aAR1qlou4Otedc2wF05g=
+references:
+- keyword: func TestWhatChangedSinceTheImageBefore
+  path: backend/internal/store/products_test.go
+  sha: e397913e14bc42cf0ed26c1b79483739e99a24b7e7eaa61c4344586352f6f729
+  type: file
+- keyword: shows how an image differs from the one before it
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: J9qGGm4dKONuZUfSB1WwddNTgI_dj-OBSsWBXFaj7LU=
 status: accepted
 text: |
   Given an image that is the first of its name, and one whose previous image has no recorded

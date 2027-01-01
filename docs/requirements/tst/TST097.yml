@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: One and several failed steps
+  One and several failed steps
 level: 5.3.1
 links:
 - SRS060: 2RWZciuh8zu7yIT3KkYpsLSmUtzmrlF5b9px5uCXBfk=
 normative: true
 rationale: |
-  When several steps fail, the first reason found is often not the one that matters. It waits for
-  its test, due in pull request #236.
+  When several steps fail, the first reason found is often not the one that matters.
 ref: ''
-reviewed: vN5JGHT_XU2SZL4oFGW_EH6BC2UERakKbJaF7oybTz8=
+references:
+- keyword: func TestTheReasonOfEachFailedStep
+  path: backend/internal/bitbake/bitbake_test.go
+  sha: 55712ec8c17d9bb3c9e8380e84679a983ac2287ad3db12953f54a9946cb3201f
+  type: file
+- keyword: shows the failed steps of a build above all else of it
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+- keyword: shows the whole of a long reason on demand
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: 8hUTItmLLC3cI0nuYH07yOcIyJhIWtrRKUP8Y0IXMDc=
 status: accepted
 text: |
   Given a build in which one step failed, one in which several failed, and one whose failed step

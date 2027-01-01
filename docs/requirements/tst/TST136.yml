@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Warnings coming in
+  Warnings coming in
 level: 5.17.3
 links:
 - SRS073: xFMn78c1C8_G4W-anIZtxOORJq1aDuO1vVZ7xp-gDoc=
 normative: true
 rationale: |
   A warning that shows only at the end comes too late for a person who could have stopped a long
-  build. It waits for its test, due in pull request #236.
+  build.
 ref: ''
-reviewed: lwAKX9NgLHvokfNy5C8r6mwg20xnneiGfPeHr3z1yR0=
+references:
+- keyword: func TestWarningsComeInOnAScreenNobodyTouches
+  path: backend/cmd/told_test.go
+  sha: 5e5d1f21405838f1701a0a9fbbf9eede6ee7a5e2c43415fd0d62a247f1baa6f1
+  type: file
+- keyword: shows the warnings of a build that runs as they come in
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: F-AC2rshmdy5Imjl7UuP_Ei09e3tZwB8zzRir8FIloI=
 status: accepted
 text: |
   Given an open screen that shows a running build. Let it give a warning, then the same one again,

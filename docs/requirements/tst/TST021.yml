@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: One image and several
+  One image and several
 level: 5.4.1
 links:
 - SRS012: XfadztFzIE82m8O3B74_pDOA88jgvK9MVOHVv8t_6Y4=
 normative: true
 rationale: |
-  Software listed under the wrong image would mislead a person about what a device runs. It waits
-  for its test, due in pull request #236.
+  Software listed under the wrong image would mislead a person about what a device runs.
 ref: ''
-reviewed: 6Y1Xf5_l7KlCidoTU6-tvuQv5q5sdmx_ZZ98SD-RUcE=
+references:
+- keyword: func TestTheSoftwareInEachImage
+  path: backend/internal/records/records_test.go
+  sha: 5a2a5821be7d462f16e8b5b418e12673811f1d3ae3025ecb157762b15f18ba40
+  type: file
+- keyword: shows the software of each image with its version and its size
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: Rs7nH747CcI3WPPD88Da-X3ImXSFsrSh6XRxbY3YXJU=
 status: accepted
 text: |
   Given a build that produced one image and a build that produced several with different contents.

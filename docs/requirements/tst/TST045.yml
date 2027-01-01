@@ -20,9 +20,9 @@ references:
   type: file
 - keyword: shows how far a build is and which steps it is on
   path: frontend/src/routes/run.spec.ts
-  sha: c3e362cc0dbdb91c6da482e253e76cc6b2a756481c92779d0d3b36f4925921dd
+  sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
   type: file
-reviewed: 3XSROXnH_44wgXnEcDQ_gfLuIGcMqQ5Qm1G2r0epOmc=
+reviewed: VWlvGfMjB1APnqXMrv5nWPeN7kUWM94aCEyDg3xhE18=
 status: accepted
 text: |
   Given an open screen that shows a running build whose number of steps is known. Let it do none,

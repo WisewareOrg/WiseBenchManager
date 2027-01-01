@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Steps in turn and side by side
+  Steps in turn and side by side
 level: 5.1.1
 links:
 - SRS011: wiziSOorBagqR3jEwtB9TOwSUj7AmHGD_J2OqJStScQ=
 normative: true
 rationale: |
-  Steps that overlap are where a timeline is most easily wrong. It waits for its test, due in pull
-  request #236.
+  Steps that overlap are where a timeline is most easily wrong.
 ref: ''
-reviewed: RbruKjMyEhwarj_iCgkK94TPRhN0iN_b7ZoeCDtE1n4=
+references:
+- keyword: func TestTheTimelineOfABuild
+  path: backend/internal/records/records_test.go
+  sha: 5a2a5821be7d462f16e8b5b418e12673811f1d3ae3025ecb157762b15f18ba40
+  type: file
+- keyword: shows the steps of each piece of software with their start and their time
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: XNpU5x5Rb43nE3Z5heSvrrMKyehJk8R2Rdiq4stI77I=
 status: accepted
 text: |
   Given a finished build with steps that ran one after another and steps that ran at the same time.

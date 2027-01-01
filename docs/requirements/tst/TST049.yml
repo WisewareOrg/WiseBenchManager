@@ -1,16 +1,29 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Builds of different lengths
+  Builds of different lengths
 level: 5.5.1
 links:
 - SRS034: of17FH82-G45x-BwFmCMA_F_Efc-THwEZuRGziQvK6k=
 normative: true
 rationale: |
   Builds of different products take different times, and mixing them would show changes that never
-  happened. It waits for its test, due in pull request #236.
+  happened.
 ref: ''
-reviewed: lng6ySVZ2e9u0n4neA30FVqNacT0PmVogtO80qpKkUw=
+references:
+- keyword: func TestTheBuildsOfAProductFromRunToRun
+  path: backend/internal/store/products_test.go
+  sha: e397913e14bc42cf0ed26c1b79483739e99a24b7e7eaa61c4344586352f6f729
+  type: file
+- keyword: shows how long each build of a product took, in the order given
+  path: frontend/src/routes/builds/builds.spec.ts
+  sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
+  type: file
+- keyword: shows the times of one product at a time, and every build in the list
+  path: frontend/src/routes/builds/builds.spec.ts
+  sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
+  type: file
+reviewed: n7GVXD9cvPe6tyAPhYWsNh3lnqMayWTJIpHZYSBsyG8=
 status: accepted
 text: |
   Given finished builds of different lengths, some passed and some failed, for images of different

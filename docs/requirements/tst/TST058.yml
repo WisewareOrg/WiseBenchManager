@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Full and free memory
+  Full and free memory
 level: 5.10.1
 links:
 - SRS039: 1yTRwbdlH-EkS5A9KQjSg8vyvJxWUEFjBkyyN01Y9es=
 normative: true
 rationale: |
-  A single average would hide a short time in which memory ran out. It waits for its test, due in
-  pull request #236.
+  A single average would hide a short time in which memory ran out.
 ref: ''
-reviewed: 18zvGiCjNZykjk64SoKRj0OPe03NP5BA_zjV1xe8mTg=
+references:
+- keyword: func TestTheLoadOfABuild
+  path: backend/internal/records/records_test.go
+  sha: 5a2a5821be7d462f16e8b5b418e12673811f1d3ae3025ecb157762b15f18ba40
+  type: file
+- keyword: tells how much of the processor and the memory was in use at each moment
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: obRKASTd-po8xVPWqL8oAzzRYbSdjDPUzgq8Fox3LDw=
 status: accepted
 text: |
   Given a finished build during which the memory was nearly full, partly in use and mostly free at

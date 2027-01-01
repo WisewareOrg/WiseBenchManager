@@ -16,13 +16,13 @@ references:
   type: file
 - keyword: shows how far a test run is, and its failures first
   path: frontend/src/routes/run.spec.ts
-  sha: c3e362cc0dbdb91c6da482e253e76cc6b2a756481c92779d0d3b36f4925921dd
+  sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
   type: file
 - keyword: shows a run to its end while someone watches, with the same part chosen
   path: frontend/src/routes/run.spec.ts
-  sha: c3e362cc0dbdb91c6da482e253e76cc6b2a756481c92779d0d3b36f4925921dd
+  sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
   type: file
-reviewed: iyGwc6LJuMGIDWJldHR9i3CBYVtjOSVvHwPJP9TCZmg=
+reviewed: TtZ_tC9q3Q0gNsfOn1wh8t4N4rRiQsJDon-R9XZefKE=
 status: accepted
 text: |
   Given an open screen that shows a running test run. Let tests pass, fail, stop on an error and be

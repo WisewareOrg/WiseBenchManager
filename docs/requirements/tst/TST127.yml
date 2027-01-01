@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Warnings not recorded
+  Warnings not recorded
 level: 5.17.2
 links:
 - SRS073: xFMn78c1C8_G4W-anIZtxOORJq1aDuO1vVZ7xp-gDoc=
 normative: true
 rationale: |
-  A build that nobody could check would otherwise pass for a clean one. It waits for its test, due
-  in pull request #236.
+  A build that nobody could check would otherwise pass for a clean one.
 ref: ''
-reviewed: XFdGOBVYEP9ioAHg9sCRb0AE16d4joLFAlPktscJ1yA=
+references:
+- keyword: func TestTheLogGoesWhileABuildRuns
+  path: backend/cmd/told_test.go
+  sha: 5e5d1f21405838f1701a0a9fbbf9eede6ee7a5e2c43415fd0d62a247f1baa6f1
+  type: file
+- keyword: tells a build without warnings from one of which they are not known
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: Txwd-7fChO75BtCafZ0H1aRUEw_GrnDGrHEMyatuerg=
 status: accepted
 text: |
   Given a finished build whose log was deleted before Souschef could read it. Look at the build.

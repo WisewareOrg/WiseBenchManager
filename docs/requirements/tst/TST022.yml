@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Contents not recorded
+  Contents not recorded
 level: 5.4.2
 links:
 - SRS012: XfadztFzIE82m8O3B74_pDOA88jgvK9MVOHVv8t_6Y4=
 normative: true
 rationale: |
-  An empty list would say that the image holds nothing. It waits for its test, due in pull request
-  #236.
+  An empty list would say that the image holds nothing.
 ref: ''
-reviewed: VcZUsqrglbAW9sLZ0yO2trY0Um5TH9d-70SgdXUY9vw=
+references:
+- keyword: func TestTheSoftwareInEachImage
+  path: backend/internal/records/records_test.go
+  sha: 5a2a5821be7d462f16e8b5b418e12673811f1d3ae3025ecb157762b15f18ba40
+  type: file
+- keyword: says why no software is listed
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: E8z9s6yYgGIDOIM4RrT8ZshXmGU2U_g_gAByZgJJTKY=
 status: accepted
 text: |
   Given an image whose contents the build did not record. Look at the image. Expect it not to be

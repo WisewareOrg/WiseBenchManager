@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Software added, removed and changed
+  Software added, removed and changed
 level: 5.7.1
 links:
 - SRS036: z9t7KLD_VZnB9m7R_6X2sImm3twEFQvwuUjuoq6YB-c=
 normative: true
 rationale: |
-  Compared with the wrong image, nearly everything would seem to have changed. It waits for its
-  test, due in pull request #236.
+  Compared with the wrong image, nearly everything would seem to have changed.
 ref: ''
-reviewed: xtdahxFtVGxMRjsWzK9JsSUFYK7OZHCTWryh80VBmSE=
+references:
+- keyword: func TestWhatChangedSinceTheImageBefore
+  path: backend/internal/store/products_test.go
+  sha: e397913e14bc42cf0ed26c1b79483739e99a24b7e7eaa61c4344586352f6f729
+  type: file
+- keyword: shows how an image differs from the one before it
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+- keyword: opens an image to what changed since the one before
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 81309a29645479870d95a28b06479e8a28471711bcba4c1d9bc11b585d960460
+  type: file
+reviewed: KQQoTk4_JkWpdXBhE_YltLHPAN2CiXqa-7--qEGhKxU=
 status: accepted
 text: |
   Given an image to which software was added, one from which software was removed, one with another

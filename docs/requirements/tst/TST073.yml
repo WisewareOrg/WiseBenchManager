@@ -17,13 +17,13 @@ references:
 - keyword: shows every result of a past test run in the order given, and each failure
     with its whole reason
   path: frontend/src/routes/run.spec.ts
-  sha: c3e362cc0dbdb91c6da482e253e76cc6b2a756481c92779d0d3b36f4925921dd
+  sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
   type: file
 - keyword: shows how far a test run is, and its failures first
   path: frontend/src/routes/run.spec.ts
-  sha: c3e362cc0dbdb91c6da482e253e76cc6b2a756481c92779d0d3b36f4925921dd
+  sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
   type: file
-reviewed: rzDcckIntlETJXUNIAq7Adp42EKhxHaWnm49w8R-plQ=
+reviewed: t0oEhfuPCTuFeb3oz-JBZlHoqlFqJZ_wKI4vqy6EK2Q=
 status: accepted
 text: |
   Given a finished test run and a running one, in both of which tests failed or stopped on an error

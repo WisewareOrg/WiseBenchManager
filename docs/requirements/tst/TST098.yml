@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Failed build without a reason
+  Failed build without a reason
 level: 5.3.2
 links:
 - SRS060: 2RWZciuh8zu7yIT3KkYpsLSmUtzmrlF5b9px5uCXBfk=
 normative: true
 rationale: |
-  A made-up reason would send a person to the wrong place. It waits for its test, due in pull
-  request #236.
+  A made-up reason would send a person to the wrong place.
 ref: ''
-reviewed: izsMv8quxO5ROPlyzcBkGtVd172mBAN5zFTRWOvOm5g=
+references:
+- keyword: func TestTheReasonOfEachFailedStep
+  path: backend/internal/bitbake/bitbake_test.go
+  sha: 55712ec8c17d9bb3c9e8380e84679a983ac2287ad3db12953f54a9946cb3201f
+  type: file
+- keyword: shows the failed steps of a build above all else of it
+  path: frontend/src/routes/build.spec.ts
+  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  type: file
+reviewed: zQbJtsfOPZFFyPgVBivFJl3xs-ex8Mrh9D68sELvXGw=
 status: accepted
 text: |
   Given a build that failed in a step that gave no reason, and one that failed although none of its
