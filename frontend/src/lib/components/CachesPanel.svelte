@@ -1,7 +1,8 @@
-<!-- @component The space that each build cache takes, and what it can still take in. -->
+<!-- @component The space that each build cache takes, what it can still take in and, on demand, what takes the space. -->
 <script lang="ts">
   import type { Cache } from '#lib/boundary';
   import { clock, size } from '#lib/format';
+  import CacheSpace from './CacheSpace.svelte';
   import Gauge from './Gauge.svelte';
   import Panel from './Panel.svelte';
   import StandsOut from './StandsOut.svelte';
@@ -13,6 +14,11 @@
   const { caches }: Props = $props();
 
   const KINDS: Partial<Record<string, string>> = { sstate: 'Shared state', downloads: 'Downloads' };
+  const kindName = ({ kind }: Cache): string => KINDS[kind] ?? kind;
+
+  let deep = $state(false);
+  /** The caches whose contents name the software that they are of. */
+  const named = $derived((caches ?? []).filter(({ kind }) => kind === 'sstate'));
 
   /** What a cache can still take in; nothing is said of one that has never been read. */
   function roomOf({ bytes, left }: Cache): string {
@@ -21,7 +27,7 @@
   }
 </script>
 
-<Panel title="Build caches" columns={8}>
+<Panel title="Build caches" columns={8} {deep} ondeep={named.length > 0 ? () => (deep = !deep) : undefined}>
   {#if caches}
     {#if caches.length > 0}
       <ul class="caches" aria-label="Build caches">
@@ -29,7 +35,7 @@
           <li>
             {#snippet what()}
               <span class="stack">
-                <b>{KINDS[cache.kind] ?? cache.kind}</b>
+                <b>{kindName(cache)}</b>
                 <span class="of">{cache.project}</span>
                 <span>{roomOf(cache)}</span>
               </span>
@@ -51,6 +57,11 @@
           </li>
         {/each}
       </ul>
+      {#if deep}
+        {#each named as cache (cache.project)}
+          <CacheSpace name={`${kindName(cache)}, ${cache.project}`} software={cache.software} />
+        {/each}
+      {/if}
     {:else}
       <p class="missing">There is no build cache.</p>
     {/if}
