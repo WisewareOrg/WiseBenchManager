@@ -11,11 +11,11 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole
-  path: backend/cmd/souschef_test.go
+  path: backend/internal/live/intake_test.go
   sha: bd7144eddf4e982c0bf9450696a3f701705ff26caecf4caaf9d8a2e47c26112c
   type: file
 - keyword: func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell
-  path: backend/cmd/live_test.go
+  path: backend/internal/live/follow_test.go
   sha: 81012101733880a65db3d8c4c53f769c8009e077f8c62db4d2c42d094b161784
   type: file
 - keyword: shows a run that is queued, and one that cannot be read, beside the others

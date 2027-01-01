@@ -15,7 +15,7 @@ references:
   sha: aabd2922420b2e84cd5a7150d475cf83b9ffdd9c859824810c288256e780dfe6
   type: file
 - keyword: func TestAnEndedRunThatCannotBeKept
-  path: backend/cmd/storage_test.go
+  path: backend/internal/live/intake_test.go
   sha: aabd2922420b2e84cd5a7150d475cf83b9ffdd9c859824810c288256e780dfe6
   type: file
 - keyword: and keeps what it shows

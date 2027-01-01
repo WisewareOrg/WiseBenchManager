@@ -12,7 +12,7 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestJenkinsIsLostAndComesBack
-  path: backend/cmd/live_test.go
+  path: backend/internal/live/follow_test.go
   sha: 81012101733880a65db3d8c4c53f769c8009e077f8c62db4d2c42d094b161784
   type: file
 - keyword: and keeps what it shows

@@ -1,27 +1,26 @@
-package main
+package live_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
-// doing has a line for each machine on a screen: its state, the reason in quotes, and each run and part that is on it.
-func doing(s *screen) []string {
-	s.t.Helper()
+// doing has a line for each machine: its state, the reason in quotes, and each run and part that is on it.
+func (h *reader) doing() []string {
+	h.t.Helper()
 	var out []string
-	for _, m := range shown[boundary.Now](s, "now").Machines {
+	for _, m := range h.now().Machines {
 		line := m.Name + " " + string(m.State)
 		if m.Reason != nil {
 			line += fmt.Sprintf(" %q", *m.Reason)
 		}
 		var on []string
 		for _, w := range m.On {
-			on = append(on, w.Job+" "+w.Run+" "+orDash(w.Part))
+			on = append(on, w.Job+" "+w.Run+" "+test.OrDash(w.Part))
 		}
 		if len(on) > 0 {
 			line += ": " + strings.Join(on, ", ")
@@ -34,26 +33,18 @@ func doing(s *screen) []string {
 // buildsOn lets a run build in the lane apple on a machine.
 func buildsOn(run *mock.Run, machine string) *mock.Run {
 	c := run.Console
-	c.Step(c.Stage(c.Branch("apple"), "compile (apple)", machine), begins()...)
+	c.Step(c.Stage(c.Branch("apple"), "compile (apple)", machine), mock.Begins()...)
 	return run
 }
 
-// testsOn lets a run test in the lane pear on a machine, and gives the stage and the step of that.
-func testsOn(run *mock.Run, machine string) (stage, session int) {
-	c := run.Console
-	stage = c.Stage(c.Branch("pear"), "check (pear)", machine)
-	return stage, c.Step(stage, "+ pytest -v checks", "===== test session starts =====", "collected 2 items", "checks/test_a.py::test_1 ")
-}
-
 func TestWhatEachMachineDoes(t *testing.T) {
-	inHouse(t, func(h *house) {
+	onMockClock(t, func(h *reader) {
 		bigbox, rig1, oven := h.mock.Machine("bigbox"), h.mock.Machine("rig1"), h.mock.Machine("oven")
 		shed, rig2, rig3 := h.mock.Machine("shed"), h.mock.Machine("rig2"), h.mock.Machine("rig3")
 		var barn *mock.Machine
 		var apple, pear, plum, fig, quince *mock.Run
 		var check, session int
 		h.start()
-		s := h.watch("now")
 		for _, moment := range []struct {
 			name    string
 			happens func()
@@ -63,7 +54,7 @@ func TestWhatEachMachineDoes(t *testing.T) {
 			{"each is taken up with something else", func() {
 				apple, plum, fig = buildsOn(h.mock.Run("apple", orchard), "bigbox"), buildsOn(h.mock.Run("plum", orchard), "oven"), buildsOn(h.mock.Run("fig", orchard), "oven")
 				pear = h.mock.Run("pear", orchard)
-				testsOn(pear, "rig1")
+				pear.TestsOn("rig1")
 				bigbox.Use(apple)
 				rig1.Use(pear)
 				oven.Use(plum, fig)
@@ -91,7 +82,7 @@ func TestWhatEachMachineDoes(t *testing.T) {
 				plum.End("ABORTED")
 				oven.Use(fig)
 				lime := buildsOn(h.mock.Run("lime", orchard), "rig2")
-				testsOn(lime, "shed")
+				lime.TestsOn("shed")
 				shed.Use(lime)
 				rig2.Online()
 				rig2.Use(lime, buildsOn(h.mock.Run("plum", orchard), "rig2"))
@@ -116,8 +107,8 @@ func TestWhatEachMachineDoes(t *testing.T) {
 				h.mock.DropMachine("oven")
 			}, []string{"shed busy: lime 1 pear.check", "rig3 busy", "barn busy: quince 1 -"}},
 			{"a test of that run builds", func() {
-				check, session = testsOn(quince, "barn")
-				for _, l := range begins() {
+				check, session = quince.TestsOn("barn")
+				for _, l := range mock.Begins() {
 					quince.Console.Line(session, l)
 				}
 			}, []string{"shed busy: lime 1 pear.check", "rig3 busy", "barn busy: quince 1 pear.check, quince 1 pear.check.build"}},
@@ -131,64 +122,7 @@ func TestWhatEachMachineDoes(t *testing.T) {
 			moment.happens()
 			h.wait()
 
-			same(t, "the machines: "+moment.name, doing(s), moment.want)
+			same(t, "the machines: "+moment.name, h.doing(), moment.want)
 		}
 	})
-}
-
-func TestTheWaysToBothServers(t *testing.T) {
-	for name, c := range map[string]struct {
-		env map[string]string
-		// jenkins and bakery are where people reach them.
-		jenkins, bakery string
-	}{
-		"people reach them elsewhere": {
-			map[string]string{"JENKINS_PUBLIC_URL": "https://ci.example/tools/", "BAKERY_PUBLIC_URL": "https://bakery.example"},
-			"https://ci.example/tools", "https://bakery.example",
-		},
-		"people reach them where Souschef does": {
-			map[string]string{"JENKINS_URL": "http://reader:secret@upstream.example.com/jenkins", "BAKERY_URL": "http://reader:secret@upstream.example.com/bakery"}, // #nosec G101 -- made up
-			"http://upstream.example.com/jenkins", "http://upstream.example.com/bakery",
-		},
-		"there is no bakery": {
-			map[string]string{"BAKERY_URL": "", "BAKERY_PUBLIC_URL": "https://bakery.example"}, "http://upstream.example.com/jenkins", "-",
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			inHouse(t, func(h *house) {
-				for setting, value := range c.env {
-					h.env[setting] = value
-				}
-				h.mock.Fail("/bakery", mock.Refuses)
-				replaced := fmt.Sprintf("1~%d", time.Now().Unix())
-				h.ended("plum", orchard, "SUCCESS")
-				deleted := h.ended("apple", orchard, "SUCCESS")
-				h.start()
-				h.wait()
-				h.mock.DeleteJob("plum")
-				deleted.Delete()
-				h.ended("plum", orchard, "SUCCESS")
-				h.ended("apple", orchard, "SUCCESS")
-				h.ended("fields/clover", meadow, "FAILURE")
-				h.bakes("pear", orchard)
-				ways := map[string]string{
-					"apple/1": "-", "apple/2": c.jenkins + "/job/apple/2/", "fields/clover/1": c.jenkins + "/job/fields/job/clover/1/",
-					"pear/1": c.jenkins + "/job/pear/1/", "plum/1": c.jenkins + "/job/plum/1/", "plum/" + replaced: "-",
-				}
-				topics := []string{"status"}
-				for run := range ways {
-					topics = append(topics, "run:"+run)
-				}
-				h.signIn()
-				s := h.watch(topics...)
-				h.wait()
-
-				links := shown[boundary.Status](s, "status").Links
-				same(t, "the ways to both servers", []string{links.Jenkins, orDash(links.Bakery)}, []string{c.jenkins, c.bakery})
-				for run, want := range ways {
-					same(t, "the way to run "+run, orDash(shown[boundary.Run](s, "run:"+run).Jenkins), want)
-				}
-			})
-		})
-	}
 }

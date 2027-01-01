@@ -11,7 +11,7 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestEveryPastRunIsListedUnderItsProject
-  path: backend/cmd/souschef_test.go
+  path: backend/internal/live/intake_test.go
   sha: bd7144eddf4e982c0bf9450696a3f701705ff26caecf4caaf9d8a2e47c26112c
   type: file
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches

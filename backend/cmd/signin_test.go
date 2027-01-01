@@ -27,9 +27,9 @@ func (h *house) as(cookies []*http.Cookie) {
 func TestWhoGetsData(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.mock.Cache("orchard", "sstate").Put("first", 100)
-		h.whole("apple", orchard)
+		h.mock.Whole("apple", orchard)
 		h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
-		testsOn(h.bakes("pear", orchard).run, "rig1")
+		h.mock.Bakes("pear", orchard).TestsOn("rig1")
 		h.start()
 		h.wait()
 		addresses := h.everything(runAt("pear", "1"))
@@ -60,7 +60,7 @@ func TestAScreenWhoseSignInEndsGetsNothingMore(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			inHouse(t, func(h *house) {
-				pear := h.bakes("pear", orchard)
+				pear := h.mock.Bakes("pear", orchard)
 				h.start()
 				topics := []string{"status", "now", "run:pear/1"}
 				s := h.watch(topics...)
@@ -74,7 +74,7 @@ func TestAScreenWhoseSignInEndsGetsNothingMore(t *testing.T) {
 					}
 				}
 
-				pear.run.End("SUCCESS")
+				pear.End("SUCCESS")
 				h.wait()
 
 				for _, topic := range topics {

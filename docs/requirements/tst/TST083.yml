@@ -19,7 +19,7 @@ references:
   sha: bd7144eddf4e982c0bf9450696a3f701705ff26caecf4caaf9d8a2e47c26112c
   type: file
 - keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
-  path: backend/cmd/waits_test.go
+  path: backend/internal/live/waits_test.go
   sha: 2313242849cad4c5c04db227f141e2ad94989e83b83aa14fb11cef47288dd85d
   type: file
 - keyword: func TestAnUpdateKeepsTheFigures

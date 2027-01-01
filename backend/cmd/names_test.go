@@ -15,8 +15,8 @@ import (
 func (h *house) stock() {
 	h.t.Helper()
 	h.mock.Cache("orchard", "sstate").Put("first", 100)
-	h.whole("apple", orchard)
-	testsOn(h.bakes("pear", orchard).run, "rig1")
+	h.mock.Whole("apple", orchard)
+	h.mock.Bakes("pear", orchard).TestsOn("rig1")
 }
 
 // stocked starts Souschef over that, and gives every address that there is.
@@ -155,7 +155,7 @@ func TestNoAnswerAllowsAnotherWebsiteToReadIt(t *testing.T) {
 		addresses := append(h.stocked(), "/api/live?t=status")
 		for origin, site := range map[string]string{"http://souschef.example.com:8080": "same-site", "https://elsewhere.example": "cross-site"} {
 			for _, address := range addresses {
-				ctx, leave := context.WithCancel(t.Context())
+				ctx, leave := context.WithCancel(h.t.Context())
 				request, err := http.NewRequestWithContext(ctx, http.MethodGet, h.at+address, nil)
 				if err != nil {
 					t.Fatal(err)

@@ -15,7 +15,7 @@ references:
   sha: 17356c8476bba4e00e48e064b667b92172593b5493f9de7e0f6d37dee010196b
   type: file
 - keyword: func TestEachCommitHasItsOwnMessage
-  path: backend/cmd/told_test.go
+  path: backend/internal/live/intake_test.go
   sha: 5e5d1f21405838f1701a0a9fbbf9eede6ee7a5e2c43415fd0d62a247f1baa6f1
   type: file
 - keyword: says what is not recorded, and makes nothing up

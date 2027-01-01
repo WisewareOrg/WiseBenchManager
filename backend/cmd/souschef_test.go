@@ -27,8 +27,9 @@ import (
 )
 
 const (
-	orchard = "https://git.example/group/orchard.git"
-	meadow  = "git@git.example:meadow"
+	orchard = mock.Orchard
+	meadow  = mock.Meadow
+	image   = mock.Image
 )
 
 // house is a whole Souschef in front of a mock Jenkins and bakery. In a synctest bubble all of it runs on the mock
@@ -44,6 +45,8 @@ type house struct {
 	// at is where the browser finds Souschef.
 	at      string
 	browser *http.Client
+	// screens are those that were opened since the start.
+	screens []*screen
 	stop    func()
 }
 
@@ -92,6 +95,11 @@ func (h *house) open() {
 	server := httptest.NewTestServer(h.t, handler)
 	h.at, h.browser = "http://souschef.example.com", server.Client()
 	h.stop = func() {
+		// The streams end with the program.
+		for _, s := range h.screens {
+			s.leave()
+		}
+		h.screens = nil
 		cancel()
 		server.Close()
 		end()
@@ -349,84 +357,22 @@ func (h *house) figures(job, run string) string {
 	return string(out)
 }
 
-// undisturbed is the past of a second Souschef, on a database of its own, that reads the same Jenkins now.
-func (h *house) undisturbed() map[string]string {
+// undisturbed is the past of a second Souschef, on a database of its own, that reads the same Jenkins now until it has settled.
+func (h *house) undisturbed(settles func(other *house)) map[string]string {
 	h.t.Helper()
 	other := newHouse(h.t, h.mock)
 	other.still = h.still
 	other.start()
 	defer other.stop()
-	other.wait()
+	settles(other)
 	return other.past()
-}
-
-// ended is a run with a build that starts now and ends an hour later.
-func (h *house) ended(job, source, result string) *mock.Run {
-	run := h.mock.Run(job, source)
-	run.Console.Step(run.Console.Stage(0, "compile", "bigbox"), mock.Bitbake(true)...)
-	time.Sleep(time.Hour)
-	run.End(result)
-	return run
-}
-
-// whole is a run that builds an image for apple and tests there, which starts now and ends an hour later with a failed test.
-func (h *house) whole(job, source string) *mock.Run {
-	run := h.mock.Run(job, source)
-	c := run.Console
-	apple := c.Branch("apple")
-	c.Checkout(apple, mock.Commit, mock.Message)
-	run.Keep("records/apple.tar.gz", recorded("0.5", fmt.Sprint(time.Now().Unix())))
-	baker := c.Step(c.Stage(apple, "image (apple)", "bigbox"), append(mock.Bitbake(true),
-		"NOTE: recipe orchard-image-1.0-r0: task do_rootfs: Started", "NOTE: recipe orchard-image-1.0-r0: task do_rootfs: Succeeded")...)
-	time.Sleep(time.Hour)
-	c.Line(baker, "packed")
-	check := c.Stage(apple, "check (apple)", "rig")
-	c.Fail(c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collected 2 items",
-		"checks/quick/test_a.py::test_ok PASSED [ 50%]", "checks/quick/test_a.py::test_bad FAILED [100%]", "===== 1 failed, 1 passed in 9.00s ====="), 1)
-	run.Report(mock.Suite{In: []int{check, apple}, Cases: []mock.Case{
-		{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 2},
-		{Class: "checks.quick.test_a", Name: "test_bad", Status: "FAILED", Seconds: 7, Details: "it fell\nfar"},
-	}})
-	run.Keep("out/apple.img", []byte("image"))
-	run.End("FAILURE")
-	return run
-}
-
-func TestEveryPastRunIsListedUnderItsProject(t *testing.T) {
-	inHouse(t, func(h *house) {
-		h.ended("apple", "", "FAILURE") // before it had fetched the source
-		h.ended("pear", "https://reader:secret@git.example/group/orchard.git", "ABORTED")
-		h.ended("fields/clover", meadow, "SUCCESS")
-		h.ended("apple", orchard, "SUCCESS")
-		h.ended("tidy", "", "SUCCESS")
-		h.mock.Run("pear", orchard)
-
-		h.start()
-		h.wait()
-
-		names := map[string]string{}
-		for _, p := range asks[[]boundary.ProjectEntry](h, "/api/projects") {
-			names[p.Project] = p.Name
-		}
-		same(t, "projects and their names", names, map[string]string{
-			orchard: "orchard", meadow: "meadow", "tidy": "tidy",
-		})
-		same(t, "runs of two jobs with one source", h.runs(orchard), []string{"apple 2 passed", "pear 1 stopped", "apple 1 failed"})
-		same(t, "runs of a job in a folder", h.runs(meadow), []string{"fields/clover 1 passed"})
-		same(t, "runs of a job without a source", h.runs("tidy"), []string{"tidy 1 passed"})
-		for address, answer := range h.past() {
-			if strings.Contains(answer, "secret") {
-				t.Errorf("%s tells the password of the source: %s", address, answer)
-			}
-		}
-	})
 }
 
 func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 	inHouse(t, func(h *house) {
 		var want []string
 		for n := range 101 {
-			h.ended("apple", orchard, "SUCCESS")
+			h.mock.Ended("apple", orchard, "SUCCESS")
 			want = append(want, fmt.Sprintf("apple %d passed", n+1))
 		}
 		slices.Reverse(want)
@@ -464,31 +410,6 @@ func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 	})
 }
 
-func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole(t *testing.T) {
-	for name, how := range map[string]mock.How{"Jenkins refuses it": mock.Refuses, "Jenkins hangs": mock.Hangs} {
-		t.Run(name, func(t *testing.T) {
-			inHouse(t, func(h *house) {
-				h.ended("apple", orchard, "SUCCESS")
-				h.ended("clover", meadow, "FAILURE")
-				h.ended("pear", orchard, "ABORTED")
-				h.mock.Fail("/jenkins/job/clover/1", how)
-
-				h.start()
-				h.wait()
-
-				same(t, "runs under the name of the job that cannot be read", h.runs("clover"), []string{"clover 1 failed"})
-				same(t, "runs of the other jobs", h.runs(orchard), []string{"pear 1 stopped", "apple 1 passed"})
-
-				h.mock.Mend("/jenkins/job/clover/1")
-				h.wait()
-
-				same(t, "runs under the source, once mended", h.runs(meadow), []string{"clover 1 failed"})
-				same(t, "runs left under the name of the job, once mended", h.runs("clover"), []string(nil))
-			})
-		})
-	}
-}
-
 func TestTheFiguresStay(t *testing.T) {
 	for name, disturb := range map[string]func(h *house, runs []*mock.Run){
 		"Souschef starts again while Jenkins is off": func(h *house, _ []*mock.Run) {
@@ -505,11 +426,11 @@ func TestTheFiguresStay(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			inHouse(t, func(h *house) {
 				runs := []*mock.Run{
-					h.whole("apple", orchard), h.ended("clover", meadow, "SUCCESS"), h.whole("apple", orchard),
+					h.mock.Whole("apple", orchard), h.mock.Ended("clover", meadow, "SUCCESS"), h.mock.Whole("apple", orchard),
 				}
 				h.start()
 				h.wait()
-				before := h.undisturbed()
+				before := h.undisturbed((*house).wait)
 
 				disturb(h, runs)
 				h.wait()
@@ -518,123 +439,6 @@ func TestTheFiguresStay(t *testing.T) {
 			})
 		})
 	}
-}
-
-func TestARunThatGoesBeforeItCouldBeReadStaysListed(t *testing.T) {
-	inHouse(t, func(h *house) {
-		const details = "/jenkins/job/apple/1"
-		run := h.ended("apple", orchard, "FAILURE")
-		h.mock.Fail(details, mock.Refuses)
-		h.start()
-		h.wait()
-
-		run.Delete()
-		h.mock.Mend(details)
-		h.wait()
-		asked := h.mock.Asked(details)
-		h.wait()
-
-		same(t, "runs under the name of the job", h.runs("apple"), []string{"apple 1 failed"})
-		same(t, "how often Jenkins was asked for a run it no longer has", h.mock.Asked(details), asked)
-	})
-}
-
-func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
-	for name, answered := range map[string]bool{"the run is then read": true, "Jenkins never answers": false} {
-		t.Run(name, func(t *testing.T) {
-			inHouse(t, func(h *house) {
-				const older = "/jenkins/job/apple/1"
-				h.ended("apple", orchard, "FAILURE")
-				h.ended("clover", meadow, "SUCCESS")
-				h.mock.Fail(older, mock.Hangs)
-				h.start()
-				synctest.Wait()
-				if h.mock.Asked(older) == 0 {
-					t.Fatal("the older run is not being read")
-				}
-
-				back := test.Gone(t, h.database)
-				if answered {
-					h.mock.Mend(older)
-				}
-				h.wait()
-				back()
-				if !answered {
-					h.mock.Mend(older)
-				}
-				h.wait()
-
-				same(t, "runs of the older run's source", h.runs(orchard), []string{"apple 1 failed"})
-				same(t, "runs of the other's source", h.runs(meadow), []string{"clover 1 passed"})
-			})
-		})
-	}
-}
-
-// builtFrom is the output of a BitBake call on a commit.
-func builtFrom(commit string) []string {
-	return strings.Split(strings.ReplaceAll(strings.Join(mock.Bitbake(true), "\n"), mock.Commit, commit), "\n")
-}
-
-func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
-	inHouse(t, func(h *house) {
-		const plan = `{"lanes":[{"lane":"velvet-9","steps":[{"id":"knit","kind":"build","label":"Knit the cloth"},` +
-			`{"id":"tug","kind":"test","label":"Tug at the seams"}]}]}`
-		const job, source = "mill/loom", "https://git.example/weavers/tapestry.git"
-		weave := func(commit string, fails bool) {
-			run := h.mock.Run(job, source)
-			c := run.Console
-			c.Plan(plan)
-			lane := c.Branch("velvet-9")
-			c.Checkout(lane, commit, mock.Message)
-			c.Step(c.Stage(lane, "knit (velvet-9)", "spindle"),
-				builtFrom(commit)...)
-			time.Sleep(time.Hour)
-			tug := c.Stage(lane, "tug (velvet-9)", "spindle")
-			result, closing := "PASSED", "1 passed"
-			if fails {
-				result, closing = "FAILED", "1 failed"
-			}
-			step := c.Step(tug, "+ pytest -v seams", "===== test session starts =====", "collected 1 item",
-				"seams/test_hem.py::test_holds "+result+" [100%]", "===== "+closing+" in 9.00s =====")
-			if fails {
-				c.Fail(step, 1)
-				run.End("FAILURE")
-				return
-			}
-			run.End("SUCCESS")
-		}
-		first, second := strings.Repeat("1", 40), strings.Repeat("2", 40)
-		older := fmt.Sprintf("1~%d", time.Now().Unix())
-		weave(first, true)
-		h.start()
-		h.wait()
-
-		h.mock.DeleteJob(job)
-		weave(second, false)
-		h.wait()
-
-		projects := asks[[]boundary.ProjectEntry](h, "/api/projects")
-		if len(projects) != 1 || len(projects[0].Machines) != 1 {
-			t.Fatalf("projects %+v, want one with one kind of machine", projects)
-		}
-		same(t, "names of the project and its machine", []string{projects[0].Name, projects[0].Machines[0].Machine}, []string{"tapestry", "velvet-9"})
-		same(t, "both runs of that number", h.runs(source), []string{job + " 1 passed", job + " " + older + " failed"})
-		for name, want := range map[string][]string{
-			"1":   {second, "Knit the cloth passed", "Tug at the seams passed", "seams/test_hem.py::test_holds passed"},
-			older: {first, "Knit the cloth passed", "Tug at the seams failed", "seams/test_hem.py::test_holds failed"},
-		} {
-			run := asks[boundary.Run](h, runAt(job, name))
-			if len(run.Builds) != 1 || len(run.Tests) != 1 || len(run.Tests[0].Results) != 1 || run.Commit == nil {
-				t.Fatalf("run %s: %+v, want a commit, a build and a test run with one test", name, run)
-			}
-			build, tests := run.Builds[0], run.Tests[0]
-			same(t, "commit, build, test run and test of run "+name, []string{
-				run.Commit.ID, build.Label + " " + string(build.State), tests.Label + " " + string(tests.State),
-				tests.Results[0].Test + " " + string(tests.Results[0].Outcome),
-			}, want)
-		}
-	})
 }
 
 // itself, when it is set, makes the test's program run Souschef in place of the tests.
@@ -670,25 +474,24 @@ func (h *house) process() *exec.Cmd {
 // soon waits, at most the stated 10 s of real time, until something holds.
 func (h *house) soon(what string, holds func() bool) {
 	h.t.Helper()
-	h.within(10*time.Second, what, holds)
-}
-
-func (h *house) within(limit time.Duration, what string, holds func() bool) {
-	h.t.Helper()
-	for end := time.Now().Add(limit); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		if holds() {
 			return
 		}
 	}
-	h.t.Fatalf("not within %s: %s", limit, what)
+	h.t.Fatalf("not within 10 s: %s", what)
 }
 
-// untilAskedAgain waits until the mock is asked once more for something below a path that hangs. Souschef gives up after 8 s
-// and asks again up to 3 s later.
-func (h *house) untilAskedAgain(path string) {
+// takesIn waits until the first runs of the job apple have been read and stored, which is when they are known to be of their
+// project.
+func (h *house) takesIn(runs int) {
 	h.t.Helper()
-	asked := h.mock.Asked(path)
-	h.within(15*time.Second, "a request for "+path, func() bool { return h.mock.Asked(path) > asked })
+	for n := range runs {
+		address := runAt("apple", fmt.Sprint(n+1))
+		h.soon(address+" is taken in", func() bool {
+			return h.status(address) == http.StatusOK && asks[boundary.Run](h, address).Project == orchard
+		})
+	}
 }
 
 func kill(t *testing.T, program *exec.Cmd) {
@@ -712,29 +515,37 @@ func TestSouschefIsKilledWhileItTakesInARun(t *testing.T) {
 		run.End(result)
 		runs = append(runs, run)
 	}
-	before := h.undisturbed()
+	before := h.undisturbed(func(other *house) { other.takesIn(len(runs)) })
 	h.env["JENKINS_URL"], h.env["BAKERY_URL"] = up.URL+"/jenkins", up.URL+"/bakery"
 
 	const third = "/jenkins/job/apple/3"
 	h.mock.Fail(third, mock.Hangs)
 	waiting := h.mock.Run("pear", orchard)
 	c := waiting.Console
-	c.Plan(placedPlan)
+	c.Plan(mock.PlacedPlan)
 	compile := c.Stage(c.Branch("apple"), "compile (apple)", "")
 	waiting.Queue(compile, "Waiting for a machine")
-	waits := func() []boundary.Wait { return asks[boundary.Run](h, runAt("pear", "1")).Builds[0].Waits }
+	waits := func() []boundary.Wait {
+		if builds := asks[boundary.Run](h, runAt("pear", "1")).Builds; len(builds) == 1 {
+			return builds[0].Waits
+		}
+		return nil
+	}
 	program := h.process()
-	h.wait()
+	h.soon("the build waits", func() bool { return len(waits()) == 1 })
 	c.On(compile, "bigbox")
 	c.Step(compile, mock.Bitbake(false)...)
 	h.soon("the wait of the build is over", func() bool { w := waits(); return len(w) == 1 && w[0].Until != 0 })
 	waited := waits()
-	runs[0].Delete()
-	h.untilAskedAgain(third)
+	h.takesIn(2)
+	h.soon("the third run is being taken in", func() bool { return h.mock.Asked(third) > 0 })
 	kill(t, program)
+	// What was stored of the first run is all that is left of it.
+	runs[0].Delete()
 	h.mock.Mend(third)
 	program = h.process()
-	h.wait()
+	h.takesIn(len(runs))
+	h.soon("the unfinished run is read again", func() bool { return len(waits()) == 1 })
 
 	same(t, "the past", h.past(), before)
 	same(t, "what the build of the unfinished run waited for", waits(), waited)

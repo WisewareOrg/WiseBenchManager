@@ -7,18 +7,11 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
-)
-
-const (
-	image = "out/apple.img"
-	// listing is longer than the ten minutes after which Souschef lists every run again.
-	listing = 11 * time.Minute
 )
 
 func logAt(job, run string) string { return runAt(job, run) + "/log" }
@@ -50,24 +43,6 @@ func (h *house) fetch(address string) arrived {
 		h.t.Fatal(err)
 	}
 	return arrived{res.StatusCode, res.Header, string(body), broken != nil}
-}
-
-// kept is what Souschef says of the log and the files of a run.
-func (h *house) kept(job, run string) string {
-	h.t.Helper()
-	r := asks[boundary.Run](h, runAt(job, run))
-	out := "log " + string(r.Log)
-	for _, f := range r.Files {
-		state := "kept"
-		if f.Deleted {
-			state = "deleted"
-		}
-		out += fmt.Sprintf(", %s %s", f.Path, state)
-	}
-	if r.FilesGoneEarly {
-		out += ", files gone early"
-	}
-	return out
 }
 
 func TestTheWholeLog(t *testing.T) {
@@ -108,8 +83,8 @@ func TestTheLogHasEachTestWhereItStarted(t *testing.T) {
 		write := func(run *mock.Run) {
 			c := run.Console
 			lanes := []int{
-				c.Step(c.Stage(c.Branch("apple"), "check (apple)", "rig1"), pytest()...),
-				c.Step(c.Stage(c.Branch("pear"), "check (pear)", "rig2"), pytest()...),
+				c.Step(c.Stage(c.Branch("apple"), "check (apple)", "rig1"), mock.Pytest()...),
+				c.Step(c.Stage(c.Branch("pear"), "check (pear)", "rig2"), mock.Pytest()...),
 			}
 			for _, line := range []string{"checks/test_a.py::test_1 ", "PASSED [ 50%]", "checks/test_a.py::test_2[TST034] ", "PASSED [100%]"} {
 				for _, lane := range lanes {
@@ -176,7 +151,7 @@ func TestWhatCannotBeHadIsAnError(t *testing.T) {
 						t.Errorf("the %s tells the address of Jenkins: %s", what, got.body)
 					}
 				}
-				same(t, "what is said of the run", h.kept("apple", "1"), "log kept, "+image+" kept")
+				same(t, "what is said of the run", test.Kept(asks[boundary.Run](h, runAt("apple", "1"))), "log kept, "+image+" kept")
 			})
 		})
 	}
@@ -259,90 +234,6 @@ func TestEveryKeptFileArrivesAsItWas(t *testing.T) {
 	}
 }
 
-func TestAFileWhoseSizeJenkinsDoesNotGive(t *testing.T) {
-	inHouse(t, func(h *house) {
-		run := h.mock.Run("apple", orchard)
-		run.Keep(image, []byte("image"))
-		run.End("SUCCESS")
-		h.mock.Fail("/jenkins/job/apple/1/wfapi/artifacts", mock.Lacks)
-		h.start()
-		h.wait()
-
-		same(t, "files", asks[boundary.Run](h, runAt("apple", "1")).Files, []boundary.File{{Path: image}})
-	})
-}
-
-func TestWhatIsSaidOfLogsAndFiles(t *testing.T) {
-	const archiving = "Archiving artifacts"
-	keeps := func(run *mock.Run) { run.Keep(image, []byte("image")) }
-	nothing := func(*house, *mock.Run) {}
-	for name, c := range map[string]struct {
-		runs func(run *mock.Run)
-		// before and after are what happens before Souschef starts, and once it has taken the run in.
-		before, after func(h *house, run *mock.Run)
-		want          string
-		// old says that the job has 100 newer runs, so that only the list of all runs holds this one.
-		old bool
-	}{
-		"everything is still there":       {keeps, nothing, nothing, "log kept, " + image + " kept", false},
-		"the files were deleted":          {keeps, nothing, func(_ *house, run *mock.Run) { run.DropFiles() }, "log kept, " + image + " deleted", true},
-		"the run was deleted whole":       {keeps, nothing, func(_ *house, run *mock.Run) { run.Delete() }, "log deleted, " + image + " deleted", true},
-		"the run never kept a file":       {func(*mock.Run) {}, nothing, nothing, "log kept", false},
-		"a run without files was deleted": {func(*mock.Run) {}, nothing, func(_ *house, run *mock.Run) { run.Delete() }, "log deleted", true},
-		"the files were deleted before Souschef came": {func(run *mock.Run) {
-			keeps(run)
-			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), archiving, "Recording fingerprints")
-		}, func(_ *house, run *mock.Run) { run.DropFiles() }, nothing, "log kept, files gone early", false},
-		"the archiving found nothing": {func(run *mock.Run) {
-			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), archiving,
-				`No artifacts found that match the file pattern "*.img". Configuration error?`)
-		}, nothing, nothing, "log kept", false},
-		"the archiving found nothing and failed": {func(run *mock.Run) {
-			c := run.Console
-			c.Fail(c.Archive(c.Stage(0, "compile", "bigbox"), archiving), 1)
-		}, nothing, nothing, "log kept", false},
-		"the archiving was stopped": {func(run *mock.Run) {
-			c := run.Console
-			c.Abort(c.Archive(c.Stage(0, "compile", "bigbox"), archiving))
-		}, nothing, nothing, "log kept", false},
-		"the archiving was left out": {func(run *mock.Run) {
-			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), "Skipped archiving because build is not successful")
-		}, nothing, nothing, "log kept", false},
-		"Jenkins is off": {keeps, nothing, func(h *house, run *mock.Run) {
-			h.mock.Fail("/jenkins", mock.Refuses)
-			run.DropFiles()
-		}, "log kept, " + image + " kept", false},
-		"a list missed the job": {keeps, nothing, func(h *house, _ *mock.Run) { h.mock.Hide("apple") }, "log deleted, " + image + " deleted", false},
-		"a list missed the job once and has it again": {keeps, nothing, func(h *house, _ *mock.Run) {
-			h.mock.Hide("apple")
-			time.Sleep(listing)
-			synctest.Wait()
-			h.mock.Show("apple")
-		}, "log kept, " + image + " kept", false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			inHouse(t, func(h *house) {
-				run := h.mock.Run("apple", orchard)
-				c.runs(run)
-				run.End("SUCCESS")
-				for n := 0; c.old && n < 100; n++ {
-					time.Sleep(time.Minute)
-					h.mock.Run("apple", orchard).End("SUCCESS")
-				}
-				c.before(h, run)
-				h.start()
-				h.wait()
-
-				c.after(h, run)
-				time.Sleep(listing)
-				h.wait()
-
-				same(t, "log and files", h.kept("apple", "1"), c.want)
-			})
-		})
-	}
-}
-
 // Without the storage Souschef cannot tell a deleted file from one that never was.
 func TestLogsAndFilesWhileTheStorageIsGone(t *testing.T) {
 	inHouse(t, func(h *house) {
@@ -364,26 +255,33 @@ func TestLogsAndFilesWhileTheStorageIsGone(t *testing.T) {
 	})
 }
 
-// Only the list of all runs, every ten minutes, can tell that so old a run without files was deleted. When the storage
-// is gone just then, nobody waits ten minutes more.
-func TestWhatIsDeletedWhileTheStorageIsGoneIsMarkedOnceItIsBack(t *testing.T) {
+func outputAt(job, run, part string) string {
+	return runAt(job, run) + "/tests/" + url.PathEscape(part) + "/output"
+}
+
+func TestOnlyATestRunThatGoesOnHasItsOutput(t *testing.T) {
 	inHouse(t, func(h *house) {
-		old := h.mock.Run("apple", orchard)
-		old.End("SUCCESS")
-		for range 100 {
-			time.Sleep(time.Minute)
-			h.mock.Run("apple", orchard).End("SUCCESS")
-		}
+		h.mock.Whole("apple", orchard)
+		pear := h.mock.Bakes("pear", orchard)
+		check, _ := pear.TestsOn("rig1")
+		goesOn := outputAt("pear", "1", "pear.check")
 		h.start()
 		h.wait()
-		same(t, "log and files before", h.kept("apple", "1"), "log kept")
 
-		back := test.Gone(t, h.database)
-		old.Delete()
-		time.Sleep(listing)
-		back()
+		same(t, "status of a test run that goes on", h.status(goesOn), http.StatusOK)
+		for what, address := range map[string]string{
+			"a test run of the past":             outputAt("apple", "1", "apple.check"),
+			"a test run that has not started":    outputAt("pear", "1", "apple.check"),
+			"a build":                            outputAt("pear", "1", "apple.compile"),
+			"a part nobody knows":                outputAt("pear", "1", "nobody"),
+			"a run nobody knows":                 outputAt("pear", "9", "pear.check"),
+			"a run that no number can stand for": outputAt("pear", "x", "pear.check"),
+		} {
+			same(t, "status of "+what, h.status(address), http.StatusNotFound)
+		}
+
+		pear.Console.End(check)
 		h.wait()
-
-		same(t, "log and files once the storage is back", h.kept("apple", "1"), "log deleted")
+		same(t, "status of a test run that has ended in a run that goes on", h.status(goesOn), http.StatusNotFound)
 	})
 }

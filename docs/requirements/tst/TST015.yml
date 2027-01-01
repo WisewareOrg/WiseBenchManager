@@ -16,7 +16,7 @@ references:
   sha: 73bd2979e8b97b16b428241c4354c09860505a12e7405f28740d08773fc13407
   type: file
 - keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
-  path: backend/cmd/waits_test.go
+  path: backend/internal/live/waits_test.go
   sha: 2313242849cad4c5c04db227f141e2ad94989e83b83aa14fb11cef47288dd85d
   type: file
 - keyword: says what each waiting part waits for

@@ -122,9 +122,9 @@ func TestEverythingUsedOnceChangesNoCache(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.mock.Cache("orchard", "sstate").Put("first", 100)
 		h.mock.Cache("orchard", "downloads").Put("first", 100)
-		h.whole("apple", orchard)
+		h.mock.Whole("apple", orchard)
 		h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
-		testsOn(h.bakes("pear", orchard).run, "rig1")
+		h.mock.Bakes("pear", orchard).TestsOn("rig1")
 		h.start()
 		h.watch("status", "now", "run:apple/1", "run:pear/1")
 		h.wait()

@@ -1,0 +1,465 @@
+package live_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
+)
+
+func TestEveryPastRunIsListedUnderItsProject(t *testing.T) {
+	onMockClock(t, func(h *reader) {
+		h.mock.Ended("apple", "", "FAILURE") // before it had fetched the source
+		h.mock.Ended("pear", "https://reader:secret@git.example/group/orchard.git", "ABORTED")
+		h.mock.Ended("fields/clover", meadow, "SUCCESS")
+		h.mock.Ended("apple", orchard, "SUCCESS")
+		h.mock.Ended("tidy", "", "SUCCESS")
+		h.mock.Run("pear", orchard)
+
+		h.start()
+		h.wait()
+
+		names := map[string]string{}
+		for _, p := range stored(h.past.Projects(h.t.Context()))(t) {
+			names[p.Project] = p.Name
+		}
+		same(t, "projects and their names", names, map[string]string{
+			orchard: "orchard", meadow: "meadow", "tidy": "tidy",
+		})
+		same(t, "runs of two jobs with one source", h.runs(orchard), []string{"apple 2 passed", "pear 1 stopped", "apple 1 failed"})
+		same(t, "runs of a job in a folder", h.runs(meadow), []string{"fields/clover 1 passed"})
+		same(t, "runs of a job without a source", h.runs("tidy"), []string{"tidy 1 passed"})
+	})
+}
+
+func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole(t *testing.T) {
+	for name, how := range map[string]mock.How{"Jenkins refuses it": mock.Refuses, "Jenkins hangs": mock.Hangs} {
+		t.Run(name, func(t *testing.T) {
+			onMockClock(t, func(h *reader) {
+				h.mock.Ended("apple", orchard, "SUCCESS")
+				h.mock.Ended("clover", meadow, "FAILURE")
+				h.mock.Ended("pear", orchard, "ABORTED")
+				h.mock.Fail("/jenkins/job/clover/1", how)
+
+				h.start()
+				h.wait()
+
+				same(t, "runs under the name of the job that cannot be read", h.runs("clover"), []string{"clover 1 failed"})
+				same(t, "runs of the other jobs", h.runs(orchard), []string{"pear 1 stopped", "apple 1 passed"})
+
+				h.mock.Mend("/jenkins/job/clover/1")
+				h.wait()
+
+				same(t, "runs under the source, once mended", h.runs(meadow), []string{"clover 1 failed"})
+				same(t, "runs left under the name of the job, once mended", h.runs("clover"), []string(nil))
+			})
+		})
+	}
+}
+
+func TestARunThatGoesBeforeItCouldBeReadStaysListed(t *testing.T) {
+	onMockClock(t, func(h *reader) {
+		const details = "/jenkins/job/apple/1"
+		run := h.mock.Ended("apple", orchard, "FAILURE")
+		h.mock.Fail(details, mock.Refuses)
+		h.start()
+		h.wait()
+
+		run.Delete()
+		h.mock.Mend(details)
+		h.wait()
+		asked := h.mock.Asked(details)
+		h.wait()
+
+		same(t, "runs under the name of the job", h.runs("apple"), []string{"apple 1 failed"})
+		same(t, "how often Jenkins was asked for a run it no longer has", h.mock.Asked(details), asked)
+	})
+}
+
+func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
+	for name, answered := range map[string]bool{"the run is then read": true, "Jenkins never answers": false} {
+		t.Run(name, func(t *testing.T) {
+			onMockClock(t, func(h *reader) {
+				const older = "/jenkins/job/apple/1"
+				h.mock.Ended("apple", orchard, "FAILURE")
+				h.mock.Ended("clover", meadow, "SUCCESS")
+				h.mock.Fail(older, mock.Hangs)
+				h.start()
+				synctest.Wait()
+				if h.mock.Asked(older) == 0 {
+					t.Fatal("the older run is not being read")
+				}
+
+				back := test.Gone(t, h.database)
+				if answered {
+					h.mock.Mend(older)
+				}
+				h.wait()
+				back()
+				if !answered {
+					h.mock.Mend(older)
+				}
+				h.wait()
+
+				same(t, "runs of the older run's source", h.runs(orchard), []string{"apple 1 failed"})
+				same(t, "runs of the other's source", h.runs(meadow), []string{"clover 1 passed"})
+			})
+		})
+	}
+}
+
+func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
+	onMockClock(t, func(h *reader) {
+		const plan = `{"lanes":[{"lane":"velvet-9","steps":[{"id":"knit","kind":"build","label":"Knit the cloth"},` +
+			`{"id":"tug","kind":"test","label":"Tug at the seams"}]}]}`
+		const job, source = "mill/loom", "https://git.example/weavers/tapestry.git"
+		weave := func(commit string, fails bool) {
+			run := h.mock.Run(job, source)
+			c := run.Console
+			c.Plan(plan)
+			lane := c.Branch("velvet-9")
+			c.Checkout(lane, commit, mock.Message)
+			c.Step(c.Stage(lane, "knit (velvet-9)", "spindle"),
+				mock.BuiltFrom(commit)...)
+			time.Sleep(time.Hour)
+			tug := c.Stage(lane, "tug (velvet-9)", "spindle")
+			result, closing := "PASSED", "1 passed"
+			if fails {
+				result, closing = "FAILED", "1 failed"
+			}
+			step := c.Step(tug, "+ pytest -v seams", "===== test session starts =====", "collected 1 item",
+				"seams/test_hem.py::test_holds "+result+" [100%]", "===== "+closing+" in 9.00s =====")
+			if fails {
+				c.Fail(step, 1)
+				run.End("FAILURE")
+				return
+			}
+			run.End("SUCCESS")
+		}
+		first, second := strings.Repeat("1", 40), strings.Repeat("2", 40)
+		older := fmt.Sprintf("1~%d", time.Now().Unix())
+		weave(first, true)
+		h.start()
+		h.wait()
+
+		h.mock.DeleteJob(job)
+		weave(second, false)
+		h.wait()
+
+		projects := stored(h.past.Projects(h.t.Context()))(t)
+		if len(projects) != 1 || len(projects[0].Machines) != 1 {
+			t.Fatalf("projects %+v, want one with one kind of machine", projects)
+		}
+		same(t, "names of the project and its machine", []string{projects[0].Name, projects[0].Machines[0].Machine}, []string{"tapestry", "velvet-9"})
+		same(t, "both runs of that number", h.runs(source), []string{job + " 1 passed", job + " " + older + " failed"})
+		for name, want := range map[string][]string{
+			"1":   {second, "Knit the cloth passed", "Tug at the seams passed", "seams/test_hem.py::test_holds passed"},
+			older: {first, "Knit the cloth passed", "Tug at the seams failed", "seams/test_hem.py::test_holds failed"},
+		} {
+			run := h.finished(job, name)
+			if len(run.Builds) != 1 || len(run.Tests) != 1 || len(run.Tests[0].Results) != 1 || run.Commit == nil {
+				t.Fatalf("run %s: %+v, want a commit, a build and a test run with one test", name, run)
+			}
+			build, tests := run.Builds[0], run.Tests[0]
+			same(t, "commit, build, test run and test of run "+name, []string{
+				run.Commit.ID, build.Label + " " + string(build.State), tests.Label + " " + string(tests.State),
+				tests.Results[0].Test + " " + string(tests.Results[0].Outcome),
+			}, want)
+		}
+	})
+}
+
+func TestAMeasuredValueIsKeptWithItsRun(t *testing.T) {
+	onMockClock(t, func(h *reader) {
+		h.start()
+		run := h.mock.Run("apple", orchard)
+		check := run.Console.Stage(run.Console.Branch("apple"), "check (apple)", "rig")
+		run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collected 1 item", "checks/test_a.py::test_boot PASSED [100%]",
+			"===== 1 passed in 2.00s =====")
+		run.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{{Class: "checks.test_a", Name: "test_boot", Status: "PASSED", Properties: map[string]string{
+			"boot_time_s": "75", "boot_time_s_max": "60", "requirement": "SRS012",
+		}}}})
+		run.End("SUCCESS")
+		h.wait()
+
+		found := h.finished("apple", "1")
+
+		same(t, "the past", h.runs(orchard), []string{"apple 1 passed"})
+		same(t, "what its test measured", found.Tests[0].Results[0].Values, []boundary.Value{{
+			Name: "boot time", Value: 75, Unit: new("s"), Left: new(-0.25), Standing: new(boundary.StandingBeyond),
+			Limits: []boundary.Limit{{Kind: boundary.LimitKindMax, Bound: 60, Requirement: new("SRS012"), Distance: -15}},
+		}})
+	})
+}
+
+// assertKeeping fails the test unless that is said of whether figures can be kept.
+func (h *reader) assertKeeping(when, want string) {
+	h.t.Helper()
+	same(h.t, "what is said of the storage "+when, test.Keeping(h.t, h.status().Keeping, h.database), want)
+}
+
+func TestAnEndedRunThatCannotBeKept(t *testing.T) {
+	for name, trouble := range test.Troubles {
+		t.Run(name, func(t *testing.T) {
+			onMockClock(t, func(h *reader) {
+				h.mock.Ended("pear", orchard, "SUCCESS")
+				h.mock.Hide("pear")
+				h.start()
+				h.wait()
+				h.assertKeeping("before the trouble", test.FiguresKept)
+
+				back := trouble(h.t, h.database)
+				h.mock.Show("pear")
+				h.wait()
+
+				h.assertKeeping("10 s after the run was found", test.FiguresNotKept)
+
+				back()
+				h.wait()
+
+				h.assertKeeping("once the storage is right again", test.FiguresKept)
+				same(t, "the past", h.runs(orchard), []string{"pear 1 passed"})
+			})
+		})
+	}
+}
+
+// checks is a run that builds nothing and tests an image that was built from a commit, as it prints. It goes on.
+func (h *reader) checks(newest, message, tested string) *mock.Run {
+	run := h.mock.Run("apple", orchard)
+	c := run.Console
+	apple := c.Branch("apple")
+	c.Checkout(apple, newest, message)
+	check := c.Stage(apple, "check (apple)", "rig")
+	c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collected 1 item", "board_commit="+tested,
+		"checks/quick/test_a.py::test_ok PASSED [100%]", "===== 1 passed in 9.00s =====")
+	run.Report(mock.Suite{In: []int{check, apple}, Cases: []mock.Case{
+		{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 2},
+	}})
+	return run
+}
+
+// committed is a commit as the first digit of its number and its message, with what it is of.
+func committed(of string, c *boundary.Commit) string {
+	switch {
+	case c == nil:
+		return of + ": none"
+	case c.Message == nil:
+		return of + ": " + c.ID[:1] + " without a message"
+	}
+	return of + ": " + c.ID[:1] + " " + *c.Message
+}
+
+// commits lists the commit of a run and of each part of it.
+func commits(r boundary.Run) []string {
+	out := []string{committed("run", r.Commit)}
+	for _, b := range r.Builds {
+		out = append(out, committed("part", b.Commit))
+	}
+	for _, x := range r.Tests {
+		out = append(out, committed("part", x.Commit))
+	}
+	return out
+}
+
+// storedCommits lists the commits of a run that has ended, and of the row of each part of it.
+func (h *reader) storedCommits(run string) []string {
+	h.t.Helper()
+	out := commits(h.finished("apple", run))
+	for _, b := range stored(h.past.Builds(h.t.Context(), orchard, "apple", "0"))(h.t).Rows {
+		if b.Run == run {
+			out = append(out, committed("row", b.Commit))
+		}
+	}
+	for _, x := range stored(h.past.Tests(h.t.Context(), orchard, "apple", "0"))(h.t).Rows {
+		if x.Run == run {
+			out = append(out, committed("row", x.Commit))
+		}
+	}
+	return out
+}
+
+func TestEachCommitHasItsOwnMessage(t *testing.T) {
+	const climbs, reaches = "feat: a ladder", "fix: a longer ladder"
+	first, second, unknown := strings.Repeat("1", 40), strings.Repeat("2", 40), strings.Repeat("3", 40)
+	all := func(said string, of ...string) []string {
+		var out []string
+		for _, one := range of {
+			out = append(out, one+": "+said)
+		}
+		return out
+	}
+	onMockClock(t, func(h *reader) {
+		builds := func(commit, message string) *mock.Run {
+			run := h.mock.Run("apple", orchard)
+			apple := run.Console.Branch("apple")
+			run.Console.Checkout(apple, commit, message)
+			run.Baked(apple, "compile (apple)")
+			run.End("SUCCESS")
+			return run
+		}
+		h.start()
+		older := builds(first, climbs+"\n\nIt reaches the top.")
+		builds(second, reaches)
+		h.wait()
+		known, unnamed := h.checks(second, reaches, first), h.checks(second, reaches, unknown)
+		h.wait()
+
+		same(t, "a run that tests what an older one built, while it goes on", commits(h.unfinished("apple", "3")), all("1 "+climbs, "run", "part"))
+		same(t, "a run that tests what no run built, while it goes on", commits(h.unfinished("apple", "4")), all("3 without a message", "run", "part"))
+
+		known.End("SUCCESS")
+		unnamed.End("SUCCESS")
+		builds(first, climbs+"\n\nIt reaches the top.")
+		h.wait()
+
+		want := map[string][]string{
+			"1": all("1 "+climbs, "run", "part", "row"), "2": all("2 "+reaches, "run", "part", "row"), "3": all("1 "+climbs, "run", "part", "row"),
+			"4": all("3 without a message", "run", "part", "row"), "5": all("1 "+climbs, "run", "part", "row"),
+		}
+		for run, want := range want {
+			same(t, "run "+run+", once all have ended", h.storedCommits(run), want)
+		}
+
+		older.Delete()
+		h.wait()
+
+		for run, want := range want {
+			same(t, "run "+run+", once the first is deleted", h.storedCommits(run), want)
+		}
+	})
+}
+
+// Its end is stored at once, but what it left is read later, and by then Jenkins can have deleted it.
+func TestFilesThatGoBeforeTheEndOfTheirRunIsRead(t *testing.T) {
+	onMockClock(t, func(h *reader) {
+		pear := h.mock.Bakes("pear", orchard)
+		pear.Console.Archive(pear.Compile, "Archiving artifacts")
+		pear.Keep(image, []byte("image"))
+		h.start()
+		h.wait()
+
+		h.mock.Fail("/jenkins/job/pear/1", mock.Refuses)
+		pear.End("ABORTED")
+		h.wait()
+		pear.DropFiles()
+		h.mock.Mend("/jenkins/job/pear/1")
+		h.wait()
+
+		same(t, "the past", h.runs(orchard), []string{"pear 1 stopped"})
+		same(t, "its log and files", test.Kept(h.finished("pear", "1")), "log kept, "+image+" deleted")
+	})
+}
+
+func TestAFileWhoseSizeJenkinsDoesNotGive(t *testing.T) {
+	onMockClock(t, func(h *reader) {
+		run := h.mock.Run("apple", orchard)
+		run.Keep(image, []byte("image"))
+		run.End("SUCCESS")
+		h.mock.Fail("/jenkins/job/apple/1/wfapi/artifacts", mock.Lacks)
+		h.start()
+		h.wait()
+
+		same(t, "files", h.finished("apple", "1").Files, []boundary.File{{Path: image}})
+	})
+}
+
+func TestWhatIsSaidOfLogsAndFiles(t *testing.T) {
+	const archiving = "Archiving artifacts"
+	keeps := func(run *mock.Run) { run.Keep(image, []byte("image")) }
+	nothing := func(*reader, *mock.Run) {}
+	for name, c := range map[string]struct {
+		runs func(run *mock.Run)
+		// before and after are what happens before Souschef starts, and once it has taken the run in.
+		before, after func(h *reader, run *mock.Run)
+		want          string
+		// old says that the job has 100 newer runs, so that only the list of all runs holds this one.
+		old bool
+	}{
+		"everything is still there":       {keeps, nothing, nothing, "log kept, " + image + " kept", false},
+		"the files were deleted":          {keeps, nothing, func(_ *reader, run *mock.Run) { run.DropFiles() }, "log kept, " + image + " deleted", true},
+		"the run was deleted whole":       {keeps, nothing, func(_ *reader, run *mock.Run) { run.Delete() }, "log deleted, " + image + " deleted", true},
+		"the run never kept a file":       {func(*mock.Run) {}, nothing, nothing, "log kept", false},
+		"a run without files was deleted": {func(*mock.Run) {}, nothing, func(_ *reader, run *mock.Run) { run.Delete() }, "log deleted", true},
+		"the files were deleted before Souschef came": {func(run *mock.Run) {
+			keeps(run)
+			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), archiving, "Recording fingerprints")
+		}, func(_ *reader, run *mock.Run) { run.DropFiles() }, nothing, "log kept, files gone early", false},
+		"the archiving found nothing": {func(run *mock.Run) {
+			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), archiving,
+				`No artifacts found that match the file pattern "*.img". Configuration error?`)
+		}, nothing, nothing, "log kept", false},
+		"the archiving found nothing and failed": {func(run *mock.Run) {
+			c := run.Console
+			c.Fail(c.Archive(c.Stage(0, "compile", "bigbox"), archiving), 1)
+		}, nothing, nothing, "log kept", false},
+		"the archiving was stopped": {func(run *mock.Run) {
+			c := run.Console
+			c.Abort(c.Archive(c.Stage(0, "compile", "bigbox"), archiving))
+		}, nothing, nothing, "log kept", false},
+		"the archiving was left out": {func(run *mock.Run) {
+			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), "Skipped archiving because build is not successful")
+		}, nothing, nothing, "log kept", false},
+		"Jenkins is off": {keeps, nothing, func(h *reader, run *mock.Run) {
+			h.mock.Fail("/jenkins", mock.Refuses)
+			run.DropFiles()
+		}, "log kept, " + image + " kept", false},
+		"a list missed the job": {keeps, nothing, func(h *reader, _ *mock.Run) { h.mock.Hide("apple") }, "log deleted, " + image + " deleted", false},
+		"a list missed the job once and has it again": {keeps, nothing, func(h *reader, _ *mock.Run) {
+			h.mock.Hide("apple")
+			time.Sleep(listing)
+			synctest.Wait()
+			h.mock.Show("apple")
+		}, "log kept, " + image + " kept", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			onMockClock(t, func(h *reader) {
+				run := h.mock.Run("apple", orchard)
+				c.runs(run)
+				run.End("SUCCESS")
+				for n := 0; c.old && n < 100; n++ {
+					time.Sleep(time.Minute)
+					h.mock.Run("apple", orchard).End("SUCCESS")
+				}
+				c.before(h, run)
+				h.start()
+				h.wait()
+
+				c.after(h, run)
+				time.Sleep(listing)
+				h.wait()
+
+				same(t, "log and files", test.Kept(h.finished("apple", "1")), c.want)
+			})
+		})
+	}
+}
+
+// Only the list of all runs, every ten minutes, can tell that so old a run without files was deleted. When the storage
+// is gone just then, nobody waits ten minutes more.
+func TestWhatIsDeletedWhileTheStorageIsGoneIsMarkedOnceItIsBack(t *testing.T) {
+	onMockClock(t, func(h *reader) {
+		old := h.mock.Run("apple", orchard)
+		old.End("SUCCESS")
+		for range 100 {
+			time.Sleep(time.Minute)
+			h.mock.Run("apple", orchard).End("SUCCESS")
+		}
+		h.start()
+		h.wait()
+		same(t, "log and files before", test.Kept(h.finished("apple", "1")), "log kept")
+
+		back := test.Gone(t, h.database)
+		old.Delete()
+		time.Sleep(listing)
+		back()
+		h.wait()
+
+		same(t, "log and files once the storage is back", test.Kept(h.finished("apple", "1")), "log deleted")
+	})
+}

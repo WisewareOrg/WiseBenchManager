@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
@@ -255,5 +256,67 @@ func TestMainEndsWithTheStatusOfRun(t *testing.T) {
 	main()
 	if got != 2 {
 		t.Errorf("status %d", got)
+	}
+}
+
+func TestTheWaysToBothServers(t *testing.T) {
+	for name, c := range map[string]struct {
+		env map[string]string
+		// jenkins and bakery are where people reach them.
+		jenkins, bakery string
+	}{
+		"people reach them elsewhere": {
+			map[string]string{"JENKINS_PUBLIC_URL": "https://ci.example/tools/", "BAKERY_PUBLIC_URL": "https://bakery.example"},
+			"https://ci.example/tools", "https://bakery.example",
+		},
+		"people reach them where Souschef does": {
+			map[string]string{"JENKINS_URL": "http://reader:secret@upstream.example.com/jenkins", "BAKERY_URL": "http://reader:secret@upstream.example.com/bakery"}, // #nosec G101 -- made up
+			"http://upstream.example.com/jenkins", "http://upstream.example.com/bakery",
+		},
+		"there is no bakery": {
+			map[string]string{"BAKERY_URL": "", "BAKERY_PUBLIC_URL": "https://bakery.example"}, "http://upstream.example.com/jenkins", "-",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inHouse(t, func(h *house) {
+				for setting, value := range c.env {
+					h.env[setting] = value
+				}
+				h.mock.Fail("/bakery", mock.Refuses)
+				ended := func(job, source, result string) *mock.Run {
+					run := h.mock.Run(job, source)
+					run.End(result)
+					return run
+				}
+				replaced := fmt.Sprintf("1~%d", time.Now().Unix())
+				ended("plum", orchard, "SUCCESS")
+				deleted := ended("apple", orchard, "SUCCESS")
+				h.start()
+				h.wait()
+				h.mock.DeleteJob("plum")
+				deleted.Delete()
+				ended("plum", orchard, "SUCCESS")
+				ended("apple", orchard, "SUCCESS")
+				ended("fields/clover", meadow, "FAILURE")
+				h.mock.Bakes("pear", orchard)
+				ways := map[string]string{
+					"apple/1": "-", "apple/2": c.jenkins + "/job/apple/2/", "fields/clover/1": c.jenkins + "/job/fields/job/clover/1/",
+					"pear/1": c.jenkins + "/job/pear/1/", "plum/1": c.jenkins + "/job/plum/1/", "plum/" + replaced: "-",
+				}
+				topics := []string{"status"}
+				for run := range ways {
+					topics = append(topics, "run:"+run)
+				}
+				h.signIn()
+				s := h.watch(topics...)
+				h.wait()
+
+				links := shown[boundary.Status](s, "status").Links
+				same(t, "the ways to both servers", []string{links.Jenkins, test.OrDash(links.Bakery)}, []string{c.jenkins, c.bakery})
+				for run, want := range ways {
+					same(t, "the way to run "+run, test.OrDash(shown[boundary.Run](s, "run:"+run).Jenkins), want)
+				}
+			})
+		})
 	}
 }

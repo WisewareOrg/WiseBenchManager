@@ -11,7 +11,7 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestTheLogGoesWhileABuildRuns
-  path: backend/cmd/told_test.go
+  path: backend/internal/live/follow_test.go
   sha: 5e5d1f21405838f1701a0a9fbbf9eede6ee7a5e2c43415fd0d62a247f1baa6f1
   type: file
 - keyword: tells a build without warnings from one of which they are not known

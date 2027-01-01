@@ -11,11 +11,11 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
-  path: backend/cmd/waits_test.go
+  path: backend/internal/live/waits_test.go
   sha: 2313242849cad4c5c04db227f141e2ad94989e83b83aa14fb11cef47288dd85d
   type: file
 - keyword: func TestABuildThatIsStoppedPartOfTheWayIsFoundAsItWas
-  path: backend/cmd/waits_test.go
+  path: backend/internal/live/waits_test.go
   sha: 2313242849cad4c5c04db227f141e2ad94989e83b83aa14fb11cef47288dd85d
   type: file
 - keyword: shows how a past run and each part of it ended, when, and what each waited

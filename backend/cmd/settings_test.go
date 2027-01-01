@@ -261,7 +261,7 @@ func TestSouschefIsSetUpFromTheKeptCopy(t *testing.T) {
 			h.soon("the build caches are read", func() bool { return strings.Contains(s.raw("now"), `"sstate"`) })
 			got["build caches"] = slices.Sorted(maps.Keys(test.Space(shown[boundary.Now](s, "now").Caches)))
 			links := shown[boundary.Status](s, "status").Links
-			got["the way to Jenkins"], got["the way to bakery"] = links.Jenkins, orDash(links.Bakery)
+			got["the way to Jenkins"], got["the way to bakery"] = links.Jenkins, test.OrDash(links.Bakery)
 			o.mu.Lock()
 			got["Jenkins is asked as"], got["the provider is asked as"] = o.jenkins, o.provider
 			same(t, "where the provider sends people back", o.back, h.at+"/auth/callback")
