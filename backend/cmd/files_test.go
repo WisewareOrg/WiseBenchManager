@@ -12,6 +12,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 const (
@@ -294,4 +295,25 @@ func TestWhatIsSaidOfLogsAndFiles(t *testing.T) {
 			})
 		})
 	}
+}
+
+// Without the storage Souschef cannot tell a deleted file from one that never was.
+func TestLogsAndFilesWhileTheStorageIsGone(t *testing.T) {
+	inHouse(t, func(h *house) {
+		run := h.mock.Run("apple", orchard)
+		run.Keep(image, []byte("image"))
+		run.End("SUCCESS")
+		h.start()
+		h.wait()
+
+		back := test.Gone(t, h.database)
+		for _, address := range []string{logAt("apple", "1"), fileAt("apple", "1", image)} {
+			same(t, "status of "+address+" while the storage is gone", h.status(address), http.StatusServiceUnavailable)
+		}
+		back()
+		h.wait()
+
+		same(t, "the log once the storage is back", h.fetch(logAt("apple", "1")).body, run.Console.Plain())
+		same(t, "the file once the storage is back", h.fetch(fileAt("apple", "1", image)).body, "image")
+	})
 }
