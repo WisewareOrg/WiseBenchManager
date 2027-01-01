@@ -175,7 +175,7 @@ test('shows every result of a past test run in the order given, and each failure
   page,
   souschef,
 }) => {
-  const long = Array.from({ length: 300 }, (_, i) => `line ${String(i)}`).join('\n');
+  const long = 'the arm is down\n\nassert 61.8 < 60';
   const results = [
     result({ name: 'test_back_after_a_fault[TST034]', order: 3, outcome: 'failed', ms: 62_000, reason: long }),
     result({ name: 'test_holds', order: 4, outcome: 'error', ms: 5000, reason: 'the rig is gone' }),
@@ -190,7 +190,7 @@ test('shows every result of a past test run in the order given, and each failure
   await page.goto(runPage(JOB, '7'));
   const shown = panel(page, 'Board tests apple');
   const failures = [
-    `failed Back after a fault TST034 1 m 02 s ${long.replaceAll('\n', ' ')}`,
+    `failed Back after a fault TST034 1 m 02 s the arm is down assert 61.8 < 60`,
     'error Holds 5 s the rig is gone',
   ];
   const rest = shown.getByRole('button', { name: '2 passed, 1 skipped' });
@@ -216,6 +216,65 @@ test('shows every result of a past test run in the order given, and each failure
     'skipped Dries skipped',
     'passed Climbs 2 s',
   ]);
+});
+
+const numbered = (count: number): string[] => Array.from({ length: count }, (_, i) => `line ${String(i + 1)}`);
+/** Reasons, and as much of each as is shown until the whole is asked for. */
+const reasons: Record<string, { reason: string; first: string; folds: boolean }> = {
+  'has many lines': { reason: numbered(300).join('\n'), first: `${numbered(8).join(' ')}…`, folds: true },
+  'has one line more than is shown': {
+    reason: numbered(9).join('\n'),
+    first: `${numbered(8).join(' ')}…`,
+    folds: true,
+  },
+  'is one very long line': { reason: 'x'.repeat(5000), first: `${'x'.repeat(600)}…`, folds: true },
+  'has as many lines as are shown': { reason: numbered(8).join('\n'), first: numbered(8).join(' '), folds: false },
+  'is a line as long as is shown': { reason: 'x'.repeat(600), first: 'x'.repeat(600), folds: false },
+};
+for (const [name, { reason, first, folds }] of Object.entries(reasons)) {
+  test(`shows the whole reason of a failure on demand, where it ${name}`, async ({ page, souschef }) => {
+    const whole = reason.replaceAll('\n', ' ');
+    const results = [result({ outcome: 'failed', reason })];
+    gives(
+      souschef,
+      ended({ state: 'failed', tests: [testRun({ state: 'failed', durationMs: 1000, total: 1, results })] }),
+    );
+    await page.goto(runPage(JOB, '7'));
+    const shown = rows(panel(page, 'Board tests apple'), 'Results');
+    const opens = shown.getByRole('button', { name: 'Show the whole reason' });
+    await expect(shown).toHaveCount(1);
+    expect(await lines(shown)).toEqual([`failed Boots 41 s ${first}${folds ? ' Show the whole reason' : ''}`]);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over, 'the page is wider than the window').toBeLessThanOrEqual(0);
+    await expect(opens).toHaveCount(folds ? 1 : 0);
+    if (!folds) return;
+    await expect(opens).toHaveAttribute('aria-expanded', 'false');
+
+    await opens.click();
+
+    const closes = shown.getByRole('button', { name: 'Show less' });
+    await expect(closes).toHaveAttribute('aria-expanded', 'true');
+    expect(await lines(shown)).toEqual([`failed Boots 41 s ${whole} Show less`]);
+    await closes.click();
+    await expect.poll(() => lines(shown)).toEqual([`failed Boots 41 s ${first} Show the whole reason`]);
+  });
+}
+
+test('leaves the whole reason of a failure open while a test run goes on', async ({ page, souschef }) => {
+  const failed = result({ outcome: 'failed', reason: numbered(20).join('\n') });
+  const whole = `failed Boots 41 s ${numbered(20).join(' ')} Show less`;
+  souschef.send(TOPIC, run({ tests: [testRun({ total: 3, results: [failed] })] }));
+  await page.goto(livePage(JOB, '7'));
+  const shown = rows(panel(page, 'Board tests apple'), 'Results');
+  await shown.getByRole('button', { name: 'Show the whole reason' }).click();
+  await expect.poll(() => lines(shown)).toEqual([whole]);
+
+  souschef.send(
+    TOPIC,
+    run({ tests: [testRun({ total: 3, results: [failed, result({ name: 'test_dries', order: 2 })] })] }),
+  );
+
+  await expect.poll(() => lines(shown)).toEqual([whole, 'passed Dries 41 s']);
 });
 
 /** Results that leave tests out, and what is and what is not said of them then. */
