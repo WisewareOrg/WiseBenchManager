@@ -4,7 +4,7 @@ header: |
   Pending: Scripts in a log and in files
 level: 7.10.2
 links:
-- SRS078: XJae4lT_eDHfadf7LzGJsk7Thd9WTw3DgL-DgQt4Udg=
+- SRS078: kYJD3xoHi6Veu42UwmRrkpZhcy4Ym1yusIO1wz9KIes=
 normative: true
 rationale: |
   A log or a file that is opened by itself has no screen around it that could keep a script still.
