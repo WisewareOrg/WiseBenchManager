@@ -15,7 +15,7 @@ import (
 func TestAStorageThatIsGoneFromTheStartOnlyDelaysTheRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := mock.Empty()
-		m.Run("apple", "").End("SUCCESS")
+		m.Run("apple", "").End("FAILURE")
 		up := httptest.NewTestServer(t, m)
 		database := test.Database(t)
 		past, err := store.Open(t.Context(), database)
