@@ -1,6 +1,4 @@
 /* Souschef: the visual layer. Tokens first; every rule below uses them. */
-@font-face { font-family: 'Adwaita Sans'; src: url('/fonts/adwaita-sans-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
-@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 100 800; }
 :root {
 	color-scheme: dark;
 	/* surfaces */
@@ -14,7 +12,8 @@
 	--map: #3b5778; --map-over: #4a6a8f; --on-map-2: #d5d9de;
 	/* where you are */
 	--accent: #15539e; --on-accent: #fff;
-	--sans: 'Adwaita Sans', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+	--sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 	/* one unit: 4px */
 	--s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px;
 	--r: 12px; --r-ctl: 9px; --r-card: 8px;
