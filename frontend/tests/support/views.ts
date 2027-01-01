@@ -7,15 +7,19 @@ import type {
   Holder,
   ImageHistory,
   ImageRow,
+  Insights,
   KeptImages,
   MadeAgain,
+  Margin,
   Now,
   Part,
   PastImage,
   ProjectEntry,
+  Reliability,
   Result,
   Run,
   Status,
+  TestHistory,
   TestRun,
   Value,
 } from '../../src/lib/boundary';
@@ -233,5 +237,56 @@ export const value = (over: Partial<Value> = {}): Value => ({
   limits: [{ kind: 'max', bound: 60, requirement: 'SRS012', distance: 20 }],
   left: 1 / 3,
   standing: 'within',
+  ...over,
+});
+
+/** How often a test passes: always, in the one run that held it. */
+export const reliability = (over: Partial<Reliability> = {}): Reliability => ({
+  test: 'checks/board/test_power.py::test_boots',
+  name: 'test_boots',
+  label: 'Board tests',
+  passes: 1,
+  runs: 1,
+  share: 1,
+  latest: [{ job: 'orchard', run: '1', at: Date.parse('2030-01-14T09:00:00Z'), outcome: 'passed' }],
+  ...over,
+});
+
+/** A measured value as the latest run has it, of which a third is left. */
+export const margin = (over: Partial<Margin> = {}): Margin => ({
+  test: 'checks/board/test_power.py::test_boots',
+  value: value(),
+  job: 'orchard',
+  run: '1',
+  at: Date.parse('2030-01-14T09:00:00Z'),
+  latest: [{ job: 'orchard', run: '1', left: 1 / 3 }],
+  ...over,
+});
+
+/** What the tests tell: one that passed, and no measured value. */
+export const insights = (over: Partial<Insights> = {}): Insights => ({
+  until: Date.parse('2030-01-14T09:00:00Z'),
+  reliability: [reliability()],
+  margins: [],
+  zero: [],
+  ...over,
+});
+
+/** What a test did in the past runs: it passed in one, and measured nothing. */
+export const testHistory = (over: Partial<TestHistory> = {}): TestHistory => ({
+  results: [
+    {
+      job: 'orchard',
+      run: '1',
+      at: Date.parse('2030-01-14T09:00:00Z'),
+      outcome: 'passed',
+      ms: 41_000,
+      reason: null,
+    },
+  ],
+  share: 1,
+  passes: 1,
+  runs: 1,
+  values: [],
   ...over,
 });

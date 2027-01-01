@@ -6,6 +6,9 @@ const kindOf = (group: string, project: string, machine: string): string =>
 /** The past builds of a project for one kind of machine. */
 export const buildsPage = (project: string, machine: string): string => kindOf('builds', project, machine);
 
+/** What the tests of a project tell on one kind of machine. */
+export const insightsPage = (project: string, machine: string): string => kindOf('insights', project, machine);
+
 /** What a project makes again, and what its past builds for one kind of machine found in the build caches. */
 export const cachesPage = (project: string, machine: string): string => kindOf('caches', project, machine);
 

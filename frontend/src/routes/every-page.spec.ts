@@ -4,6 +4,7 @@ import {
   getGetBuildsUrl,
   getGetImagesUrl,
   getGetImageUrl,
+  getGetInsightsUrl,
   getGetProjectsUrl,
   getGetRebuiltUrl,
   getGetRunUrl,
@@ -12,7 +13,7 @@ import {
   type MadeAgain,
   type Run,
 } from '../lib/boundary';
-import { buildsPage, cachesPage, imagesPage, livePage, runPage } from '../../tests/support/addresses';
+import { buildsPage, cachesPage, imagesPage, insightsPage, livePage, runPage } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { standingOut } from '../../tests/support/standing-out';
 import {
@@ -26,10 +27,13 @@ import {
   imageHistory,
   imageRow,
   images,
+  insights,
   madeAgain,
+  margin,
   now,
   pastImage,
   project,
+  reliability,
   result,
   run,
   status,
@@ -106,7 +110,7 @@ const failedTests = [
 ];
 
 /** Each page with something of every kind in it, and all that may stand out there, from the top down. */
-const loud: Record<string, { at: string; given: (souschef: Souschef) => void; out: string[] }> = {
+const loud: Record<string, { at: string; given: (souschef: Souschef) => void; opens?: string; out: string[] }> = {
   'what goes on': {
     at: '/',
     given: (souschef) => {
@@ -212,6 +216,59 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
     },
     out: ['orchard #3'],
   },
+  'what the tests tell': {
+    at: insightsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      const limit = { kind: 'max', bound: 0, requirement: 'SRS007' } as const;
+      const none = { unit: null, left: null };
+      const first = { job: 'orchard', run: '1', at: at('09:00:00') };
+      const second = { job: 'orchard', run: '2', at: at('10:00:00') };
+      souschef.answers({
+        [getGetInsightsUrl(ORCHARD.project, 'apple')]: insights({
+          margins: [
+            margin({ value: value({ value: 75, left: -0.25, standing: 'beyond' }) }),
+            margin({ value: value({ value: 57, left: 0.05, standing: 'close' }) }),
+            margin(),
+          ],
+          reliability: [
+            reliability({
+              test: 'dries',
+              name: 'test_dries',
+              passes: 0,
+              share: 0,
+              latest: [{ ...first, outcome: 'error' }],
+            }),
+            reliability({
+              passes: 1,
+              runs: 2,
+              share: 0.5,
+              latest: [
+                { ...first, outcome: 'failed' },
+                { ...second, outcome: 'passed' },
+              ],
+            }),
+            reliability({ test: 'climbs', name: 'test_climbs', latest: [{ ...second, outcome: 'skipped' }] }),
+          ],
+          zero: [
+            margin({ value: value({ ...none, value: 3, limits: [{ ...limit, distance: -3 }], standing: 'beyond' }) }),
+            margin({ value: value({ ...none, value: 0, limits: [{ ...limit, distance: 0 }] }) }),
+          ],
+        }),
+      });
+    },
+    opens: 'Every test in every run',
+    out: [
+      'Measured values',
+      '-25 %',
+      'Measured values',
+      '5 %',
+      'orchard #1, 15 Jan 2030, 09:00, error',
+      'orchard #1, 15 Jan 2030, 09:00, failed',
+      '3',
+      'Dries, orchard #1, 15 Jan 2030, 09:00, error',
+      'Boots, orchard #1, 15 Jan 2030, 09:00, failed',
+    ],
+  },
   'the caches': {
     at: cachesPage(ORCHARD.project, 'apple'),
     given: (souschef) => {
@@ -226,11 +283,12 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
     out: ['orchard #3'],
   },
 };
-for (const [name, { at: address, given, out }] of Object.entries(loud)) {
+for (const [name, { at: address, given, opens, out }] of Object.entries(loud)) {
   test(`lets exactly what failed, fell silent or may be wrong stand out: ${name}`, async ({ page, souschef }) => {
     given(souschef);
 
     await page.goto(address);
+    if (opens !== undefined) await page.getByRole('button', { name: opens }).click();
 
     await expect.poll(() => standingOut(page)).toEqual(out);
   });
@@ -413,6 +471,21 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       'Images, run by run': ['1 left out: changes not recorded'],
     },
   },
+  'what the tests tell': {
+    at: insightsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      souschef.answers({
+        [getGetInsightsUrl(ORCHARD.project, 'apple')]: insights({
+          reliability: [reliability({ passes: 1, runs: 2, share: 0.5 })],
+        }),
+      });
+    },
+    says: {
+      'Room left to each limit': ['Not recorded'],
+      'Limits of zero': ['Not recorded'],
+      'Least reliable tests': ['Boots 50 %'],
+    },
+  },
   'the caches': {
     at: cachesPage(ORCHARD.project, 'apple'),
     given: (souschef) => {
@@ -525,6 +598,14 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
       getGetImagesUrl(ORCHARD.project, 'apple', '0'),
       getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image'),
     ],
+  },
+  'what the tests tell': {
+    at: insightsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      souschef.answers({ [getGetInsightsUrl(ORCHARD.project, 'apple')]: insights() });
+    },
+    shows: 'Boots',
+    for: ['/api/live?t=status', getGetInsightsUrl(ORCHARD.project, 'apple')],
   },
   'the caches': {
     at: cachesPage(ORCHARD.project, 'apple'),

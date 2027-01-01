@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { getGetBuildsUrl, getGetProjectsUrl, getGetRebuiltUrl, getGetRunUrl } from '../lib/boundary';
-import { buildsPage, cachesPage, imagesPage, livePage, runPage } from '../../tests/support/addresses';
+import { buildsPage, cachesPage, imagesPage, insightsPage, livePage, runPage } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { at, build, ended, madeAgain, now, project, run, testRun } from '../../tests/support/views';
 
@@ -9,7 +9,7 @@ const machine = (name: string): { machine: string; products: [] } => ({ machine:
 const ORCHARD = project({ machines: [machine('apple'), machine('pear'), machine('-')] });
 const MEADOW = project({ project: 'meadow', name: 'meadow', machines: [machine('clover')] });
 const APPLES = buildsPage(ORCHARD.project, 'apple');
-const TOP = ['Souschef', 'Fold the menu', 'Live', 'Builds', 'Images', 'Caches', 'Sign out'];
+const TOP = ['Souschef', 'Fold the menu', 'Live', 'Insights', 'Builds', 'Images', 'Caches', 'Sign out'];
 const PHONE = { width: 390, height: 844 };
 
 const menu = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
@@ -65,17 +65,26 @@ test('shows what is below a section once it is pressed, and stays on the page un
   await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'Unknown machine'));
 });
 
-test('shuts the section that was open when another is pressed', async ({ page }) => {
-  await page.goto('/');
-  await section(page, 'Builds').click();
-  await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'Unknown machine'));
+/** The sections with a page for each kind of machine, besides the builds. */
+const others: Record<string, string> = {
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
+  Insights: insightsPage(ORCHARD.project, 'apple'),
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
+  Images: imagesPage(ORCHARD.project, 'apple'),
+};
+for (const [name, apples] of Object.entries(others)) {
+  test(`shuts the section that was open when another is pressed: ${name}`, async ({ page }) => {
+    await page.goto('/');
+    await section(page, 'Builds').click();
+    await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'Unknown machine'));
 
-  await section(page, 'Images').click();
+    await section(page, name).click();
 
-  await expect.poll(() => offered(page)).toEqual(below('Images', 'apple', 'pear', 'Unknown machine'));
-  await expect(section(page, 'Builds')).toHaveAttribute('aria-expanded', 'false');
-  await expect(link(page, 'apple')).toHaveAttribute('href', imagesPage(ORCHARD.project, 'apple'));
-});
+    await expect.poll(() => offered(page)).toEqual(below(name, 'apple', 'pear', 'Unknown machine'));
+    await expect(section(page, 'Builds')).toHaveAttribute('aria-expanded', 'false');
+    await expect(link(page, 'apple')).toHaveAttribute('href', apples);
+  });
+}
 
 test('opens the section of the page one arrives at, and keeps it marked when it is shut', async ({ page }) => {
   await page.goto(APPLES);
