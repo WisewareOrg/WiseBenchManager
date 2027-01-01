@@ -12,7 +12,7 @@ ref: ''
 references:
 - keyword: func TestTheCommitOfEachPart
   path: backend/internal/runs/runs_test.go
-  sha: 3d3fbe4d93a83cb220580caeb012356fa71eb6df3276b14c1b26c21596dedf37
+  sha: 8da79cdb2aed8ab011c42ca2ad532f183c0dc7764a310ad32f4bd224edff3ef1
   type: file
 - keyword: func TestEachCommitHasItsOwnMessage
   path: backend/cmd/told_test.go
@@ -22,7 +22,7 @@ references:
   path: frontend/src/routes/every-page.spec.ts
   sha: d58cda436f830be82954e82242aa5c40d35d83d4aef3fd60f3b20435d4d41286
   type: file
-reviewed: 3zJakz5bIU-AbTWcDjyFVczTGJHUozxqK3Vj2sJsZ_A=
+reviewed: 9w11XeUIaA2upf0_bsG526qOsICzh69VNEQvJw7BTmc=
 status: accepted
 text: |
   Given a run that tests an image whose commit is known and whose message nobody recorded. Look at
