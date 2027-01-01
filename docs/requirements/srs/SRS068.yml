@@ -10,11 +10,12 @@ rationale: |
   It tells where the product stands on each board, also when nothing has run for days. Each set
   stands for itself, since a short one that passed would otherwise hide a long one that failed.
 ref: ''
-reviewed: 1x6nbNv1PBkAt4dCrOS-R3axAd4Q5_mOqDswUjzOrsY=
+reviewed: FbrGPLfc6X1Lw66ZvGnYKLvypEFRdCcY3RzmQ_gsdo0=
 status: proposed
 text: |
   For each project, kind of machine and set of tests, Souschef shall show the latest result, unless
-  it is more than 30 days older than the newest one of any set of tests there.
+  its test run started more than 30 days before the one that gave the newest result of any set of
+  tests there.
 verification-justification: |
   Test. Its checks compare the results shown with runs of known outcome; they do not tell whether a
   result still holds for the source as it is now.
