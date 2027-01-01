@@ -2,20 +2,23 @@ import type { Locator, Page } from '@playwright/test';
 import {
   type Build,
   type BuildDetail,
+  type BuildImage,
   getGetBuildUrl,
   getGetProjectsUrl,
   getGetRunUrl,
+  type Lookups,
   type StepFailure,
 } from '../lib/boundary';
-import { runPage } from '../../tests/support/addresses';
+import { livePage, runPage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, detail, ended, status, step } from '../../tests/support/views';
+import { at, build, buildImage, detail, ended, run, status, step } from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const PART = 'apple.compile';
 const DETAIL = getGetBuildUrl(JOB, '7', PART);
 const HERE = runPage(JOB, '7', PART);
+const TOPIC = `run:${JOB}/7`;
 
 const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
 const rows = (within: Locator, list: string): Locator =>
@@ -173,4 +176,303 @@ test('says that a build cannot be read, and shows it once it can', async ({ page
 
   await expect(pieces(page)).toHaveCount(1);
   await expect(page.getByText('This build cannot be read.')).toBeHidden();
+});
+
+const tabs = (page: Page): Locator => page.getByRole('navigation', { name: 'Build', exact: true }).getByRole('link');
+const openTab = (page: Page): Locator =>
+  page.getByRole('navigation', { name: 'Build', exact: true }).locator('a[aria-current="true"]');
+
+test('shows one thing of a build at a time, each at an address of its own', async ({ page, souschef }) => {
+  const warnings = [
+    { text: 'one', count: 1 },
+    { text: 'two', count: 9 },
+  ];
+  gives(souschef, {}, { warnings });
+  await page.goto(HERE);
+  await expect(openTab(page)).toHaveText('Timeline');
+  await expect(tabs(page).filter({ hasText: 'Warnings' }), 'the different ones are counted').toHaveText('Warnings 2');
+
+  for (const [name, at, shows] of [
+    ['Build caches', 'caches', 'Outputs made again'],
+    ['Software', 'software', 'Software'],
+    ['Warnings', 'warnings', 'Warnings'],
+  ] as const) {
+    await tabs(page).filter({ hasText: name }).click();
+    await expect(page).toHaveURL(runPage(JOB, '7', PART, at));
+    await expect(openTab(page)).toContainText(name);
+    await expect(panel(page, shows)).toBeVisible();
+    await expect(timeline(page)).toHaveCount(0);
+  }
+});
+
+/** What builds found in the caches, and what is said of it. */
+const lookups: Record<string, { of: Lookups | null; says: string[] }> = {
+  'nearly all': { of: { wanted: 1219, found: 1201 }, says: ['98 %', '1,201 of 1,219 outputs', '18 not found'] },
+  'all': { of: { wanted: 12, found: 12 }, says: ['100 %', '12 of 12 outputs', '0 not found'] },
+  'nothing, as it looked for nothing': { of: { wanted: 0, found: 0 }, says: ['It looked for no output.'] },
+  'nobody knows what': { of: null, says: ['Not recorded'] },
+};
+for (const [name, { of, says }] of Object.entries(lookups)) {
+  test(`shows what a build found in the build caches: ${name}`, async ({ page, souschef }) => {
+    gives(souschef, {}, { lookups: of });
+
+    await page.goto(runPage(JOB, '7', PART, 'caches'));
+
+    for (const text of says) await expect(panel(page, 'Found in the build caches')).toContainText(text);
+  });
+}
+
+test('lists the outputs that a build made again by their software, the most first', async ({ page, souschef }) => {
+  const outputs = [
+    { software: 'fruit', step: 'package' },
+    { software: 'water', step: 'create_spdx' },
+    { software: 'water', step: 'package_qa' },
+  ];
+  gives(souschef, { outputs });
+  const again = panel(page, 'Outputs made again');
+  const software = again.getByRole('list', { name: 'Outputs made again' }).getByRole('button');
+  await page.goto(runPage(JOB, '7', PART, 'caches'));
+  await expect.poll(() => lines(software)).toEqual(['water 2', 'fruit 1']);
+
+  await software.first().click();
+
+  await expect(software.first()).toHaveAttribute('aria-expanded', 'true');
+  await expect(again).toContainText('create spdx, package qa');
+
+  await software.last().click();
+
+  await expect(software.first(), 'one row is open at a time').toHaveAttribute('aria-expanded', 'false');
+  await expect(again).not.toContainText('create spdx');
+});
+
+test('tells a build that made no output again from one that did not record it', async ({ page, souschef }) => {
+  const again = panel(page, 'Outputs made again');
+  gives(souschef, { outputs: [] });
+  await page.goto(runPage(JOB, '7', PART, 'caches'));
+  await expect(again).toContainText('No output was made again.');
+
+  gives(souschef, { outputs: null });
+  souschef.send('status', status({ history: 2 }));
+
+  await expect(again).toContainText('Not recorded');
+  await expect(again).not.toContainText('No output was made again.');
+});
+
+test('shows the software of each image with its version and its size', async ({ page, souschef }) => {
+  const images = [
+    buildImage({
+      software: [
+        { name: 'libfruit', software: 'fruit', version: '1.0-r0', bytes: 2 ** 20 },
+        { name: 'water', software: 'water', version: '2.1', bytes: null },
+      ],
+    }),
+    buildImage({ name: 'debug-image', software: [{ name: 'stone', software: 'stone', version: '3', bytes: 1024 }] }),
+  ];
+  gives(souschef, { images });
+
+  await page.goto(runPage(JOB, '7', PART, 'software'));
+
+  const first = panel(page, 'Software in orchard-image');
+  await expect.poll(() => lines(rows(first, 'Software in orchard-image'))).toEqual([
+    'libfruit 1.0-r0 1 MiB',
+    'water 2.1 not recorded',
+  ]);
+  const second = panel(page, 'Software in debug-image');
+  expect(await lines(rows(second, 'Software in debug-image'))).toEqual(['stone 3 1 KiB']);
+});
+
+/** Panels with a long list, which shows its first rows until all are asked for. */
+const LONG_LISTS: Record<string, { tab: string; title: string; few: number; of: Partial<BuildDetail> }> = {
+  'the outputs made again': {
+    tab: 'caches',
+    title: 'Outputs made again',
+    few: 12,
+    of: { outputs: Array.from({ length: 30 }, (_, i) => ({ software: `piece-${String(i)}`, step: 'package' })) },
+  },
+  'the software in an image': {
+    tab: 'software',
+    title: 'Software in orchard-image',
+    few: 18,
+    of: {
+      images: [
+        buildImage({
+          software: Array.from({ length: 30 }, (_, i) => ({
+            name: `piece-${String(i)}`,
+            software: 'piece',
+            version: '1',
+            bytes: 1,
+          })),
+        }),
+      ],
+    },
+  },
+  'what changed in an image': {
+    tab: 'software',
+    title: 'What changed in orchard-image',
+    few: 18,
+    of: {
+      images: [
+        buildImage({
+          since: { job: JOB, run: '6', part: PART },
+          changes: Array.from({ length: 30 }, (_, i) => ({ name: `piece-${String(i)}`, was: '1', now: '2' })),
+        }),
+      ],
+    },
+  },
+};
+for (const [name, { tab, title, few, of }] of Object.entries(LONG_LISTS)) {
+  test(`shows the first rows of a long list, and all on demand: ${name}`, async ({ page, souschef }) => {
+    gives(souschef, of);
+    await page.goto(runPage(JOB, '7', PART, tab));
+    await expect(rows(panel(page, title), title)).toHaveCount(few);
+
+    await panel(page, title).getByRole('button', { name: 'More', exact: true }).click();
+
+    await expect(rows(panel(page, title), title)).toHaveCount(30);
+  });
+}
+
+test('finds software in an image by a part of its name', async ({ page, souschef }) => {
+  const named = (name: string): { name: string; software: string; version: string; bytes: number } => ({
+    name,
+    software: name,
+    version: '1',
+    bytes: 1024,
+  });
+  gives(souschef, { images: [buildImage({ software: [named('libfruit'), named('Fruit-doc'), named('water')] })] });
+  const software = panel(page, 'Software in orchard-image');
+  const find = software.getByRole('textbox', { name: 'Find software' });
+  await page.goto(runPage(JOB, '7', PART, 'software'));
+
+  await find.fill('fruit');
+  await expect(rows(software, 'Software in orchard-image')).toHaveText([/libfruit/, /Fruit-doc/]);
+
+  await find.fill('pear');
+  await expect(software).toContainText('No software of that name.');
+});
+
+const BEFORE = { job: JOB, run: '6', part: PART };
+/** Images, and what is said of how each differs from the one before it. */
+const differences: Record<string, { of: Partial<BuildImage>; says: string[]; lists?: string[] }> = {
+  'software was added, removed and changed': {
+    of: {
+      since: BEFORE,
+      changes: [
+        { name: 'fruit', was: '1.2', now: '1.3' },
+        { name: 'stone', was: '1.0', now: null },
+        { name: 'water', was: null, now: '2.0' },
+      ],
+    },
+    says: ['3 since orchard #6'],
+    lists: ['fruit 1.2 to 1.3', 'stone removed 1.0', 'water added 2.0'],
+  },
+  'the one before is in the same run': {
+    of: { since: { ...BEFORE, run: '7', part: 'apple.second' }, changes: [{ name: 'fruit', was: '1', now: '2' }] },
+    says: ['1 since Build 2 of this run'],
+    lists: ['fruit 1 to 2'],
+  },
+  'nothing changed': { of: { since: BEFORE, changes: [] }, says: ['since orchard #6', 'Nothing.'] },
+  'there is none before it': { of: {}, says: ['There is no image before it to compare with.'] },
+  'one of the two did not record its software': {
+    of: { since: BEFORE, changes: null },
+    says: ['since orchard #6', 'What changed is not recorded.'],
+  },
+};
+for (const [name, { of, says, lists = [] }] of Object.entries(differences)) {
+  test(`shows how an image differs from the one before it: ${name}`, async ({ page, souschef }) => {
+    const over = { startedAt: at('09:00:00'), durationMs: 200_000, state: 'passed' } as const;
+    const second = build({ ...over, part: 'apple.second', startedAt: at('09:10:00') });
+    gives(souschef, { images: [buildImage(of)] });
+    souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ builds: [build(over), second] }) });
+
+    await page.goto(runPage(JOB, '7', PART, 'software'));
+
+    const changed = panel(page, 'What changed in orchard-image');
+    for (const text of says) await expect(changed).toContainText(text);
+    expect(await lines(rows(changed, 'What changed in orchard-image'))).toEqual(lists);
+  });
+}
+
+/** Builds whose software cannot be listed, and what is said in place of it. */
+const without: Record<string, { images: BuildImage[]; title: string; says: string }> = {
+  'it is not recorded': {
+    images: [buildImage({ software: null })],
+    title: 'Software in orchard-image',
+    says: 'Not recorded',
+  },
+  'the image is empty': {
+    images: [buildImage({ software: [] })],
+    title: 'Software in orchard-image',
+    says: 'There is no software in it.',
+  },
+  'the build made no image': { images: [], title: 'Software', says: 'This build made no image.' },
+};
+for (const [name, { images, title, says }] of Object.entries(without)) {
+  test(`says why no software is listed: ${name}`, async ({ page, souschef }) => {
+    gives(souschef, { images });
+
+    await page.goto(runPage(JOB, '7', PART, 'software'));
+
+    await expect(panel(page, title)).toContainText(says);
+  });
+}
+
+test('lists each warning of a build whole and once, and how often it came', async ({ page, souschef }) => {
+  const warnings = [
+    { text: 'WARNING: fruit-1.0-r0 do_fetch: the ladder is old\n  take another', count: 4 },
+    { text: 'WARNING: water-2.0-r0 do_fetch: the ladder is old', count: 1 },
+  ];
+  gives(souschef, {}, { warnings });
+
+  await page.goto(runPage(JOB, '7', PART, 'warnings'));
+
+  const listed = rows(panel(page, 'Warnings'), 'Warnings');
+  await expect.poll(() => lines(listed)).toEqual([
+    'WARNING: fruit-1.0-r0 do_fetch: the ladder is old take another 4 times',
+    'WARNING: water-2.0-r0 do_fetch: the ladder is old',
+  ]);
+  const broken = await listed.first().evaluate((element) => (element as HTMLElement).innerText.includes('old\n'));
+  expect(broken, 'the lines of a warning stay apart').toBe(true);
+});
+
+test('tells a build without warnings from one of which they are not known', async ({ page, souschef }) => {
+  gives(souschef, {}, { warnings: [] });
+  await page.goto(runPage(JOB, '7', PART, 'warnings'));
+  await expect(panel(page, 'Warnings')).toContainText('None.');
+  await expect(tabs(page).last()).toHaveText('Warnings');
+
+  gives(souschef, {}, { warnings: null });
+  souschef.send('status', status({ history: 2 }));
+
+  await expect(panel(page, 'Warnings')).toContainText('Not recorded');
+  await expect(panel(page, 'Warnings')).not.toContainText('None.');
+});
+
+test('shows the warnings of a build that runs as they come in', async ({ page, souschef }) => {
+  const one = { text: 'the ladder is old', count: 1 };
+  souschef.send(TOPIC, run({ builds: [build({ warnings: [one] })] }));
+  const listed = rows(panel(page, 'Warnings'), 'Warnings');
+  await page.goto(livePage(JOB, '7', PART));
+  await expect(tabs(page)).toHaveText(['Steps', 'Warnings 1']);
+  await tabs(page).last().click();
+  await expect.poll(() => lines(listed)).toEqual(['the ladder is old']);
+
+  souschef.send(TOPIC, run({ builds: [build({ warnings: [{ ...one, count: 2 }, { text: 'no water', count: 1 }] })] }));
+
+  await expect.poll(() => lines(listed)).toEqual(['the ladder is old 2 times', 'no water']);
+  await expect(openTab(page)).toHaveText('Warnings 2');
+  await expect(page).toHaveURL(livePage(JOB, '7', PART, 'warnings'));
+});
+
+test('says of a build that has ended that its changes are known once its run has', async ({ page, souschef }) => {
+  const passed = build({ state: 'passed', startedAt: at('11:00:00'), durationMs: 200_000 });
+  souschef.send(TOPIC, run({ builds: [passed] }));
+  souschef.answers({ [DETAIL]: detail({ images: [buildImage()] }) });
+
+  await page.goto(livePage(JOB, '7', PART, 'software'));
+
+  await expect(rows(panel(page, 'Software in orchard-image'), 'Software in orchard-image')).toHaveCount(1);
+  const changed = panel(page, 'What changed in orchard-image');
+  await expect(changed).toContainText('Known once the run has finished');
+  await expect(changed).not.toContainText('There is no image before it');
 });

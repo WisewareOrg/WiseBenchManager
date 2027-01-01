@@ -36,6 +36,7 @@ import { standingOut } from '../../tests/support/standing-out';
 import {
   at,
   build,
+  buildImage,
   buildRow,
   cache,
   commit,
@@ -243,6 +244,23 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       baked(souschef, { state: 'failed', failures, warnings }, detail({ steps, load, rebuilt }));
     },
     out: ['Failed', 'failed', 'Build, failed, 1 m 00 s', 'fruit compile no ladder', 'Steps by software'],
+  },
+  'the build caches of a past build': {
+    at: runPage(JOB, '7', 'apple.compile', 'caches'),
+    given: (souschef) => {
+      const outputs = [{ software: 'fruit', step: 'package' }];
+      baked(souschef, { state: 'failed', lookups: { wanted: 10, found: 0 } }, detail({ outputs }));
+    },
+    opens: 'fruit 1',
+    out: ['Failed', 'failed', 'Build, failed, 1 m 00 s'],
+  },
+  'the warnings of a past build': {
+    at: runPage(JOB, '7', 'apple.compile', 'warnings'),
+    given: (souschef) => {
+      const warnings = [{ text: 'WARNING: the ladder is old', count: 4 }];
+      baked(souschef, { state: 'failed', warnings }, detail());
+    },
+    out: ['Failed', 'failed', 'Build, failed, 1 m 00 s'],
   },
   'a past run with a test run that broke down': {
     at: runPage(JOB, '7'),
@@ -558,6 +576,31 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
       Timeline: ['Processor in use Not recorded', 'Memory in use Not recorded'],
     },
+  },
+  'the build caches of a past build that recorded nothing': {
+    at: runPage(JOB, '7', 'apple.compile', 'caches'),
+    given: (souschef) => {
+      const images = [buildImage({ bytes: null, software: null })];
+      baked(souschef, { lookups: null, warnings: null }, detail({ outputs: null, images }));
+    },
+    says: { 'Found in the build caches': ['Not recorded'], 'Outputs made again': ['Not recorded'] },
+  },
+  'the software of a past build that recorded nothing': {
+    at: runPage(JOB, '7', 'apple.compile', 'software'),
+    given: (souschef) => {
+      const images = [buildImage({ bytes: null, software: null })];
+      baked(souschef, { lookups: null, warnings: null }, detail({ outputs: null, images }));
+    },
+    says: { 'Software in orchard-image': ['Not recorded'] },
+  },
+  'the warnings of a past build that recorded nothing': {
+    at: runPage(JOB, '7', 'apple.compile', 'warnings'),
+    given: (souschef) => {
+      const images = [buildImage({ bytes: null, software: null })];
+      baked(souschef, { lookups: null, warnings: null }, detail({ outputs: null, images }));
+    },
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+    says: { Warnings: ['Not recorded'] },
   },
   'a past run whose tests measured nothing': {
     at: runPage(JOB, '7'),

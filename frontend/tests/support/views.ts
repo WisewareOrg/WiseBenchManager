@@ -2,6 +2,7 @@
 import type {
   Build,
   BuildDetail,
+  BuildImage,
   BuildRow,
   BuildStep,
   Cache,
@@ -245,6 +246,16 @@ export const step = (over: Partial<BuildStep> = {}): BuildStep => ({
   start: at('09:00:00'),
   ms: 60_000,
   state: 'passed',
+  ...over,
+});
+
+/** An image that a build made, with one piece of software in it, the first of its name. */
+export const buildImage = (over: Partial<BuildImage> = {}): BuildImage => ({
+  name: 'orchard-image',
+  bytes: 300 * 2 ** 20,
+  software: [{ name: 'libfruit', software: 'fruit', version: '1.0', bytes: 2 ** 20 }],
+  since: null,
+  changes: null,
   ...over,
 });
 

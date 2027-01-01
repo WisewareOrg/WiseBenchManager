@@ -18,19 +18,20 @@ export const cachesPage = (project: string, machine: string): string => kindOf('
 /** The images that past builds of a project made for one kind of machine. */
 export const imagesPage = (project: string, machine: string): string => kindOf('images', project, machine);
 
-const partOf = (group: string, job: string, run: string, part?: string): string =>
-  ['', group, ...[job, run, ...(part === undefined ? [] : [part])].map((one) => encodeURIComponent(one))].join('/');
+const pathOf = (...pieces: Array<string | undefined>): string =>
+  pieces
+    .filter((piece) => piece !== undefined)
+    .map((piece) => `/${encodeURIComponent(piece)}`)
+    .join('');
 
-/** An unfinished run, with a part of it chosen. */
-export const livePage = (job: string, run: string, part?: string): string => partOf('live', job, run, part);
+/** An unfinished run, with a part of it chosen, and a tab of that. */
+export const livePage = (job: string, run: string, part?: string, tab?: string): string =>
+  pathOf('live', job, run, part, tab);
 
-/** A past run, with a part of it chosen. */
-export const runPage = (job: string, run: string, part?: string): string => partOf('runs', job, run, part);
+/** A past run, with a part of it chosen, and a tab of that. */
+export const runPage = (job: string, run: string, part?: string, tab?: string): string =>
+  pathOf('runs', job, run, part, tab);
 
 /** A file that a run kept. */
 export const fileOf = (job: string, run: string, path: string): string =>
-  partOf('download', job, run) +
-  path
-    .split('/')
-    .map((one) => `/${encodeURIComponent(one)}`)
-    .join('');
+  pathOf('download', job, run, ...path.split('/'));

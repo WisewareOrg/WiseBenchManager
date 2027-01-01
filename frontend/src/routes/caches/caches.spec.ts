@@ -122,7 +122,7 @@ test('shows what share each build found of what it looked for, and more builds o
   await expect(found(page).getByRole('list', { name: 'Key' }).getByRole('listitem')).toHaveText(['found', 'not found']);
   await expect(builds(page).first().getByRole('link')).toHaveAttribute(
     'href',
-    runPage('orchard', '7', 'apple.compile'),
+    runPage('orchard', '7', 'apple.compile', 'caches'),
   );
   const width = async (i: number): Promise<number> =>
     (await builds(page).nth(i).getByRole('img').boundingBox())?.width ?? 0;
