@@ -14,7 +14,9 @@ import (
 // no-password account bakery offers when its settings allow one.
 type Bakery struct {
 	URL, Org string
-	Only     []string
+	// Public is where people reach it.
+	Public string
+	Only   []string
 	// Transport carries the requests; nil is the default one.
 	Transport http.RoundTripper
 
@@ -22,8 +24,8 @@ type Bakery struct {
 	session *http.Cookie
 }
 
-// Object is one file bakery holds.
-type Object struct {
+// object is one file bakery holds.
+type object struct {
 	Key  string `json:"key"`
 	Size int64  `json:"size_bytes"`
 }
@@ -68,42 +70,43 @@ func (b *Bakery) Caches(ctx context.Context) ([]Cache, error) {
 	return out, nil
 }
 
-// Space gives the bytes that the files of a cache take up together, and the most that it may hold; nil for no limit.
-func (b *Bakery) Space(ctx context.Context, of Cache) (bytes int64, limit *int64, err error) {
+// Space is how much the files of a cache take up.
+type Space struct {
+	Bytes int64
+	// Limit is the most that the cache may hold; nil for no limit.
+	Limit *int64
+	// Software is the space of each piece of software; nil when the cache holds files and none of them names one.
+	Software map[string]int64
+}
+
+// Space adds up the files of a cache.
+func (b *Bakery) Space(ctx context.Context, of Cache) (Space, error) {
 	var settings struct {
 		Quota *int64 `json:"quota_bytes"`
 	}
 	if err := b.get(ctx, b.address(of), &settings); err != nil {
-		return 0, nil, err
+		return Space{}, err
 	}
 	objects, err := b.objects(ctx, of)
+	out := Space{Limit: settings.Quota, Software: map[string]int64{}}
 	for _, o := range objects {
-		bytes += o.Size
+		out.Bytes += o.Size
+		if software := o.software(); software != "" {
+			out.Software[software] += o.Size
+		}
 	}
-	return bytes, settings.Quota, err
+	if of.Kind != sstate || len(objects) > 0 && len(out.Software) == 0 {
+		out.Software = nil
+	}
+	return out, err
 }
 
-// Objects lists every file of the projects' shared state caches; no bakery holds none.
-func (b *Bakery) Objects(ctx context.Context) ([]Object, error) {
-	if b == nil {
-		return nil, ErrNotFound
-	}
-	caches, err := b.Caches(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var out []Object
-	for _, c := range caches {
-		if c.Kind != sstate {
-			continue
-		}
-		objects, err := b.objects(ctx, c)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, objects...)
-	}
-	return out, nil
+// software is the piece of software that a file holds an output of, by its name, `…/sstate:<software>:…`; empty when that
+// names none.
+func (o object) software() string {
+	_, name, _ := strings.Cut("/"+o.Key, "/sstate:")
+	software, _, _ := strings.Cut(name, ":")
+	return software
 }
 
 func (b *Bakery) address(of Cache) string {
@@ -111,11 +114,11 @@ func (b *Bakery) address(of Cache) string {
 }
 
 // objects lists every file of a cache.
-func (b *Bakery) objects(ctx context.Context, of Cache) ([]Object, error) {
-	var out []Object
+func (b *Bakery) objects(ctx context.Context, of Cache) ([]object, error) {
+	var out []object
 	for after := ""; ; {
 		var page struct {
-			list[Object]
+			list[object]
 			Next string `json:"next_cursor"`
 		}
 		if err := b.get(ctx, b.address(of)+"/objects?limit=200&after_key="+url.QueryEscape(after), &page); err != nil {

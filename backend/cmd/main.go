@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -15,7 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/live"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/signin"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
@@ -82,6 +82,19 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 			return nil, nil, errors.New(name + " is not set")
 		}
 	}
+	jenkins := upstream.Jenkins{URL: env("JENKINS_URL"), User: env("JENKINS_USER"), Password: env("JENKINS_PASSWORD"), Transport: over}
+	var err error
+	if jenkins.Public, err = public(env, "JENKINS"); err != nil {
+		return nil, nil, err
+	}
+	var bakery *upstream.Bakery
+	if at := env("BAKERY_URL"); at != "" {
+		only := strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' })
+		bakery = &upstream.Bakery{URL: at, Org: env("BAKERY_ORG"), Only: only, Transport: over}
+		if bakery.Public, err = public(env, "BAKERY"); err != nil {
+			return nil, nil, err
+		}
+	}
 	guard, err := signin.New(env, over)
 	if err != nil {
 		return nil, nil, err
@@ -90,14 +103,8 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 	if err != nil {
 		return nil, nil, err
 	}
-	jenkins := upstream.Jenkins{URL: env("JENKINS_URL"), User: env("JENKINS_USER"), Password: env("JENKINS_PASSWORD"), Transport: over}
-	var bakery *upstream.Bakery
-	if at := env("BAKERY_URL"); at != "" {
-		only := strings.FieldsFunc(env("BAKERY_PROJECTS"), func(r rune) bool { return r == ',' || r == ' ' })
-		bakery = &upstream.Bakery{URL: at, Org: env("BAKERY_ORG"), Only: only, Transport: over}
-	}
 	all := live.New(jenkins, bakery, past)
-	answers := web.Server{Live: all, Space: &builds.Scale{Objects: bakery.Objects}, Jenkins: jenkins, Past: past, Pages: pages}
+	answers := web.Server{Live: all, Jenkins: jenkins, Past: past, Pages: pages}
 	ctx, cancel := context.WithCancel(ctx)
 	var loops sync.WaitGroup
 	loops.Go(func() { all.Run(ctx) })
@@ -106,4 +113,19 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 		loops.Wait()
 		past.Close()
 	}, nil
+}
+
+// public is where people reach a server: the setting for that, or else where Souschef reaches it. A page makes links of
+// it, so it has to be one that a browser opens, and it loses the user and password in it.
+func public(env func(string) string, server string) (string, error) {
+	name := server + "_PUBLIC_URL"
+	if env(name) == "" {
+		name = server + "_URL"
+	}
+	at, err := url.Parse(env(name))
+	if err != nil || at.Scheme != "http" && at.Scheme != "https" {
+		return "", errors.New(name + " has to begin with http:// or https://")
+	}
+	at.User = nil
+	return strings.TrimRight(at.String(), "/"), nil
 }

@@ -65,14 +65,6 @@ paths:
         '200': { description: The dependencies, content: { application/json: { schema: { $ref: '#/components/schemas/Graph' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
-  /api/caches/space:
-    get:
-      operationId: getSpace
-      summary: What the shared state cache holds, by recipe.
-      responses:
-        '200': { description: The sum, content: { application/json: { schema: { $ref: '#/components/schemas/Space' } } } }
-        '404': { $ref: '#/components/responses/Unknown' }
-        '502': { $ref: '#/components/responses/Upstream' }
   /api/projects:
     get:
       operationId: getProjects
@@ -217,26 +209,6 @@ components:
         ok: { type: boolean }
         error: { type: string, nullable: true }
         at: { description: 'When the data shown was read, while the source does not answer.', allOf: [{ $ref: '#/components/schemas/Time' }] }
-    # What is in the cache.
-    Weight:
-      description: One recipe's share of the cache.
-      type: object
-      required: [recipe, bytes, objects, versions]
-      properties:
-        recipe: { type: string }
-        bytes: { type: integer, format: int64 }
-        objects: { type: integer }
-        versions: { type: integer, description: How many different results of one of its tasks are held. }
-    Space:
-      description: What the shared state cache holds, by recipe.
-      type: object
-      required: [at, bytes, objects, recipes]
-      properties:
-        at: { $ref: '#/components/schemas/Time' }
-        bytes: { type: integer, format: int64 }
-        objects: { type: integer }
-        recipes: { type: array, items: { $ref: '#/components/schemas/Weight' } }
-
     # What a finished build did.
     StepState:
       description: How a step of a build ended.

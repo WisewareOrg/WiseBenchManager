@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/live"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
@@ -36,7 +35,6 @@ const (
 // Server is what the answers come from.
 type Server struct {
 	Live    *live.Live
-	Space   *builds.Scale
 	Jenkins upstream.Jenkins
 	Past    *store.Store
 	// Pages is the folder of the built pages.
@@ -51,7 +49,6 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) { return s.named(r) }))
 	mux.HandleFunc("GET /api/runs/{job}/{run}/log", s.log)
 	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}", ask(s.build))
-	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
 	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}/dependencies", ask(s.dependencies))
 	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/builds/{before}", ask(func(r *http.Request) (any, error) {
@@ -98,7 +95,12 @@ func (s Server) run(ctx context.Context, job, run string) (*boundary.Run, error)
 	if on := s.Live.OnNow(job, run); on != nil {
 		return on, nil
 	}
-	return s.Past.Run(ctx, job, run)
+	ended, err := s.Past.Run(ctx, job, run)
+	// Jenkins deletes a run with its log.
+	if err == nil && ended.Log == boundary.LogStateKept {
+		ended.Jenkins = new(s.Jenkins.Page(ended.Job, ended.Number))
+	}
+	return ended, err
 }
 
 // build is what a build did that has ended, also while its run goes on.

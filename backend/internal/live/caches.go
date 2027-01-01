@@ -27,6 +27,8 @@ const (
 // stock is what was last read of a build cache.
 type stock struct {
 	bytes, left *int64
+	// software is the space of each piece, the most first; nil when that is not known.
+	software []boundary.SoftwareSpace
 	// read is when that was, and zero until it has been read once.
 	read console.Time
 	// lost says why it could not be read the last time.
@@ -94,14 +96,15 @@ func (l *Live) weigh(ctx context.Context) {
 	var reading sync.WaitGroup
 	for _, c := range there {
 		reading.Go(func() {
-			bytes, limit, err := l.bakery.Space(ctx, c)
+			space, err := l.bakery.Space(ctx, c)
 			l.set(func() {
 				now := l.caches[c]
 				tell(&now.lost, fmt.Sprintf("the build cache %s of %s is not read", c.Kind, c.Project), err)
 				if err == nil {
-					now.bytes, now.left, now.read = &bytes, nil, console.Time(time.Now().UnixMilli())
-					if limit != nil {
-						now.left = new(max(0, *limit-bytes))
+					now.bytes, now.left, now.read = &space.Bytes, nil, console.Time(time.Now().UnixMilli())
+					now.software = mostFirst(space.Software)
+					if space.Limit != nil {
+						now.left = new(max(0, *space.Limit-space.Bytes))
 					}
 				}
 				l.caches[c] = now
@@ -111,6 +114,21 @@ func (l *Live) weigh(ctx context.Context) {
 	reading.Wait()
 }
 
+// mostFirst lists the space of each piece of software, the most first; nil when that is not known.
+func mostFirst(of map[string]int64) []boundary.SoftwareSpace {
+	if of == nil {
+		return nil
+	}
+	out := []boundary.SoftwareSpace{}
+	for software, bytes := range of {
+		out = append(out, boundary.SoftwareSpace{Software: software, Bytes: bytes})
+	}
+	slices.SortFunc(out, func(a, b boundary.SoftwareSpace) int {
+		return cmp.Or(cmp.Compare(b.Bytes, a.Bytes), cmp.Compare(a.Software, b.Software))
+	})
+	return out
+}
+
 // stocks are the build caches; nil until bakery has said once which there are.
 func (l *Live) stocks() []boundary.Cache {
 	if l.caches == nil {
@@ -118,7 +136,7 @@ func (l *Live) stocks() []boundary.Cache {
 	}
 	out := []boundary.Cache{}
 	for c, s := range l.caches {
-		shown := boundary.Cache{Project: c.Project, Kind: c.Kind, Bytes: s.bytes, Left: s.left}
+		shown := boundary.Cache{Project: c.Project, Kind: c.Kind, Bytes: s.bytes, Left: s.left, Software: s.software}
 		if s.lost != "" || s.read != 0 && time.Since(time.UnixMilli(int64(s.read))) >= fresh {
 			shown.Stale, shown.At = true, s.read
 		}

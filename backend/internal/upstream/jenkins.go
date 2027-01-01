@@ -14,6 +14,8 @@ import (
 // Jenkins is a Jenkins and who reads it.
 type Jenkins struct {
 	URL, User, Password string
+	// Public is where people reach it.
+	Public string
 	// Transport carries the requests; nil is the default one.
 	Transport http.RoundTripper
 }
@@ -25,6 +27,11 @@ func JobPath(job string) string {
 		path += "/job/" + url.PathEscape(part)
 	}
 	return path
+}
+
+// Page is where people find a run.
+func (j Jenkins) Page(job string, number int) string {
+	return fmt.Sprintf("%s%s/%d/", j.Public, JobPath(job), number)
 }
 
 func (j Jenkins) address(path string) string { return strings.TrimRight(j.URL, "/") + path }

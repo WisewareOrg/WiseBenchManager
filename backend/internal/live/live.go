@@ -144,7 +144,11 @@ func (l *Live) Topic(name string) any {
 		if !keeping.Ok {
 			keeping.Error = new(slices.Min(slices.Collect(maps.Values(l.unkept))))
 		}
-		return boundary.Status{Jenkins: l.health, Keeping: keeping, History: l.history}
+		links := boundary.Links{Jenkins: l.jenkins.Public}
+		if l.bakery != nil {
+			links.Bakery = &l.bakery.Public
+		}
+		return boundary.Status{Jenkins: l.health, Keeping: keeping, History: l.history, Links: links}
 	case "now":
 		return l.now()
 	}
@@ -154,7 +158,8 @@ func (l *Live) Topic(name string) any {
 // now is what goes on. A run that has ended is not in it, also while its end is not stored yet.
 func (l *Live) now() boundary.Now {
 	out := boundary.Now{
-		Runs: []boundary.Run{}, Queued: []boundary.Queued{}, Unread: []boundary.Unread{}, Caches: l.stocks(), Images: l.images(),
+		Runs: []boundary.Run{}, Queued: []boundary.Queued{}, Unread: []boundary.Unread{},
+		Machines: l.machines(), Caches: l.stocks(), Images: l.images(),
 	}
 	for _, k := range slices.SortedFunc(maps.Keys(l.held), func(a, b store.Key) int {
 		return cmp.Or(b.Started.Compare(a.Started), cmp.Compare(a.Job, b.Job))

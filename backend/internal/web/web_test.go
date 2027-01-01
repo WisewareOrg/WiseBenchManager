@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/builds"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/live"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
@@ -44,7 +43,7 @@ func serving(t *testing.T, m *mock.Mock) (Server, string) {
 	})
 	all.First(t.Context())
 	pages := t.TempDir()
-	return Server{Live: all, Space: &builds.Scale{Objects: (*upstream.Bakery)(nil).Objects}, Jenkins: jenkins, Past: past, Pages: pages}, pages
+	return Server{Live: all, Jenkins: jenkins, Past: past, Pages: pages}, pages
 }
 
 // gone is the connection of a browser that has left: nothing can be written to it.

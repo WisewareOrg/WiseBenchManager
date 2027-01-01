@@ -41,13 +41,13 @@ type held struct {
 	unmade string
 
 	// run is what the pages are told, details what its builds did, layers what they were made from, graphs what their software needs, unread why it could not be read the last time, and on
-	// its part on each machine that it uses. Live guards them.
+	// its parts on each machine that it uses. Live guards them.
 	run     *boundary.Run
 	details map[string]boundary.BuildDetail
 	layers  map[string]map[string]string
 	graphs  map[string]boundary.Graph
 	unread  string
-	on      map[string]string
+	on      map[string][]string
 }
 
 // follow starts to follow a run, until its end is stored. Until it is read, all that is said of it is that it goes on.
@@ -57,6 +57,7 @@ func (l *Live) follow(ctx context.Context, run store.Key) *held {
 	h.source = runs.Source{Job: run.Job, Console: h.reading.console}
 	h.source.Build = runs.Build{Number: run.Number, Building: true, Timestamp: console.Time(run.Started.UnixMilli())}
 	h.run = h.read()
+	h.run.Jenkins = new(l.jenkins.Page(run.Job, run.Number))
 	l.held[run] = h
 	l.loops.Go(func() {
 		ctx, done := context.WithCancel(ctx)
@@ -105,6 +106,9 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	l.mu.Lock()
 	listed := l.listed
 	l.mu.Unlock()
+	if listed == nil || !listed.lacks(h.Key) {
+		run.Jenkins = new(l.jenkins.Page(h.Job, h.Number))
+	}
 	var cut []string
 	if listed != nil && run.EndedAt == 0 {
 		cut = building(run)
