@@ -188,6 +188,7 @@ func keepKnown(run *boundary.Run, was *store.Run) {
 	if len(run.Builds)+len(run.Tests) == 0 {
 		run.Builds, run.Tests = append(run.Builds, was.Builds...), append(run.Tests, was.Tests...)
 	}
+	keepStates(run, was)
 	if run.Files == nil {
 		run.Files, run.FilesGoneEarly = was.Files, was.FilesGoneEarly != nil && *was.FilesGoneEarly
 		return
@@ -199,6 +200,34 @@ func keepKnown(run *boundary.Run, was *store.Run) {
 		}
 	}
 	run.FilesGoneEarly = run.FilesGoneEarly && len(was.Files) == 0
+}
+
+// keepStates lets no part whose end was told be one of which nothing says how it ended. A run is failed with its part.
+func keepStates(run *boundary.Run, was *store.Run) {
+	ended := map[string]boundary.PartState{}
+	for _, b := range was.Builds {
+		ended[b.Key] = b.State
+	}
+	for _, t := range was.Tests {
+		ended[t.Key] = t.State
+	}
+	keep := func(p *boundary.Part) {
+		switch state := ended[p.Key]; state {
+		case boundary.PartStatePassed, boundary.PartStateFailed, boundary.PartStateStopped:
+			if p.State == boundary.PartStateUnknown {
+				p.State = state
+			}
+			if p.State == boundary.PartStateFailed && run.EndedAt != 0 {
+				run.State = boundary.PartStateFailed
+			}
+		}
+	}
+	for i := range run.Builds {
+		keep(&run.Builds[i].Part)
+	}
+	for i := range run.Tests {
+		keep(&run.Tests[i].Part)
+	}
 }
 
 // endOf is when a run ended by what Jenkins says of it.

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
@@ -20,10 +22,14 @@ type reading struct {
 	limit time.Duration
 	// steps are those of the stages that failed or were stopped, by the id of the stage.
 	steps map[string][]runs.ReportedStep
+	// stages are all that Jenkins has told of, each as it was told of last, by its id.
+	stages map[string]runs.Reported
 }
 
 func newReading(limit time.Duration) *reading {
-	return &reading{limit: limit, console: console.New(), steps: map[string][]runs.ReportedStep{}}
+	return &reading{
+		limit: limit, console: console.New(), steps: map[string][]runs.ReportedStep{}, stages: map[string]runs.Reported{},
+	}
 }
 
 // more reads what a run has added since the last time. It gives upstream.ErrNotFound when Jenkins no longer has the run.
@@ -45,7 +51,7 @@ func (r *reading) more(ctx context.Context, jenkins upstream.Jenkins, job string
 		return from, err
 	}
 	var err error
-	if from.Reported, err = r.stages(ctx, jenkins, at); err != nil {
+	if from.Reported, err = r.staged(ctx, jenkins, at); err != nil {
 		return from, err
 	}
 	return from, optional(r.ask(ctx, jenkins, at+"/wfapi/artifacts", &from.Sizes))
@@ -88,27 +94,27 @@ func (r *reading) printed(ctx context.Context, jenkins upstream.Jenkins, job str
 	}
 }
 
-// stages reads how Jenkins says each stage stands, and once the steps of each that failed or was stopped.
-func (r *reading) stages(ctx context.Context, jenkins upstream.Jenkins, at string) ([]runs.Reported, error) {
+// staged reads how Jenkins says each stage stands, and once the steps of each that failed or was stopped. An answer can
+// lack a stage for a moment, which then stands as it did.
+func (r *reading) staged(ctx context.Context, jenkins upstream.Jenkins, at string) ([]runs.Reported, error) {
 	var described struct {
 		Stages []runs.Reported `json:"stages"`
 	}
 	if err := r.ask(ctx, jenkins, at+"/wfapi/describe", &described); optional(err) != nil {
 		return nil, err
 	}
-	for i := range described.Stages {
-		s := &described.Stages[i]
-		if s.Status != "FAILED" && s.Status != "ABORTED" {
-			continue
-		}
-		if _, known := r.steps[s.ID]; !known {
-			var stage runs.Reported
-			if err := r.ask(ctx, jenkins, at+"/execution/node/"+s.ID+"/wfapi/describe", &stage); optional(err) != nil {
-				return nil, err
+	for _, s := range described.Stages {
+		if s.Status == "FAILED" || s.Status == "ABORTED" {
+			if _, known := r.steps[s.ID]; !known {
+				var stage runs.Reported
+				if err := r.ask(ctx, jenkins, at+"/execution/node/"+s.ID+"/wfapi/describe", &stage); optional(err) != nil {
+					return nil, err
+				}
+				r.steps[s.ID] = stage.Steps
 			}
-			r.steps[s.ID] = stage.Steps
+			s.Steps = r.steps[s.ID]
 		}
-		s.Steps = r.steps[s.ID]
+		r.stages[s.ID] = s
 	}
-	return described.Stages, nil
+	return slices.Collect(maps.Values(r.stages)), nil
 }
