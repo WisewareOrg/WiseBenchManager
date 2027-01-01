@@ -11,7 +11,7 @@ rationale: |
   request #236.
 ref: ''
 reviewed: A161VfXw8ZGZk6f187VXK1mWRC6Ty-6cvmWxtuAIch8=
-status: proposed
+status: accepted
 text: |
   Given a finished build that did not report which steps it ran. Look at the build. Expect it not to
   be shown as having made nothing again.

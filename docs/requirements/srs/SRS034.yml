@@ -4,7 +4,7 @@ header: |
   Build time from build to build
 level: 5.5
 links:
-- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
+- SYS005: 1qytp5pgMr2OvZuNuYYLkjbVc3RHLcQbvLyMvXEEL90=
 normative: true
 rationale: |
   A build that slowly takes longer costs everyone who waits for it, and no single build shows it.

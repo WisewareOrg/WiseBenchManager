@@ -11,7 +11,7 @@ rationale: |
   its test, due in pull request #236.
 ref: ''
 reviewed: 32gce7PCJ0WNQ5VYutDGTR8mZfpUI-e6rVE2YDZ8UaQ=
-status: proposed
+status: accepted
 text: |
   Given finished builds that took all, some and none of the outputs they needed from the build caches,
   among them one in which a step that makes such an output failed, one that did not find an output and
