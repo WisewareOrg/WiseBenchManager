@@ -75,7 +75,7 @@ func TestTheWholeLog(t *testing.T) {
 		write := func(run *mock.Run) {
 			c := run.Console
 			apple, pear := c.Branch("apple"), c.Branch("pear")
-			first := c.Step(c.Stage(apple, "compile (apple)", "bigbox"), "+ just build", "<b>not markup</b> & no \"entity\"")
+			first := c.Step(c.Stage(apple, "compile (apple)", "bigbox"), "+ just build", "<b>not markup</b> & no \"entity\"", "<script>alert(1)</script>")
 			second := c.Step(c.Stage(pear, "compile (pear)", "bigbox"), "+ just build")
 			for n := range 20 {
 				c.Line(first, fmt.Sprintf("apple %d", n))

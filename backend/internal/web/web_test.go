@@ -108,6 +108,9 @@ func TestPagesAreFilesOfTheFolderAndAnyOtherAddressIsThePage(t *testing.T) {
 		if w.Body.String() != want[0] || w.Header().Get("Cache-Control") != want[1] {
 			t.Errorf("%s: %q, %q", path, w.Body, w.Header().Get("Cache-Control"))
 		}
+		if got := w.Header().Get("Content-Security-Policy"); got != "frame-ancestors 'none'" {
+			t.Errorf("%s is sent with the policy %q, so another website can show it inside its own page", path, got)
+		}
 	}
 }
 
