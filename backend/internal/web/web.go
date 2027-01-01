@@ -63,6 +63,9 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/images/{before}", ask(func(r *http.Request) (any, error) {
 		return past(s.Past.Images(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("before")))
 	}))
+	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/images/of/{name}", ask(func(r *http.Request) (any, error) {
+		return past(s.Past.Image(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("name")))
+	}))
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/products/{product}", ask(func(r *http.Request) (any, error) {
 		return past(s.Past.Product(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("product")))
 	}))

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -158,7 +157,7 @@ func (s *Store) Load(ctx context.Context, run Key) (*Run, error) {
 	for _, i := range images {
 		detail := out.Details[i.Key]
 		software, damaged := softwareOf(i.Software)
-		detail.Images = append(detail.Images, boundary.BuildImage{Name: i.Name, Software: software})
+		detail.Images = append(detail.Images, boundary.BuildImage{Name: i.Name, Bytes: i.Bytes, Software: software})
 		out.Details[i.Key] = detail
 		err = errors.Join(err, damaged)
 	}
@@ -281,15 +280,9 @@ func (s *Store) Build(ctx context.Context, job, run, part string) (*boundary.Bui
 	}
 	out := &boundary.BuildDetail{}
 	err = json.Unmarshal(stored.Body, out)
-	images, unread := s.images(ctx, repository.PastImagesParams{
-		Project: stored.Project, Machine: stored.Machine, Build: &stored.ID, Newest: true,
-	})
-	out.Images = []boundary.BuildImage{}
-	for _, i := range slices.Backward(images) {
-		out.Images = append(out.Images, i.BuildImage)
-	}
+	images, unread := s.images(ctx, stored.Project, stored.Machine, stored.ID)
 	layers, unlayered := s.layers(ctx, stored)
-	out.Layers = layers
+	out.Images, out.Layers = images, layers
 	return out, errors.Join(err, unread, unlayered)
 }
 

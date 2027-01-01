@@ -21,10 +21,11 @@ func keepProducts(ctx context.Context, q *repository.Queries, build int64, produ
 			if i.Name != p.Name {
 				continue
 			}
-			row.Made = true
+			row.Made, row.Bytes = true, i.Bytes
 			if i.Software != nil {
-				text, err := json.Marshal(i.Software)
-				row.Software, errs = text, append(errs, err)
+				packages, unwritten := json.Marshal(i.Software)
+				pieces, unsummed := json.Marshal(summed(i.Software))
+				row.Software, row.Pieces, errs = packages, pieces, append(errs, unwritten, unsummed)
 			}
 		}
 		errs = append(errs, q.AddProduct(ctx, row))
@@ -78,49 +79,65 @@ func (s *Store) Images(ctx context.Context, project, machine, before string) (*b
 	}
 	// A build can make several images, so the name of one goes with the job. Jenkins allows no colon in the name of a job.
 	job, name, _ := strings.Cut(after.Job, ":")
-	stored, err := s.images(ctx, repository.PastImagesParams{
+	stored, builds, err := s.pastImages(ctx, repository.PastImagesParams{
 		Project: project, Machine: machine, Newest: after.Newest, Since: after.Since, Started: after.Started, Number: after.Number, Job: job,
 		Place: after.Place, Name: name, Rows: new(int64(rows + 1)),
 	})
+	pieces := map[held][]pieceIn{}
+	recorded, unread := s.queries.Pieces(ctx, builds)
+	err = errors.Join(err, unread)
+	for _, p := range recorded {
+		of, damaged := piecesOf(p.Pieces)
+		pieces[held{p.Part, p.Name}], err = of, errors.Join(err, damaged)
+	}
 	out := &boundary.ImageRows{Rows: []boundary.ImageRow{}}
 	if len(stored) > rows {
 		stored = stored[:rows]
-		last := stored[rows-1].row
+		last := stored[rows-1]
 		out.Next = new(placed(last.Since, last.RunStarted, last.Number, last.Place, last.Job+":"+last.Name))
 	}
-	for _, i := range stored {
-		out.Rows = append(out.Rows, boundary.ImageRow{
-			Job: i.row.Job, Run: called(i.row.Number, i.row.Older, i.row.RunStarted), Number: int(i.row.Number),
-			State: boundary.PartState(i.row.State), StartedAt: i.row.Since.UnixMilli(), DurationMs: between(i.row.Started, i.row.Ended),
-			Commit: commitOf(i.row.CommitID, i.row.Message), Part: i.row.Key, Name: i.Name, Since: i.Since,
-		})
+	for _, r := range stored {
+		was, now := pieces[held{r.Prior, r.Name}], pieces[held{r.Part, r.Name}]
+		row := boundary.ImageRow{
+			Job: r.Job, Run: called(r.Number, r.Older, r.RunStarted), Number: int(r.Number), State: boundary.PartState(r.State),
+			StartedAt: r.Since.UnixMilli(), DurationMs: between(r.Started, r.Ended), Commit: commitOf(r.CommitID, r.Message), Part: r.Key,
+			Name: r.Name, Bytes: r.Bytes, Since: priorOf(r), Sized: sized(was) && sized(now), Changes: resized(was, now),
+		}
+		if r.Bytes != nil && r.PriorBytes != nil {
+			row.Grew = new(*r.Bytes - *r.PriorBytes)
+		}
+		out.Rows = append(out.Rows, row)
 	}
 	return out, err
 }
 
-// Image gives the installed size of each image of a name that past builds made for one kind of machine, and of the software in
-// them, the oldest first, or ErrUnknown.
-func (s *Store) Image(context.Context, string, string, string) (*boundary.ImageHistory, error) {
-	return nil, ErrUnknown
+// held is an image that a build made.
+type held struct {
+	build int64
+	name  string
 }
 
-// image is an image that a past build made.
-type image struct {
-	boundary.BuildImage
-	row repository.PastImagesRow
-}
-
-// images are some of the images that past builds made, each compared with the one before it.
-func (s *Store) images(ctx context.Context, of repository.PastImagesParams) ([]image, error) {
+// pastImages are some of the images that past builds made, and the builds that made them and those before them.
+func (s *Store) pastImages(ctx context.Context, of repository.PastImagesParams) ([]repository.PastImagesRow, []int64, error) {
 	stored, err := s.queries.PastImages(ctx, of)
 	builds := []int64{}
 	for _, r := range stored {
 		builds = append(builds, r.Part, r.Prior)
 	}
-	type held struct {
-		build int64
-		name  string
+	return stored, builds, err
+}
+
+// priorOf is the build that made the image before one; nil when there is none.
+func priorOf(r repository.PastImagesRow) *boundary.BuildPlace {
+	if r.Prior == 0 {
+		return nil
 	}
+	return &boundary.BuildPlace{Job: r.PriorJob, Run: called(r.PriorNumber, r.PriorOlder, r.PriorStarted), Part: r.PriorKey}
+}
+
+// images are those that a past build made, by name, each compared by its packages with the one before it.
+func (s *Store) images(ctx context.Context, project, machine string, build int64) ([]boundary.BuildImage, error) {
+	stored, builds, err := s.pastImages(ctx, repository.PastImagesParams{Project: project, Machine: machine, Build: &build, Newest: true})
 	contents := map[held][]boundary.Software{}
 	recorded, unread := s.queries.Contents(ctx, builds)
 	err = errors.Join(err, unread)
@@ -128,14 +145,12 @@ func (s *Store) images(ctx context.Context, of repository.PastImagesParams) ([]i
 		software, damaged := softwareOf(c.Software)
 		contents[held{c.Part, c.Name}], err = software, errors.Join(err, damaged)
 	}
-	var out []image
-	for _, r := range stored {
-		i := image{boundary.BuildImage{Name: r.Name, Software: contents[held{r.Part, r.Name}]}, r}
-		if r.Prior != 0 {
-			i.Since = &boundary.BuildPlace{Job: r.PriorJob, Run: called(r.PriorNumber, r.PriorOlder, r.PriorStarted), Part: r.PriorKey}
-		}
-		i.Changes = changes(contents[held{r.Prior, r.Name}], i.Software)
-		out = append(out, i)
+	out := []boundary.BuildImage{}
+	for _, r := range slices.Backward(stored) {
+		software := contents[held{r.Part, r.Name}]
+		out = append(out, boundary.BuildImage{
+			Name: r.Name, Bytes: r.Bytes, Software: software, Since: priorOf(r), Changes: changes(contents[held{r.Prior, r.Name}], software),
+		})
 	}
 	return out, err
 }
