@@ -649,8 +649,8 @@ func TestMain(m *testing.M) {
 func (h *house) process() *exec.Cmd {
 	h.t.Helper()
 	listen := freePort(h.t)
-	program := exec.CommandContext(h.t.Context(), os.Args[0], "-listen", listen, "-pages", h.t.TempDir()) // #nosec G204 G702 -- the test's own program
-	program.Env = append(os.Environ(), itself+"=1")
+	program := exec.CommandContext(h.t.Context(), os.Args[0], "-pages", h.t.TempDir()) // #nosec G204 G702 -- the test's own program
+	program.Env = append(os.Environ(), itself+"=1", "SOUSCHEF_LISTEN="+listen)
 	for name, value := range h.env {
 		program.Env = append(program.Env, name+"="+value)
 	}

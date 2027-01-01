@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -31,22 +32,22 @@ func main() { exit(run(os.Args[1:])) }
 // run is the program with its arguments; it gives the exit status.
 func run(args []string) int {
 	flags := flag.NewFlagSet("souschef", flag.ContinueOnError)
-	listen := flags.String("listen", "127.0.0.1:18090", "address to listen on")
 	pages := flags.String("pages", "build", "folder of the built pages")
 	if flags.Parse(args) != nil {
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := serve(ctx, os.Getenv, *listen, *pages); err != nil {
+	if err := serve(ctx, os.Getenv, *pages); err != nil {
 		log.Print(err)
 		return 1
 	}
 	return 0
 }
 
-// serve answers on an address until the context ends.
-func serve(ctx context.Context, env func(string) string, listen, pages string) error {
+// serve answers on the address that the settings name until the context ends.
+func serve(ctx context.Context, env func(string) string, pages string) error {
+	listen := cmp.Or(env("SOUSCHEF_LISTEN"), "127.0.0.1:18090")
 	handler, stop, err := assemble(ctx, env, pages, http.DefaultTransport)
 	if err != nil {
 		return err

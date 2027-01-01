@@ -10,6 +10,9 @@ services:
       - "127.0.0.1:18090:18090"
     env_file:
       - ${SOUSCHEF_ENV_FILE:?names the file of the settings}
+    # The port above leads here, whatever the settings say for a Souschef without a container.
+    environment:
+      SOUSCHEF_LISTEN: ":18090"
     depends_on:
       db:
         condition: service_healthy

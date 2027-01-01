@@ -14,7 +14,8 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 COPY --from=build /souschef /usr/local/bin/souschef
 COPY --from=build /src/frontend/build /srv/souschef
 USER 1000:100
+ENV SOUSCHEF_LISTEN=:18090
 EXPOSE 18090
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
 	CMD ["wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:18090/healthz"]
-ENTRYPOINT ["/usr/local/bin/souschef", "-listen", ":18090", "-pages", "/srv/souschef"]
+ENTRYPOINT ["/usr/local/bin/souschef", "-pages", "/srv/souschef"]

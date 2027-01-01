@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Changed settings, newer version
+  Changed settings, newer version
 level: 8.5.2
 links:
 - SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
 normative: true
 rationale: |
-  Souschef is often set up again with a newer version, and an older value must not come back. It
-  waits for its test, due in pull request #236.
+  Souschef is often set up again with a newer version, and an older value must not come back.
 ref: ''
-reviewed: 1hz2XHKlsbh8ohPQfYITEp252aLZgNaAU2_hxq00bbk=
+references:
+- keyword: func TestSouschefIsSetUpFromTheKeptCopy
+  path: backend/cmd/settings_test.go
+  sha: a4dceb425e8ae7b256a6b6bd70dace2e2051cc4e141e99829a46371001572f46
+  type: file
+reviewed: azURRul9tj1dCpzli3P388h_4FO2AfDFw7A2zd4qn8c=
 status: accepted
 text: |
   Given a Souschef in which some settings were changed and one was put back to its default after a

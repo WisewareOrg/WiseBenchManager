@@ -23,10 +23,11 @@ export default defineConfig({
       timeout: 180_000,
     },
     {
-      command: `go -C ../backend run ./cmd -listen ${SOUSCHEF} -pages ../frontend/build`,
+      command: 'go -C ../backend run ./cmd -pages ../frontend/build',
       url: `http://${SOUSCHEF}/healthz`,
       timeout: 180_000,
       env: {
+        SOUSCHEF_LISTEN: SOUSCHEF,
         JENKINS_URL: `http://${UPSTREAMS}/jenkins`,
         JENKINS_USER: 'reader',
         JENKINS_PASSWORD: 'secret',

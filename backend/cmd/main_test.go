@@ -34,11 +34,11 @@ func start(t *testing.T, upstreams *mock.Mock) string {
 	env := map[string]string{
 		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret",
 		"BAKERY_URL": up.URL + "/bakery", "BAKERY_ORG": "org",
-		"BAKERY_PROJECTS": "orchard", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t),
+		"BAKERY_PROJECTS": "orchard", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t), "SOUSCHEF_LISTEN": listen,
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error)
-	go func() { done <- serve(ctx, func(name string) string { return env[name] }, listen, pages) }()
+	go func() { done <- serve(ctx, func(name string) string { return env[name] }, pages) }()
 	t.Cleanup(func() {
 		stop()
 		if err := <-done; err != nil {
@@ -166,14 +166,14 @@ func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			env := map[string]string{
 				"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "BAKERY_URL": "http://y", "BAKERY_ORG": "org",
-				"SOUSCHEF_DEV_LOGIN": "1", "DB_URL": "postgres://127.0.0.1:1/souschef",
+				"SOUSCHEF_DEV_LOGIN": "1", "DB_URL": "postgres://127.0.0.1:1/souschef", "SOUSCHEF_LISTEN": "127.0.0.1:0",
 			}
 			env[c.setting] = c.value
 			// A program that starts all the same ends by itself, and then without an error.
 			ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
 			defer stop()
 
-			err := serve(ctx, func(name string) string { return env[name] }, "127.0.0.1:0", "")
+			err := serve(ctx, func(name string) string { return env[name] }, "")
 
 			if err == nil || !strings.Contains(err.Error(), c.says) {
 				t.Errorf("the program ends with %v, want it to say %q", err, c.says)
@@ -208,15 +208,15 @@ func TestTheProgramEndsWithItsStatus(t *testing.T) {
 func TestTheProgramServesUntilItIsTold(t *testing.T) {
 	up := httptest.NewServer(mock.New(time.Now()))
 	t.Cleanup(up.Close)
+	listen := freePort(t)
 	for k, v := range map[string]string{
 		"JENKINS_URL": up.URL + "/jenkins", "JENKINS_USER": "reader", "JENKINS_PASSWORD": "secret", "BAKERY_URL": "", "BAKERY_ORG": "",
-		"SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t),
+		"SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t), "SOUSCHEF_LISTEN": listen,
 	} {
 		t.Setenv(k, v)
 	}
-	listen := freePort(t)
 	status := make(chan int)
-	go func() { status <- run([]string{"-listen", listen, "-pages", t.TempDir()}) }()
+	go func() { status <- run([]string{"-pages", t.TempDir()}) }()
 	waitUntilItAnswers(t, "http://"+listen)
 	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
 		t.Fatal(err)
@@ -237,8 +237,11 @@ func TestAnAddressThatIsTakenStopsTheProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer taken.Close() //nolint:errcheck // the test is over
-	env := map[string]string{"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t)}
-	err = serve(t.Context(), func(name string) string { return env[name] }, taken.Addr().String(), "")
+	env := map[string]string{
+		"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t),
+		"SOUSCHEF_LISTEN": taken.Addr().String(),
+	}
+	err = serve(t.Context(), func(name string) string { return env[name] }, "")
 	if err == nil || !strings.Contains(err.Error(), "address already in use") {
 		t.Error(err)
 	}

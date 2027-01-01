@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Set up on another machine
+  Set up on another machine
 level: 8.5.1
 links:
 - SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
 normative: true
 rationale: |
-  A setting that was forgotten shows only when nothing is there from before. It waits for its test,
-  due in pull request #236.
+  A setting that was forgotten shows only when nothing is there from before.
 ref: ''
-reviewed: 3mNz4M0g0EvhL00w7ju5Y3h2htNCBXTSOug5P3tmWiU=
+references:
+- keyword: func TestSouschefIsSetUpFromTheKeptCopy
+  path: backend/cmd/settings_test.go
+  sha: a4dceb425e8ae7b256a6b6bd70dace2e2051cc4e141e99829a46371001572f46
+  type: file
+reviewed: LZv0LJgUxI8FalYwRvA8AP4zSCR7mX2sihqsTb2x5IQ=
 status: accepted
 text: |
   Given a Souschef in which every setting has a value other than its default, and a copy of its
