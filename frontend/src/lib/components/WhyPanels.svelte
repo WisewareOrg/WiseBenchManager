@@ -59,11 +59,11 @@ the piece of software that is chosen. The address can name that piece behind a `
 </script>
 
 <LayersPanel {run} layers={detail.layers} />
-<div class="beside whys">
+<div class="whys">
   <OriginsPanel {origins} {none} {picked} onpick={pick} />
   <PiecesPanel {made} reused={origin ? [] : reused} chosen={software} onchoose={choose} />
 </div>
-<div class="beside of-one">
+<div class="of-one">
   {#if graph === undefined}
     <Loading />
   {:else if graph === null}

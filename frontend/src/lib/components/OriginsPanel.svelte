@@ -33,7 +33,7 @@ what came of it. -->
             }}
           >
             <span class="facts">
-              <b class="cut" title={name}>{name}</b>
+              <b title={name}>{name}</b>
               <span class="amount">{made.length} made again</span>
             </span>
             {#if says}<span class="minor">{says}</span>{/if}

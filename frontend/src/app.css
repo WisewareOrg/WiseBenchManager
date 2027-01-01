@@ -375,9 +375,11 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .over > input::-moz-range-thumb { width: 0; border: 0; }
 
 /* why a build made software again: what set it off, and the way from there to a piece */
+.whys, .of-one { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); min-width: 0; }
 @container (min-width: 950px) {
-	.panels > .beside.whys { grid-column: span 3; }
-	.panels > .beside.of-one { grid-column: span 9; }
+	.panels > .whys { grid-column: span 3; }
+	.panels > .of-one { grid-column: span 9; }
+	.panels > :is(.whys, .of-one) > .panel { grid-column: auto; }
 }
 .of-layers { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .of-layers > .second { overflow-wrap: anywhere; }
@@ -388,7 +390,7 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .causes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .cause { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; text-align: left; overflow-wrap: anywhere; }
 .cause:not([aria-pressed='true']):hover { background: var(--raised); }
-.cause > .facts { flex-wrap: nowrap; gap: var(--s2); }
+.cause b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .scrolls { overflow-x: auto; }
 .graph { position: relative; min-width: calc(var(--across) * 126px); max-width: calc(var(--across) * 260px); }
 .graph > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #767676; }
