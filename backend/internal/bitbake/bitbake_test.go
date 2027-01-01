@@ -93,6 +93,65 @@ func TestATaskThatDidNotRunIsNotCounted(t *testing.T) {
 	}
 }
 
+// The warnings are BitBake 2.8's own, which says of such a fetch neither that it failed nor that it ended.
+func TestAnOutputThatCannotBeFetchedIsMadeInstead(t *testing.T) {
+	for name, c := range map[string]struct {
+		// fails is the recipe whose package cannot be fetched, as BitBake prints it, and folder where its logs are.
+		fails, folder, file string
+		// others are the fetches that are on beside it.
+		others []string
+	}{
+		"nothing else is fetched":           {"rauc-1.15.2-r0", "rauc/1.15.2", "rauc_1.15.2", nil},
+		"the version has an epoch":          {"u-boot-1_2025.04-r0", "u-boot/2025.04", "u-boot_2025.04", nil},
+		"the name begins like another's":    {"rauc-1.15.2-r0", "rauc/1.15.2", "rauc_1.15.2", []string{"rauc-conf-1.0-r0 package_setscene"}},
+		"another's name begins like it":     {"rauc-conf-1.0-r0", "rauc-conf/1.0", "rauc-conf_1.0", []string{"rauc-1.15.2-r0 package_setscene"}},
+		"it is also fetched for the host":   {"lib-native-1.0-r0", "lib-native/1.0", "lib_1.0", []string{"lib-1.0-r0 package_setscene"}},
+		"another output of it is fetched":   {"rauc-1.15.2-r0", "rauc/1.15.2", "rauc_1.15.2", []string{"rauc-1.15.2-r0 package_qa_setscene"}},
+		"the version has a hyphen and more": {"linux-board-1_6.1-rc2+git-r0", "linux-board/6.1-rc2+git", "linux-board_6.1", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := mock.Output{}
+			o.At(0, "Loading cache...done.", "NOTE: Running setscene task 1 of 9 (/w/layer/recipes/"+c.file+".bb:do_package_setscene)")
+			for _, on := range append([]string{c.fails + " package_setscene"}, c.others...) {
+				pf, step, _ := strings.Cut(on, " ")
+				o.At(1, "NOTE: recipe "+pf+": task do_"+step+": Started")
+			}
+			o.At(2, "WARNING: "+c.fails+" do_package_setscene: No sstate archive obtainable, will run full task instead.",
+				"WARNING: tool-1.0-r0 do_compile: tool says 2",
+				"WARNING: Logfile for failed setscene task is /w/tmp/work/apple-poky-linux/"+c.folder+"/temp/log.do_package_setscene.1200")
+			given := Read(o)
+			o.At(3, "WARNING: Setscene task (/w/layer/recipes/"+c.file+".bb:do_package_setscene) failed with exit code '1' - real task will be run instead")
+			o.Task(c.fails, "package", 60, 90, "Succeeded")
+			made := Read(o)
+
+			steps := func(tasks []Task) []string {
+				var out []string
+				for _, x := range tasks {
+					out = append(out, x.PF+" "+x.Name)
+				}
+				return out
+			}
+			for when, call := range map[string]*Call{"once it has given the fetch up": given, "once the real step has run": made} {
+				if on := steps(call.Running); !slices.Equal(on, c.others) {
+					t.Errorf("%s %q are on, want %q", when, on, c.others)
+				}
+				if len(call.Restored) != 0 {
+					t.Errorf("%s %q came from the cache, want nothing", when, steps(call.Restored))
+				}
+			}
+			if len(given.Ran) != 0 {
+				t.Errorf("before the real step %q ran, want nothing", steps(given.Ran))
+			}
+			if ran := steps(made.Ran); !slices.Equal(ran, []string{c.fails + " package"}) {
+				t.Fatalf("%q ran, want the real step alone", ran)
+			}
+			if x := made.Ran[0]; x.Failed || x.End-x.Start != 30_000 {
+				t.Errorf("the real step took %d ms, failed %v, want 30000 ms and no failure", x.End-x.Start, x.Failed)
+			}
+		})
+	}
+}
+
 func TestARecipeWithNoVersionKeepsItsWholeName(t *testing.T) {
 	o := mock.Output{}
 	o.At(0, "Parsing recipes...done.")
