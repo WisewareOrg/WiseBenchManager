@@ -29,6 +29,11 @@ type built struct {
 	contents map[string]string
 	// layers is the revision of each of its layers: `meta=1,orchard=4`; `-` where that was not recorded.
 	layers string
+	// again is how many seconds it took to make each piece of software again, by the piece: `60`; `.` where it was not made
+	// again, and `?` where its time was not recorded.
+	again map[string]string
+	// silent are the numbers of the runs in which the build did not report what it made again.
+	silent string
 }
 
 // bakes gives the runs that lines tell of, all of the one job of a project. Run n begins at hour n.
@@ -67,11 +72,29 @@ func bakes(project string, lines ...built) []Run {
 					detail.Images = append(detail.Images, imageOf(name, contents))
 				}
 			}
+			if !slices.Contains(strings.Fields(l.silent), fmt.Sprint(n+1)) {
+				detail.Rebuilt = l.rebuilt(n)
+			}
 			out[n].Builds = append(out[n].Builds, b)
 			out[n].Details[b.Key] = detail
 			if layers := word(l.layers, n); layers != "-" {
 				out[n].Layers[b.Key] = revisions(layers)
 			}
+		}
+	}
+	return out
+}
+
+// rebuilt is what the build made again in the n-th run.
+func (l built) rebuilt(n int) []boundary.Rebuilt {
+	out := []boundary.Rebuilt{}
+	for software, seconds := range l.again {
+		switch took := word(seconds, n); took {
+		case ".", "-":
+		case "?":
+			out = append(out, boundary.Rebuilt{Software: software})
+		default:
+			out = append(out, boundary.Rebuilt{Software: software, Ms: new(int64(number(took) * 1000))})
 		}
 	}
 	return out

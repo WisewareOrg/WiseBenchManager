@@ -77,6 +77,8 @@ func answers(t *testing.T, s *Store) string {
 	add(s.Product(t.Context(), orchard, "apple", "orchard-image"))
 	add(s.Insights(t.Context(), orchard, "apple"))
 	add(s.Test(t.Context(), orchard, "apple", "a.py::test_bad"))
+	add(s.Rebuilt(t.Context(), orchard))
+	add(s.Latest(t.Context(), orchard, "apple"))
 	out, err := json.Marshal(all)
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +195,7 @@ func updated(t *testing.T, of int, stored string) *Store {
 // A run that an older Souschef stored is read again, as far as Jenkins has it, for what that one did not keep.
 func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
 	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3, "before the steps of builds were kept": 4,
-		"before what builds made was kept": 5, "before causes were kept": 6, "before messages, warnings and layers were kept": 8, "before installed sizes were kept": 9} {
+		"before what builds made was kept": 5, "before causes were kept": 6, "before messages, warnings and layers were kept": 8, "before installed sizes were kept": 9, "before the time of what was made again was kept": 10} {
 		t.Run(name, func(t *testing.T) {
 			updated := updated(t, of, `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
 				r AS (INSERT INTO run (job, number, started, ended, state, commit_id, complete) SELECT id, 1, now(), now(), 'passed', 'aaaaaaa', true FROM j RETURNING id)
@@ -240,6 +242,26 @@ func TestTheVersionsInOlderImagesStay(t *testing.T) {
 	})
 }
 
+// Jenkins may have deleted what told of them, but what each build made again was stored with its detail. Of the three here
+// one stored all of it, one lacks a time, and one stored nothing of it.
+func TestWhatOlderBuildsMadeAgainStays(t *testing.T) {
+	s := updated(t, 10, `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
+		r AS (INSERT INTO run (job, number, started, ended, state, complete) SELECT id, n, now(), now(), 'passed', true FROM j, generate_series(1, 3) AS n RETURNING id, number),
+		p AS (INSERT INTO part (run, key, ord, kind, label, state, rest) SELECT id, '-.image', 0, 'build', 'Image', 'passed', '{}' FROM r RETURNING id, run)
+		INSERT INTO detail (part, body) SELECT p.id, CASE r.number
+			WHEN 1 THEN '{"rebuilt": [{"software": "kernel", "ms": 9000, "causes": null, "notHeld": false}, {"software": "lib", "ms": 500, "causes": [], "notHeld": true}]}'
+			WHEN 2 THEN '{"rebuilt": [{"software": "kernel", "ms": null, "causes": null, "notHeld": false}]}'
+			ELSE '{"rebuilt": null}' END::json FROM p JOIN r ON r.id = p.run`)
+
+	got, err := s.Rebuilt(t.Context(), "apple")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "runs that count", got.Runs, 1)
+	same(t, "software made again", averages(got), []string{"kernel 9000 ms, 1 runs", "lib 500 ms, 1 runs"})
+}
+
 // repair does what the README says after a migration that was cut off or failed: it sets the number of the last one that
 // is whole.
 func repair(t *testing.T, at string, whole int) {
@@ -263,6 +285,31 @@ func past(n int, state boundary.PartState, builds []boundary.Build, tests []boun
 	return Run{
 		Key: Key{"apple", n, at}, Project: orchard, Ended: new(at.Add(time.Minute)), State: state, Complete: true, Builds: builds, Tests: tests,
 	}
+}
+
+// dated moves each run, with its parts, to the time in its place.
+func dated(runs []Run, at ...time.Time) []Run {
+	for n := range runs {
+		by := at[n].Sub(runs[n].Started)
+		move := func(p *boundary.Part) {
+			for _, moment := range []*console.Time{&p.StartedAt, &p.EndedAt} {
+				if *moment != 0 {
+					*moment += console.Time(by.Milliseconds())
+				}
+			}
+		}
+		runs[n].Started = at[n]
+		if runs[n].Ended != nil {
+			runs[n].Ended = new(runs[n].Ended.Add(by))
+		}
+		for i := range runs[n].Builds {
+			move(&runs[n].Builds[i].Part)
+		}
+		for i := range runs[n].Tests {
+			move(&runs[n].Tests[i].Part)
+		}
+	}
+	return runs
 }
 
 // piece is a part on a kind of machine, or on none that is known; it began with the hour of its run, if it began at all.

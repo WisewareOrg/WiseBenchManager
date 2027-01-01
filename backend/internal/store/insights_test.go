@@ -28,6 +28,8 @@ const meadow = "https://git.example/group/meadow.git"
 type line struct {
 	machine, test, results string
 	values                 []measured
+	// set is the label of its test runs; each is called like its part where that is left out.
+	set string
 }
 
 // measured is a value that a test measured, a word for each run: the figure, or `.` where there is none. Its limits read
@@ -57,7 +59,8 @@ func history(project string, lines ...line) []Run {
 					result.Values = append(result.Values, m.value(figures[n]))
 				}
 			}
-			part := piece(n+1, fmt.Sprintf("%s.%d", l.machine, i), l.machine, boundary.PartStatePassed)
+			part := piece(n+1, fmt.Sprintf("%s.%d", l.machine, i), l.machine, stateOf(letter))
+			part.Label = cmp.Or(l.set, part.Label)
 			total := 1
 			if letter == 'D' || letter == 'X' {
 				total = 3
@@ -66,6 +69,17 @@ func history(project string, lines ...line) []Run {
 		}
 	}
 	return out
+}
+
+// stateOf is how a test run ended whose only test that is told of has a letter.
+func stateOf(letter rune) boundary.PartState {
+	switch letter {
+	case 'P', 'S':
+		return boundary.PartStatePassed
+	case 'U':
+		return boundary.PartStateStopped
+	}
+	return boundary.PartStateFailed
 }
 
 func resultOf(test string, letter rune) boundary.Result {
@@ -240,7 +254,7 @@ func TestTheLeastReliableTestStandsFirst(t *testing.T) {
 func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 	s := newShelf(t)
 	s.hold(history(orchard,
-		line{"apple", "test_a", "PP", []measured{
+		line{machine: "apple", test: "test_a", results: "PP", values: []measured{
 			{"battery", "15 10", "min 20"},
 			{"boot time", "50 75", "max 60"},
 			{"cold", "-20 -10", "min -40"},
@@ -256,13 +270,13 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 			{"lost", "5 0", "max 0"},
 			{"noise", "10 45", "min 0 max 50"},
 		}},
-		line{"pear", "test_a", "PP", []measured{
+		line{machine: "pear", test: "test_a", results: "PP", values: []measured{
 			{"boot time", "70 40", "max 60"},
 			{"image size", "100 198", "max 200"},
 			{"errors", "1 2", "max 0"},
 		}},
 	)...)
-	s.hold(history(meadow, line{"apple", "test_a", "P", []measured{{"boot time", "30", "max 60"}, {"errors", "7", "max 0"}}})...)
+	s.hold(history(meadow, line{machine: "apple", test: "test_a", results: "P", values: []measured{{"boot time", "30", "max 60"}, {"errors", "7", "max 0"}}})...)
 
 	for _, c := range []struct {
 		project, machine string
@@ -309,25 +323,17 @@ func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
 	both := func(figures string) []measured {
 		return []measured{{"boot time", figures, "max 100"}, {"errors", figures, "max 0"}}
 	}
-	runs := history(orchard,
-		line{"apple", "test_kept", ".F.....", both(". 20")},
-		line{"apple", "test_gone", "F......", both("30")},
-		line{"apple", "test_skipped", "F..S...", nil},
-		line{"apple", "test_now", "...P..*", both(". . . 40 . . 90")},
-		line{"apple", "test_last", "...P...", both(". . . 60")},
-		line{"apple", "test_dots", "....D..", nil},
-		line{"pear", "test_gone", "....F..", both(". . . . 50")},
-		line{"pear", "test_there", "....F..", nil},
-	)
+	runs := dated(history(orchard,
+		line{machine: "apple", test: "test_kept", results: ".F.....", values: both(". 20")},
+		line{machine: "apple", test: "test_gone", results: "F......", values: both("30")},
+		line{machine: "apple", test: "test_skipped", results: "F..S..."},
+		line{machine: "apple", test: "test_now", results: "...P..*", values: both(". . . 40 . . 90")},
+		line{machine: "apple", test: "test_last", results: "...P...", values: both(". . . 60")},
+		line{machine: "apple", test: "test_dots", results: "....D.."},
+		line{machine: "pear", test: "test_gone", results: "....F..", values: both(". . . . 50")},
+		line{machine: "pear", test: "test_there", results: "....F.."},
+	), last.Add(-30*day-time.Minute), last.Add(-30*day), last.Add(-day), last, last.Add(40*day), last.Add(41*day), last.Add(42*day))
 	runs[5].Builds = []boundary.Build{build(piece(6, "apple.image", "apple", boundary.PartStatePassed))}
-	for n, at := range []time.Time{
-		last.Add(-30*day - time.Minute), last.Add(-30 * day), last.Add(-day), last, last.Add(40 * day), last.Add(41 * day), last.Add(42 * day),
-	} {
-		runs[n].Started = at
-		if runs[n].Ended != nil {
-			runs[n].Ended = new(at.Add(time.Minute))
-		}
-	}
 	s := newShelf(t)
 	s.hold(runs...)
 
@@ -362,15 +368,15 @@ func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
 func TestTheHistoryOfATest(t *testing.T) {
 	s := newShelf(t)
 	s.hold(history(orchard,
-		line{"apple", "test_a", "PF.SEPPDU*", []measured{
+		line{machine: "apple", test: "test_a", results: "PF.SEPPDU*", values: []measured{
 			{"boot time", "50 55 . . 40", "max 60"},
 			{"boot time", ". . . . . 40 40 . . 90", "max 80"}, // its limit changes
 			{"errors", "0", "max 0"},
 		}},
-		line{"apple", "test_b", "FFF", nil},
-		line{"pear", "test_a", "FP", []measured{{"boot time", "70 30", "max 60"}}},
+		line{machine: "apple", test: "test_b", results: "FFF"},
+		line{machine: "pear", test: "test_a", results: "FP", values: []measured{{"boot time", "70 30", "max 60"}}},
 	)...)
-	s.hold(history(meadow, line{"apple", "test_a", "F", []measured{{"boot time", "10", "max 60"}}})...)
+	s.hold(history(meadow, line{machine: "apple", test: "test_a", results: "F", values: []measured{{"boot time", "10", "max 60"}}})...)
 
 	for _, c := range []struct {
 		project, machine string
@@ -436,5 +442,107 @@ func TestInsightsWhereThereIsNothingToTell(t *testing.T) {
 		if _, err := s.Test(t.Context(), at[0], at[1], "a.py::test_a"); !errors.Is(err, ErrUnknown) {
 			t.Errorf("history of a test of an unknown %s: %v", name, err)
 		}
+	}
+}
+
+// latest lists the latest result of each set of tests, each as "<set> <state> in <job> <run> <part>, <passed> passed, <failed>
+// failed"; nil where there is no list.
+func (s *shelf) latest(project, machine string) []string {
+	s.t.Helper()
+	got, err := s.Latest(s.t.Context(), project, machine)
+	if err != nil {
+		s.t.Errorf("latest results of %s on %s: %v", project, machine, err)
+	}
+	var out []string
+	if got != nil {
+		out = []string{}
+	}
+	for _, r := range got {
+		passed := "-"
+		if r.Passed != nil {
+			passed = fmt.Sprint(*r.Passed)
+		}
+		out = append(out, fmt.Sprintf("%s %s in %s %s %s, %s passed, %d failed", r.Label, r.State, r.Job, r.Run, r.Part, passed, r.Failed))
+	}
+	return out
+}
+
+func TestTheLatestResultOfEachSetOfTests(t *testing.T) {
+	const grove = "https://git.example/group/grove.git"
+	s := newShelf(t)
+	orchards := history(orchard,
+		line{machine: "apple", set: "soak", test: "test_a", results: "FP."},
+		line{machine: "apple", set: "smoke", test: "test_a", results: "PF."},
+		line{machine: "apple", set: "stopped later", test: "test_a", results: "PU."},
+		line{machine: "apple", set: "only stopped", test: "test_a", results: "UU."},
+		line{machine: "apple", set: "cut short", test: "test_a", results: "P.X"},
+		line{machine: "pear", set: "soak", test: "test_a", results: "PE."},
+		line{machine: "pear", set: "smoke", test: "test_a", results: "FP."},
+		line{machine: "plum", set: "only stopped", test: "test_a", results: "U.."},
+	)
+	orchards[1].Job = "nightly"
+	smoke := &orchards[1].Tests[1]
+	for n, letter := range "PPPES" {
+		more := resultOf(fmt.Sprintf("test_more_%d", n), letter)
+		more.Order = n + 1
+		smoke.Results = append(smoke.Results, more)
+	}
+	smoke.Total = new(len(smoke.Results))
+	slices.Reverse(orchards) // the order they were stored in tells nothing
+	s.hold(orchards...)
+	s.hold(history(meadow,
+		line{machine: "apple", set: "soak", test: "test_a", results: "PPF"},
+		line{machine: "apple", set: "smoke", test: "test_a", results: "FFP"},
+		line{machine: "pear", set: "soak", test: "test_a", results: "P"},
+	)...)
+	s.hold(history(grove,
+		line{machine: "apple", set: "soak", test: "test_a", results: "P*"},
+		line{machine: "pear", set: "soak", test: "test_a", results: "FP"},
+	)...)
+
+	for _, c := range []struct {
+		project, machine string
+		want             []string
+	}{
+		{orchard, "apple", []string{
+			"cut short failed in orchard 3 apple.4, - passed, 1 failed", "smoke failed in nightly 2 apple.1, 3 passed, 2 failed",
+			"soak passed in nightly 2 apple.0, 1 passed, 0 failed", "stopped later passed in orchard 1 apple.2, 1 passed, 0 failed",
+		}},
+		{orchard, "pear", []string{"smoke passed in nightly 2 pear.6, 1 passed, 0 failed", "soak failed in nightly 2 pear.5, 0 passed, 1 failed"}},
+		{orchard, "plum", []string{}},
+		{meadow, "apple", []string{"smoke passed in meadow 3 apple.1, 1 passed, 0 failed", "soak failed in meadow 3 apple.0, 0 passed, 1 failed"}},
+		{meadow, "pear", []string{"soak passed in meadow 1 pear.2, 1 passed, 0 failed"}},
+		{grove, "apple", []string{"soak passed in grove 1 apple.0, 1 passed, 0 failed"}},
+		// The other kind of machine had its test run in the run that goes on.
+		{grove, "pear", []string{"soak failed in grove 1 pear.1, 0 passed, 1 failed"}},
+	} {
+		same(t, "latest results of "+c.project+" on "+c.machine, s.latest(c.project, c.machine), c.want)
+	}
+}
+
+func TestASetOfTestsThatIsNoLongerRunHasNoLatestResult(t *testing.T) {
+	const day = 24 * time.Hour
+	last := began.Add(100 * day)
+	runs := dated(history(orchard,
+		line{machine: "apple", set: "given up", test: "test_a", results: "P....."},
+		line{machine: "apple", set: "just in time", test: "test_a", results: ".F...."},
+		line{machine: "apple", set: "in time", test: "test_a", results: "..P..."},
+		line{machine: "apple", set: "newest", test: "test_a", results: "...P.."},
+		line{machine: "pear", set: "given up", test: "test_a", results: ".....F"},
+	), last.Add(-30*day-time.Minute), last.Add(-30*day), last.Add(-30*day+time.Minute), last, last.Add(40*day), last.Add(41*day))
+	for _, n := range []int{4, 5} {
+		runs[n].Builds = []boundary.Build{build(piece(n+1, "apple.image", "apple", boundary.PartStatePassed))}
+	}
+	s := newShelf(t)
+	s.hold(runs...)
+
+	for machine, want := range map[string][]string{
+		"apple": {
+			"in time passed in orchard 3 apple.2, 1 passed, 0 failed", "just in time failed in orchard 2 apple.1, 0 passed, 1 failed",
+			"newest passed in orchard 4 apple.3, 1 passed, 0 failed",
+		},
+		"pear": {"given up failed in orchard 6 pear.4, 0 passed, 1 failed"},
+	} {
+		same(t, "latest results on "+machine, s.latest(orchard, machine), want)
 	}
 }

@@ -207,6 +207,12 @@ func productAt(project, machine, product string) string {
 	return listAt(project, machine, "products", url.PathEscape(product))
 }
 
+func latestAt(project, machine string) string {
+	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/latest"
+}
+
+func rebuiltAt(project string) string { return "/api/projects/" + url.PathEscape(project) + "/rebuilt" }
+
 func testAt(project, machine, test string) string {
 	return listAt(project, machine, "tests/of", url.PathEscape(test))
 }
@@ -302,7 +308,9 @@ func (h *house) past() map[string]string {
 				}
 			}
 		}
+		_, out[rebuiltAt(p.Project)] = h.get(rebuiltAt(p.Project))
 		for _, m := range p.Machines {
+			_, out[latestAt(p.Project, m.Machine)] = h.get(latestAt(p.Project, m.Machine))
 			address := imagesAt(p.Project, m.Machine, "0")
 			_, out[address] = h.get(address)
 			for _, r := range asks[boundary.ImageRows](h, address).Rows {
@@ -443,6 +451,9 @@ func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 			"the sizes of an unknown image":    imageAt(orchard, "-", "nobody"),
 			"a product for no kind of machine": productAt(orchard, "nobody", "orchard-image"),
 			"a test on no kind of machine":     testAt(orchard, "nobody", "a.py::test_a"),
+			"what no project made again":       rebuiltAt("nobody"),
+			"the latest results of no project": latestAt("nobody", "-"),
+			"the latest results on no machine": latestAt(orchard, "nobody"),
 		} {
 			same(t, "status of the page of "+what, h.status(address), http.StatusNotFound)
 		}

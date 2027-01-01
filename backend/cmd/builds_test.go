@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -100,9 +101,13 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 			run.Keep("records/apple.tar.gz", recorded("0.5", version))
 			run.Keep("out/apple.img", []byte("image"))
 			compile := run.Console.Stage(run.Console.Branch("apple"), "compile (apple)", "bigbox")
-			baker := run.Console.Step(compile, builtFrom(strings.Repeat(version, 40))...)
+			prints := builtFrom(strings.Repeat(version, 40))
+			ends := slices.IndexFunc(prints, func(line string) bool { return strings.HasSuffix(line, "do_compile: Succeeded") })
+			baker := run.Console.Step(compile, prints[:ends]...)
 			time.Sleep(time.Minute)
-			run.Console.Line(baker, "packed")
+			for _, line := range prints[ends:] {
+				run.Console.Line(baker, line)
+			}
 			run.End("SUCCESS")
 			time.Sleep(time.Hour)
 		}
@@ -131,6 +136,8 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 		same(t, "size of each image", []*int64{sizes.Images[0].Bytes, sizes.Images[1].Bytes}, []*int64{new(1000 * kib), new(2000 * kib)})
 		same(t, "size of the software in each", sizes.Software, []boundary.SoftwareHistory{{Software: "fruit", Version: new("2"), Bytes: []*int64{new(100 * kib), new(200 * kib)}}})
 		same(t, "what the caches lacked", second.Missed, []boundary.Lookup{{Software: "kernel", Step: "compile"}})
+		made := asks[boundary.MadeAgain](h, rebuiltAt(orchard))
+		same(t, "what the project made again", made, boundary.MadeAgain{Runs: 2, Software: []boundary.SoftwareMadeAgain{{Software: "kernel", Ms: 60_000, Runs: 2}}})
 		same(t, "the layer that changed", second.Layers, []boundary.ProductLayers{{
 			Product: "orchard-image", Count: new(2), Since: &boundary.BuildPlace{Job: "apple", Run: "1", Part: "apple.compile"},
 			Changes: []boundary.LayerChange{{Layer: "meta-orchard", Was: new(strings.Repeat("1", 40)), Now: new(strings.Repeat("2", 40))}},

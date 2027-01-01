@@ -722,5 +722,9 @@ func TestAMeasuredValueIsKeptWithItsRunAndRanked(t *testing.T) {
 		}
 		same(t, "what is left of its limit", insights.Margins[0].Value, found.Tests[0].Results[0].Values[0])
 		same(t, "the value in the history of its test", history.Values[0].Points[0].Value, &found.Tests[0].Results[0].Values[0])
+		same(t, "latest results on its kind of machine", asks[[]boundary.LatestResult](h, latestAt(orchard, "apple")), []boundary.LatestResult{{
+			Label: found.Tests[0].Label, Job: "apple", Run: "1", Part: "apple.check", At: int64(found.Tests[0].StartedAt),
+			State: boundary.PartStatePassed, Passed: new(1), Failed: 0,
+		}})
 	})
 }

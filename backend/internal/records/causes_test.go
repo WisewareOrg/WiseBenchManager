@@ -197,14 +197,21 @@ func TestWhatABuildMadeAgain(t *testing.T) {
 			(*o)[i].At = 0
 		}
 	})
+	together := output(func(o *mock.Output) {
+		o.Task("lib-1-r0", "package_write_ipk", 1, 11, "Succeeded")
+		o.Task("lib-1-r0", "populate_sysroot", 1, 11, "Succeeded")
+	})
 	for name, c := range map[string]struct {
 		calls []*bitbake.Call
 		want  []string
 	}{
-		"in two calls":             {[]*bitbake.Call{first, second}, []string{"cut 95 s", "slow 49 s", "failed 10 s", "also 3 s", "packed 3 s"}},
-		"in a log without times":   {[]*bitbake.Call{untimed}, []string{"lib -"}},
-		"nothing":                  {[]*bitbake.Call{ran("vex:generate_vex")}, []string{}},
-		"BitBake was never called": {nil, nil},
+		"in two calls":                           {[]*bitbake.Call{first, second}, []string{"cut 95 s", "slow 49 s", "failed 10 s", "also 3 s", "packed 3 s"}},
+		"in a log without times":                 {[]*bitbake.Call{untimed}, []string{"lib -"}},
+		"in two steps at the same time":          {[]*bitbake.Call{together}, []string{"lib 20 s"}},
+		"nothing":                                {[]*bitbake.Call{ran("vex:generate_vex")}, []string{}},
+		"BitBake had nothing to do":              {[]*bitbake.Call{ran()}, []string{}},
+		"it broke down before it called BitBake": {[]*bitbake.Call{}, []string{}},
+		"the log does not show the build":        {nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			list := Detail(lasted(at(0), at(200)), c.calls, nil).Rebuilt

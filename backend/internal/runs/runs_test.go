@@ -1180,6 +1180,21 @@ func TestABuildSaysWhatItsCallsDid(t *testing.T) {
 	same(t, "step that is on", build.Working[0].Software+" "+build.Working[0].Step, "kernel compile")
 }
 
+// A build that the log does not show has no entry, so one without calls needs a list, if an empty one.
+func TestABuildThatNeverCalledBitBakeHasAnEmptyListOfCalls(t *testing.T) {
+	m := mock.Empty()
+	run := m.Past("orchard", "", mock.Start)
+	compile := run.Console.Stage(run.Console.Branch("apple"), "compile (apple)", "bigbox")
+	run.Console.Fail(run.Console.Step(compile, "+ just build", "error: there is no such recipe"), 1)
+	run.End("FAILURE")
+
+	calls := Calls(source(t, m))
+
+	if got := calls["apple.compile"]; got == nil || len(got) > 0 {
+		t.Errorf("calls of the build: %#v, want an empty list", got)
+	}
+}
+
 func TestARunSaysWhatJenkinsSaysOfIt(t *testing.T) {
 	for _, c := range []struct{ fetched, project string }{
 		{"https://reader:secret@git.example/orchard.git", "https://git.example/orchard.git"},
