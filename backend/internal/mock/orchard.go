@@ -95,14 +95,19 @@ func goesOn(r *Run) { compiled(r.Console, false) }
 
 // records is the archive a run keeps of its build; the kernel grows with each run.
 func records(number int) []byte {
+	at := "buildhistory/images/apple/glibc/orchard-image/"
+	return Packed(map[string]string{
+		at + "image-info.txt":             "IMAGESIZE = 5000\n",
+		at + "installed-package-info.txt": fmt.Sprintf("kernel-image kernel-image kernel 6.1 %d\nlib lib lib 1.0 500\n", 3000*number),
+	})
+}
+
+// Packed packs files as a pipeline packs the records of a build.
+func Packed(files map[string]string) []byte {
 	var out bytes.Buffer
 	zipped := gzip.NewWriter(&out)
 	archive := tar.NewWriter(zipped)
-	at := "buildhistory/images/apple/glibc/orchard-image/"
-	for name, text := range map[string]string{
-		at + "image-info.txt":             "IMAGESIZE = 5000\n",
-		at + "installed-package-info.txt": fmt.Sprintf("kernel-image kernel-image kernel 6.1 %d\nlib lib lib 1.0 500\n", 3000*number),
-	} {
+	for name, text := range files {
 		must(archive.WriteHeader(&tar.Header{Name: name, Size: int64(len(text)), Mode: 0o600, Typeflag: tar.TypeReg}))
 		_, err := archive.Write([]byte(text))
 		must(err)

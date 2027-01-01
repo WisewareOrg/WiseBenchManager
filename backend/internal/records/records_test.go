@@ -7,96 +7,216 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/bitbake"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 )
 
-// kept writes the files a pipeline keeps, packed as it packs them.
+// kept is the archive of some files, read again.
 func kept(t *testing.T, files map[string]string) Files {
 	t.Helper()
-	var packed bytes.Buffer
-	zipped := gzip.NewWriter(&packed)
-	w := tar.NewWriter(zipped)
-	for name, text := range files {
-		if err := w.WriteHeader(&tar.Header{Name: name, Size: int64(len(text)), Mode: 0o600, Typeflag: tar.TypeReg}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.Write([]byte(text)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := zipped.Close(); err != nil {
-		t.Fatal(err)
-	}
-	got, err := ReadArchive(packed.Bytes())
+	got, err := ReadArchive(mock.Packed(files))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return got
 }
 
+// buildFiles are the kept files of the KernelBuild, and of a build before it.
 func buildFiles(t *testing.T) Files {
 	t.Helper()
 	epoch := mock.Start.Unix()
-	image := "buildhistory/images/board_64/glibc/image/"
 	return kept(t, map[string]string{
-		"tmp/buildstats/old/build_stats":           fmt.Sprintf("Build Started: %d.00 \n", epoch-5000),
-		"tmp/buildstats/old/lib-2-3-r1/do_package": fmt.Sprintf("Started: %d.00\nEnded: %d.00\n", epoch-4000, epoch-3000),
-		"tmp/buildstats/now/build_stats":           fmt.Sprintf("Build Started: %d.50 \n", epoch+15),
-		"tmp/buildstats/now/linux-board-1_6.1+git-r0/do_compile": fmt.Sprintf("Started: %d.25\nutime: 100\nstime: 20\ncutime: 3\n"+
-			"cstime: 0\nIO write_bytes: 4096\nrusage ru_maxrss: 10\nChild rusage ru_maxrss: 900\nStatus: PASSED \nEnded: %d.75\n", epoch+30, epoch+89),
-		"tmp/buildstats/now/reduced_proc_stat.log": fmt.Sprintf("%d\n0.5 0.25 0.1\n\n%d\n1.0 0.0 0.0\n", epoch+11, epoch+13),
-		image + "image-info.txt":                   "DISTRO = x\nIMAGESIZE = 5000\n",
-		image + "installed-package-info.txt":       "kernel-image kernel-image linux-board 6.1 3000\nlib lib lib 2-3 500\n",
+		"tmp/buildstats/old/build_stats":                            fmt.Sprintf("Build Started: %d.00 \n", epoch-5000),
+		"tmp/buildstats/old/lib-2-3-r1/do_package":                  fmt.Sprintf("Started: %d.00\nEnded: %d.00\n", epoch-4000, epoch-3000),
+		"tmp/buildstats/now/build_stats":                            fmt.Sprintf("Build Started: %d.50 \n", epoch+15),
+		"tmp/buildstats/now/tool-native-1.0-r0/do_package_setscene": fmt.Sprintf("Started: %d.50\nEnded: %d.50\n", epoch+20, epoch+29),
+		"tmp/buildstats/now/linux-board-1_6.1+git-r0/do_compile":    fmt.Sprintf("Started: %d.25\nStatus: PASSED \nEnded: %d.75\n", epoch+30, epoch+89),
 	})
 }
 
-func TestKeptFilesGiveMeasuredTimesAndTheImage(t *testing.T) {
-	r := New([]Call{{Step: 7, Call: bitbake.Read(mock.KernelBuild())}}, buildFiles(t), nil)
-	c := r.Calls[0]
-
-	kernel := boundary.Task{
-		Recipe: "linux-board", Version: "6.1+git", Task: "compile", Start: 20_250, End: 79_750,
-		CPUMs: new(int64(1230)), RssKib: new(int64(900)), Written: new(int64(4096)),
-	}
-	if !reflect.DeepEqual(c.Tasks[1], kernel) {
-		t.Errorf("measured %+v", c.Tasks[1])
-	}
-	if c.Outcome != boundary.CallOutcomeSucceeded || !maps.Equal(c.Restored, map[string]int{"tool-native": 1}) {
-		t.Errorf("%s, restored %v", c.Outcome, c.Restored)
-	}
-	if lib := c.Tasks[0]; lib.Start != 20_000 || lib.CPUMs != nil {
-		t.Errorf("a task without a figure of this call took one: %+v", lib)
-	}
-	if p := c.Load.Processor[0]; p == nil || *p != 0.875 || c.Load.Processor[1] != nil {
-		t.Errorf("processor %v", c.Load.Processor[:2])
-	}
-	if got := c.Load.Tasks[4]; got != 1.95 {
-		t.Errorf("tasks at once from 20 s to 25 s: %v", got)
-	}
-	want := &boundary.ImageRecord{
-		RootfsKib: 5000,
-		Packages:  []boundary.Package{pack("kernel-image", "linux-board", "6.1", 3000), pack("lib", "lib", "2-3", 500)},
-	}
-	if !reflect.DeepEqual(c.Image, want) {
-		t.Errorf("image %+v", c.Image)
+func same(t *testing.T, what string, got, want any) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%s:\n got %v\nwant %v", what, got, want)
 	}
 }
 
-func TestBuiltCountsRecipesTheCacheDidNotHold(t *testing.T) {
-	r := New([]Call{{Step: 7, Call: bitbake.Read(mock.KernelBuild())}}, nil, nil)
-	if got, want := Built(r), map[string]Rebuild{"linux-board": {"compiled", 60_000}, "lib": {"packaged", 10_000}}; !maps.Equal(got, want) {
-		t.Errorf("built %v, want %v", got, want)
+// at is a time some seconds after the start of an Output.
+func at(second float64) console.Time {
+	return console.Time(mock.Start.UnixMilli() + int64(second*1000))
+}
+
+// timeline has a line for each step of a build: what it was, when it started and how long it took, in seconds, and how it
+// stands; nil where nothing was recorded.
+func timeline(of boundary.BuildDetail) []string {
+	if of.Steps == nil {
+		return nil
 	}
-	if r.Calls[0].Image != nil {
-		t.Error("an image without its files")
+	out := []string{}
+	for _, s := range of.Steps {
+		out = append(out, fmt.Sprintf("%s %s %s: %g for %g, %s", s.Software, s.Version, s.Step,
+			float64(int64(s.Start)-mock.Start.UnixMilli())/1000, float64(s.Ms)/1000, s.State))
+	}
+	return out
+}
+
+func TestTheTimelineOfABuild(t *testing.T) {
+	const closes = "NOTE: Tasks Summary: Attempted 4 tasks of which 2 didn't need to be rerun and all succeeded."
+	failed, stopped, again, restored, idle, untimed := mock.Output{}, mock.Output{}, mock.Output{}, mock.Output{}, mock.Output{}, mock.Output{}
+	for _, o := range []*mock.Output{&failed, &stopped, &again, &restored, &idle} {
+		o.At(0, "Loading cache...done.")
+	}
+	failed.At(0, "NOTE: Running task 1 of 9 (/w/meta/recipes-x/app/app_1.bb:do_fetch)")
+	failed.Task("lib-1-r0", "unpack", 1, 2, "Succeeded")
+	failed.Task("lib-1-r0", "compile", 2, 6, "Failed")
+	stopped.Task("lib-1-r0", "compile", 1, 6, "Succeeded")
+	stopped.At(4, "NOTE: recipe app-2-r0: task do_compile: Started")
+	again.At(5, "NOTE: recipe lib-1-r0: task do_compile: Started")
+	restored.Task("lib-1-r0", "package_setscene", 1, 2, "Succeeded")
+	restored.Task("app-2-r0", "package_setscene", 1, 3, "Failed")
+	restored.Task("app-2-r0", "package", 3, 5, "Succeeded")
+	idle.At(9, closes)
+	untimed = append(untimed, slices.Clone(failed)...)
+	for i := range untimed {
+		untimed[i].At = 0
+	}
+
+	for name, c := range map[string]struct {
+		calls []mock.Output
+		files Files
+		want  []string
+	}{
+		"steps in turn and at once": {[]mock.Output{mock.KernelBuild()}, nil, []string{
+			"tool-native 1.0 package_setscene: 20 for 10, passed", "lib 2-3 package: 30 for 10, passed",
+			"linux-board 6.1+git compile: 30 for 60, passed", "image 1.0 rootfs: 90 for 10, passed",
+		}},
+		"the same, with exact times for two of them": {[]mock.Output{mock.KernelBuild()}, buildFiles(t), []string{
+			"tool-native 1.0 package_setscene: 20.5 for 9, passed", "lib 2-3 package: 30 for 10, passed",
+			"linux-board 6.1+git compile: 30.25 for 59.5, passed", "image 1.0 rootfs: 90 for 10, passed",
+		}},
+		"a step failed, and others never ran": {[]mock.Output{failed}, nil, []string{"lib 1 unpack: 1 for 1, passed", "lib 1 compile: 2 for 4, failed"}},
+		"cut off in the middle of a step":     {[]mock.Output{stopped}, nil, []string{"lib 1 compile: 1 for 5, passed", "app 2 compile: 4 for 26, stopped"}},
+		"cut off, and then called again": {[]mock.Output{again, mock.KernelBuild()[2:]}, nil, []string{
+			"lib 1 compile: 5 for 5, stopped", "tool-native 1.0 package_setscene: 20 for 10, passed", "lib 2-3 package: 30 for 10, passed",
+			"linux-board 6.1+git compile: 30 for 60, passed", "image 1.0 rootfs: 90 for 10, passed",
+		}},
+		"an output that could not be taken from the caches": {[]mock.Output{restored}, nil, []string{"lib 1 package_setscene: 1 for 1, passed", "app 2 package: 3 for 2, passed"}},
+		"BitBake had nothing to run":                        {[]mock.Output{idle}, nil, []string{}},
+		"no times anywhere":                                 {[]mock.Output{untimed}, nil, nil},
+		"BitBake was never called":                          {nil, nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var calls []*bitbake.Call
+			for _, printed := range c.calls {
+				calls = append(calls, bitbake.Read(printed))
+			}
+
+			got := timeline(Detail(calls, c.files, at(0), at(30)))
+
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("timeline:\n got %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
+// sampled are the files of a call that began with the Output, which recorded a line at each of some seconds.
+func sampled(t *testing.T, processor, memory map[int]string) Files {
+	t.Helper()
+	const root = "tmp/buildstats/now/"
+	out := map[string]string{root + "build_stats": fmt.Sprintf("Build Started: %d.50 \n", mock.Start.Unix())}
+	for name, lines := range map[string]map[int]string{"reduced_proc_stat.log": processor, "reduced_proc_meminfo.log": memory} {
+		for _, second := range slices.Sorted(maps.Keys(lines)) {
+			out[root+name] += fmt.Sprintf("%d\n%s\n\n", mock.Start.Unix()+int64(second), lines[second])
+		}
+	}
+	return kept(t, out)
+}
+
+func TestTheLoadOfABuild(t *testing.T) {
+	// The lines are those of Yocto's buildstats: shares of user, system and waiting time; and in kB the whole memory, what
+	// is free, buffers, cached files, and the swap's size and free part.
+	processor := map[int]string{1: "0.75 0.25 0", 3: "0.9 0.1 0", 6: "0.3 0.2 0.5", 11: "0 0 1"}
+	memory := map[int]string{1: "1000 10 20 20 500 500", 6: "1000 300 100 100 500 0", 8: "1000 500 50 50 500 0", 11: "1000 600 100 200 500 500"}
+	full, gap, none := []string{"1", "0.5", "0", "-"}, []string{"0.95", "0.45", "0.1", "-"}, []string{"-", "-", "-", "-"}
+	for name, c := range map[string]struct {
+		files             Files
+		processor, memory []string
+	}{
+		"both recorded":              {sampled(t, processor, memory), full, gap},
+		"no record of the processor": {sampled(t, nil, memory), none, gap},
+		"no record of the memory":    {sampled(t, processor, nil), full, none},
+		"nothing in the middle":      {sampled(t, map[int]string{1: "1 0 0", 11: "0.5 0 0"}, nil), []string{"1", "-", "0.5", "-"}, none},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := mock.Output{}
+			o.At(0, "Loading cache...done.")
+			o.Task("lib-1-r0", "compile", 1, 14, "Succeeded")
+
+			got := Detail([]*bitbake.Call{bitbake.Read(o)}, c.files, at(0), at(20)).Load
+
+			if got == nil {
+				t.Fatal("there is no load")
+			}
+			same(t, "width of a bucket", int64(got.BucketMs), int64(5000))
+			same(t, "processor", shares(got.Processor), c.processor)
+			same(t, "memory", shares(got.Memory), c.memory)
+		})
+	}
+}
+
+func shares(list []*float64) []string {
+	out := []string{}
+	for _, x := range list {
+		if x == nil {
+			out = append(out, "-")
+			continue
+		}
+		out = append(out, fmt.Sprintf("%.3g", *x))
+	}
+	return out
+}
+
+func TestTheLoadOfABuildHasAtMost600Points(t *testing.T) {
+	files := sampled(t, map[int]string{1: "1 0 0"}, nil)
+	o := mock.Output{}
+	o.At(0, "Loading cache...done.")
+	o.At(2, "NOTE: Executing Tasks")
+	calls := []*bitbake.Call{bitbake.Read(o)}
+	for lasted, want := range map[float64]string{
+		7: "2 of 5000 ms", 3000: "600 of 5000 ms", 3001: "501 of 6000 ms", 7200: "600 of 12000 ms",
+	} {
+		got := Detail(calls, files, at(0), at(lasted)).Load
+		if got == nil {
+			t.Fatalf("a build of %g s has no load", lasted)
+		}
+		same(t, fmt.Sprintf("points of a build of %g s", lasted), fmt.Sprintf("%d of %d ms", len(got.Processor), got.BucketMs), want)
+	}
+}
+
+func TestABuildWithoutALoad(t *testing.T) {
+	recorded := sampled(t, map[int]string{1: "1 0 0"}, map[int]string{1: "1000 10 20 20 500 500"})
+	o := mock.Output{}
+	o.At(0, "Loading cache...done.")
+	o.At(2, "NOTE: Executing Tasks")
+	for name, c := range map[string]struct {
+		files          Files
+		started, ended console.Time
+	}{
+		"nothing was kept":         {nil, at(0), at(20)},
+		"its start is not known":   {recorded, 0, at(20)},
+		"its end is not known":     {recorded, at(0), 0},
+		"neither use was recorded": {sampled(t, nil, nil), at(0), at(20)},
+	} {
+		if got := Detail([]*bitbake.Call{bitbake.Read(o)}, c.files, c.started, c.ended).Load; got != nil {
+			t.Errorf("%s: load %+v, want none", name, got)
+		}
 	}
 }
 
@@ -113,41 +233,6 @@ func TestReadArchiveRefusesWhatIsNotOne(t *testing.T) {
 		if _, err := ReadArchive([]byte(text)); err == nil {
 			t.Errorf("%s was read", name)
 		}
-	}
-}
-
-func pack(name, recipe, version string, kib int64) boundary.Package {
-	return boundary.Package{Name: name, Recipe: recipe, Version: version, Kib: kib}
-}
-
-func TestACallThatReportedFailedTasksFailed(t *testing.T) {
-	o := mock.Output{}
-	o.At(0, "Parsing recipes...done.", "NOTE: Tasks Summary: Attempted 4 tasks of which 2 didn't need to be rerun and 1 failed.")
-	r := New([]Call{{Step: 7, Call: bitbake.Read(o)}}, nil, nil)
-	if got := r.Calls[0].Outcome; got != boundary.CallOutcomeFailed {
-		t.Errorf("outcome %s", got)
-	}
-}
-
-func TestACallThatTookNoTimeHasNoLoad(t *testing.T) {
-	o := mock.Output{}
-	o.At(0, "Parsing recipes...done.")
-	if r := New([]Call{{Step: 7, Call: bitbake.Read(o)}}, nil, nil); r.Calls[0].Load != nil {
-		t.Errorf("load %+v", r.Calls[0].Load)
-	}
-}
-
-func TestARecipeIsBuiltWhenOnlyItsSourceWasUnpacked(t *testing.T) {
-	o := mock.Output{}
-	o.At(0, "Parsing recipes...done.")
-	o.Task("lib-1-r0", "unpack", 0, 2, "Succeeded")
-	o.Task("app-1-r0", "unpack", 0, 2, "Succeeded")
-	o.Task("app-1-r0", "compile", 2, 6, "Succeeded")
-	o.Task("app-1-r0", "unpack", 6, 7, "Succeeded")
-	got := Built(New([]Call{{Step: 7, Call: bitbake.Read(o)}}, nil, nil))
-	want := map[string]Rebuild{"lib": {boundary.HowBuilt, 2000}, "app": {boundary.HowCompiled, 7000}}
-	if !maps.Equal(got, want) {
-		t.Errorf("built %v, want %v", got, want)
 	}
 }
 

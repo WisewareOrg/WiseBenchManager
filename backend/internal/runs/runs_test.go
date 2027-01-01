@@ -145,7 +145,7 @@ func bake(c *mock.Console, lane int, stage string) int {
 
 // burnt is the output of a BitBake call in which a task failed; one that goes on has not closed yet.
 func burnt(over bool) []string {
-	out := append(mock.Bitbake(false), "NOTE: recipe kernel-6.1-r0: task do_compile: Failed")
+	out := append(mock.Bitbake(false), "ERROR: kernel-6.1-r0 do_compile: the oven is cold", "NOTE: recipe kernel-6.1-r0: task do_compile: Failed")
 	if over {
 		out = append(out, "NOTE: Tasks Summary: Attempted 4 tasks of which 2 didn't need to be rerun and 1 failed.")
 	}
@@ -898,6 +898,7 @@ func TestABuildSaysWhatItsCallsDid(t *testing.T) {
 	same(t, "outputs looked for and found", *build.Lookups, boundary.Lookups{Wanted: 12, Found: 9})
 	same(t, "number of failed steps", len(build.Failures), 1)
 	same(t, "failed step", build.Failures[0].Software+" "+build.Failures[0].Step, "kernel compile")
+	same(t, "its reason", text(build.Failures[0].Reason), "the oven is cold")
 	same(t, "number of steps that are on", len(build.Working), 1)
 	same(t, "step that is on", build.Working[0].Software+" "+build.Working[0].Step, "kernel compile")
 }

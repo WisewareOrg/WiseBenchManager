@@ -191,6 +191,13 @@ func TestABuildThatIsStoppedPartOfTheWayIsFoundAsItWas(t *testing.T) {
 		assertWaited(h.t, "what its test run waited for", found.Tests[0].Waits, "part, apple.compile")
 		same(t, "start of that wait", found.Tests[0].Waits[0].From, last.StartedAt)
 		seenSoon(t, "the end of that wait", int64(found.Tests[0].Waits[0].Until), stopped)
+		same(t, "the steps of its build", h.did("pear", "1", "apple.compile"), "kernel compile passed, lib compile stopped; no load")
+		steps := asks[boundary.BuildDetail](h, buildAt("pear", "1", "apple.compile")).Steps
+		if len(steps) == 0 {
+			h.t.Fatal("its build has no steps")
+		}
+		cut := steps[len(steps)-1]
+		same(t, "when the step that was on ended", int64(cut.Start)+cut.Ms, int64(is.EndedAt))
 	})
 }
 

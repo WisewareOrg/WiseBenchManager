@@ -146,7 +146,7 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 
 // A run that an older Souschef stored is read again, as far as Jenkins has it, for what that one did not keep.
 func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
-	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3} {
+	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3, "before the steps of builds were kept": 4} {
 		t.Run(name, func(t *testing.T) {
 			at := test.Database(t)
 			shipped, err := fs.Glob(migrations, "migrations/*.up.sql")
@@ -405,6 +405,10 @@ func full() Run {
 	lost := boundary.TestRun{Part: piece(1, "apple.soak", "", boundary.PartStateUnknown)}
 	lost.StartedAt = 0
 	run.Builds, run.Tests = []boundary.Build{image, inner}, []boundary.TestRun{check, lost}
+	run.Details = map[string]boundary.BuildDetail{"apple.image": {
+		Steps: []boundary.BuildStep{{Software: "kernel", Version: "6.1", Step: "compile", Start: int64(at) + 2000, Ms: 30_000, State: boundary.StepStateFailed}},
+		Load:  &boundary.Load{BucketMs: 5000, Processor: []*float64{new(0.5), nil}, Memory: []*float64{nil, nil}},
+	}}
 	return run
 }
 
@@ -427,6 +431,32 @@ func TestAStoredRunIsTheRunThatWasSaved(t *testing.T) {
 	for _, name := range []string{"2", "1~1", "x", "1~x", ""} {
 		if _, err := s.Run(t.Context(), "apple", name); !errors.Is(err, ErrUnknown) {
 			t.Errorf("run %q: %v, want that it is not known", name, err)
+		}
+	}
+}
+
+func TestWhatABuildDidIsStored(t *testing.T) {
+	s := newShelf(t)
+	run := full()
+	s.hold(run)
+	s.hold(run)
+
+	loaded, err := s.Load(t.Context(), run.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "what is loaded", loaded.Details, run.Details)
+	for part, want := range map[string]boundary.BuildDetail{"apple.image": run.Details["apple.image"], "apple.check.build": {}} {
+		got, err := s.Build(t.Context(), "apple", "1", part)
+		if err != nil {
+			t.Fatalf("%s: %v", part, err)
+		}
+		same(t, "what "+part+" did", *got, want)
+	}
+	for _, at := range [][2]string{{"2", "apple.image"}, {"1", "nobody"}, {"1", "apple.check"}} {
+		if _, err := s.Build(t.Context(), "apple", at[0], at[1]); !errors.Is(err, ErrUnknown) {
+			t.Errorf("build %s of run %s: %v, want that it is not known", at[1], at[0], err)
 		}
 	}
 }

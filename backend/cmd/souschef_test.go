@@ -166,6 +166,10 @@ func runAt(job, run string) string {
 	return "/api/runs/" + url.PathEscape(job) + "/" + url.PathEscape(run)
 }
 
+func buildAt(job, run, part string) string {
+	return "/api/builds/" + url.PathEscape(job) + "/" + url.PathEscape(run) + "/" + url.PathEscape(part)
+}
+
 // row is what the rows of every list have; a run in which nothing started has no part.
 type row struct {
 	Job, Run  string
@@ -240,6 +244,9 @@ func (h *house) past() map[string]string {
 			_, out[address] = h.get(address)
 			for _, r := range page.Rows {
 				out[runAt(r.Job, r.Run)] = h.figures(r.Job, r.Run)
+				if r.Part != nil && strings.Contains(address, "/builds/") {
+					_, out[buildAt(r.Job, r.Run, *r.Part)] = h.get(buildAt(r.Job, r.Run, *r.Part))
+				}
 			}
 		}
 		for _, m := range p.Machines {
@@ -294,8 +301,10 @@ func (h *house) whole(job, source string) *mock.Run {
 	c := run.Console
 	apple := c.Branch("apple")
 	c.Checkout(apple, mock.Commit)
-	c.Step(c.Stage(apple, "image (apple)", "bigbox"), mock.Bitbake(true)...)
+	run.Keep("records/apple.tar.gz", recorded("0.5"))
+	baker := c.Step(c.Stage(apple, "image (apple)", "bigbox"), mock.Bitbake(true)...)
 	time.Sleep(time.Hour)
+	c.Line(baker, "packed")
 	check := c.Stage(apple, "check (apple)", "rig")
 	c.Fail(c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collected 2 items",
 		"checks/quick/test_a.py::test_ok PASSED [ 50%]", "checks/quick/test_a.py::test_bad FAILED [100%]", "===== 1 failed, 1 passed in 9.00s ====="), 1)
