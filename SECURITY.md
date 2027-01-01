@@ -44,7 +44,7 @@ signed in. It changes nothing in Jenkins or in the build caches. How it is built
 | A damaged or huge archive stops Souschef | At most 256 MiB of an archive is unpacked, and at most 512 MiB of its signatures. What is damaged counts as not recorded. A run that cannot be read does not hold up the others |
 | Jenkins, bakery or the database hangs | Every question has a time limit. A download that stalls holds up only whoever asked for it |
 | Souschef is taken over through a fault in it | Its container runs as an ordinary user on a read-only root filesystem |
-| A dependency has a known vulnerability | The shared checks fail every change until it is fixed, or recorded with the reason it cannot be exploited. Renovate proposes the updates |
+| A dependency has a known vulnerability | The [checks](docs/CI.md) fail every change as long as it is there. Renovate proposes the updates |
 
 ### What is left to the operator
 
