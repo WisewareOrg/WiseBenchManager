@@ -324,14 +324,37 @@ components:
         job: { type: string }
         run: { type: string, description: What it goes by in addresses. }
         error: { type: string }
+    Cache:
+      description: 'A build cache: what bakery keeps of one kind for a project.'
+      type: object
+      required: [project, kind, bytes, left, stale, at]
+      properties:
+        project: { type: string, description: What bakery calls the project. }
+        kind: { type: string, description: '`sstate` holds what builds made, and `downloads` the sources they fetched.' }
+        bytes: { type: integer, format: int64, nullable: true, description: How much space its contents take up; null until it has been read once. }
+        left: { type: integer, format: int64, nullable: true, description: 'How much more it can take in; null when that is not known, as without a limit.' }
+        stale: { type: boolean, description: 'It could not be read of late, so what is said of it may be out of date.' }
+        at: { description: 'When what is said of it was read, while it is stale.', allOf: [{ $ref: '#/components/schemas/Time' }] }
+    KeptImages:
+      description: The images that Jenkins still keeps.
+      type: object
+      required: [bytes, knownBytes, count, sizeUnknown, stale]
+      properties:
+        bytes: { type: integer, format: int64, nullable: true, description: 'How much space they take up together; null when the size of one is not known, or whether some file is an image.' }
+        knownBytes: { type: integer, format: int64, description: The sum of the sizes that are known. }
+        count: { type: integer, description: How many files are known to be images. }
+        sizeUnknown: { type: integer, description: How many of these have a size that is not known. }
+        stale: { type: boolean, description: 'Jenkins does not answer, so this may be out of date.' }
     Now:
       description: What goes on and what waits to begin.
       type: object
-      required: [runs, queued, unread]
+      required: [runs, queued, unread, caches, images]
       properties:
         runs: { type: array, items: { $ref: '#/components/schemas/Run' }, description: 'The unfinished runs, the newest first.' }
         queued: { type: array, items: { $ref: '#/components/schemas/Queued' } }
         unread: { type: array, items: { $ref: '#/components/schemas/Unread' } }
+        caches: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Cache' }, description: 'By project and kind; null until bakery has said once which there are.' }
+        images: { $ref: '#/components/schemas/KeptImages' }
 
     # The past, from the storage.
     PartState:
