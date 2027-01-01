@@ -179,16 +179,20 @@ func Layers(calls []*bitbake.Call) map[string]string {
 	return nil
 }
 
-// On gives the parts of a run that go on, by the name of the machine they are on. A build inside a test run comes after
-// that test run.
-func On(from Source) map[string][]string {
-	out := map[string][]string{}
+// On gives the parts of a run that go on, by the name of the machine they are on, and what the test that is on has
+// printed in each test run among them. A build inside a test run comes after that test run.
+func On(from Source) (parts map[string][]string, output map[string]boundary.TestOutput) {
+	parts, output = map[string][]string{}, map[string]boundary.TestOutput{}
 	for _, p := range read(from).parts {
-		if p.state == boundary.PartStateRunning {
-			out[p.stage.Agent] = append(out[p.stage.Agent], p.key)
+		if p.state != boundary.PartStateRunning {
+			continue
+		}
+		parts[p.stage.Agent] = append(parts[p.stage.Agent], p.key)
+		if p.kind == test {
+			output[p.key] = p.output()
 		}
 	}
-	return out
+	return parts, output
 }
 
 func read(from Source) *run {

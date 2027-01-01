@@ -48,6 +48,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/live", s.stream)
 	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) { return s.named(r) }))
 	mux.HandleFunc("GET /api/runs/{job}/{run}/log", s.log)
+	mux.HandleFunc("GET /api/runs/{job}/{run}/tests/{part}/output", ask(s.output))
 	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}", ask(s.build))
 	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}/dependencies", ask(s.dependencies))
 	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
@@ -123,6 +124,12 @@ func (s Server) dependencies(r *http.Request) (any, error) {
 		return past(s.Past.Graph(r.Context(), job, run, part))
 	}
 	return known(needs)
+}
+
+// output is what the test that is on has printed in a test run that goes on.
+func (s Server) output(r *http.Request) (any, error) {
+	s.ready(r)
+	return known(s.Live.Output(r.PathValue("job"), r.PathValue("run"), r.PathValue("part")))
 }
 
 func known[T any](body *T) (any, error) {

@@ -43,6 +43,11 @@ type Pytest struct {
 	Printed [][]console.Line
 	// Building says that the last of them are of the test that is on.
 	Building bool
+	// On is the test that is on, and Output what it has printed. On is empty between two tests and before the first.
+	On     string
+	Output []string
+	// Nameless says that the session has counted its tests and named none, so nobody can tell which one printed what.
+	Nameless bool
 
 	// files are the test files it named.
 	files []string
@@ -148,7 +153,8 @@ func Read(lines []console.Line) *Pytest {
 	s := &session{Pytest: Pytest{Started: lines[0].At}}
 	for _, l := range lines {
 		s.Last = cmp.Or(l.At, s.Last)
-		if s.collected(l.Text) || s.banner(l) {
+		// What a test prints can look like pytest's own words.
+		if on := s.on(); !on && s.collected(l.Text) || s.banner(l, on) {
 			continue
 		}
 		switch s.section {
@@ -164,11 +170,24 @@ func Read(lines []console.Line) *Pytest {
 			}
 		}
 	}
+	s.Nameless = s.Selected > 0 && len(s.Tests) == 0
+	if s.on() {
+		s.On = s.Tests[len(s.Tests)-1].ID
+		for _, l := range s.output {
+			s.Output = append(s.Output, l.Text)
+		}
+	}
 	before := len(s.Calls)
 	s.built()
 	s.Building = len(s.Calls) > before && s.section == "" && s.Counts == nil
 	s.attach()
 	return &s.Pytest
+}
+
+// on says whether a test is on: the latest, while it has no result.
+func (s *session) on() bool {
+	n := len(s.Tests)
+	return n > 0 && s.Tests[n-1].Outcome == boundary.ResultOutcomeRunning
 }
 
 func (s *session) collected(text string) bool {
@@ -181,7 +200,8 @@ func (s *session) collected(text string) bool {
 	return true
 }
 
-func (s *session) banner(l console.Line) bool {
+// banner reads a heading of pytest's. While a test is on, one that is not known is the test's.
+func (s *session) banner(l console.Line, on bool) bool {
 	m := bannerLine.FindStringSubmatch(l.Text)
 	if m == nil {
 		return false
@@ -198,6 +218,8 @@ func (s *session) banner(l console.Line) bool {
 		for _, c := range counted.FindAllStringSubmatch(title, -1) {
 			s.Counts[strings.TrimSuffix(c[2], "s")] = numbers(c)[1]
 		}
+	default:
+		return !on
 	}
 	return true
 }
@@ -215,13 +237,14 @@ func (s *session) run(l console.Line) {
 	id, text, begins := readID(l.Text)
 	if begins {
 		s.begin(id, l.At)
-	} else {
-		text = l.Text
+		l.Text = text
+	}
+	if !begins || strings.TrimSpace(l.Text) != "" {
 		s.output = append(s.output, l)
 	}
-	if m := resultLine.FindStringSubmatch(text); m != nil && len(s.Tests) > 0 {
+	if m := resultLine.FindStringSubmatch(l.Text); m != nil && len(s.Tests) > 0 {
 		s.end(outcomes[m[1]], l.At)
-	} else if m := dotsLine.FindStringSubmatch(text); m != nil {
+	} else if m := dotsLine.FindStringSubmatch(l.Text); m != nil {
 		s.files = append(s.files, m[1])
 	}
 }
@@ -242,11 +265,10 @@ func (s *session) begin(id string, at console.Time) {
 
 // end gives the latest test its result, unless it has one.
 func (s *session) end(outcome boundary.ResultOutcome, at console.Time) {
-	n := len(s.Tests)
-	if n == 0 || s.Tests[n-1].Outcome != boundary.ResultOutcomeRunning {
+	if !s.on() {
 		return
 	}
-	t := &s.Tests[n-1]
+	t := &s.Tests[len(s.Tests)-1]
 	t.Outcome = outcome
 	if at != 0 && t.Started != 0 {
 		t.Took = new(int64(at - t.Started))

@@ -213,6 +213,22 @@ func (l *Live) Build(job, run, part string) (detail *boundary.BuildDetail, needs
 	return nil, nil, true
 }
 
+// Output gives what the test that is on has printed in a test run that goes on; nil when there is no such test run.
+func (l *Live) Output(job, run, part string) *boundary.TestOutput {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	h := l.named(job, run)
+	if h == nil {
+		return nil
+	}
+	for _, t := range h.run.Tests {
+		if output, read := h.output[part]; read && t.Key == part && t.State == boundary.PartStateRunning {
+			return &output
+		}
+	}
+	return nil
+}
+
 func (l *Live) named(job, run string) *held {
 	var out *held
 	for k, h := range l.held {

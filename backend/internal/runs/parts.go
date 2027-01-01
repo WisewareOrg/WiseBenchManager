@@ -426,6 +426,9 @@ func (p *part) tests() boundary.TestPart {
 	out := boundary.TestPart{Total: p.total()}
 	if !p.over {
 		out.Results = []boundary.Result{}
+		if p.session.On != "" {
+			out.Printed = new(len(p.session.Output))
+		}
 	}
 	for i, t := range p.session.Tests {
 		if p.over && t.Outcome == boundary.ResultOutcomeRunning {
@@ -437,6 +440,15 @@ func (p *part) tests() boundary.TestPart {
 		})
 	}
 	slices.SortStableFunc(out.Results, func(a, b boundary.Result) int { return cmp.Compare(rank(a.Outcome), rank(b.Outcome)) })
+	return out
+}
+
+// output is what the test that is on has printed.
+func (p *part) output() boundary.TestOutput {
+	out := boundary.TestOutput{Test: boundary.Known(p.session.On), Lines: p.session.Output}
+	if out.Lines == nil && !p.session.Nameless {
+		out.Lines = []string{}
+	}
 	return out
 }
 

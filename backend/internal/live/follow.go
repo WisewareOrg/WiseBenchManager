@@ -40,14 +40,16 @@ type held struct {
 	made   *made
 	unmade string
 
-	// run is what the pages are told, details what its builds did, layers what they were made from, graphs what their software needs, unread why it could not be read the last time, and on
-	// its parts on each machine that it uses. Live guards them.
+	// run is what the pages are told, details what its builds did, layers what they were made from, graphs what their software needs, unread why it could not be read the last time, on
+	// its parts on each machine that it uses, and output what the test that is on has printed in each of its test runs. Live
+	// guards them.
 	run     *boundary.Run
 	details map[string]boundary.BuildDetail
 	layers  map[string]map[string]string
 	graphs  map[string]boundary.Graph
 	unread  string
 	on      map[string][]string
+	output  map[string]boundary.TestOutput
 }
 
 // follow starts to follow a run, until its end is stored. Until it is read, all that is said of it is that it goes on.
@@ -134,9 +136,10 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	// Jenkins can say for a moment that it has no such run; whether it is gone is for the list to say.
 	unread := h.unread
 	tell(&unread, fmt.Sprintf("%s #%d is not read", h.Job, h.Number), optional(err))
-	on := runs.On(h.source)
+	on, output := runs.On(h.source)
 	l.set(func() {
-		h.run, h.details, h.layers, h.graphs, h.unread, h.on = run, now.Details, now.Layers, maps.Clone(now.Graphs), unread, on
+		h.run, h.details, h.layers, h.graphs = run, now.Details, now.Layers, maps.Clone(now.Graphs)
+		h.unread, h.on, h.output = unread, on, output
 	})
 	if stands := standing(run) + fmt.Sprint(h.made.as); wrong == nil && stands != h.saved {
 		if wrong = l.save(ctx, now); wrong == nil {
@@ -346,6 +349,7 @@ func closed(run *boundary.Run, state boundary.PartState, at console.Time) {
 				failed = true
 			}
 		}
+		t.Printed = nil
 		end(&t.Part, failed)
 	}
 }
