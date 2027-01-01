@@ -147,7 +147,7 @@ func (c *Console) write(by int, text string) {
 }
 
 // Plan prints the line that declares what the pipeline runs.
-func (c *Console) Plan(plan string) { c.Step(0, "bench-plan "+plan) }
+func (c *Console) Plan(plan string) { c.Step(0, "souschef-plan "+plan) }
 
 // Branch opens a parallel branch.
 func (c *Console) Branch(name string) int {
