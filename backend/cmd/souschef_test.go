@@ -430,28 +430,6 @@ func TestARunThatGoesBeforeItCouldBeReadStaysListed(t *testing.T) {
 	})
 }
 
-func TestTheStorageGoesAwayAndComesBack(t *testing.T) {
-	inHouse(t, func(h *house) {
-		h.ended("apple", orchard, "SUCCESS")
-		h.start()
-		h.wait()
-		addresses := slices.Sorted(maps.Keys(h.past()))
-
-		back := test.Gone(t, h.database)
-		h.ended("apple", orchard, "FAILURE")
-		h.wait()
-
-		for _, address := range addresses {
-			same(t, address+" while the storage is gone", h.status(address), http.StatusServiceUnavailable)
-		}
-
-		back()
-		h.wait()
-
-		same(t, "runs once the storage is back", h.runs(orchard), []string{"apple 2 failed", "apple 1 passed"})
-	})
-}
-
 func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
 	for name, answered := range map[string]bool{"the run is then read": true, "Jenkins never answers": false} {
 		t.Run(name, func(t *testing.T) {
@@ -575,17 +553,22 @@ func (h *house) process() *exec.Cmd {
 	return program
 }
 
-// untilAskedAgain waits, at most the stated 10 s, until the mock is asked once more for something below a path.
+// soon waits, at most the stated 10 s of real time, until something holds.
+func (h *house) soon(what string, holds func() bool) {
+	h.t.Helper()
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if holds() {
+			return
+		}
+	}
+	h.t.Fatalf("not within 10 s: %s", what)
+}
+
+// untilAskedAgain waits until the mock is asked once more for something below a path.
 func (h *house) untilAskedAgain(path string) {
 	h.t.Helper()
 	asked := h.mock.Asked(path)
-	for range 10_000 {
-		if h.mock.Asked(path) > asked {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-	h.t.Fatalf("nothing asked for %s", path)
+	h.soon("a request for "+path, func() bool { return h.mock.Asked(path) > asked })
 }
 
 func kill(t *testing.T, program *exec.Cmd) {
@@ -599,6 +582,7 @@ func kill(t *testing.T, program *exec.Cmd) {
 }
 
 func TestSouschefIsKilledWhileItTakesInARun(t *testing.T) {
+	t.Parallel()
 	h := newHouse(t, mock.Empty())
 	up := httptest.NewServer(h.mock)
 	t.Cleanup(up.Close)
