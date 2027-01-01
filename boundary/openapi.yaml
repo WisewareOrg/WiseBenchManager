@@ -17,6 +17,17 @@ paths:
         '200': { description: The run, content: { application/json: { schema: { $ref: '#/components/schemas/Run' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/runs/{job}/{run}/tests/{part}/output:
+    parameters:
+      - { $ref: '#/components/parameters/Job' }
+      - { $ref: '#/components/parameters/WithRun' }
+      - { name: part, in: path, required: true, description: The `part` of a TestRun., schema: { type: string } }
+    get:
+      operationId: getTestOutput
+      summary: What the test that is on has written to the log. Only a test run that goes on has it.
+      responses:
+        '200': { description: The output, content: { application/json: { schema: { $ref: '#/components/schemas/TestOutput' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
   /api/runs/{job}/{run}/log:
     parameters:
       - { $ref: '#/components/parameters/Job' }
@@ -353,14 +364,22 @@ components:
       properties:
         ok: { type: boolean }
         error: { type: string, nullable: true }
-    Status:
-      description: 'Whether Jenkins answers, whether figures can be kept, and whether a page of the past is still current.'
+    Links:
+      description: Where people reach the servers that Souschef reads.
       type: object
-      required: [jenkins, keeping, history]
+      required: [jenkins, bakery]
+      properties:
+        jenkins: { type: string }
+        bakery: { type: string, nullable: true, description: Null without a bakery. }
+    Status:
+      description: 'Whether Jenkins answers, whether figures can be kept, whether a page of the past is still current, and where the servers are.'
+      type: object
+      required: [jenkins, keeping, history, links]
       properties:
         jenkins: { $ref: '#/components/schemas/Health' }
         keeping: { $ref: '#/components/schemas/Keeping' }
         history: { type: integer, description: It goes up when a past run is saved. }
+        links: { $ref: '#/components/schemas/Links' }
 
     # What goes on.
     Queued:
@@ -379,10 +398,38 @@ components:
         job: { type: string }
         run: { type: string, description: What it goes by in addresses. }
         error: { type: string }
+    MachineState:
+      description: 'What a machine does. `busy` works on something, also when it has room for more; `offline` is what Jenkins calls so, whatever goes on there.'
+      type: string
+      enum: [idle, busy, offline]
+    MachineWork:
+      description: A build or a test run that a machine works on.
+      type: object
+      required: [job, run, part]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What it goes by in addresses. }
+        part: { type: string, nullable: true, description: 'Null while no part of the run is known to be there, as during a checkout.' }
+    Machine:
+      description: A machine that Jenkins can give work to.
+      type: object
+      required: [name, state, reason, on]
+      properties:
+        name: { type: string }
+        state: { $ref: '#/components/schemas/MachineState' }
+        reason: { type: string, nullable: true, description: 'Why it is offline, in Jenkins'' own words; null when Jenkins gives no reason, or it is not offline.' }
+        on: { type: array, items: { $ref: '#/components/schemas/MachineWork' }, description: 'What it works on, of the runs that go on. Other work makes it busy and is not named.' }
+    SoftwareSpace:
+      description: How much space the outputs of a piece of software take up in a build cache.
+      type: object
+      required: [software, bytes]
+      properties:
+        software: { type: string }
+        bytes: { type: integer, format: int64 }
     Cache:
       description: 'A build cache: what bakery keeps of one kind for a project.'
       type: object
-      required: [project, kind, bytes, left, stale, at]
+      required: [project, kind, bytes, left, stale, at, software]
       properties:
         project: { type: string, description: What bakery calls the project. }
         kind: { type: string, description: '`sstate` holds what builds made, and `downloads` the sources they fetched.' }
@@ -390,6 +437,7 @@ components:
         left: { type: integer, format: int64, nullable: true, description: 'How much more it can take in; null when that is not known, as without a limit.' }
         stale: { type: boolean, description: 'It could not be read of late, so what is said of it may be out of date.' }
         at: { description: 'When what is said of it was read, while it is stale.', allOf: [{ $ref: '#/components/schemas/Time' }] }
+        software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/SoftwareSpace' }, description: 'The most space first; null when its contents name no software, as the sources do not, or until it has been read once.' }
     KeptImages:
       description: The images that Jenkins still keeps.
       type: object
@@ -403,11 +451,12 @@ components:
     Now:
       description: What goes on and what waits to begin.
       type: object
-      required: [runs, queued, unread, caches, images]
+      required: [runs, queued, unread, machines, caches, images]
       properties:
         runs: { type: array, items: { $ref: '#/components/schemas/Run' }, description: 'The unfinished runs, the newest first.' }
         queued: { type: array, items: { $ref: '#/components/schemas/Queued' } }
         unread: { type: array, items: { $ref: '#/components/schemas/Unread' } }
+        machines: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Machine' }, description: 'In Jenkins'' order; null until Jenkins has said once which there are.' }
         caches: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Cache' }, description: 'By project and kind; null until bakery has said once which there are.' }
         images: { $ref: '#/components/schemas/KeptImages' }
 
@@ -559,10 +608,18 @@ components:
     TestPart:
       description: What only a test run has.
       type: object
-      required: [total, results]
+      required: [total, printed, results]
       properties:
         total: { type: integer, nullable: true, description: How many tests it has; null while it has not said. }
+        printed: { type: integer, nullable: true, description: 'How many lines the test that is on has written; null when none is on, or the log does not tell which test wrote what.' }
         results: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Result' }, description: The failures first; null when it left none. }
+    TestOutput:
+      description: What the test that is on has written to the log.
+      type: object
+      required: [test, lines]
+      properties:
+        test: { type: string, nullable: true, description: The `test` of its Result; null when none is known to be on. }
+        lines: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { type: string }, description: In the order they were written; null when the log does not tell which test wrote what. }
     TestRun:
       description: One run of a set of tests.
       allOf:
@@ -584,7 +641,7 @@ components:
     Run:
       description: A run and its parts.
       type: object
-      required: [job, run, number, project, state, startedAt, endedAt, commit, builds, tests, files, filesGoneEarly, log]
+      required: [job, run, number, project, state, startedAt, endedAt, commit, builds, tests, files, filesGoneEarly, log, jenkins]
       properties:
         job: { type: string }
         run: { type: string, description: What it goes by in addresses. }
@@ -599,6 +656,7 @@ components:
         files: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/File' }, description: Null when it is not known what it kept. }
         filesGoneEarly: { type: boolean, description: It kept files that Jenkins deleted before Souschef saw them. }
         log: { $ref: '#/components/schemas/LogState' }
+        jenkins: { type: string, nullable: true, description: Where people find it in Jenkins; null once Jenkins no longer has it. }
     Product:
       description: What a build makes.
       type: object
