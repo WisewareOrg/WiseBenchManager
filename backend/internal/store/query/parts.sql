@@ -4,9 +4,9 @@ DELETE FROM part WHERE run = @run;
 
 -- name: AddPart :one
 -- AddPart adds a part to a run and gives its id.
-INSERT INTO part (run, key, ord, inside, kind, machine, label, state, started, ended, commit_id, wanted, found, rebuilt, rest)
+INSERT INTO part (run, key, ord, inside, kind, machine, label, state, started, ended, commit_id, wanted, found, rebuilt, layers, rest)
 VALUES (@run, @key, @ord, @inside, @kind, @machine, @label, @state, @started, @ended, @commit_id, @wanted, @found, @rebuilt,
-    @rest)
+    @layers, @rest)
 RETURNING id;
 
 -- name: AddResult :exec
@@ -20,8 +20,12 @@ INSERT INTO value (part, result, ord, name, value, unit, max, max_requirement, m
 VALUES (@part, @result, @ord, @name, @value, @unit, @max, @max_requirement, @min, @min_requirement);
 
 -- name: PartsOf :many
--- PartsOf lists the parts of a run in their order.
-SELECT * FROM part WHERE run = @run ORDER BY kind, ord;
+-- PartsOf lists the parts of a run in their order, each with the message of its commit.
+SELECT sqlc.embed(part), commit_message.message
+FROM part
+LEFT JOIN commit_message ON commit_message.id = part.commit_id
+WHERE part.run = @run
+ORDER BY part.kind, part.ord;
 
 -- name: ResultsOf :many
 -- ResultsOf lists the results of some test runs in the order the tests ran.
@@ -40,10 +44,12 @@ SELECT job.name, run.number, run.started AS run_started, run.ended AS run_ended,
         SELECT FROM run AS newer WHERE newer.job = run.job AND newer.number = run.number AND newer.started > run.started
     ) AS older, coalesce(part.ord, 0)::bigint AS place, coalesce(part.started, run.started)::timestamptz AS since,
     part.id, part.key, part.inside, part.label, part.state, part.started, part.ended, part.commit_id, part.wanted, part.found,
-    part.rebuilt, part.rest
+    part.rebuilt, part.rest, of_run.message AS run_message, of_part.message
 FROM run
 JOIN job ON job.id = run.job
 LEFT JOIN part ON part.run = run.id AND part.state <> 'notrun'
+LEFT JOIN commit_message AS of_run ON of_run.id = run.commit_id
+LEFT JOIN commit_message AS of_part ON of_part.id = part.commit_id
 WHERE job.project = @project AND run.ended IS NOT NULL
     AND (part.kind = @kind::text AND coalesce(part.machine, '-') = @machine::text OR part.id IS NULL AND @kind::text = 'build')
     AND (@newest::boolean OR (coalesce(part.started, run.started), run.started, run.number, job.name, coalesce(part.ord, 0))

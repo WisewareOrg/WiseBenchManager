@@ -48,10 +48,11 @@ const (
 )
 
 var (
-	planLine   = regexp.MustCompile(`^bench-plan (\{.*\})\s*$`)
-	skipLine   = regexp.MustCompile(`^Stage "(.+)" skipped`)
-	agentLine  = regexp.MustCompile(`^Running on (\S+)`)
-	commitLine = regexp.MustCompile(`^Checking out Revision (\w{7,40}) \(.*\)`)
+	planLine    = regexp.MustCompile(`^bench-plan (\{.*\})\s*$`)
+	skipLine    = regexp.MustCompile(`^Stage "(.+)" skipped`)
+	agentLine   = regexp.MustCompile(`^Running on (\S+)`)
+	commitLine  = regexp.MustCompile(`^Checking out Revision (\w{7,40}) \(.*\)`)
+	messageLine = regexp.MustCompile(`^Commit message: "(.*)"$`)
 )
 
 // Console is a run's console as far as it has been read.
@@ -69,6 +70,10 @@ type Console struct {
 	got             map[int]Time
 	// Commits is all that the run checked out, the first one first.
 	Commits []string
+	// Messages has the first line of the message of each of them, as far as Jenkins printed it.
+	Messages map[string]string
+	// unsaid is the commit that a node checked out last, until its message comes; zero stands for no node.
+	unsaid map[int]string
 	// Plan is the JSON of the pipeline's bench-plan line.
 	Plan string
 }
@@ -77,7 +82,7 @@ type Console struct {
 func New() *Console {
 	return &Console{
 		nodes: map[int]*node{}, ended: map[int]bool{}, skipped: map[string]bool{}, agents: map[int]string{},
-		commits: map[int]string{}, got: map[int]Time{},
+		commits: map[int]string{}, got: map[int]Time{}, Messages: map[string]string{}, unsaid: map[int]string{},
 	}
 }
 
@@ -126,12 +131,26 @@ func (c *Console) notice(l Line, n *node) {
 	case strings.HasPrefix(text, "Checking out Revision "):
 		if m := commitLine.FindStringSubmatch(text); m != nil {
 			c.Commits = append(c.Commits, m[1])
+			c.unsaid[n.key()] = m[1]
 			// What Jenkins checks out to read the pipeline is in no node.
 			if n != nil {
 				c.commits[c.block(n)] = m[1]
 			}
 		}
+	case strings.HasPrefix(text, "Commit message: "):
+		if m := messageLine.FindStringSubmatch(text); m != nil && c.unsaid[n.key()] != "" {
+			c.Messages[c.unsaid[n.key()]] = m[1]
+			delete(c.unsaid, n.key())
+		}
 	}
+}
+
+// key is the id of a node, and zero for none.
+func (n *node) key() int {
+	if n == nil {
+		return 0
+	}
+	return n.id
 }
 
 func (n *node) isStage() bool {

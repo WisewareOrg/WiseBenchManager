@@ -249,6 +249,7 @@ func (i *intake) take(ctx context.Context, run store.Run) error {
 	waited(&read, waitsOf(stored), false, read.EndedAt)
 	lacks := i.detail(ctx, time.Minute, from, &read, made)
 	whole := record(run.Key, &read)
+	whole.Layers = overlaid(stored.Layers, made.layers)
 	whole.Details, whole.Complete = richer(stored.Details, made.details), lacks == nil
 	if lacks != nil {
 		unread := i.unread[run.Key]

@@ -92,7 +92,7 @@ func (s *Store) Images(ctx context.Context, project, machine, before string) (*b
 		out.Rows = append(out.Rows, boundary.ImageRow{
 			Job: i.row.Job, Run: called(i.row.Number, i.row.Older, i.row.RunStarted), Number: int(i.row.Number),
 			State: boundary.PartState(i.row.State), StartedAt: i.row.Since.UnixMilli(), DurationMs: between(i.row.Started, i.row.Ended),
-			Commit: i.row.CommitID, Part: i.row.Key, Name: i.Name, Since: i.Since, Changes: i.Changes,
+			Commit: commitOf(i.row.CommitID, i.row.Message), Part: i.row.Key, Name: i.Name, Since: i.Since, Changes: i.Changes,
 		})
 	}
 	return out, err

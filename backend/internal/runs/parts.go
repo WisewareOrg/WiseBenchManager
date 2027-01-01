@@ -29,6 +29,8 @@ type part struct {
 	// calls are the BitBake calls of a build, and inside the test run it was made in.
 	calls  []*bitbake.Call
 	inside *part
+	// printed is what each step of a build printed, or the test that it was made in.
+	printed [][]console.Line
 	// makes is what the plan says that a build makes; nil when it says nothing.
 	makes []product
 	// session is what the tests of a test run did, and reported says that the test report has them.
@@ -45,7 +47,9 @@ type span struct {
 	last, heard console.Time
 	calls       []*bitbake.Call
 	// before is how many of the steps ran before the first BitBake call.
-	before  int
+	before int
+	// printed is what each step wrote before the session, that of the session included.
+	printed [][]console.Line
 	session *steps.Pytest
 	// at is the step that ran the session.
 	at console.Step
@@ -60,7 +64,7 @@ func spans(s *stage) []span {
 		if start >= 0 {
 			own = own[:start]
 		}
-		now.calls = append(now.calls, bitbake.Calls(own)...)
+		now.calls, now.printed = append(now.calls, bitbake.Calls(own)...), append(now.printed, own)
 		if len(now.calls) == 0 {
 			now.before++
 		}
@@ -99,10 +103,11 @@ func (r *run) split(s *stage) {
 	var tests []*part
 	for i, x := range all {
 		if len(x.calls) > 0 || len(all) == 1 {
-			p := &part{kind: build, stage: s, calls: x.calls, steps: x.steps, last: x.last, open: x.session == nil, over: s.over}
+			p := &part{kind: build, stage: s, calls: x.calls, printed: x.printed, steps: x.steps, last: x.last, open: x.session == nil, over: s.over}
 			p.started, p.ended = s.First, s.Last
 			if i > 0 {
 				p.started, p.steps = x.calls[0].Started, x.steps[min(x.before, len(x.steps)):]
+				p.printed = x.printed[x.before:]
 			}
 			if x.session != nil {
 				p.over, p.ended = true, x.session.Started
@@ -200,7 +205,8 @@ func (r *run) within(p *part) {
 		b := &part{
 			kind: build, label: "Build", key: r.unused(p.key + ".build"), lane: p.lane, stage: p.stage, inside: p, calls: calls,
 			started: calls[0].Started, ended: cmp.Or(last.Closed, last.Last), last: last.Last,
-			over: last.Summary != nil || p.over || i < len(p.session.Calls)-1 || !p.session.Building,
+			printed: [][]console.Line{p.session.Printed[i]},
+			over:    last.Summary != nil || p.over || i < len(p.session.Calls)-1 || !p.session.Building,
 		}
 		r.parts = append(r.parts, b)
 	}
@@ -343,7 +349,9 @@ func (r *run) shown(p *part) boundary.Part {
 	if p.stage == nil {
 		return out
 	}
-	out.Commit = boundary.Known(r.commit(p))
+	if id := r.commit(p); id != "" {
+		out.Commit = &boundary.Commit{ID: id, Message: boundary.Known(r.Console.Messages[id])}
+	}
 	out.StartedAt, out.LastOutputAt = p.started, p.last
 	if p.inside != nil {
 		out.Waits = []boundary.Wait{}
@@ -363,6 +371,9 @@ func (p *part) build() boundary.BuildPart {
 	out := boundary.BuildPart{Products: p.products(), Working: []boundary.WorkingStep{}, Failures: []boundary.StepFailure{}}
 	if p.inside != nil {
 		out.Inside = &p.inside.key
+	}
+	if p.stage != nil {
+		out.Warnings = bitbake.Warnings(p.printed...)
 	}
 	for _, c := range p.calls {
 		if n := c.Tasks; n != nil {

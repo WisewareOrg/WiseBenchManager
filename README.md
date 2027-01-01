@@ -94,6 +94,8 @@ The menu at the side leads to each page and folds to a column of icons; on a pho
 
 A page keeps up by itself. When Souschef, Jenkins or a build cache does not answer, it says since when, and keeps what it last showed; when figures cannot be kept, it says why.
 
+Beside each commit stands the first line of its message, as Jenkins prints it when it checks the commit out. Jenkins prints all that comes before the first empty line, joined with spaces. So for a commit without an empty line after its first line, the lines that follow are shown too.
+
 ## What the pipeline tells it
 
 Souschef reads facts from Jenkins and does not infer them from names. Which step failed, and when a stage is over, comes from the stage data, so Jenkins needs the plugin `pipeline-rest-api`. Three things come from the pipeline.

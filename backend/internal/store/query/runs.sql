@@ -34,8 +34,10 @@ GROUP BY job.name, run.id;
 -- name: LoadRun :one
 -- LoadRun gives what is stored of a run; its source is empty where none is known.
 SELECT run.id, (CASE WHEN job.project = job.name THEN '' ELSE job.project END)::text AS source, run.ended, run.state,
-    run.commit_id, run.complete, run.log_gone, run.files_gone_early
-FROM run JOIN job ON job.id = run.job
+    run.commit_id, commit_message.message, run.complete, run.log_gone, run.files_gone_early
+FROM run
+JOIN job ON job.id = run.job
+LEFT JOIN commit_message ON commit_message.id = run.commit_id
 WHERE job.name = @job AND run.number = @number AND run.started = @started;
 
 -- name: FindRun :one

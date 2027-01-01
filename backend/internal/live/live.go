@@ -201,6 +201,7 @@ func (l *Live) Build(job, run, part string) (detail *boundary.BuildDetail, needs
 		if b.Key == part && b.State != boundary.PartStateWaiting && b.State != boundary.PartStateRunning {
 			detail := h.details[part]
 			detail.Images = append([]boundary.BuildImage{}, detail.Images...)
+			detail.Layers = layered(b.Products, h.layers[part])
 			return &detail, new(h.graphs[part]), true
 		}
 	}

@@ -22,6 +22,8 @@ const recordsOf = "records/"
 // made is what the builds of a run did, by their part.
 type made struct {
 	details map[string]boundary.BuildDetail
+	// layers is each layer with its revision, of the builds that listed them.
+	layers map[string]map[string]string
 	// graphs and signatures are of the builds that recorded them.
 	graphs     map[string]boundary.Graph
 	signatures map[string]records.Signatures
@@ -30,7 +32,10 @@ type made struct {
 }
 
 func newMade() *made {
-	return &made{map[string]boundary.BuildDetail{}, map[string]boundary.Graph{}, map[string]records.Signatures{}, map[string]string{}}
+	return &made{
+		details: map[string]boundary.BuildDetail{}, layers: map[string]map[string]string{}, graphs: map[string]boundary.Graph{},
+		signatures: map[string]records.Signatures{}, as: map[string]string{},
+	}
 }
 
 // detail makes the detail of each build that has ended, unless nothing has changed since it was made. All the files it
@@ -51,6 +56,9 @@ func (l *Live) detail(ctx context.Context, limit time.Duration, from runs.Source
 		}
 		files, err := l.files(ctx, run, archive)
 		out.details[b.Key] = records.Detail(b, calls[b.Key], files)
+		if layers := runs.Layers(calls[b.Key]); layers != nil {
+			out.layers[b.Key] = layers
+		}
 		if signatures := files.Signatures(); signatures != nil {
 			out.graphs[b.Key], out.signatures[b.Key] = signatures.Graph(), signatures
 		}
@@ -127,6 +135,28 @@ func richer(was, now map[string]boundary.BuildDetail) map[string]boundary.BuildD
 		d.Rebuilt = kept(old.Rebuilt, d.Rebuilt, func(was, now boundary.Rebuilt) bool { return was.Software == now.Software && was.Causes != nil })
 		d.Images = kept(old.Images, d.Images, func(was, now boundary.BuildImage) bool { return was.Name == now.Name && now.Software == nil })
 		out[part] = d
+	}
+	return out
+}
+
+// overlaid is what was known of each build, with what is known now in its place.
+func overlaid[T any](was, now map[string]T) map[string]T {
+	out := map[string]T{}
+	maps.Copy(out, was)
+	maps.Copy(out, now)
+	return out
+}
+
+// layered says for each product of a build how many layers that was made from. They are compared with others once the run
+// has ended.
+func layered(products []boundary.Product, layers map[string]string) []boundary.ProductLayers {
+	out := []boundary.ProductLayers{}
+	for _, p := range products {
+		of := boundary.ProductLayers{Product: p.Name}
+		if layers != nil {
+			of.Count = new(len(layers))
+		}
+		out = append(out, of)
 	}
 	return out
 }

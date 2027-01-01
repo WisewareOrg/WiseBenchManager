@@ -279,16 +279,34 @@ components:
       properties:
         software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { type: string }, description: By name; null when it was not recorded. }
         needs: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }, description: 'Pairs of places in `software`: the first needs the second. Null when it was not recorded.' }
+    LayerChange:
+      description: A layer that differs from the build before.
+      type: object
+      required: [layer, was, now]
+      properties:
+        layer: { type: string }
+        was: { type: string, nullable: true, description: Its revision in the build before; null when that did not have it. }
+        now: { type: string, nullable: true, description: Its revision now; null when the build does not have it. }
+    ProductLayers:
+      description: The layers that a build of a product was made from.
+      type: object
+      required: [product, count, since, changes]
+      properties:
+        product: { type: string }
+        count: { type: integer, nullable: true, description: How many layers the build has; null when they were not recorded. }
+        since: { nullable: true, allOf: [{ $ref: '#/components/schemas/BuildPlace' }], description: 'The build of the product before it; null when there is none, and until the run has ended.' }
+        changes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/LayerChange' }, description: 'The layers that differ from the build before, by name; null when there is none, when one of the two did not record its layers, and until the run has ended.' }
     BuildDetail:
       description: What a build did that has ended.
       type: object
-      required: [steps, load, missed, rebuilt, images]
+      required: [steps, load, missed, rebuilt, images, layers]
       properties:
         steps: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/BuildStep' }, description: In the order they started; null when their times were not recorded. }
         load: { nullable: true, allOf: [{ $ref: '#/components/schemas/Load' }], description: Null when it was not recorded. }
         missed: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Lookup' }, description: What it did not find in the build caches; null when it was not recorded. }
         rebuilt: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Rebuilt' }, description: 'What it made again, the longest first; null when it was not recorded.' }
         images: { type: array, items: { $ref: '#/components/schemas/BuildImage' }, description: The images that it made. }
+        layers: { type: array, items: { $ref: '#/components/schemas/ProductLayers' }, description: 'One for each of its products, in their order.' }
 
     # What every open page takes from the stream.
     Keeping:
@@ -406,9 +424,16 @@ components:
         startedAt: { $ref: '#/components/schemas/Time' }
         endedAt: { $ref: '#/components/schemas/Time' }
         durationMs: { type: integer, format: int64, nullable: true }
-        commit: { type: string, nullable: true, description: What it built or tested. }
+        commit: { nullable: true, allOf: [{ $ref: '#/components/schemas/Commit' }], description: What it built or tested; null when that is not known. }
         holder: { nullable: true, allOf: [{ $ref: '#/components/schemas/Holder' }], description: What it waits for now. }
         waits: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Wait' }, description: Null when Souschef did not see it before it started. }
+    Commit:
+      description: A commit of the source.
+      type: object
+      required: [id, message]
+      properties:
+        id: { type: string, description: Its whole number. }
+        message: { type: string, nullable: true, description: The first line of its message; null when that was not recorded. }
     Progress:
       description: How many steps of a build are done.
       type: object
@@ -427,7 +452,7 @@ components:
     BuildPart:
       description: What only a build has.
       type: object
-      required: [inside, products, steps, working, lookups, failures]
+      required: [inside, products, steps, working, lookups, failures, warnings]
       properties:
         inside: { type: string, nullable: true, description: The `part` of the test run it was made in. }
         products: { type: array, items: { $ref: '#/components/schemas/Product' } }
@@ -435,6 +460,14 @@ components:
         working: { type: array, items: { $ref: '#/components/schemas/WorkingStep' } }
         lookups: { nullable: true, allOf: [{ $ref: '#/components/schemas/Lookups' }] }
         failures: { type: array, items: { $ref: '#/components/schemas/StepFailure' } }
+        warnings: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Warning' }, description: 'Each different one once, in the order they came; null before it has started, and when it is not known whether it gave any.' }
+    Warning:
+      description: A warning that a build gave.
+      type: object
+      required: [text, count]
+      properties:
+        text: { type: string, description: 'The whole of it, with the software and the step that it names.' }
+        count: { type: integer, description: How often it came. }
     Build:
       description: 'One build in a run: all that it made for one kind of machine, or what one test made.'
       allOf:
@@ -523,7 +556,7 @@ components:
         state: { $ref: '#/components/schemas/PartState' }
         startedAt: { type: integer, format: int64, description: Milliseconds since 1970. }
         endedAt: { $ref: '#/components/schemas/Time' }
-        commit: { type: string, nullable: true }
+        commit: { nullable: true, allOf: [{ $ref: '#/components/schemas/Commit' }], description: Null when it is not known. }
         builds: { type: array, items: { $ref: '#/components/schemas/Build' } }
         tests: { type: array, items: { $ref: '#/components/schemas/TestRun' } }
         files: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/File' }, description: Null when it is not known what it kept. }
@@ -562,7 +595,7 @@ components:
         state: { $ref: '#/components/schemas/PartState' }
         startedAt: { type: integer, format: int64, description: Milliseconds since 1970. }
         durationMs: { type: integer, format: int64, nullable: true }
-        commit: { type: string, nullable: true }
+        commit: { nullable: true, allOf: [{ $ref: '#/components/schemas/Commit' }], description: Null when it is not known. }
     Lookups:
       description: How many outputs a build looked for in the build caches, and how many it found.
       type: object

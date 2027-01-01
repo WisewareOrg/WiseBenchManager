@@ -60,12 +60,13 @@ WITH made AS (
     WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND run.ended IS NOT NULL AND product.made
 )
 SELECT made.part, made.name, made.job, made.number, made.run_started, made.older, made.since::timestamptz AS since, made.place,
-    made.key, made.state, made.started, made.ended, made.commit_id, coalesce(prior.part, 0)::bigint AS prior,
+    made.key, made.state, made.started, made.ended, made.commit_id, commit_message.message, coalesce(prior.part, 0)::bigint AS prior,
     coalesce(prior.job, '')::text AS prior_job, coalesce(prior.number, 0)::bigint AS prior_number,
     coalesce(prior.run_started, made.run_started)::timestamptz AS prior_started, coalesce(prior.older, false)::boolean AS prior_older,
     coalesce(prior.key, '')::text AS prior_key
 FROM made
 LEFT JOIN made AS prior ON prior.part = made.before AND prior.name = made.name
+LEFT JOIN commit_message ON commit_message.id = made.commit_id
 WHERE (sqlc.narg(build)::bigint IS NULL OR made.part = sqlc.narg(build)::bigint)
     AND (@newest::boolean OR (made.since, made.run_started, made.number, made.job, made.place, made.name)
         < (@since::timestamptz, @started::timestamptz, @number::bigint, @job::text, @place::bigint, @name::text))

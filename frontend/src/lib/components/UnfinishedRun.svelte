@@ -6,6 +6,7 @@ While it cannot be read, its times stand still. -->
   import { duration, since } from '#lib/format';
   import { lanes, runName } from '#lib/names';
   import { livePage } from '#lib/paths';
+  import Commit from './Commit.svelte';
   import Panel from './Panel.svelte';
   import PartTile from './PartTile.svelte';
   import RunName from './RunName.svelte';
@@ -30,6 +31,7 @@ While it cannot be read, its times stand still. -->
   <Panel title={runName(run.job, run.run)} bare={rows.length === 0}>
     {#snippet heading()}<RunName job={run.job} run={run.run} />{/snippet}
     {#snippet figure()}
+      <Commit commit={run.commit} brief />
       <span>{unread ? `Cannot be read: ${unread}` : `running ${duration(since(run.startedAt, read))}`}</span>
       <a class="button" href={resolve(livePage(run.job, run.run))}>Open the run</a>
     {/snippet}

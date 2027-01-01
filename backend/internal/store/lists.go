@@ -31,13 +31,13 @@ func (s *Store) Builds(ctx context.Context, project, machine, before string) (*b
 	for _, r := range stored {
 		row := boundary.BuildRow{
 			Job: r.Name, Run: called(r.Number, r.Older, r.RunStarted), Number: int(r.Number), State: boundary.PartState(r.RunState),
-			StartedAt: r.Since.UnixMilli(), DurationMs: between(&r.RunStarted, r.RunEnded), Commit: r.RunCommit,
+			StartedAt: r.Since.UnixMilli(), DurationMs: between(&r.RunStarted, r.RunEnded), Commit: commitOf(r.RunCommit, r.RunMessage),
 			Products: []boundary.Product{}, Failures: []boundary.StepFailure{},
 		}
 		if r.ID != nil {
 			var more rest
 			err = errors.Join(err, json.Unmarshal(r.Rest, &more))
-			row.State, row.DurationMs, row.Commit = boundary.PartState(*r.State), between(r.Started, r.Ended), r.CommitID
+			row.State, row.DurationMs, row.Commit = boundary.PartState(*r.State), between(r.Started, r.Ended), commitOf(r.CommitID, r.Message)
 			row.Part, row.Inside, row.Label, row.Lookups = r.Key, r.Inside, r.Label, lookups(r.Wanted, r.Found)
 			if r.Rebuilt != nil {
 				row.Rebuilt = new(int(*r.Rebuilt))
@@ -64,7 +64,7 @@ func (s *Store) Tests(ctx context.Context, project, machine, before string) (*bo
 	for _, r := range stored {
 		row := boundary.TestRow{
 			Job: r.Name, Run: called(r.Number, r.Older, r.RunStarted), Number: int(r.Number), State: boundary.PartState(*r.State),
-			StartedAt: r.Since.UnixMilli(), DurationMs: between(r.Started, r.Ended), Commit: r.CommitID, Part: *r.Key, Label: *r.Label,
+			StartedAt: r.Since.UnixMilli(), DurationMs: between(r.Started, r.Ended), Commit: commitOf(r.CommitID, r.Message), Part: *r.Key, Label: *r.Label,
 			Failures: []boundary.TestFailure{},
 		}
 		for _, x := range results[*r.ID] {

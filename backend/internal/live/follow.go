@@ -37,10 +37,11 @@ type held struct {
 	made   *made
 	unmade string
 
-	// run is what the pages are told, details what its builds did, graphs what their software needs, unread why it could not be read the last time, and on
+	// run is what the pages are told, details what its builds did, layers what they were made from, graphs what their software needs, unread why it could not be read the last time, and on
 	// its part on each machine that it uses. Live guards them.
 	run     *boundary.Run
 	details map[string]boundary.BuildDetail
+	layers  map[string]map[string]string
 	graphs  map[string]boundary.Graph
 	unread  string
 	on      map[string]string
@@ -109,11 +110,12 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	}
 	waited(run, joined(waitsOf(stored), waitsOf(h.known)), h.whole, h.source.At)
 	now := record(h.Key, run)
-	now.Details = richer(stored.Details, h.known.Details)
+	now.Details, now.Layers = richer(stored.Details, h.known.Details), overlaid(stored.Layers, h.known.Layers)
 	if h.seen {
 		lacks := l.detail(ctx, patience, h.source, run, h.made)
 		tell(&h.unmade, fmt.Sprintf("the files of %s #%d are not read", h.Job, h.Number), lacks)
 		now.Details, now.Graphs = richer(now.Details, h.made.details), h.made.graphs
+		now.Layers = overlaid(now.Layers, h.made.layers)
 		// The signatures are large, and only the intake needs them.
 		clear(h.made.signatures)
 	}
@@ -123,7 +125,7 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	tell(&unread, fmt.Sprintf("%s #%d is not read", h.Job, h.Number), optional(err))
 	on := runs.On(h.source)
 	l.set(func() {
-		h.run, h.details, h.graphs, h.unread, h.on = run, now.Details, maps.Clone(now.Graphs), unread, on
+		h.run, h.details, h.layers, h.graphs, h.unread, h.on = run, now.Details, now.Layers, maps.Clone(now.Graphs), unread, on
 	})
 	if stands := standing(run) + fmt.Sprint(h.made.as); wrong == nil && stands != h.saved {
 		if wrong = l.save(ctx, now); wrong == nil {
@@ -270,6 +272,10 @@ func closed(run *boundary.Run, state boundary.PartState, at console.Time) {
 	for i := range run.Builds {
 		b := &run.Builds[i]
 		b.Working = []boundary.WorkingStep{}
+		// Nobody has read the rest of its log.
+		if b.State == boundary.PartStateRunning && len(b.Warnings) == 0 {
+			b.Warnings = nil
+		}
 		end(&b.Part, len(b.Failures) > 0)
 	}
 	for i := range run.Tests {

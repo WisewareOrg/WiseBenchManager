@@ -39,7 +39,7 @@ type Call struct {
 	Summary *Summary
 	// Started is when BitBake printed its first line, Last its latest, and Closed its closing count.
 	Started, Last, Closed console.Time
-	// Layers is each layer with its revision.
+	// Layers is each layer with its revision; one that is outside git has none and is left out.
 	Layers map[string]string
 	// Ran are the tasks that ran to their end, Restored those that came from the cache, and Running those still open.
 	Ran, Restored, Running []Task
@@ -65,12 +65,19 @@ var (
 	// The path holds the recipe and its version, without an epoch, above the log.
 	unfetchedLine = regexp.MustCompile(`^WARNING: Logfile for failed setscene task is .*/([^/]+)/([^/]+)/temp/log\.do_(\w+)`)
 
+	warningLine = regexp.MustCompile(`^WARNING: (.*)`)
+	// A warning of a task goes on over the lines after it; behind any other BitBake prints its progress.
+	ofTaskLine = regexp.MustCompile(`^\S+ do_\w+: `)
+
 	levelLine = regexp.MustCompile(`^(?:(?:DEBUG|NOTE|WARNING|ERROR|CRITICAL|Summary): |Log data follows:)`)
 	revision  = regexp.MustCompile(`-r[\d.]+$`)
 	epoch     = regexp.MustCompile(`^\d+_`)
 	variant   = regexp.MustCompile(`^nativesdk-|-native$|-cross-.*$`)
 	plainName = regexp.MustCompile(`^(.+?)-\d`)
 )
+
+// outsideGit is what BitBake prints for the revision of a layer that has none.
+const outsideGit = "<unknown>"
 
 // Calls reads each call of BitBake in what a step or a test printed. A call goes on until the next one begins.
 func Calls(lines []console.Line) []*Call {
@@ -84,7 +91,7 @@ func Calls(lines []console.Line) []*Call {
 		from = to
 	}
 	for i, l := range lines {
-		text := l.Text[len(wrapperLine.FindString(l.Text)):]
+		text := unwrapped(l)
 		if begun && strings.HasPrefix(text, "Loading cache") {
 			take(i)
 		}
@@ -93,6 +100,35 @@ func Calls(lines []console.Line) []*Call {
 	take(len(lines))
 	return out
 }
+
+// Warnings are the different warnings in what each of some steps printed, in the order they came first, with how often each
+// came. They are read from every line, since BitBake warns before it says what it builds.
+func Warnings(printed ...[]console.Line) []boundary.Warning {
+	out := []boundary.Warning{}
+	for _, lines := range printed {
+		for i := 0; i < len(lines); i++ {
+			m := warningLine.FindStringSubmatch(unwrapped(lines[i]))
+			if m == nil {
+				continue
+			}
+			whole := []string{m[1]}
+			for ofTaskLine.MatchString(m[1]) && i+1 < len(lines) && !levelLine.MatchString(unwrapped(lines[i+1])) {
+				i++
+				whole = append(whole, unwrapped(lines[i]))
+			}
+			text := strings.TrimRight(strings.Join(whole, "\n"), "\n")
+			if at := slices.IndexFunc(out, func(w boundary.Warning) bool { return w.Text == text }); at >= 0 {
+				out[at].Count++
+			} else {
+				out = append(out, boundary.Warning{Text: text, Count: 1})
+			}
+		}
+	}
+	return out
+}
+
+// unwrapped is a line without what a tool that wraps BitBake puts before it.
+func unwrapped(l console.Line) string { return l.Text[len(wrapperLine.FindString(l.Text)):] }
 
 // Failed says whether a task of the call failed.
 func (c *Call) Failed() bool {
@@ -171,7 +207,7 @@ type said struct {
 }
 
 func (r *reader) line(l console.Line) {
-	text := l.Text[len(wrapperLine.FindString(l.Text)):]
+	text := unwrapped(l)
 	r.hear(text)
 	if !r.begun {
 		if !beginLine.MatchString(text) {
@@ -257,8 +293,11 @@ func (r *reader) configuration(text string) bool {
 			r.Machine = m[2]
 		}
 	default:
-		for _, name := range append(r.blank, m[1]) {
-			r.Layers[name] = m[2]
+		// The branch stands before the revision. The same state can be reached by another name.
+		if revision := m[2][strings.LastIndex(m[2], ":")+1:]; revision != "" && revision != outsideGit {
+			for _, name := range append(r.blank, m[1]) {
+				r.Layers[name] = revision
+			}
 		}
 		r.blank = nil
 	}

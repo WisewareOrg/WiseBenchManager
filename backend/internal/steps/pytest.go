@@ -39,6 +39,8 @@ type Pytest struct {
 	Counts map[string]int
 	// Calls are the BitBake calls in the output of each test that made any; of the whole session when it names no tests.
 	Calls [][]*bitbake.Call
+	// Printed is the output that each of them stands in.
+	Printed [][]console.Line
 	// Building says that the last of them are of the test that is on.
 	Building bool
 
@@ -237,7 +239,7 @@ func (s *session) end(outcome boundary.ResultOutcome, at console.Time) {
 // built keeps the BitBake calls in what the latest test printed.
 func (s *session) built() {
 	if calls := bitbake.Calls(s.output); len(calls) > 0 {
-		s.Calls = append(s.Calls, calls)
+		s.Calls, s.Printed = append(s.Calls, calls), append(s.Printed, s.output)
 	}
 	s.output = nil
 }

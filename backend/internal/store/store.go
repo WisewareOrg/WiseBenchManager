@@ -51,11 +51,13 @@ type Run struct {
 	Project string
 	Ended   *time.Time
 	State   boundary.PartState
-	Commit  *string
+	Commit  *boundary.Commit
 	Builds  []boundary.Build
 	Tests   []boundary.TestRun
 	// Details are what the builds did, by their part; one that has no entry left nothing to tell.
 	Details map[string]boundary.BuildDetail
+	// Layers is each layer with its revision that a build was made from, by the part; one that did not record them has no entry.
+	Layers map[string]map[string]string
 	// Graphs and Signatures are those of the builds, by their part. Save leaves those it is not given as they are, and
 	// Load does not give them.
 	Graphs     map[string]boundary.Graph
@@ -173,19 +175,20 @@ func (s *Store) load(ctx context.Context, run Key) (*Run, error) {
 		return nil, err
 	}
 	out := &Run{
-		Key: run, Project: r.Source, Ended: r.Ended, State: boundary.PartState(r.State), Commit: r.CommitID,
+		Key: run, Project: r.Source, Ended: r.Ended, State: boundary.PartState(r.State), Commit: commitOf(r.CommitID, r.Message),
 		FilesGoneEarly: r.FilesGoneEarly, LogGone: r.LogGone, Complete: r.Complete,
+		Layers: map[string]map[string]string{},
 	}
 	parts, err := s.queries.PartsOf(ctx, r.ID)
 	ids := []int64{}
 	for _, p := range parts {
-		ids = append(ids, p.ID)
+		ids = append(ids, p.Part.ID)
 	}
 	results, unread := s.results(ctx, ids)
 	values, unvalued := s.values(ctx, ids)
 	err = errors.Join(err, unread, unvalued)
 	for _, p := range parts {
-		err = errors.Join(err, out.add(p, results[p.ID], values))
+		err = errors.Join(err, out.add(p, results[p.Part.ID], values))
 	}
 	files, unread := s.queries.FilesOf(ctx, r.ID)
 	if r.FilesGoneEarly != nil {
@@ -206,7 +209,7 @@ func (s *Store) Save(ctx context.Context, run Run) error {
 		q := s.queries.WithTx(tx)
 		job, wrong := q.SaveJob(ctx, repository.SaveJobParams{Name: clean(run.Job), Source: clean(run.Project), Started: run.Started})
 		id, err := q.SaveRun(ctx, repository.SaveRunParams{
-			Job: job, Number: int64(run.Number), Started: run.Started, Ended: run.Ended, State: string(run.State), CommitID: run.Commit,
+			Job: job, Number: int64(run.Number), Started: run.Started, Ended: run.Ended, State: string(run.State), CommitID: idOf(run.Commit),
 			FilesGoneEarly: run.FilesGoneEarly, Complete: run.Complete,
 		})
 		// After a first failure the database refuses the rest.
@@ -216,7 +219,8 @@ func (s *Store) Save(ctx context.Context, run Run) error {
 				Run: id, Ord: int64(i), Path: clean(f.Path), Size: f.Size, Image: f.Image, Gone: f.Deleted,
 			}))
 		}
-		return err
+		// What two runs can both hold up comes last, so that neither waits for the other.
+		return errors.Join(err, keepMessages(ctx, q, run))
 	})
 }
 
@@ -284,7 +288,9 @@ func (s *Store) Build(ctx context.Context, job, run, part string) (*boundary.Bui
 	for _, i := range slices.Backward(images) {
 		out.Images = append(out.Images, i.BuildImage)
 	}
-	return out, errors.Join(err, unread)
+	layers, unlayered := s.layers(ctx, stored)
+	out.Layers = layers
+	return out, errors.Join(err, unread, unlayered)
 }
 
 // find is the past run that goes by a name in its job, or ErrUnknown.

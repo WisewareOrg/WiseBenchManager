@@ -107,6 +107,8 @@ main > [role="status"] { margin-bottom: calc(-1 * var(--s2)); }
 .large { font: 600 26px/30px var(--sans); }
 .amount { margin-left: auto; white-space: nowrap; }
 .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commit { display: flex; min-width: 0; gap: var(--s2); }
+.commit > :first-child { flex: none; }
 .run-name { display: inline-flex; min-width: 0; max-width: 100%; white-space: pre; }
 .run-name > :last-child { flex: none; }
 .result-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -131,6 +133,12 @@ main > [role="status"] { margin-bottom: calc(-1 * var(--s2)); }
 .fold[aria-expanded='false'] .icon { transform: rotate(-90deg); }
 .fold:hover { background: var(--raised); }
 .figure { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; max-width: 100%; gap: 2px var(--s3); margin-left: auto; padding-right: var(--s1); color: var(--ink-2); }
+/* the message of a commit gives way to the title and to what stands beside it */
+@media (min-width: 700px) {
+	.panel > header:has(> .figure .cut) > :first-child { flex: none; max-width: 50%; }
+	.figure:has(.cut) { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; }
+	.figure:has(.cut) > :not(.cut, .commit) { flex: none; }
+}
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding: 2px var(--s3) var(--s3); }
 .card { min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--card); border-radius: var(--r-card); }
 .loading { padding: var(--s3); }

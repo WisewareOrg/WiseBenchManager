@@ -23,17 +23,23 @@ type rest struct {
 	Steps        *boundary.Progress     `json:"steps,omitempty"`
 	Failures     []boundary.StepFailure `json:"failures,omitempty"`
 	Products     []boundary.Product     `json:"products,omitempty"`
-	Total        *int                   `json:"total,omitempty"`
+	// Warnings are null where they are not known, which is not the same as none.
+	Warnings []boundary.Warning `json:"warnings,omitzero"`
+	Total    *int               `json:"total,omitempty"`
 }
 
 // keep adds the parts of a run and their results.
 func keep(ctx context.Context, q *repository.Queries, run int64, of Run) error {
 	var errs []error
 	for i, b := range of.Builds {
-		row, err := rowOf(b.Part, rest{Steps: b.Steps, Failures: b.Failures, Products: b.Products})
+		row, err := rowOf(b.Part, rest{Steps: b.Steps, Failures: b.Failures, Products: b.Products, Warnings: b.Warnings})
 		row.Run, row.Ord, row.Kind, row.Inside = run, int64(i), isBuild, b.Inside
 		if b.Lookups != nil {
 			row.Wanted, row.Found = new(int64(b.Lookups.Wanted)), new(int64(b.Lookups.Found))
+		}
+		if layers := of.Layers[b.Key]; layers != nil {
+			text, unwritten := json.Marshal(layers)
+			row.Layers, err = text, errors.Join(err, unwritten)
 		}
 		detail, told := of.Details[b.Key]
 		if detail.Rebuilt != nil {
@@ -43,7 +49,7 @@ func keep(ctx context.Context, q *repository.Queries, run int64, of Run) error {
 		errs = append(errs, err, failed)
 		errs = append(errs, keepProducts(ctx, q, part, b.Products, detail.Images))
 		if told {
-			detail.Images = nil
+			detail.Images, detail.Layers = nil, nil
 			body, err := json.Marshal(detail)
 			errs = append(errs, err, q.AddDetail(ctx, repository.AddDetailParams{Part: part, Body: body}))
 		}
@@ -83,25 +89,30 @@ func rowOf(p boundary.Part, more rest) (repository.AddPartParams, error) {
 	text, err := json.Marshal(more)
 	return repository.AddPartParams{
 		Key: clean(p.Key), Machine: cleaned(p.Machine), Label: clean(p.Label), State: string(p.State), Started: timeOf(p.StartedAt),
-		Ended: timeOf(p.EndedAt), CommitID: p.Commit, Rest: text,
+		Ended: timeOf(p.EndedAt), CommitID: idOf(p.Commit), Rest: text,
 	}, err
 }
 
 // add gives a run a part that is stored of it.
-func (r *Run) add(row repository.Part, results []repository.Result, values map[tested][]boundary.Value) error {
+func (r *Run) add(stored repository.PartsOfRow, results []repository.Result, values map[tested][]boundary.Value) error {
+	row := stored.Part
 	var more rest
 	err := json.Unmarshal(row.Rest, &more)
 	p := boundary.Part{
 		Key: row.Key, Label: row.Label, Machine: row.Machine, State: boundary.PartState(row.State), LastOutputAt: more.LastOutputAt,
-		StartedAt: moment(row.Started), EndedAt: moment(row.Ended), DurationMs: between(row.Started, row.Ended), Commit: row.CommitID,
+		StartedAt: moment(row.Started), EndedAt: moment(row.Ended), DurationMs: between(row.Started, row.Ended), Commit: commitOf(row.CommitID, stored.Message),
 		Waits: more.Waits,
 	}
 	if row.Kind == isBuild {
 		r.Builds = append(r.Builds, boundary.Build{Part: p, BuildPart: boundary.BuildPart{
 			Inside: row.Inside, Products: listed(more.Products), Steps: more.Steps, Working: []boundary.WorkingStep{},
-			Lookups: lookups(row.Wanted, row.Found), Failures: listed(more.Failures),
+			Lookups: lookups(row.Wanted, row.Found), Failures: listed(more.Failures), Warnings: more.Warnings,
 		}})
-		return err
+		layers, damaged := layersOf(row.Layers)
+		if layers != nil {
+			r.Layers[row.Key] = layers
+		}
+		return errors.Join(err, damaged)
 	}
 	t := boundary.TestRun{Part: p, TestPart: boundary.TestPart{Total: more.Total}}
 	for _, failed := range []bool{true, false} {

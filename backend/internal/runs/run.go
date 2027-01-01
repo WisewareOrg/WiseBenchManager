@@ -168,6 +168,16 @@ func Calls(from Source) map[string][]*bitbake.Call {
 	return out
 }
 
+// Layers gives each layer of a build with its revision; nil when none of its BitBake calls lists them.
+func Layers(calls []*bitbake.Call) map[string]string {
+	for _, c := range calls {
+		if len(c.Layers) > 0 {
+			return c.Layers
+		}
+	}
+	return nil
+}
+
 // On gives the part of a run that is on each machine that the run uses, by the machine's name.
 func On(from Source) map[string]string {
 	out := map[string]string{}
