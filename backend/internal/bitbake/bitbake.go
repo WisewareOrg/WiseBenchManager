@@ -61,7 +61,10 @@ var (
 		`^NOTE: Tasks Summary: Attempted (\d+) tasks of which (\d+) didn't need to be rerun and (?:all succeeded|(\d+) failed)`)
 	errorLine = regexp.MustCompile(`^ERROR: (\S+) do_(\w+): (.*)`)
 	// The path holds the recipe two folders above the log.
-	logLine   = regexp.MustCompile(`^ERROR: .*Logfile of failure stored in: .*/([^/]+)/[^/]+/temp/log\.do_(\w+)`)
+	logLine = regexp.MustCompile(`^ERROR: .*Logfile of failure stored in: .*/([^/]+)/[^/]+/temp/log\.do_(\w+)`)
+	// The path holds the recipe and its version, without an epoch, above the log.
+	unfetchedLine = regexp.MustCompile(`^WARNING: Logfile for failed setscene task is .*/([^/]+)/([^/]+)/temp/log\.do_(\w+)`)
+
 	levelLine = regexp.MustCompile(`^(?:(?:DEBUG|NOTE|WARNING|ERROR|CRITICAL|Summary): |Log data follows:)`)
 	revision  = regexp.MustCompile(`-r[\d.]+$`)
 	epoch     = regexp.MustCompile(`^\d+_`)
@@ -190,6 +193,11 @@ func (r *reader) line(l console.Line) {
 		r.work(text, l.At)
 	} else if strings.HasPrefix(text, "Summary: ") {
 		r.Last = l.At
+	} else if m := unfetchedLine.FindStringSubmatch(text); m != nil {
+		r.Running = slices.DeleteFunc(r.Running, func(t Task) bool {
+			version, same := strings.CutPrefix(t.PF, m[1]+"-")
+			return same && t.Name == m[3] && strings.HasPrefix(epoch.ReplaceAllString(version, ""), m[2]+"-")
+		})
 	}
 }
 
