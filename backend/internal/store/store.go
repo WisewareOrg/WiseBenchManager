@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -132,9 +133,21 @@ func (s *Store) Known(ctx context.Context) ([]Known, error) {
 func (s *Store) Load(ctx context.Context, run Key) (*Run, error) {
 	ctx, cancel := context.WithTimeout(ctx, keepTime)
 	defer cancel()
-	return s.load(ctx, run)
+	out, err := s.load(ctx, run)
+	if err != nil {
+		return nil, err
+	}
+	details, err := s.queries.DetailsOf(ctx, repository.DetailsOfParams{Job: clean(run.Job), Number: int64(run.Number), Started: run.Started})
+	out.Details = map[string]boundary.BuildDetail{}
+	for _, d := range details {
+		var detail boundary.BuildDetail
+		err = errors.Join(err, json.Unmarshal(d.Body, &detail))
+		out.Details[d.Key] = detail
+	}
+	return out, err
 }
 
+// load gives all but what the builds did.
 func (s *Store) load(ctx context.Context, run Key) (*Run, error) {
 	r, err := s.queries.LoadRun(ctx, repository.LoadRunParams{Job: clean(run.Job), Number: int64(run.Number), Started: run.Started})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -210,23 +223,10 @@ func (s *Store) Mark(ctx context.Context, gone []Gone) error {
 func (s *Store) Run(ctx context.Context, job, run string) (*boundary.Run, error) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
-	number, second, dated := strings.Cut(run, "~")
-	n, wrong := strconv.Atoi(number)
-	at := repository.FindRunParams{Job: clean(job), Number: int64(n)}
-	if dated {
-		began, err := strconv.ParseInt(second, 10, 64)
-		at.Second, wrong = &began, errors.Join(wrong, err)
-	}
-	if wrong != nil {
-		return nil, ErrUnknown
-	}
-	started, err := s.queries.FindRun(ctx, at)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrUnknown
-	}
+	key, err := s.find(ctx, job, run)
 	var stored *Run
 	if err == nil {
-		stored, err = s.load(ctx, Key{job, n, started})
+		stored, err = s.load(ctx, key)
 	}
 	if err != nil {
 		return nil, err
@@ -236,15 +236,50 @@ func (s *Store) Run(ctx context.Context, job, run string) (*boundary.Run, error)
 		kept = boundary.LogStateDeleted
 	}
 	return &boundary.Run{
-		Job: job, Run: run, Number: n, Project: cmp.Or(stored.Project, job), State: stored.State, StartedAt: started.UnixMilli(),
+		Job: job, Run: run, Number: key.Number, Project: cmp.Or(stored.Project, job), State: stored.State, StartedAt: key.Started.UnixMilli(),
 		EndedAt: moment(stored.Ended), Commit: stored.Commit, Builds: listed(stored.Builds), Tests: listed(stored.Tests), Log: kept,
 		Files: stored.Files, FilesGoneEarly: stored.FilesGoneEarly != nil && *stored.FilesGoneEarly,
 	}, nil
 }
 
 // Build gives what a build of a past run did, or ErrUnknown.
-func (s *Store) Build(context.Context, string, string, string) (*boundary.BuildDetail, error) {
-	return &boundary.BuildDetail{}, nil
+func (s *Store) Build(ctx context.Context, job, run, part string) (*boundary.BuildDetail, error) {
+	ctx, cancel := context.WithTimeout(ctx, askTime)
+	defer cancel()
+	of, err := s.find(ctx, job, run)
+	var body []byte
+	if err == nil {
+		body, err = s.queries.DetailOfBuild(ctx, repository.DetailOfBuildParams{
+			Job: clean(job), Number: int64(of.Number), Started: of.Started, Part: clean(part),
+		})
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrUnknown
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := &boundary.BuildDetail{}
+	return out, json.Unmarshal(body, out)
+}
+
+// find is the past run that goes by a name in its job, or ErrUnknown.
+func (s *Store) find(ctx context.Context, job, run string) (Key, error) {
+	number, second, dated := strings.Cut(run, "~")
+	n, wrong := strconv.Atoi(number)
+	at := repository.FindRunParams{Job: clean(job), Number: int64(n)}
+	if dated {
+		began, err := strconv.ParseInt(second, 10, 64)
+		at.Second, wrong = &began, errors.Join(wrong, err)
+	}
+	if wrong != nil {
+		return Key{}, ErrUnknown
+	}
+	started, err := s.queries.FindRun(ctx, at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrUnknown
+	}
+	return Key{job, n, started}, err
 }
 
 // Projects lists the projects that have a past run.

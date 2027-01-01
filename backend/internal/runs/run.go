@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/bitbake"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/steps"
@@ -154,6 +155,15 @@ func Read(from Source) boundary.Run {
 		} else {
 			out.Tests = append(out.Tests, boundary.TestRun{Part: shown, TestPart: p.tests()})
 		}
+	}
+	return out
+}
+
+// Calls gives the BitBake calls of each build of a run, by its part.
+func Calls(from Source) map[string][]*bitbake.Call {
+	out := map[string][]*bitbake.Call{}
+	for _, p := range read(from).parts {
+		out[p.key] = p.calls
 	}
 	return out
 }

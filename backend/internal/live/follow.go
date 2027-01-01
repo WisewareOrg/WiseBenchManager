@@ -32,16 +32,21 @@ type held struct {
 	// begun is closed once it has been asked for the first time.
 	begun chan struct{}
 
-	// run is what the pages are told, unread why it could not be read the last time, and on its part on each machine that
-	// it uses. Live guards them.
-	run    *boundary.Run
-	unread string
-	on     map[string]string
+	// made is what its builds did, as it was made from what is in reading, and unmade why some of it could not be.
+	made   *made
+	unmade string
+
+	// run is what the pages are told, details what its builds did, unread why it could not be read the last time, and on
+	// its part on each machine that it uses. Live guards them.
+	run     *boundary.Run
+	details map[string]boundary.BuildDetail
+	unread  string
+	on      map[string]string
 }
 
 // follow starts to follow a run, until its end is stored. Until it is read, all that is said of it is that it goes on.
 func (l *Live) follow(ctx context.Context, run store.Key) *held {
-	h := &held{Key: run, reading: newReading(patience), known: &store.Run{}, begun: make(chan struct{})}
+	h := &held{Key: run, reading: newReading(patience), known: &store.Run{}, made: newMade(), begun: make(chan struct{})}
 	h.reading.console.Watched = true
 	h.source = runs.Source{Job: run.Job, Console: h.reading.console}
 	h.source.Build = runs.Build{Number: run.Number, Building: true, Timestamp: console.Time(run.Started.UnixMilli())}
@@ -102,13 +107,19 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	}
 	waited(run, joined(waitsOf(stored), waitsOf(h.known)), h.whole, h.source.At)
 	now := record(h.Key, run)
+	now.Details = richer(stored.Details, h.known.Details)
+	if h.seen {
+		lacks := l.detail(ctx, patience, h.source, run, h.made)
+		tell(&h.unmade, fmt.Sprintf("the files of %s #%d are not read", h.Job, h.Number), lacks)
+		now.Details = richer(now.Details, h.made.details)
+	}
 	h.known = &now
 	// Jenkins can say for a moment that it has no such run; whether it is gone is for the list to say.
 	unread := h.unread
 	tell(&unread, fmt.Sprintf("%s #%d is not read", h.Job, h.Number), optional(err))
 	on := runs.On(h.source)
-	l.set(func() { h.run, h.unread, h.on = run, unread, on })
-	if stands := standing(run); wrong == nil && stands != h.saved {
+	l.set(func() { h.run, h.details, h.unread, h.on = run, now.Details, unread, on })
+	if stands := standing(run) + fmt.Sprint(h.made.as); wrong == nil && stands != h.saved {
 		if wrong = l.save(ctx, now); wrong == nil {
 			h.saved = stands
 			if now.Ended != nil {

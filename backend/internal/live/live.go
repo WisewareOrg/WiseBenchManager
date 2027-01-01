@@ -168,10 +168,34 @@ func (l *Live) now() boundary.Now {
 func (l *Live) OnNow(job, run string) *boundary.Run {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	var out *boundary.Run
+	if h := l.named(job, run); h != nil {
+		return h.run
+	}
+	return nil
+}
+
+// Build gives what a build did of a run that goes on, or whose end is not stored yet; nil when the run has no such build,
+// or the build has not ended. Held says whether there is such a run.
+func (l *Live) Build(job, run, part string) (detail *boundary.BuildDetail, held bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	h := l.named(job, run)
+	if h == nil {
+		return nil, false
+	}
+	for _, b := range h.run.Builds {
+		if b.Key == part && b.State != boundary.PartStateWaiting && b.State != boundary.PartStateRunning {
+			return new(h.details[part]), true
+		}
+	}
+	return nil, true
+}
+
+func (l *Live) named(job, run string) *held {
+	var out *held
 	for k, h := range l.held {
-		if k.Job == job && h.run.Run == run && (out == nil || h.run.StartedAt > out.StartedAt) {
-			out = h.run
+		if k.Job == job && h.run.Run == run && (out == nil || h.run.StartedAt > out.run.StartedAt) {
+			out = h
 		}
 	}
 	return out

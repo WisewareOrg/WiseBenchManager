@@ -50,9 +50,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/live", s.stream)
 	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) { return s.named(r) }))
 	mux.HandleFunc("GET /api/runs/{job}/{run}/log", s.log)
-	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}", ask(func(r *http.Request) (any, error) {
-		return past(s.Past.Build(r.Context(), r.PathValue("job"), r.PathValue("run"), r.PathValue("part")))
-	}))
+	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}", ask(s.build))
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
 	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/builds/{before}", ask(func(r *http.Request) (any, error) {
@@ -85,6 +83,20 @@ func (s Server) run(ctx context.Context, job, run string) (*boundary.Run, error)
 		return on, nil
 	}
 	return s.Past.Run(ctx, job, run)
+}
+
+// build is what a build did that has ended, also while its run goes on.
+func (s Server) build(r *http.Request) (any, error) {
+	s.ready(r)
+	job, run, part := r.PathValue("job"), r.PathValue("run"), r.PathValue("part")
+	detail, held := s.Live.Build(job, run, part)
+	if !held {
+		return past(s.Past.Build(r.Context(), job, run, part))
+	}
+	if detail == nil {
+		return nil, store.ErrUnknown
+	}
+	return detail, nil
 }
 
 // topic is what a stream says of a topic; nil when it is unknown. `run:<job>/<run>` is a run, also once it has ended.

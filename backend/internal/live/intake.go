@@ -239,15 +239,27 @@ func (i *intake) take(ctx context.Context, run store.Run) error {
 		i.unread[run.Key] = unread
 		return nil
 	}
-	delete(i.open, run.Key)
-	delete(i.unread, run.Key)
-	if err == nil {
-		read := runs.Read(from)
-		keepKnown(&read, stored)
-		waited(&read, waitsOf(stored), false, read.EndedAt)
-		whole := record(run.Key, &read)
-		whole.Complete = true
+	if err != nil {
+		delete(i.open, run.Key)
+		delete(i.unread, run.Key)
+		return nil
+	}
+	read, made := runs.Read(from), newMade()
+	keepKnown(&read, stored)
+	waited(&read, waitsOf(stored), false, read.EndedAt)
+	lacks := i.detail(ctx, time.Minute, from, &read, made)
+	whole := record(run.Key, &read)
+	whole.Details, whole.Complete = richer(stored.Details, made.details), lacks == nil
+	if lacks != nil {
+		unread := i.unread[run.Key]
+		tell(&unread, fmt.Sprintf("the files of %s #%d are not taken in", run.Job, run.Number), lacks)
+		i.unread[run.Key] = unread
+		if len(stored.Builds) > 0 {
+			return nil
+		}
 		return i.store(ctx, whole)
 	}
-	return nil
+	delete(i.open, run.Key)
+	delete(i.unread, run.Key)
+	return i.store(ctx, whole)
 }

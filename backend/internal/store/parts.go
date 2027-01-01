@@ -35,8 +35,12 @@ func keep(ctx context.Context, q *repository.Queries, run int64, of Run) error {
 		if b.Lookups != nil {
 			row.Wanted, row.Found = new(int64(b.Lookups.Wanted)), new(int64(b.Lookups.Found))
 		}
-		_, failed := q.AddPart(ctx, row)
+		part, failed := q.AddPart(ctx, row)
 		errs = append(errs, err, failed)
+		if detail, told := of.Details[b.Key]; told {
+			body, err := json.Marshal(detail)
+			errs = append(errs, err, q.AddDetail(ctx, repository.AddDetailParams{Part: part, Body: body}))
+		}
 	}
 	for i, t := range of.Tests {
 		row, err := rowOf(t.Part, rest{Total: t.Total})

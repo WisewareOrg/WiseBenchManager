@@ -59,6 +59,10 @@ var (
 	taskLine    = regexp.MustCompile(`^NOTE: recipe (\S+): task do_(\w+): (Started|Succeeded|Failed|Skipped)`)
 	summaryLine = regexp.MustCompile(
 		`^NOTE: Tasks Summary: Attempted (\d+) tasks of which (\d+) didn't need to be rerun and (?:all succeeded|(\d+) failed)`)
+	errorLine = regexp.MustCompile(`^ERROR: (\S+) do_(\w+): (.*)`)
+	// The path holds the recipe two folders above the log.
+	logLine   = regexp.MustCompile(`^ERROR: .*Logfile of failure stored in: .*/([^/]+)/[^/]+/temp/log\.do_(\w+)`)
+	levelLine = regexp.MustCompile(`^(?:(?:DEBUG|NOTE|WARNING|ERROR|CRITICAL|Summary): |Log data follows:)`)
 	revision  = regexp.MustCompile(`-r[\d.]+$`)
 	epoch     = regexp.MustCompile(`^\d+_`)
 	variant   = regexp.MustCompile(`^nativesdk-|-native$|-cross-.*$`)
@@ -119,6 +123,11 @@ func Read(lines []console.Line) *Call {
 		r.line(l)
 	}
 	c.nameRecipes()
+	for i := range c.Ran {
+		if c.Ran[i].Failed {
+			c.Ran[i].Reason = r.reason(c.Ran[i])
+		}
+	}
 	return c
 }
 
@@ -130,10 +139,20 @@ type reader struct {
 	// revision printed after them.
 	header bool
 	blank  []string
+	// said is what tasks said of their failure. To message goes on what an error said, to block the log after it.
+	said           []*said
+	message, block *said
+}
+
+// said is an error of a task, which goes by its PF, or the end of its log, which goes by its recipe.
+type said struct {
+	pf, recipe, task string
+	lines            []string
 }
 
 func (r *reader) line(l console.Line) {
 	text := l.Text[len(wrapperLine.FindString(l.Text)):]
+	r.hear(text)
 	if !r.begun {
 		if !beginLine.MatchString(text) {
 			return
@@ -155,6 +174,48 @@ func (r *reader) line(l console.Line) {
 	} else if strings.HasPrefix(text, "Summary: ") {
 		r.Last = l.At
 	}
+}
+
+// hear keeps what a line says of a failure. Only the first line of an error names its task; the others are its own up to
+// the next line that has a level.
+func (r *reader) hear(text string) {
+	if part, in := strings.CutPrefix(text, "|"); in && r.block != nil {
+		r.block.lines = append(r.block.lines, strings.TrimPrefix(part, " "))
+		return
+	}
+	if !levelLine.MatchString(text) {
+		if r.message != nil {
+			r.message.lines = append(r.message.lines, text)
+		}
+		return
+	}
+	r.message = nil
+	if text == "Log data follows:" {
+		return
+	}
+	r.block = nil
+	if m := logLine.FindStringSubmatch(text); m != nil {
+		r.block = &said{recipe: m[1], task: m[2]}
+		r.said = append(r.said, r.block)
+	} else if m := errorLine.FindStringSubmatch(text); m != nil {
+		r.message = &said{pf: m[1], task: m[2], lines: []string{m[3]}}
+		r.said = append(r.said, r.message)
+	}
+}
+
+// reason is the whole of what a task said of its failure, its errors before the end of its log; nil when it said nothing.
+func (r *reader) reason(of Task) *string {
+	var messages, log []string
+	for _, s := range r.said {
+		switch {
+		case s.task != of.Name:
+		case s.pf == of.PF:
+			messages = append(messages, s.lines...)
+		case s.recipe == of.Recipe:
+			log = append(log, s.lines...)
+		}
+	}
+	return boundary.Known(strings.Trim(strings.Join(append(messages, log...), "\n"), "\n"))
 }
 
 // configuration reads one line of the block BitBake prints before it runs, and says whether the block goes on. Layers
