@@ -11,11 +11,13 @@
     of: Named;
     /** What the address names of the part. */
     tab: string | undefined;
+    /** The test that the address names; empty for none. */
+    test: string;
     now: number;
     /** The address of this page with a part chosen, and what is shown of it. */
     pageOf: (...part: string[]) => string;
   }
-  const { run, of, tab, now, pageOf }: Props = $props();
+  const { run, of, tab, test, now, pageOf }: Props = $props();
   const part = $derived(of.part);
 
   /** What is said of a part that has nothing else to show; empty for any other. */
@@ -30,5 +32,5 @@
 {:else if isBuild(part)}
   <BuildView {run} {of} build={part} {tab} {now} {pageOf} />
 {:else}
-  <TestsView {run} {of} tests={part} {now} />
+  <TestsView {run} {of} tests={part} {test} {now} />
 {/if}

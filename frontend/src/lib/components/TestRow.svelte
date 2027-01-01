@@ -4,7 +4,7 @@
   import type { TestRow } from '#lib/boundary';
   import { duration, moment } from '#lib/format';
   import { testFile } from '#lib/names';
-  import { runPage } from '#lib/paths';
+  import { runPage, testPage } from '#lib/paths';
   import { fails, OUTCOMES } from '#lib/results';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
@@ -61,7 +61,9 @@
         <ul class="list" aria-label="Failures">
           {#each failures as failure, i (i)}
             <StandsOut as="li" look="red" class="row result">
-              <ResultLabel result={failure} />
+              <a class="of-run" href={resolve(testPage(job, run, part, failure.test))}>
+                <ResultLabel result={failure} />
+              </a>
               <span class="file" title={failure.test}>{testFile(failure.test)}</span>
               <Reason text={failure.reason ?? 'reason not recorded'} />
             </StandsOut>

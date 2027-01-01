@@ -1,5 +1,6 @@
 <!-- @component A past run. -->
 <script lang="ts">
+  import { page } from '$app/state';
   import { getRun, type Run } from '#lib/boundary';
   import Loading from '#lib/components/Loading.svelte';
   import PageHead from '#lib/components/PageHead.svelte';
@@ -16,6 +17,8 @@
   /** Why there is no run to show; empty while it is on its way. */
   let trouble = $state('');
 
+  /** The test that the address names; empty for none. */
+  const test = $derived(page.url.searchParams.get('test') ?? '');
   const chosen = $derived(run && chosenPart(run, params.part)?.part);
   /** The kind of machine that the chosen part is for; null while that is not known. */
   const kind = $derived(run && chosen ? { project: run.project, machine: chosen.machine ?? '-' } : null);
@@ -40,7 +43,7 @@
 <PageHead section={chosen && !isBuild(chosen) ? 'Tests' : 'Builds'} {kind} run={params} />
 <div class="panels">
   {#if run}
-    <RunView {run} part={params.part} tab={params.tab} now={live.time} {pageOf} />
+    <RunView {run} part={params.part} {test} tab={params.tab} now={live.time} {pageOf} />
   {:else if trouble}
     <p>{trouble}</p>
   {:else}

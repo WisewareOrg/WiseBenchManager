@@ -15,11 +15,13 @@ and its log. -->
     part: string | undefined;
     /** What the address names of that part. */
     tab: string | undefined;
+    /** The test of it that the address names; empty for none. */
+    test?: string;
     now: number;
     /** The address of this page with a part chosen, and what is shown of it. */
     pageOf: (...part: string[]) => string;
   }
-  const { run, part, tab, now, pageOf }: Props = $props();
+  const { run, part, tab, test = '', now, pageOf }: Props = $props();
 
   /** What is chosen where the address names no part. It stays so while the run goes on. */
   const first = untrack(() => firstChoice(run));
@@ -29,7 +31,7 @@ and its log. -->
 <HeadPanel {run} {chosen} {now} {pageOf} />
 {#if chosen}
   {#key chosen.part.part}
-    <PartView {run} of={chosen} {tab} {now} {pageOf} />
+    <PartView {run} of={chosen} {tab} {test} {now} {pageOf} />
   {/key}
 {/if}
 <FilesPanel {run} />
