@@ -17,6 +17,19 @@ paths:
         '200': { description: The run, content: { application/json: { schema: { $ref: '#/components/schemas/Run' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/runs/{job}/{run}/log:
+    parameters:
+      - { $ref: '#/components/parameters/Job' }
+      - { $ref: '#/components/parameters/WithRun' }
+    get:
+      operationId: getLog
+      summary: The whole log of a run, as far as Jenkins has it.
+      responses:
+        '200': { description: The log, content: { text/plain: { schema: { type: string } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '410': { $ref: '#/components/responses/Deleted' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/Storage' }
   /api/caches/missing:
     get:
       operationId: getMissing
@@ -75,6 +88,7 @@ components:
     Before: { name: before, in: path, required: true, description: '`0` for the newest rows, or the `next` of the page before.', schema: { type: string } }
   responses:
     Unknown: { description: Souschef holds no such thing., content: { text/plain: { schema: { type: string } } } }
+    Deleted: { description: Jenkins no longer has it., content: { text/plain: { schema: { type: string } } } }
     Upstream: { description: Jenkins or bakery did not answer., content: { text/plain: { schema: { type: string } } } }
     Storage: { description: Souschef cannot read its storage., content: { text/plain: { schema: { type: string } } } }
   schemas:
@@ -377,11 +391,10 @@ components:
     File:
       description: A file that a run kept.
       type: object
-      required: [path, size, image, deleted]
+      required: [path, size, deleted]
       properties:
         path: { type: string }
         size: { type: integer, format: int64, nullable: true }
-        image: { type: boolean, description: It is an image. }
         deleted: { type: boolean, description: Jenkins no longer has it. }
     LogState:
       description: Whether Jenkins still has the log.

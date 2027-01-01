@@ -54,6 +54,7 @@ func (s Server) Handler() http.Handler {
 		}
 		return past(s.Past.Run(r.Context(), job, run))
 	}))
+	mux.HandleFunc("GET /api/runs/{job}/{run}/log", s.log)
 	mux.HandleFunc("GET /api/caches/missing", ask(func(*http.Request) (any, error) { return s.Builds.Missing(), nil }))
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
 	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
@@ -63,7 +64,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/tests/{before}", ask(func(r *http.Request) (any, error) {
 		return past(s.Past.Tests(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("before")))
 	}))
-	mux.HandleFunc("GET /download/{job}/{number}/{path...}", s.download)
+	mux.HandleFunc("GET /download/{job}/{run}/{path...}", s.download)
 	mux.Handle("GET /api/", http.NotFoundHandler())
 	mux.HandleFunc("GET /", s.pages)
 	return mux
@@ -71,7 +72,7 @@ func (s Server) Handler() http.Handler {
 
 // number is the number of the run in the address of a request; zero, which names no run, when it is none.
 func number(r *http.Request) int {
-	n, err := strconv.Atoi(r.PathValue("number"))
+	n, err := strconv.Atoi(r.PathValue("run"))
 	if err != nil {
 		return 0
 	}
@@ -159,6 +160,11 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 }
 
 var notInAName = regexp.MustCompile(`[^\w.-]`)
+
+// log passes on what a run printed.
+func (s Server) log(w http.ResponseWriter, _ *http.Request) {
+	answer(w, nil, store.ErrUnknown)
+}
 
 // download passes on a file a run archived, so the browser needs neither the address of Jenkins nor an account there.
 func (s Server) download(w http.ResponseWriter, r *http.Request) {

@@ -41,6 +41,10 @@ type Run struct {
 	Commit  *string
 	Builds  []boundary.Build
 	Tests   []boundary.TestRun
+	// Files are the files the run kept, and FilesGoneEarly says that it had some which were deleted before they were
+	// seen; both are nil until its list of files has been read once.
+	Files          []boundary.File
+	FilesGoneEarly *bool
 	// Complete says that all that Jenkins had of the run has been read.
 	Complete bool
 }
