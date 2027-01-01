@@ -741,8 +741,8 @@ func TestTheResultsOfATestRun(t *testing.T) {
 	each := pytest("collected 8 items / 1 deselected / 7 selected", file+"::test_ok PASSED [ 14%]", file+"::TestA::test_error[X-1] ERROR [ 28%]",
 		file+"::test_skip SKIPPED (no ladder) [ 42%]", file+"::test_bad FAILED [ 57%]", file+"::test_xfail XFAIL [ 71%]", file+"::test_xpass XPASS [ 85%]")
 	inOrder := []string{
-		file + "::TestA::test_error[X-1] error", file + "::test_bad failed",
-		file + "::test_ok passed", file + "::test_skip skipped", file + "::test_xfail skipped", file + "::test_xpass passed",
+		file + "::test_ok passed", file + "::TestA::test_error[X-1] error", file + "::test_skip skipped", file + "::test_bad failed",
+		file + "::test_xfail skipped", file + "::test_xpass passed",
 	}
 	for name, c := range map[string]struct {
 		prints []string
@@ -1344,7 +1344,7 @@ func TestTheReportCompletesWhatTheConsoleLost(t *testing.T) {
 	})
 
 	same(t, "results", results(run), map[string][]string{"apple.check": {
-		"checks/quick/test_a.py::TestA::test_lost failed", "checks/quick/test_a.py::test_x passed", "checks/quick/test_a.py::TestA::test_mended passed",
+		"checks/quick/test_a.py::test_x passed", "checks/quick/test_a.py::TestA::test_lost failed", "checks/quick/test_a.py::TestA::test_mended passed",
 	}})
 	for _, x := range only(t, run.Tests).Results {
 		if x.Name == "test_x" && (x.Ms == nil || *x.Ms != 1500) {
