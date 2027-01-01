@@ -34,6 +34,16 @@ var source string
 
 var page = template.Must(template.New("").Parse(source))
 
+// vault keeps the sign-ins, each under the hash of its token.
+type vault interface {
+	KeepSession(ctx context.Context, token []byte, until, used time.Time) error
+	// Session gives store.ErrUnknown for a sign-in that is not stored.
+	Session(ctx context.Context, token []byte) (until, used time.Time, err error)
+	UseSession(ctx context.Context, token []byte, used time.Time) error
+	EndSessions(ctx context.Context, tokens [][]byte) error
+	EndOldSessions(ctx context.Context, until, used time.Time, but [][]byte) error
+}
+
 type session struct {
 	until, used time.Time
 	// open are the requests being answered, each with what ends it.
@@ -45,13 +55,15 @@ type SignIn struct {
 	provider   *provider // nil when there is none
 	noPassword bool
 	secure     bool
+	past       vault
 
 	mu       sync.Mutex
 	sessions map[string]*session
 }
 
-// Guard answers for next: without a session only its health check can be reached.
-func (s *SignIn) Guard(next http.Handler) http.Handler {
+// Guard answers for next: without a session only its health check can be reached. The sessions are kept in past.
+func (s *SignIn) Guard(past vault, next http.Handler) http.Handler {
+	s.past = past
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", next)
 	mux.HandleFunc("POST /auth/logout", s.logout)

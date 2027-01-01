@@ -101,7 +101,7 @@ func assemble(ctx context.Context, env func(string) string, pages string, over h
 	ctx, cancel := context.WithCancel(ctx)
 	var loops sync.WaitGroup
 	loops.Go(func() { all.Run(ctx) })
-	return guard.Guard(answers.Handler()), func() {
+	return guard.Guard(past, answers.Handler()), func() {
 		cancel()
 		loops.Wait()
 		past.Close()
