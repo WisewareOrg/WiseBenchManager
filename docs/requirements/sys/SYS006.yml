@@ -10,12 +10,11 @@ rationale: |
   beside the runs. Managing them is another program's job, and two managers would work against each
   other.
 ref: ''
-reviewed: c-y4zmz76phli93dotgzGvljHDvmKIzr0ehJJYUzJJI=
-status: proposed
+reviewed: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
+status: accepted
 text: |
-  Souschef shall give a read-only view of the space in the caches, with a way from there to the
-  server that manages them.
+  Souschef shall give a read-only view of the space in the caches.
 verification-justification: |
-  Test. It rests on the checks beneath it that the space is shown and kept current, that nothing is
-  changed, and that the way to the cache server is there.
+  Test. It rests on the checks beneath it that the space is shown and kept current and that nothing
+  is changed.
 verification-method: test

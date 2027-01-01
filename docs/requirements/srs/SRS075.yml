@@ -4,7 +4,7 @@ header: |
   From a run to the CI server
 level: 2.12
 links:
-- SYS002: 63JSgTTWCjPh4dimGqmafqnlDBzweevuTU2rKlOKJOs=
+- SYS002: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
 normative: true
 rationale: |
   The CI server is where a run is started again or stopped, which Souschef does not do, and a person

@@ -4,7 +4,7 @@ header: |
   Space of each build cache
 level: 6.1
 links:
-- SYS006: c-y4zmz76phli93dotgzGvljHDvmKIzr0ehJJYUzJJI=
+- SYS006: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
 normative: true
 rationale: |
   A build cache that has run empty makes builds slow, and one that grows takes space from everything
