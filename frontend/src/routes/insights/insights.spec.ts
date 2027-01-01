@@ -99,7 +99,7 @@ test('shows the values in the order given, with their requirement, their test an
     margins: [
       margin({ value: wake, latest: shares(0.5, null, -0.25) }),
       margin({ test: 'checks/board/test_noise.py::test_hums[TST020]', value: supply, latest: shares(0.02) }),
-      margin({ latest: shares(0.4, 1 / 3) }),
+      margin({ test: `${BOOTS}[SRS012]`, latest: shares(0.4, 1 / 3) }),
     ],
   });
 
