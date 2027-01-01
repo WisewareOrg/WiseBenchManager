@@ -1,6 +1,6 @@
 /** What holds for every page alike: each has a row in each of these tables. */
-import { getGetBuildsUrl, getGetProjectsUrl } from '../lib/boundary';
-import { buildsPage } from '../../tests/support/addresses';
+import { getGetBuildsUrl, getGetProjectsUrl, getGetRunUrl, type Run } from '../lib/boundary';
+import { buildsPage, livePage, runPage } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { standingOut } from '../../tests/support/standing-out';
 import {
@@ -8,6 +8,7 @@ import {
   build,
   buildRow,
   cache,
+  ended,
   holder,
   images,
   now,
@@ -16,6 +17,7 @@ import {
   run,
   status,
   testRun,
+  value,
 } from '../../tests/support/views';
 
 const ORCHARD = project();
@@ -25,8 +27,48 @@ test.beforeEach(async ({ page, souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 
-const ended = { startedAt: at('11:00:00'), durationMs: 54_000 };
+const JOB = 'group/orchard';
+const TOPIC = `run:${JOB}/7`;
+const over = { startedAt: at('11:00:00'), durationMs: 54_000 };
 const waiting = { state: 'waiting', startedAt: null, holder: holder() } as const;
+
+/** A run with a failed part, and a failed test run with something of every kind in it. */
+const mixed = (of: Partial<Run>): Run => {
+  const max = { kind: 'max', bound: 60, requirement: 'SRS012' } as const;
+  const values = [
+    value(),
+    value({ name: 'wake time', value: 75, limits: [{ ...max, distance: -15 }], left: -0.25, standing: 'beyond' }),
+    value({ name: 'sleep time', value: 57, limits: [{ ...max, distance: 3 }], left: 0.05, standing: 'close' }),
+  ];
+  const results = [
+    result({ name: 'test_dries', order: 2, outcome: 'failed', ms: 62_000, reason: 'wet' }),
+    result({ name: 'test_climbs', order: 1, outcome: 'skipped', ms: null }),
+    result({ order: 3, values }),
+  ];
+  return ended({
+    builds: [
+      build({ ...over, state: 'passed' }),
+      build({ part: 'apple.third', label: 'Tools', ...over, state: 'stopped' }),
+    ],
+    tests: [
+      testRun({ state: 'failed', durationMs: 120_000, total: 3, results }),
+      testRun({ part: 'apple.soak', label: 'Soak tests', startedAt: null, state: 'notrun' }),
+    ],
+    ...of,
+  });
+};
+/** What stands out of the failed test run on the page of its run. */
+const failedTests = [
+  'failed',
+  'Board tests, failed, 2 m 00 s',
+  '1 failed',
+  'Dries, failed, 1 m 02 s',
+  'Dries 1 m 02 s wet',
+  'Measured values',
+  '-25 %',
+  'Measured values',
+  '5 %',
+];
 
 /** Each page with something of every kind in it, and all that may stand out there, from the top down. */
 const loud: Record<string, { at: string; given: (souschef: Souschef) => void; out: string[] }> = {
@@ -37,9 +79,9 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
       const failed = result({ name: 'test_dries[TST034]', order: 1, outcome: 'failed', ms: 62_000, reason: 'wet' });
       const broke = result({ name: 'test_holds', order: 2, outcome: 'error', ms: 5000, reason: 'the rig is gone' });
       const builds = [
-        build({ ...ended, state: 'passed' }),
-        build({ part: 'apple.second', label: 'Bundle', ...ended, state: 'failed' }),
-        build({ part: 'apple.third', label: 'Tools', ...ended, state: 'stopped' }),
+        build({ ...over, state: 'passed' }),
+        build({ part: 'apple.second', label: 'Bundle', ...over, state: 'failed' }),
+        build({ part: 'apple.third', label: 'Tools', ...over, state: 'stopped' }),
         build({ part: 'pear.compile', machine: 'pear', ...silent }),
         build({ part: 'pear.second', machine: 'pear', ...waiting }),
       ];
@@ -54,9 +96,9 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
             result({ name: 'test_lasts', order: 5, outcome: 'running', ms: null, startedAt: at('11:50:00') }),
           ],
         }),
-        testRun({ part: 'apple.host', label: 'Host tests', ...ended, state: 'failed' }),
+        testRun({ part: 'apple.host', label: 'Host tests', ...over, state: 'failed' }),
         testRun({ part: 'apple.soak', label: 'Soak tests', startedAt: null, state: 'notrun' }),
-        testRun({ part: 'apple.lint', label: 'Lint', ...ended, state: 'unknown' }),
+        testRun({ part: 'apple.lint', label: 'Lint', ...over, state: 'unknown' }),
       ];
       souschef.send(
         'status',
@@ -95,6 +137,34 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
       'Not read since 11:56, may be out of date',
       'Not read since 11:58, may be out of date',
     ],
+  },
+  'a past run': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const files = [{ path: 'disk.img', size: 812, image: true, deleted: true }];
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: mixed({ state: 'failed', log: 'deleted', files }) });
+    },
+    out: ['failed', ...failedTests],
+  },
+  'a past run with a test run that broke down': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const tests = [testRun({ state: 'failed', durationMs: 120_000, total: 1, results: [result()] })];
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'failed', tests }) });
+    },
+    out: ['failed', 'failed', 'Board tests, failed, 2 m 00 s', 'broke down'],
+  },
+  'an unfinished run': {
+    at: livePage(JOB, '7', 'pear.compile'),
+    given: (souschef) => {
+      const silent = { silent: true, lastOutputAt: at('11:26:00') };
+      const builds = [
+        build({ part: 'pear.compile', machine: 'pear', ...silent }),
+        build({ part: 'pear.b', machine: 'pear', ...waiting }),
+      ];
+      souschef.send(TOPIC, mixed({ state: 'running', endedAt: null, builds }));
+    },
+    out: [...failedTests.slice(0, 2), 'silent for 34 m', 'silent for 34 m'],
   },
 };
 for (const [name, { at: address, given, out }] of Object.entries(loud)) {
@@ -157,6 +227,67 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       'Kept images': ['Not recorded'],
     },
   },
+  'a past run': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const unknown = {
+        commit: null,
+        startedAt: null,
+        endedAt: null,
+        durationMs: null,
+        lastOutputAt: null,
+        waits: null,
+      };
+      souschef.answers({
+        [getGetRunUrl(JOB, '7')]: ended({
+          state: 'unknown',
+          endedAt: null,
+          commit: null,
+          files: null,
+          tests: [testRun({ ...unknown, state: 'unknown', machine: null, total: null, results: null })],
+        }),
+      });
+    },
+    says: {
+      'orchard #7': [
+        'unknown',
+        'commit not recorded',
+        'how long is not recorded',
+        'Board tests not recorded',
+        'What Board tests waited for is not recorded.',
+      ],
+      'Board tests Unknown machine': ['Not recorded', 'commit not recorded'],
+      'Room left to each limit': ['Not recorded'],
+      'Files of this run': ['Not recorded'],
+    },
+  },
+  'a past run whose tests measured nothing': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const mute = result({ outcome: 'failed', ms: null });
+      const waits = [{ from: at('11:00:00'), until: at('11:00:22'), holder: holder({ text: '' }) }];
+      const tests = [testRun({ state: 'failed', durationMs: 60_000, total: null, results: [mute], waits })];
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'failed', tests }) });
+    },
+    says: {
+      'orchard #7': ['Board tests waited 22 s; for what is not recorded.'],
+      'Board tests apple': ['Boots not recorded reason not recorded'],
+      'Room left to each limit': ['Not recorded'],
+    },
+  },
+  'an unfinished run': {
+    at: livePage(JOB, '7'),
+    given: (souschef) => {
+      souschef.send(
+        TOPIC,
+        run({ commit: null, files: null, builds: [build({ steps: null, startedAt: null, waits: null })] }),
+      );
+    },
+    says: {
+      'orchard #7': ['commit not recorded', 'Build not recorded', 'What Build waited for is not recorded.'],
+      'Build apple': ['Not recorded', 'No step reported yet'],
+    },
+  },
 };
 for (const [name, { at: address, given, says }] of Object.entries(gaps)) {
   test(`says what is not recorded, and makes nothing up: ${name}`, async ({ page, souschef }) => {
@@ -191,6 +322,22 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
     shows: 'orchard #1',
     for: ['/api/live?t=status', getGetBuildsUrl(ORCHARD.project, 'apple', '0')],
   },
+  'a past run': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: ended() });
+    },
+    shows: 'orchard #7',
+    for: ['/api/live?t=status', getGetRunUrl(JOB, '7')],
+  },
+  'an unfinished run': {
+    at: livePage(JOB, '7'),
+    given: (souschef) => {
+      souschef.send(TOPIC, run());
+    },
+    shows: 'orchard #7',
+    for: [`/api/live?t=status&t=${TOPIC}`],
+  },
 };
 for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(asks)) {
   test(`keeps what goes on and the past apart: ${name}`, async ({ page, souschef }) => {
@@ -200,7 +347,8 @@ for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(
     await expect(page.getByRole('main')).toContainText(shows);
     await expect.poll(() => souschef.asked()).toContain(`GET ${getGetProjectsUrl()}`);
 
-    const asked = new Set(souschef.asked());
-    expect([...asked].sort()).toEqual([getGetProjectsUrl(), ...wanted].map((one) => `GET ${one}`).sort());
+    const asked = new Set(souschef.asked().map((one) => decodeURIComponent(one)));
+    const expected = [getGetProjectsUrl(), ...wanted].map((one) => `GET ${decodeURIComponent(one)}`);
+    expect([...asked].sort()).toEqual(expected.sort());
   });
 }

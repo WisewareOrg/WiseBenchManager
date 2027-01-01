@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { getGetProjectsUrl, type KeptImages } from '../lib/boundary';
+import { livePage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, test } from '../../tests/support/souschef';
 import { at, build, cache, holder, images, now, result, run, testRun } from '../../tests/support/views';
@@ -299,6 +300,24 @@ test('keeps up by itself, and leaves what was opened open', async ({ page, sousc
   souschef.send('now', now());
   await expect(page.getByText(IDLE)).toBeVisible();
   await expect(titles(page)).toHaveText(['Running and waiting', 'Build caches', 'Kept images']);
+});
+
+test('leads to the page of a run and of each of its parts', async ({ page, souschef }) => {
+  const waits = testRun({ state: 'waiting', startedAt: null, holder: holder() });
+  souschef.send('now', now({ runs: [run({ builds: [build()], tests: [waits] })] }));
+
+  await page.goto('/');
+
+  const shown = panel(page, 'orchard #7');
+  await expect(shown.getByRole('link', { name: 'Open the run' })).toHaveAttribute(
+    'href',
+    livePage('group/orchard', '7'),
+  );
+  await expect(rows(shown, 'apple').getByRole('link')).toHaveCount(1);
+  await expect(rows(shown, 'apple').getByRole('link')).toHaveAttribute(
+    'href',
+    livePage('group/orchard', '7', 'apple.compile'),
+  );
 });
 
 test('folds a panel, which then still says the main thing', async ({ page, souschef }) => {

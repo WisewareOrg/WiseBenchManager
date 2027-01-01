@@ -12,6 +12,7 @@ import type {
   Run,
   Status,
   TestRun,
+  Value,
 } from '../../src/lib/boundary';
 
 /** A time of the day on which every test takes place, which is noon there. */
@@ -160,5 +161,20 @@ export const holder = (over: Partial<Holder> = {}): Holder => ({
   text: 'Waiting for next available executor',
   parts: [],
   machines: [],
+  ...over,
+});
+
+/** A run that passed: from 9:00 to 10:00, as long as nothing else is said. */
+export const ended = (over: Partial<Run> = {}): Run =>
+  run({ state: 'passed', startedAt: at('09:00:00'), endedAt: at('10:00:00'), ...over });
+
+/** A measured value with a largest limit, of which a third is left. */
+export const value = (over: Partial<Value> = {}): Value => ({
+  name: 'boot time',
+  value: 40,
+  unit: 's',
+  limits: [{ kind: 'max', bound: 60, requirement: 'SRS012', distance: 20 }],
+  left: 1 / 3,
+  standing: 'within',
   ...over,
 });
