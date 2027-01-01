@@ -46,7 +46,7 @@ Found on 2026-12-31, in the build tree of a product with about 5,470 tasks for e
 
 | Criterion | Signature files | Distilled file |
 |---|---|---|
-| Space for each board and build | about 37 MB | about 1.5 MB (450 signatures gave 120 kB) |
+| Space for each board and build | about 41 MB (7.5 kB for each of 993 files) | about 1.5 MB (450 signatures gave 120 kB) |
 | Causes and dependencies | yes | yes: a changed hash leads to the changed input by its digest, or to the needed task that changed |
 | What an input was before and after | yes, the value of a variable | no, only that it changed |
 | Lookups that failed | no, a signature does not say what was looked for | yes, the build adds them |
