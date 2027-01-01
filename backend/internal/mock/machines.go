@@ -64,15 +64,19 @@ func (m *Mock) Queue(job, why string) (starts func()) {
 	}
 }
 
-// Queue says in Jenkins' words why a stage has no machine yet. It holds until the stage gets one or is over.
+// Queue says in Jenkins' words why a stage has no machine yet. It holds until the stage gets one or is over; an empty
+// reason takes the item out of the queue.
 func (r *Run) Queue(stage int, why string) {
 	r.mock.mu.Lock()
 	defer r.mock.mu.Unlock()
-	for _, q := range r.mock.queue {
-		if q.run == r && q.stage == stage {
-			q.why = why
-			return
-		}
+	same := func(q *queued) bool { return q.run == r && q.stage == stage }
+	if why == "" {
+		r.mock.queue = slices.DeleteFunc(r.mock.queue, same)
+		return
+	}
+	if i := slices.IndexFunc(r.mock.queue, same); i >= 0 {
+		r.mock.queue[i].why = why
+		return
 	}
 	r.mock.queue = append(r.mock.queue, &queued{job: r.job.name, run: r, stage: stage, why: why, since: time.Now()})
 }
