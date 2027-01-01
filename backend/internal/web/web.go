@@ -58,6 +58,12 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/tests/{before}", ask(func(r *http.Request) (any, error) {
 		return past(s.Past.Tests(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("before")))
 	}))
+	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/insights", ask(func(r *http.Request) (any, error) {
+		return past(s.Past.Insights(r.Context(), r.PathValue("project"), r.PathValue("machine")))
+	}))
+	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/tests/of/{test}", ask(func(r *http.Request) (any, error) {
+		return past(s.Past.Test(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("test")))
+	}))
 	mux.HandleFunc("GET /download/{job}/{run}/{path...}", s.download)
 	mux.Handle("GET /api/", http.NotFoundHandler())
 	mux.HandleFunc("GET /", s.pages)

@@ -71,6 +71,29 @@ paths:
         '200': { description: 'Up to 100 of them, the newest first.', content: { application/json: { schema: { $ref: '#/components/schemas/TestRows' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/machines/{machine}/insights:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
+    get:
+      operationId: getInsights
+      summary: How reliable the tests held of late on one kind of machine are, and what room is left to the limits.
+      responses:
+        '200': { description: The rankings, content: { application/json: { schema: { $ref: '#/components/schemas/Insights' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
+  /api/projects/{project}/machines/{machine}/tests/of/{test}:
+    parameters:
+      - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
+      - { name: test, in: path, required: true, description: The `test` of a Result., schema: { type: string } }
+    get:
+      operationId: getTest
+      summary: What one test did in every past run on one kind of machine.
+      responses:
+        '200': { description: The history, content: { application/json: { schema: { $ref: '#/components/schemas/TestHistory' } } } }
+        '404': { $ref: '#/components/responses/Unknown' }
+        '503': { $ref: '#/components/responses/Storage' }
 components:
   parameters:
     Job: { name: job, in: path, required: true, description: The full name of the Jenkins job., schema: { type: string } }
@@ -520,3 +543,88 @@ components:
         test: { type: string }
         name: { type: string }
         reason: { type: string, nullable: true }
+    RunOutcome:
+      description: How a test ended in a past run.
+      type: object
+      required: [job, run, outcome]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        outcome: { $ref: '#/components/schemas/ResultOutcome' }
+    Reliability:
+      description: How often a test passes.
+      type: object
+      required: [test, name, passes, runs, share, latest]
+      properties:
+        test: { type: string }
+        name: { type: string }
+        passes: { type: integer, description: How many of the runs it passed in. }
+        runs: { type: integer, description: 'How many past runs carried it out, of the latest 50 at most.' }
+        share: { type: number, format: double, description: 'The passes among those runs, from 0 to 1.' }
+        latest: { type: array, items: { $ref: '#/components/schemas/RunOutcome' }, description: 'The latest past runs that held it, 16 at most, the oldest first.' }
+    RunLeft:
+      description: What a value had left of its limit in a past run.
+      type: object
+      required: [job, run, left]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        left: { type: number, format: double, nullable: true, description: Null when the run did not measure it or its limit has no share. }
+    Margin:
+      description: A measured value as it was measured last.
+      type: object
+      required: [test, value, job, run, at, latest]
+      properties:
+        test: { type: string }
+        value: { $ref: '#/components/schemas/Value' }
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        at: { type: integer, format: int64, description: 'When the run started, in milliseconds since 1970.' }
+        latest: { type: array, items: { $ref: '#/components/schemas/RunLeft' }, description: 'The latest past runs that held its test, 16 at most, the oldest first.' }
+    Insights:
+      description: The tests held in the 30 days up to the latest past run that held one.
+      type: object
+      required: [until, reliability, margins, zero]
+      properties:
+        until: { allOf: [{ $ref: '#/components/schemas/Time' }], description: When that run started; null when there is none. }
+        reliability: { type: array, items: { $ref: '#/components/schemas/Reliability' }, description: The least reliable first. }
+        margins: { type: array, items: { $ref: '#/components/schemas/Margin' }, description: 'The values with a limit other than zero, the least left first.' }
+        zero: { type: array, items: { $ref: '#/components/schemas/Margin' }, description: The values with a limit of zero. }
+    PastResult:
+      description: A result of a test in a past run.
+      type: object
+      required: [job, run, at, outcome, ms, reason]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        at: { type: integer, format: int64, description: 'When the run started, in milliseconds since 1970.' }
+        outcome: { $ref: '#/components/schemas/ResultOutcome' }
+        ms: { type: integer, format: int64, nullable: true }
+        reason: { type: string, nullable: true }
+    Point:
+      description: A value in a past run that held its test.
+      type: object
+      required: [job, run, at, value]
+      properties:
+        job: { type: string }
+        run: { type: string, description: What the run goes by in addresses. }
+        at: { type: integer, format: int64, description: 'When the run started, in milliseconds since 1970.' }
+        value: { nullable: true, allOf: [{ $ref: '#/components/schemas/Value' }], description: Null when it was not measured. }
+    ValueHistory:
+      description: A measured value from run to run.
+      type: object
+      required: [name, unit, points]
+      properties:
+        name: { type: string }
+        unit: { type: string, nullable: true, description: The unit it was measured in last. }
+        points: { type: array, items: { $ref: '#/components/schemas/Point' } }
+    TestHistory:
+      description: 'What a test did in the past runs, the oldest first.'
+      type: object
+      required: [results, share, passes, runs, values]
+      properties:
+        results: { type: array, items: { $ref: '#/components/schemas/PastResult' } }
+        share: { type: number, format: double, nullable: true, description: 'As in the ranking; null when no run carried it out.' }
+        passes: { type: integer }
+        runs: { type: integer }
+        values: { type: array, items: { $ref: '#/components/schemas/ValueHistory' } }
