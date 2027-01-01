@@ -4,7 +4,7 @@ header: |
   With and without a sign-in
 level: 7.1.1
 links:
-- SRS016: UWDOFeQGlULZJS3V7WRgWjkC5wrMGvIMEkcbAQaIU7Y=
+- SRS016: 0FgWltFWeZjYS32aX4GuFI5EEsFH3q6Cdgy4fu6VwJU=
 normative: true
 rationale: |
   A file or a live update is as easily left open as a page, so each kind is asked for.

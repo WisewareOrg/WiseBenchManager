@@ -9,11 +9,11 @@ normative: true
 rationale: |
   One way around the sign-in would make the rest of it worthless.
 ref: ''
-reviewed: AyoG9ngEdocqx17fjvcpexd_PIuf0vJrDeomRKYwq_Y=
+reviewed: VCKMqUqkXkOmQmxsobSjACUgKXIdx7VWqIN-TKOMSoc=
 status: accepted
 text: |
-  Souschef shall give the data and files of runs, images and caches only to a person who is signed
-  in.
+  Souschef shall give the data and files of runs, images, caches and machines only to a person who is
+  signed in.
 verification-justification: |
   Test. Its check asks for each kind of data and file with and without a valid sign-in.
 verification-method: test
