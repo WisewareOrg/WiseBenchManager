@@ -9,6 +9,7 @@ import type {
   ImageRow,
   Insights,
   KeptImages,
+  LatestResult,
   MadeAgain,
   Margin,
   Now,
@@ -20,6 +21,7 @@ import type {
   Run,
   Status,
   TestHistory,
+  TestRow,
   TestRun,
   Value,
 } from '../../src/lib/boundary';
@@ -59,6 +61,35 @@ export const buildRow = (over: Partial<BuildRow> = {}): BuildRow => ({
   lookups: null,
   rebuilt: null,
   failures: [],
+  ...over,
+});
+
+/** A line of the past test runs: one of a single test, which passed. */
+export const testRow = (over: Partial<TestRow> = {}): TestRow => ({
+  job: 'orchard',
+  run: '1',
+  number: 1,
+  state: 'passed',
+  startedAt: Date.parse('2030-01-14T09:00:00Z'),
+  durationMs: 120_000,
+  commit: null,
+  part: 'apple.check',
+  label: 'Board tests',
+  strip: [{ outcome: 'passed', ms: 41_000 }],
+  failures: [],
+  ...over,
+});
+
+/** The latest result of a set of tests: its only test passed. */
+export const latestResult = (over: Partial<LatestResult> = {}): LatestResult => ({
+  label: 'Board tests',
+  job: 'orchard',
+  run: '1',
+  part: 'apple.check',
+  at: Date.parse('2030-01-14T09:00:00Z'),
+  state: 'passed',
+  passed: 1,
+  failed: 0,
   ...over,
 });
 

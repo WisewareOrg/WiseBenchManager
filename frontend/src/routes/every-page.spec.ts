@@ -5,15 +5,27 @@ import {
   getGetImagesUrl,
   getGetImageUrl,
   getGetInsightsUrl,
+  getGetLatestUrl,
   getGetProjectsUrl,
   getGetRebuiltUrl,
   getGetRunUrl,
+  getGetTestsUrl,
   type ImageHistory,
   type ImageRow,
+  type LatestResult,
   type MadeAgain,
   type Run,
+  type TestRow,
 } from '../lib/boundary';
-import { buildsPage, cachesPage, imagesPage, insightsPage, livePage, runPage } from '../../tests/support/addresses';
+import {
+  buildsPage,
+  cachesPage,
+  imagesPage,
+  insightsPage,
+  livePage,
+  runPage,
+  testsPage,
+} from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { standingOut } from '../../tests/support/standing-out';
 import {
@@ -28,6 +40,7 @@ import {
   imageRow,
   images,
   insights,
+  latestResult,
   madeAgain,
   margin,
   now,
@@ -37,6 +50,7 @@ import {
   result,
   run,
   status,
+  testRow,
   testRun,
   value,
 } from '../../tests/support/views';
@@ -84,6 +98,13 @@ const pictured = (souschef: Souschef, rows: ImageRow[], history: ImageHistory = 
   souschef.answers({
     [getGetImagesUrl(ORCHARD.project, 'apple', '0')]: { rows, next: null },
     [getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image')]: history,
+  });
+};
+/** Answers for the page of the tests: its rows, and the latest result of each set. */
+const tested = (souschef: Souschef, rows: TestRow[], results: LatestResult[] = []): void => {
+  souschef.answers({
+    [getGetTestsUrl(ORCHARD.project, 'apple', '0')]: { rows, next: null },
+    [getGetLatestUrl(ORCHARD.project, 'apple')]: results,
   });
 };
 /** Answers for the page of the caches: the builds of the image, and what is made again. */
@@ -215,6 +236,45 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       );
     },
     out: ['orchard #3'],
+  },
+  'past tests': {
+    at: testsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      const failed = { outcome: 'failed', ms: 1000 } as const;
+      const passed = { outcome: 'passed', ms: 1000 } as const;
+      const skipped = { outcome: 'skipped', ms: null } as const;
+      const failures = [{ test: 'dries', name: 'test_dries', reason: 'wet' }];
+      tested(
+        souschef,
+        [
+          testRow({ run: '5', number: 5, state: 'failed', strip: [passed, failed, skipped], failures }),
+          testRow({ run: '4', number: 4, state: 'failed', strip: [passed] }),
+          testRow({ run: '3', number: 3, state: 'stopped', strip: [passed, { outcome: 'unfinished', ms: null }] }),
+          testRow({ run: '2', number: 2, state: 'unknown', strip: null }),
+          testRow(),
+        ],
+        [
+          latestResult({ state: 'failed', failed: 3 }),
+          latestResult({ label: 'Host tests', state: 'failed', passed: null }),
+          latestResult({ label: 'Lint' }),
+        ],
+      );
+    },
+    opens: 'orchard #5',
+    out: [
+      'failed',
+      '3 failed',
+      'failed',
+      'failed',
+      'failed',
+      'orchard #5',
+      '1 passed, 1 failed, 1 skipped',
+      '1 failed',
+      'Dries wet',
+      'failed',
+      'orchard #4',
+      'broke down',
+    ],
   },
   'what the tests tell': {
     at: insightsPage(ORCHARD.project, 'apple'),
@@ -479,6 +539,24 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       'Images, run by run': ['1 left out: changes not recorded'],
     },
   },
+  'past tests': {
+    at: testsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      const nothing = { strip: null, durationMs: null };
+      tested(
+        souschef,
+        [testRow({ ...nothing, state: 'unknown' }), testRow({ ...nothing, run: '2', number: 2, state: 'failed' })],
+        [latestResult({ passed: null })],
+      );
+    },
+    says: {
+      'Latest results': ['Board tests not recorded orchard #1'],
+      'Tests, run by run': [
+        'orchard #1 Board tests not recorded not recorded',
+        'orchard #2 Board tests not recorded not recorded',
+      ],
+    },
+  },
   'what the tests tell': {
     at: insightsPage(ORCHARD.project, 'apple'),
     given: (souschef) => {
@@ -605,6 +683,18 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
       '/api/live?t=status',
       getGetImagesUrl(ORCHARD.project, 'apple', '0'),
       getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image'),
+    ],
+  },
+  'past tests': {
+    at: testsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      tested(souschef, [testRow()]);
+    },
+    shows: 'orchard #1',
+    for: [
+      '/api/live?t=status',
+      getGetTestsUrl(ORCHARD.project, 'apple', '0'),
+      getGetLatestUrl(ORCHARD.project, 'apple'),
     ],
   },
   'what the tests tell': {

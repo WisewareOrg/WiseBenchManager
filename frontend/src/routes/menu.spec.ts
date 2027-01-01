@@ -1,6 +1,21 @@
 import type { Locator, Page } from '@playwright/test';
-import { getGetBuildsUrl, getGetProjectsUrl, getGetRebuiltUrl, getGetRunUrl } from '../lib/boundary';
-import { buildsPage, cachesPage, imagesPage, insightsPage, livePage, runPage } from '../../tests/support/addresses';
+import {
+  getGetBuildsUrl,
+  getGetLatestUrl,
+  getGetProjectsUrl,
+  getGetRebuiltUrl,
+  getGetRunUrl,
+  getGetTestsUrl,
+} from '../lib/boundary';
+import {
+  buildsPage,
+  cachesPage,
+  imagesPage,
+  insightsPage,
+  livePage,
+  runPage,
+  testsPage,
+} from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { at, build, ended, madeAgain, now, project, run, testRun } from '../../tests/support/views';
 
@@ -9,7 +24,7 @@ const machine = (name: string): { machine: string; products: [] } => ({ machine:
 const ORCHARD = project({ machines: [machine('apple'), machine('pear'), machine('-')] });
 const MEADOW = project({ project: 'meadow', name: 'meadow', machines: [machine('clover')] });
 const APPLES = buildsPage(ORCHARD.project, 'apple');
-const TOP = ['Souschef', 'Fold the menu', 'Live', 'Insights', 'Builds', 'Images', 'Caches', 'Sign out'];
+const TOP = ['Souschef', 'Fold the menu', 'Live', 'Insights', 'Builds', 'Tests', 'Images', 'Caches', 'Sign out'];
 const PHONE = { width: 390, height: 844 };
 
 const menu = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
@@ -69,6 +84,8 @@ test('shows what is below a section once it is pressed, and stays on the page un
 const others: Record<string, string> = {
   // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
   Insights: insightsPage(ORCHARD.project, 'apple'),
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
+  Tests: testsPage(ORCHARD.project, 'apple'),
   // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
   Images: imagesPage(ORCHARD.project, 'apple'),
 };
@@ -166,13 +183,20 @@ test('says so where there is nothing below a section yet', async ({ page, sousch
   await expect(menu(page)).toContainText('None yet');
 });
 
-test('has the opened past run below the kind of machine of the chosen part', async ({ page, souschef }) => {
+test('has the opened past run below the kind of machine of the chosen part, a build or a test run', async ({
+  page,
+  souschef,
+}) => {
   const builds = [build({ state: 'passed', startedAt: at('09:00:00'), durationMs: 1000 })];
   const tests = [
     testRun({ part: 'pear.check', machine: 'pear', state: 'passed', startedAt: at('09:10:00'), durationMs: 1000 }),
   ];
   const title = page.getByRole('heading', { level: 1 });
-  souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ builds, tests }) });
+  souschef.answers({
+    [getGetRunUrl(JOB, '7')]: ended({ builds, tests }),
+    [getGetTestsUrl(ORCHARD.project, 'pear', '0')]: { rows: [], next: null },
+    [getGetLatestUrl(ORCHARD.project, 'pear')]: [],
+  });
   await page.goto(runPage(JOB, '7', 'apple.compile'));
   await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'orchard #7', 'pear', 'Unknown machine'));
   await expect(here(page)).toHaveText(['orchard #7']);
@@ -182,8 +206,13 @@ test('has the opened past run below the kind of machine of the chosen part', asy
     .getByRole('main')
     .getByRole('link', { name: /Board tests/ })
     .click();
-  await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'orchard #7', 'Unknown machine'));
-  await expect(title).toHaveText('Builds / orchard #7');
+  await expect.poll(() => offered(page)).toEqual(below('Tests', 'apple', 'pear', 'orchard #7', 'Unknown machine'));
+  await expect(title).toHaveText('Tests / orchard #7');
+  await title.getByRole('link', { name: 'Tests' }).click();
+  await expect(page).toHaveURL(testsPage(ORCHARD.project, 'pear'));
+  await expect(here(page)).toHaveText(['pear']);
+  await page.goBack();
+  await expect(title).toHaveText('Tests / orchard #7');
 
   await page.goBack();
   await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'orchard #7', 'pear', 'Unknown machine'));
