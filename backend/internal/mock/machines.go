@@ -64,8 +64,8 @@ func (m *Mock) Queue(job, why string) (starts func()) {
 	}
 }
 
-// Queue says in Jenkins' words why a stage has no machine yet. It holds until the stage gets one or is over; an empty
-// reason takes the item out of the queue.
+// Queue says in Jenkins' words why a stage has no machine yet, or a branch that takes one before its first stage. It
+// holds until that gets one or is over; an empty reason takes the item out of the queue.
 func (r *Run) Queue(stage int, why string) {
 	r.mock.mu.Lock()
 	defer r.mock.mu.Unlock()
@@ -112,7 +112,12 @@ func (m *Mock) items() []object {
 				continue
 			}
 			at += fmt.Sprintf("%d/", q.run.number)
-			name = fmt.Sprintf("%s #%d (%s)", strings.ReplaceAll(q.job, "/", " » "), q.run.number, label)
+			name = fmt.Sprintf("%s #%d", strings.ReplaceAll(q.job, "/", " » "), q.run.number)
+			if label == "" {
+				name = "part of " + name
+			} else {
+				name += " (" + label + ")"
+			}
 		}
 		out = append(out, object{
 			"id": i + 1, "why": q.why, "inQueueSince": q.since.UnixMilli(), "stuck": false, "task": object{"name": name, "url": at},

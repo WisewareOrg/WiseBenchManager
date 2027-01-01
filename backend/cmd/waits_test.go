@@ -284,6 +284,36 @@ func TestWhichChangeIsANewCause(t *testing.T) {
 	}
 }
 
+// A pipeline can take a machine for a whole lane, before its first stage. Jenkins' queue then does not name the lane.
+func TestALaneThatWaitsForItsMachineBeforeItsFirstStage(t *testing.T) {
+	inHouse(t, func(h *house) {
+		const off = "machine, bigbox offline"
+		bigbox, rig := h.mock.Machine("bigbox", "big"), h.mock.Machine("rig1", "rig")
+		bigbox.Offline("Unplugged")
+		h.start()
+		run := h.mock.Run("group/orchard", orchard)
+		c := run.Console
+		c.Plan(`{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","runs_on":"big"}]},{"lane":"pear","steps":[{"id":"check","kind":"test","runs_on":"rig"}]}]}`)
+		apple, pear := c.Branch("apple"), c.Branch("pear")
+		run.Queue(apple, "All nodes of label ‘big’ are offline")
+		s := h.watch("run:group/orchard/1")
+		h.wait()
+
+		both := shown[boundary.Run](s, "run:group/orchard/1")
+		same(t, "what holds the build", cause(both.Builds[0].Holder), off)
+		same(t, "what holds the test run of the other lane", cause(both.Tests[0].Holder), "jenkins")
+
+		rig.Use(run)
+		c.On(pear, "rig1")
+		c.Step(c.Stage(pear, "check (pear)", ""), "+ pytest -v checks", "===== test session starts =====")
+		h.wait()
+
+		one := shown[boundary.Run](s, "run:group/orchard/1")
+		same(t, "the other lane", []any{one.Tests[0].State, cause(one.Tests[0].Holder)}, []any{boundary.PartStateRunning, "nothing"})
+		assertWaited(h.t, "what the build has waited for", one.Builds[0].Waits, off+`, "All nodes of label ‘big’ are offline"`)
+	})
+}
+
 func TestAMachineInTheHandsOfARunThatCannotBeRead(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.mock.Fail("/jenkins/job/pear/1", mock.Refuses)

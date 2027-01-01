@@ -149,7 +149,7 @@ func (c *Console) Branch(name string) int {
 }
 
 // Stage opens a stage in a branch, or in none when in is zero, once the stage before it there has ended. It runs on a
-// machine, or still waits for one when that is empty.
+// machine; when that is empty it has the machine of its branch, or still waits for one.
 func (c *Console) Stage(in int, name, machine string) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -160,7 +160,7 @@ func (c *Console) Stage(in int, name, machine string) int {
 	return s.id
 }
 
-// On gives a stage the machine that it waited for.
+// On gives a stage, or a branch outside its stages, the machine that it waited for.
 func (c *Console) On(stage int, machine string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -174,7 +174,11 @@ func (c *Console) on(s *block, machine string) {
 
 func (c *Console) stage(in int, name string) *block {
 	c.closeIn(in)
-	id := c.open(c.last+1, in, "{ ("+name+")", name)
+	around := in
+	if b := c.block(in); b != nil {
+		around = b.node
+	}
+	id := c.open(c.last+1, around, "{ ("+name+")", name)
 	s := &block{id: id, in: in, node: id, stage: name, opened: c.at}
 	if c.now != nil {
 		s.opened = c.now()
@@ -281,7 +285,8 @@ func (c *Console) find(id int) (*block, *step) {
 	panic(fmt.Sprintf("the mock console has no stage or step %d", id))
 }
 
-// waits says whether a stage still has no machine, and gives its name.
+// waits says whether a stage, or a branch that takes a machine before its first stage, still has no machine. It gives the
+// name of the stage; that of a branch is empty, as Jenkins does not tell it.
 func (c *Console) waits(stage int) (name string, waits bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -349,7 +354,7 @@ func (c *Console) stages() []object {
 	out := []object{}
 	for _, b := range c.blocks {
 		if b.stage != "" {
-			out = append(out, b.view(c.at))
+			out = append(out, c.view(b))
 		}
 	}
 	return out
@@ -368,15 +373,20 @@ func (c *Console) summary(id string) object {
 	for _, s := range b.steps {
 		steps = append(steps, object{"id": strconv.Itoa(s.id), "status": s.status})
 	}
-	out := b.view(c.at)
+	out := c.view(b)
 	out["stageFlowNodes"] = steps
 	return out
 }
 
-func (b *block) view(now time.Time) object {
+// view is a stage in Jenkins' summary. Of the stages that are open at once, in branches beside each other, only the one
+// that started last is said to go on; each other one reads as if it had ended well.
+func (c *Console) view(b *block) object {
 	status, ended := cmp.Or(b.status, success), b.ended
 	if !b.over {
-		status, ended = "IN_PROGRESS", now
+		status, ended = success, c.at
+		if last := slices.IndexFunc(c.blocks, func(o *block) bool { return o.stage != "" && o.id > b.id }); last < 0 {
+			status = "IN_PROGRESS"
+		}
 	}
 	return object{
 		"id": strconv.Itoa(b.id), "name": b.stage, "status": status,

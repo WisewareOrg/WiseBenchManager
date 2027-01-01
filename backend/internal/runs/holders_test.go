@@ -139,3 +139,35 @@ func TestWhoseWordsJenkinsQueueHolds(t *testing.T) {
 		})
 	}
 }
+
+// An item without a label can be of any lane, so it is taken only where nobody else can be meant.
+func TestWordsThatNameNoLane(t *testing.T) {
+	const two = `{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","runs_on":"big"}]},` +
+		`{"lane":"pear","steps":[{"id":"compile","kind":"build","runs_on":"big"},{"id":"unit","kind":"test","runs_on":"rig"}]}]}`
+	machines := []Machine{{Name: "bigbox", Labels: []string{"big"}, Offline: true}, {Name: "rig1", Labels: []string{"rig"}}}
+	for name, c := range map[string]struct {
+		pear func(c *mock.Console, pear int)
+		want map[string]string
+	}{
+		"another lane waits for a machine that is free": {func(c *mock.Console, pear int) { c.End(bake(c, pear, "compile (pear)")) }, map[string]string{
+			"apple.compile": "machine, bigbox offline", "pear.compile": "nothing", "pear.unit": "jenkins",
+		}},
+		"another lane waits for the same machine": {func(*mock.Console, int) {}, map[string]string{
+			"apple.compile": "machine, bigbox offline", "pear.compile": "machine, bigbox offline", "pear.unit": "part, pear.compile",
+		}},
+		"all that waits in another lane waits for a part": {func(c *mock.Console, pear int) {
+			c.Step(c.Stage(pear, "compile (pear)", "bigbox"), mock.Bitbake(false)...)
+		}, map[string]string{
+			"apple.compile": `machine, bigbox offline, "Waiting for a machine"`, "pear.compile": "nothing", "pear.unit": "part, pear.compile",
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := holders(t, func(console *mock.Console, _ int) {
+				console.Plan(two)
+				c.pear(console, console.Branch("pear"))
+			}, machines, []Waiting{{Why: "Waiting for a machine"}})
+
+			same(t, "what holds each part", got, c.want)
+		})
+	}
+}
