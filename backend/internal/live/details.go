@@ -126,8 +126,8 @@ func richer(was, now map[string]boundary.BuildDetail) map[string]boundary.BuildD
 		if old.Load != nil && d.Load == nil || old.Steps != nil && d.Steps == nil {
 			d.Steps, d.Load = old.Steps, old.Load
 		}
-		if d.Missed == nil {
-			d.Missed = old.Missed
+		if d.Outputs == nil {
+			d.Outputs = old.Outputs
 		}
 		if d.Rebuilt == nil {
 			d.Rebuilt = old.Rebuilt

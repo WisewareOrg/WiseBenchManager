@@ -47,7 +47,7 @@ func (i *intake) explain(ctx context.Context, run store.Run, project string, cal
 		did := run.Details[b.Key]
 		did.Rebuilt = records.Explain(did, calls[b.Key], signatures, func(software string) records.Signatures {
 			for _, e := range before {
-				if records.Unmade(e.State, e.Did, software) {
+				if records.Unmade(e.State, e.Did, did, software) {
 					continue
 				}
 				of, err := e.signatures()

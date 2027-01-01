@@ -26,7 +26,7 @@ const (
 func Detail(of boundary.Build, calls []*bitbake.Call, files Files) boundary.BuildDetail {
 	timed, load := course(calls, files, of.StartedAt, of.EndedAt)
 	return boundary.BuildDetail{
-		Steps: timed, Load: load, Missed: missed(of.Lookups, files.distilled().Missed), Rebuilt: rebuilt(calls, timed),
+		Steps: timed, Load: load, Rebuilt: rebuilt(calls, timed),
 		Images: images(of, calls, files),
 	}
 }

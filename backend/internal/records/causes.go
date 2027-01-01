@@ -122,13 +122,14 @@ func tasks(calls []*bitbake.Call) []Task {
 	return out
 }
 
-// Unmade says whether a build that did not pass may have left a piece of software unmade: it missed an output of it in the
-// caches and is not known to have finished the step that makes it, or nothing says what it missed.
-func Unmade(state boundary.PartState, did boundary.BuildDetail, software string) bool {
+// Unmade says whether a build that did not pass may have left a piece of software unmade: it made an output of it
+// again and is not known to have finished the step that makes it, or nothing says what it made again. Now is the build that
+// is compared with it.
+func Unmade(state boundary.PartState, did, now boundary.BuildDetail, software string) bool {
 	if state == boundary.PartStatePassed {
 		return false
 	}
-	return did.Missed == nil || slices.ContainsFunc(did.Missed, func(m boundary.Lookup) bool {
+	return did.Outputs == nil || slices.ContainsFunc(did.Outputs, func(m boundary.Output) bool {
 		return m.Software == software && !slices.ContainsFunc(did.Steps, func(s boundary.BuildStep) bool {
 			return s.Software == software && s.Step == m.Step && s.State == boundary.StepStatePassed
 		})
@@ -162,7 +163,7 @@ func Explain(of boundary.BuildDetail, calls []*bitbake.Call, now Signatures, bef
 			return cmp.Or(cmp.Compare(a.Software, b.Software), cmp.Compare(a.Step, b.Step))
 		})
 		r.Causes = s.causes
-		if !s.changed && slices.ContainsFunc(of.Missed, func(m boundary.Lookup) bool { return m.Software == r.Software }) {
+		if !s.changed && slices.ContainsFunc(of.Outputs, func(m boundary.Output) bool { return m.Software == r.Software }) {
 			r.Causes, r.NotHeld = []boundary.Cause{}, true
 		}
 	}

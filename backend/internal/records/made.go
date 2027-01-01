@@ -15,7 +15,7 @@ import (
 )
 
 // Task is a step of a piece of software.
-type Task boundary.Lookup
+type Task boundary.Output
 
 // MarshalText writes a task as BitBake does, `<recipe>:do_<task>`.
 func (t Task) MarshalText() ([]byte, error) { return []byte(t.Software + ":do_" + t.Step), nil }
@@ -31,9 +31,8 @@ func (t *Task) UnmarshalText(text []byte) error {
 
 // distilled is what a pipeline keeps of BitBake's signatures in build.json. The README states its form.
 type distilled struct {
-	V      int        `json:"v"`
-	Missed []Task     `json:"missed"`
-	Tasks  Signatures `json:"tasks"`
+	V     int        `json:"v"`
+	Tasks Signatures `json:"tasks"`
 }
 
 // distilled reads build.json. What it gives is empty when there is none, or one that is damaged or of another version.
@@ -41,19 +40,6 @@ func (f Files) distilled() distilled {
 	var out distilled
 	if json.Unmarshal([]byte(f["build.json"]), &out) != nil || out.V != 1 {
 		return distilled{}
-	}
-	return out
-}
-
-// missed are the outputs that a build did not find in the caches; nil when it missed some and nothing names them, or when
-// nothing says whether it did.
-func missed(counted *boundary.Lookups, named []Task) []boundary.Lookup {
-	if named == nil && (counted == nil || counted.Found < counted.Wanted) {
-		return nil
-	}
-	out := []boundary.Lookup{}
-	for _, t := range named {
-		out = append(out, boundary.Lookup(t))
 	}
 	return out
 }

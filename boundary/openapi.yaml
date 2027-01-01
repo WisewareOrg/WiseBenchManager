@@ -250,8 +250,8 @@ components:
         bucketMs: { type: integer, format: int64, description: How long a stretch is. }
         processor: { type: array, items: { type: number, format: double, nullable: true }, description: 'The share in use, from 0 to 1; null where it was not recorded.' }
         memory: { type: array, items: { type: number, format: double, nullable: true }, description: 'The share in use, from 0 to 1; null where it was not recorded.' }
-    Lookup:
-      description: An output that a build looked for in the build caches.
+    Output:
+      description: An output that a build cache can hold.
       type: object
       required: [software, step]
       properties:
@@ -336,11 +336,11 @@ components:
     BuildDetail:
       description: What a build did that has ended.
       type: object
-      required: [steps, load, missed, rebuilt, images, layers]
+      required: [steps, load, outputs, rebuilt, images, layers]
       properties:
         steps: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/BuildStep' }, description: In the order they started; null when their times were not recorded. }
         load: { nullable: true, allOf: [{ $ref: '#/components/schemas/Load' }], description: Null when it was not recorded. }
-        missed: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Lookup' }, description: What it did not find in the build caches; null when it was not recorded. }
+        outputs: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Output' }, description: 'The outputs that it made again and that a build cache can hold, by name; null when it was not recorded.' }
         rebuilt: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Rebuilt' }, description: 'What it made again, the longest first; null when it was not recorded.' }
         images: { type: array, items: { $ref: '#/components/schemas/BuildImage' }, description: The images that it made. }
         layers: { type: array, items: { $ref: '#/components/schemas/ProductLayers' }, description: 'One for each of its products, in their order.' }
