@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
@@ -141,41 +142,56 @@ func answer(w http.ResponseWriter, body any, err error) {
 	}
 }
 
-// stream sends each topic asked for whenever it changes.
+// stream sends each topic asked for whenever it changes. None waits for another, so that a storage that hangs holds up
+// only what is read from it.
 func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
-	sent := map[string]string{}
-	send := func(topic string, payload any) error {
-		text, err := json.Marshal(map[string]any{"topic": topic, "payload": payload})
-		if err != nil || sent[topic] == string(text) {
-			return err
-		}
-		sent[topic] = string(text)
-		_, err = fmt.Fprintf(w, "data: %s\n\n", text)
+	ctx, end := context.WithCancel(r.Context())
+	defer end()
+	var writing sync.Mutex
+	send := func(message string) error {
+		writing.Lock()
+		defer writing.Unlock()
+		_, err := fmt.Fprintf(w, "data: %s\n\n", message)
 		return errors.Join(err, http.NewResponseController(w).Flush())
+	}
+	var topics sync.WaitGroup
+	for _, topic := range r.URL.Query()["t"] {
+		topics.Go(func() { s.tell(ctx, topic, send) })
 	}
 	beats := time.NewTicker(beat)
 	defer beats.Stop()
-	for {
+	var broken error
+	for broken == nil && ctx.Err() == nil {
+		select {
+		case <-beats.C:
+			broken = send(fmt.Sprintf(`{"topic":"beat","payload":%d}`, time.Now().UnixMilli()))
+		case <-ctx.Done():
+		}
+	}
+	end()
+	topics.Wait()
+}
+
+// tell sends a topic whenever it changes, until the context ends. While the storage cannot be read, the page keeps what
+// it was sent.
+func (s Server) tell(ctx context.Context, topic string, send func(string) error) {
+	sent := ""
+	var broken error
+	for broken == nil && ctx.Err() == nil {
 		changed := s.Live.Changed()
-		var err error
-		for _, topic := range r.URL.Query()["t"] {
-			// While the storage cannot be read, the page keeps what it was sent.
-			if payload, unread := s.topic(r.Context(), topic); unread == nil {
-				err = errors.Join(err, send(topic, payload))
-			}
+		payload, unread := s.topic(ctx, topic)
+		text, err := json.Marshal(map[string]any{"topic": topic, "payload": payload})
+		if errors.Join(unread, err) == nil && string(text) != sent {
+			sent = string(text)
+			broken = send(sent)
 		}
 		select {
 		case <-changed:
-		case <-beats.C:
-			err = errors.Join(err, send("beat", time.Now().UnixMilli()))
-		case <-r.Context().Done():
-			err = r.Context().Err()
-		}
-		if err != nil {
-			return
+		case <-time.After(beat):
+		case <-ctx.Done():
 		}
 	}
 }

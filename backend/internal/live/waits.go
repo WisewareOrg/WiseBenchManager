@@ -33,21 +33,50 @@ func ownParts(builds []boundary.Build, tests []boundary.TestRun) []*boundary.Par
 	return out
 }
 
+// waitsOf are the waits of each part of a run, by the part.
+func waitsOf(run *store.Run) map[string][]boundary.Wait {
+	out := map[string][]boundary.Wait{}
+	for _, p := range ownParts(run.Builds, run.Tests) {
+		out[p.Key] = p.Waits
+	}
+	return out
+}
+
+// joined adds to the waits that were stored those that were seen since. What held a part when it was seen again can be
+// what held it before.
+func joined(stored, seen map[string][]boundary.Wait) map[string][]boundary.Wait {
+	for key, waits := range seen {
+		all, known := stored[key]
+		if !known {
+			stored[key] = waits
+			continue
+		}
+		for _, w := range waits {
+			if n := len(all); n > 0 && all[n-1].Until == 0 {
+				if goesOn(&all[n-1].Holder, w.Holder) {
+					all[n-1].Until = w.Until
+					continue
+				}
+				all[n-1].Until = console.Time(w.From)
+			}
+			all = append(all, w)
+		}
+		stored[key] = all
+	}
+	return stored
+}
+
 // waited gives each part of a run what it has waited for: what was known of it before, and what holds it now. Whole says
 // that the run was seen from its start. A part that was not seen before it started has no list.
-func waited(run *boundary.Run, was *store.Run, whole bool, now console.Time) {
-	before := map[string]*boundary.Part{}
-	for _, p := range ownParts(was.Builds, was.Tests) {
-		before[p.Key] = p
-	}
+func waited(run *boundary.Run, before map[string][]boundary.Wait, whole bool, now console.Time) {
 	// The first wait of a run that was seen from its start begins with it.
 	from := now
 	if whole {
 		from = console.Time(run.StartedAt)
 	}
 	for _, p := range ownParts(run.Builds, run.Tests) {
-		if old := before[p.Key]; old != nil {
-			p.Waits = slices.Clone(old.Waits)
+		if old, known := before[p.Key]; known {
+			p.Waits = slices.Clone(old)
 		} else if whole {
 			p.Waits = []boundary.Wait{}
 		}

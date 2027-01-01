@@ -22,7 +22,7 @@ type held struct {
 	reading *reading
 	// source is the latest that was read of it.
 	source runs.Source
-	// known is all that is known of it from before, and loaded says that what the storage has is in it.
+	// known is all that is known of it from before, and loaded says that the storage has told what it has.
 	known  *store.Run
 	loaded bool
 	// whole says that it was seen from its start, and seen that it has been read at all.
@@ -84,9 +84,10 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 		h.whole = h.whole || !h.seen && time.Since(h.Started) <= early
 		h.seen = true
 	}
-	wrong := l.recall(ctx, h)
+	stored, wrong := l.recall(ctx, h)
 	run := h.read()
 	keepKnown(run, h.known)
+	keepKnown(run, stored)
 	l.mu.Lock()
 	listed := l.listed
 	l.mu.Unlock()
@@ -97,7 +98,7 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 			closed(run, runs.Ended(as.Result), endOf(as))
 		}
 	}
-	waited(run, h.known, h.whole, h.source.At)
+	waited(run, joined(waitsOf(stored), waitsOf(h.known)), h.whole, h.source.At)
 	now := record(h.Key, run)
 	h.known = &now
 	// Jenkins can say for a moment that it has no such run; whether it is gone is for the list to say.
@@ -106,9 +107,8 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	on := runs.On(h.source)
 	l.set(func() { h.run, h.unread, h.on = run, unread, on })
 	if stands := standing(run); wrong == nil && stands != h.saved {
-		if wrong = l.past.Save(ctx, now); wrong == nil {
+		if wrong = l.save(ctx, now); wrong == nil {
 			h.saved = stands
-			l.kept(now)
 			if now.Ended != nil {
 				done()
 			}
@@ -117,20 +117,18 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	tell(&h.trouble, fmt.Sprintf("%s #%d is not stored", h.Job, h.Number), wrong)
 }
 
-// recall asks the storage once what it has of a run.
-func (l *Live) recall(ctx context.Context, h *held) error {
+// recall asks the storage once what it has of a run; what it gives is empty at any other time.
+func (l *Live) recall(ctx context.Context, h *held) (*store.Run, error) {
 	if h.loaded {
-		return nil
+		return &store.Run{}, nil
 	}
 	stored, err := l.past.Load(ctx, h.Key)
-	if err == nil {
-		h.known = stored
-	}
 	if errors.Is(err, store.ErrUnknown) {
 		err = nil
 	}
+	l.keeps(h.Key, err)
 	h.loaded = err == nil
-	return err
+	return cmp.Or(stored, &store.Run{}), err
 }
 
 // standing is all of a run that is saved as soon as it changes.

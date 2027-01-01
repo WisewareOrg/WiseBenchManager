@@ -54,6 +54,30 @@ UPDATE schema_migrations SET version = M, dirty = false;  -- if N is 1: DELETE F
 
 If the log then says that something `already exists`, the update had been applied whole. Clear the mark once more, now with N itself in the place of `M`. If N was 1, the table is no longer empty by then, so the same line works.
 
+### A copy of what it recorded
+
+Jenkins deletes old runs, so the database is the only place that still has them. This makes a copy while Souschef runs; it is as the database stood at one moment, and holds no sign-ins:
+
+```
+docker compose -f deploy/docker-compose.yaml exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" --exclude-table-data=sessions "$POSTGRES_DB"' > souschef.dump
+```
+
+This puts it back, on the old volume or a new one:
+
+```
+docker compose -f deploy/docker-compose.yaml stop souschef
+docker compose -f deploy/docker-compose.yaml exec -T db sh -c '
+  export PGUSER="$POSTGRES_USER"
+  dropdb --if-exists putback &&
+  createdb -T template0 putback &&
+  pg_restore --single-transaction -d putback &&
+  dropdb --if-exists "$POSTGRES_DB" &&
+  psql -d template1 -c "ALTER DATABASE putback RENAME TO \"$POSTGRES_DB\""' < souschef.dump
+docker compose -f deploy/docker-compose.yaml start souschef
+```
+
+The copy goes into a database of its own first, so there has to be room for both, and a copy that is damaged costs nothing: the command fails and the present figures stay. After a cut, run the same command again. A copy from an older Souschef is brought up to date at the start. Runs recorded after the copy are taken from Jenkins again, as far as it still has them.
+
 ## Signing in
 
 Souschef asks who you are itself, so whoever reaches it past a proxy is asked too. Everything but `/healthz` needs a session, and the server does not start unless a provider or the no-password account is set. A session ends after 12 hours, after 2 hours unused, on "Sign out", and when the server restarts; an open page counts as use. Signing out here does not sign out at the provider.

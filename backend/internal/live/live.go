@@ -49,6 +49,9 @@ type Live struct {
 	held map[store.Key]*held
 	// known are the runs that are stored, as far as this is known.
 	known map[store.Key]store.Known
+	// unkept says why figures could not be kept the last time, by their run; without a run it is of what Jenkins deleted,
+	// or of what the storage was asked at the start.
+	unkept map[store.Key]string
 }
 
 // New makes a Live that reads Jenkins and keeps the past in the storage.
@@ -56,13 +59,13 @@ func New(jenkins upstream.Jenkins, past *store.Store) *Live {
 	return &Live{
 		jenkins: jenkins, past: past, first: make(chan struct{}), changed: make(chan struct{}), probed: make(chan struct{}),
 		health: boundary.Health{Error: new("Jenkins has not answered yet")},
-		held:   map[store.Key]*held{}, known: map[store.Key]store.Known{},
+		held:   map[store.Key]*held{}, known: map[store.Key]store.Known{}, unkept: map[store.Key]string{},
 	}
 }
 
 // Run keeps everything current until the context ends.
 func (l *Live) Run(ctx context.Context) {
-	taken := intake{Live: l, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}}
+	taken := intake{Live: l, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}, unsaved: map[store.Key]store.Run{}}
 	// The intake needs a list to begin with.
 	l.probe(ctx)
 	l.loops.Go(func() { every(ctx, l.probe) })
@@ -123,8 +126,11 @@ func (l *Live) Topic(name string) any {
 	defer l.mu.Unlock()
 	switch name {
 	case "status":
-		// It does not know yet of a figure that cannot be kept.
-		return boundary.Status{Jenkins: l.health, Keeping: boundary.Keeping{Ok: true}, History: l.history}
+		keeping := boundary.Keeping{Ok: len(l.unkept) == 0}
+		if !keeping.Ok {
+			keeping.Error = new(slices.Min(slices.Collect(maps.Values(l.unkept))))
+		}
+		return boundary.Status{Jenkins: l.health, Keeping: keeping, History: l.history}
 	case "now":
 		return l.now()
 	}
@@ -169,8 +175,23 @@ func (l *Live) OnNow(job, run string) *boundary.Run {
 	return out
 }
 
-// kept notes that a run was stored, and tells the open pages when it is a past one.
-func (l *Live) kept(run store.Run) {
+// keeps notes whether the figures of a run could be kept.
+func (l *Live) keeps(run store.Key, err error) {
+	l.set(func() {
+		delete(l.unkept, run)
+		if err != nil {
+			l.unkept[run] = store.Trouble(err)
+		}
+	})
+}
+
+// save stores a run, and tells the open pages when it is a past one.
+func (l *Live) save(ctx context.Context, run store.Run) error {
+	err := l.past.Save(ctx, run)
+	l.keeps(run.Key, err)
+	if err != nil {
+		return err
+	}
 	stored := store.Known{Key: run.Key, Complete: run.Complete, Gone: store.Gone{Key: run.Key}}
 	for _, f := range run.Files {
 		stored.Files = append(stored.Files, f.Path)
@@ -187,4 +208,5 @@ func (l *Live) kept(run store.Run) {
 			delete(l.held, run.Key)
 		}
 	})
+	return nil
 }

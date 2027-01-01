@@ -24,6 +24,10 @@ type intake struct {
 	recalled bool
 	// open are the ended runs of which something is still to be read.
 	open map[store.Key]store.Run
+	// unsaved are the runs that could not be stored the last time. Nothing else is read until they are.
+	unsaved map[store.Key]store.Run
+	// unmarked are the marks that could not be stored the last time.
+	unmarked []store.Gone
 	// unread holds why a run could not be read the last time, and trouble what the last pass failed on.
 	unread  map[store.Key]string
 	trouble string
@@ -40,6 +44,9 @@ func (i *intake) pass(ctx context.Context) {
 // marks what Jenkins no longer has, so that a slow run does not hold that up.
 func (i *intake) all(ctx context.Context) error {
 	if err := i.recall(ctx); err != nil {
+		return err
+	}
+	if err := i.again(ctx); err != nil {
 		return err
 	}
 	if time.Since(i.relisted) >= relist {
@@ -95,6 +102,7 @@ func (i *intake) recall(ctx context.Context) error {
 			unfinished = append(unfinished, run.Key)
 		}
 	}
+	i.keeps(store.Key{}, err)
 	if err != nil {
 		return err
 	}
@@ -112,29 +120,58 @@ func (i *intake) recall(ctx context.Context) error {
 	return nil
 }
 
-// look marks what a list no longer has, or has again, and stores each ended run that is new with its state.
-func (i *intake) look(ctx context.Context, listed *listing) error {
-	if gone := i.marks(listed); len(gone) > 0 {
-		if err := i.past.Mark(ctx, gone); err != nil {
-			return err
-		}
-		i.set(func() {
-			for _, now := range gone {
-				run := i.known[now.Key]
-				run.Gone = now
-				i.known[now.Key] = run
-			}
-		})
-	}
-	var err error
-	for _, run := range i.find(listed) {
-		unsaved := i.past.Save(ctx, run)
-		if unsaved == nil {
-			i.kept(run)
-		}
-		err = errors.Join(err, unsaved)
+// again stores what could not be stored the last time.
+func (i *intake) again(ctx context.Context) error {
+	err := i.mark(ctx, i.unmarked)
+	for _, run := range i.unsaved {
+		err = errors.Join(err, i.store(ctx, run))
 	}
 	return err
+}
+
+// store stores a run, or holds it until that can be done.
+func (i *intake) store(ctx context.Context, run store.Run) error {
+	err := i.save(ctx, run)
+	if err != nil {
+		i.unsaved[run.Key] = run
+	} else {
+		delete(i.unsaved, run.Key)
+	}
+	return err
+}
+
+// look marks what a list no longer has, or has again, and stores each ended run that is new with its state.
+func (i *intake) look(ctx context.Context, listed *listing) error {
+	err := i.mark(ctx, i.marks(listed))
+	if err != nil {
+		return err
+	}
+	for _, run := range i.find(listed) {
+		err = errors.Join(err, i.store(ctx, run))
+	}
+	return err
+}
+
+// mark stores what Jenkins no longer has, or has again.
+func (i *intake) mark(ctx context.Context, gone []store.Gone) error {
+	if len(gone) == 0 {
+		return nil
+	}
+	i.unmarked = gone
+	err := i.past.Mark(ctx, gone)
+	i.keeps(store.Key{}, err)
+	if err != nil {
+		return err
+	}
+	i.unmarked = nil
+	i.set(func() {
+		for _, now := range gone {
+			run := i.known[now.Key]
+			run.Gone = now
+			i.known[now.Key] = run
+		}
+	})
+	return nil
 }
 
 // marks are the marks that a list changes.
@@ -191,6 +228,7 @@ func (l *listing) gone(run store.Known) store.Gone {
 // not. Only a storage that fails is an error.
 func (i *intake) take(ctx context.Context, run store.Run) error {
 	stored, err := i.past.Load(ctx, run.Key)
+	i.keeps(run.Key, err)
 	if err != nil {
 		return err
 	}
@@ -201,18 +239,15 @@ func (i *intake) take(ctx context.Context, run store.Run) error {
 		i.unread[run.Key] = unread
 		return nil
 	}
+	delete(i.open, run.Key)
+	delete(i.unread, run.Key)
 	if err == nil {
 		read := runs.Read(from)
 		keepKnown(&read, stored)
-		waited(&read, stored, false, read.EndedAt)
+		waited(&read, waitsOf(stored), false, read.EndedAt)
 		whole := record(run.Key, &read)
 		whole.Complete = true
-		if err := i.past.Save(ctx, whole); err != nil {
-			return err
-		}
-		i.kept(whole)
+		return i.store(ctx, whole)
 	}
-	delete(i.open, run.Key)
-	delete(i.unread, run.Key)
 	return nil
 }

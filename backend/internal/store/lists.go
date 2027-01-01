@@ -24,6 +24,8 @@ const (
 // Builds is a page of a project's past builds for one kind of machine, from the one that before names on, or
 // ErrUnknown.
 func (s *Store) Builds(ctx context.Context, project, machine, before string) (*boundary.BuildRows, error) {
+	ctx, cancel := context.WithTimeout(ctx, askTime)
+	defer cancel()
 	stored, next, err := s.page(ctx, isBuild, project, machine, before)
 	out := &boundary.BuildRows{Rows: []boundary.BuildRow{}, Next: next}
 	for _, r := range stored {
@@ -47,6 +49,8 @@ func (s *Store) Builds(ctx context.Context, project, machine, before string) (*b
 // Tests is a page of a project's past test runs on one kind of machine, from the one that before names on, or
 // ErrUnknown.
 func (s *Store) Tests(ctx context.Context, project, machine, before string) (*boundary.TestRows, error) {
+	ctx, cancel := context.WithTimeout(ctx, askTime)
+	defer cancel()
 	stored, next, err := s.page(ctx, isTest, project, machine, before)
 	parts := []int64{}
 	for _, r := range stored {
