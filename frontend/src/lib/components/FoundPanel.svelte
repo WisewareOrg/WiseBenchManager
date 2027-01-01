@@ -1,10 +1,8 @@
-<!-- @component What each past build of a product found in the build caches, the newest first. The product and the kind of
-machine are chosen here. -->
+<!-- @component What each past build of a product found in the build caches, the newest first. The product is chosen
+here. -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import type { BuildRow, ProjectEntry } from '#lib/boundary';
-  import { machineName, productShown, productsOf } from '#lib/names';
-  import { cachesPage } from '#lib/paths';
+  import { productShown, productsOf } from '#lib/names';
   import FoundRow from './FoundRow.svelte';
   import Key from './Key.svelte';
   import Panel from './Panel.svelte';
@@ -45,18 +43,6 @@ machine are chosen here. -->
       chosen={product}
       onchoose={(chosen: string) => (picked = chosen)}
     />
-  {/if}
-  {#if entry.machines.length > 1}
-    <div class="switch" role="group" aria-label="Kind of machine">
-      {#each entry.machines as of (of.machine)}
-        <a
-          href={resolve(cachesPage(entry.project, of.machine))}
-          aria-current={of.machine === machine ? 'true' : undefined}
-        >
-          {machineName(of.machine)}
-        </a>
-      {/each}
-    </div>
   {/if}
 {/snippet}
 

@@ -306,7 +306,7 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .switch { display: inline-flex; flex-wrap: wrap; padding: 2px; background: var(--line); border-radius: var(--r-ctl); }
 .switch > * { padding: var(--s1) 10px; border-radius: 7px; color: var(--ink-2); font-size: 12px; }
 .switch > :hover { color: var(--ink); }
-.switch > [aria-pressed='true'], .switch > [aria-current='true'] { background: var(--raised); color: var(--ink); }
+.switch > [aria-pressed='true'] { background: var(--raised); color: var(--ink); }
 .find { width: 120px; height: 28px; padding: 0 10px; border: 1px solid var(--card); border-radius: 8px; background: var(--ground); color: var(--ink); font: inherit; }
 
 /* rows with columns, which open to their detail */
@@ -530,7 +530,6 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 	.ticks > :nth-child(even) { display: none; }
 	.controls { margin: 0 0 var(--s1) 6px; }
 	.switch > *, .find { min-height: 36px; }
-	.switch > a { display: flex; align-items: center; }
 	.pieces, .wide { display: none; }
 	.of-again { grid-template-columns: minmax(0, 1fr) 104px 92px; }
 	.of-found { grid-template-columns: 146px minmax(0, 1fr) 48px; }

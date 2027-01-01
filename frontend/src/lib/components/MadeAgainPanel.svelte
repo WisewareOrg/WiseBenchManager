@@ -1,4 +1,5 @@
-<!-- @component What a project makes again: what each piece of software costs it in an average run, the most first. -->
+<!-- @component What a project makes again for one kind of machine: what each piece of software costs in an average run,
+the most first. -->
 <script lang="ts">
   import type { MadeAgain } from '#lib/boundary';
   import { average, count } from '#lib/format';
@@ -25,7 +26,7 @@
   });
 </script>
 
-{#snippet weighing()}all machines, newest runs count most{/snippet}
+{#snippet weighing()}newest runs count most{/snippet}
 
 <Panel
   title="What is made again"

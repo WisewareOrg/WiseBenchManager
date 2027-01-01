@@ -23,9 +23,7 @@
   const of = $derived.by(() => {
     if (!kind) return '';
     const project = frame.projects.length > 1 && frame.projects.find((entry) => entry.project === kind.project);
-    return [...(section === 'Caches' ? [] : [machineName(kind.machine)]), ...(project ? [project.name] : [])].join(
-      ', ',
-    );
+    return [machineName(kind.machine), ...(project ? [project.name] : [])].join(', ');
   });
   const title = $derived(run ? runName(run.job, run.run) : `${section} ${of}`.trim());
 </script>

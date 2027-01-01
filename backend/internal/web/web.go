@@ -67,8 +67,8 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/products/{product}", ask(func(r *http.Request) (any, error) {
 		return past(s.Past.Product(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("product")))
 	}))
-	mux.HandleFunc("GET /api/projects/{project}/rebuilt", ask(func(r *http.Request) (any, error) {
-		return past(s.Past.Rebuilt(r.Context(), r.PathValue("project")))
+	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/rebuilt", ask(func(r *http.Request) (any, error) {
+		return past(s.Past.Rebuilt(r.Context(), r.PathValue("project"), r.PathValue("machine")))
 	}))
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/latest", ask(func(r *http.Request) (any, error) {
 		return past(s.Past.Latest(r.Context(), r.PathValue("project"), r.PathValue("machine")))
@@ -333,6 +333,7 @@ func (s Server) pages(w http.ResponseWriter, r *http.Request) {
 	if info, err := fs.Stat(files, name); err != nil || info.IsDir() {
 		name = "index.html"
 	}
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	w.Header().Set("Cache-Control", "no-cache")
 	if strings.HasPrefix(name, "_app/immutable/") {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

@@ -134,12 +134,13 @@ paths:
         '200': { description: The history, content: { application/json: { schema: { $ref: '#/components/schemas/ProductHistory' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
         '503': { $ref: '#/components/responses/Storage' }
-  /api/projects/{project}/rebuilt:
+  /api/projects/{project}/machines/{machine}/rebuilt:
     parameters:
       - { $ref: '#/components/parameters/InProject' }
+      - { $ref: '#/components/parameters/OnMachine' }
     get:
       operationId: getRebuilt
-      summary: 'What the past builds of a project made again, and what that costs in an average run, for all its kinds of machine together.'
+      summary: 'What the past builds of a project for one kind of machine made again, and what that costs in an average run.'
       responses:
         '200': { description: What was made again, content: { application/json: { schema: { $ref: '#/components/schemas/MadeAgain' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
@@ -847,7 +848,7 @@ components:
         at: { type: integer, format: int64, description: 'When the run started, in milliseconds since 1970.' }
         latest: { type: array, items: { $ref: '#/components/schemas/RunLeft' }, description: 'The latest past runs that held its test, 16 at most, the oldest first.' }
     SoftwareMadeAgain:
-      description: What making a piece of software again costs a project.
+      description: What making a piece of software again costs a project on one kind of machine.
       type: object
       required: [software, ms, runs]
       properties:
@@ -855,12 +856,12 @@ components:
         ms: { type: integer, format: int64, description: 'How long its steps took in an average run of those that count, where a run counts half as much as one that started 7 days later.' }
         runs: { type: integer, description: How many of the runs that count made it again. }
     MadeAgain:
-      description: What the past builds of a project made again.
+      description: What the past builds of a project for one kind of machine made again.
       type: object
       required: [runs, software]
       properties:
-        runs: { type: integer, description: 'How many runs count: those with a build in which every build reported what it made again, and how long that took.' }
-        software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/SoftwareMadeAgain' }, description: 'The longest first, without the products of the project; null when it has runs with a build and none of them counts.' }
+        runs: { type: integer, description: 'How many runs count: those with a build for the kind of machine in which every such build reported what it made again, and how long that took.' }
+        software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/SoftwareMadeAgain' }, description: 'The longest first, without the products of the project; null when there are runs with such a build and none of them counts.' }
     LatestResult:
       description: The latest result of a set of tests.
       type: object

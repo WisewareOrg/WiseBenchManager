@@ -17,15 +17,15 @@ func keepRebuilt(ctx context.Context, q *repository.Queries, build int64, made [
 	return errors.Join(errs...)
 }
 
-// Rebuilt gives what the past builds of a project made again and what that costs in an average run, where the latest runs
-// count most, or ErrUnknown.
-func (s *Store) Rebuilt(ctx context.Context, project string) (*boundary.MadeAgain, error) {
+// Rebuilt gives what the past builds of a project for one kind of machine made again and what that costs in an average run,
+// where the latest runs count most, or ErrUnknown.
+func (s *Store) Rebuilt(ctx context.Context, project, machine string) (*boundary.MadeAgain, error) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
-	if _, err := s.entry(ctx, project); err != nil {
+	if err := s.knows(ctx, project, machine); err != nil {
 		return nil, err
 	}
-	stored, err := s.queries.MadeAgain(ctx, project)
+	stored, err := s.queries.MadeAgain(ctx, repository.MadeAgainParams{Project: project, Machine: machine})
 	out := &boundary.MadeAgain{Software: []boundary.SoftwareMadeAgain{}}
 	for _, r := range stored {
 		out.Runs = int(r.Counted)

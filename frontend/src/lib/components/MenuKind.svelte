@@ -10,16 +10,14 @@
     kind: Kind;
     label: string;
     pageOf: (project: string, machine: string) => string;
-    /** Whether the page is that of every kind of machine of the project. */
-    whole?: boolean;
   }
-  const { section, kind, label, pageOf, whole = false }: Props = $props();
+  const { section, kind, label, pageOf }: Props = $props();
   const frame = getFrame();
 
   const here = $derived(
     frame.place?.section === section &&
       frame.place.kind?.project === kind.project &&
-      (whole || frame.place.kind.machine === kind.machine),
+      frame.place.kind.machine === kind.machine,
   );
   const run = $derived(here ? frame.place?.run : null);
 </script>

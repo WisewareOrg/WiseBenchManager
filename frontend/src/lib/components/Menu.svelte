@@ -66,7 +66,7 @@
     <MenuSection name="Builds" pageOf={buildsPage}><Icon name="builds" /></MenuSection>
     <MenuSection name="Tests" pageOf={testsPage}><Icon name="tests" /></MenuSection>
     <MenuSection name="Images" pageOf={imagesPage}><Icon name="images" /></MenuSection>
-    <MenuSection name="Caches" pageOf={cachesPage} whole><Icon name="caches" /></MenuSection>
+    <MenuSection name="Caches" pageOf={cachesPage}><Icon name="caches" /></MenuSection>
     {#if live.status}<MenuLinks links={live.status.links} />{/if}
   </div>
   <form method="post" action="/auth/logout">

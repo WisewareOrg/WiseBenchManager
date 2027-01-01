@@ -14,16 +14,14 @@ open to a single page is a link to that page. -->
     name: Section;
     /** The address of the section's page for a kind of machine. */
     pageOf: (project: string, machine: string) => string;
-    /** Whether it has one page for a whole project, which is that of its first kind of machine. */
-    whole?: boolean;
     /** Its sign. */
     children: Snippet;
   }
-  const { name, pageOf, whole = false, children }: Props = $props();
+  const { name, pageOf, children }: Props = $props();
   const frame = getFrame();
 
   const kindsOf = ({ project, machines }: ProjectEntry): Kind[] =>
-    machines.slice(0, whole ? 1 : undefined).map(({ machine }) => ({ project, machine }));
+    machines.map(({ machine }) => ({ project, machine }));
   const kinds = $derived(frame.projects.flatMap((project) => kindsOf(project)));
   const here = $derived(frame.place?.section === name);
 
@@ -46,7 +44,7 @@ open to a single page is a link to that page. -->
       {#each frame.projects as entry (entry.project)}
         {#if kindsOf(entry).length === 1}
           {#each kindsOf(entry) as kind (kind.machine)}
-            <MenuKind section={name} {kind} label={entry.name} {pageOf} {whole} />
+            <MenuKind section={name} {kind} label={entry.name} {pageOf} />
           {/each}
         {:else}
           <button

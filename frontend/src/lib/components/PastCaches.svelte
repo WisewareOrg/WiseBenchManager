@@ -1,5 +1,5 @@
-<!-- @component What a project makes again although the build caches could have held it, and what each of its past
-builds for one kind of machine found there. -->
+<!-- @component What the past builds of a project for one kind of machine made again although the build caches could have
+held it, and what each of them found there. -->
 <script lang="ts">
   import { ask, askPages } from '#lib/ask';
   import { getBuilds, getRebuilt } from '#lib/boundary';
@@ -17,7 +17,7 @@ builds for one kind of machine found there. -->
   const entry = $derived(frame.projects.find((one) => one.project === project));
 
   let pages = $state(1);
-  const again = live.ask(() => ask(getRebuilt(project)));
+  const again = live.ask(() => ask(getRebuilt(project, machine)));
   const list = live.ask(() => askPages((before) => getBuilds(project, machine, before), pages));
   const made = $derived(again.latest);
   const builds = $derived(list.latest);

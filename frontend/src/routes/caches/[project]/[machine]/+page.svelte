@@ -1,4 +1,5 @@
-<!-- @component What a project makes again, and what its past builds for one kind of machine found in the build caches. -->
+<!-- @component What the past builds of a project for one kind of machine made again, and what they found in the
+build caches. -->
 <script lang="ts">
   import PageHead from '#lib/components/PageHead.svelte';
   import PastCaches from '#lib/components/PastCaches.svelte';
