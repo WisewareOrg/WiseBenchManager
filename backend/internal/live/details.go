@@ -19,11 +19,16 @@ import (
 // made is what the builds of a run did, by their part.
 type made struct {
 	details map[string]boundary.BuildDetail
+	// graphs and signatures are of the builds that recorded them.
+	graphs     map[string]boundary.Graph
+	signatures map[string]records.Signatures
 	// as is how a build stood when all that there was of it had been read: when it ended, and where its files are.
 	as map[string]string
 }
 
-func newMade() *made { return &made{map[string]boundary.BuildDetail{}, map[string]string{}} }
+func newMade() *made {
+	return &made{map[string]boundary.BuildDetail{}, map[string]boundary.Graph{}, map[string]records.Signatures{}, map[string]string{}}
+}
 
 // detail makes the detail of each build that has ended, unless nothing has changed since it was made. All the files it
 // needs have to come within a limit. Where they cannot be read it does without them, and gives the error.
@@ -43,6 +48,9 @@ func (l *Live) detail(ctx context.Context, limit time.Duration, from runs.Source
 		}
 		files, err := l.files(ctx, run, archive)
 		out.details[b.Key] = records.Detail(b, calls[b.Key], files)
+		if signatures := files.Signatures(); signatures != nil {
+			out.graphs[b.Key], out.signatures[b.Key] = signatures.Graph(), signatures
+		}
 		if err == nil {
 			out.as[b.Key] = now
 		}
@@ -110,15 +118,25 @@ func richer(was, now map[string]boundary.BuildDetail) map[string]boundary.BuildD
 		if d.Missed == nil {
 			d.Missed = old.Missed
 		}
-		d.Images = slices.Clone(d.Images)
-		for i := range d.Images {
-			for _, x := range old.Images {
-				if x.Name == d.Images[i].Name && d.Images[i].Software == nil {
-					d.Images[i].Software = x.Software
-				}
+		if d.Rebuilt == nil {
+			d.Rebuilt = old.Rebuilt
+		}
+		d.Rebuilt = kept(old.Rebuilt, d.Rebuilt, func(was, now boundary.Rebuilt) bool { return was.Software == now.Software && was.Causes != nil })
+		d.Images = kept(old.Images, d.Images, func(was, now boundary.BuildImage) bool { return was.Name == now.Name && now.Software == nil })
+		out[part] = d
+	}
+	return out
+}
+
+// kept is the list of now, with what was known before in the place of what tells less.
+func kept[T any](was, now []T, better func(was, now T) bool) []T {
+	out := slices.Clone(now)
+	for i := range out {
+		for _, old := range was {
+			if better(old, out[i]) {
+				out[i] = old
 			}
 		}
-		out[part] = d
 	}
 	return out
 }

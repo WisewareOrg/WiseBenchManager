@@ -174,23 +174,23 @@ func (l *Live) OnNow(job, run string) *boundary.Run {
 	return nil
 }
 
-// Build gives what a build did of a run that goes on, or whose end is not stored yet; nil when the run has no such build,
-// or the build has not ended. Held says whether there is such a run.
-func (l *Live) Build(job, run, part string) (detail *boundary.BuildDetail, held bool) {
+// Build gives what a build did of a run that goes on, or whose end is not stored yet, and what its software needs. Both are nil
+// when the run has no such build, or the build has not ended. Held says whether there is such a run.
+func (l *Live) Build(job, run, part string) (detail *boundary.BuildDetail, needs *boundary.Graph, held bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	h := l.named(job, run)
 	if h == nil {
-		return nil, false
+		return nil, nil, false
 	}
 	for _, b := range h.run.Builds {
 		if b.Key == part && b.State != boundary.PartStateWaiting && b.State != boundary.PartStateRunning {
 			detail := h.details[part]
 			detail.Images = append([]boundary.BuildImage{}, detail.Images...)
-			return &detail, true
+			return &detail, new(h.graphs[part]), true
 		}
 	}
-	return nil, true
+	return nil, nil, true
 }
 
 func (l *Live) named(job, run string) *held {

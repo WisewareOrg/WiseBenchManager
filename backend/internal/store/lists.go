@@ -39,6 +39,9 @@ func (s *Store) Builds(ctx context.Context, project, machine, before string) (*b
 			err = errors.Join(err, json.Unmarshal(r.Rest, &more))
 			row.State, row.DurationMs, row.Commit = boundary.PartState(*r.State), between(r.Started, r.Ended), r.CommitID
 			row.Part, row.Inside, row.Label, row.Lookups = r.Key, r.Inside, r.Label, lookups(r.Wanted, r.Found)
+			if r.Rebuilt != nil {
+				row.Rebuilt = new(int(*r.Rebuilt))
+			}
 			row.Products, row.Failures = listed(more.Products), listed(more.Failures)
 		}
 		out.Rows = append(out.Rows, row)

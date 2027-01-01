@@ -4,8 +4,9 @@ DELETE FROM part WHERE run = @run;
 
 -- name: AddPart :one
 -- AddPart adds a part to a run and gives its id.
-INSERT INTO part (run, key, ord, inside, kind, machine, label, state, started, ended, commit_id, wanted, found, rest)
-VALUES (@run, @key, @ord, @inside, @kind, @machine, @label, @state, @started, @ended, @commit_id, @wanted, @found, @rest)
+INSERT INTO part (run, key, ord, inside, kind, machine, label, state, started, ended, commit_id, wanted, found, rebuilt, rest)
+VALUES (@run, @key, @ord, @inside, @kind, @machine, @label, @state, @started, @ended, @commit_id, @wanted, @found, @rebuilt,
+    @rest)
 RETURNING id;
 
 -- name: AddResult :exec
@@ -39,7 +40,7 @@ SELECT job.name, run.number, run.started AS run_started, run.ended AS run_ended,
         SELECT FROM run AS newer WHERE newer.job = run.job AND newer.number = run.number AND newer.started > run.started
     ) AS older, coalesce(part.ord, 0)::bigint AS place, coalesce(part.started, run.started)::timestamptz AS since,
     part.id, part.key, part.inside, part.label, part.state, part.started, part.ended, part.commit_id, part.wanted, part.found,
-    part.rest
+    part.rebuilt, part.rest
 FROM run
 JOIN job ON job.id = run.job
 LEFT JOIN part ON part.run = run.id AND part.state <> 'notrun'

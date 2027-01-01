@@ -270,7 +270,7 @@ components:
       properties:
         software: { type: string }
         ms: { type: integer, format: int64, nullable: true, description: How long its steps took together; null when their times were not recorded. }
-        causes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Cause' }, description: 'Every change that set it off, by software and step; null when none is known.' }
+        causes: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Cause' }, description: 'Every change that set it off, by software and step; empty when nothing had changed and the caches lacked it, and null when that is not known.' }
         notHeld: { type: boolean, description: Nothing had changed and the build caches no longer held it. }
     Graph:
       description: What the pieces of software of a build need of each other.

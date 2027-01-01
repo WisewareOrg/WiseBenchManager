@@ -38,7 +38,8 @@ func softwareOf(stored []byte) ([]boundary.Software, error) {
 		return nil, nil
 	}
 	var out []boundary.Software
-	return out, json.Unmarshal(stored, &out)
+	err := json.Unmarshal(stored, &out)
+	return out, err
 }
 
 // Product is how the past builds of a product went for one kind of machine, the oldest first, or ErrUnknown.

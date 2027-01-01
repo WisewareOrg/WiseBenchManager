@@ -52,9 +52,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{job}/{run}/log", s.log)
 	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}", ask(s.build))
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
-	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}/dependencies", ask(func(r *http.Request) (any, error) {
-		return past(s.Past.Graph(r.Context(), r.PathValue("job"), r.PathValue("run"), r.PathValue("part")))
-	}))
+	mux.HandleFunc("GET /api/builds/{job}/{run}/{part}/dependencies", ask(s.dependencies))
 	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
 	mux.HandleFunc("GET /api/projects/{project}/machines/{machine}/builds/{before}", ask(func(r *http.Request) (any, error) {
 		return past(s.Past.Builds(r.Context(), r.PathValue("project"), r.PathValue("machine"), r.PathValue("before")))
@@ -98,14 +96,29 @@ func (s Server) run(ctx context.Context, job, run string) (*boundary.Run, error)
 func (s Server) build(r *http.Request) (any, error) {
 	s.ready(r)
 	job, run, part := r.PathValue("job"), r.PathValue("run"), r.PathValue("part")
-	detail, held := s.Live.Build(job, run, part)
+	detail, _, held := s.Live.Build(job, run, part)
 	if !held {
 		return past(s.Past.Build(r.Context(), job, run, part))
 	}
-	if detail == nil {
+	return known(detail)
+}
+
+// dependencies are what the software of a build that has ended needs, also while its run goes on.
+func (s Server) dependencies(r *http.Request) (any, error) {
+	s.ready(r)
+	job, run, part := r.PathValue("job"), r.PathValue("run"), r.PathValue("part")
+	_, needs, held := s.Live.Build(job, run, part)
+	if !held {
+		return past(s.Past.Graph(r.Context(), job, run, part))
+	}
+	return known(needs)
+}
+
+func known[T any](body *T) (any, error) {
+	if body == nil {
 		return nil, store.ErrUnknown
 	}
-	return detail, nil
+	return body, nil
 }
 
 // topic is what a stream says of a topic; nil when it is unknown. `run:<job>/<run>` is a run, also once it has ended.

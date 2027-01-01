@@ -208,7 +208,7 @@ func (s *Store) Save(ctx context.Context, run Run) error {
 			FilesGoneEarly: run.FilesGoneEarly, Complete: run.Complete,
 		})
 		// After a first failure the database refuses the rest.
-		err = errors.Join(wrong, err, q.DropParts(ctx, id), keep(ctx, q, id, run), q.DropFiles(ctx, id))
+		err = errors.Join(wrong, err, q.DropParts(ctx, id), keep(ctx, q, id, run), keepCauses(ctx, q, id, run), q.DropFiles(ctx, id))
 		for i, f := range run.Files {
 			err = errors.Join(err, q.AddFile(ctx, repository.AddFileParams{
 				Run: id, Ord: int64(i), Path: clean(f.Path), Size: f.Size, Image: f.Image, Gone: f.Deleted,
@@ -283,11 +283,6 @@ func (s *Store) Build(ctx context.Context, job, run, part string) (*boundary.Bui
 		out.Images = append(out.Images, i.BuildImage)
 	}
 	return out, errors.Join(err, unread)
-}
-
-// Graph gives what the pieces of software of a build of a past run need of each other, or ErrUnknown.
-func (s *Store) Graph(_ context.Context, _, _, _ string) (*boundary.Graph, error) {
-	return &boundary.Graph{}, nil
 }
 
 // find is the past run that goes by a name in its job, or ErrUnknown.

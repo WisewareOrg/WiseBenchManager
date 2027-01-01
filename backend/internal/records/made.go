@@ -30,8 +30,9 @@ func (t *Task) UnmarshalText(text []byte) error {
 
 // distilled is what a pipeline keeps of BitBake's signatures in build.json. The README states its form.
 type distilled struct {
-	V      int    `json:"v"`
-	Missed []Task `json:"missed"`
+	V      int        `json:"v"`
+	Missed []Task     `json:"missed"`
+	Tasks  Signatures `json:"tasks"`
 }
 
 // distilled reads build.json. What it gives is empty when there is none, or one that is damaged or of another version.

@@ -21,15 +21,23 @@ const (
 	most      = 600
 )
 
-// Detail is what a build did, from its BitBake calls and the files its run kept of it, which may be none. A log without
-// times tells nothing of its steps and its load, since then nothing says which of the files are of this build.
+// Detail is what a build did, from its BitBake calls and the files its run kept of it, which may be none. What it made again
+// is not explained yet.
 func Detail(of boundary.Build, calls []*bitbake.Call, files Files) boundary.BuildDetail {
-	started, ended := of.StartedAt, of.EndedAt
-	out := boundary.BuildDetail{Missed: missed(of.Lookups, files.distilled().Missed), Images: images(of, calls, files)}
-	if len(calls) == 0 || calls[0].Started == 0 {
-		return out
+	timed, load := course(calls, files, of.StartedAt, of.EndedAt)
+	return boundary.BuildDetail{
+		Steps: timed, Load: load, Missed: missed(of.Lookups, files.distilled().Missed), Rebuilt: rebuilt(calls, timed),
+		Images: images(of, calls, files),
 	}
-	out.Steps = []boundary.BuildStep{}
+}
+
+// course gives the steps in the order they started, and the load. A log without times tells neither, since then nothing says
+// which of the files are of this build.
+func course(calls []*bitbake.Call, files Files, started, ended console.Time) ([]boundary.BuildStep, *boundary.Load) {
+	if len(calls) == 0 || calls[0].Started == 0 {
+		return nil, nil
+	}
+	timed := []boundary.BuildStep{}
 	var processor, memory []sample
 	for i, c := range calls {
 		cut := ended
@@ -37,21 +45,21 @@ func Detail(of boundary.Build, calls []*bitbake.Call, files Files) boundary.Buil
 			cut = calls[i+1].Started
 		}
 		root := files.of(c)
-		out.Steps = append(out.Steps, steps(c, files, root, cut)...)
+		timed = append(timed, steps(c, files, root, cut)...)
 		processor = append(processor, samples(files[path.Join(root, "reduced_proc_stat.log")], 2, busy)...)
 		memory = append(memory, samples(files[path.Join(root, "reduced_proc_meminfo.log")], 4, taken)...)
 	}
-	slices.SortStableFunc(out.Steps, func(a, b boundary.BuildStep) int {
+	slices.SortStableFunc(timed, func(a, b boundary.BuildStep) int {
 		return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.Ms, b.Ms))
 	})
-	if len(processor)+len(memory) > 0 && started != 0 && ended > started {
-		width := max(narrowest, upwards(int64(ended-started), most*1000)*1000)
-		out.Load = &boundary.Load{
-			BucketMs: width, Processor: spread(processor, int64(started), int64(ended), width),
-			Memory: spread(memory, int64(started), int64(ended), width),
-		}
+	if len(processor)+len(memory) == 0 || started == 0 || ended <= started {
+		return timed, nil
 	}
-	return out
+	width := max(narrowest, upwards(int64(ended-started), most*1000)*1000)
+	return timed, &boundary.Load{
+		BucketMs: width, Processor: spread(processor, int64(started), int64(ended), width),
+		Memory: spread(memory, int64(started), int64(ended), width),
+	}
 }
 
 // of is the folder that buildstats made for a call; empty when it was not kept. Buildstats names it by a time of its own,

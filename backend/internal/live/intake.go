@@ -259,6 +259,12 @@ func (i *intake) take(ctx context.Context, run store.Run) error {
 		}
 		return i.store(ctx, whole)
 	}
+	whole.Graphs, whole.Signatures = made.graphs, made.signatures
+	err = i.explain(ctx, whole, read.Project, runs.Calls(from))
+	i.keeps(run.Key, err)
+	if err != nil {
+		return err
+	}
 	delete(i.open, run.Key)
 	delete(i.unread, run.Key)
 	return i.store(ctx, whole)

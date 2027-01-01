@@ -35,9 +35,12 @@ func keep(ctx context.Context, q *repository.Queries, run int64, of Run) error {
 		if b.Lookups != nil {
 			row.Wanted, row.Found = new(int64(b.Lookups.Wanted)), new(int64(b.Lookups.Found))
 		}
+		detail, told := of.Details[b.Key]
+		if detail.Rebuilt != nil {
+			row.Rebuilt = new(int64(len(detail.Rebuilt)))
+		}
 		part, failed := q.AddPart(ctx, row)
 		errs = append(errs, err, failed)
-		detail, told := of.Details[b.Key]
 		errs = append(errs, keepProducts(ctx, q, part, b.Products, detail.Images))
 		if told {
 			detail.Images = nil

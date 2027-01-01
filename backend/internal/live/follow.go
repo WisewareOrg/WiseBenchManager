@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -36,10 +37,11 @@ type held struct {
 	made   *made
 	unmade string
 
-	// run is what the pages are told, details what its builds did, unread why it could not be read the last time, and on
+	// run is what the pages are told, details what its builds did, graphs what their software needs, unread why it could not be read the last time, and on
 	// its part on each machine that it uses. Live guards them.
 	run     *boundary.Run
 	details map[string]boundary.BuildDetail
+	graphs  map[string]boundary.Graph
 	unread  string
 	on      map[string]string
 }
@@ -111,14 +113,18 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 	if h.seen {
 		lacks := l.detail(ctx, patience, h.source, run, h.made)
 		tell(&h.unmade, fmt.Sprintf("the files of %s #%d are not read", h.Job, h.Number), lacks)
-		now.Details = richer(now.Details, h.made.details)
+		now.Details, now.Graphs = richer(now.Details, h.made.details), h.made.graphs
+		// The signatures are large, and only the intake needs them.
+		clear(h.made.signatures)
 	}
 	h.known = &now
 	// Jenkins can say for a moment that it has no such run; whether it is gone is for the list to say.
 	unread := h.unread
 	tell(&unread, fmt.Sprintf("%s #%d is not read", h.Job, h.Number), optional(err))
 	on := runs.On(h.source)
-	l.set(func() { h.run, h.details, h.unread, h.on = run, now.Details, unread, on })
+	l.set(func() {
+		h.run, h.details, h.graphs, h.unread, h.on = run, now.Details, maps.Clone(now.Graphs), unread, on
+	})
 	if stands := standing(run) + fmt.Sprint(h.made.as); wrong == nil && stands != h.saved {
 		if wrong = l.save(ctx, now); wrong == nil {
 			h.saved = stands
