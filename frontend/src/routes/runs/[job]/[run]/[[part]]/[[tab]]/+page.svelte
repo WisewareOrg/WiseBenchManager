@@ -8,9 +8,9 @@
   import { chosenPart } from '#lib/names';
   import { runPage } from '#lib/paths';
 
-  const { params }: { params: { job: string; run: string; part?: string } } = $props();
+  const { params }: { params: { job: string; run: string; part?: string; tab?: string } } = $props();
   const live = getLive();
-  const pageOf = (part: string): string => runPage(params.job, params.run, part);
+  const pageOf = (...part: string[]): string => runPage(params.job, params.run, ...part);
 
   let run = $state.raw<Run>();
   /** Why there is no run to show; empty while it is on its way. */
@@ -42,7 +42,7 @@
 <PageHead section="Builds" {kind} run={params} />
 <div class="panels">
   {#if run}
-    <RunView {run} part={params.part} now={live.time} {pageOf} />
+    <RunView {run} part={params.part} tab={params.tab} now={live.time} {pageOf} />
   {:else if trouble}
     <p>{trouble}</p>
   {:else}

@@ -320,6 +320,21 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 @container (min-width: 48px) and (min-height: 22px) { .map span:first-child { display: block; } }
 @container (min-width: 48px) and (min-height: 38px) { .map span + span { display: block; } }
 
+/* what is shown of a build, one tab at a time */
+.tabs { display: flex; grid-column: 1 / -1; gap: 18px; min-width: 0; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.tabs > a { padding: 7px 0; border-bottom: 2px solid transparent; color: var(--ink-2); white-space: nowrap; }
+.tabs > a:hover, .tabs > [aria-current] { color: var(--ink); }
+.tabs > [aria-current] { border-color: var(--amount); }
+.tabs > :focus-visible { outline-offset: -2px; }
+.of-outputs { grid-template-columns: minmax(0, 1fr) minmax(60px, 1.4fr) 60px 14px; }
+.of-packages { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 76px; }
+.of-packages.heads > :nth-child(2) { text-align: left; }
+.of-versions { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.of-versions.heads > :nth-child(2) { text-align: left; }
+.warning { justify-content: space-between; flex-wrap: nowrap; align-items: start; }
+.warning > :first-child { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.warning > .amount { flex: none; }
+
 /* the course of a build, all of it on one axis of time */
 .wide-row { grid-column: 1 / -1; min-width: 0; }
 .timeline { --label: 150px; --end: 72px; position: relative; }
@@ -386,6 +401,7 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 	.of-software { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 58px 84px 14px; }
 	.of-changes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 80px; }
 	.figure { padding-left: 6px; }
+	.tabs > a { padding: 13px 0; }
 	.timeline { --label: 104px; --end: 62px; }
 	.timed { min-height: 28px; }
 	.times > :not(:nth-child(4n + 1)) { display: none; }

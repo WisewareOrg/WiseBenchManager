@@ -68,5 +68,12 @@ export function growth(bytes: number | null): string {
   return `${bytes > 0 ? '+' : '−'}${size(Math.abs(bytes))}`;
 }
 
+/** How the version of something differs from before: "1.2 to 1.3", "added 1.3", "removed 1.2" or "same version". */
+export function versions({ was, now }: { was: string | null; now: string | null }): string {
+  if (was === null) return ['added', now].join(' ');
+  if (now === null) return `removed ${was}`;
+  return was === now ? 'same version' : `${was} to ${now}`;
+}
+
 /** A count with its thousands apart: "5,297". */
 export const count = (n: number): string => n.toLocaleString('en');

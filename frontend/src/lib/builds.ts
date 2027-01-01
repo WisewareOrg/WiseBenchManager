@@ -1,5 +1,6 @@
 /** What the page of a build works out from its steps. Pure. */
-import type { BuildStep } from './boundary';
+import type { BuildStep, Output } from './boundary';
+import { stepName } from './names';
 
 /** A piece of software with the steps that a build took for it. */
 export interface Piece {
@@ -50,4 +51,11 @@ export function colourOf({ state }: BuildStep, made: boolean): string {
   if (state === 'failed') return 'fail';
   if (state === 'stopped') return 'off';
   return made ? 'amount' : 'unmade';
+}
+
+/** Outputs by the software they are of, that with the most first. */
+export function outputsOf(outputs: Output[]): Array<{ software: string; steps: string[] }> {
+  const found = new Map<string, string[]>();
+  for (const { software, step } of outputs) found.set(software, [...(found.get(software) ?? []), stepName(step)]);
+  return [...found].map(([software, steps]) => ({ software, steps })).sort((a, b) => b.steps.length - a.steps.length);
 }

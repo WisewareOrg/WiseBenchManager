@@ -7,9 +7,9 @@
   import { getLive } from '#lib/live.svelte';
   import { livePage } from '#lib/paths';
 
-  const { params }: { params: { job: string; run: string; part?: string } } = $props();
+  const { params }: { params: { job: string; run: string; part?: string; tab?: string } } = $props();
   const live = getLive();
-  const pageOf = (part: string): string => livePage(params.job, params.run, part);
+  const pageOf = (...part: string[]): string => livePage(params.job, params.run, ...part);
   const topic = live.take(() => `run:${params.job}/${params.run}`);
   const run = $derived(topic.latest as Run | null | undefined);
 </script>
@@ -18,7 +18,7 @@
 <div class={['panels', { still: live.still }]}>
   {#if run}
     {#key `${run.job} ${run.run}`}
-      <RunView {run} part={params.part} now={live.time} {pageOf} />
+      <RunView {run} part={params.part} tab={params.tab} now={live.time} {pageOf} />
     {/key}
   {:else if run === null}
     <p>Souschef does not know this run.</p>

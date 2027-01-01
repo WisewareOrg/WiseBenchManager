@@ -1,8 +1,8 @@
 <!-- @component A past image: its size and how it differs from the one before. It opens to the software that differs. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { ImageRow, SoftwareChange } from '#lib/boundary';
-  import { growth, size } from '#lib/format';
+  import type { ImageRow } from '#lib/boundary';
+  import { growth, size, versions } from '#lib/format';
   import { shortRunName } from '#lib/names';
   import { runPage } from '#lib/paths';
   import Commit from './Commit.svelte';
@@ -29,12 +29,6 @@
     const before = `since ${shortRunName(since.job, since.run)}`;
     return changes.length === 0 ? `No software changed ${before}.` : `Changed ${before}`;
   });
-
-  function versions({ was, now }: SoftwareChange): string {
-    if (was === null) return ['added', now].join(' ');
-    if (now === null) return `removed ${was}`;
-    return was === now ? 'same version' : `${was} to ${now}`;
-  }
 </script>
 
 <li>
