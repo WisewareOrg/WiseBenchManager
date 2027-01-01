@@ -342,8 +342,8 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .timed > :nth-child(3) { text-align: right; white-space: nowrap; }
 .timed.opens { color: inherit; border-radius: 0; }
 .load { margin-bottom: 6px; }
+.load > :nth-child(3) { white-space: normal; }
 .load > svg { display: block; width: 100%; height: 46px; background: var(--ground); border-radius: 3px; }
-.scaled { display: flex; flex-direction: column; justify-content: space-between; height: 46px; line-height: 12px; }
 .on-axis { position: relative; height: 12px; overflow: hidden; }
 .on-axis > i { position: absolute; top: 0; bottom: 0; min-width: 1px; border-radius: 2px; }
 .times { height: 18px; overflow: visible; }
@@ -405,5 +405,4 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 	.timeline { --label: 104px; --end: 62px; }
 	.timed { min-height: 28px; }
 	.times > :not(:nth-child(4n + 1)) { display: none; }
-	.load > :nth-child(3) { white-space: normal; }
 }

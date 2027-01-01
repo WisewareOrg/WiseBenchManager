@@ -1,5 +1,5 @@
-<!-- @component The past images of a project for one kind of machine, one image at a time: how its size went, what takes the
-space in it, and what changed from one build to the next. -->
+<!-- @component The past images of a project for one kind of machine, one image at a time: how its size went, what takes
+the space in it, and what changed from one build to the next. -->
 <script lang="ts">
   import { askPages } from '#lib/ask';
   import { getImage, getImages, type ImageHistory } from '#lib/boundary';

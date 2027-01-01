@@ -1,4 +1,5 @@
-<!-- @component How long each build took, in the order they were built, and what the colours mean where there are several. -->
+<!-- @component How long each build took, in the order they were built, and what the colours mean
+where there are several. -->
 <script lang="ts">
   import type { PartState, PastBuild } from '#lib/boundary';
   import { daysOf, duration, moment } from '#lib/format';

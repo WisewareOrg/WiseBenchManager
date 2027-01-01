@@ -39,33 +39,39 @@ of software. A moment can be pointed at, which reads out what was in use then. -
     ),
   );
 
-  /** The moment that is pointed at, in seconds from the start; undefined for none. */
-  let moment = $state<number>();
-  let axis: HTMLElement;
-  const at = $derived(
-    moment === undefined || !detail.load
-      ? undefined
-      : Math.floor(Math.min(moment * 1000, length - 1) / detail.load.bucketMs),
-  );
-  const inUse = (shares: Array<number | null>): string => {
-    const one = at === undefined ? null : (shares[at] ?? null);
-    return one === null ? 'not recorded' : share(one, 1);
-  };
-  const says = $derived.by(() => {
-    if (moment === undefined || !detail.load) return 'none';
-    const { processor, memory } = detail.load;
-    return `${duration(moment * 1000)}: processor ${inUse(processor)}, memory ${inUse(memory)}`;
+  const processor = $derived(detail.load?.processor ?? []);
+  const memory = $derived(detail.load?.memory ?? []);
+  const stretch = $derived(detail.load?.bucketMs ?? 1);
+  /** The first stretch of time in which both were recorded, else either; below zero when nothing was. */
+  const first = $derived.by(() => {
+    const known = (shares: Array<number | null>, i: number): boolean => typeof shares[i] === 'number';
+    const both = processor.findIndex((_, i) => known(processor, i) && known(memory, i));
+    if (both >= 0) return both;
+    const longer = processor.length > memory.length ? processor : memory;
+    return longer.findIndex((_, i) => known(processor, i) || known(memory, i));
   });
+  /** The moment that is pointed at, in seconds from the start; undefined for none. */
+  let pointed = $state<number>();
+  /** The moment that is read out. */
+  const moment = $derived(pointed ?? Math.ceil((first * stretch) / 1000));
+  const at = $derived(Math.floor(Math.min(moment * 1000, length - 1) / stretch));
+  let axis: HTMLElement;
+
+  const inUse = (what: string, one: number | null | undefined): string =>
+    typeof one === 'number' ? `${what} ${share(one, 1)}` : `no ${what} figure`;
+  const says = $derived(
+    `${duration(moment * 1000)}: ${inUse('processor', processor[at])}, ${inUse('memory', memory[at])}`,
+  );
 
   /** A finger that is lifted leaves the moment as it was. */
   function left({ pointerType }: PointerEvent): void {
-    if (pointerType === 'mouse') moment = undefined;
+    if (pointerType === 'mouse') pointed = undefined;
   }
 
   function follow({ clientX }: PointerEvent): void {
     const box = axis.getBoundingClientRect();
     const place = (clientX - box.left) / box.width;
-    moment = place < 0 || place > 1 ? undefined : Math.round((place * length) / 1000);
+    pointed = place < 0 || place > 1 ? undefined : Math.round((place * length) / 1000);
   }
 </script>
 
@@ -82,18 +88,8 @@ of software. A moment can be pointed at, which reads out what was in use then. -
   ondeep={all.length > FEW ? () => (deep = !deep) : undefined}
 >
   <div class="timeline" role="presentation" onpointermove={follow} onpointerleave={left}>
-    <LoadGraph
-      title="Processor in use"
-      shares={detail.load?.processor}
-      length={length / (detail.load?.bucketMs ?? length)}
-      {at}
-    />
-    <LoadGraph
-      title="Memory in use"
-      shares={detail.load?.memory}
-      length={length / (detail.load?.bucketMs ?? length)}
-      {at}
-    />
+    <LoadGraph title="Processor in use" shares={processor} length={length / stretch} {at} {moment} />
+    <LoadGraph title="Memory in use" shares={memory} length={length / stretch} {at} {moment} />
     {#if length > 0}
       <div class="timed minor caption">
         <span></span>
@@ -126,15 +122,15 @@ of software. A moment can be pointed at, which reads out what was in use then. -
       <Key meanings={COLOURS.filter(({ colour }) => colours.has(colour))} />
     {/if}
     <div class="over" bind:this={axis}>
-      {#if moment !== undefined}<i style:left={`${String((moment * 100_000) / length)}%`}></i>{/if}
-      {#if detail.load}
+      {#if first >= 0}
+        <i style:left={`${String((moment * 100_000) / length)}%`}></i>
         <input
           type="range"
           aria-label="Moment"
           aria-valuetext={says}
           min="0"
           max={Math.floor(length / 1000)}
-          bind:value={moment}
+          bind:value={() => moment, (second) => (pointed = second)}
         />
       {/if}
     </div>

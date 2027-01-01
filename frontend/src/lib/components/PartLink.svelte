@@ -24,7 +24,7 @@
   });
 </script>
 
-<a class="button part" href={resolve(href)} aria-current={chosen || undefined} data-sveltekit-noscroll>
+<a class="button part" href={resolve(href)} aria-current={chosen || undefined} data-sveltekit-reset="false">
   <Mark state={part.state} />
   <b>{of.name}</b>
   {#if part.silent}

@@ -28,9 +28,10 @@
   const others = $derived(pieces.slice(OWN));
   const rest = $derived(others.reduce((sum, { bytes }) => sum + bytes, 0));
   const places = $derived(
-    tiles([...own.map(({ bytes }) => bytes), ...(rest > 0 ? [rest] : [])], RATIO).map(
-      ({ left, top, width, height }) =>
-        `left: ${String(left * 100)}%; top: ${String(top * 100)}%; width: ${String(width * 100)}%; height: ${String(height * 100)}%`,
+    tiles([...own.map(({ bytes }) => bytes), ...(rest > 0 ? [rest] : [])], RATIO).map((tile) =>
+      Object.entries(tile)
+        .map(([side, share]) => `${side}: ${String(share * 100)}%`)
+        .join('; '),
     ),
   );
   const more = $derived(`and ${String(others.length)} more, ${size(rest)}`);

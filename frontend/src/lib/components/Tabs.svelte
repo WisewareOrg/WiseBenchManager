@@ -9,7 +9,7 @@
   const { label, tabs }: Props = $props();
 </script>
 
-<nav class="tabs" aria-label={label} data-sveltekit-noscroll>
+<nav class="tabs" aria-label={label} data-sveltekit-reset="false">
   {#each tabs as { name, page, open, count } (name)}
     <a href={resolve(page)} aria-current={open ? 'true' : undefined}>
       {name}{#if count}<span class="minor">{` ${String(count)}`}</span>{/if}

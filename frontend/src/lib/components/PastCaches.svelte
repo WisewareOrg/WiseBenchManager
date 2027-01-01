@@ -1,5 +1,5 @@
-<!-- @component What a project makes again although the build caches could have held it, and what each of its past builds for
-one kind of machine found there. -->
+<!-- @component What a project makes again although the build caches could have held it, and what each of its past
+builds for one kind of machine found there. -->
 <script lang="ts">
   import { ask, askPages } from '#lib/ask';
   import { getBuilds, getRebuilt } from '#lib/boundary';
