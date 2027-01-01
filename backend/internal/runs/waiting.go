@@ -103,8 +103,18 @@ func (r *run) why(lane string) string {
 			return ""
 		}
 	}
-	if len(r.Queue) == 1 && r.Queue[0].Label == "" {
-		return r.Queue[0].Why
-	}
 	return ""
+}
+
+// nameless gives the words of the run's only item, when it names nothing, to the only part that can be meant.
+func (r *run) nameless() {
+	var held []*boundary.Holder
+	for _, p := range r.parts {
+		if p.holder != nil && p.holder.Kind != boundary.HolderKindPart {
+			held = append(held, p.holder)
+		}
+	}
+	if len(held) == 1 && len(r.Queue) == 1 && r.Queue[0].Label == "" {
+		held[0].Text = r.Queue[0].Why
+	}
 }

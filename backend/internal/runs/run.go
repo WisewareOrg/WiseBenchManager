@@ -183,6 +183,7 @@ func read(from Source) *run {
 		p.judge()
 	}
 	r.unstarted()
+	r.nameless()
 	return r
 }
 
