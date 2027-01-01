@@ -13,13 +13,13 @@ ref: ''
 references:
 - keyword: func TestJenkinsIsLostAndComesBack
   path: backend/cmd/live_test.go
-  sha: 46e10bc62251b75094d24130355afea98595d1f055928a93748f389b30a2387d
+  sha: 81012101733880a65db3d8c4c53f769c8009e077f8c62db4d2c42d094b161784
   type: file
 - keyword: and keeps what it shows
   path: frontend/src/routes/layout.spec.ts
   sha: 465f927510f1fc949c2bd89575c563110d43120d444b3d358d4e11bfe47f1c6d
   type: file
-reviewed: PBvhYcvE9CQGU480ElxGqG9w-GhaOSQ1YuohaNSq4Ds=
+reviewed: xSbJ2usbH4ogVUFPlrcj5SlNTO3rt51LZUnRg-EkqbA=
 status: accepted
 text: |
   Given an open screen that shows runs. Make the CI server refuse to answer, then not answer at all,

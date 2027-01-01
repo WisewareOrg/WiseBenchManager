@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestTheResultsOfATestRun
   path: backend/internal/runs/runs_test.go
-  sha: 8da79cdb2aed8ab011c42ca2ad532f183c0dc7764a310ad32f4bd224edff3ef1
+  sha: 17356c8476bba4e00e48e064b667b92172593b5493f9de7e0f6d37dee010196b
   type: file
 - keyword: says what the results of a past test run are worth
   path: frontend/src/routes/run.spec.ts
   sha: c3e362cc0dbdb91c6da482e253e76cc6b2a756481c92779d0d3b36f4925921dd
   type: file
-reviewed: jDNCsD-KfDkohxFEFgwyIDr-Wbyu7JGXM0lenGN4Af8=
+reviewed: dAiXkVHH6VUaDHu8OOCeRUbttcMLjiDVUPws_T2Aftw=
 status: accepted
 text: |
   Given a test run that was stopped before all its tests had run. Look at the test run. Expect the
