@@ -137,7 +137,13 @@ func same(t *testing.T, what string, got, want any) {
 
 func TestWhatIsAtNoAddress(t *testing.T) {
 	at := start(t, mock.New(time.Now()))
-	ask[boundary.Run](t, at+"/api/runs/group%2Forchard/3") // Jenkins has been read
+	const ended = "/api/runs/group%2Forchard/1"
+	for range 500 { // until the run has been taken in
+		if status, body := get(t, at+ended); status == http.StatusOK && strings.Contains(body, "out/apple.img") {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 
 	status, body := get(t, at+"/download/group%2Forchard/1/out/apple.img")
 	same(t, "download", []any{status, body}, []any{200, "image"})

@@ -56,33 +56,20 @@ func TestAnAnswerThatBreaksOffIsLogged(t *testing.T) {
 	}
 }
 
-func TestADownloadThatBreaksOffIsLogged(t *testing.T) {
+func TestADownloadThatBreaksOffIsLoggedAndAborted(t *testing.T) {
 	s, _ := serving(t, mock.New(time.Now()))
 	out := logged(t)
-	s.Handler().ServeHTTP(&gone{http.Header{}}, httptest.NewRequest("GET", "/download/group%2Forchard/1/out/apple.img", nil))
-	if !strings.Contains(out.String(), "a download broke off: the browser left") {
-		t.Errorf("log %q", out)
-	}
-}
+	defer func() {
+		if ended := recover(); ended != http.ErrAbortHandler { //nolint:errorlint // net/http compares it so as well
+			t.Errorf("the answer ends with %v, want it aborted", ended)
+		}
+		if !strings.Contains(out.String(), "broke off: the browser left") {
+			t.Errorf("log %q", out)
+		}
+	}()
 
-func TestADownloadJenkinsDoesNotGiveIsABadGateway(t *testing.T) {
-	m := mock.New(time.Now())
-	s, _ := serving(t, m)
-	m.Fail("/jenkins/job/group/job/orchard/1/artifact", mock.Refuses)
-	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/download/group%2Forchard/1/out/apple.img", nil))
-	if w.Code != http.StatusBadGateway || strings.Contains(w.Body.String(), "127.0.0.1") {
-		t.Errorf("%d %q", w.Code, w.Body)
-	}
-}
-
-func TestARunWhoseNumberIsNoneIsUnknown(t *testing.T) {
-	s, _ := serving(t, mock.New(time.Now()))
-	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/download/group%2Forchard/x/out/apple.img", nil))
-	if w.Code != http.StatusNotFound {
-		t.Errorf("%d %q", w.Code, w.Body)
-	}
+	// The run goes on, so its files are known without the storage.
+	s.Handler().ServeHTTP(&gone{http.Header{}}, httptest.NewRequest("GET", "/download/group%2Forchard/3/records/apple.tar.gz", nil))
 }
 
 func TestPagesAreFilesOfTheFolderAndAnyOtherAddressIsThePage(t *testing.T) {

@@ -159,6 +159,7 @@ func TestWhatWasDeletedIsGoneAndWhatNeverWasIsUnknown(t *testing.T) {
 			fileAt("apple", gone, image):                                     http.StatusGone,
 			logAt("apple", "2"):                                              http.StatusNotFound,
 			logAt("pear", "1"):                                               http.StatusNotFound,
+			logAt("apple", "x"):                                              http.StatusNotFound,
 			fileAt("apple", "2", image):                                      http.StatusNotFound,
 			fileAt("apple", "1", "out/other.img"):                            http.StatusNotFound,
 			"/download/apple/1/" + url.PathEscape("../consoleText"):          http.StatusNotFound,
@@ -236,50 +237,51 @@ func TestWhatIsSaidOfLogsAndFiles(t *testing.T) {
 		// before and after are what happens before Souschef starts, and once it has taken the run in.
 		before, after func(h *house, run *mock.Run)
 		want          string
+		// old says that the job has 100 newer runs, so that only the list of all runs holds this one.
+		old bool
 	}{
-		"everything is still there":       {keeps, nothing, nothing, "log kept, " + image + " kept"},
-		"the files were deleted":          {keeps, nothing, func(_ *house, run *mock.Run) { run.DropFiles() }, "log kept, " + image + " deleted"},
-		"the run was deleted whole":       {keeps, nothing, func(_ *house, run *mock.Run) { run.Delete() }, "log deleted, " + image + " deleted"},
-		"the run never kept a file":       {func(*mock.Run) {}, nothing, nothing, "log kept"},
-		"a run without files was deleted": {func(*mock.Run) {}, nothing, func(_ *house, run *mock.Run) { run.Delete() }, "log deleted"},
+		"everything is still there":       {keeps, nothing, nothing, "log kept, " + image + " kept", false},
+		"the files were deleted":          {keeps, nothing, func(_ *house, run *mock.Run) { run.DropFiles() }, "log kept, " + image + " deleted", true},
+		"the run was deleted whole":       {keeps, nothing, func(_ *house, run *mock.Run) { run.Delete() }, "log deleted, " + image + " deleted", true},
+		"the run never kept a file":       {func(*mock.Run) {}, nothing, nothing, "log kept", false},
+		"a run without files was deleted": {func(*mock.Run) {}, nothing, func(_ *house, run *mock.Run) { run.Delete() }, "log deleted", true},
 		"the files were deleted before Souschef came": {func(run *mock.Run) {
 			keeps(run)
 			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), archiving, "Recording fingerprints")
-		}, func(_ *house, run *mock.Run) { run.DropFiles() }, nothing, "log kept, files gone early"},
+		}, func(_ *house, run *mock.Run) { run.DropFiles() }, nothing, "log kept, files gone early", false},
 		"the archiving found nothing": {func(run *mock.Run) {
 			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), archiving,
 				`No artifacts found that match the file pattern "*.img". Configuration error?`)
-		}, nothing, nothing, "log kept"},
+		}, nothing, nothing, "log kept", false},
 		"the archiving found nothing and failed": {func(run *mock.Run) {
 			c := run.Console
 			c.Fail(c.Archive(c.Stage(0, "compile", "bigbox"), archiving), 1)
-		}, nothing, nothing, "log kept"},
+		}, nothing, nothing, "log kept", false},
 		"the archiving was stopped": {func(run *mock.Run) {
 			c := run.Console
 			c.Abort(c.Archive(c.Stage(0, "compile", "bigbox"), archiving))
-		}, nothing, nothing, "log kept"},
+		}, nothing, nothing, "log kept", false},
 		"the archiving was left out": {func(run *mock.Run) {
 			run.Console.Archive(run.Console.Stage(0, "compile", "bigbox"), "Skipped archiving because build is not successful")
-		}, nothing, nothing, "log kept"},
+		}, nothing, nothing, "log kept", false},
 		"Jenkins is off": {keeps, nothing, func(h *house, run *mock.Run) {
 			h.mock.Fail("/jenkins", mock.Refuses)
 			run.DropFiles()
-		}, "log kept, " + image + " kept"},
-		"a list missed the job": {keeps, nothing, func(h *house, _ *mock.Run) { h.mock.Hide("apple") }, "log deleted, " + image + " deleted"},
+		}, "log kept, " + image + " kept", false},
+		"a list missed the job": {keeps, nothing, func(h *house, _ *mock.Run) { h.mock.Hide("apple") }, "log deleted, " + image + " deleted", false},
 		"a list missed the job once and has it again": {keeps, nothing, func(h *house, _ *mock.Run) {
 			h.mock.Hide("apple")
 			time.Sleep(listing)
 			synctest.Wait()
 			h.mock.Show("apple")
-		}, "log kept, " + image + " kept"},
+		}, "log kept, " + image + " kept", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			inHouse(t, func(h *house) {
 				run := h.mock.Run("apple", orchard)
 				c.runs(run)
 				run.End("SUCCESS")
-				// The run is older than the newest 100, so only the list of all runs can tell.
-				for range 100 {
+				for n := 0; c.old && n < 100; n++ {
 					time.Sleep(time.Minute)
 					h.mock.Run("apple", orchard).End("SUCCESS")
 				}
@@ -315,5 +317,29 @@ func TestLogsAndFilesWhileTheStorageIsGone(t *testing.T) {
 
 		same(t, "the log once the storage is back", h.fetch(logAt("apple", "1")).body, run.Console.Plain())
 		same(t, "the file once the storage is back", h.fetch(fileAt("apple", "1", image)).body, "image")
+	})
+}
+
+// Only the list of all runs, every ten minutes, can tell that so old a run without files was deleted. When the storage
+// is gone just then, nobody waits ten minutes more.
+func TestWhatIsDeletedWhileTheStorageIsGoneIsMarkedOnceItIsBack(t *testing.T) {
+	inHouse(t, func(h *house) {
+		old := h.mock.Run("apple", orchard)
+		old.End("SUCCESS")
+		for range 100 {
+			time.Sleep(time.Minute)
+			h.mock.Run("apple", orchard).End("SUCCESS")
+		}
+		h.start()
+		h.wait()
+		same(t, "log and files before", h.kept("apple", "1"), "log kept")
+
+		back := test.Gone(t, h.database)
+		old.Delete()
+		time.Sleep(listing)
+		back()
+		h.wait()
+
+		same(t, "log and files once the storage is back", h.kept("apple", "1"), "log deleted")
 	})
 }
