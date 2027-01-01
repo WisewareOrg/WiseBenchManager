@@ -11,7 +11,7 @@
 ## Question
 
 What does a build leave behind, so that Souschef can name the outputs the build caches lacked
-(SRS033<!-- What the build caches lacked -->), the original causes of a rebuild
+(SRS033<!-- Outputs made again -->), the original causes of a rebuild
 (SRS037<!-- Cause of each rebuild -->) and the dependencies between pieces of software
 (SRS040<!-- Dependencies in either direction -->)?
 

@@ -1,20 +1,23 @@
 active: false
 derived: false
 header: |
-  Pending: Lookups that failed
+  Pending: All, some and none made again
 level: 5.2.1
 links:
-- SRS033: V_SXhAjEawg8DnB6IErCbEbi-R65C8SsrhVjERW7UM0=
+- SRS033: h3pg1O-DL4K853PSSbNNCDknVl2GNA8mxQDkPAqJ2Po=
 normative: true
 rationale: |
   An output listed wrongly would send a person looking for a fault that is not there. It waits for
   its test, due in pull request #236.
 ref: ''
-reviewed: 0c6klcjHx3CVneOgm0KId39kvFdRJlLZGC8dC_uEqCM=
-status: accepted
+reviewed: 32gce7PCJ0WNQ5VYutDGTR8mZfpUI-e6rVE2YDZ8UaQ=
+status: proposed
 text: |
-  Given finished builds that found all, some and none of the outputs they looked for in the build
-  caches. Look at each build. Expect exactly the outputs that it looked for and did not find.
+  Given finished builds that took all, some and none of the outputs they needed from the build caches,
+  among them one in which a step that makes such an output failed, one that did not find an output and
+  did not make it either, and one that also ran a step whose output no build cache can hold. Look at
+  each build. Expect exactly the outputs that it made again and that a build cache can hold.
 verification-justification: |
-  Test. It settles that the list is complete and exact; it does not say why an output was missing.
+  Test. It settles that the list is complete and exact; it does not cover a build that failed before
+  it came to the step that makes an output.
 verification-method: test
