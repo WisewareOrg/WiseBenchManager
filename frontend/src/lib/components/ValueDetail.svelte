@@ -15,7 +15,6 @@
   const value = $derived(margin.value);
   const answer = live.ask(() => ask(getTest(project, machine, test)));
   const history = $derived(answer.latest);
-  const points = $derived(history?.values.find(({ name }) => name === value.name)?.points ?? []);
 </script>
 
 <div class="card">
@@ -28,6 +27,7 @@
   {#if history === null}
     <p class="missing">This history cannot be read.</p>
   {:else if history}
+    {@const points = history.values.filter(({ name }) => name === value.name).flatMap((of) => of.points)}
     <ValueGraph title={`${value.name} in each run`} {points} />
   {/if}
   <div class="facts"><a class="button" href={resolve(runPage(margin.job, margin.run))}>Open the run</a></div>

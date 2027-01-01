@@ -37,7 +37,7 @@ the same is to be said share one list. -->
         <p class="missing">{none(group)}</p>
       {:else}
         <ul class="list" aria-label={group.products.join(', ')}>
-          {#each group.changes ?? [] as { layer, was, now } (layer)}
+          {#each group.changes as { layer, was, now } (layer)}
             <li class="row cells of-layers">
               <span class="cut" title={layer}>{layer}</span>
               <span class="second" title={versions({ was, now })}>

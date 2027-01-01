@@ -48,6 +48,7 @@ On a phone the same is told in lines. -->
 
   const view = $derived(show || (made?.size === 0 ? NEIGHBOURS : CAUSES));
   const own = $derived(made?.get(software));
+  const links = $derived(needs ?? []);
   const title = $derived.by(() => {
     if (view === NEIGHBOURS) return `What ${software} needs, and what needs it`;
     return own ? `Why ${software} was made again` : software;
@@ -64,9 +65,9 @@ On a phone the same is told in lines. -->
     const rank = (name: string): number => made?.get(name)?.ms ?? (made?.has(name) ? 0 : -1);
     return [...new Set(names)].sort((a, b) => rank(b) - rank(a) || a.localeCompare(b));
   };
-  const needed = $derived(ranked((needs ?? []).flatMap(([from, to]) => (to === software ? [from] : []))));
-  const users = $derived(ranked((needs ?? []).flatMap(([from, to]) => (from === software ? [to] : []))));
-  const after = $derived(ranked(setOffBy(software, origins, needs ?? [])));
+  const needed = $derived(ranked(links.flatMap(([from, to]) => (to === software ? [from] : []))));
+  const users = $derived(ranked(links.flatMap(([from, to]) => (from === software ? [to] : []))));
+  const after = $derived(ranked(setOffBy(software, origins, links)));
 
   /** The first of some names, and one that stands for the rest. */
   const some = (names: string[], few: number, rest: string): string[] =>
@@ -76,7 +77,7 @@ On a phone the same is told in lines. -->
     [RIGHT]: view === CAUSES ? after.length - AFTER : users.length - SIDE,
   });
 
-  const before = $derived(waysTo(software, origins, needs ?? [], true));
+  const before = $derived(waysTo(software, origins, links, true));
   const behind = $derived(some(after, AFTER, RIGHT).map((to): Link => [software, to]));
   const all = $derived(layout([...before, ...behind]));
   /** How many pieces there are with every way drawn. */
@@ -87,13 +88,13 @@ On a phone the same is told in lines. -->
   const tooMany = $derived(pieces > MANY || all.columns.length > FAR);
   const drawn = $derived.by(() => {
     if (view === CAUSES) {
-      return tooMany && !every ? layout([...waysTo(software, origins, needs ?? [], false), ...behind]) : all;
+      return tooMany && !every ? layout([...waysTo(software, origins, links, false), ...behind]) : all;
     }
-    const links = [
+    const sides = [
       ...some(needed, SIDE, LEFT).map((from): Link => [from, software]),
       ...some(users, SIDE, RIGHT).map((to): Link => [software, to]),
     ];
-    return links.length > 0 ? layout(links) : { columns: [[software]], links };
+    return sides.length > 0 ? layout(sides) : { columns: [[software]], links: [] };
   });
 
   function nodeOf(name: string): Node {
@@ -147,26 +148,6 @@ On a phone the same is told in lines. -->
 {#snippet choice()}
   <Switch label="Show" options={[CAUSES, NEIGHBOURS]} chosen={view} onchoose={(one: string) => (show = one)} />
 {/snippet}
-{#snippet piece(name: string)}
-  <button
-    class="button"
-    onclick={() => {
-      onchoose(name);
-    }}
-  >
-    {name}
-  </button>
-{/snippet}
-{#snippet beside(label: string, names: string[])}
-  <h3>{label}</h3>
-  {#if names.length === 0}
-    <p class="missing">Nothing</p>
-  {:else}
-    <ul class="ways" aria-label={label}>
-      {#each names as name (name)}<li>{@render piece(name)}</li>{/each}
-    </ul>
-  {/if}
-{/snippet}
 
 <Panel {title} figure={own ? took : undefined} controls={choice}>
   {#if none}
@@ -185,8 +166,27 @@ On a phone the same is told in lines. -->
     </div>
     <div class="narrow">
       {#if view === NEIGHBOURS}
-        {@render beside('Needs', needed)}
-        {@render beside('Needed by', users)}
+        {#each [{ label: 'Needs', names: needed }, { label: 'Needed by', names: users }] as { label, names } (label)}
+          <h3>{label}</h3>
+          {#if names.length === 0}
+            <p class="missing">Nothing</p>
+          {:else}
+            <ul class="ways" aria-label={label}>
+              {#each names as name (name)}
+                <li>
+                  <button
+                    class="button"
+                    onclick={() => {
+                      onchoose(name);
+                    }}
+                  >
+                    {name}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/each}
       {:else}
         <ul class="list" aria-label={`Causes of ${software}`}>
           {#each origins as origin (origin.key)}
@@ -200,9 +200,16 @@ On a phone the same is told in lines. -->
               >
                 {origin.name}
               </button>
-              {#each shortestWay(origin, software, needs ?? []) as name (name)}
+              {#each shortestWay(origin, software, links) as name (name)}
                 <span class="minor">→</span>
-                {@render piece(name)}
+                <button
+                  class="button"
+                  onclick={() => {
+                    onchoose(name);
+                  }}
+                >
+                  {name}
+                </button>
               {/each}
             </li>
           {/each}

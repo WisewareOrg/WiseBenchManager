@@ -37,7 +37,6 @@ the piece of software that is chosen. The address can name that piece behind a `
   /** What was made again, as far as the origin that is pressed set it off. */
   const made = $derived(origin?.made ?? detail.rebuilt);
   const again = $derived(detail.rebuilt && new Map(detail.rebuilt.map((piece) => [piece.software, piece])));
-  const needs = $derived(graph ? needsOf(graph) : null);
   const reused = $derived((graph?.software ?? []).filter((software) => !again?.has(software)));
 
   const software = $derived.by(() => {
@@ -78,7 +77,7 @@ the piece of software that is chosen. The address can name that piece behind a `
         pieces.some((piece) => piece.software === software),
       )}
       {unknown}
-      {needs}
+      needs={needsOf(graph)}
       failures={build.failures}
       {picked}
       onchoose={choose}

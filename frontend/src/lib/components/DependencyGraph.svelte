@@ -10,6 +10,11 @@ what it leads to. Pointing at one brings out its lines. -->
     /** What a name of the layout stands for. */
     nodeOf: (name: string) => Node;
   }
+  /** The left edge of a name in columns, and its middle in pixels. */
+  interface Spot {
+    x: number;
+    y: number;
+  }
   const { label, layout, nodeOf }: Props = $props();
 
   /** The height of a line of nodes in pixels, and how much of the width of its column a node takes. */
@@ -22,7 +27,6 @@ what it leads to. Pointing at one brings out its lines. -->
   /** How many columns wide it is: the last one has no room for lines after it. */
   const width = $derived(layout.columns.length - 1 + WIDE);
   const height = $derived(Math.max(...layout.columns.map((column) => column.length)) * LINE);
-  /** The left edge of each name in columns, and its middle in pixels. */
   const spots = $derived(
     new Map(
       layout.columns.flatMap((column, x) =>
@@ -31,14 +35,19 @@ what it leads to. Pointing at one brings out its lines. -->
     ),
   );
   const nodes = $derived([...spots].map(([key, spot]) => ({ key, ...spot, ...nodeOf(key) })));
+  const spotOf = (name: string): Spot[] => [spots.get(name)].filter((spot) => spot !== undefined);
+  function curve(a: Spot, b: Spot): string {
+    const [start, end, bend] = [a.x + WIDE, b.x, (1 - WIDE) * 0.9];
+    return ['M', start, a.y, 'C', start + bend, a.y, end - bend, b.y, end, b.y].join(' ');
+  }
   const lines = $derived(
-    layout.links.flatMap(([from, to]) => {
-      const [a, b] = [spots.get(from), spots.get(to)];
-      if (!a || !b) return [];
-      const [start, end, bend] = [a.x + WIDE, b.x, (1 - WIDE) * 0.9];
-      const path = ['M', start, a.y, 'C', start + bend, a.y, end - bend, b.y, end, b.y].join(' ');
-      return [{ key: `${from}\n${to}`, path, near: from === pointed || to === pointed }];
-    }),
+    layout.links.map(([from, to]) => ({
+      key: `${from}\n${to}`,
+      path: spotOf(from)
+        .flatMap((a) => spotOf(to).map((b) => curve(a, b)))
+        .join(''),
+      near: from === pointed || to === pointed,
+    })),
   );
   /** What is brought out: what is pointed at, and what a line joins to it. */
   const near = $derived(new Set([pointed, ...layout.links.flatMap((link) => (link.includes(pointed) ? link : []))]));

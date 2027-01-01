@@ -34,7 +34,7 @@ what came of it. -->
           >
             <span class="facts">
               <b title={name}>{name}</b>
-              <span class="amount">{made.length} made again</span>
+              <span class="amount">{`${String(made.length)} made again`}</span>
             </span>
             {#if says}<span class="minor">{says}</span>{/if}
             {#if ms !== null}

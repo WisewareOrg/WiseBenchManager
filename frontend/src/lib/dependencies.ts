@@ -93,8 +93,8 @@ export function chain(links: Link[], from: string[], to: string): string[] {
 }
 
 /** What an origin set off, and where it began. */
-const touched = ({ at, made }: Origin): Set<string> =>
-  new Set([...(at ?? []), ...made.map(({ software }) => software)]);
+const touched = (at: string[], made: Rebuilt[]): Set<string> =>
+  new Set([...at, ...made.map(({ software }) => software)]);
 
 /**
  * The shortest way from an origin to a piece of software, without the origin itself. It goes through what the build
@@ -102,7 +102,7 @@ const touched = ({ at, made }: Origin): Set<string> =>
  */
 export function shortestWay(origin: Origin, piece: string, needs: Link[]): string[] {
   if (!origin.at) return [piece];
-  const own = touched(origin);
+  const own = touched(origin.at, origin.made);
   const within = chain(
     needs.filter(([from, to]) => own.has(from) && own.has(to)),
     origin.at,
@@ -118,9 +118,9 @@ const asLinks = (path: string[]): Link[] =>
 
 /** Every way from an origin to a piece of software through what the build made again. */
 function everyWay(origin: Origin, piece: string, needs: Link[]): Link[] {
-  const { key, at } = origin;
+  const { key, at, made } = origin;
   if (!at) return [[key, piece]];
-  const own = touched(origin);
+  const own = touched(at, made);
   const before = leadingTo(turned(needs.filter(([from, to]) => own.has(from) && own.has(to))));
   const reached = new Set([piece]);
   const links: Link[] = [];
@@ -182,42 +182,44 @@ export function layout(links: Link[]): Layout {
   const reach = new Map<string, Set<string>>();
   const open = new Set<string>();
   const direct = new Map<string, string[]>();
-  function visit(name: string): void {
+  function visit(name: string): Set<string> {
     open.add(name);
-    const next = [...new Set(after.get(name))].filter((to) => {
-      if (open.has(to)) return false;
-      if (!reach.has(to)) visit(to);
-      return true;
-    });
+    const next = [...new Set(after.get(name))].filter((to) => !open.has(to));
+    const all = new Set(next.flatMap((to) => [to, ...(reach.get(to) ?? visit(to))]));
     open.delete(name);
     direct.set(name, next);
-    reach.set(name, new Set(next.flatMap((to) => [to, ...(reach.get(to) ?? [])])));
+    reach.set(name, all);
+    return all;
   }
   for (const name of after.keys()) if (!reach.has(name)) visit(name);
 
-  const ordered = [...reach.keys()].reverse();
-  const kept = ordered.flatMap((from) => {
-    const next = direct.get(from) ?? [];
-    return next.filter((to) => !next.some((other) => reach.get(other)?.has(to))).map((to): Link => [from, to]);
-  });
-  const columnOf = new Map(ordered.map((name) => [name, 0]));
-  for (const [from, to] of kept) {
-    columnOf.set(to, Math.max(columnOf.get(to) ?? 0, (columnOf.get(from) ?? 0) + 1));
-  }
+  const kept = [...direct]
+    .reverse()
+    .flatMap(([from, next]) =>
+      next.filter((to) => !next.some((other) => reach.get(other)?.has(to))).map((to): Link => [from, to]),
+    );
+  const ahead = new Map<string, number>();
+  /** The column of a name, as far as the links that were followed say. */
+  const columnOf = (name: string): number => ahead.get(name) ?? 0;
+  for (const [from, to] of kept) ahead.set(to, Math.max(columnOf(to), columnOf(from) + 1));
 
   const columns: string[][] = [];
-  for (const name of new Set(links.flat())) (columns[columnOf.get(name) ?? 0] ??= []).push(name);
-  const before = leadingTo(turned(kept));
-  const places = new Map<string, number>();
-  for (const column of columns) {
-    const mean = new Map(
-      column.map((name) => {
-        const from = before.get(name) ?? [];
-        return [name, from.reduce((sum, one) => sum + (places.get(one) ?? 0), 0) / Math.max(from.length, 1)];
-      }),
-    );
-    column.sort((a, b) => (mean.get(a) ?? 0) - (mean.get(b) ?? 0));
-    column.forEach((name, i) => places.set(name, place(i, column)));
-  }
-  return { columns, links: kept };
+  for (const name of new Set(links.flat())) (columns[columnOf(name)] ??= []).push(name);
+  const onward = leadingTo(kept);
+  /** For each name, the places of those that lead to it. */
+  const places = new Map<string, number[]>();
+  const sorted = columns.map((column) => {
+    const names = column
+      .map((name) => {
+        const from = places.get(name) ?? [];
+        return { name, mean: from.reduce((sum, one) => sum + one, 0) / Math.max(from.length, 1) };
+      })
+      .sort((a, b) => a.mean - b.mean)
+      .map(({ name }) => name);
+    for (const [i, name] of names.entries()) {
+      for (const to of onward.get(name) ?? []) places.set(to, [...(places.get(to) ?? []), place(i, names)]);
+    }
+    return names;
+  });
+  return { columns: sorted, links: kept };
 }

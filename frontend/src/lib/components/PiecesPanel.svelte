@@ -36,7 +36,7 @@ came from the caches too. Pressing one chooses it. -->
   });
 </script>
 
-{#snippet sum()}{count(made?.length ?? 0)}{/snippet}
+{#snippet sum()}{made && count(made.length)}{/snippet}
 
 <Panel
   title="Made again"
