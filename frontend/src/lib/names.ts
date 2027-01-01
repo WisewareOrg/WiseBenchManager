@@ -1,4 +1,112 @@
 /** The names that the pages give to what the server only marks. Pure. */
+import type { Build, Holder, HolderMachine, Run, TestRun } from './boundary';
 
 /** A kind of machine; the server says `-` for one that is not known. */
 export const machineName = (machine: string): string => (machine === '-' ? 'Unknown machine' : machine);
+
+/** What the last part of a job's name is. Jenkins writes a branch with its slashes escaped. */
+export const jobName = (job: string): string => decodeURIComponent(job).replace(/^.*\//, '');
+
+/** The number of a run, from what it goes by in addresses. */
+export const runNumber = (run: string): string => `#${run.replace(/~.*$/, '')}`;
+
+/** A run by the last part of its job's name and its number: "kiosk #19". */
+export const runName = (job: string, run: string): string => `${jobName(job)} ${runNumber(run)}`;
+
+/** A commit, as far as it takes to tell it from others. */
+export const shortCommit = (commit: string | null): string => commit?.slice(0, 7) ?? 'not recorded';
+
+/** A test's name as words, and the tag that its parameters are. */
+export interface ResultName {
+  words: string;
+  tag: string;
+}
+
+/** Makes a test's name readable: `test_dry_run[TST034]` is "Dry run" with the tag "TST034". */
+export function resultName(name: string): ResultName {
+  const bracket = `${name}[`.indexOf('[');
+  const words = name
+    .slice(0, bracket)
+    .replace(/^.*::/, '')
+    .replace(/^test_/, '')
+    .replaceAll('_', ' ');
+  return { words: words.charAt(0).toUpperCase() + words.slice(1), tag: name.slice(bracket + 1).replace(/\]$/, '') };
+}
+
+/** A build or a test run of a run. */
+export type Part = Build | TestRun;
+
+/** Tells a build from a test run. */
+export const isBuild = (part: Part): part is Build => 'products' in part;
+
+/** A part with the name that tells it from the others of its kind of machine. */
+export interface Named {
+  part: Part;
+  /** The pipeline's word for it, with a number where that is not enough: "Build 2". */
+  name: string;
+  /** The kind of machine. */
+  machine: string;
+  /** The name of the test run that a build was made in; empty for any other part. */
+  during: string;
+}
+
+/** The parts of a run for one kind of machine. */
+export interface Lane {
+  machine: string;
+  parts: Named[];
+}
+
+const startOf = (part: Part): number => {
+  if (part.state === 'waiting' || part.state === 'notrun') return Infinity;
+  return part.startedAt ?? 0;
+};
+const inside = (part: Part): string | null => (isBuild(part) ? part.inside : null);
+
+/** The parts of a run by kind of machine, in the order they ran. A build that a test run made follows that test run. */
+export function lanes(run: Run): Lane[] {
+  const all: Part[] = [...run.builds, ...run.tests];
+  const machines = new Set(all.map(({ machine }) => machine ?? '-'));
+  return [...machines].map((of) => {
+    const own = all
+      .filter(({ machine }) => (machine ?? '-') === of)
+      .sort((a, b) => Math.sign(startOf(a) - startOf(b)) || 0);
+    const machine = machineName(of);
+    const ordered = own
+      .filter((part) => inside(part) === null)
+      .flatMap((part) => [part, ...own.filter((other) => inside(other) === part.part)]);
+    const parts: Named[] = [];
+    for (const part of ordered) {
+      const before = parts.filter((other) => other.part.label === part.label).length;
+      const name = before === 0 ? part.label : `${part.label} ${String(before + 1)}`;
+      const during = parts.find((other) => other.part.part === inside(part))?.name ?? '';
+      parts.push({ part, name, machine, during });
+    }
+    return { machine, parts };
+  });
+}
+
+/** A name of a run that is too long to stand in a sentence, as far as it is left out. */
+const CUT = /^(.{14}).{3,} (?=#\d+$)/;
+
+const named = (run: Run): Named[] => lanes(run).flatMap(({ parts }) => parts);
+
+function user(machine: HolderMachine, run: Run): string {
+  if (machine.offline) return 'offline';
+  if (machine.job === null || machine.run === null) return 'in use';
+  const own = machine.job === run.job && machine.run === run.run;
+  const by = named(run).find(({ part }) => own && part.part === machine.part);
+  return `in use by ${by ? `${by.name} ${by.machine}` : runName(machine.job, machine.run).replace(CUT, '$1… ')}`;
+}
+
+/** What a part of a run waits for, or waited for; `after` is the word that stands before the parts it follows. */
+export function holderName(holder: Holder, run: Run, part: Part, after: 'after' | 'for'): string {
+  if (holder.kind === 'jenkins') return holder.text || 'for what is not recorded';
+  if (holder.kind === 'machine') {
+    return `for ${holder.machines.map((machine) => `${machine.name}, ${user(machine, run)}`).join(' or ')}`;
+  }
+  const all = named(run);
+  const before = holder.parts
+    .flatMap((key) => all.filter((other) => other.part.part === key))
+    .map((other) => (other.part.machine === part.machine ? other.name : `${other.name} ${other.machine}`));
+  return `${after} ${before.join(' and ')}`;
+}

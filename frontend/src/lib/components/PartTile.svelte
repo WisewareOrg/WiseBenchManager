@@ -1,0 +1,48 @@
+<!-- @component A build or a test run of an unfinished run: how it stands, how far it is and what it waits for. -->
+<script lang="ts">
+  import type { Run } from '#lib/boundary';
+  import { duration, share, silence, since } from '#lib/format';
+  import { holderName, isBuild, type Named } from '#lib/names';
+  import { done, progress } from '#lib/results';
+  import Mark from './Mark.svelte';
+  import StandsOut from './StandsOut.svelte';
+
+  interface Props {
+    run: Run;
+    of: Named;
+    now: number;
+  }
+  const { run, of, now }: Props = $props();
+  const part = $derived(of.part);
+
+  /** How much is done and how much there is, while it runs and both are known. */
+  const steps = $derived.by(() => {
+    if (part.state !== 'running') return null;
+    if (isBuild(part)) return part.steps;
+    return part.results && part.total ? { done: done(part.results), total: part.total } : null;
+  });
+  const figure = $derived.by(() => {
+    if (part.state === 'notrun') return 'not run';
+    if (part.state !== 'running') return duration(part.durationMs);
+    if (!isBuild(part)) return progress(part);
+    return steps ? share(steps.done, steps.total) : 'not recorded';
+  });
+</script>
+
+<StandsOut as="li" class={['card', 'tile', part.state]} look={part.state === 'failed' ? 'red' : null}>
+  <Mark state={part.state} />
+  <span class="name">{of.name}</span>
+  {#if part.holder}
+    <span class="second">{holderName(part.holder, run, part, 'after')}</span>
+  {:else if part.silent}
+    <StandsOut look="yellow" class="chip">{`silent for ${silence(since(part.lastOutputAt, now))}`}</StandsOut>
+  {:else}
+    <span class="amount">{figure}</span>
+  {/if}
+  {#if steps}
+    <progress class="bar" aria-hidden="true" value={steps.done} max={steps.total}></progress>
+  {/if}
+  {#if of.during}
+    <span class="second">{`during ${of.during}`}</span>
+  {/if}
+</StandsOut>

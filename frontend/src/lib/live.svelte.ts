@@ -1,4 +1,4 @@
-/** What every open page takes from Souschef's event stream, and whether that stream is still heard. */
+/** What the open page takes from Souschef's event stream, and whether that stream is still heard. */
 import { getContext, setContext } from 'svelte';
 import { getGetProjectsUrl, type Status } from './boundary';
 
@@ -8,12 +8,21 @@ const SILENT_MS = 15000;
 /** How long the page waits before it opens a stream that was refused again. */
 const RETRY_MS = 5000;
 
+/** What is taken from the stream beside the status, and who is told of it. */
+interface Taken {
+  topic: string;
+  hear: (payload: unknown) => void;
+}
+
 /** The page's copy of the server's status and the event stream that keeps it current. */
 export class Live {
   status: Status | null = $state(null);
   /** When the last message of any kind arrived. */
   heard: number = $state(Date.now());
 
+  private taken: Taken | null = $state.raw(null);
+  /** Goes up when a stream that was refused is to be opened again. */
+  private attempt: number = $state(0);
   /** False while the stream is down. */
   private connected: boolean = $state(true);
   /** Wall clock, ticked once a second. */
@@ -24,9 +33,49 @@ export class Live {
     return !this.connected || this.now - this.heard > SILENT_MS;
   }
 
+  /** What goes on is not known at present, so nothing that is shown of it may move. */
+  get still(): boolean {
+    return this.lost || this.status?.jenkins.ok === false;
+  }
+
+  /** The time that what is shown is of: now, or when it was last read. */
+  get time(): number {
+    return this.status?.jenkins.at ?? (this.lost ? this.heard : this.now);
+  }
+
   /** A number that changes when the past has: a page of the past that asks for it in an effect is run again. */
   history(): number | undefined {
     return this.status?.history;
+  }
+
+  private attempts(): number {
+    return this.attempt;
+  }
+
+  /**
+   * Takes a topic from the stream for as long as the component that asks is there. One stream serves the whole page, so
+   * only one component of a page may ask. `latest` is undefined until the server has said something of the topic, and
+   * null when it knows no such thing.
+   */
+  take(topic: () => string): { readonly latest: unknown } {
+    let latest = $state.raw<unknown>();
+    $effect(() => {
+      latest = undefined;
+      this.taken = {
+        topic: topic(),
+        hear: (payload) => {
+          latest = payload;
+        },
+      };
+      return () => {
+        this.taken = null;
+      };
+    });
+    return {
+      get latest() {
+        return latest;
+      },
+    };
   }
 
   /** Starts to listen, for as long as the page is open. */
@@ -34,11 +83,18 @@ export class Live {
     setInterval(() => {
       this.now = Date.now();
     }, 1000);
-    this.open();
+    $effect(() => {
+      void this.attempts();
+      const source = this.open(this.taken);
+      return () => {
+        source.close();
+      };
+    });
   }
 
-  private open(): void {
-    const source = new EventSource('/api/live?t=status');
+  private open(taken: Taken | null): EventSource {
+    const topics = taken ? ['status', taken.topic] : ['status'];
+    const source = new EventSource(`/api/live?${topics.map((topic) => `t=${encodeURIComponent(topic)}`).join('&')}`);
     source.onopen = () => {
       this.connected = true;
       this.heard = Date.now();
@@ -52,7 +108,9 @@ export class Live {
       const { topic, payload } = JSON.parse(e.data) as { topic: string; payload: unknown };
       this.heard = Date.now();
       if (topic === 'status') this.status = payload as Status;
+      if (topic === taken?.topic) taken.hear(payload);
     };
+    return source;
   }
 
   /** The server refused the stream: without a session the page makes way for the sign-in, otherwise it asks again. */
@@ -62,7 +120,7 @@ export class Live {
       location.reload();
     } else {
       setTimeout(() => {
-        this.open();
+        this.attempt += 1;
       }, RETRY_MS);
     }
   }

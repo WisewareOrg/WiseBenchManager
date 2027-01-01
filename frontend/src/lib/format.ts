@@ -1,4 +1,6 @@
-/** The words the pages use for times. Pure. */
+/** The words the pages use for times, shares, sizes and counts. Pure. */
+
+const LARGER_UNITS = ['KiB', 'MiB', 'GiB', 'TiB'];
 
 /** A time as a time of day. */
 export const clock = (at: number): string =>
@@ -7,3 +9,40 @@ export const clock = (at: number): string =>
 /** A time as a day and a time of day. */
 export const moment = (at: number): string =>
   new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** How many milliseconds have passed since a time; null when that is not known. */
+export const since = (from: number | null, now: number): number | null =>
+  from === null ? null : Math.max(0, now - from);
+
+const two = (n: number): string => String(n).padStart(2, '0');
+
+/** How long something took: "47 s", "7 m 46 s" or "1 h 17 m". */
+export function duration(ms: number | null): string {
+  if (ms === null) return 'not recorded';
+  const seconds = Math.round(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  if (minutes === 0) return `${String(seconds)} s`;
+  if (minutes < 60) return `${String(minutes)} m ${two(seconds % 60)} s`;
+  return `${String(Math.floor(minutes / 60))} h ${two(minutes % 60)} m`;
+}
+
+/** How long something has been silent, in whole minutes: "34 m" or "1 h 17 m". */
+export const silence = (ms: number | null): string => duration(ms).replace(/ m \d\d s$/, ' m');
+
+/** A part of a whole in per cent, rounded down, so that 100 % is the whole. */
+export const share = (part: number, whole: number): string => `${String(Math.floor((part * 100) / whole))} %`;
+
+/** A size: "512 B", "821 MiB" or "8.7 GiB". */
+export function size(bytes: number): string {
+  let n = bytes;
+  let unit = 'B';
+  for (const larger of LARGER_UNITS) {
+    if (n < 1024) break;
+    n /= 1024;
+    unit = larger;
+  }
+  return `${n.toFixed(unit === 'GiB' || unit === 'TiB' ? 1 : 0)} ${unit}`;
+}
+
+/** A count with its thousands apart: "5,297". */
+export const count = (n: number): string => n.toLocaleString('en');

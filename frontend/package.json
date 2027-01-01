@@ -30,6 +30,7 @@
   },
   "imports": {
     "#lib/live.svelte": "./src/lib/live.svelte.ts",
+    "#lib/view.svelte": "./src/lib/view.svelte.ts",
     "#lib/*.svelte": "./src/lib/*.svelte",
     "#lib/*": "./src/lib/*.ts"
   },

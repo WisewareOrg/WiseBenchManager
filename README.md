@@ -86,10 +86,10 @@ At the provider, register a confidential client with the authorization code flow
 
 ## What it shows
 
-- **Live** will show what is running and waiting. It is empty so far.
+- **Live** shows each unfinished run with its builds and tests: how far each is, which steps and tests are on now, what has failed so far, and what a waiting part waits for. Under them stand the runs in Jenkins' queue, the space that each build cache takes and can still take, and that of the images Jenkins keeps.
 - **History** lists, for each project and kind of machine, the past builds, the newest first. A run in which nothing started has one row, under every kind of machine of its project. It keeps up by itself when a run ends.
 
-When Souschef does not answer, the page says since when, and keeps what it last showed.
+A page keeps up by itself. When Souschef, Jenkins or a build cache does not answer, it says since when, and keeps what it last showed; when figures cannot be kept, it says why.
 
 ## What the pipeline tells it
 
