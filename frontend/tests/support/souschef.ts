@@ -27,7 +27,7 @@ const SIGN_IN = '<!doctype html><h1>Souschef</h1><button>Sign in</button>';
 export class Souschef {
   private readonly bodies = new Map<string, unknown>();
   private readonly failures = new Map<string, number>();
-  private readonly held = new Map<string, Promise<unknown>>();
+  private readonly held = new Map<string, { body: Promise<unknown>; every: boolean }>();
   private readonly topics = new Map<string, unknown>([['status', status()]]);
   private readonly requests: string[] = [];
   private readonly unanswered: string[] = [];
@@ -46,9 +46,12 @@ export class Souschef {
 
   /** Keeps the next request for one address waiting, until the function it gives is called with the body. */
   holds(address: string): (body: unknown) => void {
-    const { promise, resolve } = Promise.withResolvers<unknown>();
-    this.held.set(address, promise);
-    return resolve;
+    return this.hold(address, false);
+  }
+
+  /** Keeps every request for one address waiting, until the function it gives is called with the body for all. */
+  holdsAll(address: string): (body: unknown) => void {
+    return this.hold(address, true);
   }
 
   /** Answers one address with an error status, until it is given a body. */
@@ -120,8 +123,8 @@ export class Souschef {
     } else if (address.startsWith('/api/live?')) {
       this.stream(address, response);
     } else if (held) {
-      this.held.delete(address);
-      void held.then((body) => {
+      if (!held.every) this.held.delete(address);
+      void held.body.then((body) => {
         json(response, body);
       });
     } else if (this.failures.has(address)) {
@@ -132,6 +135,12 @@ export class Souschef {
       this.unanswered.push(address);
       response.writeHead(404).end();
     }
+  }
+
+  private hold(address: string, every: boolean): (body: unknown) => void {
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    this.held.set(address, { body: promise, every });
+    return resolve;
   }
 
   private stream(address: string, response: ServerResponse): void {

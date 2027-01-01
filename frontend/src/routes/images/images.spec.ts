@@ -281,24 +281,50 @@ for (const [name, { of, says, lists = [] }] of Object.entries(opened)) {
   });
 }
 
+test('shuts an opened image when another is pressed, or the same again', async ({ page, souschef }) => {
+  gives(souschef, [imageRow({ run: '3', number: 3 }), imageRow({ changes: CHANGES })]);
+  const other = list(page).getByRole('button', { name: /^orchard #3 / });
+  const row = list(page).getByRole('button', { name: /^orchard #2 / });
+  await page.goto(HERE);
+  await other.click();
+  await expect(other).toHaveAttribute('aria-expanded', 'true');
+
+  await row.click();
+  await expect(other, 'one row is open at a time').toHaveAttribute('aria-expanded', 'false');
+  await expect(rows(list(page), 'What changed')).toHaveCount(CHANGES.length);
+
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+  await expect(rows(list(page), 'What changed')).toHaveCount(0);
+  await expect(list(page).getByRole('link', { name: 'Open the run' })).toHaveCount(0);
+});
+
 /** Images of which none is known to differ, and what is said in place of a list. */
-const alike: Record<string, { of: Partial<ImageRow>; says: string; never: string }> = {
+const alike: Record<string, { of: Partial<ImageRow>; next?: string; says: string; never: string }> = {
   'none differs': { of: { grew: 0 }, says: 'No image differs from the one before it.', never: 'left out' },
+  'none of the newest differs, and there are older ones': {
+    of: { grew: 0 },
+    next: 'older',
+    says: 'None of the newest 1 differs from the one before it.',
+    never: 'No image differs',
+  },
   'nobody knows whether one differs': {
     of: { grew: null, sized: false },
     says: '1 left out: changes not recorded',
     never: 'No image differs',
   },
 };
-for (const [name, { of, says, never }] of Object.entries(alike)) {
+for (const [name, { of, next = null, says, never }] of Object.entries(alike)) {
   test(`says why no image is listed: ${name}`, async ({ page, souschef }) => {
     gives(souschef, [imageRow(of)]);
+    souschef.answers({ [ROWS]: { rows: [imageRow(of)], next } });
 
     await page.goto(HERE);
 
     await expect(list(page)).toContainText(says);
     await expect(list(page)).not.toContainText(never);
     await expect(rows(list(page), 'Images')).toHaveCount(0);
+    await expect(list(page).getByRole('button', { name: 'More', exact: true })).toHaveCount(next === null ? 0 : 1);
   });
 }
 
@@ -384,7 +410,7 @@ test('says that the software has no recorded sizes', async ({ page, souschef }) 
 
 test('says that there is no image only once that is known', async ({ page, souschef }) => {
   const none = page.getByText('No image yet.');
-  const answer = souschef.holds(getGetProjectsUrl());
+  const answer = souschef.holdsAll(getGetProjectsUrl());
   souschef.answers({ [ROWS]: { rows: [], next: null } });
   await page.goto(HERE);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
