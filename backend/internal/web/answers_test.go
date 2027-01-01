@@ -270,6 +270,7 @@ func TestEveryKeptFileArrivesAsItWas(t *testing.T) {
 		"one file": {"notes.txt": []byte("ripe")},
 		"several files": {
 			image: every, "out/deep/er/empty.log": {}, "a folder/50% of #1?.txt": []byte("half"), "a folder/<b>é</b>.html": []byte("<script>"),
+			"drawing.svg": []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`),
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

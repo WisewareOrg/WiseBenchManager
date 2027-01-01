@@ -1079,6 +1079,11 @@ for (const [name, { at: address, given }] of Object.entries({ ...loud, ...quiet 
     }
     await expect(main).toContainText(comes.get(name) ?? '');
 
-    expect(ran, 'the scripts that ran').toEqual([]);
+    // A browser tells of a script some time after it has met it, so one that comes last is waited for.
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend', '<img src onerror="alert(`the last`)">');
+    });
+    await expect.poll(() => ran, 'the scripts that ran').toContain('the last');
+    expect(ran, 'the scripts that ran').toEqual(['the last']);
   });
 }
