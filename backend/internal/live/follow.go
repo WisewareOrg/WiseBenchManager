@@ -51,6 +51,8 @@ func (l *Live) follow(ctx context.Context, run store.Key) *held {
 		ctx, done := context.WithCancel(ctx)
 		defer done()
 		once := sync.OnceFunc(func() { close(h.begun) })
+		// Whoever waits for the first round also goes on when the program ends before it.
+		defer once()
 		for ctx.Err() == nil {
 			l.mu.Lock()
 			probed := l.probed
