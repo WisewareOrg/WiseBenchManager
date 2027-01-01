@@ -1,7 +1,8 @@
 import { getGetBuildsUrl, getGetProjectsUrl } from '../lib/boundary';
+import { buildsPage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, buildRow, cache, now, project, run, status } from '../../tests/support/views';
+import { at, buildRow, cache, now, project, run, status } from '../../tests/support/views';
 
 const LOST = 'Souschef has not answered since 12:00. What is shown may be out of date.';
 
@@ -17,6 +18,7 @@ for (const [width, viewport] of Object.entries({
     await page.setViewportSize(viewport);
     await page.goto('/');
 
+    if (width === 'phone') await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
@@ -24,45 +26,23 @@ for (const [width, viewport] of Object.entries({
   });
 }
 
-test('leads to the past builds of each kind of machine', async ({ page, souschef }) => {
-  const orchard = project({
-    machines: [
-      { machine: 'apple', products: [] },
-      { machine: '-', products: [] },
-    ],
-  });
-  const builds = page.getByRole('list', { name: 'Builds' }).getByRole('listitem');
-  souschef.answers({
-    [getGetProjectsUrl()]: [orchard],
-    [getGetBuildsUrl(orchard.project, 'apple', '0')]: { rows: [buildRow({ run: '5', number: 5 })], next: null },
-    [getGetBuildsUrl(orchard.project, '-', '0')]: { rows: [buildRow({ run: '6', number: 6 })], next: null },
-  });
-  await page.goto('/');
-
-  await page.getByRole('link', { name: 'apple' }).click();
-  await expect(builds).toContainText(['orchard #5']);
-
-  await page.getByRole('link', { name: 'Unknown machine' }).click();
-  await expect(builds).toContainText(['orchard #6']);
-});
-
 test('takes up a project that is new, and keeps those it has while they cannot be read', async ({ page, souschef }) => {
-  const orchard = page.getByRole('link', { name: 'orchard' });
-  const meadow = page.getByRole('link', { name: 'meadow' });
+  const only = page.getByRole('link', { name: 'Builds', exact: true });
   souschef.answers({ [getGetProjectsUrl()]: [project()] });
   await page.goto('/');
-  await expect(orchard).toBeVisible();
+  await expect(only).toHaveAttribute('href', buildsPage(project().project, 'apple'));
   const asked = souschef.asked().length;
 
   souschef.fails(getGetProjectsUrl(), 503);
   souschef.send('status', status({ history: 2 }));
   await expect.poll(() => souschef.asked().length).toBeGreaterThan(asked);
-  await expect(orchard).toBeVisible();
+  await expect(only).toHaveAttribute('href', buildsPage(project().project, 'apple'));
 
   souschef.answers({ [getGetProjectsUrl()]: [project(), project({ project: 'meadow', name: 'meadow' })] });
   souschef.send('status', status({ history: 3 }));
-  await expect(meadow).toBeVisible();
-  await expect(orchard).toBeVisible();
+  await page.getByRole('button', { name: 'Builds', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'meadow', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'orchard', exact: true })).toBeVisible();
 });
 
 /** How a stream is lost, and when the page has met that: a refused one it asks about once more. */
@@ -122,7 +102,7 @@ test('keeps its stream while the tab is hidden', async ({ page, souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [project()] });
   souschef.send('status', status({ history: 2 }));
 
-  await expect(page.getByRole('link', { name: 'orchard' })).toBeAttached();
+  await expect(page.getByRole('link', { name: 'Builds', exact: true })).toBeAttached();
   expect(streams()).toBe(1);
 });
 
@@ -183,28 +163,28 @@ test('says of one cache alone that it may be out of date', async ({ page, sousch
   await expect.poll(() => lines(caches)).toEqual(well);
 });
 
-/** Whom the page no longer hears, and how long a build that started at 11:30 then runs at 12:05. */
+/** Whom the page no longer hears, and how long a run that started at 11:00 then runs at 12:05. */
 const stands: Record<string, { lose: (souschef: Souschef) => void; runs: string }> = {
   'Jenkins does not answer': {
     lose: (souschef) => {
       souschef.send('status', status({ jenkins: { ok: false, error: 'down', at: at('11:58:00') } }));
     },
-    runs: 'running 28 m 00 s',
+    runs: 'running 58 m 00 s',
   },
   'Souschef does not answer': {
     lose: (souschef) => {
       souschef.drop();
     },
-    runs: 'running 30 m 00 s',
+    runs: 'running 1 h 00 m',
   },
 };
 for (const [name, { lose, runs }] of Object.entries(stands)) {
   test(`counts no time on that nobody has read, while ${name}`, async ({ page, souschef }) => {
-    const shown = page.getByRole('region', { name: 'Build apple, orchard #7', exact: true });
+    const shown = page.getByRole('region', { name: 'orchard #7', exact: true });
     await page.clock.setFixedTime(at('12:00:00'));
-    souschef.send('now', now({ runs: [run({ builds: [build()] })] }));
+    souschef.send('now', now({ runs: [run()] }));
     await page.goto('/');
-    await expect(shown).toContainText('running 30 m 00 s');
+    await expect(shown).toContainText('running 1 h 00 m');
 
     lose(souschef);
     await expect(page.getByRole('status')).not.toHaveText('');
@@ -225,7 +205,7 @@ test('leaves the stream of a page with the page', async ({ page, souschef }) => 
   await page.goto('/');
   await expect.poll(() => souschef.watching()).toEqual(['/api/live?t=status&t=now']);
 
-  await page.getByRole('link', { name: 'apple' }).click();
+  await page.getByRole('link', { name: 'Builds', exact: true }).click();
   await expect.poll(() => souschef.watching()).toEqual(['/api/live?t=status']);
 
   await page.goBack();

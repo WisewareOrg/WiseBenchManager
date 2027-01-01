@@ -127,12 +127,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
       'Figures cannot be kept: the storage is full.',
       'Bundle 54 s',
       'Host tests 54 s',
-      'silent for 34 m',
       '2 failed',
-      'Dries TST034, failed, 1 m 02 s',
-      'Holds, error, 5 s',
-      'Dries TST034 1 m 02 s wet',
-      'Holds 5 s the rig is gone',
       'silent for 34 m',
       'Not read since 11:56, may be out of date',
       'Not read since 11:58, may be out of date',
@@ -144,7 +139,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
       const files = [{ path: 'disk.img', size: 812, image: true, deleted: true }];
       souschef.answers({ [getGetRunUrl(JOB, '7')]: mixed({ state: 'failed', log: 'deleted', files }) });
     },
-    out: ['failed', ...failedTests],
+    out: ['Failed', ...failedTests],
   },
   'a past run with a test run that broke down': {
     at: runPage(JOB, '7'),
@@ -152,7 +147,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
       const tests = [testRun({ state: 'failed', durationMs: 120_000, total: 1, results: [result()] })];
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'failed', tests }) });
     },
-    out: ['failed', 'failed', 'Board tests, failed, 2 m 00 s', 'broke down'],
+    out: ['Failed', 'failed', 'Board tests, failed, 2 m 00 s', 'broke down'],
   },
   'an unfinished run': {
     at: livePage(JOB, '7', 'pear.compile'),
@@ -185,8 +180,6 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
   'what goes on': {
     at: '/',
     given: (souschef) => {
-      const mute = result({ name: 'test_dries', outcome: 'failed' });
-      const untimed = result({ order: 2, ms: null });
       const unknown = { commit: null, startedAt: null, lastOutputAt: null, waits: null };
       const builds = [
         build({ ...unknown, part: '-.compile', machine: null, steps: null }),
@@ -194,7 +187,13 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       ];
       const tests = [
         testRun({ ...unknown, total: null, results: null }),
-        testRun({ ...unknown, part: 'apple.host', label: 'Host tests', total: null, results: [mute, untimed] }),
+        testRun({
+          ...unknown,
+          part: 'apple.host',
+          label: 'Host tests',
+          total: null,
+          results: [result({ outcome: 'failed' })],
+        }),
         testRun({ ...waiting, part: 'apple.soak', label: 'Soak tests', holder: holder({ text: '' }) }),
       ];
       souschef.send(
@@ -207,10 +206,12 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       );
     },
     says: {
-      'orchard #7': ['commit not recorded', 'Build not recorded', 'Soak tests for what is not recorded'],
-      'Build Unknown machine, orchard #7': ['Not recorded', 'No step reported yet'],
-      'Board tests apple, orchard #7': ['Not recorded'],
-      'Host tests apple, orchard #7': ['2 done', 'Dries 41 s reason not recorded', 'Boots not recorded'],
+      'orchard #7': [
+        'Build not recorded',
+        'Board tests not recorded',
+        'Host tests 1 failed 1 done',
+        'Soak tests for what is not recorded',
+      ],
       'Build caches': ['Not read'],
       'Kept images': ['Not recorded'],
     },
@@ -249,8 +250,8 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       });
     },
     says: {
-      'orchard #7': [
-        'unknown',
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+      Unknown: [
         'commit not recorded',
         'how long is not recorded',
         'Board tests not recorded',
@@ -258,7 +259,6 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       ],
       'Board tests Unknown machine': ['Not recorded', 'commit not recorded'],
       'Room left to each limit': ['Not recorded'],
-      'Files of this run': ['Not recorded'],
     },
   },
   'a past run whose tests measured nothing': {
@@ -270,7 +270,8 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'failed', tests }) });
     },
     says: {
-      'orchard #7': ['Board tests waited 22 s; for what is not recorded.'],
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+      Failed: ['Board tests waited 22 s; for what is not recorded.'],
       'Board tests apple': ['Boots not recorded reason not recorded'],
       'Room left to each limit': ['Not recorded'],
     },
@@ -284,9 +285,27 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       );
     },
     says: {
-      'orchard #7': ['commit not recorded', 'Build not recorded', 'What Build waited for is not recorded.'],
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+      Running: ['commit not recorded', 'Build not recorded', 'What Build waited for is not recorded.'],
       'Build apple': ['Not recorded', 'No step reported yet'],
     },
+  },
+  'an unfinished run whose tests tell little': {
+    at: livePage(JOB, '7'),
+    given: (souschef) => {
+      const results = [result({ name: 'test_dries', outcome: 'failed' }), result({ order: 2, ms: null })];
+      souschef.send(TOPIC, run({ tests: [testRun({ startedAt: null, total: null, results })] }));
+    },
+    says: {
+      'Board tests apple': ['2 done', 'Dries 41 s reason not recorded', 'Boots not recorded'],
+    },
+  },
+  'an unfinished run whose tests tell nothing': {
+    at: livePage(JOB, '7'),
+    given: (souschef) => {
+      souschef.send(TOPIC, run({ tests: [testRun({ total: null, results: null })] }));
+    },
+    says: { 'Board tests apple': ['Not recorded'] },
   },
 };
 for (const [name, { at: address, given, says }] of Object.entries(gaps)) {

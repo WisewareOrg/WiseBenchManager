@@ -4,7 +4,7 @@ import { buildsPage, livePage, runPage } from '../support/addresses';
 const BUILDS = buildsPage('https://git.example/group/orchard.git', 'apple');
 /** Every kind of page, with something that it shows. */
 const PAGES = [
-  { name: 'Now', at: '/', shows: 'orchard #3' },
+  { name: 'Live', at: '/', shows: 'orchard #3' },
   { name: 'Builds', at: BUILDS, shows: 'group/orchard #1' },
   { name: 'An unfinished run', at: livePage('group/orchard', '3'), shows: 'group/orchard #3' },
   { name: 'A past run', at: runPage('group/orchard', '1'), shows: 'group/orchard #1' },

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { getGetProjectsUrl, type KeptImages } from '../lib/boundary';
+import { type Build, getGetProjectsUrl, type KeptImages, type Run } from '../lib/boundary';
 import { livePage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, test } from '../../tests/support/souschef';
@@ -50,17 +50,9 @@ test('shows every unfinished run with its parts, in the order they started', asy
 
   await page.goto('/');
 
-  await expect(titles(page)).toHaveText([
-    'orchard #7',
-    'Board tests apple, orchard #7',
-    'Build 2 apple, orchard #7, during Board tests',
-    'Build pear, orchard #7',
-    'pr-625-d5e51a22 #1',
-    'Build caches',
-    'Kept images',
-  ]);
+  await expect(titles(page)).toHaveText(['orchard #7', 'pr-625-d5e51a22 #1', 'Build caches', 'Kept images']);
   const shown = panel(page, 'orchard #7');
-  await expect(shown).toContainText('commit 08d3b46');
+  await expect(shown).not.toContainText('08d3b46');
   await expect(shown).toContainText('running 1 h 00 m');
   await expect(page.getByTitle('meadow/main/pr-625-d5e51a22 #1').first()).toBeVisible();
   expect(await lines(rows(shown, 'apple'))).toEqual([
@@ -122,96 +114,6 @@ test('says what each waiting part waits for', async ({ page, souschef }) => {
   ]);
 });
 
-test('shows how far a build is and which steps it is on', async ({ page, souschef }) => {
-  const working = [
-    { software: 'lib', step: 'compile', since: at('11:59:13') },
-    { software: 'kernel', step: 'compile', since: at('11:41:40') },
-    { software: 'font', step: 'package', since: null },
-    { software: 'app', step: 'configure', since: at('11:58:58') },
-    { software: 'icon', step: 'fetch', since: at('11:59:59') },
-    { software: 'tool', step: 'install', since: at('11:59:50') },
-  ];
-  souschef.send('now', now({ runs: [run({ builds: [build({ steps: { done: 5297, total: 5298 }, working })] })] }));
-  await page.goto('/');
-  const shown = panel(page, 'Build apple, orchard #7');
-  const steps = rows(shown, 'Steps on now');
-  const longest = ['kernel compile 18 m 20 s', 'app configure 1 m 02 s', 'lib compile 47 s', 'tool install 10 s'];
-  await expect(shown).toContainText('running 30 m 00 s');
-  await expect(shown).toContainText('99 %');
-  await expect(shown).toContainText('5,297 of 5,298 steps');
-  await expect(shown).toContainText('and 2 more');
-  expect(await lines(steps)).toEqual(longest);
-
-  await shown.getByRole('button', { name: 'More' }).click();
-
-  await expect(steps).toHaveCount(6);
-  expect(await lines(steps)).toEqual([...longest, 'icon fetch 1 s', 'font package not recorded']);
-  await expect(shown).not.toContainText('more');
-});
-
-test('says that a build is between two steps', async ({ page, souschef }) => {
-  souschef.send('now', now({ runs: [run({ builds: [build()] })] }));
-
-  await page.goto('/');
-
-  await expect(panel(page, 'Build apple, orchard #7')).toContainText('Between steps');
-});
-
-test('shows how far a test run is, and its failures first', async ({ page, souschef }) => {
-  const reason = 'AssertionError: back after 61.8 s\nassert 61.8 < 60';
-  const results = [
-    result({ name: 'TestPower::test_back_after_a_fault[TST034]', order: 2, outcome: 'failed', ms: 61_800, reason }),
-    result({ name: 'test_holds', order: 4, outcome: 'error', ms: 5000, reason: 'the rig is gone' }),
-    result({ name: 'test_starts', order: 1 }),
-    result({ name: 'test_dries', order: 3, outcome: 'skipped', ms: null }),
-    result({ name: 'test_climbs', order: 5, ms: 2000 }),
-    result({ name: 'test_boots[TST035]', order: 6, outcome: 'running', ms: null, startedAt: at('11:59:48') }),
-  ];
-  souschef.send('now', now({ runs: [run({ tests: [testRun({ total: 31, results })] })] }));
-  await page.goto('/');
-  const shown = panel(page, 'Board tests apple, orchard #7');
-  const list = rows(shown, 'Results');
-  const first = [
-    'failed Back after a fault TST034 1 m 02 s AssertionError: back after 61.8 s assert 61.8 < 60',
-    'error Holds 5 s the rig is gone',
-    'passed Climbs 2 s',
-    'skipped Dries skipped',
-  ];
-  await expect(shown).toContainText('running 30 m 00 s');
-  await expect(shown).toContainText('5 of 31');
-  await expect(shown).toContainText('2 failed');
-  expect(await lines(rows(shown, 'Test on now'))).toEqual(['Boots TST035 12 s']);
-  expect(await lines(list)).toEqual(first);
-  const bars = shown.getByRole('group', { name: 'Time of each test' }).getByRole('img');
-  expect(await bars.evaluateAll((all) => all.map((bar) => bar.getAttribute('aria-label')))).toEqual([
-    'Starts, passed, 41 s',
-    'Back after a fault TST034, failed, 1 m 02 s',
-    'Dries, skipped',
-    'Holds, error, 5 s',
-    'Climbs, passed, 2 s',
-    'Boots TST035, running, 12 s',
-  ]);
-  await expect(rows(shown, 'Key')).toHaveText(['passed', 'failed', 'skipped', 'on now', 'still to come']);
-
-  await shown.getByRole('button', { name: 'More' }).click();
-
-  await expect(list).toHaveCount(5);
-  expect(await lines(list)).toEqual([...first, 'passed Starts 41 s']);
-});
-
-test('names no failure while there is none, and only what is in view', async ({ page, souschef }) => {
-  souschef.send('now', now({ runs: [run({ tests: [testRun({ total: 1, results: [result()] })] })] }));
-
-  await page.goto('/');
-
-  const shown = panel(page, 'Board tests apple, orchard #7');
-  await expect(shown).toContainText('1 of 1');
-  await expect(shown).toContainText('none failed');
-  await expect(shown).toContainText('Between tests');
-  await expect(rows(shown, 'Key')).toHaveText(['passed']);
-  await expect(shown.getByRole('button', { name: 'More' })).toHaveCount(0);
-});
-
 test('shows a run that is queued, and one that cannot be read, beside the others', async ({ page, souschef }) => {
   const error = 'Jenkins answered HTTP 500';
   souschef.send(
@@ -230,9 +132,7 @@ test('shows a run that is queued, and one that cannot be read, beside the others
 
   await expect(titles(page)).toHaveText([
     'orchard #7',
-    'Build apple, orchard #7',
     'orchard #6',
-    'Build apple, orchard #6',
     'meadow #3',
     'In the queue',
     'Build caches',
@@ -249,53 +149,96 @@ test('shows a run that is queued, and one that cannot be read, beside the others
   await expect(page.getByText(IDLE)).toHaveCount(0);
 });
 
-test('keeps up by itself, and leaves what was opened open', async ({ page, souschef }) => {
-  const steps = ['kernel', 'lib', 'app', 'font', 'tool'].map((software) => ({
-    software,
-    step: 'compile',
-    since: at('11:59:50'),
-  }));
+/** What a running part does, as one line of its tile. */
+const busy: Record<string, { of: Partial<Run>; says: string }> = {
+  'the step that has run longest': {
+    of: {
+      builds: [
+        build({
+          steps: { done: 5297, total: 5298 },
+          working: [
+            { software: 'lib', step: 'compile', since: at('11:59:13') },
+            { software: 'kernel', step: 'compile', since: at('11:41:40') },
+            { software: 'font', step: 'package', since: null },
+          ],
+        }),
+      ],
+    },
+    says: 'running Build 99 % kernel compile 18 m 20 s',
+  },
+  'no step, between two of them': { of: { builds: [build()] }, says: 'running Build 50 %' },
+  'the test on now, and how many have failed': {
+    of: {
+      tests: [
+        testRun({
+          total: 31,
+          results: [
+            result({ order: 2, outcome: 'failed', reason: 'wet' }),
+            result({ name: 'test_holds', order: 3, outcome: 'error', reason: 'the rig is gone' }),
+            result({ name: 'test_starts', order: 1 }),
+            result({ name: 'test_dries[TST035]', order: 4, outcome: 'running', ms: null, startedAt: at('11:59:48') }),
+          ],
+        }),
+      ],
+    },
+    says: 'running Board tests 2 failed 3 of 31 Dries TST035 12 s',
+  },
+  'no test, between two of them': {
+    of: { tests: [testRun({ results: [result()] })] },
+    says: 'running Board tests 1 of 2',
+  },
+};
+for (const [name, { of, says }] of Object.entries(busy)) {
+  test(`says what a running part is busy with: ${name}`, async ({ page, souschef }) => {
+    souschef.send('now', now({ runs: [run(of)] }));
+
+    await page.goto('/');
+
+    await expect.poll(() => lines(rows(panel(page, 'orchard #7'), 'apple'))).toEqual([says]);
+  });
+}
+
+test('keeps up by itself, and leaves as it is what was folded', async ({ page, souschef }) => {
+  const step = (software: string): object => ({ software, step: 'compile', since: at('11:59:50') });
+  const working = [step('kernel')] as Build['working'];
   const waits = testRun({
     state: 'waiting',
     startedAt: null,
     holder: holder({ kind: 'part', parts: ['apple.compile'] }),
   });
-  souschef.send(
-    'now',
-    now({ runs: [run({ builds: [build({ working: steps })], tests: [waits] })], caches: [cache()] }),
-  );
+  souschef.send('now', now({ runs: [run({ builds: [build({ working })], tests: [waits] })], caches: [cache()] }));
   await page.goto('/');
-  const tiles = rows(panel(page, 'orchard #7'), 'apple');
-  const builds = panel(page, 'Build apple, orchard #7');
-  const tests = panel(page, 'Board tests apple, orchard #7');
+  const shown = panel(page, 'orchard #7');
+  const tiles = rows(shown, 'apple');
   const caches = rows(panel(page, 'Build caches'), 'Build caches');
-  await expect.poll(() => lines(tiles)).toEqual(['running Build 50 %', 'waiting Board tests after Build']);
-  await builds.getByRole('button', { name: 'More' }).click();
-  await expect(rows(builds, 'Steps on now')).toHaveCount(5);
+  const fold = panel(page, 'Kept images').getByRole('button', { name: 'Kept images' });
+  await expect
+    .poll(() => lines(tiles))
+    .toEqual(['running Build 50 % kernel compile 10 s', 'waiting Board tests after Build']);
+  await fold.click();
+  await expect(panel(page, 'Kept images').getByText('taken by 0 images')).toBeHidden();
 
   await page.clock.setFixedTime(at('12:00:10'));
-  await expect(builds).toContainText('running 30 m 10 s');
+  await expect(shown).toContainText('running 1 h 00 m');
+  await expect.poll(async () => (await lines(tiles))[0]).toBe('running Build 50 % kernel compile 20 s');
 
-  const later = build({
-    steps: { done: 90, total: 100 },
-    working: [...steps, { software: 'icon', step: 'fetch', since: null }],
-  });
+  const later = build({ steps: { done: 90, total: 100 }, working: [step('lib')] as Build['working'] });
   souschef.send(
     'now',
     now({ runs: [run({ builds: [later], tests: [waits] })], caches: [cache({ bytes: 9 * 2 ** 30 })] }),
   );
-  await expect(rows(builds, 'Steps on now')).toHaveCount(6);
-  await expect(builds.getByRole('button', { name: 'Less' })).toBeFocused();
+  await expect.poll(async () => (await lines(tiles))[0]).toBe('running Build 90 % lib compile 20 s');
   await expect.poll(() => lines(caches)).toEqual(['9.0 GiB Shared state orchard no limit set']);
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(fold).toBeFocused();
 
   const done = build({ state: 'passed', endedAt: at('12:00:00'), durationMs: 1_800_000 });
   const running = { ...waits, state: 'running', startedAt: at('12:00:00'), holder: null } as const;
   souschef.send('now', now({ runs: [run({ builds: [done], tests: [running] })] }));
   await expect.poll(() => lines(tiles)).toEqual(['passed Build 30 m 00 s', 'running Board tests 0 of 2']);
-  await expect(builds).toHaveCount(0);
 
   souschef.send('now', now({ runs: [run({ builds: [done], tests: [{ ...running, results: [result()] }] })] }));
-  await expect.poll(() => lines(rows(tests, 'Results'))).toEqual(['passed Boots 41 s']);
+  await expect.poll(() => lines(tiles)).toEqual(['passed Build 30 m 00 s', 'running Board tests 1 of 2']);
 
   souschef.send('now', now());
   await expect(page.getByText(IDLE)).toBeVisible();
@@ -318,32 +261,6 @@ test('leads to the page of a run and of each of its parts', async ({ page, sousc
     'href',
     livePage('group/orchard', '7', 'apple.compile'),
   );
-});
-
-test('folds a panel, which then still says the main thing', async ({ page, souschef }) => {
-  souschef.send('now', now({ runs: [run({ builds: [build()] })] }));
-  await page.goto('/');
-  const shown = panel(page, 'Build apple, orchard #7');
-  const fold = shown.getByRole('button', { name: 'Build apple, orchard #7' });
-  await expect(fold).toHaveAttribute('aria-expanded', 'true');
-
-  await fold.click();
-
-  await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  await expect(shown.getByText('50 of 100 steps')).toBeHidden();
-  await expect(shown.getByText('running 30 m 00 s')).toBeVisible();
-});
-
-test('leaves the kept images folded on a phone', async ({ page, souschef }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  souschef.send('now', now({ images: images({ bytes: 2 ** 30, knownBytes: 2 ** 30, count: 1 }) }));
-
-  await page.goto('/');
-
-  const shown = panel(page, 'Kept images');
-  await expect(shown.getByRole('button', { name: 'Kept images' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(shown).toContainText('1.0 GiB');
-  await expect(shown.getByText('taken by 1 image')).toBeHidden();
 });
 
 test('says nothing of what goes on before it is told', async ({ page, souschef }) => {

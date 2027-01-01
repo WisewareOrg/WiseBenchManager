@@ -11,7 +11,17 @@ const LOG = getGetLogUrl(JOB, '7');
 const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
 const rows = (within: Locator, list: string): Locator =>
   within.getByRole('list', { name: list, exact: true }).getByRole('listitem');
-const chosen = (page: Page): Locator => panel(page, 'orchard #7').locator('a[aria-current="true"]');
+/** Opens the files of the run, which are folded at first. */
+async function unfold(page: Page): Promise<Locator> {
+  const files = panel(page, 'Files of this run');
+  const fold = files.getByRole('button', { name: 'Files of this run' });
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await fold.click();
+  return rows(files, 'Files of this run');
+}
+/** The head of the run, which goes by how the run stands. */
+const headOf = (page: Page): Locator => page.getByRole('region', { name: /^(Passed|Failed|Stopped|Running|Unknown)$/ });
+const chosen = (page: Page): Locator => headOf(page).locator('a[aria-current="true"]');
 const labels = (pictures: Locator): Promise<Array<string | null>> =>
   pictures.evaluateAll((all) => all.map((picture) => picture.getAttribute('aria-label')));
 const gives = (souschef: Souschef, of: Run): void => {
@@ -55,8 +65,9 @@ test('shows how a past run and each part of it ended, when, and what each waited
 
   await page.goto(runPage(JOB, '7'));
 
-  const head = panel(page, 'orchard #7');
-  for (const text of ['group/orchard #7', 'failed', 'commit 08d3b46', '15 Jan 2030, 09:00', 'took 1 h 00 m']) {
+  const head = headOf(page);
+  await expect(head).toHaveAccessibleName('Failed');
+  for (const text of ['group/orchard #7', 'commit 08d3b46', '15 Jan 2030, 09:00', 'took 1 h 00 m']) {
     await expect(head).toContainText(text);
   }
   expect(await lines(rows(head, 'apple'))).toEqual([
@@ -103,7 +114,7 @@ test('shows a past run whose end nobody knows', async ({ page, souschef }) => {
 
   await page.goto(runPage(JOB, '7'));
 
-  const head = panel(page, 'orchard #7');
+  const head = headOf(page);
   await expect(head).toContainText('how long is not recorded');
   expect(await lines(rows(head, 'apple'))).toEqual(['unknown Build not recorded', 'passed Board tests 10 m 00 s']);
   const blocks = head.getByRole('group', { name: 'When each part ran' }).getByRole('img');
@@ -117,7 +128,7 @@ test('says in the words of Jenkins what a part waited for', async ({ page, sousc
 
   await page.goto(runPage(JOB, '7'));
 
-  await expect(panel(page, 'orchard #7')).toContainText('Build waited 10 s: Waiting for next available executor.');
+  await expect(headOf(page)).toContainText('Build waited 10 s: Waiting for next available executor.');
 });
 
 /** The run of each address, and the part that is then chosen. */
@@ -351,7 +362,8 @@ for (const [name, { of, files, offers, log }] of Object.entries(held)) {
 
     await page.goto(runPage(JOB, '7'));
 
-    const list = rows(panel(page, 'Files of this run'), 'Files of this run');
+    await expect(panel(page, 'Files of this run')).toHaveText(/^Files of this run\s*2$/, { useInnerText: true });
+    const list = await unfold(page);
     await expect(list).toHaveCount(files.length);
     expect(await lines(list)).toEqual(files);
     const links = list.getByRole('link', { name: 'Download' });
@@ -382,7 +394,8 @@ for (const [name, { of, live, says }] of Object.entries(without)) {
 
     await page.goto((live ? livePage : runPage)(JOB, '7'));
 
-    await expect(panel(page, 'Files of this run')).toContainText(says);
+    await unfold(page);
+    await expect(panel(page, 'Files of this run')).toContainText(says, { useInnerText: true });
     await expect(panel(page, 'Files of this run').getByRole('listitem')).toHaveCount(0);
   });
 }
@@ -394,7 +407,7 @@ test('keeps offering what Jenkins holds while Jenkins is out of reach', async ({
 
   await page.goto(runPage(JOB, '7'));
 
-  const list = rows(panel(page, 'Files of this run'), 'Files of this run');
+  const list = await unfold(page);
   await expect(list).toHaveCount(1);
   expect(await lines(list)).toEqual(['report.xml 812 B Download']);
   await expect(page.getByRole('link', { name: 'Open the log' })).toBeVisible();
@@ -410,7 +423,7 @@ test('shows a run to its end while someone watches, with the same part chosen', 
   });
   const later = testRun({ part: 'apple.soak', label: 'Soak', state: 'waiting', startedAt: null, holder: holder() });
   const shown = panel(page, 'Board tests apple');
-  const head = panel(page, 'orchard #7');
+  const head = headOf(page);
   const goes = (tests: Run['tests'], over: Partial<Run> = {}): void => {
     souschef.send(TOPIC, run({ builds: [baked], tests, ...over }));
   };
@@ -442,6 +455,86 @@ test('shows a run to its end while someone watches, with the same part chosen', 
     .poll(() => lines(rows(head, 'apple')))
     .toEqual(['passed Build 20 m 00 s', 'failed Board tests 25 m 00 s', 'not run Soak not run']);
   await expect.poll(() => lines(chosen(page))).toEqual(['failed Board tests 25 m 00 s']);
+});
+
+test('shows how far a build is and which steps it is on', async ({ page, souschef }) => {
+  const working = [
+    { software: 'lib', step: 'compile', since: at('11:59:13') },
+    { software: 'kernel', step: 'compile', since: at('11:41:40') },
+    { software: 'font', step: 'package', since: null },
+    { software: 'app', step: 'configure', since: at('11:58:58') },
+    { software: 'icon', step: 'fetch', since: at('11:59:59') },
+    { software: 'tool', step: 'install', since: at('11:59:50') },
+  ];
+  souschef.send(TOPIC, run({ builds: [build({ steps: { done: 5297, total: 5298 }, working })] }));
+  await page.goto(livePage(JOB, '7'));
+  const shown = panel(page, 'Build apple');
+  const steps = rows(shown, 'Steps on now');
+  const longest = ['kernel compile 18 m 20 s', 'app configure 1 m 02 s', 'lib compile 47 s', 'tool install 10 s'];
+  await expect(shown).toContainText('running 30 m 00 s');
+  await expect(shown).toContainText('99 %');
+  await expect(shown).toContainText('5,297 of 5,298 steps');
+  await expect(steps).toHaveCount(6);
+  expect(await lines(steps)).toEqual([...longest, 'icon fetch 1 s', 'font package not recorded']);
+});
+
+test('says that a build is between two steps', async ({ page, souschef }) => {
+  souschef.send(TOPIC, run({ builds: [build()] }));
+
+  await page.goto(livePage(JOB, '7'));
+
+  await expect(panel(page, 'Build apple')).toContainText('Between steps');
+});
+
+test('shows how far a test run is, and its failures first', async ({ page, souschef }) => {
+  const reason = 'AssertionError: back after 61.8 s\nassert 61.8 < 60';
+  const results = [
+    result({ name: 'TestPower::test_back_after_a_fault[TST034]', order: 2, outcome: 'failed', ms: 61_800, reason }),
+    result({ name: 'test_holds', order: 4, outcome: 'error', ms: 5000, reason: 'the rig is gone' }),
+    result({ name: 'test_starts', order: 1 }),
+    result({ name: 'test_dries', order: 3, outcome: 'skipped', ms: null }),
+    result({ name: 'test_climbs', order: 5, ms: 2000 }),
+    result({ name: 'test_boots[TST035]', order: 6, outcome: 'running', ms: null, startedAt: at('11:59:48') }),
+  ];
+  souschef.send(TOPIC, run({ tests: [testRun({ total: 31, results })] }));
+  await page.goto(livePage(JOB, '7'));
+  const shown = panel(page, 'Board tests apple');
+  const list = rows(shown, 'Results');
+  const first = [
+    'failed Back after a fault TST034 1 m 02 s AssertionError: back after 61.8 s assert 61.8 < 60',
+    'error Holds 5 s the rig is gone',
+    'passed Climbs 2 s',
+    'skipped Dries skipped',
+  ];
+  await expect(shown).toContainText('running 30 m 00 s');
+  await expect(shown).toContainText('5 of 31');
+  await expect(shown).toContainText('2 failed');
+  expect(await lines(rows(shown, 'Test on now'))).toEqual(['Boots TST035 12 s']);
+  const bars = shown.getByRole('group', { name: 'Time of each test' }).getByRole('img');
+  expect(await bars.evaluateAll((all) => all.map((bar) => bar.getAttribute('aria-label')))).toEqual([
+    'Starts, passed, 41 s',
+    'Back after a fault TST034, failed, 1 m 02 s',
+    'Dries, skipped',
+    'Holds, error, 5 s',
+    'Climbs, passed, 2 s',
+    'Boots TST035, running, 12 s',
+  ]);
+  await expect(rows(shown, 'Key')).toHaveText(['passed', 'failed', 'skipped', 'on now', 'still to come']);
+
+  await expect(list).toHaveCount(5);
+  expect(await lines(list)).toEqual([...first, 'passed Starts 41 s']);
+});
+
+test('names no failure while there is none, and only what is in view', async ({ page, souschef }) => {
+  souschef.send(TOPIC, run({ tests: [testRun({ total: 1, results: [result()] })] }));
+
+  await page.goto(livePage(JOB, '7'));
+
+  const shown = panel(page, 'Board tests apple');
+  await expect(shown).toContainText('1 of 1');
+  await expect(shown).toContainText('none failed');
+  await expect(shown).toContainText('Between tests');
+  await expect(rows(shown, 'Key')).toHaveText(['passed']);
 });
 
 /** A part that runs or never ran, and what its own panel says while it is chosen. */
@@ -480,9 +573,9 @@ for (const [name, { of, title, says }] of Object.entries(parts)) {
 
 test('shows what has changed of a past run once the past has', async ({ page, souschef }) => {
   const file = { path: 'report.xml', size: 812, image: false, deleted: false };
-  const list = rows(panel(page, 'Files of this run'), 'Files of this run');
   gives(souschef, ended({ files: [file] }));
   await page.goto(runPage(JOB, '7'));
+  const list = await unfold(page);
   await expect.poll(() => lines(list)).toEqual(['report.xml 812 B Download']);
 
   gives(souschef, ended({ files: [{ ...file, deleted: true }] }));
