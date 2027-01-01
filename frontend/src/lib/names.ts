@@ -10,6 +10,7 @@ import type {
   Run,
   TestRun,
 } from './boundary';
+import { moment } from './format';
 
 /** A kind of machine; the server says `-` for one that is not known. */
 export const machineName = (machine: string): string => (machine === '-' ? 'Unknown machine' : machine);
@@ -40,6 +41,10 @@ export const runNumber = (run: string): string => `#${run.replace(/~.*$/, '')}`;
 /** A run by the last part of its job's name and its number: "kiosk #19". */
 export const runName = (job: string, run: string): string => `${jobName(job)} ${runNumber(run)}`;
 
+/** A past run with the time it started: "kiosk #19, 14 Jan 2030, 09:00". */
+export const runAt = ({ job, run, at }: { job: string; run: string; at: number }): string =>
+  `${runName(job, run)}, ${moment(at)}`;
+
 /** The same where there is no room for a long name of a job. The number is never cut. */
 export const shortRunName = (job: string, run: string): string =>
   `${jobName(job).replace(/^(.{24}).+$/, '$1…')} ${runNumber(run)}`;
@@ -69,6 +74,9 @@ export function resultName(name: string): ResultName {
 
 /** A step of a build as words. */
 export const stepName = (step: string): string => step.replaceAll('_', ' ');
+
+/** The file that a test is in, without its folders; empty when its id does not tell. */
+export const testFile = (test: string): string => /^(?:.*\/)?([^/:]+\.[^/:]+)::/.exec(test)?.[1] ?? '';
 
 /** A build or a test run of a run. */
 export type Part = Build | TestRun;

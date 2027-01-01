@@ -6,7 +6,7 @@
   import { getProjects } from '#lib/boundary';
   import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
-  import { buildsPage, cachesPage, imagesPage, nowPage } from '#lib/paths';
+  import { buildsPage, cachesPage, imagesPage, insightsPage, nowPage } from '#lib/paths';
   import Icon from './Icon.svelte';
   import MenuLinks from './MenuLinks.svelte';
   import MenuSection from './MenuSection.svelte';
@@ -62,6 +62,7 @@
         <Icon name="live" /><span>Live</span>
       </a>
     </div>
+    <MenuSection name="Insights" pageOf={insightsPage}><Icon name="insights" /></MenuSection>
     <MenuSection name="Builds" pageOf={buildsPage}><Icon name="builds" /></MenuSection>
     <MenuSection name="Images" pageOf={imagesPage}><Icon name="images" /></MenuSection>
     <MenuSection name="Caches" pageOf={cachesPage} whole><Icon name="caches" /></MenuSection>

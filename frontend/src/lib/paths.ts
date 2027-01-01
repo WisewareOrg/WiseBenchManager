@@ -9,6 +9,9 @@ export const nowPage = (): string => '/';
 /** The past builds of a project for one kind of machine. */
 export const buildsPage = (project: string, machine: string): string => path('builds', project, machine);
 
+/** What the past tests of a project tell on one kind of machine. */
+export const insightsPage = (project: string, machine: string): string => path('insights', project, machine);
+
 /** The images that past builds of a project made for one kind of machine. */
 export const imagesPage = (project: string, machine: string): string => path('images', project, machine);
 
