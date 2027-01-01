@@ -56,10 +56,7 @@ export function originsOf(rebuilt: Rebuilt[]): Origin[] {
 /** What the software of a build needs, as links from what is needed; null when it was not recorded. */
 export function needsOf({ software, needs }: Graph): Link[] | null {
   if (!software || !needs) return null;
-  return needs.flatMap((pair) => {
-    const [to, from] = pair.map((place) => software.at(place));
-    return from !== undefined && to !== undefined ? [[from, to] satisfies Link] : [];
-  });
+  return needs.flatMap((pair) => asLinks(pair.toReversed().flatMap((place) => software.slice(place, place + 1))));
 }
 
 /** For each name, those that its links lead to. */

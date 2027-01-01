@@ -25,9 +25,11 @@ each of them. -->
 
   /** The figures written at the left: zero, and the limits of the latest run that had any. */
   const written = $derived.by(() => {
-    const latest = points.findLast(({ value }) => value?.limits.length)?.value;
-    const bounds = latest?.limits.map((of) => of.bound).filter((of) => of !== 0) ?? [];
-    return [0, ...bounds].map((figure) => ({ top: heightOf(figure), says: amount(figure, latest?.unit ?? null) }));
+    const limited = points.flatMap(({ value }) => (value?.limits.length ? [value] : []));
+    return limited.slice(-1).flatMap(({ limits: latest, unit }) => {
+      const bounds = latest.map((of) => of.bound).filter((of) => of !== 0);
+      return [0, ...bounds].map((figure) => ({ top: heightOf(figure), says: amount(figure, unit) }));
+    });
   });
 
   /** Each limit of each run, as a line and the last tenth before it from its top down. */

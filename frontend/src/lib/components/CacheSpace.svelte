@@ -10,7 +10,6 @@
   }
   const { name, software }: Props = $props();
   const title = $derived(`What takes the space in ${name}`);
-  const most = $derived(Math.max(1, ...(software ?? []).map(({ bytes }) => bytes)));
 </script>
 
 <div class="card" role="group" aria-label={title}>
@@ -20,6 +19,7 @@
   {:else if software.length === 0}
     <p class="missing">Nothing in it.</p>
   {:else}
+    {const most = $derived(Math.max(1, ...software.map(({ bytes }) => bytes)))}
     <ul class="spaces">
       {#each software as { software: piece, bytes } (piece)}
         <li class="cells">
