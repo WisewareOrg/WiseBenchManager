@@ -6,7 +6,7 @@
   import { moment } from '#lib/format';
   import { getLive } from '#lib/live.svelte';
   import { resultName, runAt, testFile } from '#lib/names';
-  import { runPage } from '#lib/paths';
+  import { testPage } from '#lib/paths';
   import { endedIn, fails, meaningsOf } from '#lib/results';
   import Key from './Key.svelte';
   import OutcomeBars from './OutcomeBars.svelte';
@@ -40,11 +40,11 @@
     <Key meanings={meaningsOf(history.results)} />
     {#if failures.length > 0}
       <ul class="failures" aria-label="Failures">
-        {#each failures as { job, run, at, reason }, i (i)}
+        {#each failures as { job, run, part, at, reason }, i (i)}
           <li>
             <div class="facts">
               <StandsOut look="red" class="chip">
-                <a href={resolve(runPage(job, run))}><RunName {job} {run} /></a>
+                <a href={resolve(testPage(job, run, part, test))}><RunName {job} {run} /></a>
               </StandsOut>
               <time class="minor">{moment(at)}</time>
             </div>

@@ -64,7 +64,7 @@ ORDER BY measured.test, value.name, measured.place;
 -- ResultsOfTest lists the results of a test in the past runs of a project on one kind of machine, the oldest first.
 SELECT job.name AS job, run.id AS run, run.number, run.started, EXISTS (
         SELECT FROM run AS newer WHERE newer.job = run.job AND newer.number = run.number AND newer.started > run.started
-    ) AS older, result.part, result.ord, result.outcome, result.ms, result.reason
+    ) AS older, result.part, part.key, result.ord, result.outcome, result.ms, result.reason
 FROM result
 JOIN part ON part.id = result.part
 JOIN run ON run.id = part.run

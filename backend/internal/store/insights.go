@@ -175,8 +175,8 @@ func (s *Store) Test(ctx context.Context, project, machine, test string) (*bound
 	for _, r := range results {
 		runs = append(runs, r.Run)
 		out.Results = append(out.Results, boundary.PastResult{
-			Job: r.Job, Run: called(r.Number, r.Older, r.Started), At: r.Started.UnixMilli(), Outcome: boundary.ResultOutcome(r.Outcome),
-			Ms: r.Ms, Reason: r.Reason,
+			Job: r.Job, Run: called(r.Number, r.Older, r.Started), Part: r.Key, At: r.Started.UnixMilli(),
+			Outcome: boundary.ResultOutcome(r.Outcome), Ms: r.Ms, Reason: r.Reason,
 		})
 	}
 	measured, unread := s.queries.Measured(ctx, repository.MeasuredParams{
