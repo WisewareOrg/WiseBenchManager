@@ -82,7 +82,7 @@ test.beforeEach(async ({ page, souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 
-test('shows the values in the order given, with their requirement and what was left in each run', async ({
+test('shows the values in the order given, with their requirement, their test and what was left in each run', async ({
   page,
   souschef,
 }) => {
@@ -98,7 +98,7 @@ test('shows the values in the order given, with their requirement and what was l
   gives(souschef, {
     margins: [
       margin({ value: wake, latest: shares(0.5, null, -0.25) }),
-      margin({ value: supply, latest: shares(0.02) }),
+      margin({ test: 'checks/board/test_noise.py::test_hums[TST020]', value: supply, latest: shares(0.02) }),
       margin({ latest: shares(0.4, 1 / 3) }),
     ],
   });
@@ -109,9 +109,9 @@ test('shows the values in the order given, with their requirement and what was l
   await expect
     .poll(() => lines(rows(room(page), 'Measured values')))
     .toEqual([
-      'Left, run by run: 50 %, not recorded, -25 % wake time requirement not recorded -25 %',
-      'Left, run by run: 2 % supply SRS001 SRS002 2 %',
-      'Left, run by run: 40 %, 33 % boot time SRS012 33 %',
+      'Left, run by run: 50 %, not recorded, -25 % wake time requirement not recorded Boots -25 %',
+      'Left, run by run: 2 % supply SRS001 SRS002 Hums TST020 2 %',
+      'Left, run by run: 40 %, 33 % boot time SRS012 Boots 33 %',
     ]);
   await expect(rows(room(page), 'Key')).toHaveText(['limit', 'less than 10 % left', 'beyond the limit']);
 });
@@ -147,7 +147,6 @@ test('opens a value to what it was in each run and how far that was from each li
   await row.click();
 
   await expect(row).toHaveAttribute('aria-expanded', 'true');
-  await expect(room(page)).toContainText('Boots');
   await expect.poll(() => lines(rows(room(page), 'Limits'))).toEqual(['at most 60 s SRS012 20 s left']);
   await expect(room(page).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', runPage('orchard', '6'));
   await expect
@@ -164,7 +163,6 @@ test('opens a value to what it was in each run and how far that was from each li
   await next.click();
 
   await expect(row, 'one row is open at a time').toHaveAttribute('aria-expanded', 'false');
-  await expect(room(page)).toContainText('Hums');
   await expect
     .poll(() => told(room(page), 'noise in each run'))
     .toEqual(['orchard #1, 14 Jan 2030, 09:00, 12 dB, at most 20 dB: 8 dB left']);
@@ -291,9 +289,9 @@ test('lists the limits of zero apart, each with its latest figure, and opens one
   await expect
     .poll(() => lines(rows(zero(page), 'Measured values')))
     .toEqual([
-      'stalls SRS008 at most 0 0',
-      'resets SRS007 at most 0 3',
-      'swing requirement not recorded at least 0 V 2 V',
+      'stalls SRS008 Boots at most 0 0',
+      'resets SRS007 Boots at most 0 3',
+      'swing requirement not recorded Boots at least 0 V 2 V',
     ]);
 
   await opener(zero(page), 'resets').click();
@@ -386,7 +384,7 @@ test('draws every test in every run, the runs in the order they started', async 
 
   await fold.click();
 
-  await expect(rows(every(page), 'Runs')).toHaveText(['#1', '#1', '#2']);
+  await expect(rows(every(page), 'Runs')).toHaveText(['orchard #1', 'nightly #1', 'orchard #2']);
   expect(await lines(rows(every(page), 'Board tests')), 'only a test that failed has its name').toEqual([
     `${dries} Dries TST034`,
     boots,
