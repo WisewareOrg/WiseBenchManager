@@ -7,7 +7,7 @@ import {
   type Strip,
   type TestRow,
 } from '../../lib/boundary';
-import { runPage, testsPage } from '../../../tests/support/addresses';
+import { runPage, testPage, testsPage } from '../../../tests/support/addresses';
 import { lines } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
 import { at, latestResult, project, status, testRow } from '../../../tests/support/views';
@@ -148,6 +148,10 @@ test('opens a test run that failed to its failures and their reasons, one at a t
     'href',
     runPage('orchard', '3', 'apple.b'),
   );
+  await expect(
+    shown.first().getByRole('link', { name: /^Dries\s*TST034$/ }),
+    'a failure leads to itself',
+  ).toHaveAttribute('href', testPage('orchard', '3', 'apple.b', 'checks/board/test_power.py::test_dries[TST034]'));
 
   await second.click();
 

@@ -32,6 +32,10 @@ export const livePage = (job: string, run: string, part?: string, tab?: string):
 export const runPage = (job: string, run: string, part?: string, tab?: string): string =>
   pathOf('runs', job, run, part, tab);
 
+/** A past run, with a test of one of its parts opened, by the whole id of the test. */
+export const testPage = (job: string, run: string, part: string, test: string): string =>
+  `${runPage(job, run, part)}?test=${encodeURIComponent(test)}`;
+
 /** A file that a run kept. */
 export const fileOf = (job: string, run: string, path: string): string =>
   pathOf('download', job, run, ...path.split('/'));

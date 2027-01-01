@@ -8,7 +8,7 @@ import {
   type Result,
   type Run,
 } from '../lib/boundary';
-import { fileOf, livePage, runPage } from '../../tests/support/addresses';
+import { fileOf, livePage, runPage, testPage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import {
@@ -720,6 +720,45 @@ test('opens one test at a time, and shuts it when it is pressed again', async ({
   await opener(page, /Dries/).click();
   await expect(opened(page)).toHaveCount(0);
   await expect(opener(page, /Dries/)).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('has an address for a test, which opens it once and in view', async ({ page, souschef }) => {
+  const wakes = result({ name: 'test_wakes[a&b=c+1%20]', order: 41, outcome: 'failed', reason: 'late' });
+  const board = testRun({ state: 'failed', durationMs: 1000, total: 41, results: [...many.slice(0, 40), wakes] });
+  const host = testRun({
+    part: 'apple.host',
+    label: 'Host tests',
+    state: 'failed',
+    durationMs: 1000,
+    results: [wakes],
+  });
+  const address = testPage(JOB, '7', board.part, wakes.test);
+  gives(souschef, ended({ tests: [board, host] }));
+
+  await page.goto(address);
+
+  await expect(opener(page, /Wakes/)).toHaveAttribute('aria-expanded', 'true');
+  await expect(opener(page, /Wakes/)).toBeInViewport();
+  await expect(opened(page)).toHaveCount(1);
+  await expect(opened(page)).toContainText('41 of 41');
+
+  await opener(page, /Step 40/).click();
+  await expect(opened(page)).toContainText('test_step_40');
+  await expect(page, 'pressing another leaves the address').toHaveURL(address);
+
+  gives(souschef, ended({ tests: [{ ...board, durationMs: 62_000 }, host] }));
+  souschef.send('status', status({ history: 2 }));
+  await expect(panel(page, 'Board tests apple')).toContainText('1 m 02 s');
+  await expect(opened(page), 'what one has opened since stays open').toContainText('test_step_40');
+});
+
+test('shows a run as ever where the address names a test that it does not hold', async ({ page, souschef }) => {
+  gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, total: 1, results: [result()] })] }));
+
+  await page.goto(testPage(JOB, '7', 'apple.check', 'checks/board/test_power.py::test_gone'));
+
+  await expect(opener(page, /Boots/)).toHaveAttribute('aria-expanded', 'false');
+  await expect(opened(page)).toHaveCount(0);
 });
 
 const limited = (kind: 'max' | 'min', limit: number, requirement: string | null, distance: number) =>
