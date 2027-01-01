@@ -76,7 +76,7 @@ func TestFiguresThatCannotBeKept(t *testing.T) {
 				h.wait()
 				h.assertNotKept(s, "an hour later")
 
-				bigbox.Offline("")
+				bigbox.Online()
 				bigbox.Use(run)
 				c.On(compile, "bigbox")
 				run.Keep("records/apple.tar.gz", recorded("0.5", "1"))
@@ -331,7 +331,7 @@ func TestAStoredWaitAndAStorageThatGoesBeforeItIsRead(t *testing.T) {
 	const first, second, third = "machine, bigbox used by pear 1 apple.compile", "machine, bigbox offline", "machine, bigbox used by plum 1 -"
 	taken := func(h *house, bigbox *mock.Machine) {
 		h.mock.Fail("/jenkins/job/plum/1", mock.Refuses)
-		bigbox.Offline("")
+		bigbox.Online()
 		bigbox.Use(h.mock.Run("plum", meadow))
 	}
 	for name, c := range map[string]struct {
@@ -380,7 +380,7 @@ func TestAStoredWaitAndAStorageThatGoesBeforeItIsRead(t *testing.T) {
 				h.start()
 				back := test.Gone(h.t, h.database)
 				starts := func() {
-					bigbox.Offline("")
+					bigbox.Online()
 					bigbox.Use(run)
 					console.On(compile, "bigbox")
 					console.Step(compile, mock.Bitbake(true)...)

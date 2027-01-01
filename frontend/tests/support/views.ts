@@ -38,6 +38,7 @@ export const status = (over: Partial<Status> = {}): Status => ({
   jenkins: { ok: true, error: null, at: null },
   keeping: { ok: true, error: null },
   history: 1,
+  links: { jenkins: 'https://ci.example', bakery: null },
   ...over,
 });
 
@@ -153,11 +154,12 @@ export const madeAgain = (over: Partial<MadeAgain> = {}): MadeAgain => ({
   ...over,
 });
 
-/** What goes on: nothing, and no cache. */
+/** What goes on: nothing, and no machine or cache. */
 export const now = (over: Partial<Now> = {}): Now => ({
   runs: [],
   queued: [],
   unread: [],
+  machines: [],
   caches: [],
   images: images(),
   ...over,
@@ -173,7 +175,7 @@ export const images = (over: Partial<KeptImages> = {}): KeptImages => ({
   ...over,
 });
 
-/** A build cache that is well and has no limit. */
+/** A build cache that is well and has no limit; what fills it is not known. */
 export const cache = (over: Partial<Cache> = {}): Cache => ({
   project: 'orchard',
   kind: 'sstate',
@@ -181,6 +183,7 @@ export const cache = (over: Partial<Cache> = {}): Cache => ({
   left: null,
   stale: false,
   at: null,
+  software: null,
   ...over,
 });
 
@@ -206,6 +209,7 @@ export const run = (over: Partial<Run> = {}): Run => ({
   files: [],
   filesGoneEarly: false,
   log: 'kept',
+  jenkins: null,
   ...over,
 });
 
@@ -274,6 +278,7 @@ export const detail = (over: Partial<BuildDetail> = {}): BuildDetail => ({
 export const testRun = (over: Partial<TestRun> = {}): TestRun => ({
   ...part('apple.check', 'Board tests'),
   total: 2,
+  printed: null,
   results: [],
   ...over,
 });

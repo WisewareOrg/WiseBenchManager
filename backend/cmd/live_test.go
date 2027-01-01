@@ -368,12 +368,21 @@ func TestJenkinsIsLostAndComesBack(t *testing.T) {
 func TestSouschefStartsWhileJenkinsIsLost(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.mock.Fail("/jenkins", mock.Hangs)
+		h.mock.Machine("bigbox")
 		h.start()
-		s := h.watch("status")
+		s := h.watch("status", "now")
 		h.wait()
 
 		same(t, "what the screen says of Jenkins", shown[boundary.Status](s, "status").Jenkins,
 			boundary.Health{Error: new("Jenkins did not answer in time")})
+		if machines := shown[boundary.Now](s, "now").Machines; machines != nil {
+			t.Errorf("the screen shows the machines %v, want that they are not known", machines)
+		}
+
+		h.mock.Mend("/jenkins")
+		h.wait()
+
+		same(t, "the machines once Jenkins answers", doing(s), []string{"bigbox idle"})
 	})
 }
 

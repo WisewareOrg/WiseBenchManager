@@ -332,11 +332,11 @@ func (h *house) past() map[string]string {
 	return out
 }
 
-// figures is all that is said of a run but whether its log and its files are still there, which is meant to change.
+// figures is all that is said of a run but whether Jenkins still has it, its log and its files, which is meant to change.
 func (h *house) figures(job, run string) string {
 	h.t.Helper()
 	r := asks[boundary.Run](h, runAt(job, run))
-	r.Log, r.FilesGoneEarly = "", false
+	r.Log, r.FilesGoneEarly, r.Jenkins = "", false, nil
 	for i := range r.Files {
 		r.Files[i].Deleted = false
 	}

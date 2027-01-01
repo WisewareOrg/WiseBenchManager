@@ -14,16 +14,17 @@ import (
 // placedPlan is bakePlan with the label of the machines that each part needs.
 const placedPlan = `{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","runs_on":"big"},{"id":"check","kind":"test","runs_on":"rig"}]}]}`
 
+func orDash(s *string) string {
+	if s == nil {
+		return "-"
+	}
+	return *s
+}
+
 // cause says what a holder is: its kind, the parts or machines, and Jenkins' words in quotes.
 func cause(h *boundary.Holder) string {
 	if h == nil {
 		return "nothing"
-	}
-	known := func(s *string) string {
-		if s == nil {
-			return "-"
-		}
-		return *s
 	}
 	out := append([]string{string(h.Kind)}, h.Parts...)
 	for _, m := range h.Machines {
@@ -31,7 +32,7 @@ func cause(h *boundary.Holder) string {
 			out = append(out, m.Name+" offline")
 			continue
 		}
-		out = append(out, m.Name+" used by "+known(m.Job)+" "+known(m.Run)+" "+known(m.Part))
+		out = append(out, m.Name+" used by "+orDash(m.Job)+" "+orDash(m.Run)+" "+orDash(m.Part))
 	}
 	if h.Text != "" {
 		out = append(out, `"`+h.Text+`"`)
@@ -125,7 +126,7 @@ func TestWhatWasWaitedForIsShownAndCanBeLookedUp(t *testing.T) {
 		assertWaited(h.t, "what the build has waited for after a restart", build.Waits, busy, off)
 
 		// The build gets its machine and ends while the other run uses the one of the tests.
-		bigbox.Offline("")
+		bigbox.Online()
 		bigbox.Use(run)
 		c.On(compile, "bigbox")
 		rig.Use(pear.run)

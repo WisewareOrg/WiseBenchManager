@@ -7,39 +7,66 @@ import (
 	"time"
 )
 
-// Machine is a machine that Jenkins runs stages on, one at a time.
+// Machine is a machine that Jenkins runs stages on. It has as many executors as were ever in use at once, and at least one.
 type Machine struct {
-	mock    *Mock
-	name    string
-	labels  []string
-	by      *Run
-	offline string
+	mock   *Mock
+	name   string
+	labels []string
+	// on are the addresses of what its executors work on, one for each of them; empty for one that works on nothing.
+	on      []string
+	offline bool
+	// why is what Jenkins says of a machine that is offline; empty when it gives no reason.
+	why string
 }
 
 // Machine adds a machine, which also has its own name as a label.
 func (m *Mock) Machine(name string, labels ...string) *Machine {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	added := &Machine{mock: m, name: name, labels: append([]string{name}, labels...)}
+	added := &Machine{mock: m, name: name, labels: append([]string{name}, labels...), on: []string{""}}
 	m.machines = append(m.machines, added)
 	return added
 }
 
-// Use lets a run use the machine.
-func (x *Machine) Use(by *Run) {
-	x.mock.mu.Lock()
-	defer x.mock.mu.Unlock()
-	x.by = by
+// DropMachine takes a machine out of Jenkins.
+func (m *Mock) DropMachine(name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.machines = slices.DeleteFunc(m.machines, func(x *Machine) bool { return x.name == name })
 }
 
-// Free ends the use of the machine.
-func (x *Machine) Free() { x.Use(nil) }
+// Use lets some runs use the machine, each on an executor of its own, in the place of whatever used it.
+func (x *Machine) Use(by ...*Run) {
+	at := []string{}
+	for _, r := range by {
+		at = append(at, fmt.Sprintf("http://jenkins%s/%d/", r.job.at(), r.number))
+	}
+	x.works(at)
+}
 
-// Offline takes the machine off, for a reason; an empty one brings it back.
-func (x *Machine) Offline(why string) {
+// Other lets something use the machine that belongs to no run in Jenkins' lists.
+func (x *Machine) Other() { x.works([]string{"http://jenkins/job/elsewhere/3/"}) }
+
+// Free ends the use of the machine.
+func (x *Machine) Free() { x.works(nil) }
+
+func (x *Machine) works(at []string) {
 	x.mock.mu.Lock()
 	defer x.mock.mu.Unlock()
-	x.offline = why
+	clear(x.on)
+	x.on = append(at, x.on[min(len(at), len(x.on)):]...)
+}
+
+// Offline takes the machine off, for a reason in Jenkins' words; empty when it gives none.
+func (x *Machine) Offline(why string) { x.turns(true, why) }
+
+// Online brings the machine back.
+func (x *Machine) Online() { x.turns(false, "") }
+
+func (x *Machine) turns(offline bool, why string) {
+	x.mock.mu.Lock()
+	defer x.mock.mu.Unlock()
+	x.offline, x.why = offline, why
 }
 
 // queued is a run that has not started, or a stage of a run that has none of its machines yet.
@@ -88,13 +115,17 @@ func (m *Mock) computers() []object {
 		for _, l := range x.labels {
 			labels = append(labels, object{"name": l})
 		}
-		var on any
-		if x.by != nil {
-			on = object{"url": fmt.Sprintf("http://jenkins%s/%d/", x.by.job.at(), x.by.number)}
+		executors := []object{}
+		for _, at := range x.on {
+			var on any
+			if at != "" {
+				on = object{"url": at}
+			}
+			executors = append(executors, object{"currentExecutable": on})
 		}
 		out = append(out, object{
-			"displayName": x.name, "numExecutors": 1, "offline": x.offline != "", "offlineCauseReason": x.offline,
-			"assignedLabels": labels, "executors": []object{{"currentExecutable": on}},
+			"displayName": x.name, "numExecutors": len(x.on), "offline": x.offline, "offlineCauseReason": x.why,
+			"assignedLabels": labels, "executors": executors,
 		})
 	}
 	return out

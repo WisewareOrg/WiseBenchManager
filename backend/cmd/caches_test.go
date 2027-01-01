@@ -42,6 +42,95 @@ func space(s *screen) map[string]string {
 	return out
 }
 
+// output is the key under which bakery keeps an output of a piece of software.
+func output(software, version string) string {
+	return "00/sstate:" + software + ":apple-poky-linux:" + version + ":r0:apple:12:ab12_package.tar.zst"
+}
+
+// fills is what a screen shows of the contents of each build cache: its space, and that of each piece of software.
+func fills(s *screen) map[string]string {
+	s.t.Helper()
+	out := map[string]string{}
+	for _, c := range shown[boundary.Now](s, "now").Caches {
+		software := "not known"
+		if c.Software != nil {
+			pieces := []string{}
+			for _, p := range c.Software {
+				pieces = append(pieces, fmt.Sprintf("%s %d", p.Software, p.Bytes))
+			}
+			software = "[" + strings.Join(pieces, ", ") + "]"
+		}
+		out[c.Project+" "+c.Kind] = figure(c.Bytes) + ": " + software
+	}
+	return out
+}
+
+func TestWhatFillsEachBuildCache(t *testing.T) {
+	inHouse(t, func(h *house) {
+		h.mock.Cache("field", "sstate")
+		first, second, sources := h.mock.Cache("orchard", "sstate"), h.mock.Cache("meadow", "sstate"), h.mock.Cache("orchard", "downloads")
+		first.Put(output("kernel", "6.1"), 200)
+		first.Put(output("kernel", "6.2"), 100)
+		first.Put(output("app", "1.0"), 50)
+		first.Put(output("lib", "1.0"), 10)
+		second.Put(output("lib", "1.0"), 7)
+		second.Put(output("tool", "1.0"), 9)
+		sources.Put("kernel-6.1.tar.xz", 400)
+		h.start()
+		s := h.watch("now")
+		want := map[string]string{
+			"field sstate": "0: []", "orchard sstate": "360: [kernel 300, app 50, lib 10]", "meadow sstate": "16: [tool 9, lib 7]", "orchard downloads": "400: not known",
+		}
+		for _, moment := range []struct {
+			name    string
+			happens func()
+			now     string
+		}{
+			{"at first", func() {}, want["orchard sstate"]},
+			{"a small piece grows past a larger one", func() { first.Put(output("lib", "1.1"), 80) }, "440: [kernel 300, lib 90, app 50]"},
+			{"all of another is removed", func() {
+				first.Remove(output("kernel", "6.1"))
+				first.Remove(output("kernel", "6.2"))
+			}, "140: [lib 90, app 50]"},
+			{"two take up as much", func() { first.Put(output("app", "1.1"), 40) }, "180: [app 90, lib 90]"},
+			{"bakery is lost", func() { h.mock.Fail("/bakery", mock.Refuses) }, "180: [app 90, lib 90]"},
+		} {
+			moment.happens()
+			h.wait()
+
+			want["orchard sstate"] = moment.now
+			same(t, "what fills the caches: "+moment.name, fills(s), want)
+		}
+	})
+}
+
+func TestBuildCachesWhoseContentsAreNotAllKnown(t *testing.T) {
+	for name, c := range map[string]struct {
+		kind string
+		held map[string]int64
+		want string
+	}{
+		"no name tells of software": {"sstate", map[string]int64{"first": 30, "second": 4}, "34: not known"},
+		"some names do not":         {"sstate", map[string]int64{"first": 30, output("lib", "1.0"): 4}, "34: [lib 4]"},
+		"it holds only sources":     {"downloads", map[string]int64{"lib-1.0.tar.gz": 30}, "30: not known"},
+		"it holds nothing":          {"sstate", nil, "0: []"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inHouse(t, func(h *house) {
+				cache := h.mock.Cache("orchard", c.kind)
+				for key, size := range c.held {
+					cache.Put(key, size)
+				}
+				h.start()
+				s := h.watch("now")
+				h.wait()
+
+				same(t, "what fills the cache", fills(s), map[string]string{"orchard " + c.kind: c.want})
+			})
+		})
+	}
+}
+
 func TestTheSpaceInEachBuildCache(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.mock.Project("field") // it has no cache
@@ -343,7 +432,7 @@ func TestTheSpaceOfImagesThatAreNotAllKnown(t *testing.T) {
 func (h *house) everything(goesOn ...string) []string {
 	h.t.Helper()
 	out := slices.Collect(maps.Keys(h.past()))
-	out = append(out, "/", "/builds/orchard/apple", "/api/caches/space")
+	out = append(out, "/", "/builds/orchard/apple")
 	runs := goesOn
 	for _, address := range out {
 		if strings.HasPrefix(address, "/api/runs/") {

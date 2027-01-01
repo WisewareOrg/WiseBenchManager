@@ -157,39 +157,28 @@ func TestTheListOfProjectsMustBeReadable(t *testing.T) {
 		"Bakery answered HTTP 500":     http.StatusInternalServerError,
 	} {
 		b, _ := bakery(t, map[string]int{"/orgs/o/projects": status})
-		if _, err := b.Objects(t.Context()); err == nil || err.Error() != want {
+		if _, err := b.Caches(t.Context()); err == nil || err.Error() != want {
 			t.Errorf("want %q, got %v", want, err)
 		}
-	}
-}
-
-func TestNoBakeryHoldsNoObjects(t *testing.T) {
-	var none *Bakery
-	if _, err := none.Objects(t.Context()); !errors.Is(err, ErrNotFound) {
-		t.Errorf("got %v", err)
-	}
-	b, _ := bakery(t, map[string]int{"/orgs/o/projects": 200})
-	if _, err := b.Objects(t.Context()); !errors.Is(err, ErrNotFound) {
-		t.Errorf("a project whose objects are not there: %v", err)
 	}
 }
 
 func TestAProjectWithoutACacheIsPassedOver(t *testing.T) {
 	m := mock.Empty()
 	m.Project("field")
-	m.Cache("orchard", "sstate").Put("first", 7)
+	m.Cache("orchard", "sstate")
 	b := &Bakery{URL: serving(t, m.ServeHTTP) + "/bakery", Org: "org"}
 
-	got, err := b.Objects(t.Context())
+	got, err := b.Caches(t.Context())
 
-	if want := []Object{{Key: "first", Size: 7}}; err != nil || !slices.Equal(got, want) {
+	if want := []Cache{{Project: "orchard", Kind: "sstate"}}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %v, %v, want %v", got, err, want)
 	}
 }
 
 func TestBakerySignsInAgainWhenItNoLongerTakesTheSession(t *testing.T) {
 	b, logins := bakery(t, map[string]int{"/orgs/o/projects": 401})
-	if _, err := b.Objects(t.Context()); err == nil || err.Error() != "Bakery answered HTTP 401" {
+	if _, err := b.Caches(t.Context()); err == nil || err.Error() != "Bakery answered HTTP 401" {
 		t.Errorf("got %v", err)
 	}
 	if logins.Load() != 2 {
@@ -205,11 +194,11 @@ func TestBakeryReportsASignInItIsRefused(t *testing.T) {
 		}
 		w.WriteHeader(403)
 	})
-	if _, err := (&Bakery{URL: refused, Org: "o"}).Objects(t.Context()); err == nil || err.Error() != "Bakery refused the sign-in" {
+	if _, err := (&Bakery{URL: refused, Org: "o"}).Caches(t.Context()); err == nil || err.Error() != "Bakery refused the sign-in" {
 		t.Errorf("no session cookie: %v", err)
 	}
 	down := serving(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(403) })
-	if _, err := (&Bakery{URL: down, Org: "o"}).Objects(t.Context()); err == nil || err.Error() != "Bakery answered HTTP 403" {
+	if _, err := (&Bakery{URL: down, Org: "o"}).Caches(t.Context()); err == nil || err.Error() != "Bakery answered HTTP 403" {
 		t.Errorf("sign-in answered 403: %v", err)
 	}
 }

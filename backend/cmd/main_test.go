@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -18,7 +17,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
@@ -117,16 +115,6 @@ func get(t *testing.T, address string) (int, string) {
 	return res.StatusCode, string(body)
 }
 
-func ask[T any](t *testing.T, address string) T {
-	t.Helper()
-	status, body := get(t, address)
-	var out T
-	if err := json.Unmarshal([]byte(body), &out); err != nil || status != http.StatusOK {
-		t.Fatalf("%s: %d %s", address, status, body)
-	}
-	return out
-}
-
 func same(t *testing.T, what string, got, want any) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
@@ -156,12 +144,6 @@ func TestWhatIsAtNoAddress(t *testing.T) {
 	same(t, "page", page, "the pages")
 }
 
-func TestTheSpaceOfTheCachesIsTold(t *testing.T) {
-	at := start(t, mock.New(time.Now()))
-	space := ask[boundary.Space](t, at+"/api/caches/space")
-	same(t, "space", space.Bytes, int64(3<<20))
-}
-
 func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
 	onlyRead, err := url.Parse(test.Database(t))
 	if err != nil {
@@ -173,6 +155,9 @@ func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
 	for name, c := range map[string]struct{ setting, value, says string }{
 		"bakery without its organisation":  {"BAKERY_ORG", "", "BAKERY_ORG is not set"},
 		"no way to sign in":                {"SOUSCHEF_DEV_LOGIN", "", "there is no way to sign in"},
+		"a way to Jenkins that is none":    {"JENKINS_PUBLIC_URL", "ci.example/jenkins", "JENKINS_PUBLIC_URL has to begin with http:// or https://"},
+		"a way to bakery that is a script": {"BAKERY_PUBLIC_URL", "javascript:alert(1)", "BAKERY_PUBLIC_URL has to begin with http:// or https://"},
+		"a Jenkins that no page can reach": {"JENKINS_URL", "ftp://x", "JENKINS_URL has to begin with http:// or https://"},
 		"no database":                      {"DB_URL", "", "DB_URL is not set"},
 		"an address that is none":          {"DB_URL", "postgres://souschef:hunter2@db:port/souschef", "the address of the database cannot be used"},
 		"a database that does not answer":  {"DB_URL", "postgres://souschef:hunter2@127.0.0.1:1/souschef", "connection refused"},
