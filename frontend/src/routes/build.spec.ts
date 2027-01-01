@@ -103,18 +103,18 @@ test('shows the 24 pieces that took the longest, and all of them on demand', asy
 });
 
 test('tells how much of the processor and the memory was in use at each moment', async ({ page, souschef }) => {
-  const load = { bucketMs: 40_000, processor: [null, 1, 0.456, 0, null], memory: [null, 0.05, 0.5, 0.999, 0.2] };
+  const load = { bucketMs: 40_000, processor: [null, 1, 0.456, 0, null], memory: [0.3, 0.05, 0.5, 0.999, null] };
   gives(souschef, { load });
   const moment = timeline(page).getByRole('slider', { name: 'Moment' });
   const first = '40 s: processor 100 %, memory 5 %';
   await page.goto(HERE);
-  await expect(moment, 'the first moment that has a figure').toHaveAttribute('aria-valuetext', first);
+  await expect(moment, 'the first moment that has both figures').toHaveAttribute('aria-valuetext', first);
 
   for (const [second, says] of [
-    ['0', '0 s: no processor figure, no memory figure'],
+    ['0', '0 s: no processor figure, memory 30 %'],
     ['119', '1 m 59 s: processor 45 %, memory 50 %'],
     ['120', '2 m 00 s: processor 0 %, memory 99 %'],
-    ['200', '3 m 20 s: no processor figure, memory 20 %'],
+    ['200', '3 m 20 s: no processor figure, no memory figure'],
   ] as const) {
     await moment.fill(second);
     await expect(moment).toHaveAttribute('aria-valuetext', says);
@@ -130,6 +130,17 @@ test('tells how much of the processor and the memory was in use at each moment',
   await page.mouse.move(0, 0);
 
   await expect(moment).toHaveAttribute('aria-valuetext', first);
+});
+
+test('reads out the first moment with one figure where none has both', async ({ page, souschef }) => {
+  gives(souschef, { load: { bucketMs: 50_000, processor: [null, null, null, 0.7], memory: [null, 0.4, null, null] } });
+
+  await page.goto(HERE);
+
+  await expect(timeline(page).getByRole('slider', { name: 'Moment' })).toHaveAttribute(
+    'aria-valuetext',
+    '50 s: no processor figure, memory 40 %',
+  );
 });
 
 /** Builds that recorded one of the two alone, from the second stretch on, and what is read out first. */
@@ -269,7 +280,7 @@ test('shows one thing of a build at a time, each at an address of its own', asyn
 /** What builds found in the caches, and what is said of it. */
 const lookups: Record<string, { of: Lookups | null; says: string[] }> = {
   'nearly all': { of: { wanted: 1219, found: 1201 }, says: ['98 %', '1,201 of 1,219 outputs', '18 not found'] },
-  'all': { of: { wanted: 12, found: 12 }, says: ['100 %', '12 of 12 outputs', '0 not found'] },
+  all: { of: { wanted: 12, found: 12 }, says: ['100 %', '12 of 12 outputs', '0 not found'] },
   'nothing, as it looked for nothing': { of: { wanted: 0, found: 0 }, says: ['It looked for no output.'] },
   'nobody knows what': { of: null, says: ['Not recorded'] },
 };
@@ -334,10 +345,9 @@ test('shows the software of each image with its version and its size', async ({ 
   await page.goto(runPage(JOB, '7', PART, 'software'));
 
   const first = panel(page, 'Software in orchard-image');
-  await expect.poll(() => lines(rows(first, 'Software in orchard-image'))).toEqual([
-    'libfruit 1.0-r0 1 MiB',
-    'water 2.1 not recorded',
-  ]);
+  await expect
+    .poll(() => lines(rows(first, 'Software in orchard-image')))
+    .toEqual(['libfruit 1.0-r0 1 MiB', 'water 2.1 not recorded']);
   const second = panel(page, 'Software in debug-image');
   expect(await lines(rows(second, 'Software in debug-image'))).toEqual(['stone 3 1 KiB']);
 });
@@ -488,10 +498,12 @@ test('lists each warning of a build whole and once, and how often it came', asyn
   await page.goto(runPage(JOB, '7', PART, 'warnings'));
 
   const listed = rows(panel(page, 'Warnings'), 'Warnings');
-  await expect.poll(() => lines(listed)).toEqual([
-    'WARNING: fruit-1.0-r0 do_fetch: the ladder is old take another 4 times',
-    'WARNING: water-2.0-r0 do_fetch: the ladder is old',
-  ]);
+  await expect
+    .poll(() => lines(listed))
+    .toEqual([
+      'WARNING: fruit-1.0-r0 do_fetch: the ladder is old take another 4 times',
+      'WARNING: water-2.0-r0 do_fetch: the ladder is old',
+    ]);
   const broken = await listed.first().evaluate((element) => (element as HTMLElement).innerText.includes('old\n'));
   expect(broken, 'the lines of a warning stay apart').toBe(true);
 });
@@ -518,7 +530,19 @@ test('shows the warnings of a build that runs as they come in', async ({ page, s
   await tabs(page).last().click();
   await expect.poll(() => lines(listed)).toEqual(['the ladder is old']);
 
-  souschef.send(TOPIC, run({ builds: [build({ warnings: [{ ...one, count: 2 }, { text: 'no water', count: 1 }] })] }));
+  souschef.send(
+    TOPIC,
+    run({
+      builds: [
+        build({
+          warnings: [
+            { ...one, count: 2 },
+            { text: 'no water', count: 1 },
+          ],
+        }),
+      ],
+    }),
+  );
 
   await expect.poll(() => lines(listed)).toEqual(['the ladder is old 2 times', 'no water']);
   await expect(openTab(page)).toHaveText('Warnings 2');

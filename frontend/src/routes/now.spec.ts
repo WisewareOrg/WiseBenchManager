@@ -432,9 +432,9 @@ test('shows on demand what takes the space in each cache, and follows it', async
 
 /** What is kept, and every line that is then said of it. */
 const kept: Record<string, { of: Partial<KeptImages>; says: string }> = {
-  'none': { of: {}, says: '0 B taken by 0 images' },
-  'one': { of: { bytes: 2 ** 30, knownBytes: 2 ** 30, count: 1 }, says: '1.0 GiB taken by 1 image' },
-  'several': { of: { bytes: 3.5 * 2 ** 30, knownBytes: 3.5 * 2 ** 30, count: 34 }, says: '3.5 GiB taken by 34 images' },
+  none: { of: {}, says: '0 B taken by 0 images' },
+  one: { of: { bytes: 2 ** 30, knownBytes: 2 ** 30, count: 1 }, says: '1.0 GiB taken by 1 image' },
+  several: { of: { bytes: 3.5 * 2 ** 30, knownBytes: 3.5 * 2 ** 30, count: 34 }, says: '3.5 GiB taken by 34 images' },
   'some of a size that is not known': {
     of: { bytes: null, knownBytes: 3.5 * 2 ** 30, count: 34, sizeUnknown: 2 },
     says: 'at least 3.5 GiB taken by 34 images 2 not read',

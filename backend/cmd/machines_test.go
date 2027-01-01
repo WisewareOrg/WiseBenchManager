@@ -147,7 +147,7 @@ func TestTheWaysToBothServers(t *testing.T) {
 			"https://ci.example/tools", "https://bakery.example",
 		},
 		"people reach them where Souschef does": {
-			map[string]string{"JENKINS_URL": "http://reader:secret@upstream.example.com/jenkins", "BAKERY_URL": "http://reader:secret@upstream.example.com/bakery"},
+			map[string]string{"JENKINS_URL": "http://reader:secret@upstream.example.com/jenkins", "BAKERY_URL": "http://reader:secret@upstream.example.com/bakery"}, // #nosec G101 -- made up
 			"http://upstream.example.com/jenkins", "http://upstream.example.com/bakery",
 		},
 		"there is no bakery": {
