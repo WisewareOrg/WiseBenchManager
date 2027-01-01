@@ -103,6 +103,18 @@ func (s *SignIn) deny(w http.ResponseWriter, message, to string, why error) {
 	s.show(w, http.StatusForbidden, message, to)
 }
 
+// claims are what the provider says of a person's groups. They are nil where it says nothing of them, or null.
+type claims struct {
+	Groups []string `json:"groups"`
+	// Sources has the name of each claim that is to be had elsewhere, in whole or in part (OpenID Connect Core 1.0, 5.6.2).
+	Sources map[string]any `json:"_claim_names"`
+}
+
+func (c claims) elsewhere() bool {
+	_, there := c.Sources["groups"]
+	return there
+}
+
 // identify turns the code that the browser brought into who it is, if that person may come in.
 func (p *provider) identify(ctx context.Context, code string, started url.Values) (string, error) {
 	found, config, err := p.find()
@@ -127,13 +139,18 @@ func (p *provider) identify(ctx context.Context, code string, started url.Values
 	if id.Nonce != started.Get("nonce") || info.Subject != id.Subject {
 		return "", errors.New("the provider's answers do not belong to this sign-in")
 	}
-	var claims struct {
-		Groups []string `json:"groups"`
-	}
-	if err := errors.Join(id.Claims(&claims), info.Claims(&claims)); err != nil {
+	var inToken, inInfo claims
+	if err := errors.Join(id.Claims(&inToken), info.Claims(&inInfo)); err != nil {
 		return "", err
 	}
-	if len(p.groups) > 0 && !slices.ContainsFunc(claims.Groups, func(g string) bool { return slices.Contains(p.groups, g) }) {
+	groups := inInfo.Groups
+	if groups == nil {
+		groups = inToken.Groups
+	}
+	if groups == nil || inToken.elsewhere() || inInfo.elsewhere() {
+		return "", errors.New("the provider does not say which groups the person is in")
+	}
+	if len(p.groups) > 0 && !slices.ContainsFunc(groups, func(g string) bool { return slices.Contains(p.groups, g) }) {
 		return id.Subject, errNotInAGroup
 	}
 	return id.Subject, nil

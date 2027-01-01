@@ -15,5 +15,5 @@ UPDATE sessions SET used = greatest(used, @used) WHERE token = @token;
 DELETE FROM sessions WHERE token = ANY(@tokens::bytea[]);
 
 -- name: DropOldSessions :exec
--- DropOldSessions deletes the sign-ins that end by a time, and those last used by another, but for some.
-DELETE FROM sessions WHERE (until <= @until OR used <= @used) AND token <> ALL(@but::bytea[]);
+-- DropOldSessions deletes the sign-ins that are over now, and those last used by a time, but for some.
+DELETE FROM sessions WHERE (until <= @now OR used <= @unused) AND token <> ALL(@but::bytea[]);

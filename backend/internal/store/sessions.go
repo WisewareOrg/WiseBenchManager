@@ -12,11 +12,18 @@ import (
 // signTime is how long it may take to read or to change a sign-in, which a request waits for.
 const signTime = time.Second
 
-// KeepSession stores a new sign-in under the hash of its token, with when it ends at the latest and when it was last used.
-func (s *Store) KeepSession(ctx context.Context, token []byte, until, used time.Time) error {
+// KeepSession stores a new sign-in under the hash of its token, with when it ends at the latest. It drops the sign-ins that are
+// over now, and those last used before a time but for some.
+func (s *Store) KeepSession(ctx context.Context, token []byte, until, now, unused time.Time, but [][]byte) error {
 	ctx, cancel := context.WithTimeout(ctx, signTime)
 	defer cancel()
-	return s.queries.AddSession(ctx, repository.AddSessionParams{Token: token, Until: until, Used: used})
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		return errors.Join(
+			q.DropOldSessions(ctx, repository.DropOldSessionsParams{Now: now, Unused: unused, But: but}),
+			q.AddSession(ctx, repository.AddSessionParams{Token: token, Until: until, Used: now}),
+		)
+	})
 }
 
 // Session gives when a sign-in ends at the latest and when it was last used, or ErrUnknown.
@@ -42,11 +49,4 @@ func (s *Store) EndSessions(ctx context.Context, tokens [][]byte) error {
 	ctx, cancel := context.WithTimeout(ctx, signTime)
 	defer cancel()
 	return s.queries.DropSessions(ctx, tokens)
-}
-
-// EndOldSessions deletes the sign-ins that end by a time, and those last used by another, but for some.
-func (s *Store) EndOldSessions(ctx context.Context, until, used time.Time, but [][]byte) error {
-	ctx, cancel := context.WithTimeout(ctx, signTime)
-	defer cancel()
-	return s.queries.DropOldSessions(ctx, repository.DropOldSessionsParams{Until: until, Used: used, But: but})
 }

@@ -13,7 +13,7 @@ import (
 // New reads the settings. Without a way to sign in there is nothing to serve, so that is an error. The
 // provider is reached over the transport given.
 func New(env func(string) string, over http.RoundTripper) (*SignIn, error) {
-	s := &SignIn{sessions: map[string]*session{}, noPassword: env("SOUSCHEF_DEV_LOGIN") == "1"}
+	s := &SignIn{sessions: map[token]*session{}, noPassword: env("SOUSCHEF_DEV_LOGIN") == "1"}
 	if set := env("SOUSCHEF_DEV_LOGIN"); set != "" && set != "0" && set != "1" {
 		return nil, errors.New("SOUSCHEF_DEV_LOGIN is neither 0 nor 1")
 	}
