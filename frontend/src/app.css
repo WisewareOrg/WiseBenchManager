@@ -219,7 +219,8 @@ main > [role="status"] { margin-bottom: calc(-1 * var(--s2)); }
 .ticks { display: flex; justify-content: space-between; color: var(--ink-3); font-size: 12px; }
 
 /* measured values, files and the log */
-.value > .room { position: relative; flex: none; width: 110px; height: 10px; border-radius: 3px; background: var(--ground); }
+.room { position: relative; height: 10px; border-radius: 3px; background: var(--ground); }
+.value > .room { flex: none; width: 110px; }
 .room > i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
 .room > u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
 .value > .name { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
@@ -272,6 +273,25 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 	.still .pulse { animation: none; }
 	@keyframes breathe { 50% { opacity: 0.35; } }
 }
+
+/* the tests of a run, each of which opens to all that is known of it */
+.press { cursor: pointer; }
+.press:focus-visible { outline: none; }
+.over-bar { fill: transparent; vector-effect: non-scaling-stroke; }
+.press:is(:hover, :focus-visible) > .over-bar { fill: rgb(255 255 255 / 18%); }
+.press:focus-visible > .over-bar { stroke: var(--ink); stroke-width: 2; }
+.of-results { grid-template-columns: 14px 18px minmax(0, 1fr) minmax(0, 0.75fr) 62px 14px; }
+.cells.of-results > :is(.result-name, .file) { text-align: left; }
+.opening > [data-test] { scroll-margin-top: 56px; }
+.opening > .red { padding-bottom: 1px; border-radius: 7px; }
+.opening > .red .minor { color: inherit; }
+.opening > .red > .opens { background: none; }
+.opening > .red > .card { margin: var(--s1) 6px 6px; background: var(--surface); color: var(--ink); }
+.red > .card .tag { background: var(--raised); outline: none; color: var(--ink-2); }
+.opening > .red > .card .minor { color: var(--ink-3); }
+.about { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--s3); margin: 0 0 var(--s2); }
+.about > dd { margin: 0; overflow-wrap: anywhere; }
+.value > .name > .result-name { color: var(--ink-2); font-size: 12px; }
 
 /* what chooses or finds in a panel */
 .panel > header:has(> .controls) { flex-wrap: wrap; row-gap: 0; padding-block: 3px; }
@@ -461,6 +481,8 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 	.pieces, .wide { display: none; }
 	.of-again { grid-template-columns: minmax(0, 1fr) 104px 92px; }
 	.of-found { grid-template-columns: 146px minmax(0, 1fr) 48px; }
+	.of-results { grid-template-columns: 14px 18px minmax(0, 1fr) auto 14px; row-gap: 0; }
+	.of-results > .file { grid-row: 2; grid-column: 3 / -1; font-size: 12px; }
 	.of-images { grid-template-columns: minmax(0, 1fr) 80px 80px 14px; }
 	.of-builds { grid-template-columns: 14px minmax(0, 1fr) 84px 14px; }
 	.of-builds > .what, .of-builds > .early { grid-row: 2; grid-column: 2 / -1; text-align: left; }
