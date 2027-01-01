@@ -10,13 +10,13 @@ rationale: |
   A browser keeps websites under one host name less apart than others, and the CI server can be such
   a neighbour. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: _5UgxnMUvy3ArXfT_i7Lj9K1oY1jCTqxS6b0IJ1IxmI=
+reviewed: jghMMVufbRgxgk231g7doyv88zaCTaBlJiGksdPIGGE=
 status: proposed
 text: |
   Given a person who is signed in and has two other websites open in the same browser, one under the
   host name of Souschef and one under another. Let each website ask for data and for a file, and try
   to end the sign-in. Expect neither to get any of it, and the sign-in to be good afterwards.
 verification-justification: |
-  Test. It settles that neither website can read or sign out; it does not cover a website that shows
-  Souschef inside its own page.
+  Test. It settles that neither website can read or sign out by itself; it does not cover one that
+  leads the person to do it.
 verification-method: test

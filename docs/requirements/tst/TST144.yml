@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Souschef inside another website
+level: 7.9.2
+links:
+- SRS077: jnXJFOja1oFyhCb_7A_5jPFCjFUe5iLCIxVOIIF9hv4=
+normative: true
+rationale: |
+  A website that shows Souschef under something of its own can lead a person to press what they do
+  not see. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: LZgk03NCHLSjk5qJaip-3ej918flZVq6HFZ8etakBto=
+status: proposed
+text: |
+  Given a person who is signed in and has two other websites open in the same browser, one under the
+  host name of Souschef and one under another. Let each website show each page of Souschef inside a
+  page of its own. Expect nothing of Souschef to be shown there.
+verification-justification: |
+  Test. It settles the pages that exist when it runs; it does not cover a website that only looks
+  like Souschef.
+verification-method: test
