@@ -394,6 +394,21 @@ test('tells the same in lines on a phone, where each piece can be pressed', asyn
   await expect.poll(async () => (await lines(list('Needed by'))).sort()).toEqual(['fruit', 'jam']);
 });
 
+test('keeps to a cause that is pressed in the lines on a phone', async ({ page, souschef }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  gives(souschef, { rebuilt: REBUILT });
+  const causes = page.getByRole('list', { name: 'Causes of jam', exact: true });
+  const own = causes.getByRole('button', { name: 'PACKAGECONFIG, PV', exact: true });
+  await page.goto(HERE);
+  await expect(causes.getByRole('listitem')).toHaveCount(2);
+
+  await own.click();
+
+  await expect(own).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => lines(causes.getByRole('listitem'))).toEqual(['PACKAGECONFIG, PV → jam']);
+  expect(await lines(made(page))).toEqual(['jam 2 h 00 m', 'pie 5 m 00 s']);
+});
+
 test('is reached from a piece on the timeline that was made again', async ({ page, souschef }) => {
   gives(souschef, { rebuilt: REBUILT, steps: [step({ software: 'water' }), step({ software: 'stone', ms: 1000 })] });
   const timeline = panel(page, 'Timeline');

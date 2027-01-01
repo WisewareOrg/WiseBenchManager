@@ -229,6 +229,52 @@ func TestAnEndedRunThatCannotBeKept(t *testing.T) {
 	}
 }
 
+// A run that Jenkins no longer has is in no list, so that only what was read of it before can be kept.
+func TestARunThatJenkinsDeletesBeforeItCouldBeKept(t *testing.T) {
+	const details = "/jenkins/job/pear/1"
+	for name, c := range map[string]struct {
+		// meets makes Souschef come as far with the run as the name says while the storage is gone.
+		meets func(h *reader) (back func())
+		under string
+	}{
+		"it was only found": {func(h *reader) func() {
+			h.mock.Hide("pear")
+			h.start()
+			h.wait()
+			back := test.Gone(h.t, h.database)
+			h.mock.Show("pear")
+			return back
+		}, "pear"},
+		"it was read whole": {func(h *reader) func() {
+			h.mock.Fail(details, mock.Hangs)
+			h.start()
+			synctest.Wait()
+			if h.mock.Asked(details) == 0 {
+				h.t.Fatal("the run is not being read")
+			}
+			back := test.Gone(h.t, h.database)
+			h.mock.Mend(details)
+			return back
+		}, orchard},
+	} {
+		t.Run(name, func(t *testing.T) {
+			onMockClock(t, func(h *reader) {
+				run := h.mock.Ended("pear", orchard, "FAILURE")
+				back := c.meets(h)
+				h.wait()
+				h.assertKeeping("before Jenkins deletes the run", test.FiguresNotKept)
+
+				run.Delete()
+				h.wait()
+				back()
+				h.wait()
+
+				same(t, "the past", h.runs(c.under), []string{"pear 1 failed"})
+			})
+		})
+	}
+}
+
 // checks is a run that builds nothing and tests an image that was built from a commit, as it prints. It goes on.
 func (h *reader) checks(newest, message, tested string) *mock.Run {
 	run := h.mock.Run("apple", orchard)
