@@ -59,7 +59,11 @@ func (l *Live) detail(ctx context.Context, limit time.Duration, from runs.Source
 		if layers := runs.Layers(calls[b.Key]); layers != nil {
 			out.layers[b.Key] = layers
 		}
-		if signatures := files.Signatures(); signatures != nil {
+		signatures, damage := files.Signatures()
+		if damage != nil {
+			log.Printf("%s of %s #%d: %v", archive, run.Job, run.Number, damage)
+		}
+		if signatures != nil {
 			out.graphs[b.Key], out.signatures[b.Key] = signatures.Graph(), signatures
 		}
 		if err == nil {

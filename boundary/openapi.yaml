@@ -575,7 +575,7 @@ components:
       properties:
         path: { type: string }
         size: { type: integer, format: int64, nullable: true }
-        image: { type: boolean, nullable: true, description: Whether it is an image; null when the plan of the run does not say what its builds make. }
+        image: { type: boolean, nullable: true, description: Whether it is one of the built images; null when the plan of the run does not say what its builds make. }
         deleted: { type: boolean, description: Jenkins no longer has it. }
     LogState:
       description: Whether Jenkins still has the log.

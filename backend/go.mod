@@ -8,6 +8,7 @@ require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/jackc/pgx/v5 v5.14.1
+	github.com/klauspost/compress v1.21.0
 	golang.org/x/oauth2 v0.38.0
 )
 

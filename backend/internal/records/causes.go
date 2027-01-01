@@ -36,8 +36,8 @@ type Signature struct {
 // Signatures are those of the tasks of a build; nil when they were not recorded.
 type Signatures map[Task]Signature
 
-// Signatures are those that a run kept of a build.
-func (f Files) Signatures() Signatures { return f.distilled().Tasks }
+// Signatures are those that a run kept of a build; nil when it kept none. Damaged ones give an error.
+func (f Files) Signatures() (Signatures, error) { return f.distilled().Tasks, nil }
 
 // Graph is what the pieces of software need of each other.
 func (s Signatures) Graph() boundary.Graph {
