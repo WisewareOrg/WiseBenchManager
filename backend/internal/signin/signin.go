@@ -208,11 +208,8 @@ func (s *SignIn) forget(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, of := range ended {
-		// One that this process never saw signed in needs no mark once it is deleted; anybody can make such names up.
-		if h := s.sessions[token(of)]; h != nil && h.open != nil {
+		if h := s.sessions[token(of)]; h != nil {
 			h.stored = false
-		} else {
-			delete(s.sessions, token(of))
 		}
 	}
 }
@@ -271,6 +268,15 @@ func (s *SignIn) end(r *http.Request) {
 	of, sent := s.token(r)
 	if !sent {
 		return
+	}
+	s.mu.Lock()
+	seen := s.sessions[of] != nil
+	s.mu.Unlock()
+	if !seen {
+		// Anybody can make up a session, and one that is not stored needs no mark.
+		if _, _, err := s.past.Session(context.WithoutCancel(r.Context()), of[:]); errors.Is(err, store.ErrUnknown) {
+			return
+		}
 	}
 	s.mu.Lock()
 	h := s.sessions[of]
