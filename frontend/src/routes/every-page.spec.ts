@@ -345,10 +345,9 @@ for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(
 
     await page.goto(address);
     await expect(page.getByRole('main')).toContainText(shows);
-    await expect.poll(() => souschef.asked()).toContain(`GET ${getGetProjectsUrl()}`);
 
-    const asked = new Set(souschef.asked().map((one) => decodeURIComponent(one)));
-    const expected = [getGetProjectsUrl(), ...wanted].map((one) => `GET ${decodeURIComponent(one)}`);
-    expect([...asked].sort()).toEqual(expected.sort());
+    const asked = (): string[] => [...new Set(souschef.asked().map((one) => decodeURIComponent(one)))].sort();
+    const expected = [getGetProjectsUrl(), ...wanted].map((one) => `GET ${decodeURIComponent(one)}`).sort();
+    await expect.poll(asked).toEqual(expected);
   });
 }

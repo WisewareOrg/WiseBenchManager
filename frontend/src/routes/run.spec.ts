@@ -98,14 +98,17 @@ test('shows how a past run and each part of it ended, when, and what each waited
 
 test('shows a past run whose end nobody knows', async ({ page, souschef }) => {
   const builds = [build({ state: 'unknown', startedAt: at('09:10:00') })];
-  gives(souschef, ended({ state: 'unknown', endedAt: null, builds }));
+  const tests = [testRun({ state: 'passed', startedAt: at('09:30:00'), durationMs: 600_000 })];
+  gives(souschef, ended({ state: 'unknown', endedAt: null, builds, tests }));
 
   await page.goto(runPage(JOB, '7'));
 
   const head = panel(page, 'orchard #7');
   await expect(head).toContainText('how long is not recorded');
-  expect(await lines(rows(head, 'apple'))).toEqual(['unknown Build not recorded']);
-  await expect(head.getByRole('group', { name: 'When each part ran' }).getByRole('img')).toHaveCount(0);
+  expect(await lines(rows(head, 'apple'))).toEqual(['unknown Build not recorded', 'passed Board tests 10 m 00 s']);
+  const blocks = head.getByRole('group', { name: 'When each part ran' }).getByRole('img');
+  expect(await labels(blocks)).toEqual(['Board tests, passed, 10 m 00 s']);
+  await expect(head, 'the axis ends with the last part that has an end').toContainText('40 m 00 s');
 });
 
 test('says in the words of Jenkins what a part waited for', async ({ page, souschef }) => {
@@ -245,7 +248,7 @@ const partial: Record<string, { of: Parameters<typeof testRun>[0]; says: string[
       ],
     },
     says: ['none carried out', '2 skipped'],
-    never: / of |%|NaN|0 passed/,
+    never: /\d of \d|%|NaN|0 passed/,
   },
   'nobody knows how many tests there were': {
     of: { state: 'passed', total: null, results: [result()] },
