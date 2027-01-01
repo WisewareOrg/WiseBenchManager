@@ -22,7 +22,32 @@ const (
 	startedLife = 10 * time.Minute
 )
 
-var errNotInAGroup = errors.New("in none of the groups that may use Souschef")
+// An error here says what failed in Souschef's own words. What the provider wrote is left out, as it can repeat a request with
+// the client secret in it.
+var (
+	errNotInAGroup = errors.New("in none of the groups that may use Souschef")
+	errNotFound    = errors.New("the provider cannot be read at OIDC_ISSUER, or calls itself something else")
+	errNoTrade     = errors.New("the provider did not answer the trade of the code with a token")
+	errBadToken    = errors.New("the provider's token is not valid for Souschef now, or its keys cannot be read")
+	errNoInfo      = errors.New("the provider does not tell about the person")
+	errBadGroups   = errors.New("the provider's groups are not a list of names")
+)
+
+// codes are the errors that a provider can answer with (RFC 6749, 4.1.2.1 and 5.2; OpenID Connect Core 1.0, 3.1.2.6).
+var codes = []string{
+	"invalid_request", "invalid_client", "invalid_grant", "unauthorized_client", "unsupported_grant_type", "invalid_scope",
+	"access_denied", "unsupported_response_type", "server_error", "temporarily_unavailable",
+	"interaction_required", "login_required", "account_selection_required", "consent_required", "invalid_request_uri",
+	"invalid_request_object", "request_not_supported", "request_uri_not_supported", "registration_not_supported",
+}
+
+// errorCode is the error that a provider named, if it is one of the standards' and so no text of its own.
+func errorCode(named string) string {
+	if slices.Contains(codes, named) {
+		return named
+	}
+	return "no error code of OAuth"
+}
 
 // provider is the OpenID Connect provider that says who somebody is.
 type provider struct {
@@ -52,7 +77,7 @@ func (p *provider) find() (*oidc.Provider, *oauth2.Config, error) {
 	if p.found == nil {
 		found, err := oidc.NewProvider(oidc.ClientContext(context.Background(), p.client), p.issuer)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, errNotFound
 		}
 		p.found, p.config.Endpoint = found, found.Endpoint()
 	}
@@ -83,7 +108,7 @@ func (s *SignIn) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setCookie(w, "started", "", -time.Second)
 	if why := r.FormValue("error"); why != "" {
-		s.deny(w, refused, to, fmt.Errorf("the provider answered %q", why))
+		s.deny(w, refused, to, fmt.Errorf("the provider answered with %s", errorCode(why)))
 		return
 	}
 	who, err := s.provider.identify(r.Context(), r.FormValue("code"), started)
@@ -123,25 +148,28 @@ func (p *provider) identify(ctx context.Context, code string, started url.Values
 	}
 	ctx = oidc.ClientContext(ctx, p.client)
 	token, err := config.Exchange(ctx, code, oauth2.VerifierOption(started.Get("verifier")))
+	if refusal, is := errors.AsType[*oauth2.RetrieveError](err); is {
+		return "", fmt.Errorf("the provider refused to trade the code: HTTP %d, %s", refusal.Response.StatusCode, errorCode(refusal.ErrorCode))
+	}
 	if err != nil {
-		return "", err
+		return "", errNoTrade
 	}
 	signed, _ := token.Extra("id_token").(string)
 	id, err := found.VerifierContext(ctx, &oidc.Config{ClientID: config.ClientID}).Verify(ctx, signed)
 	if err != nil {
-		return "", err
+		return "", errBadToken
 	}
 	// Some providers name the groups only here and not in the token.
 	info, err := found.UserInfo(ctx, oauth2.StaticTokenSource(token))
 	if err != nil {
-		return "", err
+		return "", errNoInfo
 	}
 	if id.Nonce != started.Get("nonce") || info.Subject != id.Subject {
 		return "", errors.New("the provider's answers do not belong to this sign-in")
 	}
 	var inToken, inInfo claims
 	if err := errors.Join(id.Claims(&inToken), info.Claims(&inInfo)); err != nil {
-		return "", err
+		return "", errBadGroups
 	}
 	groups := inInfo.Groups
 	if groups == nil {
