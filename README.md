@@ -104,6 +104,15 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    ```
 
    `kind` is `build` or `test`, and a step of any other kind is not shown; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above), and a step runs unless one of those failed. Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
+
+   A build step can say what it makes:
+
+   ```
+   "makes": [{"name": "core-image-base", "image": true, "files": ["build/out/*.wic.bz2"]},
+             {"name": "update-bundle", "image": true, "files": ["build/out/*.raucb"]}]
+   ```
+
+   `name` is the product whose build times are followed; for an image it is the name of its recipe. `files` are the archived files that are this image; a `*` stands for any part of a name between two `/`. Without `makes`, the products are the recipes whose image tasks ran, or else the label of the step, and nothing is known of which files are images.
 2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
 
    A value that a test measured, with its limits and the requirements behind them, is a property of that test, `measured:<name>`, written with pytest's `record_property` and passed on by `junit` with `keepProperties: true`. Only `value` is required; `min` and `min_requirement` are the same for a smallest value:
@@ -122,6 +131,17 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    '''
    archiveArtifacts artifacts: "records/${MACHINE}.tar.gz", allowEmptyArchive: true
    ```
+
+   What the caches lacked, why something was made again and what depends on what cannot be told from those. For that the archive holds one more file at its root, `build.json`, distilled from BitBake's signatures ([ADR 0008 rev 1](docs/decisions/0008-archive-one-distilled-signature-file.md)):
+
+   ```json
+   {"v": 1,
+    "missed": ["wpewebkit:do_package"],
+    "tasks": {"wpewebkit:do_compile": {"hash": "…", "out": "…", "needs": ["wpewebkit:do_configure"],
+                                       "inputs": {"SRC_URI": "1f0c2a9b", "fix.patch": "77ab01c2"}}}}
+   ```
+
+   `missed` are the outputs that were looked for in the build caches and not found. `tasks` has every task of what was built, a task being `<recipe>:do_<task>`: `hash` is BitBake's task hash and `out` its unified hash, `needs` are the tasks it needs, and `inputs` has a short digest of each variable and file that it is made from, a taint included. `bitbake -S none <targets>` writes the signatures of all of them; a normal build writes only a few. A file with another `v`, or one that is damaged, counts as not recorded.
 
 ## How it works
 
