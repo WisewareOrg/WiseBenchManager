@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"maps"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +18,10 @@ import (
 // recorded is what a pipeline keeps of a build whose call of BitBake begins now, with the share of the processor that
 // was in use then and the version of its software: what is in its image, and the kernel that it makes. The image has a
 // thousand KiB for each version, and its only piece of software a hundred.
-func recorded(processor, version string) []byte {
+func recorded(processor, version string) []byte { return mock.Packed(record(processor, version)) }
+
+// record are the files of recorded before they are packed.
+func record(processor, version string) map[string]string {
 	now := time.Now().Unix()
 	const image = "buildhistory/images/apple/glibc/orchard-image/"
 	files := mock.Signed(map[string]mock.Signature{mock.Stamp("kernel", "compile"): {
@@ -29,7 +34,7 @@ func recorded(processor, version string) []byte {
 		"tmp/buildstats/now/build_stats":           fmt.Sprintf("Build Started: %d.00 \n", now),
 		"tmp/buildstats/now/reduced_proc_stat.log": fmt.Sprintf("%d\n%s 0 0\n\n", now, processor),
 	})
-	return mock.Packed(files)
+	return files
 }
 
 // did says what is told of a build: its steps in their order, and the use of the processor as it began.
@@ -191,6 +196,29 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 
 			same(t, "what the build did", h.did("apple", "1", "apple.compile"), bothSteps+"; no load")
 			same(t, "how often Jenkins was asked for the archive", h.mock.Asked("/jenkins/job/apple/1/artifact"), 1)
+		})
+	})
+	t.Run("only its signatures are damaged", func(t *testing.T) {
+		inHouse(t, func(h *house) {
+			var logged strings.Builder
+			log.SetOutput(&logged)
+			t.Cleanup(func() { log.SetOutput(os.Stderr) })
+			files := record("0.5", "1")
+			delete(files, "signatures.zst")
+			run := h.mock.Run("apple", orchard)
+			run.Keep(archive, mock.Packed(files))
+			baked(run, run.Console.Branch("apple"), "compile")
+			run.End("SUCCESS")
+			h.start()
+			h.wait()
+			h.wait()
+
+			same(t, "what the build did", h.did("apple", "1", "apple.compile"), bothSteps+"; processor 0.5")
+			same(t, "its dependencies", asks[boundary.Graph](h, needsAt("apple", "1", "apple.compile")).Software, []string(nil))
+			same(t, "how often Jenkins was asked for the archive", h.mock.Asked("/jenkins/job/apple/1/artifact"), 1)
+			if got := strings.Count(logged.String(), archive+" of apple #1: the signatures cannot be read"); got != 1 {
+				t.Errorf("%d lines in the log tell of the damaged signatures, want 1:\n%s", got, logged.String())
+			}
 		})
 	})
 }

@@ -442,6 +442,7 @@ func TestSignaturesThatAreNotRecorded(t *testing.T) {
 		"another shared source":       both(map[string]mock.Signature{"tmp/stamps/work-shared/llvm-18.1-r0.do_compile.sigdata": compiled}),
 		"one task twice":              both(map[string]mock.Signature{strings.Replace(cake, "1.0", "1.1", 1): compiled}),
 		"one without its hash":        both(map[string]mock.Signature{flour: {Task: "do_compile"}}),
+		"one that needs no task":      both(map[string]mock.Signature{flour: {Task: "do_compile", Hash: "h", Needs: []string{"sugar"}}}),
 		"they break off":              with(bodies, func(text string) string { return text[:len(text)/2] }),
 		"a window of more than 32 MB": again(64 << 20),
 	} {
