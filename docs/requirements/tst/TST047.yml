@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: shows the space that the kept images take
   path: frontend/src/routes/now.spec.ts
-  sha: bbde972e5aadb7e6bc4a28edd6f6f566aef8fa3b92e9c1381c54aea458621d09
+  sha: 0ef1b43493aa184259e133eef3c88feafaf50f42c1b0458ec851b236df8b4021
   type: file
-reviewed: q43JNx0kLEeIc6LxI3txlS8KCMly1tW95fA6ncZP7cY=
+reviewed: c6UGbsm-4O3Zh17-3surDEiG6ikHi2fok5Vwhprsmns=
 status: accepted
 text: |
   Given an open screen and no kept image. Let images from different runs be kept, then one of them

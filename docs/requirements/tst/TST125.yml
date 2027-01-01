@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Message not known
+  Message not known
 level: 2.11.2
 links:
 - SRS072: JqfwZTgij-nBUcIM2LYlAH1vF-EUvo6efHu-SREW1pg=
 normative: true
 rationale: |
-  A message taken from the nearest other commit would look right and be wrong. It waits for its
-  test, due in pull request #236.
+  A message taken from the nearest other commit would look right and be wrong.
 ref: ''
-reviewed: 4jykLL8cgTAoRdbXTlP3K3rbmtedjb9JBtTJShPQm9Y=
+references:
+- keyword: func TestTheCommitOfEachPart
+  path: backend/internal/runs/runs_test.go
+  sha: 3d3fbe4d93a83cb220580caeb012356fa71eb6df3276b14c1b26c21596dedf37
+  type: file
+- keyword: func TestEachCommitHasItsOwnMessage
+  path: backend/cmd/told_test.go
+  sha: e79cf845814378fc74420da2ffcf71c12c0a5bb40b0b6ee343fb39d0871fba4f
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: d58cda436f830be82954e82242aa5c40d35d83d4aef3fd60f3b20435d4d41286
+  type: file
+reviewed: 3zJakz5bIU-AbTWcDjyFVczTGJHUozxqK3Vj2sJsZ_A=
 status: accepted
 text: |
   Given a run that tests an image whose commit is known and whose message nobody recorded. Look at
