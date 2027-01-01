@@ -14,15 +14,15 @@ references:
   path: backend/cmd/live_test.go
   sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
   type: file
-- keyword: keeps up by itself, and leaves what was opened open
-  path: frontend/src/routes/now.spec.ts
-  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+- keyword: shows how far a test run is, and its failures first
+  path: frontend/src/routes/run.spec.ts
+  sha: 48b52f19fa7bc9e3444ea0ad4013d799e847508091a21276387ea8c2c74343b9
   type: file
 - keyword: shows a run to its end while someone watches, with the same part chosen
   path: frontend/src/routes/run.spec.ts
-  sha: 212a6f83e785bb9b685eb9ae6448d2eca03d0773eb4e25e5fd5dac520b00b4d7
+  sha: 48b52f19fa7bc9e3444ea0ad4013d799e847508091a21276387ea8c2c74343b9
   type: file
-reviewed: wiyx-n_ABoXgJdHxM6VynEKEdd0oV_OE2DhiMobZVwE=
+reviewed: 4L1wVoBf4ttZc9ahHja_GElNzIo7M9_KM9F2q672pf4=
 status: accepted
 text: |
   Given an open screen that shows a running test run. Let tests pass, fail, stop on an error and be

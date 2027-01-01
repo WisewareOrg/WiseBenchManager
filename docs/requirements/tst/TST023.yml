@@ -14,15 +14,15 @@ references:
   path: backend/cmd/caches_test.go
   sha: 951104c2ca63aeb67f7cf853ae1d582a1eb10974eb9d6b740ed2f35d188eed0d
   type: file
-- keyword: keeps up by itself, and leaves what was opened open
+- keyword: keeps up by itself, and leaves as it is what was folded
   path: frontend/src/routes/now.spec.ts
-  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  sha: bbde972e5aadb7e6bc4a28edd6f6f566aef8fa3b92e9c1381c54aea458621d09
   type: file
 - keyword: shows the space in each cache, and nothing to change it with
   path: frontend/src/routes/now.spec.ts
-  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  sha: bbde972e5aadb7e6bc4a28edd6f6f566aef8fa3b92e9c1381c54aea458621d09
   type: file
-reviewed: qmCn1bXgnVtx1nR1F2LB_TkpcCcQdw0mLZbzojo54cE=
+reviewed: PmxDVCTYuUJhcISwj0qHFYmt51qg7XGIzA1qftvTEoM=
 status: accepted
 text: |
   Given an open screen, an empty build cache and several that hold something. Look at them, then let

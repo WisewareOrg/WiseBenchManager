@@ -14,11 +14,11 @@ references:
   path: backend/cmd/live_test.go
   sha: bb7a4c3f0805dc9b0db0c13a08b78f3bb398018151635aa5aa19f4e2312b9574
   type: file
-- keyword: keeps up by itself, and leaves what was opened open
+- keyword: keeps up by itself, and leaves as it is what was folded
   path: frontend/src/routes/now.spec.ts
-  sha: d5c0412e285f0d9cc6873068780903bdd0ee0e35170fceb3cbd5f6a626a06108
+  sha: bbde972e5aadb7e6bc4a28edd6f6f566aef8fa3b92e9c1381c54aea458621d09
   type: file
-reviewed: ezOwCIBOR8_LYD4rGYuzUDwRZDnL2UExvakYVQhmdx0=
+reviewed: maCql6Wijph-5DvuKfErYkWbXxFawqC3v5xNgvycmao=
 status: accepted
 text: |
   Given an open screen that shows what is running. Let a build and a test run start, and later end,

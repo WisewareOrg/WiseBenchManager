@@ -20,9 +20,9 @@ references:
   type: file
 - keyword: and keeps what it shows
   path: frontend/src/routes/layout.spec.ts
-  sha: aa67cc4ef276c4bd54a36734e748ec7595e8db130dfcc182f67fd4cd97bce68e
+  sha: 465f927510f1fc949c2bd89575c563110d43120d444b3d358d4e11bfe47f1c6d
   type: file
-reviewed: vnJd-klzYHQkRn1QgfObSRwDNMwPvl3G_EjqVDDLE3E=
+reviewed: zQrqFEH1Sw-JVgeYZCt8QWLRHC4naIaaxPQdzng2LAg=
 status: accepted
 text: |
   Given an open screen and a run in progress. Let the storage for the figures be full, then refuse

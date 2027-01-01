@@ -20,9 +20,9 @@ references:
   type: file
 - keyword: makes way for the sign-in when the sign-in has ended
   path: frontend/src/routes/layout.spec.ts
-  sha: aa67cc4ef276c4bd54a36734e748ec7595e8db130dfcc182f67fd4cd97bce68e
+  sha: 465f927510f1fc949c2bd89575c563110d43120d444b3d358d4e11bfe47f1c6d
   type: file
-reviewed: Xwhkj0GAz2kUVLOzisfXQ_HmJHGwrDmZt5rtjPUWjY4=
+reviewed: ev3v_xrQuyEicr8e_S5TRonVO3oc7ifmA0FTwVlTWGI=
 status: accepted
 text: |
   Given a person who has not signed in, one with a forged sign-in, one whose sign-in has ended, one
