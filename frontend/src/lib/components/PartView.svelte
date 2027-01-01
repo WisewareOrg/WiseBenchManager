@@ -1,0 +1,33 @@
+<!-- @component The part of a run that is chosen: what it does while it goes on, what came of it once it is over. -->
+<script lang="ts">
+  import type { Run } from '#lib/boundary';
+  import { holderEnding, isBuild, type Named } from '#lib/names';
+  import LimitsPanel from './LimitsPanel.svelte';
+  import OutcomePanel from './OutcomePanel.svelte';
+  import Panel from './Panel.svelte';
+  import ResultsPanel from './ResultsPanel.svelte';
+  import StepsPanel from './StepsPanel.svelte';
+
+  const { run, of, now }: { run: Run; of: Named; now: number } = $props();
+  const part = $derived(of.part);
+
+  /** What is said of a part that has nothing else to show; empty for any other. */
+  const note = $derived.by(() => {
+    if (part.holder) return `Waiting${holderEnding(part.holder, run, part, 'after')}`;
+    if (part.state === 'notrun') return 'It did not run.';
+    return isBuild(part) ? 'What a build did is not shown yet.' : '';
+  });
+</script>
+
+{#if part.state === 'running'}
+  {#if isBuild(part)}
+    <StepsPanel {run} {of} build={part} {now} whole />
+  {:else}
+    <ResultsPanel {run} {of} tests={part} {now} whole columns={12} />
+  {/if}
+{:else if isBuild(part) || note}
+  <Panel title={`${of.name} ${of.machine}`}><p class="missing">{note}</p></Panel>
+{:else}
+  <OutcomePanel {of} tests={part} />
+  <LimitsPanel tests={part} />
+{/if}

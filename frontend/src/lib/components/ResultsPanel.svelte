@@ -11,19 +11,21 @@ failures first. -->
   import ResultBars from './ResultBars.svelte';
   import ResultLabel from './ResultLabel.svelte';
   import ResultRow from './ResultRow.svelte';
-  import StandsOut from './StandsOut.svelte';
+  import Verdict from './Verdict.svelte';
 
   interface Props {
     run: Run;
     of: Named;
     tests: TestRun;
     now: number;
+    /** On the page of its own run, where all of it is shown. */
+    whole?: boolean;
     columns: number;
   }
-  const { run, of, tests, now, columns }: Props = $props();
+  const { run, of, tests, now, whole = false, columns }: Props = $props();
 
   /** How many results are shown at first. */
-  const FEW = 4;
+  const few = $derived(whole ? Infinity : 4);
   const view = new View();
   const results = $derived(tests.results ?? []);
   const on = $derived(results.filter(({ outcome }) => outcome === 'running'));
@@ -35,23 +37,15 @@ failures first. -->
   ]);
 </script>
 
-{#snippet verdict()}
-  <span aria-live="polite">
-    {#if failed.length > 0}
-      <StandsOut look="red" class="chip">{`${String(failed.length)} failed`}</StandsOut>
-    {:else}
-      none failed
-    {/if}
-  </span>
-{/snippet}
-
-<PartPanel {run} {of} {now} {columns} deep={over.length > FEW} {view}>
+<PartPanel {run} {of} {now} {columns} deep={over.length > few} {whole} {view}>
   {#if tests.results}
     <div class="pair">
       {#if tests.total}
-        <Gauge share={done(results) / tests.total} figure={progress(tests)} colour="live">{@render verdict()}</Gauge>
+        <Gauge share={done(results) / tests.total} figure={progress(tests)} colour="live">
+          <Verdict failed={failed.length} otherwise="none failed" />
+        </Gauge>
       {:else}
-        <div class="card gauge"><b>{progress(tests)}</b>{@render verdict()}</div>
+        <div class="card gauge"><b>{progress(tests)}</b><Verdict failed={failed.length} otherwise="none failed" /></div>
       {/if}
       <div class="card">
         <p class="caption">On now</p>
@@ -72,7 +66,7 @@ failures first. -->
     </div>
     {#if over.length > 0}
       <ul class="list" aria-label="Results">
-        {#each view.all ? over : over.slice(0, FEW) as result (result.order)}
+        {#each view.all ? over : over.slice(0, few) as result (result.order)}
           <ResultRow {result} {now} />
         {/each}
       </ul>

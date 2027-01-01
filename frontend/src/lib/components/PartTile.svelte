@@ -1,9 +1,11 @@
 <!-- @component A build or a test run of an unfinished run: how it stands, how far it is and what it waits for. -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import type { Run } from '#lib/boundary';
   import { duration, share, silence, since } from '#lib/format';
   import { holderName, isBuild, type Named } from '#lib/names';
   import { done, progress } from '#lib/results';
+  import { livePage } from '#lib/paths';
   import Mark from './Mark.svelte';
   import StandsOut from './StandsOut.svelte';
 
@@ -31,12 +33,15 @@
 
 <StandsOut as="li" class={['card', 'tile', part.state]} look={part.state === 'failed' ? 'red' : null}>
   <Mark state={part.state} />
-  <span class="name">{of.name}</span>
   {#if part.holder}
+    <span class="name">{of.name}</span>
     <span class="second">{holderName(part.holder, run, part, 'after')}</span>
-  {:else if part.silent}
-    <StandsOut look="yellow" class="chip">{`silent for ${silence(since(part.lastOutputAt, now))}`}</StandsOut>
   {:else}
+    <a class="name" href={resolve(livePage(run.job, run.run, part.part))}>{of.name}</a>
+  {/if}
+  {#if part.silent}
+    <StandsOut look="yellow" class="chip">{`silent for ${silence(since(part.lastOutputAt, now))}`}</StandsOut>
+  {:else if !part.holder}
     <span class="amount">{figure}</span>
   {/if}
   {#if steps}

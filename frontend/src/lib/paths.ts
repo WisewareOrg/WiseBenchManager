@@ -1,0 +1,17 @@
+/** Where the pages and what the server hands out are. Pure. */
+import { getGetLogUrl } from './boundary';
+
+const path = (...pieces: string[]): string => pieces.map((piece) => `/${encodeURIComponent(piece)}`).join('');
+
+/** The page of an unfinished run, with a part of it chosen. */
+export const livePage = (job: string, run: string, ...part: string[]): string => path('live', job, run, ...part);
+
+/** The page of a past run, with a part of it chosen. */
+export const runPage = (job: string, run: string, ...part: string[]): string => path('runs', job, run, ...part);
+
+/** A file that a run kept, as a download. */
+export const fileOf = (job: string, run: string, file: string): string =>
+  path('download', job, run, ...file.split('/'));
+
+/** The whole log of a run. */
+export const logOf = (job: string, run: string): string => getGetLogUrl(job, run);

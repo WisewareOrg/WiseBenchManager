@@ -62,11 +62,33 @@ const startOf = (part: Part): number => {
 };
 const inside = (part: Part): string | null => (isBuild(part) ? part.inside : null);
 
-/** The parts of a run by kind of machine, in the order they ran. A build that a test run made follows that test run. */
+/** Every part of a run that no test run made, by its start; those that have not started are at the end. */
+const planned = (run: Run): Part[] =>
+  [...run.builds, ...run.tests]
+    .filter((part) => inside(part) === null)
+    .sort((a, b) => Math.sign(startOf(a) - startOf(b)) || 0);
+
+/** The part of a run to look at first: the last that failed, else the last that started, else the last. */
+export function firstChoice(run: Run): string {
+  const all = planned(run);
+  const last = [
+    all.filter(({ state }) => state === 'failed'),
+    all.filter((part) => startOf(part) !== Infinity),
+    all,
+  ].flatMap((parts) => parts.slice(-1));
+  return last.map(({ part }) => part).find(Boolean) ?? '';
+}
+
+/**
+ * The parts of a run by kind of machine, the unknown one last, in the order they ran.
+ * A build that a test run made follows that test run.
+ */
 export function lanes(run: Run): Lane[] {
   const all: Part[] = [...run.builds, ...run.tests];
-  const machines = new Set(all.map(({ machine }) => machine ?? '-'));
-  return [...machines].map((of) => {
+  const machines = [...new Set(all.map(({ machine }) => machine ?? '-'))].sort(
+    (a, b) => Number(a === '-') - Number(b === '-') || a.localeCompare(b),
+  );
+  return machines.map((of) => {
     const own = all
       .filter(({ machine }) => (machine ?? '-') === of)
       .sort((a, b) => Math.sign(startOf(a) - startOf(b)) || 0);
@@ -88,7 +110,8 @@ export function lanes(run: Run): Lane[] {
 /** A name of a run that is too long to stand in a sentence, as far as it is left out. */
 const CUT = /^(.{14}).{3,} (?=#\d+$)/;
 
-const named = (run: Run): Named[] => lanes(run).flatMap(({ parts }) => parts);
+/** The parts of a run with their names. */
+export const named = (run: Run): Named[] => lanes(run).flatMap(({ parts }) => parts);
 
 function user(machine: HolderMachine, run: Run): string {
   if (machine.offline) return 'offline';
@@ -109,4 +132,10 @@ export function holderName(holder: Holder, run: Run, part: Part, after: 'after' 
     .flatMap((key) => all.filter((other) => other.part.part === key))
     .map((other) => (other.part.machine === part.machine ? other.name : `${other.name} ${other.machine}`));
   return `${after} ${before.join(' and ')}`;
+}
+
+/** What a part waits for, or waited for, as the end of a sentence that says so. */
+export function holderEnding(holder: Holder, run: Run, part: Part, after: 'after' | 'for'): string {
+  if (holder.kind !== 'jenkins') return ` ${holderName(holder, run, part, after)}`;
+  return holder.text ? `: ${holder.text}` : '; for what is not recorded';
 }

@@ -12,11 +12,13 @@
     of: Named;
     build: Build;
     now: number;
+    /** On the page of its own run, where all of it is shown. */
+    whole?: boolean;
   }
-  const { run, of, build, now }: Props = $props();
+  const { run, of, build, now, whole = false }: Props = $props();
 
   /** How many of the steps that are on are shown at first. */
-  const FEW = 4;
+  const few = $derived(whole ? Infinity : 4);
   const view = new View();
   const working = $derived(
     build.working
@@ -26,7 +28,7 @@
   const longest = $derived(Math.max(1, ...working.map(({ ms }) => ms ?? 0)));
 </script>
 
-<PartPanel {run} {of} {now} columns={6} deep={working.length > FEW} {view}>
+<PartPanel {run} {of} {now} columns={whole ? 12 : 6} deep={working.length > few} {whole} {view}>
   <div class="pair">
     {#if build.steps}
       <Gauge
@@ -43,7 +45,7 @@
       <p class="caption">Steps on now</p>
       {#if working.length > 0}
         <ul aria-label="Steps on now">
-          {#each view.all ? working : working.slice(0, FEW) as { software, step, ms }, i (i)}
+          {#each view.all ? working : working.slice(0, few) as { software, step, ms }, i (i)}
             <li class="measured">
               <span class="cut" title={`${software} ${step}`}>{`${software} `}<span class="minor">{step}</span></span>
               <progress class="bar" aria-hidden="true" value={ms ?? 0} max={longest}></progress>
@@ -51,8 +53,8 @@
             </li>
           {/each}
         </ul>
-        {#if !view.all && working.length > FEW}
-          <p class="minor">{`and ${String(working.length - FEW)} more`}</p>
+        {#if !view.all && working.length > few}
+          <p class="minor">{`and ${String(working.length - few)} more`}</p>
         {/if}
       {:else}
         <p class="minor">{build.steps ? 'Between steps' : 'No step reported yet'}</p>
