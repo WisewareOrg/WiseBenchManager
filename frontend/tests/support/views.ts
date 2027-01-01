@@ -372,6 +372,7 @@ export const testHistory = (over: Partial<TestHistory> = {}): TestHistory => ({
     {
       job: 'orchard',
       run: '1',
+      part: 'apple.check',
       at: Date.parse('2030-01-14T09:00:00Z'),
       outcome: 'passed',
       ms: 41_000,

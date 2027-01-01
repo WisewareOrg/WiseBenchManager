@@ -12,7 +12,7 @@ import {
   type RunOutcome,
   type Value,
 } from '../../lib/boundary';
-import { insightsPage, runPage } from '../../../tests/support/addresses';
+import { insightsPage, runPage, testPage } from '../../../tests/support/addresses';
 import { lines } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
 import { at, insights, margin, project, reliability, status, testHistory, value } from '../../../tests/support/views';
@@ -67,6 +67,7 @@ const results = (...all: Array<Partial<PastResult>>): PastResult[] =>
   all.map((of, i) => ({
     job: 'orchard',
     run: String(i + 1),
+    part: 'apple.check',
     at: NINE,
     outcome: 'passed',
     ms: 41_000,
@@ -224,7 +225,7 @@ test('opens a test to its file, its time in each run and the reason of every fai
     [historyOf(BOOTS)]: testHistory({
       results: results(
         {},
-        { outcome: 'failed', ms: 62_000, reason: 'wet' },
+        { part: 'apple.soak', outcome: 'failed', ms: 62_000, reason: 'wet' },
         { outcome: 'skipped', ms: null },
         { outcome: 'error', ms: null, reason: 'the rig is gone' },
         { outcome: 'failed', ms: 1000 },
@@ -258,10 +259,10 @@ test('opens a test to its file, its time in each run and the reason of every fai
     'orchard #4 14 Jan 2030, 09:00 the rig is gone',
     'orchard #2 14 Jan 2030, 09:00 wet',
   ]);
-  await expect(failures.last().getByRole('link', { name: 'orchard #2' })).toHaveAttribute(
-    'href',
-    runPage('orchard', '2'),
-  );
+  await expect(
+    failures.last().getByRole('link', { name: 'orchard #2' }),
+    'it leads to the test in the test run that held it',
+  ).toHaveAttribute('href', testPage('orchard', '2', 'apple.soak', BOOTS));
 
   await opener(least(page), 'Lasts').click();
 

@@ -469,6 +469,26 @@ func TestTheHistoryOfATest(t *testing.T) {
 		[]any{"boot time", new("s"), "orchard", second, measured{"boot time", "", "max 60"}.value("55")})
 }
 
+func TestAResultIsOfTheTestRunThatHeldIt(t *testing.T) {
+	s := newShelf(t)
+	s.hold(history(orchard,
+		line{machine: "apple", test: "test_a", results: "PF"},
+		line{machine: "pear", test: "test_a", results: "FP"},
+		line{machine: "apple", test: "test_a", results: "FP"},
+	)...)
+
+	for machine, want := range map[string][]string{
+		"apple": {"1 apple.0 passed", "1 apple.2 failed", "2 apple.0 failed", "2 apple.2 passed"},
+		"pear":  {"1 pear.1 failed", "2 pear.1 passed"},
+	} {
+		got := []string{}
+		for _, r := range s.test(orchard, machine, "test_a").Results {
+			got = append(got, r.Run+" "+r.Part+" "+string(r.Outcome))
+		}
+		same(t, "results on "+machine, got, want)
+	}
+}
+
 func TestInsightsWhereThereIsNothingToTell(t *testing.T) {
 	s := newShelf(t)
 	s.hold(past(1, boundary.PartStatePassed, []boundary.Build{build(piece(1, "apple.image", "apple", boundary.PartStatePassed))}, nil))
