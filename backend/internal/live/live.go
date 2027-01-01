@@ -185,7 +185,9 @@ func (l *Live) Build(job, run, part string) (detail *boundary.BuildDetail, held 
 	}
 	for _, b := range h.run.Builds {
 		if b.Key == part && b.State != boundary.PartStateWaiting && b.State != boundary.PartStateRunning {
-			return new(h.details[part]), true
+			detail := h.details[part]
+			detail.Images = append([]boundary.BuildImage{}, detail.Images...)
+			return &detail, true
 		}
 	}
 	return nil, true

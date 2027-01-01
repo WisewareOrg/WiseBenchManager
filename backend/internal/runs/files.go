@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"path"
 	"slices"
 	"strconv"
 
@@ -15,11 +16,31 @@ func (r *run) files() []boundary.File {
 	}
 	out := []boundary.File{}
 	for _, a := range r.Build.Artifacts {
-		f := boundary.File{Path: a.Path}
+		f := boundary.File{Path: a.Path, Image: r.image(a.Path)}
 		if i := slices.IndexFunc(r.Sizes, func(s Size) bool { return s.Path == a.Path }); i >= 0 {
 			f.Size = r.Sizes[i].Size
 		}
 		out = append(out, f)
+	}
+	return out
+}
+
+// image says whether a file is an image by the plan; nil when no build of the plan says what it makes.
+func (r *run) image(file string) *bool {
+	var out *bool
+	for _, l := range r.plan {
+		for _, s := range l.Steps {
+			if s.Kind != build || s.Makes == nil {
+				continue
+			}
+			is := slices.ContainsFunc(s.Makes, func(p product) bool {
+				return p.Image && slices.ContainsFunc(p.Files, func(pattern string) bool {
+					fits, err := path.Match(pattern, file)
+					return err == nil && fits
+				})
+			})
+			out = new(is || out != nil && *out)
+		}
 	}
 	return out
 }

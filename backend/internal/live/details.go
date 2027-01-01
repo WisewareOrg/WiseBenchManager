@@ -97,15 +97,28 @@ func (l *Live) files(ctx context.Context, run *boundary.Run, archive string) (re
 	return files, nil
 }
 
-// richer adds to what was known of some builds what was found now, unless that tells less: Jenkins can have deleted the
-// files since.
+// richer adds to what was known of some builds what was found now, and keeps what that no longer tells: Jenkins can have
+// deleted the files since.
 func richer(was, now map[string]boundary.BuildDetail) map[string]boundary.BuildDetail {
 	out := map[string]boundary.BuildDetail{}
 	maps.Copy(out, was)
 	for part, d := range now {
-		if old := out[part]; (old.Load == nil || d.Load != nil) && (old.Steps == nil || d.Steps != nil) {
-			out[part] = d
+		old := out[part]
+		if old.Load != nil && d.Load == nil || old.Steps != nil && d.Steps == nil {
+			d.Steps, d.Load = old.Steps, old.Load
 		}
+		if d.Missed == nil {
+			d.Missed = old.Missed
+		}
+		d.Images = slices.Clone(d.Images)
+		for i := range d.Images {
+			for _, x := range old.Images {
+				if x.Name == d.Images[i].Name && d.Images[i].Software == nil {
+					d.Images[i].Software = x.Software
+				}
+			}
+		}
+		out[part] = d
 	}
 	return out
 }

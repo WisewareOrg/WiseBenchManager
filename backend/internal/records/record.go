@@ -1,5 +1,5 @@
-// Package records puts together what a build did: from what BitBake printed, and from the buildstats files that a run can
-// keep. All of it is text.
+// Package records puts together what a build did: from what BitBake printed, and from the files of BitBake that a run
+// can keep. All of it is text.
 package records
 
 import (
@@ -25,7 +25,7 @@ const (
 // times tells nothing of its steps and its load, since then nothing says which of the files are of this build.
 func Detail(of boundary.Build, calls []*bitbake.Call, files Files) boundary.BuildDetail {
 	started, ended := of.StartedAt, of.EndedAt
-	out := boundary.BuildDetail{Images: []boundary.BuildImage{}}
+	out := boundary.BuildDetail{Missed: missed(of.Lookups, files.distilled().Missed), Images: images(of, calls, files)}
 	if len(calls) == 0 || calls[0].Started == 0 {
 		return out
 	}

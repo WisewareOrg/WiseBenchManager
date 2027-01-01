@@ -107,6 +107,23 @@ func (c *Call) Numbered() int {
 	return n
 }
 
+// Images are the recipes of which a task that puts an image together was started, in the order they are found.
+func (c *Call) Images() []string {
+	var out []string
+	for _, t := range slices.Concat(c.Ran, c.Running) {
+		step := t.Name == "rootfs" || t.Name == "image" || strings.HasPrefix(t.Name, "image_") && !strings.HasSuffix(t.Name, "_setscene")
+		if step && !slices.Contains(out, t.Recipe) {
+			out = append(out, t.Recipe)
+		}
+	}
+	return out
+}
+
+// Made says whether the call finished an image.
+func (c *Call) Made(image string) bool {
+	return slices.ContainsFunc(c.Ran, func(t Task) bool { return t.Recipe == image && t.Name == "image_complete" && !t.Failed })
+}
+
 // ran says whether the lines are of a call of BitBake.
 func ran(lines []console.Line) bool {
 	return slices.ContainsFunc(lines, func(l console.Line) bool {

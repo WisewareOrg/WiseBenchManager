@@ -91,8 +91,12 @@ func (s *Store) page(ctx context.Context, kind, project, machine, before string)
 		return stored, nil, err
 	}
 	last := stored[rows-1]
-	next := fmt.Sprintf("%d.%d.%d.%d.%s", last.Since.UnixMilli(), last.RunStarted.UnixMilli(), last.Number, last.Place, last.Name)
-	return stored[:rows], &next, err
+	return stored[:rows], new(placed(last.Since, last.RunStarted, last.Number, last.Place, last.Name)), err
+}
+
+// placed names a row, so that the next page can go on after it.
+func placed(since, started time.Time, number, place int64, job string) string {
+	return fmt.Sprintf("%d.%d.%d.%d.%s", since.UnixMilli(), started.UnixMilli(), number, place, job)
 }
 
 // knows gives ErrUnknown for a project that has no past run, and for a kind of machine that none of its past runs had.

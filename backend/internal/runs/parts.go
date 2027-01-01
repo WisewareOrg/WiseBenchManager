@@ -29,6 +29,8 @@ type part struct {
 	// calls are the BitBake calls of a build, and inside the test run it was made in.
 	calls  []*bitbake.Call
 	inside *part
+	// makes is what the plan says that a build makes; nil when it says nothing.
+	makes []product
 	// session is what the tests of a test run did, and reported says that the test report has them.
 	session  *steps.Pytest
 	reported bool
@@ -161,7 +163,7 @@ func (r *run) add(p *part, label string) {
 	r.parts = append(r.parts, p)
 	declared := r.declared(p.lane)
 	if i := slices.IndexFunc(declared, func(d planned) bool { return d.Kind == p.kind && d.part == nil }); i >= 0 {
-		p.key, p.label, declared[i].part = declared[i].key, declared[i].Label, p
+		p.key, p.label, p.makes, declared[i].part = declared[i].key, declared[i].Label, declared[i].Makes, p
 		return
 	}
 	p.key, p.label = r.named(p.stage), label
@@ -358,7 +360,7 @@ func (r *run) shown(p *part) boundary.Part {
 }
 
 func (p *part) build() boundary.BuildPart {
-	out := boundary.BuildPart{Products: []boundary.Product{}, Working: []boundary.WorkingStep{}, Failures: []boundary.StepFailure{}}
+	out := boundary.BuildPart{Products: p.products(), Working: []boundary.WorkingStep{}, Failures: []boundary.StepFailure{}}
 	if p.inside != nil {
 		out.Inside = &p.inside.key
 	}
@@ -383,6 +385,28 @@ func (p *part) build() boundary.BuildPart {
 		for _, t := range p.calls[len(p.calls)-1].Running {
 			out.Working = append(out.Working, boundary.WorkingStep{Software: t.Recipe, Step: t.Name, Since: t.Start})
 		}
+	}
+	return out
+}
+
+// products are what a build makes: what the plan says, else the images that BitBake puts together, else what it is called.
+func (p *part) products() []boundary.Product {
+	out := []boundary.Product{}
+	for _, x := range p.makes {
+		out = append(out, x.Product)
+	}
+	if p.makes != nil {
+		return out
+	}
+	for _, c := range p.calls {
+		for _, name := range c.Images() {
+			if image := (boundary.Product{Name: name, Image: true}); !slices.Contains(out, image) {
+				out = append(out, image)
+			}
+		}
+	}
+	if len(out) == 0 && p.inside == nil {
+		out = append(out, boundary.Product{Name: p.label})
 	}
 	return out
 }

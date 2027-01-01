@@ -4,7 +4,7 @@ DELETE FROM file WHERE run = @run;
 
 -- name: AddFile :exec
 -- AddFile adds a file to a run.
-INSERT INTO file (run, ord, path, size, gone) VALUES (@run, @ord, @path, @size, @gone);
+INSERT INTO file (run, ord, path, size, image, gone) VALUES (@run, @ord, @path, @size, @image, @gone);
 
 -- name: FilesOf :many
 -- FilesOf lists the files of a run in their order.

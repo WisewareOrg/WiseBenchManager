@@ -17,7 +17,7 @@ func (r *run) unstarted() {
 		for i := range l.Steps {
 			d := &l.Steps[i]
 			if d.part == nil {
-				d.part = &part{kind: d.Kind, key: d.key, label: d.Label, lane: l.Lane, state: boundary.PartStateNotrun}
+				d.part = &part{kind: d.Kind, key: d.key, label: d.Label, lane: l.Lane, makes: d.Makes, state: boundary.PartStateNotrun}
 				var follows []*part
 				for _, id := range d.After {
 					if f := made[id]; f != nil {

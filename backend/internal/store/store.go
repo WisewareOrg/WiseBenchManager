@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -144,7 +145,15 @@ func (s *Store) Load(ctx context.Context, run Key) (*Run, error) {
 		err = errors.Join(err, json.Unmarshal(d.Body, &detail))
 		out.Details[d.Key] = detail
 	}
-	return out, err
+	images, unread := s.queries.ImagesOf(ctx, repository.ImagesOfParams{Job: clean(run.Job), Number: int64(run.Number), Started: run.Started})
+	for _, i := range images {
+		detail := out.Details[i.Key]
+		software, damaged := softwareOf(i.Software)
+		detail.Images = append(detail.Images, boundary.BuildImage{Name: i.Name, Software: software})
+		out.Details[i.Key] = detail
+		err = errors.Join(err, damaged)
+	}
+	return out, errors.Join(err, unread)
 }
 
 // load gives all but what the builds did.
@@ -176,7 +185,7 @@ func (s *Store) load(ctx context.Context, run Key) (*Run, error) {
 		out.Files = []boundary.File{}
 	}
 	for _, f := range files {
-		out.Files = append(out.Files, boundary.File{Path: f.Path, Size: f.Size, Deleted: f.Gone})
+		out.Files = append(out.Files, boundary.File{Path: f.Path, Size: f.Size, Image: f.Image, Deleted: f.Gone})
 	}
 	err = errors.Join(err, unread)
 	return out, err
@@ -197,7 +206,7 @@ func (s *Store) Save(ctx context.Context, run Run) error {
 		err = errors.Join(wrong, err, q.DropParts(ctx, id), keep(ctx, q, id, run), q.DropFiles(ctx, id))
 		for i, f := range run.Files {
 			err = errors.Join(err, q.AddFile(ctx, repository.AddFileParams{
-				Run: id, Ord: int64(i), Path: clean(f.Path), Size: f.Size, Gone: f.Deleted,
+				Run: id, Ord: int64(i), Path: clean(f.Path), Size: f.Size, Image: f.Image, Gone: f.Deleted,
 			}))
 		}
 		return err
@@ -247,9 +256,9 @@ func (s *Store) Build(ctx context.Context, job, run, part string) (*boundary.Bui
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
 	of, err := s.find(ctx, job, run)
-	var body []byte
+	var stored repository.DetailOfBuildRow
 	if err == nil {
-		body, err = s.queries.DetailOfBuild(ctx, repository.DetailOfBuildParams{
+		stored, err = s.queries.DetailOfBuild(ctx, repository.DetailOfBuildParams{
 			Job: clean(job), Number: int64(of.Number), Started: of.Started, Part: clean(part),
 		})
 	}
@@ -260,7 +269,15 @@ func (s *Store) Build(ctx context.Context, job, run, part string) (*boundary.Bui
 		return nil, err
 	}
 	out := &boundary.BuildDetail{}
-	return out, json.Unmarshal(body, out)
+	err = json.Unmarshal(stored.Body, out)
+	images, unread := s.images(ctx, repository.PastImagesParams{
+		Project: stored.Project, Machine: stored.Machine, Build: &stored.ID, Newest: true,
+	})
+	out.Images = []boundary.BuildImage{}
+	for _, i := range slices.Backward(images) {
+		out.Images = append(out.Images, i.BuildImage)
+	}
+	return out, errors.Join(err, unread)
 }
 
 // find is the past run that goes by a name in its job, or ErrUnknown.
@@ -287,6 +304,7 @@ func (s *Store) Projects(ctx context.Context) ([]boundary.ProjectEntry, error) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
 	stored, err := s.queries.Projects(ctx)
+	made, unread := s.queries.PastProducts(ctx)
 	out := []boundary.ProjectEntry{}
 	for _, p := range stored {
 		name := p.Project
@@ -295,11 +313,17 @@ func (s *Store) Projects(ctx context.Context) ([]boundary.ProjectEntry, error) {
 		}
 		machines := []boundary.ProjectMachine{}
 		for _, m := range p.Machines {
-			machines = append(machines, boundary.ProjectMachine{Machine: m, Products: []boundary.Product{}})
+			products := []boundary.Product{}
+			for _, x := range made {
+				if x.Project == p.Project && x.Machine == m {
+					products = append(products, boundary.Product{Name: x.Name, Image: x.Image})
+				}
+			}
+			machines = append(machines, boundary.ProjectMachine{Machine: m, Products: products})
 		}
 		out = append(out, boundary.ProjectEntry{Project: p.Project, Name: name, Machines: machines})
 	}
-	return out, err
+	return out, errors.Join(err, unread)
 }
 
 // nameOf is the last part of the address of a source, without `.git`.

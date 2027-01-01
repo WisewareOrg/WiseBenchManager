@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/words"
 )
 
@@ -32,11 +33,20 @@ type planned struct {
 	RunsOn string `json:"runs_on"`
 	// After holds the ids of the steps it follows; the one above it when the pipeline says nothing.
 	After []string `json:"after"`
+	// Makes is what a build makes; nil when the pipeline says nothing.
+	Makes []product `json:"makes"`
 
 	// key is the name of its part.
 	key string
 	// part is its part; nil until that is found or added.
 	part *part
+}
+
+// product is what a build makes, with the files that the run keeps of it.
+type product struct {
+	boundary.Product
+	// Files are patterns of their paths.
+	Files []string `json:"files"`
 }
 
 // readPlan reads the pipeline's own statement of what it runs; one that is not in the expected shape counts as none.
@@ -74,6 +84,12 @@ func (l lane) shown() []planned {
 			follows[s.ID] = after
 			continue
 		}
+		named := map[string]bool{"": true}
+		s.Makes = slices.DeleteFunc(s.Makes, func(p product) bool {
+			again := named[p.Name]
+			named[p.Name] = true
+			return again
+		})
 		s.Label = cmp.Or(s.Label, words.Capital(strings.NewReplacer("_", " ", "-", " ").Replace(s.ID)))
 		s.key = unused(l.Lane+"."+s.ID, func(key string) bool {
 			return slices.ContainsFunc(out, func(o planned) bool { return o.key == key })
