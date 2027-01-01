@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Runs and files deleted
+  Runs and files deleted
 level: 8.1.1
 links:
 - SRS050: govkb-ERJPVvCPsGBBkTG69q23dB0rLQ0YgM-Xljz7k=
 normative: true
 rationale: |
-  A figure that is worked out only when someone asks for it is lost if nobody asks in time. It waits
-  for its test, due in pull request #236.
+  A figure that is worked out only when someone asks for it is lost if nobody asks in time.
 ref: ''
-reviewed: n5hsfYnz9sxwBesQChn5mUYNi_OE_wJtzHiRIV_oinY=
+references:
+- keyword: func TestTheFiguresStay
+  path: backend/cmd/souschef_test.go
+  sha: 478834b30b0fd96c063f91c012be6c3b45befe365ea7cc55a72c4394802f7c15
+  type: file
+- keyword: func TestACopyThatIsPutBack
+  path: backend/cmd/storage_test.go
+  sha: 795c03dd5fbb68278682a891195cd17a18963a006c4c17005d999b75bb8c66d9
+  type: file
+reviewed: 8EAOtTGihA2hP8he0kbY4wF-CR5C7g1FyeJIESOlzCc=
 status: accepted
 text: |
   Given finished runs with builds and test runs, one of which nobody has looked at, one that ended

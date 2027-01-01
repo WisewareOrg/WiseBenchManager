@@ -1,16 +1,32 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Stopped, cut off and updated
+  Stopped, cut off and updated
 level: 8.2.1
 links:
 - SRS051: h7L0-KRD_piPx7vV4qUSFJzEKEb83vg4e90BZ3d_w4o=
 normative: true
 rationale: |
-  A stop at the wrong moment can leave a run half recorded or counted twice. It waits for its test,
-  due in pull request #236.
+  A stop at the wrong moment can leave a run half recorded or counted twice.
 ref: ''
-reviewed: El2VQtonebxCL2NhrFGH97zmyHe705leiZbdYqvfvro=
+references:
+- keyword: func TestTheFiguresStay
+  path: backend/cmd/souschef_test.go
+  sha: 478834b30b0fd96c063f91c012be6c3b45befe365ea7cc55a72c4394802f7c15
+  type: file
+- keyword: func TestSouschefIsKilledWhileItTakesInARun
+  path: backend/cmd/souschef_test.go
+  sha: 478834b30b0fd96c063f91c012be6c3b45befe365ea7cc55a72c4394802f7c15
+  type: file
+- keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
+  path: backend/cmd/waits_test.go
+  sha: 2313242849cad4c5c04db227f141e2ad94989e83b83aa14fb11cef47288dd85d
+  type: file
+- keyword: func TestAnUpdateKeepsTheFigures
+  path: backend/internal/store/store_test.go
+  sha: 3596442f674a06646a03340b899bbba872eb79c42c5542f432fd655bfc36dc8e
+  type: file
+reviewed: WNGRz2ZA2hLmdwNu2TtCanvwyZuozd7p7vjbSLiXgiY=
 status: accepted
 text: |
   Given the figures of several runs, some of which the CI server has deleted, and a run in progress

@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Storage lost
+  Storage lost
 level: 8.3.1
 links:
 - SRS059: X2YWHx6lOv2FIDVmiivCQWT5heTnekPTv-yxZIy17y8=
 normative: true
 rationale: |
   A copy made while something is being written can turn out to be useless on the day it is needed.
-  It waits for its test, due in pull request #236.
 ref: ''
-reviewed: 4WvhLJttHiOfP1Zj2VTlBfDYsTrKCdqZdbOY-YH912g=
+references:
+- keyword: func TestACopyThatIsPutBack
+  path: backend/cmd/storage_test.go
+  sha: 795c03dd5fbb68278682a891195cd17a18963a006c4c17005d999b75bb8c66d9
+  type: file
+reviewed: 1EUsLMIph1D_1oiXz3owHq3_mG9R4Jt1Y39xGaT_xI0=
 status: accepted
 text: |
   Given the figures of several runs, some of which the CI server has deleted. While Souschef is
