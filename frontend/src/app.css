@@ -320,6 +320,29 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 @container (min-width: 48px) and (min-height: 22px) { .map span:first-child { display: block; } }
 @container (min-width: 48px) and (min-height: 38px) { .map span + span { display: block; } }
 
+/* the course of a build, all of it on one axis of time */
+.wide-row { grid-column: 1 / -1; min-width: 0; }
+.timeline { --label: 150px; --end: 72px; position: relative; }
+.timed { display: grid; grid-template-columns: var(--label) minmax(0, 1fr) var(--end); gap: var(--s2); align-items: center; width: 100%; min-height: 22px; font-size: 12px; text-align: left; }
+.timed > :nth-child(3) { text-align: right; white-space: nowrap; }
+.timed.opens { color: inherit; border-radius: 0; }
+.load { margin-bottom: 6px; }
+.load > svg { display: block; width: 100%; height: 46px; background: var(--ground); border-radius: 3px; }
+.scaled { display: flex; flex-direction: column; justify-content: space-between; height: 46px; line-height: 12px; }
+.on-axis { position: relative; height: 12px; overflow: hidden; }
+.on-axis > i { position: absolute; top: 0; bottom: 0; min-width: 1px; border-radius: 2px; }
+.times { height: 18px; overflow: visible; }
+.times > span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.times > :first-child { transform: none; }
+.steps { padding-bottom: var(--s1); }
+.steps .cut { padding-left: 14px; }
+.steps .took { justify-self: end; }
+.over { position: absolute; inset: 0 calc(var(--end) + var(--s2)) 0 calc(var(--label) + var(--s2)); pointer-events: none; }
+.over > i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); }
+.over > input { position: absolute; inset: 0 0 auto; width: 100%; height: 98px; margin: 0; pointer-events: auto; appearance: none; background: none; cursor: crosshair; }
+.over > input::-webkit-slider-thumb { appearance: none; width: 1px; height: 98px; }
+.over > input::-moz-range-thumb { width: 0; border: 0; }
+
 .button { padding: var(--s2) var(--s4); border-radius: var(--r-ctl); background: var(--raised); }
 
 @media (max-width: 699px) {
@@ -363,4 +386,8 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 	.of-software { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 58px 84px 14px; }
 	.of-changes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 80px; }
 	.figure { padding-left: 6px; }
+	.timeline { --label: 104px; --end: 62px; }
+	.timed { min-height: 28px; }
+	.times > :not(:nth-child(4n + 1)) { display: none; }
+	.load > :nth-child(3) { white-space: normal; }
 }

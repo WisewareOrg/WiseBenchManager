@@ -40,7 +40,7 @@ export function duration(ms: number | null): string {
   return `${String(Math.floor(minutes / 60))} h ${two(minutes % 60)} m`;
 }
 
-/** How long something took on average, which is never nothing: "under 1 s" or "4 m 59 s". */
+/** How long something took that took some time, however little: "under 1 s" or "4 m 59 s". */
 export const average = (ms: number): string => (ms < 1000 ? 'under 1 s' : duration(ms));
 
 /** How long something has been silent, in whole minutes: "34 m" or "1 h 17 m". */
