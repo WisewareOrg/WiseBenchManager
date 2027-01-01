@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"maps"
 	"slices"
 	"time"
@@ -15,260 +14,202 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 )
 
-const (
-	// latest is how many runs of a job are listed at least.
-	latest = 100
-	// relist is how long after a list of all runs the next one follows.
-	relist = 10 * time.Minute
-)
+// relist is how long after a list of all runs the next one follows.
+const relist = 10 * time.Minute
 
-// intake brings every run that has ended into the storage.
+// intake brings every run that has ended into the storage, but for those that are still followed.
 type intake struct {
-	jenkins upstream.Jenkins
-	past    *store.Store
-	// stored is called after a past run was stored.
-	stored func()
-
-	// known are the runs that are stored; nil until the storage has been read.
-	known map[store.Key]store.Known
+	*Live
+	// recalled says that the storage has told which runs it has.
+	recalled bool
 	// open are the ended runs of which something is still to be read.
 	open map[store.Key]store.Run
-	// unread holds why a run could not be read the last time, and trouble what the last round failed on.
+	// unread holds why a run could not be read the last time, and trouble what the last pass failed on.
 	unread  map[store.Key]string
 	trouble string
-	// listed is when a list of all runs was last marked, and newest the highest number of each job in the latest list.
-	listed time.Time
-	newest map[string]int
+	// relisted is when a list of all runs was last marked.
+	relisted time.Time
 }
 
-// newIntake makes an intake, which calls stored each time it has stored a past run.
-func newIntake(jenkins upstream.Jenkins, past *store.Store, stored func()) *intake {
-	return &intake{jenkins: jenkins, past: past, stored: stored, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}}
+// pass takes in all the runs that it can read.
+func (i *intake) pass(ctx context.Context) {
+	tell(&i.trouble, "runs are not taken in", i.all(ctx))
 }
 
-// run takes runs in until the context ends.
-func (i *intake) run(ctx context.Context) {
-	every(ctx, period, func(ctx context.Context) {
-		trouble := ""
-		if err := i.round(ctx); err != nil {
-			trouble = err.Error()
-		}
-		if trouble != i.trouble && trouble != "" {
-			log.Print("runs are not taken in: ", trouble)
-		}
-		i.trouble = trouble
-	})
-}
-
-// round lists the runs, marks what Jenkins no longer has, stores each new one with its state, and then reads each that is not complete, the oldest first
-// and those that failed the last time at the end.
-func (i *intake) round(ctx context.Context) error {
+// all goes through the open runs, the oldest first and those that failed the last time at the end. Before each one it
+// marks what Jenkins no longer has, so that a slow run does not hold that up.
+func (i *intake) all(ctx context.Context) error {
 	if err := i.recall(ctx); err != nil {
 		return err
 	}
-	listed, err := i.list(ctx)
-	if err != nil {
-		return err
-	}
-	if err := i.mark(ctx, listed); err != nil {
-		return err
-	}
-	if listed.whole {
-		i.listed = time.Now()
-	}
-	open := slices.SortedFunc(maps.Values(i.open), func(a, b store.Run) int {
-		return cmp.Or(cmp.Compare(min(1, len(i.unread[a.Key])), min(1, len(i.unread[b.Key]))), a.Started.Compare(b.Started))
-	})
-	for _, run := range open {
-		if _, stored := i.known[run.Key]; !stored {
-			if err := i.save(ctx, run); err != nil {
-				return err
-			}
+	if time.Since(i.relisted) >= relist {
+		whole, err := list(ctx, i.jenkins, 0)
+		if err != nil {
+			return err
 		}
+		if err := i.look(ctx, whole); err != nil {
+			return err
+		}
+		i.relisted = time.Now()
 	}
-	for _, run := range open {
-		if err := i.take(ctx, run); err != nil {
+	tried := map[store.Key]bool{}
+	for {
+		i.mu.Lock()
+		listed, answers := i.listed, i.health.Ok
+		i.mu.Unlock()
+		if !answers {
+			return nil
+		}
+		err := i.look(ctx, listed)
+		if err == nil {
+			next := slices.SortedFunc(maps.Values(i.open), func(a, b store.Run) int {
+				return cmp.Or(cmp.Compare(min(1, len(i.unread[a.Key])), min(1, len(i.unread[b.Key]))), a.Started.Compare(b.Started))
+			})
+			next = slices.DeleteFunc(next, func(run store.Run) bool { return tried[run.Key] })
+			if len(next) == 0 {
+				return nil
+			}
+			tried[next[0].Key] = true
+			err = i.take(ctx, next[0])
+		}
+		if err != nil {
 			return err
 		}
 	}
-	return nil
 }
 
-// recall reads once which runs are stored.
+// recall reads once which runs are stored, and goes on with those that were unfinished.
 func (i *intake) recall(ctx context.Context) error {
-	if i.known != nil {
+	if i.recalled {
 		return nil
 	}
 	stored, err := i.past.Known(ctx)
+	var unfinished []store.Key
+	for _, known := range stored {
+		if known.Complete {
+			continue
+		}
+		run, unread := i.past.Load(ctx, known.Key)
+		err = errors.Join(err, unread)
+		if run != nil && run.Ended == nil {
+			unfinished = append(unfinished, run.Key)
+		}
+	}
 	if err != nil {
 		return err
 	}
-	i.known = map[store.Key]store.Known{}
-	for _, run := range stored {
-		i.known[run.Key] = run
+	i.set(func() {
+		for _, known := range stored {
+			i.known[known.Key] = known
+		}
+		for _, run := range unfinished {
+			if i.held[run] == nil {
+				i.follow(ctx, run)
+			}
+		}
+	})
+	i.recalled = true
+	return nil
+}
+
+// look marks what a list no longer has, or has again, and stores each ended run that is new with its state.
+func (i *intake) look(ctx context.Context, listed *listing) error {
+	if gone := i.marks(listed); len(gone) > 0 {
+		if err := i.past.Mark(ctx, gone); err != nil {
+			return err
+		}
+		i.set(func() {
+			for _, now := range gone {
+				run := i.known[now.Key]
+				run.Gone = now
+				i.known[now.Key] = run
+			}
+		})
+	}
+	for _, run := range i.find(listed) {
+		if err := i.past.Save(ctx, run); err != nil {
+			return err
+		}
+		i.kept(run)
 	}
 	return nil
 }
 
-// folder is a job, or a folder of jobs.
-type folder struct {
-	Name string `json:"fullName"`
-	Runs []struct {
-		Number   int    `json:"number"`
-		Result   string `json:"result"`
-		Building bool   `json:"building"`
-		Started  int64  `json:"timestamp"`
-		Ms       int64  `json:"duration"`
-		Files    []struct {
-			Path string `json:"relativePath"`
-		} `json:"artifacts"`
-	} `json:"allBuilds"`
-	Jobs []folder `json:"jobs"`
-}
-
-// listing is what one list of Jenkins had.
-type listing struct {
-	// whole says that it left no run out.
-	whole bool
-	// files are the paths of the files of each run.
-	files map[store.Key][]string
-	// since is the start of the oldest run of a job beyond which the list may have left some out.
-	since map[string]time.Time
-}
-
-// list lists the runs, all of them every now and then and the latest otherwise, and finds the ended ones that are not
-// complete.
-func (i *intake) list(ctx context.Context) (listing, error) {
-	out := listing{time.Since(i.listed) >= relist, map[store.Key][]string{}, map[string]time.Time{}}
-	fields := "fullName,allBuilds[number,result,building,timestamp,duration,artifacts[relativePath]]"
-	most := 0
-	if !out.whole {
-		most = i.reach()
-		fields += fmt.Sprintf("{0,%d}", most)
-	}
-	tree := fields
-	for range 3 {
-		tree = fields + ",jobs[" + tree + "]"
-	}
-	var root folder
-	if err := i.jenkins.JSON(ctx, "/api/json?tree=jobs["+tree+"]", &root); err != nil {
-		return out, err
-	}
-	i.newest = map[string]int{}
-	i.find(root, most, out)
-	return out, nil
-}
-
-// reach is how many runs of a job have to be listed to have every one that is known to keep files.
-func (i *intake) reach() int {
-	most := latest
+// marks are the marks that a list changes.
+func (i *intake) marks(listed *listing) []store.Gone {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	var out []store.Gone
 	for _, run := range i.known {
-		if len(run.Files) > len(run.Gone.Files) {
-			most = max(most, i.newest[run.Job]-run.Number+1)
-		}
-	}
-	return most
-}
-
-// find goes through a folder of a list that has at most so many runs of each job, or all of them when that is zero.
-func (i *intake) find(in folder, most int, out listing) {
-	for _, r := range in.Runs {
-		started := time.UnixMilli(r.Started).UTC()
-		run := store.Run{
-			Key:   store.Key{Job: in.Name, Number: r.Number, Started: started},
-			Ended: new(started.Add(time.Duration(r.Ms) * time.Millisecond)),
-			State: runs.Ended(r.Result),
-		}
-		out.files[run.Key] = []string{}
-		for _, f := range r.Files {
-			out.files[run.Key] = append(out.files[run.Key], f.Path)
-		}
-		i.newest[in.Name] = max(i.newest[in.Name], r.Number)
-		if len(in.Runs) == most {
-			out.since[in.Name] = started
-		}
-		if !r.Building && !i.known[run.Key].Complete {
-			i.open[run.Key] = run
-		}
-	}
-	for _, j := range in.Jobs {
-		i.find(j, most, out)
-	}
-}
-
-// mark stores what a list no longer has of the runs that are stored, or has again.
-func (i *intake) mark(ctx context.Context, listed listing) error {
-	var changed []store.Gone
-	for _, run := range i.known {
-		files, there := listed.files[run.Key]
-		if !there && run.Started.Before(listed.since[run.Job]) {
+		if _, there := listed.runs[run.Key]; i.held[run.Key] != nil || !there && !listed.lacks(run.Key) {
 			continue
 		}
-		gone := store.Gone{Key: run.Key, Log: !there, Files: []string{}}
-		for _, path := range run.Files {
-			if !slices.Contains(files, path) {
-				gone.Files = append(gone.Files, path)
-			}
-		}
-		if gone.Log != run.Gone.Log || !slices.Equal(gone.Files, run.Gone.Files) {
-			changed = append(changed, gone)
+		if now := listed.gone(run); now.Log != run.Gone.Log || !slices.Equal(now.Files, run.Gone.Files) {
+			out = append(out, now)
 		}
 	}
-	if len(changed) == 0 {
-		return nil
-	}
-	err := i.past.Mark(ctx, changed)
-	if err == nil {
-		for _, gone := range changed {
-			run := i.known[gone.Key]
-			run.Gone = gone
-			i.known[gone.Key] = run
-		}
-	}
-	return err
+	return out
 }
 
-// take reads the rest of a run and stores it. A run that cannot be read stays open; one that Jenkins no longer has does
+// find opens the ended runs of a list that are not stored in full, and gives those that are not stored at all.
+func (i *intake) find(listed *listing) []store.Run {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	var out []store.Run
+	for key, as := range listed.runs {
+		known, stored := i.known[key]
+		if as.Building || known.Complete || i.held[key] != nil {
+			delete(i.open, key)
+			continue
+		}
+		i.open[key] = store.Run{Key: key, Ended: new(time.UnixMilli(int64(endOf(as)))), State: runs.Ended(as.Result)}
+		if !stored {
+			out = append(out, i.open[key])
+		}
+	}
+	return out
+}
+
+// gone is the mark of a stored run by this list.
+func (l *listing) gone(run store.Known) store.Gone {
+	kept := map[string]bool{}
+	for _, file := range l.runs[run.Key].Artifacts {
+		kept[file.Path] = true
+	}
+	out := store.Gone{Key: run.Key, Log: l.lacks(run.Key), Files: []string{}}
+	for _, path := range run.Files {
+		if !kept[path] {
+			out.Files = append(out.Files, path)
+		}
+	}
+	return out
+}
+
+// take reads an ended run whole and stores it. One that cannot be read stays open; one that Jenkins no longer has does
 // not. Only a storage that fails is an error.
 func (i *intake) take(ctx context.Context, run store.Run) error {
 	stored, err := i.past.Load(ctx, run.Key)
 	if err != nil {
 		return err
 	}
-	from, err := newReading().more(ctx, i.jenkins, run.Job, run.Number)
-	if errors.Is(err, upstream.ErrNotFound) {
-		delete(i.open, run.Key)
-		delete(i.unread, run.Key)
+	from, err := newReading(time.Minute).more(ctx, i.jenkins, run.Job, run.Number)
+	if err != nil && !errors.Is(err, upstream.ErrNotFound) {
+		unread := i.unread[run.Key]
+		tell(&unread, fmt.Sprintf("%s #%d is not taken in", run.Job, run.Number), err)
+		i.unread[run.Key] = unread
 		return nil
 	}
-	if err != nil {
-		if i.unread[run.Key] != err.Error() {
-			log.Printf("%s #%d is not taken in: %v", run.Job, run.Number, err)
+	if err == nil {
+		read := runs.Read(from)
+		keepKnown(&read, stored)
+		whole := record(run.Key, &read)
+		whole.Complete = true
+		if err := i.past.Save(ctx, whole); err != nil {
+			return err
 		}
-		i.unread[run.Key] = err.Error()
-		return nil
-	}
-	read := runs.Read(from)
-	run.Project, run.Complete = cmp.Or(from.Build.Source(), stored.Project), true
-	run.State, run.Commit, run.Builds, run.Tests = read.State, read.Commit, read.Builds, read.Tests
-	run.Files, run.FilesGoneEarly = read.Files, &read.FilesGoneEarly
-	if err := i.save(ctx, run); err != nil {
-		return err
+		i.kept(whole)
 	}
 	delete(i.open, run.Key)
 	delete(i.unread, run.Key)
 	return nil
-}
-
-func (i *intake) save(ctx context.Context, run store.Run) error {
-	err := i.past.Save(ctx, run)
-	if err == nil {
-		known := store.Known{Key: run.Key, Complete: run.Complete}
-		for _, f := range run.Files {
-			known.Files = append(known.Files, f.Path)
-		}
-		i.known[run.Key] = known
-		i.stored()
-	}
-	return err
 }

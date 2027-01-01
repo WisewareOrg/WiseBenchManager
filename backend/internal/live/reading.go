@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/runs"
@@ -15,24 +16,26 @@ import (
 type reading struct {
 	console *console.Console
 	read    upstream.Chunk
+	// limit is how long Jenkins may take for each thing asked of it.
+	limit time.Duration
 	// steps are those of the stages that failed or were stopped, by the id of the stage.
 	steps map[string][]runs.ReportedStep
 }
 
-func newReading() *reading {
-	return &reading{console: console.New(), steps: map[string][]runs.ReportedStep{}}
+func newReading(limit time.Duration) *reading {
+	return &reading{limit: limit, console: console.New(), steps: map[string][]runs.ReportedStep{}}
 }
 
 // more reads what a run has added since the last time. It gives upstream.ErrNotFound when Jenkins no longer has the run.
 func (r *reading) more(ctx context.Context, jenkins upstream.Jenkins, job string, number int) (runs.Source, error) {
 	at := fmt.Sprintf("%s/%d", upstream.JobPath(job), number)
 	from := runs.Source{Job: job, Console: r.console}
-	if err := jenkins.JSON(ctx, at+"/api/json?tree=number,result,building,timestamp,duration,actions[remoteUrls],artifacts[relativePath]", &from.Build); err != nil {
+	if err := r.ask(ctx, jenkins, at+"/api/json?tree=number,result,building,timestamp,duration,actions[remoteUrls],artifacts[relativePath]", &from.Build); err != nil {
 		return from, err
 	}
 	if !from.Build.Building {
 		from.Report = &steps.Report{}
-		err := jenkins.JSON(ctx, at+"/testReport/api/json?tree=suites[enclosingBlocks,properties[image_commit],"+
+		err := r.ask(ctx, jenkins, at+"/testReport/api/json?tree=suites[enclosingBlocks,properties[image_commit],"+
 			"cases[className,name,status,duration,errorDetails,errorStackTrace]]", from.Report)
 		if optional(err) != nil {
 			return from, err
@@ -45,7 +48,14 @@ func (r *reading) more(ctx context.Context, jenkins upstream.Jenkins, job string
 	if from.Reported, err = r.stages(ctx, jenkins, at); err != nil {
 		return from, err
 	}
-	return from, optional(jenkins.JSON(ctx, at+"/wfapi/artifacts", &from.Sizes))
+	return from, optional(r.ask(ctx, jenkins, at+"/wfapi/artifacts", &from.Sizes))
+}
+
+// ask reads one answer in JSON.
+func (r *reading) ask(ctx context.Context, jenkins upstream.Jenkins, path string, into any) error {
+	ctx, cancel := context.WithTimeout(ctx, r.limit)
+	defer cancel()
+	return jenkins.JSON(ctx, path, into)
 }
 
 // optional leaves out what a run does not have.
@@ -59,7 +69,9 @@ func optional(err error) error {
 // printed reads what a run has printed since the last time.
 func (r *reading) printed(ctx context.Context, jenkins upstream.Jenkins, job string, number int) error {
 	for {
-		chunk, err := jenkins.Console(ctx, job, number, r.read)
+		limited, cancel := context.WithTimeout(ctx, r.limit)
+		chunk, err := jenkins.Console(limited, job, number, r.read)
+		cancel()
 		if err != nil {
 			return err
 		}
@@ -81,7 +93,7 @@ func (r *reading) stages(ctx context.Context, jenkins upstream.Jenkins, at strin
 	var described struct {
 		Stages []runs.Reported `json:"stages"`
 	}
-	if err := jenkins.JSON(ctx, at+"/wfapi/describe", &described); optional(err) != nil {
+	if err := r.ask(ctx, jenkins, at+"/wfapi/describe", &described); optional(err) != nil {
 		return nil, err
 	}
 	for i := range described.Stages {
@@ -91,7 +103,7 @@ func (r *reading) stages(ctx context.Context, jenkins upstream.Jenkins, at strin
 		}
 		if _, known := r.steps[s.ID]; !known {
 			var stage runs.Reported
-			if err := jenkins.JSON(ctx, at+"/execution/node/"+s.ID+"/wfapi/describe", &stage); optional(err) != nil {
+			if err := r.ask(ctx, jenkins, at+"/execution/node/"+s.ID+"/wfapi/describe", &stage); optional(err) != nil {
 				return nil, err
 			}
 			r.steps[s.ID] = stage.Steps

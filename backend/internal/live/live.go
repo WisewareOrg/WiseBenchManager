@@ -4,17 +4,14 @@ package live
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"log"
 	"maps"
 	"slices"
-	"strconv"
 	"sync"
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/runs"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/upstream"
 )
@@ -22,82 +19,74 @@ import (
 const (
 	// period is how often Jenkins is asked.
 	period = 3 * time.Second
-	// depth is how many runs of a job are held.
-	depth = 30
+	// patience is how long Jenkins may take for the list of runs, and for each thing that is asked of an unfinished run.
+	patience = 4 * time.Second
 )
 
-// key tells one run from every other. A job that was made again counts from 1 again.
-type key struct {
-	job     string
-	number  int
-	started int64
-}
-
-// held is a run as far as it has been read.
-type held struct {
-	reading *reading
-	run     boundary.Run
-}
-
-// Live holds what the pages show.
+// Live holds what the pages show. Three kinds of loop keep it current, and none waits for another: one lists the runs,
+// one for each unfinished run follows it, and one takes the ended ones into the storage.
 type Live struct {
 	jenkins upstream.Jenkins
 	past    *store.Store
+	loops   sync.WaitGroup
+	// first is closed once Jenkins has been asked once, and once sees to it that this happens once.
+	first chan struct{}
+	once  sync.Once
 
-	mu     sync.Mutex
-	runs   map[key]*held
-	health boundary.Health
-	good   console.Time
+	mu      sync.Mutex
+	changed chan struct{}
+	health  boundary.Health
+	good    console.Time
 	// history counts the past runs that were stored.
 	history int
-	changed chan struct{}
-	first   chan struct{}
-	// unread holds why a run could not be read in the last pass.
-	unread map[key]string
+	// listed is the latest list of runs; nil until there is one.
+	listed *listing
+	// held are the runs that were seen unfinished, until their end is stored.
+	held map[store.Key]*held
+	// known are the runs that are stored, as far as this is known.
+	known map[store.Key]store.Known
 }
 
 // New makes a Live that reads Jenkins and keeps the past in the storage.
 func New(jenkins upstream.Jenkins, past *store.Store) *Live {
 	return &Live{
-		jenkins: jenkins, past: past, runs: map[key]*held{}, health: boundary.Health{Error: new("Jenkins has not answered yet")},
-		changed: make(chan struct{}), first: make(chan struct{}), unread: map[key]string{},
+		jenkins: jenkins, past: past, first: make(chan struct{}), changed: make(chan struct{}),
+		health: boundary.Health{Error: new("Jenkins has not answered yet")},
+		held:   map[store.Key]*held{}, known: map[store.Key]store.Known{},
 	}
 }
 
 // Run keeps everything current until the context ends.
 func (l *Live) Run(ctx context.Context) {
-	var loops sync.WaitGroup
-	defer loops.Wait()
-	loops.Go(func() { newIntake(l.jenkins, l.past, l.stored).run(ctx) })
-	once := sync.OnceFunc(func() { close(l.first) })
-	every(ctx, period, func(ctx context.Context) {
-		err := l.refresh(ctx)
-		l.set(func() {
-			if err == nil {
-				l.good = console.Time(time.Now().UnixMilli())
-			}
-			l.health = healthOf(err, l.good)
-		})
-		once()
-	})
+	taken := intake{Live: l, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}}
+	// The intake needs a list to begin with.
+	l.probe(ctx)
+	l.loops.Go(func() { every(ctx, l.probe) })
+	l.loops.Go(func() { every(ctx, taken.pass) })
+	l.loops.Wait()
 }
 
 // every does something again and again, with a wait between, until the context ends.
-func every(ctx context.Context, wait time.Duration, do func(context.Context)) {
+func every(ctx context.Context, do func(context.Context)) {
 	for ctx.Err() == nil {
 		do(ctx)
 		select {
 		case <-ctx.Done():
-		case <-time.After(wait):
+		case <-time.After(period):
 		}
 	}
 }
 
-func healthOf(err error, good console.Time) boundary.Health {
-	if err == nil {
-		return boundary.Health{Ok: true}
+// tell logs a trouble, unless it is the one that was told last.
+func tell(last *string, what string, err error) {
+	now := ""
+	if err != nil {
+		now = err.Error()
 	}
-	return boundary.Health{Error: new(err.Error()), At: good}
+	if now != *last && now != "" {
+		log.Printf("%s: %s", what, now)
+	}
+	*last = now
 }
 
 // set changes what is held and tells whoever waits for a change.
@@ -109,9 +98,6 @@ func (l *Live) set(change func()) {
 	l.changed = make(chan struct{})
 }
 
-// stored tells the open pages that a past run was stored.
-func (l *Live) stored() { l.set(func() { l.history++ }) }
-
 // Changed is closed at the next change.
 func (l *Live) Changed() <-chan struct{} {
 	l.mu.Lock()
@@ -119,7 +105,7 @@ func (l *Live) Changed() <-chan struct{} {
 	return l.changed
 }
 
-// First waits until Jenkins has been read once, or the context ends.
+// First waits until Jenkins has been asked once for the runs, and for each unfinished one, or the context ends.
 func (l *Live) First(ctx context.Context) {
 	select {
 	case <-l.first:
@@ -127,110 +113,69 @@ func (l *Live) First(ctx context.Context) {
 	}
 }
 
-// Topic is what a stream keeps current for a page; one that is unknown is nil.
+// Topic is what a stream keeps current for every page that asks for it; one that is unknown is nil.
 func (l *Live) Topic(name string) any {
-	if name != "status" {
-		return nil
-	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	// It does not know yet of a figure that cannot be kept.
-	return boundary.Status{Jenkins: l.health, Keeping: boundary.Keeping{Ok: true}, History: l.history}
+	switch name {
+	case "status":
+		// It does not know yet of a figure that cannot be kept.
+		return boundary.Status{Jenkins: l.health, Keeping: boundary.Keeping{Ok: true}, History: l.history}
+	case "now":
+		return l.now()
+	}
+	return nil
 }
 
-// refresh is one pass: the runs of every job, then each run that is not read to its end. A run that cannot be read is
-// named in the log, and leaves the others as they are.
-func (l *Live) refresh(ctx context.Context) error {
-	listed, err := l.list(ctx)
-	if err != nil {
-		return err
-	}
-	unread := map[key]string{}
-	for _, k := range slices.SortedFunc(maps.Keys(listed), func(a, b key) int {
-		return cmp.Or(cmp.Compare(b.started, a.started), cmp.Compare(a.job, b.job))
+// now is what goes on. A run that has ended is not in it, also while its end is not stored yet.
+func (l *Live) now() boundary.Now {
+	out := boundary.Now{Runs: []boundary.Run{}, Queued: []boundary.Queued{}, Unread: []boundary.Unread{}}
+	for _, k := range slices.SortedFunc(maps.Keys(l.held), func(a, b store.Key) int {
+		return cmp.Or(b.Started.Compare(a.Started), cmp.Compare(a.Job, b.Job))
 	}) {
-		if err := l.follow(ctx, k); err != nil {
-			unread[k] = err.Error()
-			if unread[k] != l.unread[k] {
-				log.Printf("%s #%d is not read: %v", k.job, k.number, err)
-			}
+		h := l.held[k]
+		if h.run.EndedAt != 0 {
+			continue
+		}
+		out.Runs = append(out.Runs, *h.run)
+		// While Jenkins does not answer at all, that is said once and not of each run.
+		if h.unread != "" && l.health.Ok {
+			out.Unread = append(out.Unread, boundary.Unread{Job: k.Job, Run: h.run.Run, Error: h.unread})
 		}
 	}
-	l.unread = unread
-	l.set(func() {
-		maps.DeleteFunc(l.runs, func(k key, _ *held) bool { return !listed[k] })
-	})
-	return nil
+	return out
 }
 
-// job is a job, or a folder of jobs.
-type job struct {
-	Name string `json:"fullName"`
-	Runs []struct {
-		Number  int   `json:"number"`
-		Started int64 `json:"timestamp"`
-	} `json:"builds"`
-	Jobs []job `json:"jobs"`
-}
-
-func (l *Live) list(ctx context.Context) (map[key]bool, error) {
-	fields := fmt.Sprintf("fullName,builds[number,timestamp]{0,%d}", depth)
-	tree := fields
-	for range 3 {
-		tree = fields + ",jobs[" + tree + "]"
-	}
-	var root job
-	if err := l.jenkins.JSON(ctx, "/api/json?tree=jobs["+tree+"]", &root); err != nil {
-		return nil, err
-	}
-	out := map[key]bool{}
-	var walk func([]job)
-	walk = func(jobs []job) {
-		for _, j := range jobs {
-			for _, r := range j.Runs {
-				out[key{j.Name, r.Number, r.Started}] = true
-			}
-			walk(j.Jobs)
-		}
-	}
-	walk(root.Jobs)
-	return out, nil
-}
-
-// follow brings one run up to date; one that is over and read costs nothing.
-func (l *Live) follow(ctx context.Context, k key) error {
-	l.mu.Lock()
-	h := l.runs[k]
-	l.mu.Unlock()
-	if h != nil && h.reading == nil {
-		return nil
-	}
-	now := held{reading: newReading()}
-	if h != nil {
-		now.reading = h.reading
-	}
-	// The list drops a run that is gone; while Jenkins restarts it can say so of one that is not.
-	from, err := now.reading.more(ctx, l.jenkins, k.job, k.number)
-	if err != nil {
-		return optional(err)
-	}
-	from.Run = strconv.Itoa(k.number)
-	now.run = runs.Read(from)
-	if !from.Build.Building {
-		now.reading = nil
-	}
-	l.set(func() { l.runs[k] = &now })
-	return nil
-}
-
-// OnNow gives a run that goes on; nil when none goes by that name in its job.
+// OnNow gives a run that goes on, or whose end is not stored yet; nil when none goes by that name in its job. Of two, for
+// a job that was made again, it is the newer one.
 func (l *Live) OnNow(job, run string) *boundary.Run {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for k, h := range l.runs {
-		if k.job == job && h.run.Run == run && h.reading != nil {
-			return &h.run
+	var out *boundary.Run
+	for k, h := range l.held {
+		if k.Job == job && h.run.Run == run && (out == nil || h.run.StartedAt > out.StartedAt) {
+			out = h.run
 		}
 	}
-	return nil
+	return out
+}
+
+// kept notes that a run was stored, and tells the open pages when it is a past one.
+func (l *Live) kept(run store.Run) {
+	stored := store.Known{Key: run.Key, Complete: run.Complete, Gone: store.Gone{Key: run.Key}}
+	for _, f := range run.Files {
+		stored.Files = append(stored.Files, f.Path)
+		if f.Deleted {
+			stored.Gone.Files = append(stored.Gone.Files, f.Path)
+		}
+	}
+	l.set(func() {
+		// Saving a run leaves the mark of its log as it was.
+		stored.Gone.Log = l.known[run.Key].Gone.Log
+		l.known[run.Key] = stored
+		if run.Ended != nil {
+			l.history++
+			delete(l.held, run.Key)
+		}
+	})
 }

@@ -106,9 +106,12 @@ func (s *Store) Known(ctx context.Context) ([]Known, error) {
 	return out, err
 }
 
-// Load gives what is stored of a run.
+// Load gives what is stored of a run, or ErrUnknown.
 func (s *Store) Load(ctx context.Context, run Key) (*Run, error) {
 	r, err := s.queries.LoadRun(ctx, repository.LoadRunParams{Job: clean(run.Job), Number: int64(run.Number), Started: run.Started})
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrUnknown
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +202,7 @@ func (s *Store) Run(ctx context.Context, job, run string) (*boundary.Run, error)
 	}
 	return &boundary.Run{
 		Job: job, Run: run, Number: n, Project: cmp.Or(stored.Project, job), State: stored.State, StartedAt: started.UnixMilli(),
-		EndedAt: moment(stored.Ended), Commit: stored.Commit, Builds: stored.Builds, Tests: stored.Tests, Log: kept,
+		EndedAt: moment(stored.Ended), Commit: stored.Commit, Builds: listed(stored.Builds), Tests: listed(stored.Tests), Log: kept,
 		Files: stored.Files, FilesGoneEarly: stored.FilesGoneEarly != nil && *stored.FilesGoneEarly,
 	}, nil
 }

@@ -30,7 +30,7 @@ type Issue struct {
 	Count        int
 }
 
-// Count is how far BitBake has counted.
+// Count is how far BitBake has counted; Done is the number of the task it started last.
 type Count struct{ Done, Total int }
 
 // Summary is BitBake's closing count of its tasks.
@@ -101,6 +101,17 @@ func Calls(lines []console.Line) []*Call {
 // Failed says whether a task of the call failed.
 func (c *Call) Failed() bool {
 	return c.Summary != nil && c.Summary.Failed > 0 || slices.ContainsFunc(c.Ran, func(t Task) bool { return t.Failed })
+}
+
+// Numbered is how many of the tasks now running BitBake counts in Tasks: all but those that restore from the cache.
+func (c *Call) Numbered() int {
+	n := 0
+	for _, t := range c.Running {
+		if !strings.HasSuffix(t.Name, "_setscene") {
+			n++
+		}
+	}
+	return n
 }
 
 // ran says whether the lines are of a call of BitBake.

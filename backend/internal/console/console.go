@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // node is one pipeline node: a block that opens, when start is its own id, or a step.
@@ -55,6 +56,9 @@ var (
 
 // Console is a run's console as far as it has been read.
 type Console struct {
+	// Watched says that it is read while the run goes on, so that a line without a time has the time it arrived at.
+	Watched bool
+
 	reader reader
 	nodes  map[int]*node
 	ended  map[int]bool
@@ -79,7 +83,12 @@ func New() *Console {
 
 // Read takes the next chunk of the annotated console.
 func (c *Console) Read(chunk string) {
+	arrived := Time(0)
+	if c.Watched {
+		arrived = Time(time.Now().UnixMilli())
+	}
 	for _, e := range c.reader.feed(chunk) {
+		e.Heard = cmp.Or(e.At, arrived)
 		if n := e.opens; n != nil {
 			if n.start != 0 && n.start != n.id {
 				c.ended[n.start] = true

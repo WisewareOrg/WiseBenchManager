@@ -26,6 +26,8 @@ func (t Time) MarshalJSON() ([]byte, error) {
 type Line struct {
 	At   Time
 	Text string
+	// Heard is its time, or when it arrived on a console that is watched; zero when neither is known.
+	Heard Time
 }
 
 // event is a pipeline node opening, or a line; opens is nil for a line.
@@ -186,7 +188,7 @@ func (r *reader) text(raw string, out []event) []event {
 		if !whole {
 			return out
 		}
-		out = append(out, event{by: by, Line: Line{r.at, strings.TrimSuffix(r.line.String(), "\r")}})
+		out = append(out, event{by: by, Line: Line{At: r.at, Text: strings.TrimSuffix(r.line.String(), "\r")}})
 		r.line.Reset()
 		r.at = 0
 		text = rest

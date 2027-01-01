@@ -38,8 +38,9 @@ type part struct {
 // span is a stretch of a stage: what ran up to a pytest session, and that session unless the stage ended before one.
 type span struct {
 	steps []int
-	last  console.Time
-	calls []records.Call
+	// last is when it wrote its latest line before the session, and heard when the session wrote its own.
+	last, heard console.Time
+	calls       []records.Call
 	// before is how many of the steps ran before the first BitBake call.
 	before  int
 	session *steps.Pytest
@@ -62,17 +63,24 @@ func spans(s *stage) []span {
 		if len(now.calls) == 0 {
 			now.before++
 		}
-		for _, l := range own {
-			now.last = cmp.Or(l.At, now.last)
-		}
+		now.last = cmp.Or(heard(own), now.last)
 		if start < 0 {
 			now.steps = append(now.steps, x.ID)
 			continue
 		}
-		now.session, now.at = steps.Read(x.Lines[start:]), x
+		now.session, now.at, now.heard = steps.Read(x.Lines[start:]), x, heard(x.Lines[start:])
 		out = append(out, span{})
 	}
 	return out
+}
+
+// heard is when the latest of some lines was written; zero when that is not known.
+func heard(lines []console.Line) console.Time {
+	at := console.Time(0)
+	for _, l := range lines {
+		at = cmp.Or(l.Heard, at)
+	}
+	return at
 }
 
 // split finds the builds and test runs in a stage. A build has all of the stage up to a pytest session; one after a
@@ -103,7 +111,7 @@ func (r *run) split(s *stage) {
 		if x.session == nil {
 			continue
 		}
-		p := &part{kind: test, stage: s, session: x.session, steps: []int{x.at.ID}, last: x.session.Last}
+		p := &part{kind: test, stage: s, session: x.session, steps: []int{x.at.ID}, last: x.heard}
 		p.started, p.ended = x.session.Started, cmp.Or(x.session.Ended, x.session.Last)
 		p.over = x.session.Counts != nil || s.over
 		p.open = x.session.Counts == nil && i == len(all)-2 && len(all[i+1].steps) == 0
@@ -360,6 +368,8 @@ func (r *run) shown(p *part) boundary.Part {
 	if p.over {
 		out.EndedAt = p.ended
 	}
+	since := cmp.Or(p.last, p.started)
+	out.Silent = p.state == boundary.PartStateRunning && since != 0 && r.At-since >= quiet
 	if out.EndedAt != 0 && out.StartedAt != 0 {
 		out.DurationMs = new(int64(out.EndedAt - out.StartedAt))
 	}
@@ -372,6 +382,11 @@ func (p *part) build() boundary.BuildPart {
 		out.Inside = &p.inside.key
 	}
 	for _, c := range p.calls {
+		if n := c.Tasks; n != nil {
+			out.Steps = cmp.Or(out.Steps, &boundary.Progress{})
+			out.Steps.Done += max(0, n.Done-c.Numbered())
+			out.Steps.Total += n.Total
+		}
 		if n := c.Sstate; n != nil {
 			out.Lookups = cmp.Or(out.Lookups, &boundary.Lookups{})
 			out.Lookups.Wanted += n.Wanted

@@ -47,7 +47,7 @@ func (s Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", ask(func(*http.Request) (any, error) { return "ok", nil }))
 	mux.HandleFunc("GET /api/live", s.stream)
-	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) { return s.run(r) }))
+	mux.HandleFunc("GET /api/runs/{job}/{run}", ask(func(r *http.Request) (any, error) { return s.named(r) }))
 	mux.HandleFunc("GET /api/runs/{job}/{run}/log", s.log)
 	mux.HandleFunc("GET /api/caches/space", ask(func(r *http.Request) (any, error) { return s.Space.Weigh(r.Context()) }))
 	mux.HandleFunc("GET /api/projects", ask(func(r *http.Request) (any, error) { return past(s.Past.Projects(r.Context())) }))
@@ -63,14 +63,32 @@ func (s Server) Handler() http.Handler {
 	return mux
 }
 
-// run is the run that an address names, whether it goes on or has ended.
-func (s Server) run(r *http.Request) (*boundary.Run, error) {
+// named is the run that an address names.
+func (s Server) named(r *http.Request) (*boundary.Run, error) {
 	s.ready(r)
-	job, run := r.PathValue("job"), r.PathValue("run")
+	return past(s.run(r.Context(), r.PathValue("job"), r.PathValue("run")))
+}
+
+// run is a run, whether it goes on or has ended.
+func (s Server) run(ctx context.Context, job, run string) (*boundary.Run, error) {
 	if on := s.Live.OnNow(job, run); on != nil {
 		return on, nil
 	}
-	return past(s.Past.Run(r.Context(), job, run))
+	return s.Past.Run(ctx, job, run)
+}
+
+// topic is what a stream says of a topic; nil when it is unknown. `run:<job>/<run>` is a run, also once it has ended.
+func (s Server) topic(ctx context.Context, name string) (any, error) {
+	at, found := strings.CutPrefix(name, "run:")
+	if !found {
+		return s.Live.Topic(name), nil
+	}
+	job, run := path.Split(at)
+	of, err := s.run(ctx, strings.TrimSuffix(job, "/"), run)
+	if errors.Is(err, store.ErrUnknown) {
+		return nil, nil
+	}
+	return of, err
 }
 
 // ready waits until Jenkins has been read once, so that a page which opens as the program starts is not empty.
@@ -144,7 +162,10 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 		changed := s.Live.Changed()
 		var err error
 		for _, topic := range r.URL.Query()["t"] {
-			err = errors.Join(err, send(topic, s.Live.Topic(topic)))
+			// While the storage cannot be read, the page keeps what it was sent.
+			if payload, unread := s.topic(r.Context(), topic); unread == nil {
+				err = errors.Join(err, send(topic, payload))
+			}
 		}
 		select {
 		case <-changed:
@@ -163,7 +184,7 @@ var notInAName = regexp.MustCompile(`[^\w.-]`)
 
 // log passes on all that a run has printed.
 func (s Server) log(w http.ResponseWriter, r *http.Request) {
-	run, err := s.run(r)
+	run, err := s.named(r)
 	if err != nil {
 		answer(w, nil, err)
 		return
@@ -176,7 +197,7 @@ func (s Server) log(w http.ResponseWriter, r *http.Request) {
 
 // download passes on a file a run archived, so the browser needs neither the address of Jenkins nor an account there.
 func (s Server) download(w http.ResponseWriter, r *http.Request) {
-	run, err := s.run(r)
+	run, err := s.named(r)
 	if err != nil {
 		answer(w, nil, err)
 		return

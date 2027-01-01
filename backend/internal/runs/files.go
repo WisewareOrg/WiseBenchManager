@@ -8,8 +8,11 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 )
 
-// files are the files that the run keeps.
+// files are the files that the run keeps; nil when Jenkins has not been asked for them yet.
 func (r *run) files() []boundary.File {
+	if r.Build.Artifacts == nil {
+		return nil
+	}
 	out := []boundary.File{}
 	for _, a := range r.Build.Artifacts {
 		f := boundary.File{Path: a.Path}
