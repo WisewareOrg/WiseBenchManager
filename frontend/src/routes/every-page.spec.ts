@@ -1,15 +1,18 @@
 /** What holds for every page alike: each has a row in each of these tables. */
 import {
+  type BuildRow,
   getGetBuildsUrl,
   getGetImagesUrl,
   getGetImageUrl,
   getGetProjectsUrl,
+  getGetRebuiltUrl,
   getGetRunUrl,
   type ImageHistory,
   type ImageRow,
+  type MadeAgain,
   type Run,
 } from '../lib/boundary';
-import { buildsPage, imagesPage, livePage, runPage } from '../../tests/support/addresses';
+import { buildsPage, cachesPage, imagesPage, livePage, runPage } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { standingOut } from '../../tests/support/standing-out';
 import {
@@ -23,6 +26,7 @@ import {
   imageHistory,
   imageRow,
   images,
+  madeAgain,
   now,
   pastImage,
   project,
@@ -33,7 +37,8 @@ import {
   value,
 } from '../../tests/support/views';
 
-const ORCHARD = project({ machines: [{ machine: 'apple', products: [{ name: 'orchard-image', image: true }] }] });
+const IMAGE = { name: 'orchard-image', image: true };
+const ORCHARD = project({ machines: [{ machine: 'apple', products: [IMAGE] }] });
 
 test.beforeEach(async ({ page, souschef }) => {
   await page.clock.setFixedTime(at('12:00:00'));
@@ -75,6 +80,16 @@ const pictured = (souschef: Souschef, rows: ImageRow[], history: ImageHistory = 
   souschef.answers({
     [getGetImagesUrl(ORCHARD.project, 'apple', '0')]: { rows, next: null },
     [getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image')]: history,
+  });
+};
+/** Answers for the page of the caches: the builds of the image, and what is made again. */
+const cached = (souschef: Souschef, rows: Array<Partial<BuildRow>>, again: MadeAgain = madeAgain()): void => {
+  souschef.answers({
+    [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: {
+      rows: rows.map((of) => buildRow({ products: [IMAGE], ...of })),
+      next: null,
+    },
+    [getGetRebuiltUrl(ORCHARD.project)]: again,
   });
 };
 /** What stands out of the failed test run on the page of its run. */
@@ -194,6 +209,19 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; ou
         ],
         imageHistory({ images: [pastImage(), pastImage({ run: '4', bytes: 500 * 2 ** 20 })], software: [] }),
       );
+    },
+    out: ['orchard #3'],
+  },
+  'the caches': {
+    at: cachesPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      const none = { wanted: 1000, found: 0 };
+      cached(souschef, [
+        { run: '4', number: 4, lookups: none },
+        { run: '3', number: 3, lookups: none, state: 'failed' },
+        { run: '2', number: 2, lookups: { wanted: 1000, found: 999 }, state: 'stopped' },
+        { state: 'unknown' },
+      ]);
     },
     out: ['orchard #3'],
   },
@@ -385,6 +413,13 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       'Images, run by run': ['1 left out: changes not recorded'],
     },
   },
+  'the caches': {
+    at: cachesPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      cached(souschef, [{ lookups: null }], { runs: 0, software: null });
+    },
+    says: { 'What is made again': ['Not recorded'], 'What each build found': ['orchard #1 not recorded'] },
+  },
 };
 for (const [name, { at: address, given, says }] of Object.entries(gaps)) {
   test(`says what is not recorded, and makes nothing up: ${name}`, async ({ page, souschef }) => {
@@ -490,6 +525,14 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
       getGetImagesUrl(ORCHARD.project, 'apple', '0'),
       getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image'),
     ],
+  },
+  'the caches': {
+    at: cachesPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      cached(souschef, [{}]);
+    },
+    shows: 'orchard #1',
+    for: ['/api/live?t=status', getGetBuildsUrl(ORCHARD.project, 'apple', '0'), getGetRebuiltUrl(ORCHARD.project)],
   },
   'a past run': {
     at: runPage(JOB, '7'),

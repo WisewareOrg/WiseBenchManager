@@ -8,6 +8,7 @@ import type {
   ImageHistory,
   ImageRow,
   KeptImages,
+  MadeAgain,
   Now,
   Part,
   PastImage,
@@ -91,6 +92,13 @@ export const pastImage = (over: Partial<PastImage> = {}): PastImage => ({
 export const imageHistory = (over: Partial<ImageHistory> = {}): ImageHistory => ({
   images: [pastImage()],
   software: [{ software: 'fruit', version: '1.0', bytes: [100 * 2 ** 20] }],
+  ...over,
+});
+
+/** What a project makes again: one piece of software, in one of two runs. */
+export const madeAgain = (over: Partial<MadeAgain> = {}): MadeAgain => ({
+  runs: 2,
+  software: [{ software: 'fruit', ms: 60_000, runs: 1 }],
   ...over,
 });
 

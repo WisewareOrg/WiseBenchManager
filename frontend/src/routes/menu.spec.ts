@@ -1,15 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
-import { getGetBuildsUrl, getGetProjectsUrl, getGetRunUrl } from '../lib/boundary';
-import { buildsPage, imagesPage, livePage, runPage } from '../../tests/support/addresses';
+import { getGetBuildsUrl, getGetProjectsUrl, getGetRebuiltUrl, getGetRunUrl } from '../lib/boundary';
+import { buildsPage, cachesPage, imagesPage, livePage, runPage } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, ended, now, project, run, testRun } from '../../tests/support/views';
+import { at, build, ended, madeAgain, now, project, run, testRun } from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const machine = (name: string): { machine: string; products: [] } => ({ machine: name, products: [] });
 const ORCHARD = project({ machines: [machine('apple'), machine('pear'), machine('-')] });
 const MEADOW = project({ project: 'meadow', name: 'meadow', machines: [machine('clover')] });
 const APPLES = buildsPage(ORCHARD.project, 'apple');
-const TOP = ['Souschef', 'Fold the menu', 'Live', 'Builds', 'Images', 'Sign out'];
+const TOP = ['Souschef', 'Fold the menu', 'Live', 'Builds', 'Images', 'Caches', 'Sign out'];
 const PHONE = { width: 390, height: 844 };
 
 const menu = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
@@ -124,6 +124,28 @@ test('has each project below a section where there are several', async ({ page, 
   await expect
     .poll(() => offered(page))
     .toEqual(below('Builds', 'orchard', 'apple', 'pear', 'Unknown machine', 'meadow'));
+});
+
+test('has one page of the caches for each project, whatever its kinds of machine', async ({ page, souschef }) => {
+  souschef.answers({ [getGetRebuiltUrl(ORCHARD.project)]: madeAgain(), [getGetRebuiltUrl('meadow')]: madeAgain() });
+  const title = page.getByRole('heading', { level: 1 });
+  await page.goto('/');
+  await link(page, 'Caches').click();
+  await expect(page).toHaveURL(cachesPage(ORCHARD.project, 'apple'));
+  await expect(here(page)).toHaveText(['Caches']);
+  await expect(title).toHaveText('Caches');
+  await page.goto(cachesPage(ORCHARD.project, 'pear'));
+  await expect(here(page), 'another kind of machine is the same page').toHaveText(['Caches']);
+
+  gives(souschef, ORCHARD, MEADOW);
+  await page.goto('/');
+  await section(page, 'Caches').click();
+  await expect.poll(() => offered(page)).toEqual(below('Caches', 'orchard', 'meadow'));
+  await link(page, 'meadow').click();
+
+  await expect(page).toHaveURL(cachesPage('meadow', 'clover'));
+  await expect(here(page)).toHaveText(['meadow']);
+  await expect(title).toHaveText('Caches meadow');
 });
 
 test('says so where there is nothing below a section yet', async ({ page, souschef }) => {
