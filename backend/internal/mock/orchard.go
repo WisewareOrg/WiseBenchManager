@@ -103,8 +103,9 @@ func goesOn(r *Run) { compiled(r.Console, false) }
 func records(number int) []byte {
 	at := "buildhistory/images/apple/glibc/orchard-image/"
 	return Packed(map[string]string{
-		at + "image-info.txt":             "IMAGESIZE = 5000\n",
-		at + "installed-package-info.txt": fmt.Sprintf("kernel-image kernel-image kernel 6.1 %d\nlib lib lib 1.0 500\n", 3000*number),
+		at + "image-info.txt":              "IMAGESIZE = 5000\n",
+		at + "installed-package-info.txt":  fmt.Sprintf("kernel-image kernel-image kernel 6.1 %d\nlib lib lib 1.0 500\n", 3000*number),
+		at + "installed-package-sizes.txt": fmt.Sprintf("%d\tKiB\tkernel-image\n500\tKiB\tlib\n", 3000*number),
 	})
 }
 

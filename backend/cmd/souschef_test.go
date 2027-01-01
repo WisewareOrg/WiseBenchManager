@@ -199,6 +199,10 @@ func imagesAt(project, machine, before string) string {
 	return listAt(project, machine, "images", before)
 }
 
+func imageAt(project, machine, name string) string {
+	return listAt(project, machine, "images/of", url.PathEscape(name))
+}
+
 func productAt(project, machine, product string) string {
 	return listAt(project, machine, "products", url.PathEscape(product))
 }
@@ -301,6 +305,10 @@ func (h *house) past() map[string]string {
 		for _, m := range p.Machines {
 			address := imagesAt(p.Project, m.Machine, "0")
 			_, out[address] = h.get(address)
+			for _, r := range asks[boundary.ImageRows](h, address).Rows {
+				address := imageAt(p.Project, m.Machine, r.Name)
+				_, out[address] = h.get(address)
+			}
 			for _, made := range m.Products {
 				address := productAt(p.Project, m.Machine, made.Name)
 				_, out[address] = h.get(address)
@@ -432,6 +440,7 @@ func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 			"a place in the list that is none": buildsAt(orchard, "-", "9999999999999.x.apple"),
 			"the insights of no project":       insightsAt("nobody", "-"),
 			"the images of no project":         imagesAt("nobody", "-", "0"),
+			"the sizes of an unknown image":    imageAt(orchard, "-", "nobody"),
 			"a product for no kind of machine": productAt(orchard, "nobody", "orchard-image"),
 			"a test on no kind of machine":     testAt(orchard, "nobody", "a.py::test_a"),
 		} {

@@ -234,24 +234,60 @@ func TestABuildWithoutALoad(t *testing.T) {
 	}
 }
 
-// contents are the files in which Yocto's buildhistory keeps what is in an image: a line for each package, with the name it
-// is installed under, its own, that of its recipe, its version and its size in kB. The folder has the name of the machine.
+const (
+	infoFile  = "image-info.txt"
+	sizesFile = "installed-package-sizes.txt"
+)
+
+// contents are the files in which Yocto's buildhistory keeps what is in an image of 5000 KiB: a line for each package, with
+// the name it is installed under, its own, that of its recipe, its version and its size in KiB. The folder has the name of
+// the machine.
 func contents(machine, image string, lines ...string) map[string]string {
-	return map[string]string{"buildhistory/images/" + machine + "/glibc/" + image + "/installed-package-info.txt": strings.Join(lines, "\n") + "\n"}
+	sizes := ""
+	for _, line := range lines {
+		if words := strings.Fields(line); len(words) == 5 {
+			sizes += words[4] + "\tKiB\t" + words[0] + "\n"
+		}
+	}
+	folder := "buildhistory/images/" + machine + "/glibc/" + image + "/"
+	return map[string]string{
+		folder + infoFile: "DISTRO = poky\nIMAGESIZE = 5000\n", folder + sizesFile: sizes,
+		folder + "installed-package-info.txt": strings.Join(lines, "\n") + "\n",
+	}
 }
 
-var notRecorded = []string{"not recorded"}
+// with is a set of files in which one of a name has another text, or is missing where that is empty.
+func with(files map[string]string, name, text string) map[string]string {
+	out := map[string]string{}
+	for path, was := range files {
+		switch {
+		case !strings.HasSuffix(path, "/"+name):
+			out[path] = was
+		case text != "":
+			out[path] = text
+		}
+	}
+	return out
+}
 
-// software lists what is in each image of a build.
+var notRecorded = []string{"- bytes", "not recorded"}
+
+// software lists for each image of a build its size, and what is in it with the size of each package.
 func software(of boundary.BuildDetail) map[string][]string {
+	bytes := func(n *int64) string {
+		if n == nil {
+			return "- bytes"
+		}
+		return fmt.Sprintf("%d bytes", *n)
+	}
 	out := map[string][]string{}
 	for _, image := range of.Images {
-		out[image.Name] = []string{}
+		out[image.Name] = []string{bytes(image.Bytes)}
 		if image.Software == nil {
-			out[image.Name] = notRecorded
+			out[image.Name] = append(out[image.Name], "not recorded")
 		}
 		for _, s := range image.Software {
-			out[image.Name] = append(out[image.Name], s.Name+" from "+s.Software+" "+s.Version)
+			out[image.Name] = append(out[image.Name], s.Name+" from "+s.Software+" "+s.Version+", "+bytes(s.Bytes))
 		}
 	}
 	return out
@@ -270,7 +306,10 @@ func TestTheSoftwareInEachImage(t *testing.T) {
 	for _, files := range []map[string]string{first, second, elsewhere} {
 		maps.Copy(all, files)
 	}
-	inFirst, inSecond := []string{"app from app 1.0+git", "libfruit from fruit 74-2"}, []string{"debugger from debugger 14"}
+	const whole = "5120000 bytes"
+	inFirst := []string{whole, "app from app 1.0+git, 30720 bytes", "libfruit from fruit 74-2, 921600 bytes"}
+	inSecond := []string{whole, "debugger from debugger 14, 71680 bytes"}
+	unsized := []string{whole, "app from app 1.0+git, - bytes", "libfruit from fruit 74-2, - bytes"}
 	orchard, debug := boundary.Product{Name: "orchard-image", Image: true}, boundary.Product{Name: "debug-image", Image: true}
 	for name, c := range map[string]struct {
 		state    boundary.PartState
@@ -285,10 +324,19 @@ func TestTheSoftwareInEachImage(t *testing.T) {
 		"one of two images without a record": {passed, "", []boundary.Product{orchard, debug}, first, map[string][]string{"orchard-image": inFirst, "debug-image": notRecorded}},
 		"a record of another machine alone":  {passed, "", []boundary.Product{orchard}, elsewhere, map[string][]string{"orchard-image": notRecorded}},
 		"a record with a damaged line": {passed, "", []boundary.Product{orchard},
-			contents("board_64", "orchard-image", "libfruit74 libfruit fruit 74-2 900", "app app"), map[string][]string{"orchard-image": notRecorded}},
+			contents("board_64", "orchard-image", "libfruit74 libfruit fruit 74-2 900", "app app"), map[string][]string{"orchard-image": {whole, "not recorded"}}},
+		"no size of the image": {passed, "", []boundary.Product{orchard}, with(first, infoFile, ""),
+			map[string][]string{"orchard-image": {"- bytes", inFirst[1], inFirst[2]}}},
+		"a size of the image that is no number": {passed, "", []boundary.Product{orchard}, with(first, infoFile, "IMAGESIZE = big\n"),
+			map[string][]string{"orchard-image": {"- bytes", inFirst[1], inFirst[2]}}},
+		"no list of sizes": {passed, "", []boundary.Product{orchard}, with(first, sizesFile, ""), map[string][]string{"orchard-image": unsized}},
+		"one package without a size": {passed, "", []boundary.Product{orchard}, with(first, sizesFile, "900\tKiB\tlibfruit74\n"),
+			map[string][]string{"orchard-image": unsized}},
+		"a size that is no number": {passed, "", []boundary.Product{orchard}, with(first, sizesFile, "900\tKiB\tlibfruit74\nbig\tKiB\tapp\n"),
+			map[string][]string{"orchard-image": unsized}},
 		"packages that have the version of their recipe in their name": {passed, "", []boundary.Product{orchard}, kernel, map[string][]string{"orchard-image": {
-			"kernel-base from linux-orchard 6.1.2+git", "kernel-module-dry from linux-next 1:7.0~rc1", "kernel-module-wet-v8 from linux-orchard 6.1.2+git",
-			"pip-2.0 from pip-2.0 2.78.6", "seed-1.0.1 from seed 1.0",
+			whole, "kernel-base from linux-orchard 6.1.2+git, 119808 bytes", "kernel-module-dry from linux-next 1:7.0~rc1, 9216 bytes",
+			"kernel-module-wet-v8 from linux-orchard 6.1.2+git, 92160 bytes", "pip-2.0 from pip-2.0 2.78.6, 3072 bytes", "seed-1.0.1 from seed 1.0, 3072 bytes",
 		}}},
 		"no files at all": {passed, "", []boundary.Product{orchard}, nil, map[string][]string{"orchard-image": notRecorded}},
 		"a build that failed once its first image was made":      {failed, "image_complete Succeeded", []boundary.Product{orchard, debug}, all, map[string][]string{"orchard-image": inFirst}},

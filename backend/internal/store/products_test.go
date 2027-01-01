@@ -24,7 +24,8 @@ type built struct {
 	// found is how many outputs it found in the build caches of those it looked for, `3/9`; `-` where it did not say.
 	found string
 	// contents is what its image holds, by the product: `lib-1,app-2`; `-` where that was not recorded, and `x` where no
-	// image was made.
+	// image was made. `900=lib-1:300,app-2:40` has sizes too: of the image, and of each package. A package is of the piece of
+	// software `<package>-recipe`, or of the one it names: `lib@fruit-1`.
 	contents map[string]string
 	// layers is the revision of each of its layers: `meta=1,orchard=4`; `-` where that was not recorded.
 	layers string
@@ -63,7 +64,7 @@ func bakes(project string, lines ...built) []Run {
 			for _, name := range strings.Fields(l.products) {
 				b.Products = append(b.Products, boundary.Product{Name: name, Image: strings.HasSuffix(name, "image")})
 				if contents := word(l.contents[name], n); contents != "x" && strings.HasSuffix(name, "image") {
-					detail.Images = append(detail.Images, boundary.BuildImage{Name: name, Software: software(contents)})
+					detail.Images = append(detail.Images, imageOf(name, contents))
 				}
 			}
 			out[n].Builds = append(out[n].Builds, b)
@@ -93,14 +94,27 @@ func revisions(layers string) map[string]string {
 	return out
 }
 
-func software(contents string) []boundary.Software {
-	if contents == "-" {
-		return nil
+func imageOf(name, contents string) boundary.BuildImage {
+	out := boundary.BuildImage{Name: name}
+	size, packages, whole := strings.Cut(contents, "=")
+	if whole {
+		out.Bytes, contents = new(int64(number(size))), packages
 	}
-	out := []boundary.Software{}
+	if contents == "-" {
+		return out
+	}
 	for one := range strings.SplitSeq(contents, ",") {
-		name, version, _ := strings.Cut(one, "-")
-		out = append(out, boundary.Software{Name: name, Software: name + "-recipe", Version: version})
+		told, size, sized := strings.Cut(one, ":")
+		of, version, _ := strings.Cut(told, "-")
+		pack, piece, named := strings.Cut(of, "@")
+		if !named {
+			piece = pack + "-recipe"
+		}
+		s := boundary.Software{Name: pack, Software: piece, Version: version}
+		if sized {
+			s.Bytes = new(int64(number(size)))
+		}
+		out.Software = append(out.Software, s)
 	}
 	return out
 }
@@ -204,46 +218,105 @@ func changed(since *boundary.BuildPlace, changes []boundary.Change) string {
 	return out + ": " + cmp.Or(strings.Join(all, ", "), "no difference")
 }
 
+// amount is a figure in bytes, or `-` where it is not known.
+func amount(bytes *int64) string {
+	if bytes == nil {
+		return "-"
+	}
+	return fmt.Sprint(*bytes)
+}
+
+// grown says of each image in a list its size, how much it grew, and which software made the difference.
+func grown(rows []boundary.ImageRow) []string {
+	out := []string{}
+	for _, r := range rows {
+		var differ []boundary.Change
+		if r.Changes != nil {
+			differ = []boundary.Change{}
+		}
+		for _, c := range r.Changes {
+			one := boundary.Change{Name: c.Software, Was: c.Was, Now: c.Now}
+			if c.Grew != nil {
+				// The amount goes behind the version that is told last.
+				last := &one.Now
+				if c.Now == nil {
+					last = &one.Was
+				}
+				*last = new(fmt.Sprintf("%s by %d", **last, *c.Grew))
+			}
+			differ = append(differ, one)
+		}
+		line := fmt.Sprintf("%s %s %s of %s, grew %s, %s", r.Run, r.Part, r.Name, amount(r.Bytes), amount(r.Grew), changed(r.Since, differ))
+		if !r.Sized {
+			line += "; no sizes to compare"
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
 func TestWhatChangedSinceTheImageBefore(t *testing.T) {
 	contents := func(of string) map[string]string { return map[string]string{"orchard-image": of} }
 	s := newShelf(t)
 	orchards := bakes(orchard,
-		built{machine: "apple", products: "orchard-image", minutes: "1 1 1 1 1 1F 1 1 1 1* 1", contents: contents(
-			"lib-1,app-1 tool-1,lib-1,app-1 app-1,lib-1 app-1,lib-1 app-2,lib-1.1,new-3 x app-2,lib-1.1,new-3 - app-3 other-1 app-3,lib-4")},
-		built{machine: "apple", products: "debug-image", minutes: "1 . . 1 . . . . . . .", contents: map[string]string{"debug-image": "gdb-1 . . gdb-2"}},
-		built{machine: "pear", products: "orchard-image", minutes: ". 1 . . 1 . . . . . .", contents: contents(". far-1 . . far-2")},
-		built{machine: "apple", products: "orchard-image", minutes: ". . . 1 . . . . . . 1", contents: contents(". . . app-1,lib-9 . . . . . . app-4,lib-4")},
+		built{machine: "apple", products: "orchard-image", minutes: "1 1 1 1 1F 1 1 1 1* 1", contents: contents(strings.Join([]string{
+			"100=lib@fruit-1:10,peel@fruit-1:5,app-1:40,same-1:7,tool-1:30,old-1:8",
+			"130=lib@fruit-2:14,peel@fruit-2:9,app-1:50,same-1:7,tool-1:5,new-3:6",
+			"120=lib@fruit-2,app-2,same-1,new-3",
+			"140=lib@fruit-3:20,app-2:50,same-1:7,new-3:6",
+			"x",
+			"-",
+			"140=lib@fruit-3:20,app-2:50,same-1:7,new-3:6",
+			"140=new-3:6,app-2:50,lib@fruit-3:20,same-1:7",
+			"999=other-1:1",
+			"lib@fruit-3:30,app-2:50,same-1:7,new-3:6",
+		}, " "))},
+		built{machine: "apple", products: "debug-image", minutes: "1 . . 1 . . . . . .", contents: map[string]string{"debug-image": "50=gdb-1:5 . . 60=gdb-2:6"}},
+		built{machine: "pear", products: "orchard-image", minutes: ". 1 . . 1 . . . . .", contents: contents(". 70=far-1:7 . . 70=far-2:7")},
+		built{machine: "apple", products: "orchard-image", minutes: ". . . . . . . . . 1", contents: contents(". . . . . . . . . 160=lib@fruit-3:30,app-2:50,same-1:7,new-3:9")},
 	)
 	slices.Reverse(orchards) // the order they were stored in tells nothing
 	s.hold(orchards...)
-	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: ". . 1", contents: contents(". . grass-1")})...)
+	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: ". . 1", contents: contents(". . 80=grass-1:8")})...)
 
-	want := map[string][]string{
-		"apple": {
-			"11 apple.3 orchard-image since 11 apple.0: app 3 to 4",
-			"11 apple.0 orchard-image since 9 apple.0: lib added 4",
-			"9 apple.0 orchard-image since 8 apple.0: not known",
-			"8 apple.0 orchard-image since 7 apple.0: not known",
-			"7 apple.0 orchard-image since 5 apple.0: no difference",
-			"5 apple.0 orchard-image since 4 apple.3: app 1 to 2, lib 9 to 1.1, new added 3",
-			"4 apple.3 orchard-image since 4 apple.0: lib 1 to 9",
+	for machine, want := range map[string]struct{ bySoftware, byPackage []string }{
+		"apple": {[]string{
+			"10 apple.3 orchard-image of 160, grew -, since 10 apple.0: new-recipe 3 to 3 by 3",
+			"10 apple.0 orchard-image of -, grew -, since 8 apple.0: fruit 3 to 3 by 10",
+			"8 apple.0 orchard-image of 140, grew 0, since 7 apple.0: no difference",
+			"7 apple.0 orchard-image of 140, grew -, since 6 apple.0: not known; no sizes to compare",
+			"6 apple.0 orchard-image of -, grew -, since 4 apple.0: not known; no sizes to compare",
+			"4 apple.1 debug-image of 60, grew 10, since 1 apple.1: gdb-recipe 1 to 2 by 1",
+			"4 apple.0 orchard-image of 140, grew 20, since 3 apple.0: fruit 2 to 3; no sizes to compare",
+			"3 apple.0 orchard-image of 120, grew -10, since 2 apple.0: app-recipe 1 to 2, tool-recipe removed 1; no sizes to compare",
+			"2 apple.0 orchard-image of 130, grew 30, since 1 apple.0: tool-recipe 1 to 1 by -25, app-recipe 1 to 1 by 10, fruit 1 to 2 by 8, " +
+				"old-recipe removed 1 by -8, new-recipe added 3 by 6",
+			"1 apple.1 debug-image of 50, grew -, the first: not known; no sizes to compare",
+			"1 apple.0 orchard-image of 100, grew -, the first: not known; no sizes to compare",
+		}, []string{
+			"10 apple.3 orchard-image since 10 apple.0: no difference",
+			"10 apple.0 orchard-image since 8 apple.0: no difference",
+			"8 apple.0 orchard-image since 7 apple.0: no difference",
+			"7 apple.0 orchard-image since 6 apple.0: not known",
+			"6 apple.0 orchard-image since 4 apple.0: not known",
 			"4 apple.1 debug-image since 1 apple.1: gdb 1 to 2",
-			"4 apple.0 orchard-image since 3 apple.0: no difference",
-			"3 apple.0 orchard-image since 2 apple.0: tool removed 1",
-			"2 apple.0 orchard-image since 1 apple.0: tool added 1",
+			"4 apple.0 orchard-image since 3 apple.0: lib 2 to 3",
+			"3 apple.0 orchard-image since 2 apple.0: app 1 to 2, peel removed 2, tool removed 1",
+			"2 apple.0 orchard-image since 1 apple.0: lib 1 to 2, new added 3, old removed 1, peel 1 to 2",
 			"1 apple.1 debug-image the first: not known",
 			"1 apple.0 orchard-image the first: not known",
+		}},
+		"pear": {
+			[]string{"5 pear.2 orchard-image of 70, grew 0, since 2 pear.2: far-recipe 1 to 2 by 0", "2 pear.2 orchard-image of 70, grew -, the first: not known; no sizes to compare"},
+			[]string{"5 pear.2 orchard-image since 2 pear.2: far 1 to 2", "2 pear.2 orchard-image the first: not known"},
 		},
-		"pear": {"5 pear.2 orchard-image since 2 pear.2: far 1 to 2", "2 pear.2 orchard-image the first: not known"},
-	}
-	for machine, want := range want {
+	} {
 		page, err := s.Images(t.Context(), orchard, machine, "0")
 		if err != nil {
 			t.Fatal(err)
 		}
-		listed, shown := []string{}, []string{}
+		shown := []string{}
 		for _, r := range page.Rows {
-			listed = append(listed, fmt.Sprintf("%s %s %s %s", r.Run, r.Part, r.Name, changed(r.Since, r.Changes)))
 			detail, err := s.Build(t.Context(), r.Job, r.Run, r.Part)
 			if err != nil {
 				t.Fatal(err)
@@ -252,8 +325,117 @@ func TestWhatChangedSinceTheImageBefore(t *testing.T) {
 				shown = append(shown, fmt.Sprintf("%s %s %s %s", r.Run, r.Part, image.Name, changed(image.Since, image.Changes)))
 			}
 		}
-		same(t, "list of the images for "+machine, listed, want)
-		same(t, "images as their builds show them, for "+machine, shown, want)
+		same(t, "list of the images for "+machine, grown(page.Rows), want.bySoftware)
+		same(t, "images as their builds show them, for "+machine, shown, want.byPackage)
+	}
+}
+
+func TestTheSizeOfEachImage(t *testing.T) {
+	sizes := func(name, of string) map[string]string { return map[string]string{name: of} }
+	s := newShelf(t)
+	orchards := bakes(orchard,
+		built{machine: "apple", products: "orchard-image", minutes: "1 1 1 1 1F 1F 1 1*", contents: sizes("orchard-image",
+			"100=lib-1:1 130=lib-1:1 lib-1:1 90=lib-1:1 x 90=lib-1:1 95=lib-1:1 999=lib-1:1")},
+		built{machine: "apple", products: "orchard-image orchard-sdk debug-image", minutes: ". . . 1 . . . .",
+			contents: map[string]string{"orchard-image": ". . . 91=lib-1:1", "debug-image": ". . . 50=lib-1:1"}},
+		built{machine: "pear", products: "orchard-image", minutes: "1 . . . . . . .", contents: sizes("orchard-image", "200=lib-1:1")},
+	)
+	slices.Reverse(orchards) // the order they were stored in tells nothing
+	s.hold(orchards...)
+	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: "1", contents: sizes("orchard-image", "300=lib-1:1")})...)
+
+	for _, c := range []struct {
+		project, machine, name string
+		want                   []string
+	}{
+		{orchard, "apple", "orchard-image", []string{
+			"1 apple.0: 100", "2 apple.0: 130", "3 apple.0: -", "4 apple.0: 90", "4 apple.1: 91", "6 apple.0: 90", "7 apple.0: 95",
+		}},
+		{orchard, "apple", "debug-image", []string{"4 apple.1: 50"}},
+		{orchard, "pear", "orchard-image", []string{"1 pear.2: 200"}},
+		{meadow, "apple", "orchard-image", []string{"1 apple.0: 300"}},
+	} {
+		got, err := s.Image(t.Context(), c.project, c.machine, c.name)
+		if err != nil {
+			t.Fatalf("%s of %s for %s: %v", c.name, c.project, c.machine, err)
+		}
+		rows := []string{}
+		for _, i := range got.Images {
+			rows = append(rows, fmt.Sprintf("%s %s: %s", i.Run, i.Part, amount(i.Bytes)))
+		}
+		same(t, "sizes of "+c.name+" of "+c.project+" for "+c.machine, rows, c.want)
+	}
+	debug, err := s.Image(t.Context(), orchard, "apple", "debug-image")
+	if err != nil || len(debug.Images) != 1 {
+		t.Fatalf("images %+v, %v", debug, err)
+	}
+	same(t, "job and start of a build", []any{debug.Images[0].Job, debug.Images[0].At}, []any{"orchard", began.Add(4*time.Hour + time.Minute).UnixMilli()})
+	for what, at := range map[string][3]string{
+		"project": {"nobody", "apple", "orchard-image"}, "kind of machine": {orchard, "nobody", "orchard-image"}, "name": {orchard, "apple", "nobody"},
+	} {
+		if _, err := s.Image(t.Context(), at[0], at[1], at[2]); !errors.Is(err, ErrUnknown) {
+			t.Errorf("images of an unknown %s: %v", what, err)
+		}
+	}
+}
+
+func TestTheSizeOfEachPieceOfSoftware(t *testing.T) {
+	s := newShelf(t)
+	orchards := bakes(orchard,
+		built{machine: "apple", products: "orchard-image debug-image plain-image", minutes: "1 1 1 1 1 1*", contents: map[string]string{
+			"orchard-image": strings.Join([]string{
+				"100=grows-1:10,shrinks-1:50,stays-1:5,gone-1:7,lib@parts-1:3,doc@parts-1:4",
+				"-",
+				"100=grows-1:20,shrinks-1:40,stays-1:5,gone-1:7,late-1:2,lib@parts-1:3,doc@parts-1:5",
+				"100=grows-2,shrinks-1,stays-1,late-1,lib@parts-1,doc@parts-1",
+				"100=grows-2:60,shrinks-1:30,stays-1:5,late-1:2,lib@parts-1:4,doc@parts-1:5",
+				"100=grows-3:1,shrinks-1:900",
+			}, " "),
+			"debug-image": "50=gdb-1:1,libc-1:2 x 50=gdb-1:5,libc-1:2 x 50=gdb-2,libc-2,new-1",
+			"plain-image": "x x 50=gdb-1,libc-1 x x",
+		}},
+		built{machine: "pear", products: "orchard-image", minutes: "1 . . . 1 .", contents: map[string]string{"orchard-image": "80=grows-1:70 . . . 80=grows-9:71"}},
+	)
+	slices.Reverse(orchards) // the order they were stored in tells nothing
+	s.hold(orchards...)
+	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: ". 1", contents: map[string]string{"orchard-image": ". 80=grows-1:80"}})...)
+
+	for _, c := range []struct {
+		name, machine  string
+		images, pieces []string
+	}{
+		{"orchard-image", "apple", []string{"1 sized", "2", "3 sized", "4", "5 sized"}, []string{
+			"grows-recipe 2: 10 - 20 - 60", "shrinks-recipe 1: 50 - 40 - 30", "parts 1: 7 - 8 - 9", "stays-recipe 1: 5 - 5 - 5",
+			"late-recipe 1: - - 2 - 2", "gone-recipe -: 7 - 7 - -",
+		}},
+		{"debug-image", "apple", []string{"1 sized", "3 sized", "5"}, []string{"gdb-recipe 1: 1 5 -", "libc-recipe 1: 2 2 -"}},
+		{"plain-image", "apple", []string{"3"}, []string{}},
+		{"orchard-image", "pear", []string{"1 sized", "5 sized"}, []string{"grows-recipe 9: 70 71"}},
+	} {
+		got, err := s.Image(t.Context(), orchard, c.machine, c.name)
+		if err != nil {
+			t.Fatalf("%s for %s: %v", c.name, c.machine, err)
+		}
+		images := []string{}
+		for _, i := range got.Images {
+			if i.Sized {
+				i.Run += " sized"
+			}
+			images = append(images, i.Run)
+		}
+		pieces := []string{}
+		for _, p := range got.Software {
+			line := p.Software + " " + *cmp.Or(p.Version, new("-")) + ":"
+			for _, bytes := range p.Bytes {
+				line += " " + amount(bytes)
+			}
+			pieces = append(pieces, line)
+		}
+		same(t, "images of "+c.name+" for "+c.machine, images, c.images)
+		same(t, "software in "+c.name+" for "+c.machine, pieces, c.pieces)
+		if got.Software == nil {
+			t.Errorf("the software in %s for %s is not a list", c.name, c.machine)
+		}
 	}
 }
 

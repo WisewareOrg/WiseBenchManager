@@ -12,15 +12,19 @@ import (
 )
 
 // recorded is what a pipeline keeps of a build whose call of BitBake begins now, with the share of the processor that
-// was in use then and the version of its software: what is in its image, and the kernel that it makes.
+// was in use then and the version of its software: what is in its image, and the kernel that it makes. The image has a
+// thousand KiB for each version, and its only piece of software a hundred.
 func recorded(processor, version string) []byte {
 	now := time.Now().Unix()
+	const image = "buildhistory/images/apple/glibc/orchard-image/"
 	return mock.Packed(map[string]string{
 		"build.json": `{"v": 1, "missed": ["kernel:do_compile"], "tasks": {"kernel:do_compile": {"hash": "` + version + `", "out": "` + version +
 			`", "needs": ["lib:do_package"], "inputs": {"SRC_URI": "` + version + `"}}}}`,
-		"buildhistory/images/apple/glibc/orchard-image/installed-package-info.txt": "libfruit74 libfruit fruit " + version + " 900\n",
-		"tmp/buildstats/now/build_stats":                                           fmt.Sprintf("Build Started: %d.00 \n", now),
-		"tmp/buildstats/now/reduced_proc_stat.log":                                 fmt.Sprintf("%d\n%s 0 0\n\n", now, processor),
+		image + "image-info.txt":                   "IMAGESIZE = " + version + "000\n",
+		image + "installed-package-sizes.txt":      version + "00\tKiB\tlibfruit74\n",
+		image + "installed-package-info.txt":       "libfruit74 libfruit fruit " + version + " " + version + "00\n",
+		"tmp/buildstats/now/build_stats":           fmt.Sprintf("Build Started: %d.00 \n", now),
+		"tmp/buildstats/now/reduced_proc_stat.log": fmt.Sprintf("%d\n%s 0 0\n\n", now, processor),
 	})
 }
 
@@ -112,9 +116,20 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 		if len(images) != 2 || len(builds) != 2 || len(second.Images) != 1 {
 			t.Fatalf("images %+v, builds %+v, images of the second build %+v: want two, two and one", images, builds, second.Images)
 		}
-		changes := []boundary.Change{{Name: "libfruit", Was: new("1"), Now: new("2")}}
-		same(t, "what changed in the second image", [][]boundary.Change{images[0].Changes, second.Images[0].Changes}, [][]boundary.Change{changes, changes})
-		same(t, "its software", second.Images[0].Software, []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "2"}})
+		const kib = int64(1024)
+		first := boundary.BuildPlace{Job: "apple", Run: "1", Part: "apple.compile"}
+		same(t, "the second image", second.Images, []boundary.BuildImage{{
+			Name: "orchard-image", Bytes: new(2000 * kib), Software: []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "2", Bytes: new(200 * kib)}},
+			Since: &first, Changes: []boundary.Change{{Name: "libfruit", Was: new("1"), Now: new("2")}},
+		}})
+		same(t, "its size, and how much it grew", []any{images[0].Bytes, images[0].Grew, images[0].Sized}, []any{new(2000 * kib), new(1000 * kib), true})
+		same(t, "what made the difference", images[0].Changes, []boundary.SoftwareChange{{Software: "fruit", Was: new("1"), Now: new("2"), Grew: new(100 * kib)}})
+		sizes := asks[boundary.ImageHistory](h, imageAt(orchard, "apple", "orchard-image"))
+		if len(sizes.Images) != 2 {
+			t.Fatalf("sizes %+v, want those of two images", sizes)
+		}
+		same(t, "size of each image", []*int64{sizes.Images[0].Bytes, sizes.Images[1].Bytes}, []*int64{new(1000 * kib), new(2000 * kib)})
+		same(t, "size of the software in each", sizes.Software, []boundary.SoftwareHistory{{Software: "fruit", Version: new("2"), Bytes: []*int64{new(100 * kib), new(200 * kib)}}})
 		same(t, "what the caches lacked", second.Missed, []boundary.Lookup{{Software: "kernel", Step: "compile"}})
 		same(t, "the layer that changed", second.Layers, []boundary.ProductLayers{{
 			Product: "orchard-image", Count: new(2), Since: &boundary.BuildPlace{Job: "apple", Run: "1", Part: "apple.compile"},

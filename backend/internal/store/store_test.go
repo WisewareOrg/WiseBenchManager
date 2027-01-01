@@ -156,41 +156,48 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 	}
 }
 
+// updated is the storage of an older Souschef, which had the first few migrations and stored what the SQL says, after an
+// update.
+func updated(t *testing.T, of int, stored string) *Store {
+	t.Helper()
+	at := test.Database(t)
+	shipped, err := fs.Glob(migrations, "migrations/*.up.sql")
+	if err != nil || len(shipped) <= of {
+		t.Fatalf("there is no migration after the first %d: %v, %v", of, shipped, err)
+	}
+	older := fstest.MapFS{}
+	for _, name := range shipped[:of] {
+		body, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		older[name] = &fstest.MapFile{Data: body}
+	}
+	before, err := open(t.Context(), at, older)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = before.pool.Exec(t.Context(), stored)
+	before.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(t.Context(), at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s
+}
+
 // A run that an older Souschef stored is read again, as far as Jenkins has it, for what that one did not keep.
 func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
 	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3, "before the steps of builds were kept": 4,
-		"before what builds made was kept": 5, "before causes were kept": 6, "before messages, warnings and layers were kept": 8} {
+		"before what builds made was kept": 5, "before causes were kept": 6, "before messages, warnings and layers were kept": 8, "before installed sizes were kept": 9} {
 		t.Run(name, func(t *testing.T) {
-			at := test.Database(t)
-			shipped, err := fs.Glob(migrations, "migrations/*.up.sql")
-			if err != nil || len(shipped) <= of {
-				t.Fatalf("there is no migration after the first %d: %v, %v", of, shipped, err)
-			}
-			older := fstest.MapFS{}
-			for _, name := range shipped[:of] {
-				body, err := migrations.ReadFile(name)
-				if err != nil {
-					t.Fatal(err)
-				}
-				older[name] = &fstest.MapFile{Data: body}
-			}
-			before, err := open(t.Context(), at, older)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = before.pool.Exec(t.Context(), `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
+			updated := updated(t, of, `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
 				r AS (INSERT INTO run (job, number, started, ended, state, commit_id, complete) SELECT id, 1, now(), now(), 'passed', 'aaaaaaa', true FROM j RETURNING id)
 				INSERT INTO part (run, key, ord, kind, label, state, rest) SELECT id, '-.image', 0, 'build', 'Image', 'passed', '{}' FROM r`)
-			before.Close()
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			updated, err := Open(t.Context(), at)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(updated.Close)
 
 			known, err := updated.Known(t.Context())
 			if err != nil || len(known) != 1 {
@@ -209,6 +216,28 @@ func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
 			same(t, "warnings of its build", run.Builds[0].Warnings, []boundary.Warning(nil))
 		})
 	}
+}
+
+// Jenkins may have deleted what the sizes were in, but the versions were stored.
+func TestTheVersionsInOlderImagesStay(t *testing.T) {
+	s := updated(t, 9, `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
+		r AS (INSERT INTO run (job, number, started, ended, state, complete)
+			SELECT id, n, now() + n * interval '1 hour', now() + n * interval '1 hour', 'passed', true FROM j, generate_series(1, 2) AS n RETURNING id, number),
+		p AS (INSERT INTO part (run, key, ord, kind, label, state, rest) SELECT id, '-.image', 0, 'build', 'Image', 'passed', '{}' FROM r RETURNING id, run)
+		INSERT INTO product (part, name, image, made, software) SELECT p.id, 'orchard-image', true, true, json_build_array(
+			json_build_object('name', 'libfruit', 'software', 'fruit', 'version', r.number::text),
+			json_build_object('name', 'fruit-doc', 'software', 'fruit', 'version', r.number::text),
+			json_build_object('name', 'app', 'software', 'app', 'version', '1')) FROM p JOIN r ON r.id = p.run`)
+
+	page, err := s.Images(t.Context(), "apple", "-", "0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "images", grown(page.Rows), []string{
+		"2 -.image orchard-image of -, grew -, since 1 -.image: fruit 1 to 2; no sizes to compare",
+		"1 -.image orchard-image of -, grew -, the first: not known; no sizes to compare",
+	})
 }
 
 // repair does what the README says after a migration that was cut off or failed: it sets the number of the last one that
@@ -441,7 +470,9 @@ func full() Run {
 			{Software: "kernel", Ms: new(int64(30_000)), Causes: []boundary.Cause{{Software: "tool", Step: "unpack", Inputs: []string{"SRC_URI"}}}},
 			{Software: "lib", Causes: []boundary.Cause{}, NotHeld: true}, {Software: "app"},
 		},
-		Images: []boundary.BuildImage{{Name: "orchard-image", Software: []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "74-2"}}}},
+		Images: []boundary.BuildImage{{Name: "orchard-image", Bytes: new(int64(5000)), Software: []boundary.Software{
+			{Name: "libfruit", Software: "fruit", Version: "74-2", Bytes: new(int64(900))},
+		}}},
 	}}
 	return run
 }
