@@ -604,19 +604,25 @@ func (h *house) process() *exec.Cmd {
 // soon waits, at most the stated 10 s of real time, until something holds.
 func (h *house) soon(what string, holds func() bool) {
 	h.t.Helper()
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	h.within(10*time.Second, what, holds)
+}
+
+func (h *house) within(limit time.Duration, what string, holds func() bool) {
+	h.t.Helper()
+	for end := time.Now().Add(limit); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		if holds() {
 			return
 		}
 	}
-	h.t.Fatalf("not within 10 s: %s", what)
+	h.t.Fatalf("not within %s: %s", limit, what)
 }
 
-// untilAskedAgain waits until the mock is asked once more for something below a path.
+// untilAskedAgain waits until the mock is asked once more for something below a path that hangs. Souschef gives up after 8 s
+// and asks again up to 3 s later.
 func (h *house) untilAskedAgain(path string) {
 	h.t.Helper()
 	asked := h.mock.Asked(path)
-	h.soon("a request for "+path, func() bool { return h.mock.Asked(path) > asked })
+	h.within(15*time.Second, "a request for "+path, func() bool { return h.mock.Asked(path) > asked })
 }
 
 func kill(t *testing.T, program *exec.Cmd) {
@@ -645,8 +651,18 @@ func TestSouschefIsKilledWhileItTakesInARun(t *testing.T) {
 
 	const third = "/jenkins/job/apple/3"
 	h.mock.Fail(third, mock.Hangs)
+	waiting := h.mock.Run("pear", orchard)
+	c := waiting.Console
+	c.Plan(placedPlan)
+	compile := c.Stage(c.Branch("apple"), "compile (apple)", "")
+	waiting.Queue(compile, "Waiting for a machine")
+	waits := func() []boundary.Wait { return asks[boundary.Run](h, runAt("pear", "1")).Builds[0].Waits }
 	program := h.process()
 	h.wait()
+	c.On(compile, "bigbox")
+	c.Step(compile, mock.Bitbake(false)...)
+	h.soon("the wait of the build is over", func() bool { w := waits(); return len(w) == 1 && w[0].Until != 0 })
+	waited := waits()
 	runs[0].Delete()
 	h.untilAskedAgain(third)
 	kill(t, program)
@@ -655,5 +671,6 @@ func TestSouschefIsKilledWhileItTakesInARun(t *testing.T) {
 	h.wait()
 
 	same(t, "the past", h.past(), before)
+	same(t, "what the build of the unfinished run waited for", waits(), waited)
 	kill(t, program)
 }

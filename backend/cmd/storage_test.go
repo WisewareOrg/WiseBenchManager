@@ -255,9 +255,11 @@ func TestACopyThatIsPutBack(t *testing.T) {
 
 				c.mock.Mend("/jenkins")
 				c.wait()
+				before := c.past()
 				c.later.Delete()
 				c.wait()
 
+				same(t, "the past without the run that was recorded after the copy, against the one with it", c.past(), before)
 				same(t, "the runs once Jenkins is back", c.runs(orchard), []string{"apple 4 failed", "apple 3 failed", "apple 2 failed", "apple 1 failed"})
 				same(t, "number of parts of the run that was recorded after the copy", len(described(asks[boundary.Run](c.house, runAt("apple", "4")))), 2)
 			})

@@ -63,22 +63,34 @@ func answers(t *testing.T, s *Store) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := json.Marshal([]any{projects, builds})
+	all := []any{projects, builds}
+	add := func(answer any, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, answer)
+	}
+	add(s.Run(t.Context(), "apple", "1"))
+	add(s.Build(t.Context(), "apple", "1", "apple.image"))
+	add(s.Graph(t.Context(), "apple", "1", "apple.image"))
+	add(s.Images(t.Context(), orchard, "apple", "0"))
+	add(s.Product(t.Context(), orchard, "apple", "orchard-image"))
+	add(s.Insights(t.Context(), orchard, "apple"))
+	add(s.Test(t.Context(), orchard, "apple", "a.py::test_bad"))
+	out, err := json.Marshal(all)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(out)
 }
 
-// holding is a shelf with two past runs, and its answers.
+// holding is a shelf with two past runs, the first with every figure, and its answers.
 func holding(t *testing.T) (s *shelf, before string) {
 	t.Helper()
 	s = newShelf(t)
-	started := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
-	for n, state := range []boundary.PartState{boundary.PartStatePassed, boundary.PartStateFailed} {
-		at := started.Add(time.Duration(n) * time.Hour)
-		s.hold(Run{Key: Key{"apple", n + 1, at}, Project: orchard, Ended: new(at.Add(time.Minute)), State: state, Complete: true})
-	}
+	first := full()
+	first.Graphs = map[string]boundary.Graph{"apple.image": {Software: []string{"kernel", "tool"}, Needs: [][]int{{0, 1}}}}
+	s.hold(first, past(2, boundary.PartStatePassed, nil, nil))
 	return s, answers(t, s.Store)
 }
 
@@ -388,6 +400,9 @@ func full() Run {
 	}
 	image := build(part("apple.image", boundary.PartStateFailed, 1000, 40_000))
 	image.Lookups = &boundary.Lookups{Wanted: 9, Found: 6}
+	image.Waits = []boundary.Wait{{From: int64(at), Until: at + 1000, Holder: boundary.Holder{
+		Kind: boundary.HolderKindJenkins, Text: "Waiting for a machine", Parts: []string{}, Machines: []boundary.HolderMachine{},
+	}}}
 	image.Products = []boundary.Product{{Name: "orchard-sdk"}, {Name: "orchard-image", Image: true}, {Name: "debug-image", Image: true}}
 	image.Failures = []boundary.StepFailure{{Software: "kernel", Step: "compile", Reason: nil}}
 	inner := build(part("apple.check.build", boundary.PartStatePassed, 43_000, 2000))
