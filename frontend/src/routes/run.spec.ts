@@ -112,6 +112,27 @@ test('shows how a past run and each part of it ended, when, and what each waited
   );
 });
 
+for (const [name, address] of Object.entries({ 'a past': runPage(JOB, '7'), 'an unfinished': livePage(JOB, '7') })) {
+  test(`leads to the run in Jenkins for as long as it is there: ${name} run`, async ({ page, souschef }) => {
+    const jenkins = 'https://ci.example/job/group/job/orchard/7/';
+    const given = (way: string | null): void => {
+      gives(souschef, ended({ jenkins: way }));
+      souschef.send(TOPIC, run({ jenkins: way }));
+    };
+    const way = headOf(page).getByRole('link', { name: 'Open in Jenkins', exact: true });
+    given(jenkins);
+    await page.goto(address);
+    await expect(way).toHaveAttribute('href', jenkins);
+    await expect(way).toHaveAttribute('target', '_blank');
+
+    given(null);
+    await page.reload();
+
+    await expect(headOf(page)).toBeVisible();
+    await expect(way).toHaveCount(0);
+  });
+}
+
 test('shows a past run whose end nobody knows', async ({ page, souschef }) => {
   const builds = [build({ state: 'unknown', startedAt: at('09:10:00') })];
   const tests = [testRun({ state: 'passed', startedAt: at('09:30:00'), durationMs: 600_000 })];

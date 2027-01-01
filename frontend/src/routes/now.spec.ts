@@ -51,7 +51,13 @@ test('shows every unfinished run with its parts, in the order they started', asy
 
   await page.goto('/');
 
-  await expect(titles(page)).toHaveText(['orchard #7', 'pr-625-d5e51a22 #1', 'Machines', 'Build caches', 'Kept images']);
+  await expect(titles(page)).toHaveText([
+    'orchard #7',
+    'pr-625-d5e51a22 #1',
+    'Machines',
+    'Build caches',
+    'Kept images',
+  ]);
   const shown = panel(page, 'orchard #7');
   await expect(shown).not.toContainText('08d3b46');
   await expect(panel(page, 'pr-625-d5e51a22 #1')).not.toContainText('commit');
@@ -378,9 +384,9 @@ test('shows the space in each cache, and nothing to change it with', async ({ pa
 
 /** What is kept, and every line that is then said of it. */
 const kept: Record<string, { of: Partial<KeptImages>; says: string }> = {
-  none: { of: {}, says: '0 B taken by 0 images' },
-  one: { of: { bytes: 2 ** 30, knownBytes: 2 ** 30, count: 1 }, says: '1.0 GiB taken by 1 image' },
-  several: { of: { bytes: 3.5 * 2 ** 30, knownBytes: 3.5 * 2 ** 30, count: 34 }, says: '3.5 GiB taken by 34 images' },
+  'none': { of: {}, says: '0 B taken by 0 images' },
+  'one': { of: { bytes: 2 ** 30, knownBytes: 2 ** 30, count: 1 }, says: '1.0 GiB taken by 1 image' },
+  'several': { of: { bytes: 3.5 * 2 ** 30, knownBytes: 3.5 * 2 ** 30, count: 34 }, says: '3.5 GiB taken by 34 images' },
   'some of a size that is not known': {
     of: { bytes: null, knownBytes: 3.5 * 2 ** 30, count: 34, sizeUnknown: 2 },
     says: 'at least 3.5 GiB taken by 34 images 2 not read',

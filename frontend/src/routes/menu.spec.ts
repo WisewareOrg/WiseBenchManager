@@ -18,14 +18,38 @@ import {
   testsPage,
 } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, detail, ended, madeAgain, now, project, run, testRun } from '../../tests/support/views';
+import {
+  at,
+  build,
+  cache,
+  detail,
+  ended,
+  madeAgain,
+  now,
+  project,
+  run,
+  status,
+  testRun,
+} from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const machine = (name: string): { machine: string; products: [] } => ({ machine: name, products: [] });
 const ORCHARD = project({ machines: [machine('apple'), machine('pear'), machine('-')] });
 const MEADOW = project({ project: 'meadow', name: 'meadow', machines: [machine('clover')] });
 const APPLES = buildsPage(ORCHARD.project, 'apple');
-const TOP = ['Souschef', 'Fold the menu', 'Live', 'Insights', 'Builds', 'Tests', 'Images', 'Caches', 'Sign out'];
+/** The menu where there is no bakery, so that the only way out is the one to Jenkins. */
+const TOP = [
+  'Souschef',
+  'Fold the menu',
+  'Live',
+  'Insights',
+  'Builds',
+  'Tests',
+  'Images',
+  'Caches',
+  'Jenkins',
+  'Sign out',
+];
 const PHONE = { width: 390, height: 844 };
 
 const menu = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
@@ -301,6 +325,51 @@ test('is folded at first in a narrow window, and as one left it after that', asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
   await expect(section(page, 'Unfold the menu')).toBeVisible();
+});
+
+/** Each page that shows a build cache. */
+const shelves: Record<string, { at: string; width?: number }> = {
+  'the live page': { at: '/' },
+  'the page of the caches': { at: cachesPage(ORCHARD.project, 'apple') },
+  'the build caches of a past build': { at: runPage(JOB, '7', 'apple.compile', 'caches') },
+  'the live page on a phone': { at: '/', width: PHONE.width },
+};
+for (const [name, { at: address, width }] of Object.entries(shelves)) {
+  test(`leads to both servers from ${name}`, async ({ context, page, souschef }) => {
+    const links = { jenkins: 'https://ci.example/tools', bakery: 'https://bakery.example/' };
+    await context.route(links.bakery, (route) => route.fulfill({ body: 'bakery' }));
+    souschef.answers({
+      [getGetRunUrl(JOB, '7')]: ended({ builds: [build({ state: 'passed', durationMs: 1000 })] }),
+      [getGetBuildUrl(JOB, '7', 'apple.compile')]: detail(),
+      [getGetRebuiltUrl(ORCHARD.project)]: madeAgain(),
+    });
+    souschef.send('status', status({ links }));
+    souschef.send('now', now({ caches: [cache(), cache({ kind: 'downloads', bytes: null, stale: true })] }));
+    await page.setViewportSize({ ...PHONE, width: width ?? 1440 });
+    await page.goto(address);
+    if (width) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+
+    await section(page, 'Links').click();
+
+    await expect(link(page, 'Jenkins')).toHaveAttribute('href', links.jenkins);
+    await expect(link(page, 'Jenkins')).toHaveAttribute('target', '_blank');
+    const arrives = context.waitForEvent('page');
+    await link(page, 'Bakery').click();
+    await expect(await arrives).toHaveURL(links.bakery);
+  });
+}
+
+test('leads straight to Jenkins where there is no bakery', async ({ page, souschef }) => {
+  await page.goto('/');
+
+  await expect(link(page, 'Jenkins')).toHaveAttribute('href', 'https://ci.example');
+  await expect(link(page, 'Jenkins')).toHaveAttribute('target', '_blank');
+  await expect(section(page, 'Links')).toHaveCount(0);
+  await expect(link(page, 'Bakery')).toHaveCount(0);
+
+  souschef.send('status', status({ links: { jenkins: 'https://ci.example', bakery: 'https://bakery.example' } }));
+  await expect(section(page, 'Links')).toBeVisible();
+  await expect(link(page, 'Jenkins')).toBeHidden();
 });
 
 /** Ways to leave the menu on a phone. */
