@@ -36,6 +36,10 @@ const (
 	Refuses How = iota
 	// Hangs answers nothing until it is mended or whoever asked gives up.
 	Hangs
+	// Lacks answers HTTP 404.
+	Lacks
+	// BreaksOff sends the first half of the answer and then ends the connection.
+	BreaksOff
 )
 
 type trouble struct {
@@ -90,16 +94,47 @@ func (m *Mock) arrive(path string) (trouble, bool) {
 func (m *Mock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if t, fails := m.arrive(path); fails {
-		if t.how == Refuses {
+		switch t.how {
+		case Refuses:
 			w.WriteHeader(http.StatusInternalServerError)
 			return
-		}
-		select {
-		case <-r.Context().Done():
+		case Lacks:
+			http.NotFound(w, r)
 			return
-		case <-t.mended:
+		case BreaksOff:
+			half := &firstHalf{ResponseWriter: w}
+			m.answer(half, r)
+			half.breakOff()
+		case Hangs:
+			select {
+			case <-r.Context().Done():
+				return
+			case <-t.mended:
+			}
 		}
 	}
+	m.answer(w, r)
+}
+
+// firstHalf keeps an answer back, to send only half of it.
+type firstHalf struct {
+	http.ResponseWriter
+	body []byte
+}
+
+func (f *firstHalf) Write(body []byte) (int, error) {
+	f.body = append(f.body, body...)
+	return len(body), nil
+}
+
+func (f *firstHalf) breakOff() {
+	write(f.ResponseWriter, f.body[:len(f.body)/2])
+	must(http.NewResponseController(f.ResponseWriter).Flush())
+	panic(http.ErrAbortHandler)
+}
+
+func (m *Mock) answer(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.Path
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if api, ok := strings.CutPrefix(path, "/bakery/api/v1"); ok {

@@ -144,6 +144,46 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 	}
 }
 
+// A run that was stored before Souschef kept lists of files is read again, and until then nobody knows what it kept.
+func TestAnUpdateReadsAgainWhatOlderRunsKept(t *testing.T) {
+	at := test.Database(t)
+	older := fstest.MapFS{}
+	for _, name := range []string{"migrations/000001_runs.up.sql", "migrations/000002_parts.up.sql"} {
+		body, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		older[name] = &fstest.MapFile{Data: body}
+	}
+	before, err := open(t.Context(), at, older)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = before.pool.Exec(t.Context(), `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id)
+		INSERT INTO run (job, number, started, ended, state, complete) SELECT id, 1, now(), now(), 'passed', true FROM j`)
+	before.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	updated, err := Open(t.Context(), at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(updated.Close)
+
+	known, err := updated.Known(t.Context())
+	if err != nil || len(known) != 1 {
+		t.Fatalf("stored runs %+v, %v", known, err)
+	}
+	same(t, "whether all of the run is stored", known[0].Complete, false)
+	run, err := updated.Run(t.Context(), "apple", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	same(t, "files of the run", run.Files, []boundary.File(nil))
+}
+
 // repair does what the README says after a migration that was cut off or failed: it sets the number of the last one that
 // is whole.
 func repair(t *testing.T, at string, whole int) {

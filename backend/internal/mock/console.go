@@ -17,8 +17,10 @@ import (
 type Console struct {
 	mu   sync.Mutex
 	text strings.Builder
-	at   time.Time
-	now  func() time.Time
+	// plain is the same without the annotation.
+	plain strings.Builder
+	at    time.Time
+	now   func() time.Time
 	// last is the highest id of a node so far, and exit the status that ends the pipeline.
 	last, exit int
 	// parallel is the block that holds the branches; zero until there is one.
@@ -60,6 +62,13 @@ func (c *Console) String() string {
 	return c.text.String()
 }
 
+// Plain is what was written, as Jenkins gives it to whoever wants the text alone.
+func (c *Console) Plain() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.plain.String()
+}
+
 // Node writes a pipeline node of a given id.
 func (c *Console) Node(id, in int, name, more string) {
 	c.mu.Lock()
@@ -72,6 +81,7 @@ func (c *Console) node(id, in int, name, more string) {
 		more += fmt.Sprintf(` enclosingId="%d"`, in)
 	}
 	c.last = max(c.last, id)
+	fmt.Fprintf(&c.plain, "[Pipeline] %s\n", name)
 	fmt.Fprintf(&c.text, "<span class=\"pipeline-new-node\" nodeId=\"%d\" %s>[Pipeline] %s\n</span>", id, more, name)
 }
 
@@ -105,11 +115,14 @@ func (c *Console) line(by int, text string) {
 	}
 	if by == 0 {
 		fmt.Fprintln(&c.text, html.EscapeString(text))
+		fmt.Fprintln(&c.plain, text)
 		return
 	}
+	stamp := c.at.UTC().Format("2006-01-02T15:04:05.000Z")
+	fmt.Fprintf(&c.plain, "[%s] %s\n", stamp, text)
 	fmt.Fprintf(&c.text, "<span class=\"pipeline-node-%d\"><span class=\"timestamp\"><b>%s</b> </span>"+
 		"<span style=\"display: none\">[%s]</span> %s\n</span>", by, c.at.Format(time.TimeOnly),
-		c.at.UTC().Format("2006-01-02T15:04:05.000Z"), html.EscapeString(text))
+		stamp, html.EscapeString(text))
 }
 
 // Plan prints the line that declares what the pipeline runs.
@@ -178,6 +191,9 @@ func (c *Console) Skip(in int, name, why string) {
 
 // Step runs a shell step in a stage, or in none when in is zero; it prints the lines.
 func (c *Console) Step(in int, lines ...string) int { return c.step(in, "sh", lines) }
+
+// Archive runs a step that archives files. It prints the lines: "Archiving artifacts", and what more it has to say.
+func (c *Console) Archive(in int, lines ...string) int { return c.step(in, "archiveArtifacts", lines) }
 
 // Checkout checks a commit out.
 func (c *Console) Checkout(in int, commit string) int {

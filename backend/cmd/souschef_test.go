@@ -231,11 +231,26 @@ func (h *house) past() map[string]string {
 		for address, page := range h.lists(p) {
 			_, out[address] = h.get(address)
 			for _, r := range page.Rows {
-				_, out[runAt(r.Job, r.Run)] = h.get(runAt(r.Job, r.Run))
+				out[runAt(r.Job, r.Run)] = h.figures(r.Job, r.Run)
 			}
 		}
 	}
 	return out
+}
+
+// figures is all that is said of a run but whether its log and its files are still there, which is meant to change.
+func (h *house) figures(job, run string) string {
+	h.t.Helper()
+	r := asks[boundary.Run](h, runAt(job, run))
+	r.Log, r.FilesGoneEarly = "", false
+	for i := range r.Files {
+		r.Files[i].Deleted = false
+	}
+	out, err := json.Marshal(r)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return string(out)
 }
 
 // undisturbed is the past of a second Souschef, on a database of its own, that reads the same Jenkins now.
@@ -272,6 +287,7 @@ func (h *house) whole(job, source string) *mock.Run {
 		{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 2},
 		{Class: "checks.quick.test_a", Name: "test_bad", Status: "FAILED", Seconds: 7, Details: "it fell\nfar"},
 	}})
+	run.Keep("out/apple.img", []byte("image"))
 	run.End("FAILURE")
 	return run
 }
@@ -371,9 +387,10 @@ func TestTheFiguresStay(t *testing.T) {
 			h.mock.Fail("/jenkins", mock.Refuses)
 			h.start()
 		},
-		"Jenkins deletes runs that nobody has looked at": func(_ *house, runs []*mock.Run) {
+		"Jenkins deletes runs and files that nobody has looked at": func(_ *house, runs []*mock.Run) {
 			runs[0].Delete()
 			runs[1].Delete()
+			runs[2].DropFiles()
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

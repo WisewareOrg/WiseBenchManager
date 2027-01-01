@@ -16,8 +16,10 @@ import (
 // job is a job, its runs with the oldest first, and the number of the latest it ever had.
 type job struct {
 	name string
-	last int
-	runs []*Run
+	// hidden says that the lists miss it.
+	hidden bool
+	last   int
+	runs   []*Run
 }
 
 // at is where a job lives under the root of Jenkins.
@@ -132,6 +134,29 @@ func (m *Mock) DeleteJob(name string) {
 	m.jobs = slices.DeleteFunc(m.jobs, func(j *job) bool { return j.name == name })
 }
 
+// Hide makes the lists miss a job, as those of a Jenkins that restarts can do for a moment; Show ends that.
+func (m *Mock) Hide(name string) { m.hide(name, true) }
+
+// Show makes the lists have a job again.
+func (m *Mock) Show(name string) { m.hide(name, false) }
+
+func (m *Mock) hide(name string, hidden bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, j := range m.jobs {
+		if j.name == name {
+			j.hidden = hidden
+		}
+	}
+}
+
+// DropFiles takes the files of a run out of Jenkins, and leaves the run.
+func (r *Run) DropFiles() {
+	r.mock.mu.Lock()
+	defer r.mock.mu.Unlock()
+	r.files = nil
+}
+
 // Delete takes the run out of Jenkins, with all it kept.
 func (r *Run) Delete() {
 	r.mock.mu.Lock()
@@ -169,7 +194,7 @@ func (m *Mock) below(folder string) []object {
 	seen := map[string]bool{}
 	for _, j := range m.jobs {
 		name, in := strings.CutPrefix(j.name, folder)
-		if !in {
+		if !in || j.hidden {
 			continue
 		}
 		if sub, _, deeper := strings.Cut(name, "/"); deeper {
@@ -215,6 +240,7 @@ func (r *Run) view() object {
 func (r *Run) serve(w http.ResponseWriter, req *http.Request, path string) {
 	if name, ok := strings.CutPrefix(path, "artifact/"); ok {
 		if i := slices.IndexFunc(r.files, func(f file) bool { return f.path == name }); i >= 0 {
+			w.Header().Set("Content-Length", strconv.Itoa(len(r.files[i].body)))
 			write(w, r.files[i].body)
 			return
 		}
@@ -228,6 +254,9 @@ func (r *Run) serve(w http.ResponseWriter, req *http.Request, path string) {
 	switch {
 	case path == "api/json":
 		answer(w, req, r.view())
+	case path == "consoleText":
+		w.Header().Set("Content-Type", "text/plain;charset=utf-8")
+		write(w, []byte(r.Console.Plain()))
 	case path == "wfapi/describe":
 		answer(w, req, object{"id": "1", "stages": r.Console.stages()})
 	case path == "wfapi/artifacts":
