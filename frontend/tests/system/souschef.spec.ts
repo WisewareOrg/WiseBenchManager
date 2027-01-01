@@ -5,7 +5,7 @@ const BUILDS = buildsPage('https://git.example/group/orchard.git', 'apple');
 /** Every kind of page, with something that it shows. */
 const PAGES = [
   { name: 'Live', at: '/', shows: 'orchard #3' },
-  { name: 'Builds', at: BUILDS, shows: 'group/orchard #1' },
+  { name: 'Builds', at: BUILDS, shows: 'orchard #1' },
   { name: 'An unfinished run', at: livePage('group/orchard', '3'), shows: 'group/orchard #3' },
   { name: 'A past run', at: runPage('group/orchard', '1'), shows: 'group/orchard #1' },
 ];
@@ -55,11 +55,11 @@ test('someone signs in, sees a run end, and signs out', async ({ page, request }
   const rows = page.getByRole('list', { name: 'Builds' }).getByRole('listitem');
   await signIn(page);
   await page.goto(BUILDS);
-  await expect(rows.first()).toContainText('group/orchard #2');
+  await expect(rows.first()).toContainText('orchard #2');
 
   await request.post('http://127.0.0.1:18191/end');
 
-  await expect(rows.first()).toContainText('group/orchard #4', { timeout: 10_000 });
+  await expect(rows.first()).toContainText('orchard #4', { timeout: 10_000 });
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.goto(BUILDS);
   await expect(page.getByRole('button', { name: 'Use the no-password account' })).toBeVisible();

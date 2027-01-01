@@ -14,6 +14,7 @@ import type {
   Margin,
   Now,
   Part,
+  PastBuild,
   PastImage,
   ProjectEntry,
   Reliability,
@@ -61,6 +62,18 @@ export const buildRow = (over: Partial<BuildRow> = {}): BuildRow => ({
   lookups: null,
   rebuilt: null,
   failures: [],
+  ...over,
+});
+
+/** A past build of a product: an hour, and it passed. */
+export const pastBuild = (over: Partial<PastBuild> = {}): PastBuild => ({
+  job: 'orchard',
+  run: '1',
+  part: 'apple.compile',
+  at: Date.parse('2030-01-14T09:00:00Z'),
+  state: 'passed',
+  durationMs: 3_600_000,
+  share: null,
   ...over,
 });
 

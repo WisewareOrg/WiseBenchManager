@@ -6,6 +6,7 @@ import {
   getGetImageUrl,
   getGetInsightsUrl,
   getGetLatestUrl,
+  getGetProductUrl,
   getGetProjectsUrl,
   getGetRebuiltUrl,
   getGetRunUrl,
@@ -14,6 +15,7 @@ import {
   type ImageRow,
   type LatestResult,
   type MadeAgain,
+  type PastBuild,
   type Run,
   type TestRow,
 } from '../lib/boundary';
@@ -44,6 +46,7 @@ import {
   madeAgain,
   margin,
   now,
+  pastBuild,
   pastImage,
   project,
   reliability,
@@ -98,6 +101,16 @@ const pictured = (souschef: Souschef, rows: ImageRow[], history: ImageHistory = 
   souschef.answers({
     [getGetImagesUrl(ORCHARD.project, 'apple', '0')]: { rows, next: null },
     [getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image')]: history,
+  });
+};
+/** Answers for the page of the builds: its rows, and how long each build of the image took. */
+const built = (souschef: Souschef, rows: Array<Partial<BuildRow>>, builds: PastBuild[] = [pastBuild()]): void => {
+  souschef.answers({
+    [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: {
+      rows: rows.map((of) => buildRow({ products: [IMAGE], ...of })),
+      next: null,
+    },
+    [getGetProductUrl(ORCHARD.project, 'apple', IMAGE.name)]: { builds },
   });
 };
 /** Answers for the page of the tests: its rows, and the latest result of each set. */
@@ -236,6 +249,37 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       );
     },
     out: ['orchard #3'],
+  },
+  'past builds': {
+    at: buildsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      const failures = [{ software: 'fruit', step: 'compile', reason: 'no ladder' }];
+      built(
+        souschef,
+        [
+          { run: '5', number: 5, part: null, products: [], state: 'failed' },
+          { run: '4', number: 4, state: 'failed', failures },
+          { run: '3', number: 3, state: 'stopped', rebuilt: 900, lookups: { wanted: 10, found: 0 } },
+          { run: '2', number: 2, state: 'unknown' },
+          { run: '1', number: 1 },
+        ],
+        [
+          pastBuild(),
+          pastBuild({ run: '2', state: 'unknown' }),
+          pastBuild({ run: '3', state: 'stopped' }),
+          pastBuild({ run: '4', state: 'failed' }),
+        ],
+      );
+    },
+    opens: 'orchard #4',
+    out: [
+      'orchard #4, 14 Jan 2030, 09:00, 1 h 00 m, failed',
+      'failed',
+      'orchard #5',
+      'failed',
+      'orchard #4',
+      'fruit compile no ladder',
+    ],
   },
   'past tests': {
     at: testsPage(ORCHARD.project, 'apple'),
@@ -539,6 +583,24 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       'Images, run by run': ['1 left out: changes not recorded'],
     },
   },
+  'past builds': {
+    at: buildsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      built(souschef, [{ durationMs: null, state: 'unknown' }], [pastBuild({ durationMs: null, state: 'unknown' })]);
+    },
+    says: {
+      'Build time': ['Not recorded'],
+      'Builds, run by run': ['orchard #1 not recorded not recorded'],
+    },
+  },
+  'past builds that name no product': {
+    at: buildsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      built(souschef, [{ products: [] }]);
+      souschef.answers({ [getGetProjectsUrl()]: [project()] });
+    },
+    says: { 'Build time': ['Not recorded'] },
+  },
   'past tests': {
     at: testsPage(ORCHARD.project, 'apple'),
     given: (souschef) => {
@@ -630,6 +692,13 @@ const messages: Record<
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
     has: { Running: ROPE, 'Build apple': LADDER },
   },
+  'past builds': {
+    at: buildsPage(ORCHARD.project, 'apple'),
+    given: (souschef) => {
+      built(souschef, [{ commit: commit({ message: LADDER }) }]);
+    },
+    has: { 'Builds, run by run': LADDER },
+  },
   'an opened image': {
     at: imagesPage(ORCHARD.project, 'apple'),
     given: (souschef) => {
@@ -668,10 +737,14 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
   'past builds': {
     at: buildsPage(ORCHARD.project, 'apple'),
     given: (souschef) => {
-      souschef.answers({ [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: { rows: [buildRow()], next: null } });
+      built(souschef, [{}]);
     },
     shows: 'orchard #1',
-    for: ['/api/live?t=status', getGetBuildsUrl(ORCHARD.project, 'apple', '0')],
+    for: [
+      '/api/live?t=status',
+      getGetBuildsUrl(ORCHARD.project, 'apple', '0'),
+      getGetProductUrl(ORCHARD.project, 'apple', IMAGE.name),
+    ],
   },
   'past images': {
     at: imagesPage(ORCHARD.project, 'apple'),

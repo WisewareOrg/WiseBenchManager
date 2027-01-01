@@ -327,7 +327,8 @@ func build(p boundary.Part) boundary.Build {
 	}}
 }
 
-// rows are the parts that the only page of a list names, each with its run; a run in which nothing started has none.
+// rows are the parts that the only page of a list names, each with its run; a run that failed before anything in it
+// started has none.
 func (s *shelf) rows(list, machine string) []string {
 	s.t.Helper()
 	out := []string{}
@@ -365,7 +366,8 @@ func same(t *testing.T, what string, got, want any) {
 }
 
 func TestEachListHasItsOwn(t *testing.T) {
-	const passed, failed, notrun = boundary.PartStatePassed, boundary.PartStateFailed, boundary.PartStateNotrun
+	const passed, failed, stopped = boundary.PartStatePassed, boundary.PartStateFailed, boundary.PartStateStopped
+	const notrun, unknown = boundary.PartStateNotrun, boundary.PartStateUnknown
 	s := newShelf(t)
 	goesOn := past(7, boundary.PartStateRunning, []boundary.Build{build(piece(7, "apple.image", "apple", passed))}, nil)
 	goesOn.Ended = nil
@@ -380,6 +382,9 @@ func TestEachListHasItsOwn(t *testing.T) {
 			[]boundary.TestRun{{Part: piece(5, "apple.check", "apple", notrun)}}),
 		past(6, passed, []boundary.Build{build(piece(6, "-.image", "", passed))}, nil),
 		goesOn,
+		past(8, stopped, []boundary.Build{build(piece(8, "apple.image", "apple", notrun))}, nil),
+		past(9, passed, nil, nil),
+		past(10, unknown, nil, nil),
 	)
 
 	projects, err := s.Projects(t.Context())

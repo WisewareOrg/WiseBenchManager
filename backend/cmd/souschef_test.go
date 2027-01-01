@@ -227,7 +227,7 @@ func buildAt(job, run, part string) string {
 
 func needsAt(job, run, part string) string { return buildAt(job, run, part) + "/dependencies" }
 
-// row is what the rows of every list have; a run in which nothing started has no part.
+// row is what the rows of every list have; a run that failed before anything in it started has no part.
 type row struct {
 	Job, Run  string
 	StartedAt int64
@@ -358,9 +358,10 @@ func (h *house) undisturbed() map[string]string {
 	return other.past()
 }
 
-// ended is a run that starts now and ends an hour later.
+// ended is a run with a build that starts now and ends an hour later.
 func (h *house) ended(job, source, result string) *mock.Run {
 	run := h.mock.Run(job, source)
+	run.Console.Step(run.Console.Stage(0, "compile", "bigbox"), mock.Bitbake(true)...)
 	time.Sleep(time.Hour)
 	run.End(result)
 	return run
@@ -431,12 +432,12 @@ func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 		h.start()
 		h.wait()
 
-		first := asks[boundary.BuildRows](h, buildsAt(orchard, "-", "0"))
+		first := asks[boundary.BuildRows](h, buildsAt(orchard, "apple", "0"))
 		same(t, "first page", said(first.Rows), want[:100])
 		if first.Next == nil {
 			t.Fatal("the first page names no next one, though a run is left")
 		}
-		last := asks[boundary.BuildRows](h, buildsAt(orchard, "-", *first.Next))
+		last := asks[boundary.BuildRows](h, buildsAt(orchard, "apple", *first.Next))
 		same(t, "next page", said(last.Rows), want[100:])
 		if last.Next != nil {
 			t.Errorf("the last page names a next one: %q", *last.Next)
@@ -445,10 +446,10 @@ func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 			"a project nobody knows":           buildsAt("nobody", "-", "0"),
 			"a project no database can name":   buildsAt("\x00", "-", "0"),
 			"a kind of machine nobody knows":   buildsAt(orchard, "nobody", "0"),
-			"a place in the list that is none": buildsAt(orchard, "-", "9999999999999.x.apple"),
+			"a place in the list that is none": buildsAt(orchard, "apple", "9999999999999.x.apple"),
 			"the insights of no project":       insightsAt("nobody", "-"),
 			"the images of no project":         imagesAt("nobody", "-", "0"),
-			"the sizes of an unknown image":    imageAt(orchard, "-", "nobody"),
+			"the sizes of an unknown image":    imageAt(orchard, "apple", "nobody"),
 			"a product for no kind of machine": productAt(orchard, "nobody", "orchard-image"),
 			"a test on no kind of machine":     testAt(orchard, "nobody", "a.py::test_a"),
 			"what no project made again":       rebuiltAt("nobody"),

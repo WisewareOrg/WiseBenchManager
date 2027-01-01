@@ -298,7 +298,7 @@ func TestADatabaseThatHangs(t *testing.T) {
 	assertKept(s, "before the trouble")
 
 	back := test.Locked(t, h.database)
-	run.End("SUCCESS")
+	run.End("FAILURE")
 	type answer struct {
 		status int
 		took   time.Duration
@@ -324,7 +324,7 @@ func TestADatabaseThatHangs(t *testing.T) {
 
 	back()
 	h.soon("the screen says that figures are kept again", func() bool { return shown[boundary.Status](s, "status").Keeping.Ok })
-	same(t, "the past", h.runs(orchard), []string{"apple 1 passed"})
+	same(t, "the past", h.runs(orchard), []string{"apple 1 failed"})
 }
 
 func TestAStoredWaitAndAStorageThatGoesBeforeItIsRead(t *testing.T) {
