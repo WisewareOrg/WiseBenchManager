@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Reason given, changed and missing
+level: 3.10.1
+links:
+- SRS070: FI4ls-AAURHlsfzanvRR0zjqpoRpupjtl6U25t-K1g8=
+normative: true
+rationale: |
+  A reason at the wrong machine, or a made-up one, sends a person to look in the wrong place. It
+  waits for its test, due in pull request #236.
+ref: ''
+reviewed: vNfl6aLPPy3N6_HRxim6QevqzyWzOX4gPWJeDQPbgMg=
+status: proposed
+text: |
+  Given an open screen and machines that are offline for different reasons, one that is offline
+  without a reason, and one that is idle. Look at them, then let the reason of one change and the
+  idle one go offline with a reason, and leave the screen untouched. Expect each reason at its own
+  machine, the new ones once the stated time has passed since the change, and the machine without a
+  reason shown as offline with none that the CI server did not give.
+verification-justification: |
+  Test. It settles that the reasons are passed on as they are, not that they are true.
+verification-method: test

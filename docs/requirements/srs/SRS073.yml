@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Warnings of a build
+level: 5.17
+links:
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
+normative: true
+rationale: |
+  A warning often names what will fail in a later build, and in a build that passed nobody reads the
+  log to find it.
+ref: ''
+reviewed: 1t6RDjLpgQFrmwqpZJ2WcHVEACRPK8w8uWz1U4MDBxQ=
+status: proposed
+text: |
+  For each finished build, Souschef shall show each different warning that it gave.
+verification-justification: |
+  Test. Its checks compare the warnings shown with those the builds gave; which of them matter stays
+  a judgement.
+verification-method: test

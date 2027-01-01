@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Every view of the build caches
+level: 6.7.1
+links:
+- SRS076: F8Z5Wl1bNbNJ4dhAxSsCBAdrWtKKlVfymMjdNP5ia28=
+normative: true
+rationale: |
+  The way is needed most when a build cache is in trouble, which is when it can go missing. It waits
+  for its test, due in pull request #236.
+ref: ''
+reviewed: b0e78wIOxHzqm6iqhGLJvuy53lhVkZXNPEOpjvukN70=
+status: proposed
+text: |
+  Given a cache server that people reach at another address than Souschef does, with a build cache
+  that can be read and one that cannot. Go to the cache server from every view that shows a build
+  cache. Expect to arrive there each time.
+verification-justification: |
+  Test. It settles that the way is there and ends at the right server; what the person may do there
+  is not checked.
+verification-method: test

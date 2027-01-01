@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Nothing written or not known by whom
+level: 3.11.2
+links:
+- SRS071: 9pmZY2c9EyFlLHcVvNiE6C3-M2ju_DKIIx9rB8F3hyo=
+normative: true
+rationale: |
+  A test that is busy writing would otherwise be taken for one that hangs. It waits for its test,
+  due in pull request #236.
+ref: ''
+reviewed: qmw7hgLVp54ewPAxdtNUSsyqN07byjjSY_DiJ3IA4Tc=
+status: proposed
+text: |
+  Given a running test that has written nothing yet, and a running test run whose log does not tell
+  which test wrote a line. Look at each. Expect no lines at the first test, and the tests of the
+  second not to be shown as having written nothing.
+verification-justification: |
+  Test. It settles that the two cases are told apart; the lines that belong to no known test are in
+  the whole log only.
+verification-method: test

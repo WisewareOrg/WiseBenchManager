@@ -1,0 +1,20 @@
+active: false
+derived: false
+header: |
+  Pending: Message not known
+level: 2.11.2
+links:
+- SRS072: JqfwZTgij-nBUcIM2LYlAH1vF-EUvo6efHu-SREW1pg=
+normative: true
+rationale: |
+  A message taken from the nearest other commit would look right and be wrong. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: 4jykLL8cgTAoRdbXTlP3K3rbmtedjb9JBtTJShPQm9Y=
+status: proposed
+text: |
+  Given a run that tests an image whose commit is known and whose message nobody recorded. Look at
+  the run. Expect the commit with no message that is not its own.
+verification-justification: |
+  Test. It settles that no message is made up; it does not say how often one is missing.
+verification-method: test

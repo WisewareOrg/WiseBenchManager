@@ -1,0 +1,21 @@
+active: false
+derived: false
+header: |
+  Pending: Warnings not recorded
+level: 5.17.2
+links:
+- SRS073: 81n20w3EX3fRuGthCLaxr4C9ArD0LSOMO4AOD1WCw0I=
+normative: true
+rationale: |
+  A build that nobody could check would otherwise pass for a clean one. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: XFdGOBVYEP9ioAHg9sCRb0AE16d4joLFAlPktscJ1yA=
+status: proposed
+text: |
+  Given a finished build whose log was deleted before Souschef could read it. Look at the build.
+  Expect it not to be shown as a build without warnings.
+verification-justification: |
+  Test. It settles that the gap is told apart from a clean build; it does not bring the warnings
+  back.
+verification-method: test

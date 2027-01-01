@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Much that is not wrong
+level: 3.8.3
+links:
+- SRS067: JDKEcC-3n6lXVeOrHL8pgN9gZHnwuY3BzSMpcVeK49Y=
+normative: true
+rationale: |
+  A line that is always alarmed is soon ignored. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: MwD21_9FO_TuLh4FbRRnsX4h203T2b-VwDZ8sve4D84=
+status: proposed
+text: |
+  Given a measured value with little of its limit left, a test that was skipped, a build that waits
+  for a machine, a build that gave warnings, a run that was stopped before anything in it had
+  failed, a set of tests that failed and has passed since, and a set of tests and a build product
+  that failed slightly longer before the newest result of their sort there than the time after which
+  a latest result is dropped. Look at the line. Expect it to say that nothing is wrong.
+verification-justification: |
+  Test. It settles that these alone raise no alarm; whether any of them should worry a person is not
+  for it to say.
+verification-method: test

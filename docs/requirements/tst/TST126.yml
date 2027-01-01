@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: No, one, several and repeated warnings
+level: 5.17.1
+links:
+- SRS073: 81n20w3EX3fRuGthCLaxr4C9ArD0LSOMO4AOD1WCw0I=
+normative: true
+rationale: |
+  A warning that is cut off or lost among its own copies is one that nobody can act on. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: n68u7Ah_g38LPzZaQg5lGoJsDrMcMviNw1q8HgfYvjI=
+status: proposed
+text: |
+  Given finished builds that passed, failed and were stopped, among them one that gave no warning,
+  one that gave one, and one that gave several, of which one came many times, one runs over several
+  lines and one has the same words as another about other software. Look at each build. Expect the
+  whole of each different warning once, with none that the build did not give, and none at the build
+  that gave none.
+verification-justification: |
+  Test. It settles that the warnings are complete and not repeated, not which of them matter.
+verification-method: test

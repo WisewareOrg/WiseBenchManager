@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Message of each commit
+level: 2.11
+links:
+- SYS002: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
+normative: true
+rationale: |
+  The number of a commit says nothing to a person, and the first line of its message says what was
+  changed.
+ref: ''
+reviewed: lllQNX-0amG8fTR75aPomvL9wnpEUXblk-5rIUr80x8=
+status: proposed
+text: |
+  Beside each commit that it shows, Souschef shall show the first line of the commit's message.
+verification-justification: |
+  Test. Its checks compare the lines shown with the messages of known commits; how well a message
+  describes its change is not checked.
+verification-method: test

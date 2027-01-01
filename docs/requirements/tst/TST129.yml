@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: No layers to compare with
+level: 5.18.2
+links:
+- SRS074: iIwbt3PgRWdXLKWn5_SX6eCjuMR4DX5P2ed4HGWoqLU=
+normative: true
+rationale: |
+  Every layer would otherwise seem to be new, or a change would seem to be ruled out. It waits for
+  its test, due in pull request #236.
+ref: ''
+reviewed: swtINnB2Cdymg7oxdVZpucDR6RlCKR1IrWpDMOeKrJ4=
+status: proposed
+text: |
+  Given a build that is the first of its product, one whose previous build did not record its
+  layers, and one that did not record its own. Look at each build. Expect no layer to be shown as
+  changed, and none of the builds to be shown as one in which no layer changed.
+verification-justification: |
+  Test. It settles that a missing comparison is not taken for a result; it does not say why the
+  layers are missing.
+verification-method: test

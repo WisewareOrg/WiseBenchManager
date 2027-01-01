@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Anything wrong at present
+level: 3.8
+links:
+- SYS003: CD1dm_jsOBVbNOBlMUeqBIezNoCqPX0ossUN3Qtwy-s=
+normative: true
+rationale: |
+  A person who looks in now and then wants to know whether they are needed, without going through
+  every screen for it.
+ref: ''
+reviewed: 5s05oKeNPbYPZa0tvNWgw0hGti43C8J_eC0hRG_J7bc=
+status: proposed
+text: |
+  On an open screen, Souschef shall say in one line whether anything is wrong, within 10 s of a
+  change.
+verification-justification: |
+  Test. Its checks let each thing that counts as wrong come and go; whether the line is noticed at a
+  glance stays a judgement.
+verification-method: test

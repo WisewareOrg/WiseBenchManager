@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Layers moved, added and dropped
+level: 5.18.1
+links:
+- SRS074: iIwbt3PgRWdXLKWn5_SX6eCjuMR4DX5P2ed4HGWoqLU=
+normative: true
+rationale: |
+  A change told of the wrong two builds hides the one that matters. It waits for its test, due in
+  pull request #236.
+ref: ''
+reviewed: 1g7eVhv3KcjvaE_XhivVLssGfMZ4-N1yqnkASVhyLiA=
+status: proposed
+text: |
+  Given a build with one layer whose source had moved on since the previous build, one whose source
+  had gone back to an older state, one that was added, one that was dropped and one that stayed the
+  same, and a build in which no layer differs, each with builds of other products, of another
+  project and for other kinds of machine in between. Look at each build. Expect exactly the layers
+  that differ from those of the previous build of its own product, project and kind of machine.
+verification-justification: |
+  Test. It settles which layers are named, not what the change in them does.
+verification-method: test

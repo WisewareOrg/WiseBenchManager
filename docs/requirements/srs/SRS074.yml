@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Layers that changed
+level: 5.18
+links:
+- SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
+normative: true
+rationale: |
+  A layer that moved can change much of the software at once, so it is one of the first places to
+  look when a build takes longer, fails or makes a different image.
+ref: ''
+reviewed: L358no1qfPkn4ghosV_Nmh-gOlYmsNwaShPVqU7Cg4o=
+status: proposed
+text: |
+  For each finished build, Souschef shall show which layers differ from those of the previous build
+  of the same build product for the same project and kind of machine.
+verification-justification: |
+  Test. Its checks compare the layers shown with those of builds whose layers are known; they do not
+  say what in a layer changed.
+verification-method: test

@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Machines, servers and storage in trouble
+level: 3.8.4
+links:
+- SRS067: JDKEcC-3n6lXVeOrHL8pgN9gZHnwuY3BzSMpcVeK49Y=
+normative: true
+rationale: |
+  With the CI server lost, the last state it told of could look like a clean one. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: VVwJuHeJ_AvqhLwwXnSCLHDKrZdoFgPyQfhQM2RCHeY=
+status: proposed
+text: |
+  Given an open screen and nothing wrong. Let each of these happen alone and then be put right, and
+  leave the screen untouched: a machine goes offline, the CI server cannot be read, a build cache
+  cannot be read, and the figures of a run cannot be kept. Expect the line to say that something is
+  wrong once the stated time has passed since each of them happened and until it is put right, and
+  that nothing is wrong once that time has passed since then.
+verification-justification: |
+  Test. It settles each of these alone; it does not say what caused it.
+verification-method: test
