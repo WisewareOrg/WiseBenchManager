@@ -1,0 +1,27 @@
+active: false
+derived: false
+header: |
+  Pending: Times in an average run
+level: 5.13.4
+links:
+- SRS062: ql3bo4nzTyLjVVUVEsrG6rOAuGMrcaegaxHH-dVdMIQ=
+normative: true
+rationale: |
+  Without the runs that did not make a piece, a rare long rebuild would look like a cost of every
+  run. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: w8vQjUAjDYbYGkiOVYD4TopHNPMe35PKin-Yh2ktnLY=
+status: proposed
+text: |
+  Given past runs of two projects that all started at the same time, some with builds for two kinds
+  of machine, some whose builds made nothing again and some that only tested. Given a piece of
+  software with long steps made again in one run, one with short steps made again in nearly all that
+  takes longer in the average run, one made again for both kinds of machine in a single run, one
+  whose steps ran at the same time, one that some runs made again and others took from the build
+  caches, and one that both projects made again in different times. Look at the list for each
+  project. Expect for each piece the times of the steps that made it again in the project's own past
+  runs, added up and divided by the number of those runs that had a build, longest first.
+verification-justification: |
+  Test. It settles the averages and the order for runs of equal weight; it does not settle the order
+  of software with equal times.
+verification-method: test

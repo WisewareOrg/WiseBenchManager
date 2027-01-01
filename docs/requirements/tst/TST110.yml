@@ -4,24 +4,25 @@ header: |
   Pending: Software that grows, comes and goes
 level: 5.15.1
 links:
-- SRS065: sRgt8Xzu1vMYCrFXX4QXTJOVhd3elTgmxNJpi3kMtBg=
+- SRS065: zthENEP8LCxoFB8BJ1P3ITEPrYKK3izIuLWMoJDwCCc=
 normative: true
 rationale: |
   Growth in small steps shows only over many images. It waits for its test, due in pull request
   #236.
 ref: ''
-reviewed: oaOED5MVv45pQmtk1l9xjjsSi2Ccfbf8XFRplh63A94=
+reviewed: DcYGDoXhKlp2KDokq4HFN-bZkOW-VkyXQ6BeGfWOkIA=
 status: proposed
 text: |
   Given several images of the same name in which one piece of software grew a little each time, one
-  shrank, one kept its size, one was added later and one was removed, and in which the largest piece
-  in the latest image is not the largest in the first. Given images of another name, of another
-  project and for another kind of machine that hold the same software with other installed sizes,
-  and one of the same name made in a run that is still going. Look at the installed sizes of the
-  software for each image name. Expect each piece of software with its correct installed size in
-  every image of a past run that holds it, in the order the builds ran, with no size in the images
-  that do not hold it, and the largest in the latest image first.
+  shrank, one kept its size, one was added later, one was removed and one consists of several parts,
+  and in which the largest piece in the latest image is not the largest in the first. Given images
+  of another name, of another project and for another kind of machine that hold the same software
+  with other installed sizes, and one of the same name made in a run that is still going. Look at
+  the installed sizes of the software for each image name. Expect each piece of software with its
+  correct installed size, all its parts together, in every image of a past run that holds it, in the
+  order the builds ran, with no size in the images that do not hold it. Expect the software largest
+  first by the latest image of a past run, and what that image no longer holds after the rest.
 verification-justification: |
   Test. It settles the sizes and both orders; it does not settle the order of software of equal
-  size.
+  size, nor of what the latest image no longer holds.
 verification-method: test

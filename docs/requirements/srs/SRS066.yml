@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  What made an image grow
+  Software that grew or shrank
 level: 5.16
 links:
 - SYS005: i8oU0rc1J6QuADuwhQYuHrPKR6Haik42n1-cNDtrhYA=
@@ -10,14 +10,14 @@ rationale: |
   The size of an image says that it has grown, but not through which software, and software can grow
   without a new version.
 ref: ''
-reviewed: KojJMyrv0KNasz-WaJAkwpFTdtH3SFn4sOG10oPXZPk=
+reviewed: XTOfe2fBTJ_2Dg0Crvts87pRD8YWgi8gaXtiOpfoCCo=
 status: proposed
 text: |
-  For each image, Souschef shall show by how much the installed size of each piece of software
-  differs from that in the previous image of the same name for the same project and kind of machine,
-  greatest difference first, where software that only one of the two holds counts with its whole
-  installed size.
+  For each image, Souschef shall show how much each piece of software has grown or shrunk in
+  installed size since the previous image of the same name for the same project and kind of machine,
+  greatest change first whichever way it went, where software that only one of the two holds counts
+  with its whole installed size.
 verification-justification: |
-  Test. Its checks compare the differences shown with those of images whose contents are known; they
-  do not say why a piece of software grew.
+  Test. Its checks compare the changes shown with those of images whose contents are known; they do
+  not say why software grew, nor that an image grew through files that belong to no software.
 verification-method: test

@@ -4,23 +4,22 @@ header: |
   Pending: Software that made the difference
 level: 5.16.1
 links:
-- SRS066: RATTy1QxVXoOeQK0e0OXvTAd6KiiO6yzoH7kOCvnb-U=
+- SRS066: fOaw-eLY_FigmLT5by6kzOFtd-ADQa3jFTFRA35fUqY=
 normative: true
 rationale: |
   Compared with the wrong image, nearly all software would seem to have grown or shrunk. It waits
   for its test, due in pull request #236.
 ref: ''
-reviewed: LtJeEUk807R9ATHvg64w--xDE3wN7ve2dedZIuPf5a0=
+reviewed: gj7RtnPinvnA9QtIsALNgVAwrwskM9_QXyvs6lqEmF4=
 status: proposed
 text: |
   Given an image in which, since the previous one of its name, one piece of software grew with a new
   version, one grew with the same version, one shrank by more than either grew, one kept its size,
   one was added and one was removed, with images of other names, of another project and for other
-  kinds of machine in between. Look at the image. Expect each of these pieces with its correct
-  difference from the previous image of its own name, project and kind of machine, growth told apart
-  from shrinkage, the one that kept its size not shown as changed, and the greatest difference
-  first, whether it grew or shrank.
+  kinds of machine in between. Look at the image. Expect each of these pieces to be shown as grown
+  or shrunk by the correct amount since the previous image of its own name, project and kind of
+  machine, the one that kept its size not as changed, and the greatest change first, whichever way
+  it went.
 verification-justification: |
-  Test. It settles the differences and their order; it does not settle the order of equal
-  differences.
+  Test. It settles the changes and their order; it does not settle the order of equal changes.
 verification-method: test

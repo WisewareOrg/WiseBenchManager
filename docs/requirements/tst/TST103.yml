@@ -1,30 +1,25 @@
 active: false
 derived: false
 header: |
-  Pending: Made in most runs, in one and in none
+  Pending: Software made again or not
 level: 5.13.1
 links:
-- SRS062: de1U43_5BD5p22GeVTlaoNhMmprCoCHj1O6rv_bhmgg=
+- SRS062: ql3bo4nzTyLjVVUVEsrG6rOAuGMrcaegaxHH-dVdMIQ=
 normative: true
 rationale: |
-  Left uncounted, the runs that did not make a piece would let a rare long rebuild look like a cost
-  of every run. It waits for its test, due in pull request #236.
+  A list that mixes projects, or that names what was only taken from the build caches, would send a
+  person after work that was never done again. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: 1wdEePSbCi8tvN04Jr-zAoeyULWP8-1XQz3A-Gre9nQ=
+reviewed: V3beVUemEF_SohJdm8CavpU-DyaZhmp3pgfv9t5kq4Y=
 status: proposed
 text: |
-  Given past runs of two projects, all started at the same time, with finished builds for two kinds
-  of machine, among them one that failed while making a piece of software and one that was stopped
-  while making another, beside runs that only tested. Given software made again in none of the runs,
-  in one and in most. Among it are a piece with long steps made in one run, one with short steps
-  made in nearly all that costs more on average, one that was only packaged again, one made for both
-  kinds of machine in a single run, one that a further build took from the build caches, one whose
-  steps ran at the same time, one made only in a run that is still going, and an image and another
-  build product. Look at the list for each project. Expect exactly the software made again in the
-  project's own past runs, without the build products, each with the sum of the times of its steps
-  in those runs divided by the number of the project's past runs with a finished build, longest
-  first.
+  Given past runs of two projects with builds for two kinds of machine, among them a build that
+  failed while making a piece of software and one that was stopped while making another, and a run
+  that is still going with a build that has finished. Given software that past runs of one project
+  made again once, several times and never, software that was only packaged again, software that
+  every build took from the build caches, software made again only in the run that is still going,
+  and an image and another build product. Look at the list for each project. Expect exactly the
+  software that the project's own past runs made again, without the build products.
 verification-justification: |
-  Test. It settles which software is listed, the averages and the order; it does not settle the
-  order of software with equal times.
+  Test. It settles which software is listed; it does not settle the times.
 verification-method: test
