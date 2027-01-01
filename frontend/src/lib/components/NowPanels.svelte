@@ -1,9 +1,10 @@
-<!-- @component What goes on: each unfinished run with its parts, the queue, and what the caches hold. -->
+<!-- @component What goes on: each unfinished run with its parts, the queue, the machines, and what the caches hold. -->
 <script lang="ts">
   import type { Health, Now, Run } from '#lib/boundary';
   import { runName } from '#lib/names';
   import CachesPanel from './CachesPanel.svelte';
   import ImagesPanel from './ImagesPanel.svelte';
+  import MachinesPanel from './MachinesPanel.svelte';
   import Panel from './Panel.svelte';
   import QueuePanel from './QueuePanel.svelte';
   import UnfinishedRun from './UnfinishedRun.svelte';
@@ -45,5 +46,6 @@
     <p class="missing">{neverRead ? 'Not read' : 'Nothing is running or waiting.'}</p>
   </Panel>
 {/if}
+<MachinesPanel machines={now.machines} runs={now.runs} />
 <CachesPanel caches={now.caches} />
 <ImagesPanel images={now.images} readAt={jenkins.at} />

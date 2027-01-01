@@ -1,5 +1,15 @@
 /** The names that the pages give to what the server only marks. Pure. */
-import type { Build, BuildPlace, Holder, HolderMachine, Product, ProjectEntry, Run, TestRun } from './boundary';
+import type {
+  Build,
+  BuildPlace,
+  Holder,
+  HolderMachine,
+  MachineWork,
+  Product,
+  ProjectEntry,
+  Run,
+  TestRun,
+} from './boundary';
 
 /** A kind of machine; the server says `-` for one that is not known. */
 export const machineName = (machine: string): string => (machine === '-' ? 'Unknown machine' : machine);
@@ -145,6 +155,15 @@ export const chosenPart = (run: Run, ...keys: Array<string | undefined>): Named 
 export function buildBefore(run: Run, { job, run: number, part }: BuildPlace): string {
   const own = job === run.job && number === run.run && named(run).find((one) => one.part.part === part);
   return own ? `${own.name} of this run` : shortRunName(job, number);
+}
+
+/** What a machine works on: "Build apple, orchard #7", or the run alone where none of these runs has the part. */
+export function workName({ job, run, part }: MachineWork, runs: Run[]): string {
+  const own = runs
+    .filter((one) => one.job === job && one.run === run)
+    .flatMap((one) => named(one))
+    .find((one) => one.part.part === part);
+  return `${own ? `${own.name} ${own.machine}, ` : ''}${shortRunName(job, run)}`;
 }
 
 function user(machine: HolderMachine, run: Run): string {

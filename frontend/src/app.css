@@ -248,6 +248,19 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .unfold { margin: 0 0 var(--s1) 22px; text-decoration: underline; }
 .caches { display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: var(--s2); }
 .caches > li { display: grid; gap: var(--s1); grid-template-rows: 1fr; }
+/* what each machine does: a row for each, a card where there is room */
+.machines { display: grid; }
+.machines > li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-width: 0; min-height: 30px; padding: var(--s1) 6px; overflow-wrap: anywhere; }
+.machines > li + li { border-top: 1px solid var(--hair); }
+.machines b { flex: none; max-width: 50%; }
+.doing { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.doing > .stack { min-width: 0; text-align: right; }
+.doing a:hover { text-decoration: underline; }
+@container (min-width: 950px) {
+	.machines { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s2); }
+	.machines > li, .machines > li + li { padding: var(--s2) var(--s3); border: 1px solid var(--card); border-radius: var(--r-card); }
+	.doing > .stack > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 @media (prefers-reduced-motion: no-preference) {
 	.pulse { animation: breathe 2s ease-in-out infinite; }
 	.still .pulse { animation: none; }
