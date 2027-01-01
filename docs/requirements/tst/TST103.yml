@@ -4,22 +4,24 @@ header: |
   Pending: Software made again or not
 level: 5.13.1
 links:
-- SRS062: ql3bo4nzTyLjVVUVEsrG6rOAuGMrcaegaxHH-dVdMIQ=
+- SRS062: tczAtaFqy1wlwcowdfoK-8UdJUqFS8eNIgfz1pH5eD4=
 normative: true
 rationale: |
-  A list that mixes projects, or that names what was only taken from the build caches, would send a
-  person after work that was never done again. It waits for its test, due in pull request #236.
+  A list that mixes projects or kinds of machine, or that names what was only taken from the build
+  caches, would send a person after work that was never done again. It waits for its test, due in pull
+  request #236.
 ref: ''
-reviewed: V3beVUemEF_SohJdm8CavpU-DyaZhmp3pgfv9t5kq4Y=
+reviewed: HCZ4CCg7gEgt_NvB7SVHns6uRGdfyqzRWQKAe3DkHug=
 status: accepted
 text: |
   Given past runs of two projects with builds for two kinds of machine, among them a build that
   failed while making a piece of software and one that was stopped while making another, and a run
   that is still going with a build that has finished. Given software that past runs of one project
-  made again once, several times and never, software that was only packaged again, software that
-  every build took from the build caches, software made again only in the run that is still going,
-  and an image and another build product. Look at the list for each project. Expect exactly the
-  software that the project's own past runs made again, without the build products.
+  made again once, several times and never, for one kind of machine only and for both, software that
+  was only packaged again, software that every build took from the build caches, software made again
+  only in the run that is still going, and an image and another build product. Look at the list for
+  each project and kind of machine. Expect exactly the software that the project's own past runs made
+  again for that kind, without the build products.
 verification-justification: |
   Test. It settles which software is listed; it does not settle the times.
 verification-method: test

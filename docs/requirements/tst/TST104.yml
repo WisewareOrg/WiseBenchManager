@@ -4,7 +4,7 @@ header: |
   Pending: Made again recently and long ago
 level: 5.13.2
 links:
-- SRS062: ql3bo4nzTyLjVVUVEsrG6rOAuGMrcaegaxHH-dVdMIQ=
+- SRS062: tczAtaFqy1wlwcowdfoK-8UdJUqFS8eNIgfz1pH5eD4=
 normative: true
 rationale: |
   An average that counts all runs alike keeps showing work that stopped long ago, and one that

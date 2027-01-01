@@ -4,21 +4,23 @@ header: |
   Pending: Work not recorded
 level: 5.13.3
 links:
-- SRS062: ql3bo4nzTyLjVVUVEsrG6rOAuGMrcaegaxHH-dVdMIQ=
+- SRS062: tczAtaFqy1wlwcowdfoK-8UdJUqFS8eNIgfz1pH5eD4=
 normative: true
 rationale: |
   A gap in the records would otherwise pass for work that was never done, or lower an average. It
   waits for its test, due in pull request #236.
 ref: ''
-reviewed: CRpYEiFIVG9YZ5p35ZxyILeMzZh237g9QpZkBeUil_4=
+reviewed: KfYzSC8tTMVWHyROr_XjcOB4xiS0pPDER7qtdRdsBbQ=
 status: accepted
 text: |
-  Given a project in which every past run has a build that did not report its steps, one of them
-  beside a build that did. Given a second project in which a piece of software was made again in
-  several past runs, beside a run with two builds of which one did not report its steps, a run whose
-  build reported what it made and not when its steps ran, and a run whose build failed before its
-  first step, with another piece made again only in the run with two builds. Look at the list for
-  each project. Expect the first not to be shown as having made nothing again. Expect in the second
+  Given a project in which every past run has a build for one kind of machine that did not report its
+  steps, one of them beside a build for another kind that did. Given a second project in which a piece
+  of software was made again in several past runs for one kind of machine, beside a run with two
+  builds for that kind of which one did not report its steps, a run whose build reported what it made
+  and not when its steps ran, and a run whose build failed before its first step, with another piece
+  made again only in the run with two builds. Look at the list for each project and kind of machine.
+  Expect the first project not to be shown as having made nothing again for the first kind, and its
+  run with the build that did report to count for the other kind. Expect in the second
   the runs with unreported steps to count neither for the list nor for an average, and the run that
   failed before its first step to count as one that made nothing again.
 verification-justification: |
