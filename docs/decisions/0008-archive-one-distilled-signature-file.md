@@ -10,8 +10,10 @@
 
 ## Question
 
-What does a build leave behind, so that Souschef can name the outputs the build caches lacked (SRS033),
-the original causes of a rebuild (SRS037) and the dependencies between pieces of software (SRS040)?
+What does a build leave behind, so that Souschef can name the outputs the build caches lacked
+(SRS033<!-- What the build caches lacked -->), the original causes of a rebuild
+(SRS037<!-- Cause of each rebuild -->) and the dependencies between pieces of software
+(SRS040<!-- Dependencies in either direction -->)?
 
 BitBake knows all three while it runs. Its console output gives only the number of lookups that failed,
 and nothing of causes or dependencies. Souschef reads Jenkins and never the machine that builds, so
