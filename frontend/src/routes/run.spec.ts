@@ -1,9 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
-import { getGetLogUrl, getGetProjectsUrl, getGetRunUrl, type Run } from '../lib/boundary';
+import { getGetBuildUrl, getGetLogUrl, getGetProjectsUrl, getGetRunUrl, type Run } from '../lib/boundary';
 import { fileOf, livePage, runPage } from '../../tests/support/addresses';
 import { lines } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, commit, ended, holder, result, run, status, testRun, value } from '../../tests/support/views';
+import { at, build, commit, detail, ended, holder, result, run, status, testRun, value } from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const TOPIC = `run:${JOB}/7`;
@@ -30,7 +30,7 @@ const gives = (souschef: Souschef, of: Run): void => {
 
 test.beforeEach(async ({ page, souschef }) => {
   await page.clock.setFixedTime(at('12:00:00'));
-  souschef.answers({ [getGetProjectsUrl()]: [] });
+  souschef.answers({ [getGetProjectsUrl()]: [], [getGetBuildUrl(JOB, '7', 'apple.compile')]: detail() });
 });
 
 test('shows how a past run and each part of it ended, when, and what each waited for', async ({ page, souschef }) => {

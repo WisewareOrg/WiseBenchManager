@@ -1,7 +1,9 @@
 /** Builders for what Souschef's server answers, so a test states only what it is about. */
 import type {
   Build,
+  BuildDetail,
   BuildRow,
+  BuildStep,
   Cache,
   Commit,
   Holder,
@@ -232,6 +234,28 @@ export const build = (over: Partial<Build> = {}): Build => ({
   lookups: null,
   failures: [],
   warnings: [],
+  ...over,
+});
+
+/** A step of a build, which took a minute and passed. */
+export const step = (over: Partial<BuildStep> = {}): BuildStep => ({
+  software: 'fruit',
+  version: '1.0',
+  step: 'compile',
+  start: at('09:00:00'),
+  ms: 60_000,
+  state: 'passed',
+  ...over,
+});
+
+/** What a build did that has ended: one step, for which the caches had nothing, and no image. */
+export const detail = (over: Partial<BuildDetail> = {}): BuildDetail => ({
+  steps: [step()],
+  load: { bucketMs: 60_000, processor: [0.5], memory: [0.5] },
+  outputs: [],
+  rebuilt: [],
+  images: [],
+  layers: [],
   ...over,
 });
 

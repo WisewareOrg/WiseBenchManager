@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import {
   getGetBuildsUrl,
+  getGetBuildUrl,
   getGetLatestUrl,
   getGetProjectsUrl,
   getGetRebuiltUrl,
@@ -17,7 +18,7 @@ import {
   testsPage,
 } from '../../tests/support/addresses';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, ended, madeAgain, now, project, run, testRun } from '../../tests/support/views';
+import { at, build, detail, ended, madeAgain, now, project, run, testRun } from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const machine = (name: string): { machine: string; products: [] } => ({ machine: name, products: [] });
@@ -194,6 +195,7 @@ test('has the opened past run below the kind of machine of the chosen part, a bu
   const title = page.getByRole('heading', { level: 1 });
   souschef.answers({
     [getGetRunUrl(JOB, '7')]: ended({ builds, tests }),
+    [getGetBuildUrl(JOB, '7', 'apple.compile')]: detail(),
     [getGetTestsUrl(ORCHARD.project, 'pear', '0')]: { rows: [], next: null },
     [getGetLatestUrl(ORCHARD.project, 'pear')]: [],
   });
@@ -237,7 +239,10 @@ test('cuts a long name in the title and in the menu, but never the number', asyn
   const job = 'orchard/main%2Ffeature-with-a-very-long-name-indeed';
   const short = 'feature-with-a-very-long… #1234';
   const builds = [build({ state: 'passed', durationMs: 1000 })];
-  souschef.answers({ [getGetRunUrl(job, '1234')]: ended({ job, run: '1234', number: 1234, builds }) });
+  souschef.answers({
+    [getGetRunUrl(job, '1234')]: ended({ job, run: '1234', number: 1234, builds }),
+    [getGetBuildUrl(job, '1234', 'apple.compile')]: detail(),
+  });
 
   await page.goto(runPage(job, '1234'));
 

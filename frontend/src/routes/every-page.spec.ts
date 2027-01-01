@@ -1,7 +1,10 @@
 /** What holds for every page alike: each has a row in each of these tables. */
 import {
+  type Build,
+  type BuildDetail,
   type BuildRow,
   getGetBuildsUrl,
+  getGetBuildUrl,
   getGetImagesUrl,
   getGetImageUrl,
   getGetInsightsUrl,
@@ -36,6 +39,7 @@ import {
   buildRow,
   cache,
   commit,
+  detail,
   ended,
   holder,
   imageHistory,
@@ -53,6 +57,7 @@ import {
   result,
   run,
   status,
+  step,
   testRow,
   testRun,
   value,
@@ -118,6 +123,14 @@ const tested = (souschef: Souschef, rows: TestRow[], results: LatestResult[] = [
   souschef.answers({
     [getGetTestsUrl(ORCHARD.project, 'apple', '0')]: { rows, next: null },
     [getGetLatestUrl(ORCHARD.project, 'apple')]: results,
+  });
+};
+/** Answers for the page of a past run with one build, which took a minute. */
+const baked = (souschef: Souschef, of: Partial<Build>, what: BuildDetail): void => {
+  const one = build({ startedAt: at('09:00:00'), durationMs: 60_000, state: 'passed', steps: null, ...of });
+  souschef.answers({
+    [getGetRunUrl(JOB, '7')]: ended({ state: one.state, builds: [one] }),
+    [getGetBuildUrl(JOB, '7', one.part)]: what,
   });
 };
 /** Answers for the page of the caches: the builds of the image, and what is made again. */
@@ -213,6 +226,23 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       souschef.answers({ [getGetRunUrl(JOB, '7')]: mixed({ state: 'failed', log: 'deleted', files }) });
     },
     out: ['Failed', ...failedTests],
+  },
+  'a past build': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const steps = [
+        step({ step: 'fetch' }),
+        step({ state: 'failed' }),
+        step({ software: 'water', state: 'stopped' }),
+        step({ software: 'stone', step: 'package_setscene' }),
+      ];
+      const load = { bucketMs: 60_000, processor: [1], memory: [1] };
+      const failures = [{ software: 'fruit', step: 'compile', reason: 'no ladder' }];
+      const warnings = [{ text: 'WARNING: the ladder is old', count: 4 }];
+      const rebuilt = [{ software: 'fruit', ms: 60_000, causes: null, notHeld: false }];
+      baked(souschef, { state: 'failed', failures, warnings }, detail({ steps, load, rebuilt }));
+    },
+    out: ['Failed', 'failed', 'Build, failed, 1 m 00 s', 'fruit compile no ladder', 'Steps by software'],
   },
   'a past run with a test run that broke down': {
     at: runPage(JOB, '7'),
@@ -518,6 +548,17 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       'Board tests apple': ['commit 08d3b46', 'message not recorded'],
     },
   },
+  'a past build that recorded nothing': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const of = { state: 'failed', durationMs: null, warnings: null } as const;
+      baked(souschef, of, detail({ steps: null, load: null, outputs: null, rebuilt: null }));
+    },
+    says: {
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
+      Timeline: ['Processor in use Not recorded', 'Memory in use Not recorded'],
+    },
+  },
   'a past run whose tests measured nothing': {
     at: runPage(JOB, '7'),
     given: (souschef) => {
@@ -793,6 +834,14 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
     },
     shows: 'orchard #7',
     for: ['/api/live?t=status', getGetRunUrl(JOB, '7')],
+  },
+  'a past build': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      baked(souschef, {}, detail());
+    },
+    shows: 'Processor in use',
+    for: ['/api/live?t=status', getGetRunUrl(JOB, '7'), getGetBuildUrl(JOB, '7', 'apple.compile')],
   },
   'an unfinished run': {
     at: livePage(JOB, '7'),
