@@ -226,8 +226,8 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       souschef.answers({
         [getGetInsightsUrl(ORCHARD.project, 'apple')]: insights({
           margins: [
-            margin({ value: value({ value: 75, left: -0.25, standing: 'beyond' }) }),
-            margin({ value: value({ value: 57, left: 0.05, standing: 'close' }) }),
+            margin({ value: value({ name: 'wake time', value: 75, left: -0.25, standing: 'beyond' }) }),
+            margin({ value: value({ name: 'sleep time', value: 57, left: 0.05, standing: 'close' }) }),
             margin(),
           ],
           reliability: [
@@ -250,8 +250,16 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
             reliability({ test: 'climbs', name: 'test_climbs', latest: [{ ...second, outcome: 'skipped' }] }),
           ],
           zero: [
-            margin({ value: value({ ...none, value: 3, limits: [{ ...limit, distance: -3 }], standing: 'beyond' }) }),
-            margin({ value: value({ ...none, value: 0, limits: [{ ...limit, distance: 0 }] }) }),
+            margin({
+              value: value({
+                ...none,
+                name: 'resets',
+                value: 3,
+                limits: [{ ...limit, distance: -3 }],
+                standing: 'beyond',
+              }),
+            }),
+            margin({ value: value({ ...none, name: 'stalls', value: 0, limits: [{ ...limit, distance: 0 }] }) }),
           ],
         }),
       });

@@ -180,9 +180,23 @@ test('shows the tests in the order given, with their share of passes and how eac
 }) => {
   gives(souschef, {
     reliability: [
-      reliability({ name: 'test_dries[TST034]', passes: 0, runs: 2, share: 0, latest: outcomes('failed', 'error') }),
-      reliability({ name: 'test_holds', passes: 29, runs: 50, share: 0.58, latest: outcomes('skipped', 'passed') }),
-      reliability({ name: 'test_lasts', passes: 2, runs: 3, share: 2 / 3, latest: outcomes('passed') }),
+      reliability({
+        test: 'dries',
+        name: 'test_dries[TST034]',
+        passes: 0,
+        runs: 2,
+        share: 0,
+        latest: outcomes('failed', 'error'),
+      }),
+      reliability({
+        test: 'holds',
+        name: 'test_holds',
+        passes: 29,
+        runs: 50,
+        share: 0.58,
+        latest: outcomes('skipped', 'passed'),
+      }),
+      reliability({ test: 'lasts', name: 'test_lasts', passes: 2, runs: 3, share: 2 / 3, latest: outcomes('passed') }),
       reliability({ passes: 50, runs: 50, share: 1, latest: outcomes('passed') }),
     ],
   });
