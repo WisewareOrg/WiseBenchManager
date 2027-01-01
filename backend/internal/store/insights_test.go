@@ -314,6 +314,7 @@ func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
 		line{"apple", "test_gone", "F......", both("30")},
 		line{"apple", "test_skipped", "F..S...", nil},
 		line{"apple", "test_now", "...P..*", both(". . . 40 . . 90")},
+		line{"apple", "test_last", "...P...", both(". . . 60")},
 		line{"apple", "test_dots", "....D..", nil},
 		line{"pear", "test_gone", "....F..", both(". . . . 50")},
 		line{"pear", "test_there", "....F..", nil},
@@ -335,8 +336,9 @@ func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
 		until               time.Time
 		ranked, values, one []string
 	}{
-		{"apple", last, []string{"test_kept 0/1 0 F", "test_skipped 0/1 0 FS", "test_now 1/1 1 P"},
-			[]string{"a.py::test_now boot time 40", "a.py::test_kept boot time 20"}, []string{"a.py::test_kept errors 20", "a.py::test_now errors 40"}},
+		{"apple", last, []string{"test_kept 0/1 0 F", "test_skipped 0/1 0 FS", "test_last 1/1 1 P", "test_now 1/1 1 P"},
+			[]string{"a.py::test_last boot time 60", "a.py::test_now boot time 40", "a.py::test_kept boot time 20"},
+			[]string{"a.py::test_kept errors 20", "a.py::test_last errors 60", "a.py::test_now errors 40"}},
 		{"pear", last.Add(40 * day), []string{"test_gone 0/1 0 F", "test_there 0/1 0 F"},
 			[]string{"a.py::test_gone boot time 50"}, []string{"a.py::test_gone errors 50"}},
 	} {

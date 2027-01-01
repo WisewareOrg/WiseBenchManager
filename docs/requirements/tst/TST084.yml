@@ -1,16 +1,20 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Fewer and more runs than count
+  Fewer and more runs than count
 level: 1.2.3
 links:
 - SRS002: MBJHUDcrRVkuxyIncedN32t9wP-BodF9vbBTr4Vr5Jo=
 normative: true
 rationale: |
-  One run too many or too few is not noticed in a share by looking at it. It waits for its test, due
-  in pull request #236.
+  One run too many or too few is not noticed in a share by looking at it.
 ref: ''
-reviewed: Wj15X7JN3Q4w9w_moAABQXlVlEt2b8D53UoPhummyb0=
+references:
+- keyword: func TestTheShareOfPasses
+  path: backend/internal/store/insights_test.go
+  sha: 9288cc9a400408a4b317942c70a710f484a2ec5be552c804ad7043245f535087
+  type: file
+reviewed: X1dnhnm4HZsQhTsXxWBmb9KVVjmW8aGULGrP2xSvXEM=
 status: accepted
 text: |
   Given a test carried out in one run fewer than the stated number, one carried out in exactly that
