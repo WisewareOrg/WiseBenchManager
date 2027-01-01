@@ -12,12 +12,14 @@ import (
 )
 
 // recorded is what a pipeline keeps of a build whose call of BitBake begins now, with the share of the processor that
-// was in use then.
-func recorded(processor string) []byte {
+// was in use then and the version of the one piece of software in its image.
+func recorded(processor, version string) []byte {
 	now := time.Now().Unix()
 	return mock.Packed(map[string]string{
-		"tmp/buildstats/now/build_stats":           fmt.Sprintf("Build Started: %d.00 \n", now),
-		"tmp/buildstats/now/reduced_proc_stat.log": fmt.Sprintf("%d\n%s 0 0\n\n", now, processor),
+		"build.json": `{"v": 1, "missed": ["kernel:do_compile"]}`,
+		"buildhistory/images/apple/glibc/orchard-image/installed-package-info.txt": "libfruit74 libfruit fruit " + version + " 900\n",
+		"tmp/buildstats/now/build_stats":                                           fmt.Sprintf("Build Started: %d.00 \n", now),
+		"tmp/buildstats/now/reduced_proc_stat.log":                                 fmt.Sprintf("%d\n%s 0 0\n\n", now, processor),
 	})
 }
 
@@ -48,7 +50,7 @@ const bothSteps = "lib package_setscene passed, kernel compile passed"
 func TestWhatABuildDidIsKeptAsSoonAsItEnds(t *testing.T) {
 	inHouse(t, func(h *house) {
 		h.start()
-		records := recorded("0.5")
+		records := recorded("0.5", "1")
 		b := h.bakes("apple", orchard)
 		h.wait()
 		at := buildAt("apple", "1", "apple.compile")
@@ -83,13 +85,49 @@ func TestWhatABuildDidIsKeptAsSoonAsItEnds(t *testing.T) {
 	})
 }
 
+func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
+	inHouse(t, func(h *house) {
+		for _, version := range []string{"1", "2"} {
+			run := h.mock.Run("apple", orchard)
+			run.Console.Plan(`{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","makes":[` +
+				`{"name":"orchard-image","image":true,"files":["out/*.img"]}]}]}]}`)
+			run.Keep("records/apple.tar.gz", recorded("0.5", version))
+			run.Keep("out/apple.img", []byte("image"))
+			baked(run, run.Console.Branch("apple"), "compile (apple)")
+			run.End("SUCCESS")
+			time.Sleep(time.Hour)
+		}
+		h.start()
+		h.wait()
+
+		images := asks[boundary.ImageRows](h, imagesAt(orchard, "apple", "0")).Rows
+		builds := asks[boundary.ProductHistory](h, productAt(orchard, "apple", "orchard-image")).Builds
+		second := asks[boundary.BuildDetail](h, buildAt("apple", "2", "apple.compile"))
+
+		if len(images) != 2 || len(builds) != 2 || len(second.Images) != 1 {
+			t.Fatalf("images %+v, builds %+v, images of the second build %+v: want two, two and one", images, builds, second.Images)
+		}
+		changes := []boundary.Change{{Name: "libfruit", Was: new("1"), Now: new("2")}}
+		same(t, "what changed in the second image", [][]boundary.Change{images[0].Changes, second.Images[0].Changes}, [][]boundary.Change{changes, changes})
+		same(t, "its software", second.Images[0].Software, []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "2"}})
+		same(t, "what the caches lacked", second.Missed, []boundary.Lookup{{Software: "kernel", Step: "compile"}})
+		same(t, "builds, the oldest first", []string{builds[0].Run, builds[1].Run}, []string{"1", "2"})
+		same(t, "share that was found", *builds[0].Share, 0.75)
+		kept := map[string]*bool{}
+		for _, f := range asks[boundary.Run](h, runAt("apple", "1")).Files {
+			kept[f.Path] = f.Image
+		}
+		same(t, "files, and whether each is an image", kept, map[string]*bool{"records/apple.tar.gz": new(false), "out/apple.img": new(true)})
+	})
+}
+
 func TestAnArchiveThatCannotBeHad(t *testing.T) {
 	const archive = "records/apple.tar.gz"
 	for name, how := range map[string]mock.How{"Jenkins refuses it": mock.Refuses, "Jenkins hangs": mock.Hangs, "it breaks off": mock.BreaksOff} {
 		t.Run(name, func(t *testing.T) {
 			inHouse(t, func(h *house) {
 				run := h.mock.Run("apple", orchard)
-				run.Keep(archive, recorded("0.5"))
+				run.Keep(archive, recorded("0.5", "1"))
 				baked(run, run.Console.Branch("apple"), "compile")
 				run.End("SUCCESS")
 				h.mock.Fail("/jenkins/job/apple/1/artifact", how)
@@ -127,16 +165,16 @@ func TestEachBuildHasItsOwnArchive(t *testing.T) {
 		run := h.mock.Run("apple", orchard)
 		c := run.Console
 		apple := c.Branch("apple")
-		run.Keep("records/apple.tar.gz", recorded("0.1"))
+		run.Keep("records/apple.tar.gz", recorded("0.1", "1"))
 		baked(run, apple, "image (apple)")
-		run.Keep("records/apple~2.tar.gz", recorded("0.2"))
+		run.Keep("records/apple~2.tar.gz", recorded("0.2", "1"))
 		baked(run, apple, "debug image (apple)")
 		check := c.Step(c.Stage(apple, "check (apple)", "rig"), append([]string{"+ pytest -v checks", "===== test session starts =====",
 			"collected 1 item", "checks/test_a.py::test_build "}, mock.Bitbake(true)...)...)
 		time.Sleep(time.Minute)
 		c.Line(check, "PASSED [100%]")
 		c.Line(check, "===== 1 passed in 60.00s =====")
-		run.Keep("records/pear.tar.gz", recorded("0.3"))
+		run.Keep("records/pear.tar.gz", recorded("0.3", "1"))
 		baked(run, c.Branch("pear"), "image (pear)")
 		run.End("SUCCESS")
 		h.start()

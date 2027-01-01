@@ -146,7 +146,8 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 
 // A run that an older Souschef stored is read again, as far as Jenkins has it, for what that one did not keep.
 func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
-	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3, "before the steps of builds were kept": 4} {
+	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3, "before the steps of builds were kept": 4,
+		"before what builds made was kept": 5} {
 		t.Run(name, func(t *testing.T) {
 			at := test.Database(t)
 			shipped, err := fs.Glob(migrations, "migrations/*.up.sql")
@@ -387,6 +388,7 @@ func full() Run {
 	}
 	image := build(part("apple.image", boundary.PartStateFailed, 1000, 40_000))
 	image.Lookups = &boundary.Lookups{Wanted: 9, Found: 6}
+	image.Products = []boundary.Product{{Name: "orchard-sdk"}, {Name: "orchard-image", Image: true}, {Name: "debug-image", Image: true}}
 	image.Failures = []boundary.StepFailure{{Software: "kernel", Step: "compile", Reason: nil}}
 	inner := build(part("apple.check.build", boundary.PartStatePassed, 43_000, 2000))
 	inner.Inside, inner.Waits = new("apple.check"), []boundary.Wait{}
@@ -405,9 +407,14 @@ func full() Run {
 	lost := boundary.TestRun{Part: piece(1, "apple.soak", "", boundary.PartStateUnknown)}
 	lost.StartedAt = 0
 	run.Builds, run.Tests = []boundary.Build{image, inner}, []boundary.TestRun{check, lost}
+	run.FilesGoneEarly, run.Files = new(false), []boundary.File{
+		{Path: "out/apple.img", Size: new(int64(5)), Image: new(true)}, {Path: "out/apple.sum", Image: new(false), Deleted: true}, {Path: "notes"},
+	}
 	run.Details = map[string]boundary.BuildDetail{"apple.image": {
-		Steps: []boundary.BuildStep{{Software: "kernel", Version: "6.1", Step: "compile", Start: int64(at) + 2000, Ms: 30_000, State: boundary.StepStateFailed}},
-		Load:  &boundary.Load{BucketMs: 5000, Processor: []*float64{new(0.5), nil}, Memory: []*float64{nil, nil}},
+		Steps:  []boundary.BuildStep{{Software: "kernel", Version: "6.1", Step: "compile", Start: int64(at) + 2000, Ms: 30_000, State: boundary.StepStateFailed}},
+		Load:   &boundary.Load{BucketMs: 5000, Processor: []*float64{new(0.5), nil}, Memory: []*float64{nil, nil}},
+		Missed: []boundary.Lookup{{Software: "kernel", Step: "package"}},
+		Images: []boundary.BuildImage{{Name: "orchard-image", Software: []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "74-2"}}}},
 	}}
 	return run
 }
@@ -425,6 +432,7 @@ func TestAStoredRunIsTheRunThatWasSaved(t *testing.T) {
 
 	same(t, "builds", got.Builds, run.Builds)
 	same(t, "test runs", got.Tests, run.Tests)
+	same(t, "files", got.Files, run.Files)
 	same(t, "run", []any{got.Job, got.Run, got.Number, got.Project, got.State, got.StartedAt, int64(got.EndedAt), got.Commit}, []any{
 		"apple", "1", 1, orchard, boundary.PartStateFailed, run.Started.UnixMilli(), run.Ended.UnixMilli(), run.Commit,
 	})
@@ -447,7 +455,7 @@ func TestWhatABuildDidIsStored(t *testing.T) {
 	}
 
 	same(t, "what is loaded", loaded.Details, run.Details)
-	for part, want := range map[string]boundary.BuildDetail{"apple.image": run.Details["apple.image"], "apple.check.build": {}} {
+	for part, want := range map[string]boundary.BuildDetail{"apple.image": run.Details["apple.image"], "apple.check.build": {Images: []boundary.BuildImage{}}} {
 		got, err := s.Build(t.Context(), "apple", "1", part)
 		if err != nil {
 			t.Fatalf("%s: %v", part, err)
@@ -510,6 +518,7 @@ func TestARowSaysWhatItsPartDid(t *testing.T) {
 	same(t, "names of the build", []any{image.Part, image.Label, image.Inside}, []any{new("apple.image"), new("Label of apple.image"), (*string)(nil)})
 	same(t, "lookups of the build", image.Lookups, run.Builds[0].Lookups)
 	same(t, "failures of the build", image.Failures, run.Builds[0].Failures)
+	same(t, "products of the build", image.Products, run.Builds[0].Products)
 	same(t, "test run that holds the other build", inner.Inside, new("apple.check"))
 	same(t, "row of the test run", ofTest(check), row(run.Tests[0].Part, int64(run.Tests[0].StartedAt)))
 	same(t, "strip, in the order the tests ran", check.Strip, []boundary.Strip{

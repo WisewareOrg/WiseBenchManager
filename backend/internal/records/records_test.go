@@ -3,6 +3,7 @@ package records
 import (
 	"archive/tar"
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"fmt"
 	"maps"
@@ -50,6 +51,11 @@ func same(t *testing.T, what string, got, want any) {
 // at is a time some seconds after the start of an Output.
 func at(second float64) console.Time {
 	return console.Time(mock.Start.UnixMilli() + int64(second*1000))
+}
+
+// lasted is a build that passed, from one second to another; zero stands for a time that is not known.
+func lasted(from, to console.Time) boundary.Build {
+	return boundary.Build{Part: boundary.Part{State: boundary.PartStatePassed, StartedAt: from, EndedAt: to}}
 }
 
 // timeline has a line for each step of a build: what it was, when it started and how long it took, in seconds, and how it
@@ -121,7 +127,7 @@ func TestTheTimelineOfABuild(t *testing.T) {
 				calls = append(calls, bitbake.Read(printed))
 			}
 
-			got := timeline(Detail(calls, c.files, at(0), at(30)))
+			got := timeline(Detail(lasted(at(0), at(30)), calls, c.files))
 
 			if !reflect.DeepEqual(got, c.want) {
 				t.Errorf("timeline:\n got %q\nwant %q", got, c.want)
@@ -167,7 +173,7 @@ func TestTheLoadOfABuild(t *testing.T) {
 			o.At(0, "Loading cache...done.")
 			o.Task("lib-1-r0", "compile", 1, 14, "Succeeded")
 
-			got := Detail([]*bitbake.Call{bitbake.Read(o)}, c.files, at(0), at(20)).Load
+			got := Detail(lasted(at(0), at(20)), []*bitbake.Call{bitbake.Read(o)}, c.files).Load
 
 			if got == nil {
 				t.Fatal("there is no load")
@@ -197,14 +203,14 @@ func TestTheLoadOfABuildHasAtMost600Points(t *testing.T) {
 	o.At(0, "Loading cache...done.")
 	o.At(2, "NOTE: Executing Tasks")
 	calls := []*bitbake.Call{bitbake.Read(o)}
-	for lasted, want := range map[float64]string{
+	for seconds, want := range map[float64]string{
 		7: "2 of 5000 ms", 3000: "600 of 5000 ms", 3001: "501 of 6000 ms", 7200: "600 of 12000 ms",
 	} {
-		got := Detail(calls, files, at(0), at(lasted)).Load
+		got := Detail(lasted(at(0), at(seconds)), calls, files).Load
 		if got == nil {
-			t.Fatalf("a build of %g s has no load", lasted)
+			t.Fatalf("a build of %g s has no load", seconds)
 		}
-		same(t, fmt.Sprintf("points of a build of %g s", lasted), fmt.Sprintf("%d of %d ms", len(got.Processor), got.BucketMs), want)
+		same(t, fmt.Sprintf("points of a build of %g s", seconds), fmt.Sprintf("%d of %d ms", len(got.Processor), got.BucketMs), want)
 	}
 }
 
@@ -222,9 +228,144 @@ func TestABuildWithoutALoad(t *testing.T) {
 		"its end is not known":     {recorded, at(0), 0},
 		"neither use was recorded": {sampled(t, nil, nil), at(0), at(20)},
 	} {
-		if got := Detail([]*bitbake.Call{bitbake.Read(o)}, c.files, c.started, c.ended).Load; got != nil {
+		if got := Detail(lasted(c.started, c.ended), []*bitbake.Call{bitbake.Read(o)}, c.files).Load; got != nil {
 			t.Errorf("%s: load %+v, want none", name, got)
 		}
+	}
+}
+
+// contents are the files in which Yocto's buildhistory keeps what is in an image: a line for each package, with the name it
+// is installed under, its own, that of its recipe, its version and its size in kB. The folder has the name of the machine.
+func contents(machine, image string, lines ...string) map[string]string {
+	return map[string]string{"buildhistory/images/" + machine + "/glibc/" + image + "/installed-package-info.txt": strings.Join(lines, "\n") + "\n"}
+}
+
+var notRecorded = []string{"not recorded"}
+
+// software lists what is in each image of a build.
+func software(of boundary.BuildDetail) map[string][]string {
+	out := map[string][]string{}
+	for _, image := range of.Images {
+		out[image.Name] = []string{}
+		if image.Software == nil {
+			out[image.Name] = notRecorded
+		}
+		for _, s := range image.Software {
+			out[image.Name] = append(out[image.Name], s.Name+" from "+s.Software+" "+s.Version)
+		}
+	}
+	return out
+}
+
+func TestTheSoftwareInEachImage(t *testing.T) {
+	const passed, failed, stopped = boundary.PartStatePassed, boundary.PartStateFailed, boundary.PartStateStopped
+	first := contents("board_64", "orchard-image", "libfruit74 libfruit fruit 74-2 900", "app app app 1.0+git 30")
+	second := contents("board_64", "debug-image", "debugger debugger debugger 14 70")
+	elsewhere := contents("board_32", "orchard-image", "far far far 3 3")
+	all := map[string]string{}
+	for _, files := range []map[string]string{first, second, elsewhere} {
+		maps.Copy(all, files)
+	}
+	inFirst, inSecond := []string{"app from app 1.0+git", "libfruit from fruit 74-2"}, []string{"debugger from debugger 14"}
+	orchard, debug := boundary.Product{Name: "orchard-image", Image: true}, boundary.Product{Name: "debug-image", Image: true}
+	for name, c := range map[string]struct {
+		state    boundary.PartState
+		ran      string // the last step of the first image, and how it ended
+		products []boundary.Product
+		files    map[string]string
+		want     map[string][]string
+	}{
+		"one image":                          {passed, "image_complete Succeeded", []boundary.Product{orchard}, all, map[string][]string{"orchard-image": inFirst}},
+		"two images, and something else":     {passed, "image_complete Succeeded", []boundary.Product{debug, {Name: "sdk"}, orchard}, all, map[string][]string{"orchard-image": inFirst, "debug-image": inSecond}},
+		"an image that needed no step":       {passed, "", []boundary.Product{orchard}, all, map[string][]string{"orchard-image": inFirst}},
+		"one of two images without a record": {passed, "", []boundary.Product{orchard, debug}, first, map[string][]string{"orchard-image": inFirst, "debug-image": notRecorded}},
+		"a record of another machine alone":  {passed, "", []boundary.Product{orchard}, elsewhere, map[string][]string{"orchard-image": notRecorded}},
+		"a record with a damaged line": {passed, "", []boundary.Product{orchard},
+			contents("board_64", "orchard-image", "libfruit74 libfruit fruit 74-2 900", "app app"), map[string][]string{"orchard-image": notRecorded}},
+		"no files at all": {passed, "", []boundary.Product{orchard}, nil, map[string][]string{"orchard-image": notRecorded}},
+		"a build that failed once its first image was made":      {failed, "image_complete Succeeded", []boundary.Product{orchard, debug}, all, map[string][]string{"orchard-image": inFirst}},
+		"a build that was stopped before its image was whole":    {stopped, "image Succeeded", []boundary.Product{orchard}, all, map[string][]string{}},
+		"a build that failed as it put its image together":       {failed, "image_complete Failed", []boundary.Product{orchard}, all, map[string][]string{}},
+		"a build that failed, with the record of an older one's": {failed, "", []boundary.Product{orchard}, all, map[string][]string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			build := lasted(at(0), at(200))
+			build.State, build.Products = c.state, c.products
+			printed := mock.KernelBuild()
+			if step, end, ran := strings.Cut(c.ran, " "); ran {
+				printed.Task("orchard-image-1.0-r0", step, 100, 110, end)
+			}
+			var files Files
+			if c.files != nil {
+				files = kept(t, c.files)
+			}
+
+			got := Detail(build, []*bitbake.Call{bitbake.Read(printed)}, files)
+
+			same(t, "software", software(got), c.want)
+		})
+	}
+}
+
+func TestWhatTheCachesLacked(t *testing.T) {
+	const names = `{"v": 1, "missed": ["linux-board:do_package", "tool-native:do_populate_sysroot"], "tasks": {}}`
+	looked := func(wanted, found int) mock.Output {
+		o := mock.Output{}
+		o.At(0, "Loading cache...done.", fmt.Sprintf("Sstate summary: Wanted %d Local %d Mirrors 1 Missed %d Current 7 (0%% match, 0%% complete)", wanted, found-1, wanted-found))
+		o.At(2, "NOTE: Executing Tasks")
+		return o
+	}
+	silent, untimed := mock.Output{}, looked(9, 7)
+	silent.At(0, "Loading cache...done.")
+	silent.At(2, "NOTE: Executing Tasks")
+	for i := range untimed {
+		untimed[i].At = 0
+	}
+	missed := []boundary.Lookup{{Software: "linux-board", Step: "package"}, {Software: "tool-native", Step: "populate_sysroot"}}
+	for name, c := range map[string]struct {
+		calls []mock.Output
+		// record is build.json; empty when it was not kept.
+		record string
+		want   []boundary.Lookup
+	}{
+		"some were missed":                           {[]mock.Output{looked(9, 7)}, names, missed},
+		"all were missed in the second of two calls": {[]mock.Output{looked(5, 5), looked(3, 1)}, names, missed},
+		"some were missed, and the log has no times": {[]mock.Output{untimed}, names, missed},
+		"none were missed":                           {[]mock.Output{looked(9, 9)}, `{"v": 1, "missed": [], "tasks": {}}`, []boundary.Lookup{}},
+		"none were missed, and nothing names them":   {[]mock.Output{looked(9, 9), looked(4, 4)}, "", []boundary.Lookup{}},
+		"the log does not say, but the record does":  {[]mock.Output{silent}, names, missed},
+		"some were missed, and nothing names them":   {[]mock.Output{looked(9, 7)}, "", nil},
+		"neither the log nor a record tells":         {[]mock.Output{silent}, "", nil},
+		"a record of a later kind":                   {[]mock.Output{looked(9, 7)}, strings.Replace(names, `"v": 1`, `"v": 2`, 1), nil},
+		"a record that broke off":                    {[]mock.Output{looked(9, 7)}, names[:len(names)/2], nil},
+		"a record without the list":                  {[]mock.Output{looked(9, 7)}, `{"v": 1, "tasks": {}}`, nil},
+		"a name that is none":                        {[]mock.Output{looked(9, 7)}, strings.Replace(names, "linux-board:do_package", "linux-board", 1), nil},
+		"a damaged record though none were missed":   {[]mock.Output{looked(9, 9)}, "{", []boundary.Lookup{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var calls []*bitbake.Call
+			for _, printed := range c.calls {
+				calls = append(calls, bitbake.Read(printed))
+			}
+			files := map[string]string{"buildhistory/readme": "x"}
+			if c.record != "" {
+				files["build.json"] = c.record
+			}
+			build := lasted(at(0), at(20))
+			for _, call := range calls {
+				if call.Lookups != nil {
+					build.Lookups = cmp.Or(build.Lookups, &boundary.Lookups{})
+					build.Lookups.Wanted += call.Lookups.Wanted
+					build.Lookups.Found += call.Lookups.Found
+				}
+			}
+
+			got := Detail(build, calls, kept(t, files)).Missed
+
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("missed:\n got %#v\nwant %#v", got, c.want)
+			}
+		})
 	}
 }
 

@@ -158,6 +158,14 @@ func insightsAt(project, machine string) string {
 	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/insights"
 }
 
+func imagesAt(project, machine, before string) string {
+	return listAt(project, machine, "images", before)
+}
+
+func productAt(project, machine, product string) string {
+	return listAt(project, machine, "products", url.PathEscape(product))
+}
+
 func testAt(project, machine, test string) string {
 	return listAt(project, machine, "tests/of", url.PathEscape(test))
 }
@@ -250,7 +258,13 @@ func (h *house) past() map[string]string {
 			}
 		}
 		for _, m := range p.Machines {
-			address := insightsAt(p.Project, m.Machine)
+			address := imagesAt(p.Project, m.Machine, "0")
+			_, out[address] = h.get(address)
+			for _, made := range m.Products {
+				address := productAt(p.Project, m.Machine, made.Name)
+				_, out[address] = h.get(address)
+			}
+			address = insightsAt(p.Project, m.Machine)
 			_, out[address] = h.get(address)
 			for _, r := range asks[boundary.Insights](h, address).Reliability {
 				address := testAt(p.Project, m.Machine, r.Test)
@@ -295,14 +309,15 @@ func (h *house) ended(job, source, result string) *mock.Run {
 	return run
 }
 
-// whole is a run that builds for apple and tests there, which starts now and ends an hour later with a failed test.
+// whole is a run that builds an image for apple and tests there, which starts now and ends an hour later with a failed test.
 func (h *house) whole(job, source string) *mock.Run {
 	run := h.mock.Run(job, source)
 	c := run.Console
 	apple := c.Branch("apple")
 	c.Checkout(apple, mock.Commit)
-	run.Keep("records/apple.tar.gz", recorded("0.5"))
-	baker := c.Step(c.Stage(apple, "image (apple)", "bigbox"), mock.Bitbake(true)...)
+	run.Keep("records/apple.tar.gz", recorded("0.5", fmt.Sprint(time.Now().Unix())))
+	baker := c.Step(c.Stage(apple, "image (apple)", "bigbox"), append(mock.Bitbake(true),
+		"NOTE: recipe orchard-image-1.0-r0: task do_rootfs: Started", "NOTE: recipe orchard-image-1.0-r0: task do_rootfs: Succeeded")...)
 	time.Sleep(time.Hour)
 	c.Line(baker, "packed")
 	check := c.Stage(apple, "check (apple)", "rig")
@@ -375,6 +390,8 @@ func TestAJobWithMoreRunsThanAPageHoldsLosesNone(t *testing.T) {
 			"a kind of machine nobody knows":   buildsAt(orchard, "nobody", "0"),
 			"a place in the list that is none": buildsAt(orchard, "-", "9999999999999.x.apple"),
 			"the insights of no project":       insightsAt("nobody", "-"),
+			"the images of no project":         imagesAt("nobody", "-", "0"),
+			"a product for no kind of machine": productAt(orchard, "nobody", "orchard-image"),
 			"a test on no kind of machine":     testAt(orchard, "nobody", "a.py::test_a"),
 		} {
 			same(t, "status of the page of "+what, h.status(address), http.StatusNotFound)

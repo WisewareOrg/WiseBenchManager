@@ -79,7 +79,7 @@ func TestFiguresThatCannotBeKept(t *testing.T) {
 				bigbox.Offline("")
 				bigbox.Use(run)
 				c.On(compile, "bigbox")
-				run.Keep("records/apple.tar.gz", recorded("0.5"))
+				run.Keep("records/apple.tar.gz", recorded("0.5", "1"))
 				baker := c.Step(compile, mock.Bitbake(true)...)
 				time.Sleep(time.Minute)
 				c.Line(baker, "packed")

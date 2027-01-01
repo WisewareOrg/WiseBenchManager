@@ -424,6 +424,142 @@ func TestTheNamesOfTheParts(t *testing.T) {
 	}
 }
 
+// tasks is the output of a BitBake call in which a task of some recipes ended as given, or is still on where that is empty.
+func tasks(name, end string, recipes ...string) []string {
+	out := mock.Bitbake(false)
+	for _, recipe := range recipes {
+		line := "NOTE: recipe " + recipe + "-1.0-r0: task do_" + name + ": "
+		out = append(out, line+"Started")
+		if end != "" {
+			out = append(out, line+end)
+		}
+	}
+	return out
+}
+
+func imaged(recipes ...string) []string { return tasks("rootfs", "Succeeded", recipes...) }
+
+func TestWhatABuildMakes(t *testing.T) {
+	const makes = `{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","label":"Compile it","makes":[` +
+		`{"name":"orchard-image","image":true,"files":["out/*.img"]},{"name":"orchard-sdk","image":false}]},` +
+		`{"id":"debug","kind":"build","makes":[{"name":"debug-image","image":true}]},{"id":"tools","kind":"build","label":"Tools"}]}]}`
+	compile := func(prints ...string) func(c *mock.Console, apple int) {
+		return func(c *mock.Console, apple int) { c.Step(c.Stage(apple, "compile (apple)", "bigbox"), prints...) }
+	}
+	for name, c := range map[string]struct {
+		plan    string
+		happens func(c *mock.Console, apple int)
+		want    map[string][]string
+	}{
+		"before any build has started": {makes, func(*mock.Console, int) {}, map[string][]string{
+			"apple.compile": {"orchard-image, an image", "orchard-sdk"}, "apple.debug": {"debug-image, an image"}, "apple.tools": {"Tools"},
+		}},
+		"builds that ran": {makes, func(c *mock.Console, apple int) {
+			compile(imaged("other-image")...)(c, apple)
+			compile(mock.Bitbake(true)...)(c, apple)
+			compile(imaged("tool-image")...)(c, apple)
+		}, map[string][]string{
+			"apple.compile": {"orchard-image, an image", "orchard-sdk"}, "apple.debug": {"debug-image, an image"}, "apple.tools": {"tool-image, an image"},
+		}},
+		"images that no plan names": {"", compile(slices.Concat(imaged("orchard-image", "debug-image"), imaged("orchard-image"))...), map[string][]string{
+			"apple.compile": {"orchard-image, an image", "debug-image, an image"},
+		}},
+		"an image that did not come about": {"", compile(tasks("rootfs", "Failed", "orchard-image")...),
+			map[string][]string{"apple.compile": {"orchard-image, an image"}}},
+		"an image that is being put together": {"", compile(tasks("rootfs", "", "orchard-image")...),
+			map[string][]string{"apple.compile": {"orchard-image, an image"}}},
+		"an image of which only the last steps ran": {"", compile(tasks("image_complete", "Succeeded", "orchard-image")...),
+			map[string][]string{"apple.compile": {"orchard-image, an image"}}},
+		"an image that was written anew": {"", compile(tasks("image", "Succeeded", "orchard-image")...),
+			map[string][]string{"apple.compile": {"orchard-image, an image"}}},
+		"an image that came from the caches": {"", compile(tasks("image_complete_setscene", "Succeeded", "orchard-image")...),
+			map[string][]string{"apple.compile": {"Build"}}},
+		"a step whose name only begins like one of an image": {"", compile(tasks("imagery", "Succeeded", "atlas")...),
+			map[string][]string{"apple.compile": {"Build"}}},
+		"a plan that says it makes nothing": {`{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","makes":[]}]}]}`,
+			compile(imaged("orchard-image")...), map[string][]string{"apple.compile": {}}},
+		"a plan that names one twice, and one without a name": {`{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","makes":[` +
+			`{"name":"orchard-image","image":true},{"image":true},{"name":"orchard-image"}]}]}]}`,
+			compile(imaged("orchard-image")...), map[string][]string{"apple.compile": {"orchard-image, an image"}}},
+		"nothing that names a product": {"", compile(mock.Bitbake(true)...), map[string][]string{"apple.compile": {"Build"}}},
+		"a test that builds an image": {"", func(c *mock.Console, apple int) {
+			c.Step(c.Stage(apple, "check (apple)", "rig"), slices.Concat(pytest("checks/quick/test_a.py::test_build "), imaged("orchard-image"), []string{"PASSED [100%]"})...)
+		}, map[string][]string{"apple.check.build": {"orchard-image, an image"}}},
+		"a test that builds something else": {"", func(c *mock.Console, apple int) {
+			c.Step(c.Stage(apple, "check (apple)", "rig"), testThatBuilds("")...)
+		}, map[string][]string{"apple.check.build": {}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := told(t, func(r *mock.Run) {
+				if c.plan != "" {
+					r.Console.Plan(c.plan)
+				}
+				c.happens(r.Console, r.Console.Branch("apple"))
+			})
+
+			got := map[string][]string{}
+			for _, b := range run.Builds {
+				got[b.Key] = []string{}
+				for _, p := range b.Products {
+					if p.Image {
+						p.Name += ", an image"
+					}
+					got[b.Key] = append(got[b.Key], p.Name)
+				}
+			}
+			same(t, "products", got, c.want)
+		})
+	}
+}
+
+func TestWhichFilesAreImages(t *testing.T) {
+	paths := []string{"out/apple.img", "out/apple.img.sum", "out/deep/apple.img", "out/apple.sdk", "records/apple.tar.gz"}
+	makes := func(products string) string {
+		return `{"lanes":[{"lane":"pear","steps":[{"id":"compile","kind":"build"}]},{"lane":"apple","steps":[{"id":"check","kind":"test"},` +
+			`{"id":"compile","kind":"build","makes":[` + products + `]}]}]}`
+	}
+	const image, other, unknown = "an image", "no image", "not known"
+	for name, c := range map[string]struct {
+		plan string
+		// first is what the first file is, and rest what the others are.
+		first, rest string
+	}{
+		"those of an image, and not those of another product": {
+			makes(`{"name":"orchard-sdk","image":false,"files":["out/*.sdk"]},{"name":"orchard-image","image":true,"files":["nowhere/*","out/*.img"]}`), image, other,
+		},
+		"none where no product has files":  {makes(`{"name":"orchard-image","image":true}`), other, other},
+		"none by a pattern that is broken": {makes(`{"name":"orchard-image","image":true,"files":["out/[*.img"]}`), other, other},
+		"none where nothing is made":       {makes(""), other, other},
+		"a plan that does not say":         {lanes, unknown, unknown},
+		"no plan":                          {"", unknown, unknown},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := told(t, func(r *mock.Run) {
+				if c.plan != "" {
+					r.Console.Plan(c.plan)
+				}
+				for _, path := range paths {
+					r.Keep(path, []byte("x"))
+				}
+				r.End("SUCCESS")
+			})
+
+			got, want := map[string]string{}, map[string]string{}
+			for _, f := range run.Files {
+				got[f.Path] = unknown
+				if f.Image != nil {
+					got[f.Path] = map[bool]string{true: image, false: other}[*f.Image]
+				}
+			}
+			for _, path := range paths {
+				want[path] = c.rest
+			}
+			want[paths[0]] = c.first
+			same(t, "files", got, want)
+		})
+	}
+}
+
 // testThatBuilds is a session whose first test calls BitBake twice and passes, and whose second one fails. It breaks off
 // at the first line that holds until, unless that is empty.
 func testThatBuilds(until string) []string {
