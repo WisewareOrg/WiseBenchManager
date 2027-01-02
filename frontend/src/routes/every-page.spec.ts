@@ -1036,6 +1036,26 @@ for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(
   });
 }
 
+for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(asks)) {
+  test(`keeps what it shows while the past cannot be read again: ${name}`, async ({ page, souschef }) => {
+    const past = [getGetProjectsUrl(), ...wanted.filter((one) => !one.startsWith('/api/live?'))];
+    const main = page.getByRole('main');
+    given(souschef);
+    await page.goto(address);
+    await expect(main).toContainText(shows);
+    await expect(main.getByRole('region', { name: 'Loading', exact: true })).toHaveCount(0);
+    const shown = await main.innerText();
+
+    for (const one of past) souschef.fails(one, 503);
+    const answered = past.map((one) => page.waitForResponse((response) => response.url().endsWith(one)));
+    souschef.send('status', status({ history: 2 }));
+    for (const response of answered) await (await response).finished();
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+
+    expect(await main.innerText()).toBe(shown);
+  });
+}
+
 /** Pages that `loud` has nothing of, as nothing may stand out there, and what comes only after a press. */
 const quiet: Record<string, { at: string; given: (souschef: Souschef) => void; comes?: string }> = {
   'what the machines do, and what waits': {

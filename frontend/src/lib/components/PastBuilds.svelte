@@ -1,8 +1,8 @@
 <!-- @component The past builds of a project for one kind of machine: how long those of a product took, and all of them
 one by one. -->
 <script lang="ts">
-  import { ask, askPages, type Rows } from '#lib/ask';
-  import { type BuildRow, getBuilds, getProduct } from '#lib/boundary';
+  import { ask, askPages } from '#lib/ask';
+  import { getBuilds, getProduct } from '#lib/boundary';
   import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
   import { productShown, productsOf } from '#lib/names';
@@ -24,20 +24,19 @@ one by one. -->
   const product = $derived(productShown(products ?? [], picked));
 
   let pages = $state(1);
-  const list = live.ask((last: Rows<BuildRow> | null | undefined) =>
-    askPages((before) => getBuilds(project, machine, before), pages, last),
-  );
-  const one = live.ask(async () =>
-    product === undefined ? undefined : await ask(getProduct(project, machine, product)),
+  const list = live.ask(() => askPages((before) => getBuilds(project, machine, before), pages));
+  const one = live.ask(
+    () => (product === undefined ? undefined : ask(getProduct(project, machine, product))),
+    () => product ?? '',
   );
   const builds = $derived(list.latest);
   const history = $derived(products && (product === undefined ? { builds: [] } : one.latest));
 </script>
 
 <div class="panels">
-  {#if history !== undefined}
+  {#if products !== undefined}
     <TimePanel
-      builds={history?.builds ?? null}
+      {history}
       names={(products ?? []).map(({ name }) => name)}
       {product}
       onchoose={(chosen: string) => (picked = chosen)}

@@ -1,8 +1,8 @@
 <!-- @component The past images of a project for one kind of machine, one image at a time: how its size went, what takes
 the space in it, and what changed from one build to the next. -->
 <script lang="ts">
-  import { askPages, type Rows } from '#lib/ask';
-  import { getImage, getImages, type ImageHistory, type ImageRow } from '#lib/boundary';
+  import { askPages } from '#lib/ask';
+  import { getImage, getImages, type ImageHistory } from '#lib/boundary';
   import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
   import { productsOf } from '#lib/names';
@@ -10,6 +10,7 @@ the space in it, and what changed from one build to the next. -->
   import ImagesList from './ImagesList.svelte';
   import Loading from './Loading.svelte';
   import MapPanel from './MapPanel.svelte';
+  import Panel from './Panel.svelte';
   import SizesPanel from './SizesPanel.svelte';
   import SoftwarePanel from './SoftwarePanel.svelte';
 
@@ -27,43 +28,55 @@ the space in it, and what changed from one build to the next. -->
 
   const NONE: ImageHistory = { images: [], software: [] };
   /** An image from build to build, which is empty when none has made it; null when that cannot be read. */
-  async function historyOf(image: string): Promise<{ name: string; history: ImageHistory | null }> {
+  async function historyOf(image: string): Promise<ImageHistory | null> {
     const answer = await getImage(project, machine, image).catch(() => ({ status: 503 as const }));
-    if (answer.status === 200) return { name: image, history: answer.data };
-    return { name: image, history: answer.status === 404 ? NONE : null };
+    if (answer.status === 200) return answer.data;
+    return answer.status === 404 ? NONE : null;
   }
 
   let pages = $state(1);
-  const list = live.ask((last: Rows<ImageRow> | null | undefined) =>
-    askPages((before) => getImages(project, machine, before), pages, last),
+  const list = live.ask(() => askPages((before) => getImages(project, machine, before), pages));
+  const one = live.ask(
+    () => (name === '' ? undefined : historyOf(name)),
+    () => name,
   );
-  const one = live.ask(async () => (name === '' ? undefined : await historyOf(name)));
   const rows = $derived(list.latest);
-  const shown = $derived(one.latest);
-  const history = $derived(names && (name === '' ? NONE : shown?.history));
+  const history = $derived(name === '' ? NONE : one.latest);
+  /** The software in the images; undefined where there is none to show. */
+  const held = $derived(history?.images.length ? history : undefined);
 
   /** What a person has made of the list of software. */
   let view = $state.raw<ListView>({ folded: true, deep: false, sought: '', open: '' });
 </script>
 
 <div class="panels">
-  {#if rows === null || history === null}
+  {#if names === null}
     <p>These images cannot be read.</p>
-  {:else if !rows || !history || !names}
+  {:else if names === undefined}
     <Loading />
   {:else}
     <SizesPanel {history} {names} {name} onchoose={(chosen: string) => (picked = chosen)} />
-    {#if history.images.length > 0}
+    {#if held}
       <MapPanel
-        {history}
+        history={held}
         chosen={view.open}
         onchoose={(open: string) => (view = { ...view, folded: false, sought: '', open })}
       />
-      <ImagesList
-        rows={rows.rows.filter((row) => row.name === shown?.name)}
-        onmore={rows.next === null ? undefined : () => pages++}
-      />
-      <SoftwarePanel {history} {view} onview={(now: ListView) => (view = now)} />
+    {:else if history === undefined}
+      <Loading columns={5} />
     {/if}
+    {#if history?.images.length !== 0}
+      {#if rows}
+        <ImagesList
+          rows={rows.rows.filter((row) => row.name === name)}
+          onmore={rows.next === null ? undefined : () => pages++}
+        />
+      {:else if rows === null}
+        <Panel title="Images, run by run" columns={7}><p class="missing">These images cannot be read.</p></Panel>
+      {:else}
+        <Loading columns={7} />
+      {/if}
+    {/if}
+    {#if held}<SoftwarePanel history={held} {view} onview={(now: ListView) => (view = now)} />{/if}
   {/if}
 </div>

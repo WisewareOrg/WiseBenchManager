@@ -340,8 +340,8 @@ test('shows one of several images at a time', async ({ page, souschef }) => {
     [getGetProjectsUrl()]: [TWO],
     [ROWS]: { rows: [imageRow(), imageRow({ run: '9', number: 9, name: 'bundle' })], next: null },
     [historyOf('bundle')]: { images: sized(10), software: [piece('bark', '1.0', 10)] },
-    [historyOf(IMAGE.name)]: { images: sized(300), software: [piece('fruit', '1.0', 200)] },
   });
+  const answerImage = souschef.holds(historyOf(IMAGE.name));
   const map = panel(page, 'What takes the space').getByRole('button', { name: / MiB$/ });
   const sizes = panel(page, 'Size of each image');
   await page.goto(HERE);
@@ -356,25 +356,42 @@ test('shows one of several images at a time', async ({ page, souschef }) => {
   await expect(choice(page, IMAGE.name)).toHaveAttribute('aria-pressed', 'true');
   await expect(choice(page, 'bundle')).toHaveAttribute('aria-pressed', 'false');
   await expect(rows(list(page), 'Images')).toHaveText([/orchard #2/]);
+  await expect(sizes.getByRole('region', { name: 'Loading', exact: true })).toBeVisible();
+  expect(await told(sizes, 'Size of each image'), 'the sizes of the other are gone at once').toEqual([]);
+  await expect(map).toHaveCount(0);
+  await expect(software).toHaveCount(0);
+
+  answerImage({ images: sized(300), software: [piece('fruit', '1.0', 200)] });
+
   await expect(sizes).toContainText('newest 300 MiB');
   await expect(map).toHaveCount(1);
   await expect(map).toHaveAccessibleName('fruit, 200 MiB');
   await expect(software).toHaveText([/fruit/]);
 });
 
-test('says so where no build has made the chosen image yet', async ({ page, souschef }) => {
-  gives(souschef, [imageRow()]);
-  souschef.answers({ [getGetProjectsUrl()]: [TWO] });
-  souschef.fails(historyOf('bundle'), 404);
-  await page.goto(HERE);
-  await expect(page.getByText('No image yet.')).toBeVisible();
-  await expect(page.getByText('These images cannot be read.')).toBeHidden();
+/** Why there are no sizes of the chosen image, and what its panel says then. */
+const sizeless: Record<string, { how: number; says: string; never: string }> = {
+  'no build has made it yet': { how: 404, says: 'No image yet.', never: 'These images cannot be read.' },
+  'its history cannot be read': { how: 503, says: 'These images cannot be read.', never: 'No image yet.' },
+};
+for (const [name, { how, says, never }] of Object.entries(sizeless)) {
+  test(`says why there are no sizes of the chosen image, and lets one choose another: ${name}`, async ({
+    page,
+    souschef,
+  }) => {
+    gives(souschef, [imageRow()]);
+    souschef.answers({ [getGetProjectsUrl()]: [TWO] });
+    souschef.fails(historyOf('bundle'), how);
+    await page.goto(HERE);
+    await expect(panel(page, 'Size of each image')).toContainText(says);
+    await expect(page.getByText(never)).toHaveCount(0);
 
-  await choice(page, IMAGE.name).click();
+    await choice(page, IMAGE.name).click();
 
-  await expect(rows(list(page), 'Images')).toHaveText([/orchard #2/]);
-  await expect(page.getByText('No image yet.')).toBeHidden();
-});
+    await expect(rows(list(page), 'Images')).toHaveText([/orchard #2/]);
+    await expect(page.getByText(says)).toHaveCount(0);
+  });
+}
 
 test('shows the software of the latest image that has sizes where the newest has none', async ({ page, souschef }) => {
   const software = [piece('fruit', '2.1', 100, 110, null), piece('moss', null, 4, null, null)];
@@ -428,20 +445,25 @@ test('says nothing of an image while only its name is known', async ({ page, sou
   await expect(rows(list(page), 'Images')).toHaveCount(1);
 });
 
-/** What the page cannot read, and what it is answered. */
-const unreadable: Record<string, [address: string, how: number | 'no answer']> = {
-  'their project': [getGetProjectsUrl(), 503],
-  'their list': [ROWS, 503],
-  'their sizes': [historyOf(IMAGE.name), 503],
-  'their sizes, while nobody answers': [historyOf(IMAGE.name), 'no answer'],
+const sizesOf = (page: Page): Locator => panel(page, 'Size of each image');
+/** What the page cannot read, what it is answered, and where it says so; the other panel stays. */
+const unreadable: Record<
+  string,
+  { address: string; how?: 'no answer'; lacks: (page: Page) => Locator; left?: (page: Page) => Locator }
+> = {
+  'their project': { address: getGetProjectsUrl(), lacks: (page) => page.getByRole('main') },
+  'their list': { address: ROWS, lacks: list, left: (page) => sizesOf(page).getByText('newest 300 MiB') },
+  'their sizes': { address: historyOf(IMAGE.name), lacks: sizesOf, left: (page) => rows(list(page), 'Images') },
+  'their sizes, while nobody answers': { address: historyOf(IMAGE.name), how: 'no answer', lacks: sizesOf },
 };
-for (const [name, [address, how]] of Object.entries(unreadable)) {
+for (const [name, { address, how = 503, lacks, left }] of Object.entries(unreadable)) {
   test(`says that the images cannot be read, and shows them once they can: ${name}`, async ({ page, souschef }) => {
     const unread = page.getByText('These images cannot be read.');
     gives(souschef, [imageRow()]);
     souschef.fails(address, how);
     await page.goto(HERE);
-    await expect(unread).toBeVisible();
+    await expect(lacks(page)).toContainText('These images cannot be read.');
+    if (left) await expect(left(page), 'the other panel stays').toBeVisible();
 
     gives(souschef, [imageRow()]);
     souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });

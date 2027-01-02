@@ -3,12 +3,14 @@
   import type { ImageHistory } from '#lib/boundary';
   import { growth, size } from '#lib/format';
   import { imageSizes, span } from '#lib/sizes';
+  import Loading from './Loading.svelte';
   import Panel from './Panel.svelte';
   import SizeBars from './SizeBars.svelte';
   import Switch from './Switch.svelte';
 
   interface Props {
-    history: ImageHistory;
+    /** Undefined on its way, and null when it cannot be read. */
+    history: ImageHistory | null | undefined;
     /** The names of the images that there are for this kind of machine. */
     names: string[];
     name: string;
@@ -16,7 +18,7 @@
   }
   const { history, names, name, onchoose }: Props = $props();
 
-  const sizes = $derived(imageSizes(history));
+  const sizes = $derived(history ? imageSizes(history) : []);
   const over = $derived(span(sizes));
   const newest = $derived(sizes.at(-1)?.bytes ?? null);
   const figure = $derived(
@@ -36,7 +38,11 @@
   figure={over.known > 0 ? sum : undefined}
   controls={names.length > 1 ? choice : undefined}
 >
-  {#if sizes.length === 0}
+  {#if history === undefined}
+    <Loading within />
+  {:else if history === null}
+    <p class="missing">These images cannot be read.</p>
+  {:else if sizes.length === 0}
     <p class="missing">No image yet.</p>
   {:else if over.known === 0}
     <p class="missing">Not recorded</p>

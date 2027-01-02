@@ -2,7 +2,7 @@
 one scrolls up. -->
 <script lang="ts">
   import { ask } from '#lib/ask';
-  import { getTestOutput, type TestOutput } from '#lib/boundary';
+  import { getTestOutput } from '#lib/boundary';
   import { getLive } from '#lib/live.svelte';
 
   interface Props {
@@ -17,16 +17,14 @@ one scrolls up. -->
   const job = $derived(props.job);
   const run = $derived(props.run);
   const part = $derived(props.part);
-  const printed = $derived(props.printed);
+  const count = $derived(props.printed);
+  const printed = (): number | null => count;
   const live = getLive();
 
-  /** The last answer there was, which stays while there is no newer one. */
-  let kept: TestOutput | null = null;
-  /** What the question is about: with how much the test has printed, so that it is asked again when that changes. */
-  const about = $derived({ job, run, part, printed });
-  const output = live.ask(async () => {
-    kept = (await ask(getTestOutput(about.job, about.run, about.part))) ?? kept;
-    return kept;
+  const output = live.ask(() => {
+    // Its answer does not matter: with it the question is asked again whenever the test has printed more.
+    void printed();
+    return ask(getTestOutput(job, run, part));
   });
 
   const text = $derived(output.latest?.lines?.join('\n') ?? '');

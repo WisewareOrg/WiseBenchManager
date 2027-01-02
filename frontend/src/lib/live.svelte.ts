@@ -1,5 +1,5 @@
 /** What the open page takes from Souschef's event stream, and whether that stream is still heard. */
-import { getContext, setContext, untrack } from 'svelte';
+import { getContext, setContext } from 'svelte';
 import { getGetProjectsUrl, type Status } from './boundary';
 
 const KEY = Symbol('live');
@@ -89,16 +89,23 @@ export class Live {
 
   /**
    * Asks something of the past for as long as the component that asks is there, and again whenever the past or what the
-   * question reads has changed, or the server is back. `latest` is undefined until there is an answer, and an older one
-   * until there is a newer. The question is given it too.
+   * question reads has changed, or the server is back. A question gives null when it fails, and undefined where there is
+   * nothing to ask yet. `latest` is undefined until there is an answer, and null only when none was ever given: one that
+   * there was stays until there is a newer. It is no answer to a question `about` something else.
    */
-  ask<T>(question: (latest: T | undefined) => Promise<T>): { readonly latest: T | undefined } {
-    let latest = $state.raw<T>();
+  ask<T>(
+    question: () => Promise<T | null> | undefined,
+    about: () => string = () => '',
+  ): { readonly latest: T | null | undefined } {
+    let last = $state.raw<{ about: string; answer: T | null }>();
+    const subject = $derived(about());
+    const latest = $derived(last?.about === subject ? last.answer : undefined);
     $effect(() => {
       void this.history();
+      const asked = subject;
       let current = true;
-      void question(untrack(() => latest)).then((answer) => {
-        if (current) latest = answer;
+      void question()?.then((answer) => {
+        if (current) last = { about: asked, answer: answer ?? latest ?? null };
       });
       return () => {
         current = false;

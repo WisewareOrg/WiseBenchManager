@@ -575,6 +575,19 @@ for (const [name, { within, row, graph }] of Object.entries(opening)) {
     await expect.poll(() => told(within(page), graph)).toHaveLength(1);
     await expect(unread).toBeHidden();
     await expect(opener(within(page), row)).toHaveAttribute('aria-expanded', 'true');
+
+    souschef.fails(historyOf(BOOTS), 503);
+    gives(souschef, {
+      margins: [margin({ run: '2' })],
+      reliability: [reliability({ test: BOOTS, passes: 2, runs: 3 })],
+    });
+    const failed = page.waitForResponse((response) => response.url().endsWith(historyOf(BOOTS)));
+    souschef.send('status', status({ history: 3 }));
+    await (await failed).finished();
+    await expect(rows(least(page), 'Tests').first()).toContainText('66 %');
+
+    expect(await told(within(page), graph), 'what was read stays').toHaveLength(1);
+    await expect(unread).toBeHidden();
   });
 }
 

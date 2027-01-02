@@ -1,8 +1,8 @@
 <!-- @component What the past builds of a project for one kind of machine made again although the build caches could have
 held it, and what each of them found there. -->
 <script lang="ts">
-  import { ask, askPages, type Rows } from '#lib/ask';
-  import { type BuildRow, getBuilds, getRebuilt } from '#lib/boundary';
+  import { ask, askPages } from '#lib/ask';
+  import { getBuilds, getRebuilt } from '#lib/boundary';
   import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
   import FoundPanel from './FoundPanel.svelte';
@@ -18,9 +18,7 @@ held it, and what each of them found there. -->
 
   let pages = $state(1);
   const again = live.ask(() => ask(getRebuilt(project, machine)));
-  const list = live.ask((last: Rows<BuildRow> | null | undefined) =>
-    askPages((before) => getBuilds(project, machine, before), pages, last),
-  );
+  const list = live.ask(() => askPages((before) => getBuilds(project, machine, before), pages));
   const made = $derived(again.latest);
   const builds = $derived(list.latest);
 </script>

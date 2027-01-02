@@ -15,49 +15,30 @@
 
   const job = $derived(params.job);
   const number = $derived(params.run);
-  const named = (): string[] => [job, number];
-  /** What was read of the run that the address names, so nothing once it names another. */
-  let read = $derived.by<{ run?: Run; trouble: string }>(() => {
-    void named();
-    return { trouble: '' };
-  });
-  const run = $derived(read.run);
-  /** Why there is no run to show; empty while it is on its way. */
-  const trouble = $derived(read.trouble);
+  /** The run that the address names, or why there is none to show; null when it cannot be read. */
+  async function named(): Promise<{ run?: Run; trouble: string } | null> {
+    const answer = await getRun(job, number).catch(() => ({ status: 503 as const }));
+    if (answer.status === 200) return { run: answer.data, trouble: '' };
+    return answer.status === 404 ? { trouble: 'Souschef does not know this run.' } : null;
+  }
+  // What is read of a past run later changes it.
+  const answer = live.ask(named, () => `${job} ${number}`);
+  const run = $derived(answer.latest?.run);
 
   /** The test that the address names; empty for none. */
   const test = $derived(page.url.searchParams.get('test') ?? '');
   const chosen = $derived(run && chosenPart(run, params.part)?.part);
   /** The kind of machine that the chosen part is for; null while that is not known. */
   const kind = $derived(run && chosen ? { project: run.project, machine: chosen.machine ?? '-' } : null);
-
-  // What is read of a past run later changes it.
-  $effect(() => {
-    void live.history();
-    let current = true;
-    void getRun(job, number)
-      .catch(() => ({ status: 503 as const }))
-      .then((answer) => {
-        if (!current) return;
-        if (answer.status === 200) read = { ...read, run: answer.data };
-        else {
-          const why = answer.status === 404 ? 'Souschef does not know this run.' : 'This run cannot be read.';
-          read = { ...read, trouble: why };
-        }
-      });
-    return () => {
-      current = false;
-    };
-  });
 </script>
 
 <PageHead section={chosen && !isBuild(chosen) ? 'Tests' : 'Builds'} {kind} run={params} />
 <div class="panels">
   {#if run}
     <RunView {run} part={params.part} {test} tab={params.tab} now={live.time} {pageOf} />
-  {:else if trouble}
-    <p>{trouble}</p>
-  {:else}
+  {:else if answer.latest === undefined}
     <Loading />
+  {:else}
+    <p>{answer.latest?.trouble ?? 'This run cannot be read.'}</p>
   {/if}
 </div>

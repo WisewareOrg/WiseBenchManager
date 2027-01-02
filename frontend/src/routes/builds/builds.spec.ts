@@ -23,6 +23,8 @@ const list = (page: Page): Locator => panel(page, 'Builds, run by run');
 const rows = (page: Page): Locator => rowsOf(list(page), 'Builds');
 const failedSteps = (page: Page): Locator => rowsOf(list(page), 'Failed steps');
 const more = (page: Page): Locator => list(page).getByRole('button', { name: 'More', exact: true });
+/** What stands in place of the build times while they are on their way. */
+const loading = (page: Page): Locator => times(page).getByRole('region', { name: 'Loading', exact: true });
 /** What each bar of the build times says. */
 const bars = (page: Page): Promise<Array<string | null>> => told(times(page), 'Build time');
 /** A build by the number of its run. */
@@ -208,8 +210,8 @@ test('shows the times of one product at a time, and every build in the list', as
     [getGetProjectsUrl()]: [project({ machines: [{ machine: 'apple', products: [TOOLS, IMAGE] }] })],
     [ROWS]: { rows: [row(3, { products: [TOOLS] }), row(2), row(1, { products: [] })], next: null },
     [historyOf(IMAGE.name)]: { builds: [pastBuild({ run: '2' })] },
-    [historyOf(TOOLS.name)]: { builds: [pastBuild({ run: '3', durationMs: 47_000 })] },
   });
+  const answerTools = souschef.holds(historyOf(TOOLS.name));
   const product = times(page).getByRole('group', { name: 'Product', exact: true }).getByRole('button');
   const all = [/orchard #3/, /orchard #2/, /orchard #1/];
   await page.goto(HERE);
@@ -222,6 +224,11 @@ test('shows the times of one product at a time, and every build in the list', as
 
   await expect(product.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(product.last()).toHaveAttribute('aria-pressed', 'false');
+  await expect(loading(page), 'the times of the other are gone at once').toBeVisible();
+  expect(await bars(page)).toEqual([]);
+
+  answerTools({ builds: [pastBuild({ run: '3', durationMs: 47_000 })] });
+
   await expect.poll(() => bars(page)).toEqual(['orchard #3, 14 Jan 2030, 09:00, 47 s']);
   await expect(rows(page)).toHaveText(all);
 });
@@ -255,7 +262,8 @@ test('says nothing of the times while only the name of the product is known', as
 
   answerProjects([ORCHARD]);
   await expect.poll(() => souschef.asked()).toContain(`GET ${historyOf(IMAGE.name)}`);
-  await expect(times(page).getByText('Not recorded')).toBeHidden();
+  await expect(loading(page)).toBeVisible();
+  await expect(times(page).getByText(/Not recorded|cannot be read/)).toHaveCount(0);
 
   answerTimes({ builds: [pastBuild()] });
   await expect.poll(() => bars(page)).toHaveLength(1);

@@ -35,7 +35,7 @@ with why it failed if it did. -->
   const job = $derived(run.job);
   const number = $derived(run.run);
   const part = $derived(build.part);
-  const answer = live.ask(async () => (over ? await ask(getBuild(job, number, part)) : undefined));
+  const answer = live.ask(() => (over ? ask(getBuild(job, number, part)) : undefined));
   const detail = $derived(answer.latest);
 
   const tabs = $derived([

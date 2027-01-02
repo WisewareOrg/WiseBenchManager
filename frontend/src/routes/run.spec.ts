@@ -1240,6 +1240,12 @@ test('shows what has changed of a past run once the past has', async ({ page, so
   souschef.send('status', status({ history: 2 }));
 
   await expect.poll(() => lines(list)).toEqual(['report.xml 812 B deleted']);
+
+  souschef.fails(getGetRunUrl(JOB, '7'), 404);
+  souschef.send('status', status({ history: 3 }));
+
+  await expect(page.getByRole('main')).toContainText('Souschef does not know this run.');
+  await expect(list).toHaveCount(0);
 });
 
 /** A run that there is nothing to show of, and what the page says instead. */

@@ -4,16 +4,15 @@ export interface Rows<R> {
   next: string | null;
 }
 
-/** The first pages of a list of the past as one; what was last shown when one of them cannot be read, if only null. */
+/** The first pages of a list of the past as one, or null when one of them cannot be read. */
 export async function askPages<R>(
   page: (before: string) => Promise<{ status: 200; data: Rows<R> } | { status: 404 | 503; data: unknown }>,
   count: number,
-  last: Rows<R> | null | undefined,
 ): Promise<Rows<R> | null> {
   const all: Rows<R> = { rows: [], next: '0' };
   for (let i = 0; i < count && all.next !== null; i++) {
     const answer = await ask(page(all.next));
-    if (!answer) return last ?? null;
+    if (!answer) return null;
     all.rows.push(...answer.rows);
     all.next = answer.next;
   }
