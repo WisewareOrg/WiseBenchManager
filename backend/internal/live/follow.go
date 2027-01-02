@@ -232,10 +232,7 @@ func keepKnown(run *boundary.Run, was *store.Run) {
 	if len(run.Builds)+len(run.Tests) == 0 {
 		run.Builds, run.Tests = append(run.Builds, was.Builds...), append(run.Tests, was.Tests...)
 		for i := range run.Builds {
-			// It can have given some in what nobody has read.
-			if b := &run.Builds[i]; b.State == boundary.PartStateRunning && len(b.Warnings) == 0 {
-				b.Warnings = nil
-			}
+			unwarned(&run.Builds[i])
 		}
 		if run.EndedAt != 0 {
 			closed(run, run.State, run.EndedAt)
@@ -319,6 +316,13 @@ func forget(details map[string]boundary.BuildDetail, builds []string) {
 	}
 }
 
+// unwarned says of a build that is on and has given no warning that this is not known: nobody has read the rest of its log.
+func unwarned(b *boundary.Build) {
+	if b.State == boundary.PartStateRunning && len(b.Warnings) == 0 {
+		b.Warnings = nil
+	}
+}
+
 // closed ends a run of which nobody can read how its parts ended. One that had failed so far has failed, and so has then
 // the run.
 func closed(run *boundary.Run, state boundary.PartState, at console.Time) {
@@ -344,10 +348,7 @@ func closed(run *boundary.Run, state boundary.PartState, at console.Time) {
 	for i := range run.Builds {
 		b := &run.Builds[i]
 		b.Working = []boundary.WorkingStep{}
-		// Nobody has read the rest of its log.
-		if b.State == boundary.PartStateRunning && len(b.Warnings) == 0 {
-			b.Warnings = nil
-		}
+		unwarned(b)
 		end(&b.Part, len(b.Failures) > 0)
 	}
 	for i := range run.Tests {
