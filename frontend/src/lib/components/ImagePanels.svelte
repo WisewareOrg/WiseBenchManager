@@ -3,17 +3,21 @@
   import type { BuildImage, Run } from '#lib/boundary';
   import { count, size, versions } from '#lib/format';
   import { buildBefore } from '#lib/names';
+  import AndMore from './AndMore.svelte';
   import Panel from './Panel.svelte';
 
   const { run, image }: { run: Run; image: BuildImage } = $props();
   const { name, software, since, changes } = $derived(image);
 
-  const FEW = 18;
+  /** How many rows of each list are shown at first. */
+  const FIRST = 18;
   let deep = $state(false);
   let allChanges = $state(false);
   let sought = $state('');
   const held = $derived(software ?? []);
   const found = $derived(held.filter((one) => one.name.toLowerCase().includes(sought.trim().toLowerCase())));
+  const shown = $derived(deep ? found : found.slice(0, FIRST));
+  const changed = $derived(allChanges ? (changes ?? []) : (changes ?? []).slice(0, FIRST));
 
   /** How many changes there are since which image, as far as that is known. */
   const difference = $derived.by(() => {
@@ -42,7 +46,7 @@
   figure={software ? sum : undefined}
   controls={software ? find : undefined}
   {deep}
-  ondeep={found.length > FEW ? () => (deep = !deep) : undefined}
+  ondeep={found.length > FIRST ? () => (deep = !deep) : undefined}
 >
   {#if !software}
     <p class="missing">Not recorded</p>
@@ -52,7 +56,7 @@
     <div>
       <div class="row cells heads of-packages"><span>Software</span><span>Version</span><span>Size</span></div>
       <ul class="list" aria-label={`Software in ${name}`}>
-        {#each deep ? found : found.slice(0, FEW) as one, i (i)}
+        {#each shown as one, i (i)}
           <li class="row cells of-packages">
             <span class="cut" title={one.name}>{one.name}</span>
             <span class="cut second" title={one.version}>{one.version}</span>
@@ -60,6 +64,7 @@
           </li>
         {/each}
       </ul>
+      <AndMore all={found.length} shown={shown.length} />
     </div>
   {/if}
 </Panel>
@@ -68,18 +73,21 @@
   columns={5}
   figure={difference ? before : undefined}
   deep={allChanges}
-  ondeep={changes && changes.length > FEW ? () => (allChanges = !allChanges) : undefined}
+  ondeep={changes && changes.length > FIRST ? () => (allChanges = !allChanges) : undefined}
 >
   {#if none || !changes}
     <p class="missing">{none}</p>
   {:else}
-    <ul class="list" aria-label={`What changed in ${name}`}>
-      {#each allChanges ? changes : changes.slice(0, FEW) as change, i (i)}
-        <li class="row cells of-versions">
-          <span class="cut" title={change.name}>{change.name}</span>
-          <span class="second">{versions(change)}</span>
-        </li>
-      {/each}
-    </ul>
+    <div>
+      <ul class="list" aria-label={`What changed in ${name}`}>
+        {#each changed as change, i (i)}
+          <li class="row cells of-versions">
+            <span class="cut" title={change.name}>{change.name}</span>
+            <span class="second">{versions(change)}</span>
+          </li>
+        {/each}
+      </ul>
+      <AndMore all={changes.length} shown={changed.length} />
+    </div>
   {/if}
 </Panel>

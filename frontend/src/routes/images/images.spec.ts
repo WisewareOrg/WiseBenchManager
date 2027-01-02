@@ -141,7 +141,7 @@ test('draws what takes the space as a map of the newest image, where a piece lea
   await expect(pieces).toContainText(['piece-30', 'piece-31', 'piece-32', 'piece-33']);
   await expect(pieces).toHaveCount(4);
   await find.fill('pear');
-  await expect(shown).toContainText('Nothing by that name.');
+  await expect(shown).toContainText('No software of that name.');
 
   await map.getByRole('button', { name: 'piece-20, 21 MiB' }).click();
   await expect(find, 'a chosen piece is never hidden by what was looked for').toHaveValue('');

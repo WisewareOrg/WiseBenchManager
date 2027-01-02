@@ -399,15 +399,18 @@ const LONG_LISTS: Record<
 for (const [name, { tab, title, list = title, few, first, of }] of Object.entries(LONG_LISTS)) {
   test(`shows the first rows of a long list, and all on demand: ${name}`, async ({ page, souschef }) => {
     const shown = rows(panel(page, title), list);
+    const rest = panel(page, title).getByText(`and ${String(30 - few)} more`, { exact: true });
     gives(souschef, of);
     souschef.answers({ [NEEDS]: { software: [], needs: [] } });
     await page.goto(runPage(JOB, '7', PART, tab || undefined));
     await expect(shown).toHaveCount(few);
     await expect(shown.first()).toContainText(first);
+    await expect(rest).toBeVisible();
 
     await panel(page, title).getByRole('button', { name: 'More', exact: true }).click();
 
     await expect(shown).toHaveCount(30);
+    await expect(rest).toBeHidden();
 
     await panel(page, title).getByRole('button', { name: 'Less', exact: true }).click();
 
@@ -465,13 +468,17 @@ test('finds software in an image by a part of its name', async ({ page, souschef
     version: '1',
     bytes: 1024,
   });
-  gives(souschef, { images: [buildImage({ software: [named('libfruit'), named('Fruit-doc'), named('water')] })] });
+  const stones = Array.from({ length: 20 }, (_, i) => named(`stone-${String(i)}`));
+  gives(souschef, { images: [buildImage({ software: [named('libfruit'), named('Fruit-doc'), ...stones] })] });
   const software = panel(page, 'Software in orchard-image');
   const find = software.getByRole('textbox', { name: 'Find software' });
   await page.goto(runPage(JOB, '7', PART, 'software'));
 
   await find.fill('fruit');
   await expect(rows(software, 'Software in orchard-image')).toHaveText([/libfruit/, /Fruit-doc/]);
+
+  await find.fill('stone');
+  await expect(software).toContainText('and 2 more');
 
   await find.fill('pear');
   await expect(software).toContainText('No software of that name.');

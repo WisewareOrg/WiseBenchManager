@@ -1,9 +1,10 @@
 <!-- @component The software in an image by its size, each piece with how it changed from image to image. -->
 <script lang="ts">
   import type { ImageHistory, SoftwareHistory } from '#lib/boundary';
-  import { count, growth, size } from '#lib/format';
+  import { growth, size } from '#lib/format';
   import { pressed } from '#lib/rows';
   import { asOf, latestSized, type ListView, pieceSizes, span } from '#lib/sizes';
+  import AndMore from './AndMore.svelte';
   import Icon from './Icon.svelte';
   import Panel from './Panel.svelte';
   import SizeBars from './SizeBars.svelte';
@@ -105,11 +106,8 @@
           </li>
         {/each}
       </ul>
-      {#if found.length === 0}
-        <p class="row missing">Nothing by that name.</p>
-      {:else if found.length > shown.length}
-        <p class="row minor">{`and ${count(found.length - shown.length)} more`}</p>
-      {/if}
+      {#if found.length === 0}<p class="row missing">No software of that name.</p>{/if}
+      <AndMore all={found.length} shown={shown.length} />
     </div>
   {/if}
 </Panel>

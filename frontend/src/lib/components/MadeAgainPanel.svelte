@@ -2,7 +2,8 @@
 the most first. -->
 <script lang="ts">
   import type { MadeAgain } from '#lib/boundary';
-  import { average, count } from '#lib/format';
+  import { average } from '#lib/format';
+  import AndMore from './AndMore.svelte';
   import Panel from './Panel.svelte';
 
   interface Props {
@@ -50,9 +51,7 @@ the most first. -->
           </li>
         {/each}
       </ul>
-      {#if all.length > shown.length}
-        <p class="row minor">{`and ${count(all.length - shown.length)} more`}</p>
-      {/if}
+      <AndMore all={all.length} shown={shown.length} />
     </div>
   {:else}
     <p class="missing">{none}</p>

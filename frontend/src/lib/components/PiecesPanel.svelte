@@ -3,6 +3,7 @@ came from the caches too. Pressing one chooses it. -->
 <script lang="ts">
   import type { Rebuilt } from '#lib/boundary';
   import { average, count } from '#lib/format';
+  import AndMore from './AndMore.svelte';
   import Panel from './Panel.svelte';
 
   interface Props {
@@ -15,7 +16,8 @@ came from the caches too. Pressing one chooses it. -->
   }
   const { made, reused, chosen, onchoose }: Props = $props();
 
-  const FEW = 12;
+  /** How many pieces are shown at first. */
+  const FIRST = 12;
   let deep = $state(false);
   let sought = $state('');
 
@@ -30,6 +32,7 @@ came from the caches too. Pressing one chooses it. -->
       ({ software }) => software.toLowerCase().includes(words),
     );
   });
+  const shown = $derived(deep ? found : found.slice(0, FIRST));
   const none = $derived.by(() => {
     if (sought.trim()) return 'No software of that name.';
     return made ? 'Nothing.' : 'Not recorded';
@@ -42,27 +45,30 @@ came from the caches too. Pressing one chooses it. -->
   title="Made again"
   figure={made ? sum : undefined}
   {deep}
-  ondeep={found.length > FEW ? () => (deep = !deep) : undefined}
+  ondeep={found.length > FIRST ? () => (deep = !deep) : undefined}
 >
   <input class="find" type="text" placeholder="Find" aria-label="Find software" bind:value={sought} />
   {#if found.length === 0}
     <p class="missing">{none}</p>
   {:else}
-    <ul class="list" aria-label="Made again">
-      {#each deep ? found : found.slice(0, FEW) as { software, took } (software)}
-        <li>
-          <button
-            class="row cells opens of-pieces"
-            aria-pressed={software === chosen}
-            onclick={() => {
-              onchoose(software);
-            }}
-          >
-            <span class="cut" title={software}>{software}</span>
-            <span>{took}</span>
-          </button>
-        </li>
-      {/each}
-    </ul>
+    <div>
+      <ul class="list" aria-label="Made again">
+        {#each shown as { software, took } (software)}
+          <li>
+            <button
+              class="row cells opens of-pieces"
+              aria-pressed={software === chosen}
+              onclick={() => {
+                onchoose(software);
+              }}
+            >
+              <span class="cut" title={software}>{software}</span>
+              <span>{took}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <AndMore all={found.length} shown={shown.length} />
+    </div>
   {/if}
 </Panel>

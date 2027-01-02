@@ -384,6 +384,7 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .timed { display: grid; grid-template-columns: var(--label) minmax(0, 1fr) var(--end); gap: var(--s2); align-items: center; width: 100%; min-height: 22px; font-size: 12px; text-align: left; }
 .timed > :nth-child(3) { text-align: right; white-space: nowrap; }
 .timed.opens { color: inherit; border-radius: 0; }
+.timeline > .row { padding-inline: 0; }
 .load { margin-bottom: 6px; }
 .load > :nth-child(3) { white-space: normal; }
 .load > svg { display: block; width: 100%; height: 46px; background: var(--ground); border-radius: 3px; }

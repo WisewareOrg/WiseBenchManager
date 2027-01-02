@@ -5,6 +5,7 @@ piece of software. A moment can be pointed at, which reads out what was in use t
   import { duration, share } from '#lib/format';
   import { COLOURS, colourOf, pieces, ticks } from '#lib/builds';
   import { pressed } from '#lib/rows';
+  import AndMore from './AndMore.svelte';
   import Key from './Key.svelte';
   import LoadGraph from './LoadGraph.svelte';
   import Panel from './Panel.svelte';
@@ -19,7 +20,8 @@ piece of software. A moment can be pointed at, which reads out what was in use t
   }
   const { build, detail, why }: Props = $props();
 
-  const FEW = 24;
+  /** How many pieces are shown at first. */
+  const FIRST = 24;
   const LONGEST = 'Longest first';
   let order = $state(LONGEST);
   let deep = $state(false);
@@ -28,7 +30,7 @@ piece of software. A moment can be pointed at, which reads out what was in use t
 
   const all = $derived(pieces(detail.steps ?? []));
   const shown = $derived.by(() => {
-    const some = deep ? all : all.slice(0, FEW);
+    const some = deep ? all : all.slice(0, FIRST);
     return order === LONGEST ? some : some.toSorted((a, b) => a.start - b.start);
   });
   const again = $derived(new Set(detail.rebuilt?.map(({ software }) => software)));
@@ -85,7 +87,7 @@ piece of software. A moment can be pointed at, which reads out what was in use t
   figure={took}
   controls={all.length > 1 ? choice : undefined}
   {deep}
-  ondeep={all.length > FEW ? () => (deep = !deep) : undefined}
+  ondeep={all.length > FIRST ? () => (deep = !deep) : undefined}
 >
   <div class="timeline" role="presentation" onpointermove={follow} onmouseleave={() => (pointed = undefined)}>
     <LoadGraph title="Processor in use" shares={processor} length={length / stretch} {at} {moment} />
@@ -120,6 +122,7 @@ piece of software. A moment can be pointed at, which reads out what was in use t
           />
         {/each}
       </ul>
+      <AndMore all={all.length} shown={shown.length} />
       <Key meanings={COLOURS.filter(({ colour }) => colours.has(colour))} />
     {/if}
     <div class="over" bind:this={axis}>

@@ -5,18 +5,21 @@ most first. -->
   import { outputsOf } from '#lib/builds';
   import { count } from '#lib/format';
   import { pressed } from '#lib/rows';
+  import AndMore from './AndMore.svelte';
   import Icon from './Icon.svelte';
   import Panel from './Panel.svelte';
 
   const { outputs }: { outputs: Output[] | null } = $props();
 
-  const FEW = 12;
+  /** How many pieces of software are shown at first. */
+  const FIRST = 12;
   let deep = $state(false);
   /** The software whose row is open; empty for none. */
   let open = $state('');
 
   const made = $derived(outputs ?? []);
   const all = $derived(outputsOf(made));
+  const shown = $derived(deep ? all : all.slice(0, FIRST));
   const most = $derived(Math.max(...all.map(({ steps }) => steps.length)));
 </script>
 
@@ -27,7 +30,7 @@ most first. -->
   columns={8}
   figure={all.length > 0 ? sum : undefined}
   {deep}
-  ondeep={all.length > FEW ? () => (deep = !deep) : undefined}
+  ondeep={all.length > FIRST ? () => (deep = !deep) : undefined}
 >
   {#if !outputs}
     <p class="missing">Not recorded</p>
@@ -37,7 +40,7 @@ most first. -->
     <div>
       <div class="row cells heads of-outputs"><span>Software</span><span></span><span>Outputs</span></div>
       <ul class="opening" aria-label="Outputs made again">
-        {#each deep ? all : all.slice(0, FEW) as { software, steps } (software)}
+        {#each shown as { software, steps } (software)}
           <li>
             <button
               class="row cells opens of-outputs"
@@ -53,6 +56,7 @@ most first. -->
           </li>
         {/each}
       </ul>
+      <AndMore all={all.length} shown={shown.length} />
     </div>
   {/if}
 </Panel>
