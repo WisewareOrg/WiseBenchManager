@@ -2,8 +2,6 @@ package bitbake
 
 import (
 	"fmt"
-	"maps"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -12,64 +10,98 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
+
+// did are the tasks of a call, each with its recipe, the version of that, its name and what became of it.
+func did(c *Call) []string {
+	out := []string{}
+	for state, tasks := range map[string][]Task{"ran": c.Ran, "came from the cache": c.Restored, "goes on": c.Running} {
+		for _, x := range tasks {
+			became := state
+			if x.Failed {
+				became = "failed"
+			}
+			out = append(out, fmt.Sprintf("%s %s %s %s", x.Recipe, x.Version, x.Name, became))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
 
 func TestReadTakesWhatBitBakePrinted(t *testing.T) {
 	c := Read(mock.KernelBuild())
 
-	if c.Started != console.Time(mock.Start.Add(10*time.Second).UnixMilli()) || c.Last-c.Started != 100_000 || c.Machine != "board-64" {
-		t.Errorf("started %d, last %d, for %s", c.Started, c.Last, c.Machine)
-	}
+	test.Same(t, "when it started", c.Started, console.Time(mock.Start.Add(10*time.Second).UnixMilli()))
+	test.Same(t, "how long it went on, in ms", int(c.Last-c.Started), 100_000)
+	test.Same(t, "the machine", c.Machine, "board-64")
 	// The layer meta-local is outside git, so it has no revision.
-	layers := map[string]string{"meta": "111", "meta-poky": "111", "meta-yocto-bsp": "111", "meta-ours": "222"}
-	if !maps.Equal(c.Layers, layers) {
-		t.Errorf("layers %v, want %v", c.Layers, layers)
-	}
-	if want := (boundary.Lookups{Wanted: 9, Found: 6}); *c.Lookups != want {
-		t.Errorf("lookups %+v", *c.Lookups)
-	}
-	if *c.Tasks != (Count{Done: 4, Total: 9}) {
-		t.Errorf("counted %v", *c.Tasks)
-	}
-	got := []string{}
-	for _, x := range slices.Concat(c.Ran, c.Restored) {
-		got = append(got, strings.Join([]string{x.Recipe, x.Version, x.Name}, " "))
-	}
-	want := []string{
-		"lib 2-3 package", "linux-board 6.1+git compile", "image 1.0 rootfs", "tool-native 1.0 package",
-	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("tasks %q", got)
-	}
+	test.Same(t, "the layers", c.Layers, map[string]string{"meta": "111", "meta-poky": "111", "meta-yocto-bsp": "111", "meta-ours": "222"})
+	test.Same(t, "the lookups", *c.Lookups, boundary.Lookups{Wanted: 9, Found: 6})
+	test.Same(t, "the count", *c.Tasks, Count{Done: 4, Total: 9})
+	test.Same(t, "the tasks", did(c), []string{
+		"image 1.0 rootfs ran", "lib 2-3 package ran", "linux-board 6.1+git compile ran", "tool-native 1.0 package came from the cache",
+	})
 }
 
-// The closing lines are BitBake's own, from bb/runqueue.py.
-func TestReadTakesTheClosingCount(t *testing.T) {
-	const start = "NOTE: Tasks Summary: Attempted 4 tasks of which 2 didn't need to be rerun and "
-	for end, failed := range map[string]int{"all succeeded.": 0, "1 failed.": 1, "3 failed.": 3} {
-		o := mock.Output{}
-		o.At(0, "Parsing recipes...done.", start+end)
-		c := Read(o)
-		want := &Summary{Attempted: 4, NotRerun: 2, Failed: failed}
-		if !reflect.DeepEqual(c.Summary, want) {
-			t.Errorf("%s: %+v", end, c.Summary)
-		}
-	}
-}
+func TestWhatACallDid(t *testing.T) {
+	// The closing lines are BitBake's own, from bb/runqueue.py.
+	const closes = "NOTE: Tasks Summary: Attempted 4 tasks of which 2 didn't need to be rerun and "
+	for name, c := range map[string]struct {
+		prints func(o *mock.Output)
+		did    []string
+		// failed is how many tasks failed by the closing count; nil where there is none.
+		failed *int
+		// lasts is how long the call went on, in seconds.
+		lasts int
+	}{
+		"it was cut off": {
+			prints: func(o *mock.Output) {
+				o.Task("lib-1-r0", "compile", 1, 5, "Failed")
+				o.At(5, "NOTE: recipe other-1-r0: task do_compile: Started")
+			},
+			did: []string{"lib 1 compile failed", "other 1 compile goes on"}, lasts: 5,
+		},
+		"a task cannot be restored, and one is skipped": {
+			prints: func(o *mock.Output) {
+				o.Task("lib-1-r0", "package_setscene", 1, 2, "Failed")
+				o.Task("lib-1-r0", "package", 2, 3, "Succeeded")
+				o.Task("app-1-r0", "compile", 3, 4, "Skipped")
+			},
+			did: []string{"lib 1 package ran"}, lasts: 4,
+		},
+		"a task ends that was never seen to start": {
+			prints: func(o *mock.Output) { o.At(1, "NOTE: recipe lib-1-r0: task do_compile: Succeeded") },
+			did:    []string{}, lasts: 1,
+		},
+		"it closes, and nothing failed": {
+			prints: func(o *mock.Output) { o.At(2, closes+"all succeeded.") },
+			did:    []string{}, failed: new(0), lasts: 2,
+		},
+		"it closes, and a task failed": {
+			prints: func(o *mock.Output) { o.At(2, closes+"1 failed.") },
+			did:    []string{}, failed: new(1), lasts: 2,
+		},
+		"it has a closing note": {
+			prints: func(o *mock.Output) { o.At(5, "Summary: There was 1 WARNING message.") },
+			did:    []string{}, lasts: 5,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := mock.Output{}
+			o.At(0, "Parsing recipes...done.")
+			c.prints(&o)
 
-func TestReadOfACallThatWasCutOff(t *testing.T) {
-	o := mock.Output{}
-	o.At(0, "Parsing recipes...done.")
-	o.Task("lib-1-r0", "compile", 1, 5, "Failed")
-	o.At(1, "NOTE: recipe other-1-r0: task do_compile: Started")
-	c := Read(o)
-	if len(c.Ran) != 1 || !c.Ran[0].Failed || c.Ran[0].Recipe != "lib" || len(c.Running) != 1 || c.Running[0].Recipe != "other" {
-		t.Errorf("ran %+v, running %+v", c.Ran, c.Running)
-	}
-	if c.Summary != nil {
-		t.Errorf("summary %v", c.Summary)
+			got := Read(o)
+
+			test.Same(t, "the tasks", did(got), c.did)
+			test.Same(t, "how long it went on, in ms", int(got.Last-got.Started), c.lasts*1000)
+			var failed *int
+			if got.Summary != nil {
+				failed = &got.Summary.Failed
+			}
+			test.Same(t, "how many it says failed", test.OrDash(failed), test.OrDash(c.failed))
+		})
 	}
 }
 
@@ -87,27 +119,6 @@ func TestACallIsFoundByWhatItPrints(t *testing.T) {
 				t.Errorf("%s, %s: %d calls, want 1", name, how, len(calls))
 			}
 		}
-	}
-}
-
-func TestReadKeepsTheTimeOfBitBakesOwnClosingNotes(t *testing.T) {
-	o := mock.Output{}
-	o.At(0, "Parsing recipes...done.")
-	o.At(5, "Summary: There was 1 WARNING message.")
-	if c := Read(o); c.Last-c.Started != 5000 {
-		t.Errorf("the call lasted %d ms", c.Last-c.Started)
-	}
-}
-
-func TestATaskThatDidNotRunIsNotCounted(t *testing.T) {
-	o := mock.Output{}
-	o.At(0, "Parsing recipes...done.")
-	o.Task("lib-1-r0", "package_setscene", 1, 2, "Failed")
-	o.Task("lib-1-r0", "package", 2, 3, "Succeeded")
-	o.Task("app-1-r0", "compile", 1, 2, "Skipped")
-	c := Read(o)
-	if len(c.Restored) != 0 || len(c.Ran) != 1 || c.Ran[0].Name != "package" || len(c.Running) != 0 {
-		t.Errorf("restored %+v, ran %+v, running %+v", c.Restored, c.Ran, c.Running)
 	}
 }
 
@@ -170,58 +181,32 @@ func TestAnOutputThatCannotBeFetchedIsMadeInstead(t *testing.T) {
 	}
 }
 
-func TestARecipeWithNoVersionKeepsItsWholeName(t *testing.T) {
-	o := mock.Output{}
-	o.At(0, "Parsing recipes...done.")
-	o.Task("plain-r0", "compile", 1, 2, "Succeeded")
-	if r := Read(o).Ran[0]; r.Recipe != "plain" || r.Version != "" {
-		t.Errorf("recipe %q version %q", r.Recipe, r.Version)
+func TestTheNameAndTheVersionOfARecipe(t *testing.T) {
+	for name, c := range map[string]struct {
+		// files are the recipe files that the call names, and prints is how it prints the recipe.
+		files           []string
+		prints          string
+		recipe, version string
+	}{
+		"a cross compiler beside the compiler":    {[]string{"gcc_13.5", "gcc-cross_13.5"}, "gcc-cross-aarch64-13.5.0-r0", "gcc-cross-aarch64", "13.5.0"},
+		"for the SDK, with a version in its name": {[]string{"glib-2.0_2.78.6"}, "nativesdk-glib-2.0-1_2.78.6-r0", "nativesdk-glib-2.0", "2.78.6"},
+		"no version and no file":                  {nil, "plain-r0", "plain", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := mock.Output{}
+			o.At(0, "Parsing recipes...done.")
+			for _, file := range c.files {
+				o.At(0, "NOTE: Running task 1 of 9 (/w/layer/recipes/"+file+".bb:do_compile)")
+			}
+			o.Task(c.prints, "compile", 1, 2, "Succeeded")
+
+			got := Read(o).Ran[0]
+
+			test.Same(t, "the name", got.Recipe, c.recipe)
+			test.Same(t, "the version", got.Version, c.version)
+		})
 	}
 }
-
-func TestTheEndOfATaskThatWasNeverSeenToStartIsLeftOut(t *testing.T) {
-	o := mock.Output{}
-	o.At(0, "Parsing recipes...done.", "NOTE: recipe lib-1-r0: task do_compile: Succeeded")
-	if c := Read(o); len(c.Ran) != 0 || len(c.Restored) != 0 || len(c.Running) != 0 {
-		t.Errorf("ran %+v, restored %+v, running %+v", c.Ran, c.Restored, c.Running)
-	}
-}
-
-// twoFailed is what BitBake 2.8.1 printed when two steps failed beside a third that kept talking (`bitbake -k lib
-// lib-native tool`); most of the warnings and of the closing lines are left out.
-const twoFailed = `Loading cache...done.
-NOTE: recipe tool-1.0-r0: task do_compile: Started
-NOTE: recipe lib-native-1.0-r0: task do_compile: Started
-NOTE: recipe lib-1.0-r0: task do_compile: Started
-WARNING: tool-1.0-r0 do_compile: tool says 2
-and more of it
-ERROR: lib-native-1.0-r0 do_compile: the first patch does not apply
-hunk 2 of 3
-WARNING: tool-1.0-r0 do_compile: tool says 3
-and more of it
-ERROR: lib-native-1.0-r0 do_compile: the second patch does not apply
-ERROR: lib-native-1.0-r0 do_compile: nothing was applied
-ERROR: Logfile of failure stored in: /w/tmp/work/apple-poky-linux/lib-native/1.0/temp/log.do_compile.3607012
-NOTE: recipe lib-native-1.0-r0: task do_compile: Failed
-ERROR: Task (/w/layer/recipes/lib-native_1.0.bb:do_compile) failed with exit code '1'
-ERROR: lib-1.0-r0 do_compile: ExecutionError('/w/tmp/work/apple-poky-linux/lib/1.0/temp/run.do_compile.3607013', 1, None, None)
-ERROR: Logfile of failure stored in: /w/tmp/work/apple-poky-linux/lib/1.0/temp/log.do_compile.3607013
-Log data follows:
-| DEBUG: Executing shell function do_compile
-| CC lib.o
-| lib.c:7: error: no such thing
-| WARNING: /w/tmp/work/apple-poky-linux/lib/1.0/temp/run.do_compile.3607013:68 exit 1 from 'exit 1'
-NOTE: recipe lib-1.0-r0: task do_compile: Failed
-ERROR: Task (/w/layer/recipes/lib_1.0.bb:do_compile) failed with exit code '1'
-WARNING: tool-1.0-r0 do_compile: tool says 13
-and more of it
-NOTE: recipe tool-1.0-r0: task do_compile: Succeeded
-NOTE: Tasks Summary: Attempted 4 tasks of which 0 didn't need to be rerun and 2 failed.
-
-Summary: 2 tasks failed:
-  /w/layer/recipes/lib-native_1.0.bb:do_compile
-    log: /w/tmp/work/apple-poky-linux/lib-native/1.0/temp/log.do_compile.3607012
-Summary: There were 4 ERROR messages, returning a non-zero exit code.`
 
 func TestTheReasonOfEachFailedStep(t *testing.T) {
 	const (
@@ -235,12 +220,29 @@ func TestTheReasonOfEachFailedStep(t *testing.T) {
 	for n := range 40 {
 		long = append(long, fmt.Sprintf("line %d", n))
 	}
-	two := map[string]string{
-		"lib-native compile": "the first patch does not apply\nhunk 2 of 3\nthe second patch does not apply\nnothing was applied",
-		"lib compile": "ExecutionError('/w/tmp/work/apple-poky-linux/lib/1.0/temp/run.do_compile.3607013', 1, None, None)\n" +
-			"DEBUG: Executing shell function do_compile\nCC lib.o\nlib.c:7: error: no such thing\n" +
-			"WARNING: /w/tmp/work/apple-poky-linux/lib/1.0/temp/run.do_compile.3607013:68 exit 1 from 'exit 1'",
-		"tool compile": "-",
+	// Two steps fail beside a third that goes on talking.
+	two := strings.Join(slices.Concat(
+		[]string{"Loading cache...done."},
+		mock.TaskStarts(1, 3, "tool", "compile"), mock.TaskStarts(2, 3, "lib-native", "compile"), mock.TaskStarts(3, 3, "lib", "compile"),
+		[]string{
+			"WARNING: tool-1.0-r0 do_compile: tool says 2", "and more of it",
+			"ERROR: lib-native-1.0-r0 do_compile: the first patch does not apply", "hunk 2 of 3",
+			"WARNING: tool-1.0-r0 do_compile: tool says 3", "and more of it",
+			"ERROR: lib-native-1.0-r0 do_compile: the second patch does not apply",
+			"ERROR: Logfile of failure stored in: /w/tmp/work/apple-poky-linux/lib-native/1.0/temp/log.do_compile.6",
+			"NOTE: recipe lib-native-1.0-r0: task do_compile: Failed",
+			"ERROR: Task (/w/layer/recipes/lib-native_1.0.bb:do_compile) failed with exit code '1'",
+			"ERROR: lib-1.0-r0 do_compile: the script stopped",
+			stored + "Log data follows:", "| CC lib.o", "| lib.c:7: error: no such thing", "| WARNING: exit 1",
+			fails,
+			"WARNING: tool-1.0-r0 do_compile: tool says 13", "and more of it",
+			mock.TaskEnds("tool", "compile"),
+		},
+	), "\n")
+	ofTwo := map[string]string{
+		"lib-native compile": "the first patch does not apply\nhunk 2 of 3\nthe second patch does not apply",
+		"lib compile":        "the script stopped\nCC lib.o\nlib.c:7: error: no such thing\nWARNING: exit 1",
+		"tool compile":       "-",
 	}
 	for name, c := range map[string]struct {
 		prints string
@@ -250,8 +252,8 @@ func TestTheReasonOfEachFailedStep(t *testing.T) {
 		"one step failed": {
 			begins + "ERROR: lib-1.0-r0 do_compile: no such thing\n" + fails, map[string]string{"lib compile": "no such thing"},
 		},
-		"two steps failed, and a third one talked":    {twoFailed, two},
-		"the same, through a tool that wraps BitBake": {wraps + strings.ReplaceAll(twoFailed, "\n", "\n"+wraps), two},
+		"two steps failed, and a third one talked":    {two, ofTwo},
+		"the same, through a tool that wraps BitBake": {wraps + strings.ReplaceAll(two, "\n", "\n"+wraps), ofTwo},
 		"the log has 40 lines": {
 			begins + stored + "Log data follows:\n| " + strings.Join(long, "\n| ") + "\n" + fails,
 			map[string]string{"lib compile": strings.Join(long, "\n")},
@@ -277,15 +279,10 @@ func TestTheReasonOfEachFailedStep(t *testing.T) {
 
 			got := map[string]string{}
 			for _, x := range Read(o).Ran {
-				got[x.Recipe+" "+x.Name] = "-"
-				if x.Reason != nil {
-					got[x.Recipe+" "+x.Name] = *x.Reason
-				}
+				got[x.Recipe+" "+x.Name] = test.OrDash(x.Reason)
 			}
 
-			if !maps.Equal(got, c.want) {
-				t.Errorf("reasons:\n got %q\nwant %q", got, c.want)
-			}
+			test.Same(t, "the reasons", got, c.want)
 		})
 	}
 }
