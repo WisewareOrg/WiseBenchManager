@@ -2,9 +2,7 @@ package live_test
 
 import (
 	"fmt"
-	"log"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -253,9 +251,7 @@ func TestARunWhoseDataTheStorageRefusesHoldsUpNoOther(t *testing.T) {
 			onMockClock(t, func(t *testing.T, h *reader) {
 				const details = "/jenkins/job/clover/1"
 				const refused = "the storage refuses the figures of clover #1"
-				var logged strings.Builder
-				log.SetOutput(&logged)
-				t.Cleanup(func() { log.SetOutput(os.Stderr) })
+				logged := test.Logged(t)
 				h.start() // makes the tables
 				h.stop()
 				back := test.Unfit(t, h.database, "clover", code)

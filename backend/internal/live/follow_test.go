@@ -313,7 +313,7 @@ func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 				console.Step(console.Stage(lane, "compile (apple)", "bigbox"), c.build...)
 				if c.tests != nil {
 					console.Step(console.Stage(lane, "check (apple)", "rig"),
-						append([]string{"+ pytest -v checks", "===== test session starts =====", "collected 2 items"}, c.tests...)...)
+						append(mock.Pytest(), c.tests...)...)
 				}
 				h.start()
 				h.wait()
@@ -388,6 +388,8 @@ func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 		h.wait()
 		run.Delete()
 	}
+	var notKnown []string
+	unknown := []string{"apple 1: apple.compile unknown, 1 of 5", "apple 1: apple.check notrun"}
 	for name, c := range map[string]struct {
 		runs func(m *mock.Mock) *mock.Run
 		// then is what happens once the log is gone; nil for nothing.
@@ -395,24 +397,29 @@ func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 		ends func(h *reader, run *mock.Run)
 		// state is how the run stands in the end.
 		state string
-		// want are the warnings of its build, nil where they are not known.
+		// want are the warnings of its build.
 		want []string
 		// parts is how they stand in the end; nil where a row does not ask.
 		parts []string
 	}{
-		"it had given no warning": {bakes(), nil, vanishes, "unknown", nil, nil},
-		"it had given one":        {bakes("WARNING: " + oddFile), nil, vanishes, "unknown", []string{"1 " + oddFile}, nil},
-		"it had given no warning, and then it ended": {bakes(), nil, passes, "passed", nil,
-			[]string{"apple 1: apple.compile unknown, 1 of 5", "apple 1: apple.check notrun"}},
-		"it had given none, and ended while Souschef was off": {bakes(), nil, passesUnseen, "passed", nil,
-			[]string{"apple 1: apple.compile unknown, 1 of 5", "apple 1: apple.check notrun"}},
-		"it had given none, and Souschef started again before it ended": {bakes(), restarts, passes, "passed", nil,
-			[]string{"apple 1: apple.compile unknown, 1 of 5", "apple 1: apple.check notrun"}},
-		"it had ended without one": {bakes(mock.Closes), nil, passes, "passed", []string{}, nil},
-		"it had ended without one, and its run ended while Souschef was off": {bakes(mock.Closes), nil, passesUnseen, "passed", []string{},
-			[]string{"apple 1: apple.compile passed, 1 of 5", "apple 1: apple.check notrun"}},
-		"a build in a test had given no warning":  {bakesInATest(), nil, passes, "passed", nil, nil},
-		"a build in a test had ended without one": {bakesInATest(mock.Closes), nil, passes, "passed", []string{}, nil},
+		"it had given no warning": {runs: bakes(), ends: vanishes, state: "unknown", want: notKnown},
+		"it had given one":        {runs: bakes("WARNING: " + oddFile), ends: vanishes, state: "unknown", want: []string{"1 " + oddFile}},
+		"it had given no warning, and then it ended": {
+			runs: bakes(), ends: passes, state: "passed", want: notKnown, parts: unknown,
+		},
+		"it had given none, and ended while Souschef was off": {
+			runs: bakes(), ends: passesUnseen, state: "passed", want: notKnown, parts: unknown,
+		},
+		"it had given none, and Souschef started again before it ended": {
+			runs: bakes(), then: restarts, ends: passes, state: "passed", want: notKnown, parts: unknown,
+		},
+		"it had ended without one": {runs: bakes(mock.Closes), ends: passes, state: "passed", want: []string{}},
+		"it had ended without one, and its run ended while Souschef was off": {
+			runs: bakes(mock.Closes), ends: passesUnseen, state: "passed", want: []string{},
+			parts: []string{"apple 1: apple.compile passed, 1 of 5", "apple 1: apple.check notrun"},
+		},
+		"a build in a test had given no warning":  {runs: bakesInATest(), ends: passes, state: "passed", want: notKnown},
+		"a build in a test had ended without one": {runs: bakesInATest(mock.Closes), ends: passes, state: "passed", want: []string{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			onMockClock(t, func(t *testing.T, h *reader) {
