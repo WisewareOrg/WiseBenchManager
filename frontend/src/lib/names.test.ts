@@ -12,6 +12,7 @@ it.each([
   [`pr-604-${COMMIT}${'0'.repeat(24)}`, '12', 'pr-604 #12'],
   [`pr-604-${COMMIT.slice(1)}`, '1', `pr-604-${COMMIT.slice(1)} #1`],
   [`pr-604-${COMMIT}0`, '1', `pr-604-${COMMIT}0 #1`],
+  ['100%', '1', '100% #1'],
 ])('names a run of %s, number %s', (job, run, name) => {
   expect(runName(job, run)).toBe(name);
 });
