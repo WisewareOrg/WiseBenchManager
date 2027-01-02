@@ -41,6 +41,12 @@ func newKey() *rsa.PrivateKey {
 	return key
 }
 
+// registered are the addresses that a browser is sent back to, as a provider sends nobody anywhere else.
+var registered = map[string]string{
+	"https://souschef.example.com/auth/callback": "https://souschef.example.com/auth/callback",
+	"http://localhost:18090/auth/callback":       "http://localhost:18090/auth/callback",
+}
+
 // NewProvider is a provider that signs in ann, who is in the group bench.
 func NewProvider(at, secret string) *Provider {
 	return &Provider{At: at, Secret: secret, Who: "ann", Token: object{}, Info: object{"groups": []string{"bench"}}}
@@ -74,7 +80,7 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if p.Refuses {
 			back = url.Values{"state": {q.Get("state")}, "error": {"access_denied"}}
 		}
-		http.Redirect(w, r, q.Get("redirect_uri")+"?"+back.Encode(), http.StatusSeeOther) //nolint:gosec // a mock provider
+		http.Redirect(w, r, registered[q.Get("redirect_uri")]+"?"+back.Encode(), http.StatusSeeOther)
 		return
 	case "/token":
 		client, secret, _ := r.BasicAuth()
