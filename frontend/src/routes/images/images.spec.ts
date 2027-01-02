@@ -300,8 +300,7 @@ const alike: Record<string, { of: Partial<ImageRow>; next?: string; says: string
 };
 for (const [name, { of, next = null, says, never }] of Object.entries(alike)) {
   test(`says why no image is listed: ${name}`, async ({ page, souschef }) => {
-    gives(souschef, [imageRow(of)]);
-    souschef.answers({ [ROWS]: { rows: [imageRow(of)], next } });
+    souschef.answers({ [ROWS]: { rows: [imageRow(of)], next }, [historyOf(IMAGE)]: imageHistory() });
 
     await page.goto(HERE);
 
