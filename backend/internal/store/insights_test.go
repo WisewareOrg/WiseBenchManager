@@ -85,8 +85,13 @@ func stateOf(letter rune) boundary.PartState {
 	return boundary.PartStateFailed
 }
 
+// resultOf is the result of a test, which is in the file `a.py` unless its name begins with another, as in `b.py::test_a`.
 func resultOf(test string, letter rune) boundary.Result {
-	out := boundary.Result{Test: "a.py::" + test, File: "a.py", Name: test, Values: []boundary.Value{}, Outcome: map[rune]boundary.ResultOutcome{
+	file, name, apart := strings.Cut(test, "::")
+	if !apart {
+		file, name = "a.py", test
+	}
+	out := boundary.Result{Test: file + "::" + name, File: file, Name: name, Values: []boundary.Value{}, Outcome: map[rune]boundary.ResultOutcome{
 		'P': boundary.ResultOutcomePassed, 'E': boundary.ResultOutcomeError, 'S': boundary.ResultOutcomeSkipped, 'U': boundary.ResultOutcomeUnfinished,
 	}[letter]}
 	out.Outcome = cmp.Or(out.Outcome, boundary.ResultOutcomeFailed)
@@ -335,7 +340,10 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 	)
 	slices.Reverse(orchards) // the order they were stored in tells nothing
 	s.hold(orchards...)
-	s.hold(history(meadow, line{machine: "apple", test: "test_a", results: "P", values: []measured{{"boot time", "30", "max 60"}, {"errors", "7", "max 0"}}})...)
+	s.hold(history(meadow,
+		line{machine: "apple", test: "test_a", results: "P", values: []measured{{"boot time", "30", "max 60"}, {"errors", "7", "max 0"}}},
+		line{machine: "apple", test: "b.py::test_a", results: "P", values: []measured{{"boot time", "15", "max 60"}, {"errors", "3", "max 0"}}},
+	)...)
 
 	for _, c := range []struct {
 		project, machine string
@@ -365,7 +373,9 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 		{orchard, "pear",
 			[]string{"image size 198 in orchard 2, left 0.5 0.01", "boot time 45 in orchard 2, left -0.5 0.25"},
 			[]string{"errors 2 in orchard 2, left - -"}},
-		{meadow, "apple", []string{"boot time 30 in meadow 1, left 0.5"}, []string{"errors 7 in meadow 1, left -"}},
+		{meadow, "apple",
+			[]string{"boot time 30 in meadow 1, left 0.5", "boot time 15 in meadow 1, left 0.75"},
+			[]string{"errors 7 in meadow 1, left -", "errors 3 in meadow 1, left -"}},
 	} {
 		got := s.insights(c.project, c.machine)
 		same(t, "margins of "+c.project+" on "+c.machine, margins(got.Margins), c.margins)
