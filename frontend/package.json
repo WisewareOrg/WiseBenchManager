@@ -18,7 +18,7 @@
     "@sveltejs/adapter-static": "4.0.3",
     "@sveltejs/kit": "3.7.1",
     "@sveltejs/vite-plugin-svelte": "7.4.0",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.0.0",
     "@vitest/coverage-istanbul": "4.1.12",
     "orval": "8.54.0",
     "svelte": "5.64.0",
