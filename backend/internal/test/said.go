@@ -70,11 +70,6 @@ func Own(lines []string, run string) []string {
 	return out
 }
 
-// BakingAt describes a mock.Baking that has written nothing more.
-func BakingAt(run string) []string {
-	return []string{run + ": apple.compile running, 1 of 5, on lib compile", run + ": apple.check waiting"}
-}
-
 // Cause says what a holder is: its kind, the parts or machines, and Jenkins' words in quotes.
 func Cause(h *boundary.Holder) string {
 	if h == nil {

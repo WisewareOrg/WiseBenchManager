@@ -44,7 +44,7 @@ func TestFiguresThatCannotBeKept(t *testing.T) {
 				h.wait()
 
 				h.assertKeeping(s, "10 s after the build began to wait", test.FiguresNotKept)
-				waits := append([]string{"apple 1: apple.compile waiting", "apple 1: apple.check waiting"}, test.BakingAt("plum 1")...)
+				waits := append([]string{"apple 1: apple.compile waiting", "apple 1: apple.check waiting"}, mock.BakingAt("plum 1")...)
 				same(t, "what goes on", test.GoingOn(shown[boundary.Now](s, "now")), waits)
 				time.Sleep(time.Minute)
 				h.wait()
@@ -58,7 +58,7 @@ func TestFiguresThatCannotBeKept(t *testing.T) {
 				time.Sleep(time.Minute)
 				c.Line(baker, "packed")
 				check := c.Stage(lane, "check (apple)", "rig1")
-				c.Step(check, "+ pytest -v checks", "===== test session starts =====", "collected 1 item", "checks/test_a.py::test_ok PASSED [100%]",
+				c.Step(check, "+ pytest -v checks", "===== test session starts =====", "collecting ... collected 1 item", "checks/test_a.py::test_ok PASSED [100%]",
 					"===== 1 passed in 2.00s =====")
 				h.wait()
 				live := test.Own(test.GoingOn(shown[boundary.Now](s, "now")), "apple 1")
@@ -113,7 +113,7 @@ func TestADatabaseThatHangs(t *testing.T) {
 		}
 	}
 	h.soon("the screen shows all three", func() bool { return s.raw("run:clover/1") != "" && s.raw("status") != "" && s.raw("now") != "" })
-	h.soon("the screen shows the run that goes on", goesOn(test.BakingAt("pear 1")...))
+	h.soon("the screen shows the run that goes on", goesOn(mock.BakingAt("pear 1")...))
 	h.assertKeeping(s, "before the trouble", test.FiguresKept)
 
 	back := test.Locked(t, h.database)

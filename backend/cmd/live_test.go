@@ -145,7 +145,7 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 			}, []string{"apple 2: apple.compile passed, 6 of 8", waits}},
 			{"the test run starts", func() {
 				check = run.Console.Stage(lane, "check (apple)", "rig")
-				session = run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collected 5 items", file+"test_1 ")
+				session = run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collecting ... collected 5 items", file+"test_1 ")
 			}, []string{"apple 2: apple.compile passed, 6 of 8", "apple 2: apple.check running, test_1 running"}},
 			{"a test passes", func() { tests("PASSED [ 20%]"); tests(file + "test_2 ") },
 				[]string{"apple 2: apple.compile passed, 6 of 8", "apple 2: apple.check running, test_1 passed, test_2 running"}},
@@ -157,7 +157,7 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 				tests("SKIPPED (no ladder) [ 80%]")
 				tests(file + "test_5 ")
 				h.mock.Bakes("pear", orchard)
-			}, append(test.BakingAt("pear 1"),
+			}, append(mock.BakingAt("pear 1"),
 				"apple 2: apple.compile passed, 6 of 8",
 				"apple 2: apple.check running, test_1 passed, test_2 failed, test_3 error, test_4 skipped, test_5 running",
 			)},
@@ -166,7 +166,7 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 				tests("===== 1 failed, 2 passed, 1 skipped, 1 error in 9.00s =====")
 				run.Console.Fail(session, 1)
 				run.Console.End(check)
-			}, append(test.BakingAt("pear 1"),
+			}, append(mock.BakingAt("pear 1"),
 				"apple 2: apple.compile passed, 6 of 8",
 				"apple 2: apple.check failed, test_1 passed, test_2 failed, test_3 error, test_4 skipped, test_5 passed",
 			)},
@@ -184,7 +184,7 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 		run.End("FAILURE")
 		h.wait()
 
-		same(t, "what goes on once the run has ended", test.GoingOn(shown[boundary.Now](s, "now")), test.BakingAt("pear 1"))
+		same(t, "what goes on once the run has ended", test.GoingOn(shown[boundary.Now](s, "now")), mock.BakingAt("pear 1"))
 		ended := shown[boundary.Run](s, "run:apple/2")
 		same(t, "state of the run on its page", ended.State, boundary.PartStateFailed)
 		same(t, "its parts on its page", test.Described(ended), []string{
