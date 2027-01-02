@@ -868,10 +868,10 @@ func TestWhatIsSaidOfAResult(t *testing.T) {
 	const file = "checks/quick/test_a.py"
 	// Each line is a second after the one before it, and the stage writes the first.
 	ran := pytest(file+"::test_ok ", "warming up", "PASSED [ 25%]", file+"::TestA::test_bad[X-1] ", "FAILED [ 50%]")
-	cut := append(slices.Clone(ran), file+"::test_last ")
+	cut := append(slices.Clone(ran), file+"::test_mute ", file+"::test_last ")
 	soFar := []string{
 		file + " | test_ok | from 4 s | 2000 ms", file + " | TestA::test_bad[X-1] | from 7 s | 1000 ms",
-		file + " | test_last | from 9 s | - ms",
+		file + " | test_mute | from 9 s | - ms", file + " | test_last | from 10 s | - ms",
 	}
 	for name, c := range map[string]struct {
 		prints []string

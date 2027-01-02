@@ -256,7 +256,8 @@ func (s *session) begin(id string, at console.Time) {
 		s.Tests[n-1].Outcome = boundary.ResultOutcomeRunning
 		return
 	}
-	s.end(boundary.ResultOutcomeError, at)
+	// Nobody has recorded when the one before ended.
+	s.end(boundary.ResultOutcomeError, 0)
 	s.built()
 	test := named(id, boundary.ResultOutcomeRunning)
 	test.Started = at
