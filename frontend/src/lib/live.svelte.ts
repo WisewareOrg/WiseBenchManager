@@ -25,6 +25,8 @@ export class Live {
   private attempt: number = $state(0);
   /** False while the stream is down. */
   private connected: boolean = $state(true);
+  /** Goes up when the stream is there again after it was down. */
+  private returns: number = $state(0);
   /** Wall clock, ticked once a second. */
   private now: number = $state(Date.now());
   /** The status says it each time, and only another number is a change. */
@@ -45,9 +47,12 @@ export class Live {
     return this.status?.jenkins.at ?? (this.lost ? this.heard : this.now);
   }
 
-  /** A number that changes when the past has: a page of the past that asks for it in an effect is run again. */
-  history(): number | undefined {
-    return this.past;
+  /**
+   * What changes when the past has, and when the server is back, since it may not have answered before: a page of the
+   * past that asks for it in an effect is run again.
+   */
+  history(): ReadonlyArray<number | undefined> {
+    return [this.past, this.returns];
   }
 
   private attempts(): number {
@@ -82,7 +87,7 @@ export class Live {
 
   /**
    * Asks something of the past for as long as the component that asks is there, and again whenever the past or what the
-   * question reads has changed. `latest` is undefined until there is an answer, and an older one until there is a newer.
+   * question reads has changed, or the server is back. `latest` is undefined until there is an answer, and an older one until there is a newer.
    * The question is given it too.
    */
   ask<T>(question: (latest: T | undefined) => Promise<T>): { readonly latest: T | undefined } {
@@ -122,6 +127,7 @@ export class Live {
     const topics = taken ? ['status', taken.topic] : ['status'];
     const source = new EventSource(`/api/live?${topics.map((topic) => `t=${encodeURIComponent(topic)}`).join('&')}`);
     source.onopen = () => {
+      if (!this.connected) this.returns += 1;
       this.connected = true;
       this.heard = Date.now();
     };
