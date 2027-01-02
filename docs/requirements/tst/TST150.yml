@@ -1,15 +1,32 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Servers that cannot be read
+  Servers that cannot be read
 level: 2.16.2
 links:
 - SRS083: jZ3yQ5fMX2cXcAq8Fky6leeo0qdBWzQTOx9HUi-yBf8=
 normative: true
 rationale: |
   A server that takes a question and never answers can hold up everything that waits for it, which
-  one that refuses does not. It waits for its test, due in pull request #236.
+  one that refuses does not.
 ref: ''
+references:
+- keyword: func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell
+  path: backend/internal/live/follow_test.go
+  sha: b29ada4ef27059e78b6d1e024563451b023dfd45f49f8f64f8d5980e0771aa94
+  type: file
+- keyword: func TestJenkinsIsLostAndComesBack
+  path: backend/internal/live/follow_test.go
+  sha: b29ada4ef27059e78b6d1e024563451b023dfd45f49f8f64f8d5980e0771aa94
+  type: file
+- keyword: func TestABuildCacheIsLostAndComesBack
+  path: backend/internal/live/caches_test.go
+  sha: 25f4ad8e77e4e6c7e4051193f99a4db5908beed81f895d18338e211a66d9edfa
+  type: file
+- keyword: func TestADatabaseThatHangs
+  path: backend/cmd/storage_test.go
+  sha: 9e6afbf274d4670ad6eade15ae4b1dd448b0b2a328c9cf346a5362f2913eed7b
+  type: file
 reviewed: 8k9Wk-zXX8Kc8SAmF-Zn941BtE9TInG30gTqcK8l_RE=
 status: accepted
 text: |

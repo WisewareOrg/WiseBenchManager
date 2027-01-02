@@ -1,15 +1,19 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Damaged and oversized files
+  Damaged and oversized files
 level: 2.16.1
 links:
 - SRS083: jZ3yQ5fMX2cXcAq8Fky6leeo0qdBWzQTOx9HUi-yBf8=
 normative: true
 rationale: |
-  A few bytes can unpack to more than any machine can hold. It waits for its test, due in pull
-  request #236.
+  A few bytes can unpack to more than any machine can hold.
 ref: ''
+references:
+- keyword: func TestAnArchiveThatCannotBeHad
+  path: backend/internal/live/details_test.go
+  sha: 9cb468440555961a3a7e4f4f284ca73b107fe60ad3519251a9df3477d03e0d08
+  type: file
 reviewed: OFSwCCJHGKSPRlsN6UgoamCQGCJlgCi2WgEzdvTRSUc=
 status: accepted
 text: |
