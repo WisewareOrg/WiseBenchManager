@@ -363,6 +363,14 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
     },
     out: [...failedTests.slice(0, 2), 'silent for 34 m', 'silent for 34 m'],
   },
+  'an unfinished run whose test run is silent': {
+    at: livePage(JOB, '7', 'pear.check'),
+    given: (souschef) => {
+      const silent = { silent: true, lastOutputAt: at('11:26:00') };
+      souschef.send(TOPIC, run({ tests: [testRun({ part: 'pear.check', machine: 'pear', ...silent })] }));
+    },
+    out: ['silent for 34 m', 'silent for 34 m'],
+  },
   'past images': {
     at: imagesPage(ORCHARD.project, 'apple'),
     given: (souschef) => {
