@@ -13,7 +13,7 @@ import {
   type Value,
 } from '../../lib/boundary';
 import { insightsPage, runPage, testPage } from '../../../tests/support/addresses';
-import { labels, lines, panel, rows, told } from '../../../tests/support/reading';
+import { labels, lines, panel, rows, told, unfold } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
 import { insights, margin, project, reliability, status, testHistory, value } from '../../../tests/support/views';
 
@@ -281,6 +281,9 @@ test('opens a test to its time in each run and the reason of every failure', asy
   await expect(least(page)).toContainText('passed in 1 of 1 run');
   await expect(least(page)).toContainText('None failed.');
   await expect(failures).toHaveCount(0);
+
+  await opener(least(page), 'Lasts').click();
+  await expect(opener(least(page), 'Lasts')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('lists the limits of zero apart, each with its latest figure, and opens one to every run', async ({
@@ -318,6 +321,9 @@ test('lists the limits of zero apart, each with its latest figure, and opens one
       'orchard #2, 14 Jan 2030, 09:00, not recorded',
       'orchard #3, 14 Jan 2030, 09:00, 3, at most 0: 3 beyond',
     ]);
+
+  await opener(zero(page), 'resets').click();
+  await expect(opener(zero(page), 'resets')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('draws a value that was zero in every run on the line of its limit of zero', async ({ page, souschef }) => {
@@ -338,25 +344,6 @@ test('draws a value that was zero in every run on the line of its limit of zero'
   expect(await edges(graph.locator('.bound'), 'top')).toEqual([foot, foot]);
   expect(await edges(graph.locator('.dot'), 'top')).toEqual([foot, foot]);
 });
-
-/** The lists whose rows open, and a row of each. */
-const shutting: Record<string, { within: (page: Page) => Locator; row: string }> = {
-  'Least reliable tests': { within: least, row: 'Boots' },
-  'Limits of zero': { within: zero, row: 'boot time' },
-};
-for (const [name, { within, row }] of Object.entries(shutting)) {
-  test(`shuts an opened row when it is pressed again: ${name}`, async ({ page, souschef }) => {
-    gives(souschef, { reliability: [reliability({ test: BOOTS })], zero: [margin()] });
-    souschef.answers({ [historyOf(BOOTS)]: testHistory() });
-    await page.goto(HERE);
-    await opener(within(page), row).click();
-    await expect(opener(within(page), row)).toHaveAttribute('aria-expanded', 'true');
-
-    await opener(within(page), row).click();
-
-    await expect(opener(within(page), row)).toHaveAttribute('aria-expanded', 'false');
-  });
-}
 
 /** The lists that begin with their first eight rows, and how each gets ten. */
 const long: Record<string, { rows: (page: Page) => Locator; within: (page: Page) => Locator; of: Partial<Insights> }> =
@@ -421,7 +408,6 @@ test('draws every test in every run, the runs in the order they started', async 
       }),
     ],
   });
-  const fold = every(page).getByRole('button', { name: 'Every test in every run' });
   const cells = (test: string, first: string, second: string, third: string): string =>
     [
       `${test}, orchard #1, 14 Jan 2030, 09:00, ${first}`,
@@ -432,9 +418,8 @@ test('draws every test in every run, the runs in the order they started', async 
   const boots = cells('Boots', 'passed', 'skipped', 'passed');
   const lints = cells('Lints', 'not in this run', 'not in this run', 'passed');
   await page.goto(HERE);
-  await expect(fold).toHaveAttribute('aria-expanded', 'false');
 
-  await fold.click();
+  await unfold(page, 'Every test in every run');
 
   await expect(rows(every(page), 'Runs')).toHaveText(['orchard #1', 'nightly #1', 'orchard #2']);
   expect(await lines(rows(every(page), 'Board tests')), 'only a test that failed has its name and its file').toEqual([
@@ -458,7 +443,7 @@ test('explains no gap where every test was in every run', async ({ page, sousche
   });
   await page.goto(HERE);
 
-  await every(page).getByRole('button', { name: 'Every test in every run' }).click();
+  await unfold(page, 'Every test in every run');
 
   await expect(rows(every(page), 'Key')).toHaveText(['passed']);
 });

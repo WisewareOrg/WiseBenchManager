@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import { getGetBuildsUrl, getGetProjectsUrl } from '../lib/boundary';
 import { buildsPage } from '../../tests/support/addresses';
 import { lines, panel } from '../../tests/support/reading';
@@ -61,10 +60,7 @@ test('keeps the newer projects when the answer to an older question comes later'
 });
 
 /** How a stream is lost, and when the page has met that: a refused one it asks about once more. */
-const troubles: Record<
-  string,
-  { lose: (souschef: Souschef, page: Page) => unknown; met: (souschef: Souschef) => boolean }
-> = {
+const troubles: Record<string, { lose: (souschef: Souschef) => void; met: (souschef: Souschef) => boolean }> = {
   'breaks off': {
     lose: (souschef) => {
       souschef.drop();
@@ -78,11 +74,8 @@ const troubles: Record<
     met: (souschef) => souschef.asked().includes(`HEAD ${getGetProjectsUrl()}`),
   },
   'is refused, and then nobody answers': {
-    lose: async (souschef, page) => {
-      await page.route(
-        (url) => url.pathname === getGetProjectsUrl(),
-        (route) => route.abort('connectionrefused'),
-      );
+    lose: (souschef) => {
+      souschef.fails(getGetProjectsUrl(), 'no answer');
       souschef.refuse(502);
     },
     met: (souschef) => souschef.turnedAway() > 0,
@@ -94,7 +87,7 @@ for (const [name, { lose, met }] of Object.entries(troubles)) {
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expect(page.getByText(LOST)).toBeHidden();
 
-    await lose(souschef, page);
+    lose(souschef);
     await expect.poll(() => met(souschef), { timeout: 15_000 }).toBe(true);
     await expect(page.getByText(LOST)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();

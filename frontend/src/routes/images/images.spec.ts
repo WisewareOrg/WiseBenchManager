@@ -8,7 +8,7 @@ import {
   type SoftwareHistory,
 } from '../../lib/boundary';
 import { imagesPage, runPage } from '../../../tests/support/addresses';
-import { lines, panel, rows, told } from '../../../tests/support/reading';
+import { lines, panel, rows, told, unfold } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
 import { commit, imageHistory, imageRow, pastImage, project, status } from '../../../tests/support/views';
 
@@ -18,16 +18,10 @@ const HERE = imagesPage(ORCHARD.project, 'apple');
 const ROWS = getGetImagesUrl(ORCHARD.project, 'apple', '0');
 const historyOf = (name: string): string => getGetImageUrl(ORCHARD.project, 'apple', name);
 const MIB = 2 ** 20;
+/** The title of the panel that is folded at first. */
+const SOFTWARE = 'Software in the newest image';
 
 const list = (page: Page): Locator => panel(page, 'Images, run by run');
-/** Shows the software, which is folded at first. */
-async function unfold(page: Page): Promise<Locator> {
-  const software = panel(page, 'Software in the newest image');
-  const fold = software.getByRole('button', { name: 'Software in the newest image' });
-  await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  await fold.click();
-  return software;
-}
 /** Answers for one image: its rows, the newest first, and its history. */
 const gives = (souschef: Souschef, all: ImageRow[], history: ImageHistory = imageHistory()): void => {
   souschef.answers({ [ROWS]: { rows: all, next: null }, [historyOf(IMAGE)]: history });
@@ -78,7 +72,7 @@ test('shows the software by its size in the newest image, and each piece from im
   ];
   gives(souschef, [], { images: sized(300, 310, null, 320), software });
   await page.goto(HERE);
-  const shown = await unfold(page);
+  const shown = await unfold(page, SOFTWARE);
   const row = (name: string): Locator => shown.getByRole('button', { name: new RegExp(`^${name} `) });
   await expect(shown).toContainText('Over 3 images');
   expect(await lines(rows(shown, 'Software'))).toEqual([
@@ -120,7 +114,7 @@ test('draws what takes the space as a map of the newest image, where a piece lea
   await page.goto(HERE);
   const map = panel(page, 'What takes the space');
   const tiles = map.getByRole('button', { name: /^piece-/ });
-  const shown = panel(page, 'Software in the newest image');
+  const shown = panel(page, SOFTWARE);
   const pieces = rows(shown, 'Software');
   await expect(tiles).toHaveCount(30);
   await expect(map.getByRole('img', { name: 'and 3 more, 27 MiB' })).toBeVisible();
@@ -345,7 +339,7 @@ test('shows one of several images at a time', async ({ page, souschef }) => {
   const map = panel(page, 'What takes the space').getByRole('button', { name: / MiB$/ });
   const sizes = panel(page, 'Size of each image');
   await page.goto(HERE);
-  const software = rows(await unfold(page), 'Software');
+  const software = rows(await unfold(page, SOFTWARE), 'Software');
   await expect(choice(page)).toHaveText(['bundle', IMAGE]);
   await expect(choice(page, 'bundle')).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(list(page), 'Images')).toHaveText([/orchard #9/]);
@@ -386,7 +380,7 @@ test('shows the software of the latest image that has sizes where the newest has
   const map = panel(page, 'What takes the space');
   await expect(map).toContainText('as of orchard #2');
   await expect(map.getByRole('button', { name: 'fruit, 110 MiB' })).toBeVisible();
-  const shown = await unfold(page);
+  const shown = await unfold(page, SOFTWARE);
   await expect(shown).toContainText('as of orchard #2');
   expect(await lines(rows(shown, 'Software'))).toEqual(['fruit 2.1 110 MiB +10 MiB', 'moss no longer in it −4 MiB']);
 });
@@ -395,7 +389,7 @@ test('says that the software has no recorded sizes', async ({ page, souschef }) 
   gives(souschef, [], { images: sized(null), software: [] });
   await page.goto(HERE);
 
-  await expect(await unfold(page)).toContainText('Not recorded');
+  await expect(await unfold(page, SOFTWARE)).toContainText('Not recorded');
 });
 
 test('says that there is no image only once that is known', async ({ page, souschef }) => {
@@ -428,32 +422,21 @@ test('says nothing of an image while only its name is known', async ({ page, sou
   await expect(rows(list(page), 'Images')).toHaveCount(1);
 });
 
-/** What the page cannot read, and why. */
-const unreadable: Record<string, (souschef: Souschef, page: Page) => unknown> = {
-  'their project': (souschef) => {
-    souschef.fails(getGetProjectsUrl(), 503);
-  },
-  'their list': (souschef) => {
-    souschef.fails(ROWS, 503);
-  },
-  'their sizes': (souschef) => {
-    souschef.fails(historyOf(IMAGE), 503);
-  },
-  'their sizes, while nobody answers': (_souschef, page) =>
-    page.route(
-      (url) => url.pathname === historyOf(IMAGE),
-      (route) => route.abort('connectionrefused'),
-    ),
+/** What the page cannot read, and what it is answered. */
+const unreadable: Record<string, [address: string, how: number | 'no answer']> = {
+  'their project': [getGetProjectsUrl(), 503],
+  'their list': [ROWS, 503],
+  'their sizes': [historyOf(IMAGE), 503],
+  'their sizes, while nobody answers': [historyOf(IMAGE), 'no answer'],
 };
-for (const [name, given] of Object.entries(unreadable)) {
+for (const [name, [address, how]] of Object.entries(unreadable)) {
   test(`says that the images cannot be read, and shows them once they can: ${name}`, async ({ page, souschef }) => {
     const unread = page.getByText('These images cannot be read.');
     gives(souschef, [imageRow()]);
-    await given(souschef, page);
+    souschef.fails(address, how);
     await page.goto(HERE);
     await expect(unread).toBeVisible();
 
-    await page.unrouteAll();
     gives(souschef, [imageRow()]);
     souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
     souschef.send('status', status({ history: 2 }));

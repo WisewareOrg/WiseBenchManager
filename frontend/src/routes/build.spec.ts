@@ -111,29 +111,23 @@ test('tells how much of the processor and the memory was in use at each moment',
   await expect(moment).toHaveAttribute('aria-valuetext', first);
 });
 
-test('reads out the first moment with one figure where none has both', async ({ page, souschef }) => {
-  gives(souschef, { load: { bucketMs: 50_000, processor: [null, null, null, 0.7], memory: [null, 0.4, null, null] } });
-
-  await page.goto(HERE);
-
-  await expect(timeline(page).getByRole('slider', { name: 'Moment' })).toHaveAttribute(
-    'aria-valuetext',
-    '50 s: no processor figure, memory 40 %',
-  );
-});
-
-/** Builds that recorded one of the two alone, from the second stretch on, and what is read out first. */
+/** Builds that never recorded both at once, what is read out first, and what is said of one they never recorded. */
 const alone: Record<
   string,
-  { processor: Array<number | null>; memory: Array<number | null>; says: string; lacks: string }
+  { processor: Array<number | null>; memory: Array<number | null>; says: string; lacks?: string }
 > = {
-  'the processor': {
+  'each at another moment': {
+    processor: [null, null, null, 0.7],
+    memory: [null, 0.4, null, null],
+    says: '50 s: no processor figure, memory 40 %',
+  },
+  'the processor alone': {
     processor: [null, 0.7],
     memory: [null, null],
     says: '1 m 40 s: processor 70 %, no memory figure',
     lacks: 'Memory in use Not recorded',
   },
-  'the memory': {
+  'the memory alone': {
     processor: [null, null],
     memory: [null, 0.4],
     says: '1 m 40 s: no processor figure, memory 40 %',
@@ -141,13 +135,13 @@ const alone: Record<
   },
 };
 for (const [name, { processor, memory, says, lacks }] of Object.entries(alone)) {
-  test(`reads out the first figure of the only one that a build recorded: ${name}`, async ({ page, souschef }) => {
-    gives(souschef, { load: { bucketMs: 100_000, processor, memory } });
+  test(`reads out the first moment with one figure where none has both: ${name}`, async ({ page, souschef }) => {
+    gives(souschef, { load: { bucketMs: 200_000 / processor.length, processor, memory } });
 
     await page.goto(HERE);
 
     await expect(timeline(page).getByRole('slider', { name: 'Moment' })).toHaveAttribute('aria-valuetext', says);
-    await expect(timeline(page)).toContainText(lacks, { useInnerText: true });
+    if (lacks) await expect(timeline(page)).toContainText(lacks, { useInnerText: true });
   });
 }
 

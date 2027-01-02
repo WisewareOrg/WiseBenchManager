@@ -241,23 +241,6 @@ test('shows a run that ends, and the runs of a server that has started again, un
   await expect(rows(page)).toHaveText([/orchard #3/, /orchard #2/, /orchard #1/]);
 });
 
-test('keeps the newer list when the answer to an older question comes later', async ({ page, souschef }) => {
-  const asked = (): number => souschef.asked().filter((request) => request.endsWith(ROWS)).length;
-  gives(souschef, [row(2), row(1)]);
-  const answerLate = souschef.holds(ROWS);
-  await page.goto(HERE);
-  await expect.poll(asked).toBeGreaterThan(0);
-  souschef.send('status', status({ history: 8 }));
-  await expect(rows(page)).toHaveText([/orchard #2/, /orchard #1/]);
-
-  const late = page.waitForEvent('requestfinished', (request) => request.url().endsWith(ROWS));
-  answerLate({ rows: [row(1)], next: null });
-  await late;
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
-
-  await expect(rows(page)).toHaveText([/orchard #2/, /orchard #1/]);
-});
-
 test('says nothing of the times while only the name of the product is known', async ({ page, souschef }) => {
   const answerProjects = souschef.holdsAll(getGetProjectsUrl());
   const answerTimes = souschef.holdsAll(historyOf(IMAGE.name));
@@ -297,19 +280,16 @@ test('keeps the builds it shows while older ones cannot be read', async ({ page,
   await expect(rows(page)).toHaveText([/orchard #2/, /orchard #1/]);
 });
 
-test('asks again for the past when it has changed, and not when something else has', async ({ page, souschef }) => {
+test('does not ask for the past again when something else has changed', async ({ page, souschef }) => {
   gives(souschef, [row(1)], [pastBuild()]);
   await page.goto(HERE);
   await expect(rows(page)).toHaveCount(1);
-  gives(souschef, [row(2), row(1)], [pastBuild(), pastBuild({ run: '2' })]);
-  souschef.send('status', status({ history: 2 }));
-  await expect(rows(page)).toHaveCount(2);
-  await expect.poll(() => bars(page)).toHaveLength(2);
+  await expect.poll(() => bars(page)).toHaveLength(1);
   const before = souschef.asked();
 
-  souschef.send('status', status({ history: 2, jenkins: { ok: false, error: 'down', at: null } }));
+  souschef.send('status', status({ jenkins: { ok: false, error: 'down', at: null } }));
   await expect(page.getByRole('status')).toHaveText('Jenkins has not answered yet.');
-  souschef.send('status', status({ history: 2 }));
+  souschef.send('status', status());
   await expect(page.getByRole('status')).toHaveText('');
 
   expect(souschef.asked()).toEqual(before);

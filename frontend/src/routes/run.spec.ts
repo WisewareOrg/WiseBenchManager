@@ -10,7 +10,7 @@ import {
   type Run,
 } from '../lib/boundary';
 import { fileOf, livePage, runPage, testPage } from '../../tests/support/addresses';
-import { labels, lines, panel, rows } from '../../tests/support/reading';
+import { labels, lines, panel, rows, unfold } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import {
   at,
@@ -32,13 +32,8 @@ const JOB = 'group/orchard';
 const TOPIC = `run:${JOB}/7`;
 const LOG = getGetLogUrl(JOB, '7');
 /** Opens the files of the run, which are folded at first. */
-async function unfold(page: Page): Promise<Locator> {
-  const files = panel(page, 'Files of this run');
-  const fold = files.getByRole('button', { name: 'Files of this run' });
-  await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  await fold.click();
-  return rows(files, 'Files of this run');
-}
+const files = async (page: Page): Promise<Locator> =>
+  rows(await unfold(page, 'Files of this run'), 'Files of this run');
 /** The head of the run, which goes by how the run stands. */
 const headOf = (page: Page): Locator => page.getByRole('region', { name: /^(Passed|Failed|Stopped|Running|Unknown)$/ });
 const chosen = (page: Page): Locator => headOf(page).locator('a[aria-current="true"]');
@@ -214,7 +209,7 @@ for (const [name, { of, part, is }] of Object.entries(choices)) {
   });
 }
 
-test('shows every result of a past test run in the order given, and each failure with its whole reason', async ({
+test('shows every result of a past test run in the order they ran, and each failure with its whole reason', async ({
   page,
   souschef,
 }) => {
@@ -446,7 +441,7 @@ test('shows what is left to each limit, the thinnest first, and the requirement 
 });
 
 /** What is known of the log and the files of a run, and what is then said of them. */
-const held: Record<string, { of: Partial<Run>; files: string[]; offers: string[]; log: string }> = {
+const held: Record<string, { of: Partial<Run>; holds: string[]; offers: string[]; log: string }> = {
   'all kept': {
     of: {
       files: [
@@ -454,7 +449,7 @@ const held: Record<string, { of: Partial<Run>; files: string[]; offers: string[]
         { path: 'report.xml', size: null, image: false, deleted: false },
       ],
     },
-    files: ['out/first disk#1.img 3.5 GiB Download', 'report.xml not recorded Download'],
+    holds: ['out/first disk#1.img 3.5 GiB Download', 'report.xml not recorded Download'],
     offers: ['out/first disk#1.img', 'report.xml'],
     log: 'Open the log',
   },
@@ -466,21 +461,21 @@ const held: Record<string, { of: Partial<Run>; files: string[]; offers: string[]
         { path: 'report.xml', size: 812, image: false, deleted: false },
       ],
     },
-    files: ['out/disk.img 812 B deleted', 'report.xml 812 B Download'],
+    holds: ['out/disk.img 812 B deleted', 'report.xml 812 B Download'],
     offers: ['report.xml'],
     log: 'Jenkins has deleted this log.',
   },
 };
-for (const [name, { of, files, offers, log }] of Object.entries(held)) {
+for (const [name, { of, holds, offers, log }] of Object.entries(held)) {
   test(`offers the log and the files: ${name}`, async ({ page, souschef }) => {
     gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, results: [result()] })], ...of }));
 
     await page.goto(runPage(JOB, '7'));
 
     await expect(panel(page, 'Files of this run')).toHaveText(/^Files of this run\s*2$/, { useInnerText: true });
-    const list = await unfold(page);
-    await expect(list).toHaveCount(files.length);
-    expect(await lines(list)).toEqual(files);
+    const list = await files(page);
+    await expect(list).toHaveCount(holds.length);
+    expect(await lines(list)).toEqual(holds);
     const links = list.getByRole('link', { name: 'Download' });
     expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')))).toEqual(
       offers.map((path) => fileOf(JOB, '7', path)),
@@ -509,20 +504,20 @@ for (const [name, { of, live, says }] of Object.entries(without)) {
 
     await page.goto((live ? livePage : runPage)(JOB, '7'));
 
-    await unfold(page);
-    await expect(panel(page, 'Files of this run')).toContainText(says, { useInnerText: true });
-    await expect(panel(page, 'Files of this run').getByRole('listitem')).toHaveCount(0);
+    const shown = await unfold(page, 'Files of this run');
+    await expect(shown).toContainText(says, { useInnerText: true });
+    await expect(shown.getByRole('listitem')).toHaveCount(0);
   });
 }
 
 test('keeps offering what Jenkins holds while Jenkins is out of reach', async ({ page, souschef }) => {
-  const files = [{ path: 'report.xml', size: 812, image: false, deleted: false }];
+  const file = { path: 'report.xml', size: 812, image: false, deleted: false };
   souschef.send('status', status({ jenkins: { ok: false, error: 'down', at: at('11:58:00') } }));
-  gives(souschef, ended({ files }));
+  gives(souschef, ended({ files: [file] }));
 
   await page.goto(runPage(JOB, '7'));
 
-  const list = await unfold(page);
+  const list = await files(page);
   await expect(list).toHaveCount(1);
   expect(await lines(list)).toEqual(['report.xml 812 B Download']);
   await expect(page.getByRole('link', { name: 'Open the log' })).toBeVisible();
@@ -1153,7 +1148,7 @@ test('shows what has changed of a past run once the past has', async ({ page, so
   const file = { path: 'report.xml', size: 812, image: false, deleted: false };
   gives(souschef, ended({ files: [file] }));
   await page.goto(runPage(JOB, '7'));
-  const list = await unfold(page);
+  const list = await files(page);
   await expect.poll(() => lines(list)).toEqual(['report.xml 812 B Download']);
 
   gives(souschef, ended({ files: [{ ...file, deleted: true }] }));
@@ -1163,7 +1158,7 @@ test('shows what has changed of a past run once the past has', async ({ page, so
 });
 
 /** A run that there is nothing to show of, and what the page says instead. */
-const absent: Record<string, { given: (souschef: Souschef, page: Page) => unknown; at: string; says: string }> = {
+const absent: Record<string, { given: (souschef: Souschef) => void; at: string; says: string }> = {
   'a past run that Souschef does not know': {
     given: (souschef) => {
       souschef.fails(getGetRunUrl(JOB, '7'), 404);
@@ -1186,18 +1181,16 @@ const absent: Record<string, { given: (souschef: Souschef, page: Page) => unknow
     says: 'This run cannot be read.',
   },
   'a past run while nobody answers': {
-    given: (_souschef, page) =>
-      page.route(
-        (url) => url.pathname === getGetRunUrl(JOB, '7'),
-        (route) => route.abort('connectionrefused'),
-      ),
+    given: (souschef) => {
+      souschef.fails(getGetRunUrl(JOB, '7'), 'no answer');
+    },
     at: runPage(JOB, '7'),
     says: 'This run cannot be read.',
   },
 };
 for (const [name, { given, at: address, says }] of Object.entries(absent)) {
   test(`says that there is nothing to show of ${name}`, async ({ page, souschef }) => {
-    await given(souschef, page);
+    given(souschef);
 
     await page.goto(address);
 

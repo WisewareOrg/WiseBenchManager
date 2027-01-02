@@ -210,7 +210,10 @@ const questions: Record<string, { address: string; lacks: (page: Page) => Locato
   'the project': { address: getGetProjectsUrl(), lacks: found, other: software },
 };
 for (const [name, { address, lacks, other }] of Object.entries(questions)) {
-  test(`says which figures cannot be read, and shows them once they can: ${name}`, async ({ page, souschef }) => {
+  test(`says which figures cannot be read, and shows all anew once a build has ended: ${name}`, async ({
+    page,
+    souschef,
+  }) => {
     const unread = page.getByText('These figures cannot be read.');
     gives(souschef, [row(1, null)]);
     souschef.fails(address, 503);
@@ -219,24 +222,12 @@ for (const [name, { address, lacks, other }] of Object.entries(questions)) {
     await expect(other(page)).toHaveCount(1);
     await expect(unread).toHaveCount(1);
 
-    gives(souschef, [row(1, null)]);
+    gives(souschef, [row(2, null), row(1, null)], { runs: 2, software: [piece('fruit', 90_000, 2)] });
     souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
     souschef.send('status', status({ history: 2 }));
 
     await expect(unread).toBeHidden();
-    await expect(software(page)).toHaveCount(1);
-    await expect(builds(page)).toHaveCount(1);
+    await expect(builds(page)).toHaveText([/orchard #2/, /orchard #1/]);
+    await expect.poll(() => lines(software(page))).toEqual(['fruit 1 m 30 s 2 of 2 runs']);
   });
 }
-
-test('shows what a build found and made again that ends while someone looks', async ({ page, souschef }) => {
-  gives(souschef, [row(1, null)], { runs: 1, software: [piece('fruit', 60_000, 1)] });
-  await page.goto(HERE);
-  await expect(builds(page)).toHaveText([/orchard #1/]);
-
-  gives(souschef, [row(2, null), row(1, null)], { runs: 2, software: [piece('fruit', 90_000, 2)] });
-  souschef.send('status', status({ history: 2 }));
-
-  await expect(builds(page)).toHaveText([/orchard #2/, /orchard #1/]);
-  await expect.poll(() => lines(software(page))).toEqual(['fruit 1 m 30 s 2 of 2 runs']);
-});

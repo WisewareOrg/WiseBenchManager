@@ -27,7 +27,7 @@ const SIGN_IN = '<!doctype html><h1>Souschef</h1><button>Sign in</button>';
 /** The server: it knows no project, answers what a test tells it to, and streams what a test sends. */
 export class Souschef {
   private readonly bodies = new Map<string, unknown>([[getGetProjectsUrl(), []]]);
-  private readonly failures = new Map<string, number>();
+  private readonly failures = new Map<string, number | 'no answer'>();
   private readonly held = new Map<string, { body: Promise<unknown>; every: boolean }>();
   private readonly topics = new Map<string, unknown>([['status', status()]]);
   private readonly requests: string[] = [];
@@ -55,9 +55,9 @@ export class Souschef {
     return this.hold(address, true);
   }
 
-  /** Answers one address with an error status, until it is given a body. */
-  fails(address: string, status: number): void {
-    this.failures.set(address, status);
+  /** Answers one address with an error status, or not at all, until it is given a body. */
+  fails(address: string, how: number | 'no answer'): void {
+    this.failures.set(address, how);
   }
 
   /** Sends a topic to every open stream, and to each that opens later. */
@@ -114,7 +114,10 @@ export class Souschef {
     const address = request.url ?? '';
     this.requests.push(`${request.method ?? ''} ${address}`);
     const held = this.held.get(address);
-    if (this.refusal !== null) {
+    const failure = this.failures.get(address);
+    if (failure === 'no answer') {
+      response.destroy();
+    } else if (this.refusal !== null) {
       this.away += 1;
       const page = this.signedOut() && request.headers.accept?.includes('text/html');
       response.writeHead(this.refusal, { 'content-type': 'text/html' }).end(page ? SIGN_IN : '');
@@ -128,8 +131,8 @@ export class Souschef {
       void held.body.then((body) => {
         json(response, body);
       });
-    } else if (this.failures.has(address)) {
-      response.writeHead(this.failures.get(address) ?? 500).end();
+    } else if (failure !== undefined) {
+      response.writeHead(failure).end();
     } else if (this.bodies.has(address)) {
       json(response, this.bodies.get(address));
     } else {
