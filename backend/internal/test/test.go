@@ -1,6 +1,7 @@
 package test
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"reflect"
@@ -11,9 +12,14 @@ import (
 // Same fails the test unless what it got is what it wants.
 func Same(t T, what string, got, want any) {
 	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s:\n got %v\nwant %v", what, got, want)
+	if reflect.DeepEqual(got, want) {
+		return
 	}
+	form := "%+v"
+	if fmt.Sprintf(form, got) == fmt.Sprintf(form, want) {
+		form = "%#v" // an empty list and none at all
+	}
+	t.Errorf("%s:\n got "+form+"\nwant "+form, what, got, want)
 }
 
 // Text is what several goroutines write and a test then reads.

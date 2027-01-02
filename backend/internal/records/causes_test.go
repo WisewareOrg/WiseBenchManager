@@ -3,7 +3,6 @@ package records
 import (
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -18,8 +17,8 @@ import (
 type task struct{ name, needs, inputs string }
 
 // signed are the signatures of some tasks, as BitBake makes them: the hash of a task comes from its inputs and from what the
-// tasks it needs gave. The result of a task is its hash, unless same says what it gave.
-func signed(t *testing.T, same map[string]string, tasks ...task) Signatures {
+// tasks it needs gave. The result of a task is its hash, unless results says what it gave.
+func signed(t *testing.T, results map[string]string, tasks ...task) Signatures {
 	t.Helper()
 	byName, files := map[string]task{}, map[string]mock.Signature{}
 	for _, x := range tasks {
@@ -43,7 +42,7 @@ func signed(t *testing.T, same map[string]string, tasks ...task) Signatures {
 			hash += "(" + need + gives(need) + ")"
 		}
 		result := hash
-		if given, fixed := same[name]; fixed {
+		if given, fixed := results[name]; fixed {
 			result = given
 		}
 		software, step, _ := strings.Cut(name, ":")
@@ -289,9 +288,7 @@ func TestWhatABuildMadeAgain(t *testing.T) {
 				got = append(got, r.Software+" "+took)
 				same(t, "why "+r.Software+" was made again, before that is worked out", because(r), "not known")
 			}
-			if !reflect.DeepEqual(got, c.want) {
-				t.Errorf("made again:\n got %#v\nwant %#v", got, c.want)
-			}
+			same(t, "made again", got, c.want)
 		})
 	}
 }
@@ -343,9 +340,7 @@ func TestTheDependenciesBetweenTheSoftwareOfABuild(t *testing.T) {
 					got = append(got, strings.TrimSpace(software+": "+strings.Join(needs[i], " ")))
 				}
 			}
-			if !reflect.DeepEqual(got, c.want) {
-				t.Errorf("dependencies:\n got %#v\nwant %#v", got, c.want)
-			}
+			same(t, "dependencies", got, c.want)
 			same(t, "whether both lists are null", []bool{graph.Software == nil, graph.Needs == nil}, []bool{c.of == nil, c.of == nil})
 		})
 	}

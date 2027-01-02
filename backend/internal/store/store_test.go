@@ -256,12 +256,7 @@ func (s *shelf) rows(list, machine string) []string {
 	return out
 }
 
-func same(t *testing.T, what string, got, want any) {
-	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s:\n got %+v\nwant %+v", what, got, want)
-	}
-}
+var same = test.Same
 
 func TestEachListHasItsOwn(t *testing.T) {
 	const passed, failed, stopped = boundary.PartStatePassed, boundary.PartStateFailed, boundary.PartStateStopped

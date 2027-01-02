@@ -6,7 +6,6 @@ import (
 	"compress/gzip"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +14,7 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 // kept is the archive of some files, read again.
@@ -40,12 +40,7 @@ func buildFiles(t *testing.T) Files {
 	})
 }
 
-func same(t *testing.T, what string, got, want any) {
-	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s:\n got %v\nwant %v", what, got, want)
-	}
-}
+var same = test.Same
 
 // at is a time some seconds after the start of an Output.
 func at(second float64) console.Time {
@@ -128,9 +123,7 @@ func TestTheTimelineOfABuild(t *testing.T) {
 
 			got := timeline(Detail(lasted(at(0), at(30)), calls, c.files))
 
-			if !reflect.DeepEqual(got, c.want) {
-				t.Errorf("timeline:\n got %q\nwant %q", got, c.want)
-			}
+			same(t, "timeline", got, c.want)
 		})
 	}
 }
@@ -416,9 +409,7 @@ func TestWhichOutputsABuildMadeAgain(t *testing.T) {
 			for _, o := range list {
 				got = append(got, o.Software+" "+o.Step)
 			}
-			if !reflect.DeepEqual(got, c.want) {
-				t.Errorf("outputs made again:\n got %#v\nwant %#v", got, c.want)
-			}
+			same(t, "outputs made again", got, c.want)
 		})
 	}
 }

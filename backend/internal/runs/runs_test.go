@@ -7,7 +7,6 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -128,12 +127,7 @@ func only[T any](t *testing.T, list []T) T {
 	return list[0]
 }
 
-func same(t *testing.T, what string, got, want any) {
-	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s:\n got %v\nwant %v", what, got, want)
-	}
-}
+var same = shared.Same
 
 // bake runs BitBake to its end in a stage of a lane, and gives the stage.
 func bake(c *mock.Console, lane int, stage string) int {
@@ -1241,9 +1235,7 @@ func TestTheWarningsOfABuild(t *testing.T) {
 					got[b.Key] = append(got[b.Key], fmt.Sprintf("%d %s", w.Count, w.Text))
 				}
 			}
-			if !reflect.DeepEqual(got, c.want) {
-				t.Errorf("warnings:\n got %#v\nwant %#v", got, c.want)
-			}
+			same(t, "warnings", got, c.want)
 		})
 	}
 }

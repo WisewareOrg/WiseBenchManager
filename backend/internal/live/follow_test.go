@@ -1,7 +1,6 @@
 package live_test
 
 import (
-	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -371,10 +370,7 @@ func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 				h.wait()
 
 				same(t, "the past", h.runs(orchard), []string{"apple 1 unknown"})
-				// An empty list and none at all look alike when they are printed.
-				if got := test.Warned(t, h.finished("apple", "1")); !reflect.DeepEqual(got, c.want) {
-					t.Errorf("warnings of the build: %#v, want %#v", got, c.want)
-				}
+				same(t, "warnings of the build", test.Warned(t, h.finished("apple", "1")), c.want)
 			})
 		})
 	}

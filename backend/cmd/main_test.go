@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -49,12 +48,7 @@ func waitUntilItAnswers(t *testing.T, at string) {
 	t.Fatal("the server never answered")
 }
 
-func same(t *testing.T, what string, got, want any) {
-	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s:\n got %v\nwant %v", what, got, want)
-	}
-}
+var same = test.Same
 
 func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
 	onlyRead, err := url.Parse(test.Database(t))
