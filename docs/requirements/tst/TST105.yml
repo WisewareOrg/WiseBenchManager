@@ -16,17 +16,17 @@ references:
   type: file
 - keyword: func TestWhatABuildMadeAgain
   path: backend/internal/records/causes_test.go
-  sha: 57cae0856dbf2e837a5158822f4c48f3b19ecb17b6bc9225fd94aaa9d2ca26bc
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
   type: file
 - keyword: says what is not recorded, and makes nothing up
   path: frontend/src/routes/every-page.spec.ts
-  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
   type: file
 - keyword: says why no software is listed, which is not that it is not recorded
   path: frontend/src/routes/caches/caches.spec.ts
-  sha: 1b0269c4ddd89b318cefc3be5c2996b50eb33fa8eb26ac1b57a5a2bf8e2ec45a
+  sha: c8dc9bf9dbbc844cc6b3d403b65d77769a38a55e3b76bf8141f29cba243846c7
   type: file
-reviewed: 28oGUHjbsFL8qSwtTmdzyoG3wl0ATN-SYFq3jlcrBOA=
+reviewed: OXZ2pROMEHGpWtmattyx3tnHwBeRLZTF9DMddWazSaQ=
 status: accepted
 text: |
   Given a project in which every past run has a build for one kind of machine that did not report its

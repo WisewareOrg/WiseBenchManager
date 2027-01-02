@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestTheWaysToBothServers
   path: backend/cmd/main_test.go
-  sha: 821d60951fa0f37d043e1543c19f905587699bcc3e6917bf44618fe7254a71bd
+  sha: e0fe87df1d814d319e302d32192c70cf0aad4cbe167d918e7cb64e6dad8dd0d7
   type: file
 - keyword: leads to both servers from
   path: frontend/src/routes/menu.spec.ts
-  sha: f303f02b1cee11a0fe7f6a47a8c1c3be61aa186d1865d7161442c190dc97e2c9
+  sha: 5aa8e3bdbce4d2c83e2b72296db4a8a317e4b9444e009493dfc436b8d44d837d
   type: file
-reviewed: ykTdl4uA7mrF6Hhv0zZX35IxYSONW3PvV4zAOGEcvWo=
+reviewed: xqqnV74i6uKw6jJQZbQlmW15ZaCElCD9liK-JM3wQr0=
 status: accepted
 text: |
   Given a cache server that people reach at another address than Souschef does, with a build cache

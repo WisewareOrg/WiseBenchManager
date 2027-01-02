@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: says what each machine does, and follows it
   path: frontend/src/routes/now.spec.ts
-  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
+  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
   type: file
-reviewed: 0ubBxfLTsZ0MCBGYhEoJ6jfjK9im-QJRR7sfUJLvE2I=
+reviewed: QsLLJLmMOTNPDCRB9IJPp9YXCmMWPzdBmORSmukWx0k=
 status: accepted
 text: |
   Given an open screen and several machines, none of which has any work while no run is going on or

@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: says what each machine does, and follows it
   path: frontend/src/routes/now.spec.ts
-  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
+  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
   type: file
-reviewed: aoBwlvTm_d3BtXgp1fslfB5_xfVC09xPqJJWG0zDaI8=
+reviewed: ORQOoSxxfJr7OMQOYcaEHRGoBpStudyn977JqXA7gVI=
 status: accepted
 text: |
   Given an open screen and machines that are idle, offline, busy with a build, busy with a test run

@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestBuildCachesWhoseContentsAreNotAllKnown
   path: backend/internal/live/caches_test.go
-  sha: 25f4ad8e77e4e6c7e4051193f99a4db5908beed81f895d18338e211a66d9edfa
+  sha: 8bd53370363d0e1df885fb385b2d7ecc9c1a9801b1bb5f894e702cf3638c2944
   type: file
 - keyword: shows on demand what takes the space in each cache, and follows it
   path: frontend/src/routes/now.spec.ts
-  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
+  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
   type: file
-reviewed: pw1xRap3LS0oJIqXwEClYUOpzdz7XY_OZf5kV2qaIjw=
+reviewed: mCgoNAS4WU8N5p9XoJSdSw0emNRzgI1TdJxdqYDaVLM=
 status: accepted
 text: |
   Given a build cache whose space can be read and whose contents cannot, and one that holds only

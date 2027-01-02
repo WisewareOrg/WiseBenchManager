@@ -12,9 +12,9 @@ ref: ''
 references:
 - keyword: func TestTheExampleNamesTheSettingsThatAreRead
   path: backend/cmd/main_test.go
-  sha: 821d60951fa0f37d043e1543c19f905587699bcc3e6917bf44618fe7254a71bd
+  sha: e0fe87df1d814d319e302d32192c70cf0aad4cbe167d918e7cb64e6dad8dd0d7
   type: file
-reviewed: jI1PvrMOsDz3yiA8tCegqhSa-eHFDb7EjnWsC7Y2zdM=
+reviewed: 4tZdeon7dEBdBck8abdHqpKOF4BKGbOOBlJSZW7BBMA=
 status: accepted
 text: |
   Given the example of the settings that an operator fills in. Start Souschef with both servers, a

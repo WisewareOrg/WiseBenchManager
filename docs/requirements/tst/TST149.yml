@@ -12,9 +12,9 @@ ref: ''
 references:
 - keyword: func TestAnArchiveThatCannotBeHad
   path: backend/internal/live/details_test.go
-  sha: 9cb468440555961a3a7e4f4f284ca73b107fe60ad3519251a9df3477d03e0d08
+  sha: 16a4de706104c53f838a992d357aa3a6ae4880a1477350689ffcade16e2a46f9
   type: file
-reviewed: OFSwCCJHGKSPRlsN6UgoamCQGCJlgCi2WgEzdvTRSUc=
+reviewed: nCA0hL_-Fm8kKDaX1pugwMfb-2qhWoDX2QgGwG4hNS0=
 status: accepted
 text: |
   Given finished runs whose files are whole, one whose files are damaged, and one whose files unpack

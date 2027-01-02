@@ -12,17 +12,17 @@ ref: ''
 references:
 - keyword: func TestTheCommitOfEachPart
   path: backend/internal/runs/runs_test.go
-  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
   type: file
 - keyword: func TestEachCommitHasItsOwnMessage
   path: backend/internal/live/intake_test.go
-  sha: c608cf6e16606a36172b540f0b96e388f372716a26693dbb2da20aa493a9e999
+  sha: 1b6f0a361941a3b615e2b11a0ad3e165d8b9b8a312e62d110bf8d12152e01fd9
   type: file
 - keyword: shows each commit with its own message, unchanged
   path: frontend/src/routes/every-page.spec.ts
-  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
   type: file
-reviewed: E8DmSU1BIkrpZ7Z02-dpvAvwIz0VySu2JH9EZws31ZQ=
+reviewed: CrV4u_Pnus84PK0vG4RwgMjz6QmQwhyfUHxCFFxCydc=
 status: accepted
 text: |
   Given runs of commits whose messages have one line, several lines and characters with a meaning of

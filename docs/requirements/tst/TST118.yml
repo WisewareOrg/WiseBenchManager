@@ -13,14 +13,14 @@ ref: ''
 references:
 - keyword: func TestTheLatestResultOfEachSetOfTests
   path: backend/internal/store/insights_test.go
-  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  sha: 9ecc67b785c3b5e45e7616536761de854d8d14cbe4bed0884fac048ac20d7f52
   type: file
 - keyword: shows the latest result of each set of tests in the order given, with its
     run
   path: frontend/src/routes/tests/tests.spec.ts
-  sha: b5d6517d3785bfc3ff0ae05e433c8531ee0842ced2b220755c5a5eea3e6c6d4d
+  sha: 44c9a7b610fecc3816a2286061c252ae0d1305303fe8740ecf658b3ba24a26fa
   type: file
-reviewed: 9FmdPgRjZtMKUB8xqPY87YD_gbMvGuiwFxoi6d-82wY=
+reviewed: bSXugLFtHCLvn0fp7nkbOHGV9yZTwx04JeoJ8KvRorc=
 status: accepted
 text: |
   Given two projects in which nothing is running, and a third with a run in progress, each with sets

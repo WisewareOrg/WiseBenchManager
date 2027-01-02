@@ -12,9 +12,9 @@ ref: ''
 references:
 - keyword: func TestASignInOutlivesARestartAndNothingStoredIsOne
   path: backend/internal/signin/storage_test.go
-  sha: 9e6afbf274d4670ad6eade15ae4b1dd448b0b2a328c9cf346a5362f2913eed7b
+  sha: 68bd2bb180dbd5983c49b72d8c2d359ef223df8738ffacf039247047bab0322c
   type: file
-reviewed: WJbDQBfJvlE5YL-awO8pg8j526eckjnVHJWxI4UWgcg=
+reviewed: y1ql2nJdeqoG6ks6eom_4BK-a8NRDUjkz8Rmg3uzO64=
 status: accepted
 text: |
   Given a person who has signed in. Look at what the storage holds of their sign-in. Expect the

@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Tests of known times
+  Tests of known times
 level: 2.14.1
 links:
 - SRS081: cEP7aB2hXQ8C5zrb9Gk8JN_DTXQyRrJ7zoMklSBBJns=
 normative: true
 rationale: |
   The times of a neighbouring test, or of the whole test run, are easily shown in place of the
-  test's own. It waits for its test, due in pull request #236.
+  test's own.
 ref: ''
-reviewed: -_jbrPd5XO-VIh-OoS6lkYFFvgFDojTAFjqBiXIQlOw=
+references:
+- keyword: func TestWhatIsSaidOfAResult
+  path: backend/internal/runs/runs_test.go
+  sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
+  type: file
+- keyword: says all that is known of an opened test
+  path: frontend/src/routes/run.spec.ts
+  sha: aa6234efeceac61b3ac46b8d8a14eb36c090d8491eb60d8b309c8b4de90ec9a6
+  type: file
+reviewed: IZ1LdO2tQErdii0CXF7oCcV9CLFIHbE-CRACfXU8Q8k=
 status: accepted
 text: |
   Given a finished test run and one that goes on, each with tests that began at different times and

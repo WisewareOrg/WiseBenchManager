@@ -12,9 +12,9 @@ ref: ''
 references:
 - keyword: func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing
   path: backend/internal/signin/signin_test.go
-  sha: 65491813a77489092dc2a67661b8d93f591d1c22f315fb0f286b8f0ee501b527
+  sha: 0946925b482135a24b1b53bf312ec27d8051b0010334567b014a660809e0a1c7
   type: file
-reviewed: vEHVVCgt8qh7T3CyMnjkM2jK1hkFHqYcFa6KU5T-Jtc=
+reviewed: o0GaPZw1PTSZ1StBr27z1PPKc4n9rDEeUE_BjXAs98g=
 status: accepted
 text: |
   Given a provider that says nothing of a person's groups, one that states them in a form that

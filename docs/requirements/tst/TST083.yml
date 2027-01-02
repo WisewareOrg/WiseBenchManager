@@ -12,21 +12,21 @@ ref: ''
 references:
 - keyword: func TestTheFiguresStay
   path: backend/cmd/souschef_test.go
-  sha: b73768a836de968a45323c63a22bf791b68b138551104726c3fa57b32c40cc67
+  sha: 1d06fa7b490207fea9b2b4c26fc13ad5bb61547159d97bc936ce4c3a65dc1b46
   type: file
 - keyword: func TestSouschefIsKilledWhileItTakesInARun
   path: backend/cmd/souschef_test.go
-  sha: b73768a836de968a45323c63a22bf791b68b138551104726c3fa57b32c40cc67
+  sha: 1d06fa7b490207fea9b2b4c26fc13ad5bb61547159d97bc936ce4c3a65dc1b46
   type: file
 - keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
   path: backend/internal/live/waits_test.go
-  sha: ed73fb5617f09732fce33c980ec42dcbbc48d04fed1885254fb322df567000cc
+  sha: 17329daa41b4880a3faf7b50c4e375434e62c8d73cc563580be06065a66a1ccc
   type: file
 - keyword: func TestAnUpdateKeepsTheFigures
   path: backend/internal/store/store_test.go
-  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  sha: 9f478a07e8cc65766a11262b5c1c57d8625d283b013af17430e8d70634f5c327
   type: file
-reviewed: 6dhN4qrD9GC-u5CnBz_O4U7xGkOqkHQYqaiM0f_A0HE=
+reviewed: Pcg08v55ioRn7zNceX1p6tmgOsWqjd1Zrm9KUcOvbqg=
 status: accepted
 text: |
   Given the figures of several runs, some of which the CI server has deleted, and a run in progress

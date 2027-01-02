@@ -12,9 +12,9 @@ ref: ''
 references:
 - keyword: func TestTheFiguresStay
   path: backend/cmd/souschef_test.go
-  sha: b73768a836de968a45323c63a22bf791b68b138551104726c3fa57b32c40cc67
+  sha: 1d06fa7b490207fea9b2b4c26fc13ad5bb61547159d97bc936ce4c3a65dc1b46
   type: file
-reviewed: Qxe9PkX2rM8vTEEhQuLtA_xRQ4XrrkovxajRPRy8vg8=
+reviewed: D77dlxuXqRDC8HiZ9lFzOL3TcqcVbf8BR7eU__VgQQI=
 status: accepted
 text: |
   Given finished runs with builds and test runs, one of which nobody has looked at, and one that

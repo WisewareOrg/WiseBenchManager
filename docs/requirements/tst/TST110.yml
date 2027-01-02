@@ -12,14 +12,14 @@ ref: ''
 references:
 - keyword: func TestTheSizeOfEachPieceOfSoftware
   path: backend/internal/store/products_test.go
-  sha: b4e3974f4c3d5dc9ba1076e12d9c3878a92f70aa3bce20cb0b38346c08dc2df8
+  sha: 76dc1dd459d9817c387adda6a8650691775bf8f3078bff6fcd9608b19c4890e5
   type: file
 - keyword: shows the software by its size in the newest image, and each piece from
     image to image
   path: frontend/src/routes/images/images.spec.ts
-  sha: 81309a29645479870d95a28b06479e8a28471711bcba4c1d9bc11b585d960460
+  sha: 2df959150e9d7f6716b43838259dce17b081cfd6ddffda10ba1ceb4930ec5315
   type: file
-reviewed: XaCIgCEX59c4RBDXspUEr7a4xEje_e02H6qTpZ6A7IM=
+reviewed: VAFQAzFZBp--HkhdWBjvLK15ChujuNmer1LP_ns-kJI=
 status: accepted
 text: |
   Given several images of the same name in which one piece of software grew a little each time, one
