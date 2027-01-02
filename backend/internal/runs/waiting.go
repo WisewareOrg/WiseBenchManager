@@ -25,20 +25,25 @@ func (r *run) unstarted() {
 					}
 				}
 				if !ended && !slices.ContainsFunc(follows, (*part).bars) {
-					d.part.state, d.part.holder = boundary.PartStateWaiting, r.holder(l.Lane, d.RunsOn, follows)
+					d.part.state, d.part.holder = boundary.PartStateWaiting, unfinished(follows)
+					if d.part.holder == nil {
+						d.part.holder = r.holder(l.Lane, r.take(l.Lane), d.RunsOn)
+					}
 				}
 				r.parts = append(r.parts, d.part)
 			}
 			made[d.ID] = d.part
 		}
 	}
-	for len(r.plan) == 0 && len(r.pending) > 0 {
-		s := r.pending[0]
+	if len(r.plan) > 0 {
+		return
+	}
+	for _, s := range r.pending {
 		p := &part{kind: r.next(s.lane), key: r.named(s), label: words.Stage(s.Name), lane: s.lane, state: boundary.PartStateWaiting}
 		if p.kind == build {
 			p.label = "Build"
 		}
-		p.holder = r.holder(s.lane, "", nil)
+		p.holder = r.holder(s.lane, s.Name, "")
 		r.parts = append(r.parts, p)
 	}
 }
@@ -49,19 +54,37 @@ func (p *part) bars() bool {
 		p.kind == build && (p.state == boundary.PartStateFailed || p.state == boundary.PartStateStopped)
 }
 
-// holder is what a part of a lane waits for: the parts it follows that have not ended, else the machines it needs when
-// none of them is free, else what Jenkins says.
-func (r *run) holder(lane, needs string, follows []*part) *boundary.Holder {
-	out := &boundary.Holder{Kind: boundary.HolderKindPart, Parts: []string{}, Machines: []boundary.HolderMachine{}}
+// unfinished is the wait for those of the parts that have not ended; nil when all have.
+func unfinished(follows []*part) *boundary.Holder {
+	var keys []string
 	for _, f := range follows {
 		if f.state == boundary.PartStateWaiting || f.state == boundary.PartStateRunning {
-			out.Parts = append(out.Parts, f.key)
+			keys = append(keys, f.key)
 		}
 	}
-	if len(out.Parts) > 0 {
-		return out
+	if keys == nil {
+		return nil
 	}
-	out.Kind, out.Text = boundary.HolderKindJenkins, r.why(lane)
+	return &boundary.Holder{Kind: boundary.HolderKindPart, Parts: keys, Machines: []boundary.HolderMachine{}}
+}
+
+// take takes the next stage of a lane that has no machine out of those that are pending, and gives its name; empty when
+// there is none.
+func (r *run) take(lane string) string {
+	i := slices.IndexFunc(r.pending, func(s *stage) bool { return s.lane == lane })
+	if i < 0 {
+		return ""
+	}
+	name := r.pending[i].Name
+	r.pending = slices.Delete(r.pending, i, i+1)
+	return name
+}
+
+// holder is what a stage of a lane waits for: the machines it needs when none of them is free, else what Jenkins says.
+func (r *run) holder(lane, stage, needs string) *boundary.Holder {
+	out := &boundary.Holder{
+		Kind: boundary.HolderKindJenkins, Text: r.why(stage, lane), Parts: []string{}, Machines: []boundary.HolderMachine{},
+	}
 	free := false
 	for _, m := range r.Machines {
 		if m.Name != needs && !slices.Contains(m.Labels, needs) {
@@ -81,14 +104,9 @@ func (r *run) holder(lane, needs string, follows []*part) *boundary.Holder {
 	return out
 }
 
-// why is what Jenkins' queue says of the next stage of a lane that has no machine; empty when it cannot be told which
-// words are that stage's.
-func (r *run) why(lane string) string {
-	labels := []string{lane}
-	if i := slices.IndexFunc(r.pending, func(s *stage) bool { return s.lane == lane }); i >= 0 {
-		labels = []string{r.pending[i].Name, lane}
-		r.pending = slices.Delete(r.pending, i, i+1)
-	}
+// why is what Jenkins' queue says of the first of some labels that it has; empty when it cannot be told which words are
+// meant.
+func (r *run) why(labels ...string) string {
 	for _, label := range labels {
 		var fit []Waiting
 		for _, w := range r.Queue {
