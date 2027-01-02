@@ -264,21 +264,39 @@ func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo(t *testing.T) {
 		})
 	}
 	e := newEntrance(t)
-	if w := e.visit("POST", "/auth/no-password", "", "Origin: http://elsewhere"); w.Code != http.StatusForbidden || len(w.Result().Cookies()) != 0 {
-		t.Errorf("from another site: %d", w.Code)
-	}
-	token := e.enter("")
-	if w := e.visit("GET", "/a", token); w.Body.String() != "inside /a" {
+	if w := e.visit("GET", "/a", e.enter("")); w.Body.String() != "inside /a" {
 		t.Errorf("signed in: %s", w.Body)
 	}
-	e.enter(token)
-	if w := e.visit("GET", "/a", token); w.Code != http.StatusUnauthorized {
-		t.Errorf("the session before: %d", w.Code)
-	}
+}
+
+func TestANewSignInEndsTheOneBefore(t *testing.T) {
+	e := newEntrance(t)
+	before := e.enter("")
+
+	after := e.enter(before)
+
+	test.Same(t, "what the sign-in before and the new one get", []int{e.asks(before), e.asks(after)}, []int{http.StatusUnauthorized, http.StatusOK})
 }
 
 // ways are the two ways to sign in, by the address of each.
 var ways = map[string]string{"through a provider": "/auth/login", "without a password": "/auth/no-password"} // #nosec G101 -- addresses
+
+// A cookie like this goes to Souschef alone, over HTTPS, out of reach of a script and of what another website posts.
+func TestTheCookieOfASignInOverHTTPS(t *testing.T) {
+	client := browser(t, mock.NewProvider(provided, "secret"), map[string]string{"SOUSCHEF_DEV_LOGIN": "1"})
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+	res, err := client.PostForm(here+"/auth/no-password", url.Values{})
+
+	read(t, res, err)
+	given := res.Cookies()
+	if len(given) != 1 || given[0].Value == "" {
+		t.Fatalf("the sign-in gives the cookies %v, want one", given)
+	}
+	c := given[0]
+	test.Same(t, "its name, path, domain and age", []any{c.Name, c.Path, c.Domain, c.MaxAge}, []any{"__Host-souschef-session", "/", "", 12 * 60 * 60})
+	test.Same(t, "that only HTTPS carries it, no script reads it, and who sends it", []any{c.Secure, c.HttpOnly, c.SameSite}, []any{true, true, http.SameSiteLaxMode})
+}
 
 // person is somebody who has signed in, with a browser of their own.
 type person struct {
@@ -470,14 +488,5 @@ func TestSettingsThatCannotWorkStopTheProgram(t *testing.T) {
 	}
 	if _, err := New(settings(nil), http.DefaultTransport); err == nil || !strings.HasPrefix(err.Error(), "there is no way to sign in") {
 		t.Errorf("nothing set: %v", err)
-	}
-	s, err := New(settings(good), http.DefaultTransport)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := httptest.NewRecorder()
-	s.setCookie(w, "session", "x", life)
-	if c := w.Result().Cookies()[0]; c.Name != "__Host-souschef-session" || !c.Secure || !c.HttpOnly || c.MaxAge != 43200 {
-		t.Errorf("the cookie over HTTPS: %+v", c)
 	}
 }

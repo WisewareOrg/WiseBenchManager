@@ -15,7 +15,7 @@ references:
   path: backend/cmd/names_test.go
   sha: 5e6833e4ede1e64d72c87febeb43a3558c9502c37136b289bf269dc99c8afe11
   type: file
-- keyword: func TestAnotherWebsiteCannotEndASignIn
+- keyword: func TestAnotherWebsiteCanSignNobodyInOrOut
   path: backend/internal/signin/website_test.go
   sha: 564a85d408c5bf5ce4c9a9a2bca12e627e29a4d00af3c5cc9750a997785686ea
   type: file

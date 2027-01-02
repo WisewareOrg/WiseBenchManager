@@ -2,6 +2,7 @@ package signin
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -13,16 +14,19 @@ var websites = map[string][]string{
 	"in an older browser":      {"Origin: https://elsewhere.example"},
 }
 
-func TestAnotherWebsiteCannotEndASignIn(t *testing.T) {
+func TestAnotherWebsiteCanSignNobodyInOrOut(t *testing.T) {
 	for name, says := range websites {
 		t.Run(name, func(t *testing.T) {
 			e := newEntrance(t)
 			token := e.enter("")
 
 			out := e.visit("POST", "/auth/logout", token, says...)
+			in := e.visit("POST", "/auth/no-password", "", says...)
 
-			if out.Code != http.StatusForbidden || len(out.Result().Cookies()) != 0 {
-				t.Errorf("the sign-out gives %d and the cookies %v, want %d and none", out.Code, out.Result().Cookies(), http.StatusForbidden)
+			for what, w := range map[string]*httptest.ResponseRecorder{"sign-out": out, "sign-in": in} {
+				if w.Code != http.StatusForbidden || len(w.Result().Cookies()) != 0 {
+					t.Errorf("the %s gives %d and the cookies %v, want %d and none", what, w.Code, w.Result().Cookies(), http.StatusForbidden)
+				}
 			}
 			if w := e.visit("GET", "/a", token); w.Code != http.StatusOK {
 				t.Errorf("the person then gets %d, want %d", w.Code, http.StatusOK)
