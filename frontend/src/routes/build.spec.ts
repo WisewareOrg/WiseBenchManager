@@ -181,9 +181,11 @@ for (const [name, { failures: of, lists }] of Object.entries(failures)) {
     await expect(timeline(page)).toBeVisible();
     await expect(panel(page, 'Failed')).toContainText('Build');
     expect(await lines(rows(page.getByRole('main'), 'Failed steps'))).toEqual(lists);
-    const [failed, first] = await Promise.all([panel(page, 'Failed').boundingBox(), tabs(page).first().boundingBox()]);
-    expect(failed && failed.y + failed.height, 'it ends above the tabs').toBeLessThanOrEqual(first?.y ?? 0);
-    await expect(page.getByText('No failed step was recorded.')).toHaveCount(of.length === 0 ? 1 : 0);
+    const none = page.getByText('No failed step was recorded.');
+    await expect(none).toHaveCount(of.length === 0 ? 1 : 0);
+    const steps = of.length === 0 ? none : page.getByRole('list', { name: 'Failed steps', exact: true });
+    const [failed, first] = await Promise.all([steps.boundingBox(), tabs(page).first().boundingBox()]);
+    expect(failed && failed.y + failed.height, 'they end above the tabs').toBeLessThanOrEqual(first?.y ?? 0);
   });
 }
 
