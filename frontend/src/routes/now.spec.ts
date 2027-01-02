@@ -1,5 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
-import { type Build, type Cache, type Holder, type KeptImages, type Machine, type Run } from '../lib/boundary';
+import {
+  type Build,
+  type Cache,
+  type Holder,
+  type KeptImages,
+  type Machine,
+  type Queued,
+  type Run,
+} from '../lib/boundary';
 import { livePage } from '../../tests/support/addresses';
 import { lines, panel, rows } from '../../tests/support/reading';
 import { expect, test } from '../../tests/support/souschef';
@@ -146,6 +154,35 @@ test('shows a run that is queued, and one that cannot be read, beside the others
     'orchard Waiting for big since 11:32',
   ]);
   await expect(page.getByText(IDLE)).toHaveCount(0);
+});
+
+test('follows the runs that wait in the queue, each with its own cause', async ({ page, souschef }) => {
+  const waits = (job: string, why: string): Queued => ({ job: `group/${job}`, why, since: at('11:32:00') });
+  const meadow = waits('meadow', 'Waiting for rig');
+  const waiting = rows(panel(page, 'In the queue'), 'In the queue');
+  souschef.send('now', now());
+  await page.goto('/');
+  await expect(page.getByText(IDLE)).toBeVisible();
+  await expect(waiting).toHaveCount(0);
+
+  for (const [queued, shown] of [
+    [[waits('orchard', 'Waiting for big')], ['orchard Waiting for big since 11:32']],
+    [
+      [waits('orchard', 'Waiting for big'), meadow],
+      ['orchard Waiting for big since 11:32', 'meadow Waiting for rig since 11:32'],
+    ],
+    [
+      [waits('orchard', 'In the quiet period'), meadow],
+      ['orchard In the quiet period since 11:32', 'meadow Waiting for rig since 11:32'],
+    ],
+  ] as const) {
+    souschef.send('now', now({ queued: [...queued] }));
+    await expect.poll(() => lines(waiting)).toEqual(shown);
+  }
+
+  souschef.send('now', now({ runs: [run()], queued: [meadow] }));
+  await expect.poll(() => lines(waiting)).toEqual(['meadow Waiting for rig since 11:32']);
+  await expect(panel(page, 'orchard #7')).toBeVisible();
 });
 
 /** What a running part does, as one line of its tile. */
