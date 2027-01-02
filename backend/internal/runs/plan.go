@@ -57,14 +57,16 @@ func readPlan(text string) []lane {
 	if text == "" || json.Unmarshal([]byte(text), &plan) != nil {
 		return nil
 	}
+	keys := map[string]bool{}
 	for i := range plan.Lanes {
-		plan.Lanes[i].Steps = plan.Lanes[i].shown()
+		plan.Lanes[i].Steps = plan.Lanes[i].shown(keys)
 	}
 	return plan.Lanes
 }
 
 // shown are the builds and tests among the steps. One that follows a step of another kind follows what that one follows.
-func (l lane) shown() []planned {
+// Their keys are added to those that the run has so far.
+func (l lane) shown(keys map[string]bool) []planned {
 	follows := map[string][]string{}
 	var out []planned
 	for i, s := range l.Steps {
@@ -91,9 +93,8 @@ func (l lane) shown() []planned {
 			return again
 		})
 		s.Label = cmp.Or(s.Label, words.Capital(strings.NewReplacer("_", " ", "-", " ").Replace(s.ID)))
-		s.key = unused(l.Lane+"."+s.ID, func(key string) bool {
-			return slices.ContainsFunc(out, func(o planned) bool { return o.key == key })
-		})
+		s.key = unused(l.Lane+"."+s.ID, func(key string) bool { return keys[key] })
+		keys[s.key] = true
 		out = append(out, s)
 	}
 	return out
