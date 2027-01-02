@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -73,21 +74,32 @@ func TestTheSpaceInEachBuildCache(t *testing.T) {
 	})
 }
 
+// stocked gives the outside something of every kind that Souschef can be asked for, starts Souschef over that, and gives
+// every address that there is.
+func (h *house) stocked(start func()) []string {
+	h.t.Helper()
+	h.mock.Cache("orchard", "sstate").Put("first", 100)
+	h.mock.Cache("orchard", "downloads").Put("first", 100)
+	h.mock.Whole("apple", orchard)
+	h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
+	h.mock.Bakes("pear", orchard).TestsOn("rig1")
+	start()
+	h.wait()
+	out := h.everything(runAt("pear", "1"))
+	assertWholeContract(h.t, out)
+	return out
+}
+
 // everything is each address that Souschef offers, but for the streams: the past, each run with its log and its files, and
-// the pages. The test fails when the contract has an address that is not among them.
-func (h *house) everything(goesOn ...string) []string {
+// the pages.
+func (h *house) everything(goesOn string) []string {
 	h.t.Helper()
 	out := slices.Collect(maps.Keys(h.past()))
-	out = append(out, "/", "/builds/orchard/apple")
-	runs := goesOn
-	for _, address := range out {
-		if strings.HasPrefix(address, "/api/runs/") {
-			runs = append(runs, address)
-		}
-	}
-	for _, address := range runs {
+	runs := slices.DeleteFunc(slices.Clone(out), func(address string) bool { return !strings.HasPrefix(address, "/api/runs/") })
+	out = append(out, "/", "/builds/orchard/apple", goesOn)
+	for _, address := range append(runs, goesOn) {
 		run := asks[boundary.Run](h, address)
-		out = append(out, address, logAt(run.Job, run.Run))
+		out = append(out, logAt(run.Job, run.Run))
 		for _, f := range run.Files {
 			out = append(out, fileAt(run.Job, run.Run, f.Path))
 		}
@@ -97,36 +109,53 @@ func (h *house) everything(goesOn ...string) []string {
 			}
 		}
 	}
-	slices.Sort(out)
-	contract, err := os.ReadFile("../../boundary/openapi.yaml")
+	return slices.Sorted(slices.Values(out))
+}
+
+// contract is every address of the contract, as a pattern for path.Match.
+func contract(t *testing.T) []string {
+	t.Helper()
+	text, err := os.ReadFile("../../boundary/openapi.yaml")
 	if err != nil {
-		h.t.Fatal(err)
+		t.Fatal(err)
 	}
-	named := regexp.MustCompile(`(?m)^  (/\S+):$`).FindAllSubmatch(contract, -1)
-	if len(named) == 0 {
-		h.t.Fatal("no address is found in the contract")
+	var out []string
+	for _, address := range regexp.MustCompile(`(?m)^  (/\S+):$`).FindAllSubmatch(text, -1) {
+		out = append(out, regexp.MustCompile(`\{\w+\}`).ReplaceAllString(string(address[1]), "*"))
 	}
-	for _, path := range named {
-		one := regexp.MustCompile("^" + regexp.MustCompile(`\{\w+\}`).ReplaceAllString(string(path[1]), "[^/]+") + "$")
-		if !slices.ContainsFunc(out, one.MatchString) {
-			h.t.Fatalf("nothing asks for %s of the contract", path[1])
+	if len(out) == 0 {
+		t.Fatal("no address is found in the contract")
+	}
+	return out
+}
+
+// fits says whether an address is one of a pattern.
+func fits(t *testing.T, pattern, address string) bool {
+	t.Helper()
+	out, err := path.Match(pattern, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// assertWholeContract fails the test when the contract has an address that is not among these.
+func assertWholeContract(t *testing.T, addresses []string) {
+	t.Helper()
+	for _, pattern := range contract(t) {
+		if !slices.ContainsFunc(addresses, func(address string) bool { return fits(t, pattern, address) }) {
+			t.Fatalf("nothing asks for %s of the contract", pattern)
 		}
 	}
-	return slices.Compact(out)
 }
 
 func TestEverythingUsedOnceChangesNoCache(t *testing.T) {
 	inHouse(t, func(h *house) {
-		h.mock.Cache("orchard", "sstate").Put("first", 100)
-		h.mock.Cache("orchard", "downloads").Put("first", 100)
-		h.mock.Whole("apple", orchard)
-		h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
-		h.mock.Bakes("pear", orchard).TestsOn("rig1")
-		h.start()
+		addresses := h.stocked(h.start)
 		h.watch("status", "now", "run:apple/1", "run:pear/1")
 		h.wait()
 
-		for _, address := range h.everything(runAt("pear", "1")) {
+		for _, address := range addresses {
 			same(t, "status of "+address, h.status(address), http.StatusOK)
 		}
 		h.signOut()

@@ -5,8 +5,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 )
 
 // as makes the browser one that has these cookies and no other.
@@ -22,13 +20,7 @@ func (h *house) as(cookies []*http.Cookie) {
 
 func TestWhoGetsData(t *testing.T) {
 	inHouse(t, func(h *house) {
-		h.mock.Cache("orchard", "sstate").Put("first", 100)
-		h.mock.Whole("apple", orchard)
-		h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
-		h.mock.Bakes("pear", orchard).TestsOn("rig1")
-		h.start()
-		h.wait()
-		addresses := h.everything(runAt("pear", "1"))
+		addresses := h.stocked(h.start)
 		ended := h.cookies()
 		h.signOut()
 		h.signIn()
@@ -37,6 +29,9 @@ func TestWhoGetsData(t *testing.T) {
 		forged := []*http.Cookie{{Name: signedIn[0].Name, Value: strings.Repeat("A", len(signedIn[0].Value))}} // #nosec G124 -- the browser's side of it
 		for who, cookies := range map[string][]*http.Cookie{"who never signed in": nil, "with a forged sign-in": forged, "whose sign-in has ended": ended} {
 			h.as(cookies)
+			// A page asks this to learn that its sign-in has ended.
+			status, _ := h.read(h.browser.Head(h.at + "/api/projects"))
+			same(t, "the head of /api/projects for somebody "+who, status, http.StatusUnauthorized)
 			for _, address := range append([]string{"/api/live?t=status&t=now&t=run:pear/1"}, addresses...) {
 				status, body := h.get(address)
 				same(t, address+" for somebody "+who, []any{status, body}, []any{http.StatusUnauthorized, "Sign in\n"})

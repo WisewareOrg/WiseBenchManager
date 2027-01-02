@@ -182,16 +182,8 @@ func inGuarded(t *testing.T, tell func(g *guarded, addresses []string)) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newGuarded(t, mock.Empty())
 		g.still = synctest.Wait
-		tell(g, g.stocks())
+		tell(g, g.stocked(g.enter))
 	})
-}
-
-func (g *guarded) stocks() []string {
-	g.t.Helper()
-	g.stock()
-	g.enter()
-	g.wait()
-	return g.everything(runAt("pear", "1"))
 }
 
 // enter starts Souschef and signs the browser in.

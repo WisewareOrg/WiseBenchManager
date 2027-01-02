@@ -4,66 +4,26 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// stock gives the outside something of every kind that Souschef can be asked for.
-func (h *house) stock() {
-	h.t.Helper()
-	h.mock.Cache("orchard", "sstate").Put("first", 100)
-	h.mock.Whole("apple", orchard)
-	h.mock.Bakes("pear", orchard).TestsOn("rig1")
-}
-
-// stocked starts Souschef over that, and gives every address that there is.
-func (h *house) stocked() []string {
-	h.t.Helper()
-	h.stock()
-	h.start()
-	h.wait()
-	return h.everything(runAt("pear", "1"))
-}
-
 // chosen are the places in an address, by the pieces between its slashes, where whoever asks chooses a name.
 func chosen(t *testing.T, address string) []int {
 	t.Helper()
-	contract, err := os.ReadFile("../../boundary/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pieces := strings.Split(address, "/")
-	if len(pieces) > 4 && pieces[1] == "download" {
-		out := []int{}
-		for i := range pieces[2:] {
-			out = append(out, i+2)
-		}
-		return out
-	}
-	var patterns []string
-	for _, path := range regexp.MustCompile(`(?m)^  (/\S+):$`).FindAllSubmatch(contract, -1) {
-		patterns = append(patterns, string(path[1]))
-	}
-	for _, pattern := range patterns {
-		of := strings.Split(pattern, "/")
-		if len(of) != len(pieces) {
+	file := "/download" + strings.Repeat("/*", strings.Count(address, "/")-1)
+	for _, pattern := range append(contract(t), file) {
+		if !fits(t, pattern, address) {
 			continue
 		}
 		var out []int
-		fits := true
-		for i, piece := range of {
-			if strings.HasPrefix(piece, "{") {
+		for i, piece := range strings.Split(pattern, "/") {
+			if piece == "*" {
 				out = append(out, i)
-				continue
 			}
-			fits = fits && piece == pieces[i]
 		}
-		if fits {
-			return out
-		}
+		return out
 	}
 	return nil
 }
@@ -84,7 +44,7 @@ func reaching(name string) []string {
 func TestANameMadeToReachFurtherGivesNothing(t *testing.T) {
 	inHouse(t, func(h *house) {
 		tried := 0
-		addresses := h.stocked()
+		addresses := h.stocked(h.start)
 		known := map[string]string{}
 		for _, address := range addresses {
 			_, known[address] = h.get(address)
@@ -127,7 +87,7 @@ func TestANameMadeToReachFurtherGivesNothing(t *testing.T) {
 
 func TestATopicMadeToReachFurtherSaysNothing(t *testing.T) {
 	inHouse(t, func(h *house) {
-		h.stocked()
+		h.stocked(h.start)
 		topics := []string{"run:apple/1"}
 		for _, made := range reaching("apple") {
 			name, err := url.PathUnescape(made)
@@ -152,7 +112,7 @@ func TestATopicMadeToReachFurtherSaysNothing(t *testing.T) {
 // A browser lets another website read an answer only where the answer allows it.
 func TestNoAnswerAllowsAnotherWebsiteToReadIt(t *testing.T) {
 	inHouse(t, func(h *house) {
-		addresses := append(h.stocked(), "/api/live?t=status")
+		addresses := append(h.stocked(h.start), "/api/live?t=status")
 		for origin, site := range map[string]string{"http://souschef.example.com:8080": "same-site", "https://elsewhere.example": "cross-site"} {
 			for _, address := range addresses {
 				ctx, leave := context.WithCancel(h.t.Context())
