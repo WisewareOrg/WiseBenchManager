@@ -32,7 +32,7 @@ signed in. It changes nothing in Jenkins or in the build caches. How it is built
 
 | Threat | Mitigation |
 |---|---|
-| Somebody without a sign-in gets data, or uses a made-up or an old one | SRS016<!-- Nothing without a sign-in -->. A sign-in ends by signing out (SRS045<!-- Signing out -->), after 12 h (SRS046<!-- Longest sign-in -->) and after 2 h unused (SRS048<!-- Unused sign-in -->). It is a random text that cannot be guessed |
+| Somebody without a sign-in gets data, or uses a made-up or an old one | SRS016<!-- Nothing without a sign-in -->. A sign-in ends by signing out (SRS045<!-- Signing out -->), by its age (SRS046<!-- Longest sign-in -->) and by going unused (SRS048<!-- Unused sign-in -->). It is a random text that cannot be guessed |
 | Somebody whom the operator has not allowed signs in | SRS056<!-- Only the named groups --> and SRS057<!-- Groups that cannot be read -->. The no-password account is off unless the operator turns it on (SRS018<!-- Sign-in without a password -->); then whoever reaches the address is in |
 | Another website uses the sign-in of somebody who visits it | SRS077<!-- Other websites -->. A request from another website that could change something is refused. The browser sends the cookie along only when such a website leads the person to a page of Souschef (`SameSite=Lax`), and that website cannot read the page. No script can read the cookie (`HttpOnly`). No page lets itself be shown inside another website (`frame-ancestors 'none'`), so nobody is led to press something in it unawares. After a sign-in, one gets to an address of Souschef and to no other |
 | A log, the name of a test or a kept file carries a script | SRS078<!-- Scripts in data and files -->. The pages show text as text. The log is sent as plain text that a browser may not take for anything else (`nosniff`), and a kept file only as a download |
@@ -41,7 +41,7 @@ signed in. It changes nothing in Jenkins or in the build caches. How it is built
 | Somebody who sees the database or a copy of it signs in with what is there | SRS080<!-- Credentials -->. Only a hash of a sign-in is stored, and the README's copy holds none |
 | A link leads somewhere else, or runs a script | The links to Jenkins and bakery are made from the operator's settings, which have to begin with `http://` or `https://`. The names in them are encoded, and nothing that a build printed is part of one |
 | Souschef, or somebody through it, damages a build cache or a run | SRS014<!-- Caches left unchanged -->. It sends Jenkins nothing but questions, and bakery beside them only its own sign-in. An account for Jenkins that can only read holds even if Souschef is taken over |
-| A damaged or huge archive stops Souschef | At most 256 MiB of an archive is unpacked, and at most 512 MiB of its signatures. What is damaged counts as not recorded. A run that cannot be read does not hold up the others |
+| A damaged or huge archive stops Souschef | No more of an archive and of its signatures is unpacked than `maxUnpacked` and `maxSigned` in `backend/internal/records` allow. What is damaged counts as not recorded. A run that cannot be read does not hold up the others |
 | Jenkins, bakery or the database hangs | Every question has a time limit. A download that stalls holds up only whoever asked for it |
 | Souschef is taken over through a fault in it | Its container runs as an ordinary user on a read-only root filesystem |
 | A dependency has a known vulnerability | The [checks](docs/CI.md) fail every change as long as it is there. Renovate proposes the updates |
@@ -58,7 +58,7 @@ signed in. It changes nothing in Jenkins or in the build caches. How it is built
 ### What is accepted
 
 - **Whoever is signed in sees every project.** There are no roles.
-- **A group that is taken from somebody counts at the next sign-in**, so at most 12 h later.
+- **A group that is taken from somebody counts at the next sign-in**, so at the latest when the one they have ends by its age.
 - **What a build prints is shown.** If a build writes a secret into its log or a file, Souschef shows it as Jenkins does.
 - **The size of an answer from Jenkins or bakery has no limit**, only its time. Either of them, or a build with an enormous log, can
   use up the memory of Souschef. The container then starts it again.

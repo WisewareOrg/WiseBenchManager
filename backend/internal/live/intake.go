@@ -28,7 +28,7 @@ type intake struct {
 	unsaved map[store.Key]store.Run
 	// unmarked are the marks that could not be stored the last time.
 	unmarked []store.Gone
-	// unread holds why a run could not be read the last time, and trouble what the last pass failed on.
+	// unread is why an ended run could not be read the last time, and trouble what the last pass failed on.
 	unread  map[store.Key]string
 	trouble string
 	// relisted is when a list of all runs was last marked.

@@ -29,7 +29,7 @@ README with all that it holds. `pyproject.toml` pins their version, and `wise-ci
 | `eol` | No file has Windows line ends |
 | `branch`, `pr_title` | The names of the branch and the pull request, and the ticket behind them |
 | `repo_floor` | The settings of the repository on GitHub are at least the organization's |
-| `adrs`, `arch`, `cpp` | Nothing: there are no decision records, no architecture model and no C or C++ |
+| `adrs`, `arch`, `cpp` | The standards for decision records, for an architecture model and for C and C++, where the repository holds any |
 
 ## Running them here
 

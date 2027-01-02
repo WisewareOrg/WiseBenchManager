@@ -3,7 +3,7 @@ import { getContext, setContext } from 'svelte';
 import { getGetProjectsUrl, type Status } from './boundary';
 
 const KEY = Symbol('live');
-/** The server sends something at least every 5 s; this long without any message counts as no answer. */
+/** This long without any message counts as no answer. The server sends one every `beat` (backend/internal/web/web.go). */
 const SILENT_MS = 15000;
 /** How long the page waits before it opens a stream that was refused again. */
 const RETRY_MS = 5000;

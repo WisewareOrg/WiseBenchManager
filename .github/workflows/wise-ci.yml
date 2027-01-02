@@ -29,7 +29,7 @@ jobs:
       contents: read
       pull-requests: read # the pull-request title check reads the current title
       security-events: read # lets a check read code-scanning alerts
-    # The same image as in deploy/docker-compose.yaml.
+    # Renovate updates this image and the one in deploy/docker-compose.yaml in one pull request.
     services:
       postgres:
         image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5

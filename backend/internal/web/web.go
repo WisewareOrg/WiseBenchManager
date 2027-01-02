@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	// beat is how often a stream sends something: a page that hears nothing for 15 s says that it is not updating.
+	// beat is how often a stream sends something. It has to stay well below SILENT_MS in frontend/src/lib/live.svelte.ts.
 	beat = 4 * time.Second
 	// patience is how long a page waits for the first reading of Jenkins before it shows what there is.
 	patience = 20 * time.Second

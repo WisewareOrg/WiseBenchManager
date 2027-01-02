@@ -39,25 +39,22 @@ type Live struct {
 	mu      sync.Mutex
 	changed chan struct{}
 	// probed is closed when the next probe is over.
-	probed chan struct{}
-	health boundary.Health
-	good   console.Time
-	// history counts the past runs that were stored.
+	probed  chan struct{}
+	health  boundary.Health
+	good    console.Time
 	history int
-	// listed is the latest list of runs; nil until there is one.
+	// listed is nil until there is a list.
 	listed *listing
-	// yard is what the machines did and what waited at the same time.
-	yard yard
+	yard   yard
 	// held are the runs that were seen unfinished, until their end is stored.
 	held map[store.Key]*held
-	// known are the runs that are stored, as far as this is known.
+	// known is what is stored of each run, as far as this is known.
 	known map[store.Key]store.Known
 	// unkept says why figures could not be kept the last time, by their run; without a run it is of what Jenkins deleted,
 	// or of what the storage was asked at the start.
 	unkept map[store.Key]string
 
-	// caches are what was read of the build caches; nil until bakery has said once which there are. Unlisted says why it did
-	// not the last time.
+	// caches are nil until bakery has said once which there are, and unlisted is why it did not the last time.
 	caches   map[upstream.Cache]stock
 	unlisted string
 	// screens counts the open ones that show what goes on, and watched is closed while there is one.

@@ -60,7 +60,7 @@ User 1000 or group 100 has to be able to read it.
 
 ### A newer version
 
-Get the new source, and run the `up` command again. Souschef brings its tables up to date when it starts; an older version does not start on them any more, so [make a copy](#a-copy-of-what-it-recorded) before. Where a version records something new, it reads the runs again that Jenkins still has.
+Get the new source, and run the `up` command again. Souschef brings its tables up to date when it starts; an older version does not start on them, so [make a copy](#a-copy-of-what-it-recorded) before. Where a version records something new, it reads the runs again that Jenkins still has.
 
 ### An update that was cut off
 
@@ -107,7 +107,7 @@ The copy holds the figures of every project in readable form, so keep it where o
 
 ### A new major version of PostgreSQL
 
-The compose file names PostgreSQL 18, and updates within 18 need nothing of you. A new major version cannot read the files of the one before, and its container does not start on a volume that holds them. When the compose file of a newer Souschef names one, or you want to move by yourself:
+Updates within the major version of PostgreSQL that the compose file names need nothing of you. A new major version cannot read the files of the one before, and its container does not start on a volume that holds them. When the compose file of a newer Souschef names one, or you want to move by yourself:
 
 1. Make a copy with the old version, as above.
 2. In the compose file, see that the new image is there, and give the volume a new name, `db-data-19` for example, in both places where it stands. Then run the `up` command. PostgreSQL begins with an empty database, and the old volume stays as it is.
@@ -120,7 +120,7 @@ Until then the way back is the old compose file.
 
 Souschef speaks plain HTTP. Where people sign in through a provider, put a proxy with HTTPS in front; the provider and `SOUSCHEF_PUBLIC_URL` must use HTTPS, except on the machine itself. With the no-password account alone it is your choice, and without HTTPS whoever can listen on the network can read along. [`SECURITY.md`](SECURITY.md) says what Souschef protects and what it leaves to you.
 
-Souschef asks who you are itself, so whoever reaches it past a proxy is asked too. Everything but `/healthz` needs a session, and the server does not start unless a provider or the no-password account is set. A session ends after 12 hours, after 2 hours unused, and on "Sign out"; an open page counts as use. Sessions are kept in the database, under a hash of what the browser holds, so a restart of the server ends none. While the database cannot be reached, whoever is signed in stays so and can sign out, and nobody new can sign in. Signing out here does not sign out at the provider.
+Souschef asks who you are itself, so whoever reaches it past a proxy is asked too. Everything but `/healthz` needs a session, and the server does not start unless a provider or the no-password account is set. A session ends some hours after it began (SRS046<!-- Longest sign-in -->), sooner when it is not used (SRS048<!-- Unused sign-in -->), and on "Sign out"; an open page counts as use. The [requirements](docs/requirements/README.md) have both times. Sessions are kept in the database, under a hash of what the browser holds, so a restart of the server ends none. While the database cannot be reached, whoever is signed in stays so and can sign out, and nobody new can sign in. Signing out here does not sign out at the provider.
 
 At the provider, register a confidential client with the authorization code flow, PKCE (S256), the scopes `openid profile groups` and the redirect address `<SOUSCHEF_PUBLIC_URL>/auth/callback`. Souschef reads the claim `groups` from the ID token and from UserInfo, and lets nobody in of whom it cannot tell the groups, also when `OIDC_ALLOWED_GROUPS` is not set: one of the two must have a list, which can be empty, and neither may say that the groups are to be had elsewhere (`_claim_names`). Some providers, Authelia among them, send `null` for a person in no group; give that person one. For a private certificate authority, mount its certificate and name it in `SSL_CERT_FILE`, which goes into the file of settings like the others. A proxy in front must pass on the `Host` header and must not buffer `/api/live`.
 
@@ -130,7 +130,7 @@ The menu at the side leads to each page and folds to a column of icons; on a pho
 
 - **Live** shows each unfinished run with its builds and tests: how far each is, which step or test is on now, how many tests have failed so far, and what a waiting part waits for. Under them stand the runs in Jenkins' queue, what each machine works on or why it is offline, the space that each build cache takes and can still take, which opens to what each piece of software takes of it, and that of the images Jenkins keeps.
 - **Builds** lists, for each project and kind of machine, the past builds, the newest first. A run that failed before any build or test of it started has one row, under every kind of machine of its project; one that ended like that without failing has none. Above the list stands how long each build of a product took. It keeps up by itself when a run ends.
-- **Insights** shows, for each project and kind of machine, the measured values with the least room left to their limits, the tests that pass least often, and the values whose limit is zero, over the 30 days up to the latest run with a test. A value or test opens to every past run, with the reason of each failure. A picture of every test in every run tells a bad run from a bad test.
+- **Insights** shows, for each project and kind of machine, the measured values with the least room left to their limits, the tests that pass least often, and the values whose limit is zero, over the last weeks up to the latest run with a test (SRS021<!-- Least reliable tests first -->). A value or test opens to every past run, with the reason of each failure. A picture of every test in every run tells a bad run from a bad test.
 - **Tests** shows, for each project and kind of machine, the latest result of each set of tests and under it every past test run: how each of its tests ended, how long each took, and how many failed or passed. One with failures opens to them and their reasons.
 - **Images** shows, for each project and kind of machine, the installed size of the image that each past build made and how much it changed, what takes the space in the newest one, and the images that differ from the one before. An image opens to the software that was added, removed, or has another version or size. Sizes come from what the build leaves (below); an image without them is a gap.
 - **Caches** shows, for each project and kind of machine, the software that the builds make again and what that costs in an average run, where recent runs count more, and how much of what each past build looked for it found in the build caches.
@@ -192,7 +192,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    - `signatures.txt`: the path of each signature file, one a line. The path names the recipe, which the file itself does not.
    - `signatures.zst`: the contents of those files, unpacked, one after the other in that order, and packed together with zstd in a window of at most 32 MB (`--long=25`).
 
-   They are BitBake's own files, so that a pipeline needs only a few lines of shell and no program that knows their form; Souschef distils them. They are packed together because each is nearly the same as the next: 329 MB of them take 3.3 MB, and 69 MB as BitBake packs them.
+   They are BitBake's own files, so that a pipeline needs only a few lines of shell and no program that knows their form; Souschef distils them. They are packed together because each is nearly the same as the next, so that they take far less space than as BitBake packs them, each by itself.
 
    ```sh
    rm -f "build/tmp-$MACHINE"/cache/bb_cache_SiggenRecipeInfo.dat*

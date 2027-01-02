@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	// restock is how often the build caches are read while a screen shows them, from the start of one reading to the next.
-	// A reading may take as long as one of Jenkins, so that a change shows within 10 s.
+	// restock is how often the build caches are read while a screen shows them, from the start of one reading to the next
+	// (docs/ARCHITECTURE.md, Reading Jenkins and bakery).
 	restock = 5 * time.Second
 	// fresh is how long what was read of a build cache is taken to be current.
 	fresh = 10 * time.Second

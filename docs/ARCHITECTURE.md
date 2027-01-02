@@ -125,11 +125,11 @@ The pages only draw it.
   compared with the latest one before it that did not leave the software unmade. So a second try names the change that set off
   the first.
 - **Signatures are kept back to the second-last passed build** of each product and kind of machine. All of them, for good, would
-  take about 11 MB for each build. With a fixed number of builds, a row of failed ones could push out the one to compare with.
+  take up too much room. With a fixed number of builds, a row of failed ones could push out the one to compare with.
   Known limit: for a build that did not pass, the log can be silent about software that the caches did hold. The comparison then
   goes further back than it had to.
 - **Sizes and versions of an image's software are kept summed**, beside the list of its packages. Summed for each question, the
-  packages of every past image would have to be read, about ten times as much.
+  packages of every past image would have to be read, which is far more.
 
 ## The storage
 

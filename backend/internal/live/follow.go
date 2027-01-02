@@ -21,35 +21,35 @@ import (
 type held struct {
 	store.Key
 	reading *reading
-	// source is the latest that was read of it.
-	source runs.Source
-	// known is all that is known of it from before, and loaded says that the storage has told what it has.
+	source  runs.Source
+	// known is what the storage and the rounds before have of it, and loaded says that the storage has answered.
 	known  *store.Run
 	loaded bool
 	// whole says that it was seen from its start, and seen that it has been read at all.
 	whole, seen bool
-	// saved is how it stood when it was saved last, and trouble why it could not be.
-	saved, trouble string
-	// messages are those that the storage told, by their commits, and untold why it could not be asked.
+	// saved is its standing when it was saved last.
+	saved string
+	// messages are those of commits that other runs told, by commit.
 	messages map[string]string
-	untold   string
-	// begun is closed once it has been asked for the first time.
+	// begun is closed after the first round.
 	begun chan struct{}
+	made  *made
 
-	// made is what its builds did, as it was made from what is in reading, and unmade why some of it could not be.
-	made   *made
-	unmade string
+	// What failed in the last round, as tell has it: trouble in saving the run, untold in asking for messages, unmade in
+	// reading the files of its builds.
+	trouble, untold, unmade string
 
-	// run is what the pages are told, details what its builds did, layers what they were made from, graphs what their software needs, unread why it could not be read the last time, on
-	// its parts on each machine that it uses, and output what the test that is on has printed in each of its test runs. Live
-	// guards them.
+	// Live guards all that follows, which is what the pages are told.
 	run     *boundary.Run
 	details map[string]boundary.BuildDetail
 	layers  map[string]map[string]string
 	graphs  map[string]boundary.Graph
-	unread  string
-	on      map[string][]string
-	output  map[string]boundary.TestOutput
+	// unread is why Jenkins did not give this unfinished run in the last round.
+	unread string
+	// on are its parts on each machine that it uses.
+	on map[string][]string
+	// output is what the test that is on has printed, by test run.
+	output map[string]boundary.TestOutput
 }
 
 // follow starts to follow a run, until its end is stored. Until it is read, all that is said of it is that it goes on.
@@ -115,11 +115,11 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 		forget(h.made.details, cut)
 		now.Details, now.Graphs = richer(now.Details, h.made.details), h.made.graphs
 		now.Layers = overlaid(now.Layers, h.made.layers)
-		// The signatures are large, and only the intake needs them.
+		// The intake alone stores signatures.
 		clear(h.made.signatures)
 	}
 	h.known = &now
-	// Jenkins can say for a moment that it has no such run; whether it is gone is for the list to say.
+	// An error here never marks the run as deleted (docs/ARCHITECTURE.md, Reading Jenkins and bakery).
 	unread := h.unread
 	tell(&unread, fmt.Sprintf("%s #%d is not read", h.Job, h.Number), optional(err))
 	on, output := runs.On(h.source)
