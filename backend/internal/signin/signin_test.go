@@ -186,6 +186,10 @@ func TestAnAnswerCountsOnlyInTheBrowserThatAsked(t *testing.T) {
 	if status, body := read(t, res, err); status != http.StatusForbidden || !strings.Contains(body, written(tooLate)) {
 		t.Errorf("another browser: %d %s", status, body)
 	}
+	res, err = (&http.Client{Transport: client.Transport}).Get(here + "/auth/callback?code=code")
+	if _, body := read(t, res, err); !strings.Contains(body, written(tooLate)) {
+		t.Errorf("another browser, and no state: %s", body)
+	}
 	res, err = client.Get(here + "/auth/callback?code=code&state=other")
 	if _, body := read(t, res, err); !strings.Contains(body, written(tooLate)) {
 		t.Errorf("another state: %s", body)
@@ -385,9 +389,8 @@ func TestSigningOutWithAMadeUpSignInEndsNobodyElses(t *testing.T) {
 	if out.Code != http.StatusSeeOther {
 		t.Errorf("signing out gives %d, want %d", out.Code, http.StatusSeeOther)
 	}
-	if w := e.visit("GET", "/a", token); w.Code != http.StatusOK {
-		t.Errorf("a question for data from somebody else gives %d, want %d", w.Code, http.StatusOK)
-	}
+	e.assertGets("somebody else", token, http.StatusOK)
+	test.Same(t, "how many sign-ins are remembered", len(e.memory.sessions), 1)
 }
 
 func TestHowLongASignInLasts(t *testing.T) {

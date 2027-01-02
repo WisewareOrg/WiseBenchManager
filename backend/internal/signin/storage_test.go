@@ -18,6 +18,7 @@ import (
 type entrance struct {
 	t        *testing.T
 	database string
+	memory   *SignIn
 	http.Handler
 }
 
@@ -36,7 +37,7 @@ func (e *entrance) startsAgain() {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	e.Handler = s.Guard(storageAt(e.t, e.database), http.HandlerFunc(inside))
+	e.memory, e.Handler = s, s.Guard(storageAt(e.t, e.database), http.HandlerFunc(inside))
 }
 
 func storageAt(t *testing.T, address string) *store.Store {
@@ -143,6 +144,25 @@ func TestAnOpenScreenCountsAsUseWhenSouschefIsCutOff(t *testing.T) {
 		e.startsAgain()
 
 		e.assertGets("whose screen was open for three hours", token, http.StatusOK)
+	})
+}
+
+// An update can start the next Souschef before the last one has ended.
+func TestTwoOverOneStorageKnowOfEachOther(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEntrance(t)
+		token := e.enter("")
+		last := *e
+		e.startsAgain()
+		e.assertGets("who signed in at the last one", token, http.StatusOK)
+
+		time.Sleep(time.Hour)
+		last.assertGets("who goes on there", token, http.StatusOK)
+		time.Sleep(time.Hour)
+		e.assertGets("who was there an hour ago", token, http.StatusOK)
+
+		last.leaves(token)
+		e.assertGets("who has signed out there", token, http.StatusUnauthorized)
 	})
 }
 
