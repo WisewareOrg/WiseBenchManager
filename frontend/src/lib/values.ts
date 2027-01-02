@@ -1,5 +1,6 @@
 /** How a measured value and its limits are written. Pure. */
 import type { Limit, Margin, Standing, Value } from './boundary';
+import { share } from './format';
 
 /** The colour in a graph for where a value stands to its limits. */
 export const STANDING_COLOURS: Record<Standing, string> = { beyond: 'fail', close: 'warn-fill', within: 'amount' };
@@ -15,7 +16,7 @@ export const limitMeanings = (values: Value[]): Array<{ word: string; colour: st
   [
     { word: 'limit', colour: 'ink', shown: values.some(({ left: share }) => share !== null) },
     {
-      word: 'less than 10 % left',
+      word: 'close to the limit',
       colour: STANDING_COLOURS.close,
       shown: values.some(({ standing }) => standing === 'close'),
     },
@@ -41,8 +42,8 @@ export const bound = ({ kind, bound: most }: Limit, unit: string | null): string
 export const distance = ({ distance: far }: Limit, unit: string | null): string =>
   `${amount(Math.abs(far), unit)} ${far < 0 ? 'beyond' : 'left'}`;
 
-/** The share of a limit that is left in per cent, rounded down; the rest of a tenth of a per cent is no rest. */
-export const left = (share: number): string => `${String(Math.floor(share * 100 + 1e-9))} %`;
+/** The share of a limit that is left in per cent, rounded down. */
+export const left = (rest: number): string => share(rest, 1);
 
 /** Values with the least left first. One beyond a limit of zero, of which no share can be told, comes before all. */
 export function thinnestFirst<V extends Value>(values: V[]): V[] {
