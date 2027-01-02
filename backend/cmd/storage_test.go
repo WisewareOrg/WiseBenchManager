@@ -21,7 +21,7 @@ func (h *house) assertKeeping(s *screen, when, want string) {
 func TestFiguresThatCannotBeKept(t *testing.T) {
 	for name, trouble := range test.Troubles {
 		t.Run(name, func(t *testing.T) {
-			inHouse(t, func(h *house) {
+			inHouse(t, func(t *testing.T, h *house) {
 				h.mock.Ended("clover", meadow, "SUCCESS")
 				bigbox := h.mock.Machine("bigbox", "big")
 				bigbox.Offline("Unplugged")
@@ -36,7 +36,7 @@ func TestFiguresThatCannotBeKept(t *testing.T) {
 				same(t, "the past run that the screen shows", clover.State, boundary.PartStatePassed)
 				addresses := slices.Sorted(maps.Keys(h.past()))
 
-				back := trouble(h.t, h.database)
+				back := trouble(t, h.database)
 				c := run.Console
 				c.Plan(mock.PlacedPlan)
 				lane := c.Branch("apple")

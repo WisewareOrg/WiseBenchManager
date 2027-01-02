@@ -200,7 +200,7 @@ func TestTheWaysToBothServers(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			inHouse(t, func(h *house) {
+			inHouse(t, func(t *testing.T, h *house) {
 				for setting, value := range c.env {
 					h.env[setting] = value
 				}

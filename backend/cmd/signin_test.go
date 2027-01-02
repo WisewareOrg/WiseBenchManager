@@ -23,7 +23,7 @@ func (h *house) as(cookies []*http.Cookie) {
 }
 
 func TestWhoGetsData(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		addresses := h.stocked(h.start)
 		ended := h.cookies()
 		h.signOut()
@@ -65,10 +65,10 @@ func pages(t *testing.T) []string {
 }
 
 func TestEachPageIsSentForNoOtherWebsiteToShow(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		h.start()
 		look := func(address string) []any {
-			req, err := http.NewRequestWithContext(h.t.Context(), http.MethodGet, h.at+address, nil)
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, h.at+address, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -42,11 +42,11 @@ type site struct {
 }
 
 // onMockClock runs a test with a Jenkins that holds nothing and a site that is not started yet.
-func onMockClock(t *testing.T, tell func(s *site)) {
+func onMockClock(t *testing.T, tell func(t *testing.T, s *site)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		m := mock.Empty()
-		tell(&site{t: t, mock: m, database: test.Database(t), pages: t.TempDir(), over: httptest.NewTestServer(t, m).Client().Transport})
+		tell(t, &site{t: t, mock: m, database: test.Database(t), pages: t.TempDir(), over: httptest.NewTestServer(t, m).Client().Transport})
 	})
 }
 
@@ -122,7 +122,7 @@ func fileAt(path string) string { return (&url.URL{Path: "/download/apple/1/" + 
 var same = test.Same
 
 func TestTheWholeLog(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		write := func(run *mock.Run) {
 			c := run.Console
 			apple, pear := c.Branch("apple"), c.Branch("pear")
@@ -154,7 +154,7 @@ func TestTheWholeLog(t *testing.T) {
 
 // The pages lead to a test in the log by the words of its first line: the time it started, and its id.
 func TestTheLogHasEachTestWhereItStarted(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		write := func(run *mock.Run) {
 			c := run.Console
 			lanes := []int{
@@ -196,7 +196,7 @@ func TestTheLogHasEachTestWhereItStarted(t *testing.T) {
 }
 
 func TestAPageThatOpensWithTheStartWaitsForJenkins(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		s.mock.Bakes("apple", orchard)
 		s.open()
 
@@ -216,7 +216,7 @@ func TestWhatCannotBeHadIsAnError(t *testing.T) {
 		"Jenkins stops sending part of the way on": {mock.BreaksOff, http.StatusOK, true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(s *site) {
+			onMockClock(t, func(t *testing.T, s *site) {
 				run := s.mock.Run("apple", orchard)
 				run.Keep(image, []byte(strings.Repeat("image", 100_000)))
 				run.Console.Step(run.Console.Stage(0, "compile", "bigbox"), strings.Repeat("a long line ", 10_000))
@@ -240,7 +240,7 @@ func TestWhatCannotBeHadIsAnError(t *testing.T) {
 }
 
 func TestWhatWasDeletedIsGoneAndWhatNeverWasIsUnknown(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		started := time.Now().Unix()
 		older := s.mock.Run("apple", orchard)
 		older.Keep(image, []byte("the older image"))
@@ -286,7 +286,7 @@ func TestEveryKeptFileArrivesAsItWas(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(s *site) {
+			onMockClock(t, func(t *testing.T, s *site) {
 				run := s.mock.Run("apple", orchard)
 				for path, body := range files {
 					run.Keep(path, body)
@@ -297,7 +297,7 @@ func TestEveryKeptFileArrivesAsItWas(t *testing.T) {
 				r := s.run("1")
 
 				if r.Files == nil || len(r.Files) != len(files) || r.FilesGoneEarly {
-					s.t.Fatalf("files %+v, gone early: %t; want the %d that the run kept", r.Files, r.FilesGoneEarly, len(files))
+					t.Fatalf("files %+v, gone early: %t; want the %d that the run kept", r.Files, r.FilesGoneEarly, len(files))
 				}
 				for _, f := range r.Files {
 					want, there := files[f.Path]
@@ -317,7 +317,7 @@ func TestEveryKeptFileArrivesAsItWas(t *testing.T) {
 
 // Without the storage Souschef cannot tell a deleted file from one that never was.
 func TestLogsAndFilesWhileTheStorageIsGone(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		run := s.mock.Run("apple", orchard)
 		run.Keep(image, []byte("image"))
 		run.End("SUCCESS")
@@ -336,7 +336,7 @@ func TestLogsAndFilesWhileTheStorageIsGone(t *testing.T) {
 }
 
 func TestOnlyATestRunThatGoesOnHasItsOutput(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		s.mock.BuiltAndTested("apple", orchard)
 		pear := s.mock.Bakes("pear", orchard)
 		check, _ := pear.TestsOn("rig1")
@@ -363,7 +363,7 @@ func TestOnlyATestRunThatGoesOnHasItsOutput(t *testing.T) {
 
 func TestWhatNobodyKnowsIsNotFound(t *testing.T) {
 	const nobody, known = "/api/projects/nobody/machines/-/", "/api/projects/https:%2F%2Fgit.example%2Fgroup%2Forchard.git/machines/"
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		s.mock.Ended("apple", orchard, "SUCCESS")
 		s.start()
 		same(t, "status of the project that there is", s.get(known+"apple/builds/0").status, http.StatusOK)

@@ -42,7 +42,7 @@ func reaching(name string) []string {
 }
 
 func TestANameMadeToReachFurtherGivesNothing(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		tried := 0
 		addresses := h.stocked(h.start)
 		asked := h.mock.Asked("/jenkins") + h.mock.Asked("/bakery")
@@ -75,7 +75,7 @@ func TestANameMadeToReachFurtherGivesNothing(t *testing.T) {
 }
 
 func TestATopicMadeToReachFurtherSaysNothing(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		h.stocked(h.start)
 		topics := []string{"run:apple/1"}
 		for _, made := range reaching("apple") {
@@ -100,11 +100,11 @@ func TestATopicMadeToReachFurtherSaysNothing(t *testing.T) {
 
 // A browser lets another website read an answer only where the answer allows it.
 func TestNoAnswerAllowsAnotherWebsiteToReadIt(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		addresses := append(h.stocked(h.start), "/api/live?t=status")
 		for origin, site := range map[string]string{"http://souschef.example.com:8080": "same-site", "https://elsewhere.example": "cross-site"} {
 			for _, address := range addresses {
-				ctx, leave := context.WithCancel(h.t.Context())
+				ctx, leave := context.WithCancel(t.Context())
 				request, err := http.NewRequestWithContext(ctx, http.MethodGet, h.at+address, nil)
 				if err != nil {
 					t.Fatal(err)

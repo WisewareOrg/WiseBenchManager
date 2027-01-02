@@ -17,7 +17,7 @@ import (
 )
 
 func TestTheSpaceInEachBuildCache(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		h.mock.Project("field") // it has no cache
 		h.mock.Cache("orchard", "sstate").Quota(1000)
 		sources := h.mock.Cache("orchard", "downloads")
@@ -150,7 +150,7 @@ func assertWholeContract(t *testing.T, addresses []string) {
 }
 
 func TestEverythingUsedOnceChangesNoCache(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		addresses := h.stocked(h.start)
 		h.watch("status", "now", "run:apple/1", "run:pear/1")
 		h.wait()

@@ -90,7 +90,7 @@ func shown[T any](s *screen, topic string) T {
 }
 
 func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		const file = "checks/test_a.py::"
 		h.mock.BuiltAndTested("apple", orchard)
 		h.start()
@@ -211,7 +211,7 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 
 // A run that ends must not wait for the ended ones before it that hang.
 func TestARunThatEndsIsWholeWhileOthersHang(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		for range 5 {
 			h.mock.Ended("clover", meadow, "SUCCESS")
 		}
@@ -234,7 +234,7 @@ func TestARunThatEndsIsWholeWhileOthersHang(t *testing.T) {
 }
 
 func TestWhatABuildDidIsKeptAsSoonAsItEnds(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		h.start()
 		records := mock.Recorded("0.5", "1")
 		b := h.mock.Bakes("apple", orchard)
@@ -278,7 +278,7 @@ func TestWhatABuildDidIsKeptAsSoonAsItEnds(t *testing.T) {
 }
 
 func TestTwoBuildsInOneRun(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		h.start()
 		b := mock.Bake{Again: []string{"flour", "cake"}, End: mock.Passes, Versions: map[string]string{"flour": "1"}}
 		run := h.mock.Run("apple", orchard)
@@ -319,7 +319,7 @@ const (
 )
 
 func TestWarningsComeInOnAScreenNobodyTouches(t *testing.T) {
-	inHouse(t, func(h *house) {
+	inHouse(t, func(t *testing.T, h *house) {
 		h.start()
 		apple := h.mock.Bakes("apple", orchard)
 		s := h.watch("run:apple/1")

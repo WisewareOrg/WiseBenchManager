@@ -179,12 +179,12 @@ func (g *guarded) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // inGuarded runs a test in a bubble, with a guarded house that has been used once and has stopped again. It gives all the
 // addresses that there are.
-func inGuarded(t *testing.T, tell func(g *guarded, addresses []string)) {
+func inGuarded(t *testing.T, tell func(t *testing.T, g *guarded, addresses []string)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		g := newGuarded(t, mock.Empty())
 		g.still = synctest.Wait
-		tell(g, g.stocked(g.enter))
+		tell(t, g, g.stocked(g.enter))
 	})
 }
 
@@ -277,7 +277,7 @@ func TestNoCredentialIsToldWhileAServerFails(t *testing.T) {
 	} {
 		for _, how := range []how{silent, refuses, repeats} {
 			t.Run(name+" "+string(how), func(t *testing.T) {
-				inGuarded(t, func(g *guarded, addresses []string) {
+				inGuarded(t, func(t *testing.T, g *guarded, addresses []string) {
 					g.mu.Lock()
 					g.failing, g.how = at, how
 					g.mu.Unlock()
@@ -303,7 +303,7 @@ func TestNoCredentialIsToldWhileTheStorageFails(t *testing.T) {
 		"its errors name a sign-in": func(g *guarded) func() { return test.Lacking(g.t, g.database, "sessions") },
 	} {
 		t.Run(name, func(t *testing.T) {
-			inGuarded(t, func(g *guarded, addresses []string) {
+			inGuarded(t, func(t *testing.T, g *guarded, addresses []string) {
 				back := trouble(g)
 				defer back()
 
@@ -385,7 +385,7 @@ func TestNoCredentialIsToldAtAStartThatCannotWork(t *testing.T) {
 		}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			inGuarded(t, func(g *guarded, addresses []string) {
+			inGuarded(t, func(t *testing.T, g *guarded, addresses []string) {
 				g.stop()
 				database, err := url.Parse(g.database)
 				if err != nil {

@@ -51,12 +51,12 @@ type house struct {
 }
 
 // inHouse runs a test in a bubble, with a mock that holds nothing and a Souschef that is not started yet.
-func inHouse(t *testing.T, tell func(h *house)) {
+func inHouse(t *testing.T, tell func(t *testing.T, h *house)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		h := newHouse(t, mock.Empty())
 		h.still = synctest.Wait
-		tell(h)
+		tell(t, h)
 	})
 }
 
@@ -394,7 +394,7 @@ func TestTheFiguresStay(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			inHouse(t, func(h *house) {
+			inHouse(t, func(t *testing.T, h *house) {
 				runs := []*mock.Run{
 					h.mock.BuiltAndTested("apple", orchard), h.mock.Ended("clover", meadow, "SUCCESS"), h.mock.BuiltAndTested("apple", orchard),
 				}
