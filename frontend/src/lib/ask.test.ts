@@ -1,12 +1,28 @@
 import { expect, it } from 'vitest';
-import { ask } from './ask';
+import { ask, askPages, type Rows } from './ask';
 
-it('gives what the server answers, and null for a refusal or no answer', async () => {
-  const answer = (status: number): Promise<{ status: number; data: string }> => Promise.resolve({ status, data: 'x' });
+it.each([
+  ['what the server answers', () => Promise.resolve({ status: 200, data: 'x' }), 'x'],
+  ['null for a refusal', () => Promise.resolve({ status: 502, data: 'x' }), null],
+  ['null for no answer', () => Promise.reject(new Error('down')), null],
+])('gives %s', async (_name, answer, given) => {
+  expect(await ask(answer())).toBe(given);
+});
 
-  expect([await ask(answer(200)), await ask(answer(502)), await ask(Promise.reject(new Error('down')))]).toEqual([
-    'x',
-    null,
-    null,
-  ]);
+const PAGES: Record<string, Rows<string>> = {
+  ['0']: { rows: ['a'], next: 'b' },
+  b: { rows: ['b'], next: 'c' },
+};
+const shown = { rows: ['older'], next: null };
+it.each([
+  ['the pages that were asked for as one', 2, undefined, { rows: ['a', 'b'], next: 'c' }],
+  ['what was last shown where a later page cannot be read', 3, shown, shown],
+  ['null where a later page cannot be read and nothing was shown', 3, undefined, null],
+])('gives %s', async (_name, count, last, given) => {
+  const page = (before: string): Promise<{ status: 200; data: Rows<string> } | { status: 503; data: null }> => {
+    const data = PAGES[before];
+    return Promise.resolve(data ? { status: 200, data } : { status: 503, data: null });
+  };
+
+  expect(await askPages(page, count, last)).toEqual(given);
 });

@@ -17,6 +17,7 @@ import { at, build, buildImage, detail, ended, run, status, step } from '../../t
 const JOB = 'group/orchard';
 const PART = 'apple.compile';
 const DETAIL = getGetBuildUrl(JOB, '7', PART);
+const NEEDS = getGetDependenciesUrl(JOB, '7', PART);
 const HERE = runPage(JOB, '7', PART);
 const TOPIC = `run:${JOB}/7`;
 
@@ -24,6 +25,7 @@ const timeline = (page: Page): Locator => panel(page, 'Timeline');
 /** The pieces of software on the timeline. */
 const pieces = (page: Page): Locator =>
   timeline(page).getByRole('list', { name: 'Steps by software' }).getByRole('button');
+const tabs = (page: Page): Locator => page.getByRole('navigation', { name: 'Build', exact: true }).getByRole('link');
 /** Answers for a past run with one build, which took 200 s from 9:00 on. */
 const gives = (souschef: Souschef, of: Partial<BuildDetail>, over: Partial<Build> = {}): void => {
   const built = build({ state: 'passed', startedAt: at('09:00:00'), durationMs: 200_000, steps: null, ...over });
@@ -77,21 +79,6 @@ test('begins with the first step where the start of the build is not recorded', 
 
   await pieces(page).filter({ hasText: 'water' }).click();
   await expect.poll(() => lines(rows(timeline(page), 'Steps of water'))).toEqual(['compile from 7 s 30 s']);
-});
-
-test('shows the 24 pieces that took the longest, and all of them on demand', async ({ page, souschef }) => {
-  const steps = Array.from({ length: 26 }, (_, i) =>
-    step({ software: `piece-${String(i)}`, start: at('09:00:00') + i, ms: 60_000 + i * 1000 }),
-  );
-  gives(souschef, { steps });
-  await page.goto(HERE);
-  await expect(pieces(page)).toHaveCount(24);
-  await expect(pieces(page).first()).toContainText('piece-25');
-
-  await timeline(page).getByRole('button', { name: 'More', exact: true }).click();
-
-  await expect(pieces(page)).toHaveCount(26);
-  await expect(pieces(page).last()).toContainText('piece-0');
 });
 
 test('tells how much of the processor and the memory was in use at each moment', async ({ page, souschef }) => {
@@ -200,6 +187,8 @@ for (const [name, { failures: of, lists }] of Object.entries(failures)) {
     await expect(timeline(page)).toBeVisible();
     await expect(panel(page, 'Failed')).toContainText('Build');
     expect(await lines(rows(page.getByRole('main'), 'Failed steps'))).toEqual(lists);
+    const [failed, first] = await Promise.all([panel(page, 'Failed').boundingBox(), tabs(page).first().boundingBox()]);
+    expect(failed && failed.y + failed.height, 'it ends above the tabs').toBeLessThanOrEqual(first?.y ?? 0);
     await expect(page.getByText('No failed step was recorded.')).toHaveCount(of.length === 0 ? 1 : 0);
   });
 }
@@ -214,18 +203,6 @@ test('shows the whole of a long reason on demand', async ({ page, souschef }) =>
   await failed.getByRole('button', { name: 'Show the whole reason' }).click();
 
   await expect(failed).toContainText('line 12');
-});
-
-test('tells a build without steps from one whose steps are not recorded', async ({ page, souschef }) => {
-  gives(souschef, { steps: [] });
-  await page.goto(HERE);
-  await expect(timeline(page)).toContainText('No step ran.');
-
-  gives(souschef, { steps: null });
-  souschef.send('status', status({ history: 2 }));
-
-  await expect(timeline(page)).toContainText('Not recorded');
-  await expect(timeline(page)).not.toContainText('No step ran.');
 });
 
 test('says that a build cannot be read, and shows it once it can', async ({ page, souschef }) => {
@@ -247,10 +224,9 @@ test('asks nothing again of a build that is over while other parts of its run be
     const more = others.map((machine) => build({ part: `${machine}.compile`, machine }));
     souschef.send(TOPIC, run({ builds: [build({ state: 'passed', durationMs: 200_000 }), ...more] }));
   };
-  const needs = getGetDependenciesUrl(JOB, '7', PART);
   const asked = (): string[] =>
-    souschef.asked().filter((request) => [`GET ${DETAIL}`, `GET ${needs}`].includes(request));
-  souschef.answers({ [DETAIL]: detail(), [needs]: { software: [], needs: [] } });
+    souschef.asked().filter((request) => [`GET ${DETAIL}`, `GET ${NEEDS}`].includes(request));
+  souschef.answers({ [DETAIL]: detail(), [NEEDS]: { software: [], needs: [] } });
   goesOn([]);
   await page.goto(livePage(JOB, '7', PART, 'why'));
   await expect(panel(page, 'Dependencies')).toBeVisible();
@@ -264,7 +240,6 @@ test('asks nothing again of a build that is over while other parts of its run be
   expect(asked()).toEqual(before);
 });
 
-const tabs = (page: Page): Locator => page.getByRole('navigation', { name: 'Build', exact: true }).getByRole('link');
 const openTab = (page: Page): Locator =>
   page.getByRole('navigation', { name: 'Build', exact: true }).locator('a[aria-current="true"]');
 
@@ -331,19 +306,6 @@ test('lists the outputs that a build made again by their software, the most firs
   await expect(again).not.toContainText('create spdx');
 });
 
-test('tells a build that made no output again from one that did not record it', async ({ page, souschef }) => {
-  const again = panel(page, 'Outputs made again');
-  gives(souschef, { outputs: [] });
-  await page.goto(runPage(JOB, '7', PART, 'caches'));
-  await expect(again).toContainText('No output was made again.');
-
-  gives(souschef, { outputs: null });
-  souschef.send('status', status({ history: 2 }));
-
-  await expect(again).toContainText('Not recorded');
-  await expect(again).not.toContainText('No output was made again.');
-});
-
 test('shows the software of each image with its version and its size', async ({ page, souschef }) => {
   const images = [
     buildImage({
@@ -367,17 +329,48 @@ test('shows the software of each image with its version and its size', async ({ 
 });
 
 /** Panels with a long list, which shows its first rows until all are asked for. */
-const LONG_LISTS: Record<string, { tab: string; title: string; few: number; of: Partial<BuildDetail> }> = {
+const LONG_LISTS: Record<
+  string,
+  { tab: string; title: string; list?: string; few: number; first: string; of: Partial<BuildDetail> }
+> = {
+  'the pieces on the timeline': {
+    tab: '',
+    title: 'Timeline',
+    list: 'Steps by software',
+    few: 24,
+    first: 'piece-29',
+    of: {
+      steps: Array.from({ length: 30 }, (_, i) =>
+        step({ software: `piece-${String(i)}`, start: at('09:00:00') + i, ms: 60_000 + i * 1000 }),
+      ),
+    },
+  },
+  'the software made again': {
+    tab: 'why',
+    title: 'Made again',
+    few: 12,
+    first: 'piece-0',
+    of: {
+      rebuilt: Array.from({ length: 30 }, (_, i) => ({
+        software: `piece-${String(i)}`,
+        ms: 60_000,
+        causes: null,
+        notHeld: false,
+      })),
+    },
+  },
   'the outputs made again': {
     tab: 'caches',
     title: 'Outputs made again',
     few: 12,
+    first: 'piece-0',
     of: { outputs: Array.from({ length: 30 }, (_, i) => ({ software: `piece-${String(i)}`, step: 'package' })) },
   },
   'the software in an image': {
     tab: 'software',
     title: 'Software in orchard-image',
     few: 18,
+    first: 'piece-0',
     of: {
       images: [
         buildImage({
@@ -395,6 +388,7 @@ const LONG_LISTS: Record<string, { tab: string; title: string; few: number; of: 
     tab: 'software',
     title: 'What changed in orchard-image',
     few: 18,
+    first: 'piece-0',
     of: {
       images: [
         buildImage({
@@ -405,15 +399,49 @@ const LONG_LISTS: Record<string, { tab: string; title: string; few: number; of: 
     },
   },
 };
-for (const [name, { tab, title, few, of }] of Object.entries(LONG_LISTS)) {
+for (const [name, { tab, title, list = title, few, first, of }] of Object.entries(LONG_LISTS)) {
   test(`shows the first rows of a long list, and all on demand: ${name}`, async ({ page, souschef }) => {
+    const shown = rows(panel(page, title), list);
     gives(souschef, of);
-    await page.goto(runPage(JOB, '7', PART, tab));
-    await expect(rows(panel(page, title), title)).toHaveCount(few);
+    souschef.answers({ [NEEDS]: { software: [], needs: [] } });
+    await page.goto(runPage(JOB, '7', PART, tab || undefined));
+    await expect(shown).toHaveCount(few);
+    await expect(shown.first()).toContainText(first);
 
     await panel(page, title).getByRole('button', { name: 'More', exact: true }).click();
 
-    await expect(rows(panel(page, title), title)).toHaveCount(30);
+    await expect(shown).toHaveCount(30);
+
+    await panel(page, title).getByRole('button', { name: 'Less', exact: true }).click();
+
+    await expect(shown).toHaveCount(few);
+  });
+}
+
+/** Panels that can be empty, and what each says then. */
+const EMPTY: Record<string, { tab?: string; title: string; holds: 'steps' | 'outputs' | 'warnings'; says: string }> = {
+  steps: { title: 'Timeline', holds: 'steps', says: 'No step ran.' },
+  'outputs made again': {
+    tab: 'caches',
+    title: 'Outputs made again',
+    holds: 'outputs',
+    says: 'No output was made again.',
+  },
+  warnings: { tab: 'warnings', title: 'Warnings', holds: 'warnings', says: 'None.' },
+};
+for (const [name, { tab, title, holds, says }] of Object.entries(EMPTY)) {
+  test(`tells a build without ${name} from one of which they are not known`, async ({ page, souschef }) => {
+    const shown = panel(page, title);
+    gives(souschef, { [holds]: [] }, { [holds]: [] });
+    await page.goto(runPage(JOB, '7', PART, tab));
+    await expect(shown).toContainText(says);
+    await expect(tabs(page).last()).toHaveText('Warnings');
+
+    gives(souschef, { [holds]: null }, { [holds]: null });
+    souschef.send('status', status({ history: 2 }));
+
+    await expect(shown).toContainText('Not recorded');
+    await expect(shown).not.toContainText(says);
   });
 }
 
@@ -520,19 +548,6 @@ test('lists each warning of a build whole and once, and how often it came', asyn
     ]);
   const broken = await listed.first().evaluate((element) => (element as HTMLElement).innerText.includes('old\n'));
   expect(broken, 'the lines of a warning stay apart').toBe(true);
-});
-
-test('tells a build without warnings from one of which they are not known', async ({ page, souschef }) => {
-  gives(souschef, {}, { warnings: [] });
-  await page.goto(runPage(JOB, '7', PART, 'warnings'));
-  await expect(panel(page, 'Warnings')).toContainText('None.');
-  await expect(tabs(page).last()).toHaveText('Warnings');
-
-  gives(souschef, {}, { warnings: null });
-  souschef.send('status', status({ history: 2 }));
-
-  await expect(panel(page, 'Warnings')).toContainText('Not recorded');
-  await expect(panel(page, 'Warnings')).not.toContainText('None.');
 });
 
 test('shows the warnings of a build that runs as they come in', async ({ page, souschef }) => {

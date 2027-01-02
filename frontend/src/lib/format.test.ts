@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { duration, share, size } from './format';
+import { daysOf, duration, share, size } from './format';
 
 it.each([
   [0, '0 s'],
@@ -38,4 +38,27 @@ it.each([
   [1.5 * 2 ** 40, '1.5 TiB'],
 ])('writes %f bytes as %s', (bytes, text) => {
   expect(size(bytes)).toBe(text);
+});
+
+it.each([
+  ['one day', ['14T09', '14T23'], [{ name: '14 Jan', times: 2 }]],
+  [
+    'two days',
+    ['14T23', '15T00', '15T09'],
+    [
+      { name: '14 Jan', times: 1 },
+      { name: '15 Jan', times: 2 },
+    ],
+  ],
+  [
+    'a day that comes again',
+    ['14T09', '15T09', '14T10'],
+    [
+      { name: '14 Jan', times: 1 },
+      { name: '15 Jan', times: 1 },
+      { name: '14 Jan', times: 1 },
+    ],
+  ],
+])('tells the days of times on %s', (_name, times, days) => {
+  expect(daysOf(times.map((time) => new Date(`2030-01-${time}:00:00`).getTime()))).toEqual(days);
 });

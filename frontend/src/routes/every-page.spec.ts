@@ -96,6 +96,7 @@ const mixed = (of: Partial<Run>): Run => {
     result({ name: 'test_dries', order: 2, outcome: 'failed', ms: 62_000, reason: 'wet' }),
     result({ name: 'test_climbs', order: 1, outcome: 'skipped', ms: null }),
     result({ order: 3, values }),
+    result({ name: 'test_holds', order: 4, outcome: 'error', ms: 5000, reason: 'the rig is gone' }),
   ];
   return ended({
     builds: [
@@ -103,7 +104,7 @@ const mixed = (of: Partial<Run>): Run => {
       build({ part: 'apple.third', label: 'Tools', ...over, state: 'stopped' }),
     ],
     tests: [
-      testRun({ state: 'failed', durationMs: 120_000, total: 3, results }),
+      testRun({ state: 'failed', durationMs: 120_000, total: 4, results }),
       testRun({ part: 'apple.soak', label: 'Soak tests', startedAt: null, state: 'notrun' }),
     ],
     ...of,
@@ -171,9 +172,11 @@ const measures = (): Result => {
 const failedTests = [
   'failed',
   'Board tests, failed, 2 m 00 s',
-  '1 failed',
+  '2 failed',
   'Dries, failed, 1 m 02 s',
+  'Holds, error, 5 s',
   '2 Dries test_power.py 1 m 02 s wet',
+  '4 Holds test_power.py 5 s the rig is gone',
   'Measured values',
   '-25 %',
   'Measured values',
@@ -209,6 +212,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
         testRun({ part: 'apple.host', label: 'Host tests', ...over, state: 'failed' }),
         testRun({ part: 'apple.soak', label: 'Soak tests', startedAt: null, state: 'notrun' }),
         testRun({ part: 'apple.lint', label: 'Lint', ...over, state: 'unknown' }),
+        testRun({ part: 'pear.check', label: 'Pear tests', machine: 'pear', ...silent }),
       ];
       souschef.send(
         'status',
@@ -243,6 +247,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       'Bundle 54 s',
       'Host tests 54 s',
       '2 failed',
+      'silent for 34 m',
       'silent for 34 m',
       'Not read since 11:56, may be out of date',
       'Not read since 11:58, may be out of date',
@@ -425,6 +430,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
         [
           testRow({ run: '5', number: 5, state: 'failed', strip: [passed, failed, skipped], failures }),
           testRow({ run: '4', number: 4, state: 'failed', strip: [passed] }),
+          testRow({ run: '6', number: 6, state: 'failed', strip: [{ outcome: 'error', ms: 1000 }], failures: [] }),
           testRow({ run: '3', number: 3, state: 'stopped', strip: [passed, { outcome: 'unfinished', ms: null }] }),
           testRow({ run: '2', number: 2, state: 'unknown', strip: null }),
           testRow(),
@@ -450,6 +456,10 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       'failed',
       'orchard #4',
       'broke down',
+      'failed',
+      'orchard #6',
+      '1 failed',
+      '1 failed',
     ],
   },
   'what the tests tell': {
@@ -541,6 +551,11 @@ for (const [name, { at: address, given, opens, out }] of Object.entries(loud)) {
 /** What a page would say if it took a figure that is missing for one. */
 const MADE_UP = /\b0\b|100 %|none failed|null|NaN|undefined|Invalid|1970/;
 
+/** Answers for a past build that recorded nothing. */
+const unrecorded = (souschef: Souschef): void => {
+  const images = [buildImage({ bytes: null, software: null })];
+  baked(souschef, { lookups: null, warnings: null }, detail({ outputs: null, images }));
+};
 /** Each page with a gap wherever there can be one, and what each of its panels then says. */
 const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; says: Record<string, string[]> }> = {
   'what goes on': {
@@ -665,26 +680,17 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
   },
   'the build caches of a past build that recorded nothing': {
     at: runPage(JOB, '7', 'apple.compile', 'caches'),
-    given: (souschef) => {
-      const images = [buildImage({ bytes: null, software: null })];
-      baked(souschef, { lookups: null, warnings: null }, detail({ outputs: null, images }));
-    },
+    given: unrecorded,
     says: { 'Found in the build caches': ['Not recorded'], 'Outputs made again': ['Not recorded'] },
   },
   'the software of a past build that recorded nothing': {
     at: runPage(JOB, '7', 'apple.compile', 'software'),
-    given: (souschef) => {
-      const images = [buildImage({ bytes: null, software: null })];
-      baked(souschef, { lookups: null, warnings: null }, detail({ outputs: null, images }));
-    },
+    given: unrecorded,
     says: { 'Software in orchard-image': ['Not recorded'] },
   },
   'the warnings of a past build that recorded nothing': {
     at: runPage(JOB, '7', 'apple.compile', 'warnings'),
-    given: (souschef) => {
-      const images = [buildImage({ bytes: null, software: null })];
-      baked(souschef, { lookups: null, warnings: null }, detail({ outputs: null, images }));
-    },
+    given: unrecorded,
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
     says: { Warnings: ['Not recorded'] },
   },

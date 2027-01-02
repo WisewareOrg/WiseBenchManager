@@ -402,8 +402,9 @@ test('says that there is no image only once that is known', async ({ page, sousc
   const none = page.getByText('No image yet.');
   const answer = souschef.holdsAll(getGetProjectsUrl());
   souschef.answers({ [ROWS]: { rows: [], next: null } });
+  const listed = page.waitForResponse((response) => response.url().endsWith(ROWS));
   await page.goto(HERE);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await (await listed).finished();
   await expect(none).toBeHidden();
 
   answer([project({ machines: [{ machine: 'apple', products: [{ name: 'tools', image: false }] }] })]);

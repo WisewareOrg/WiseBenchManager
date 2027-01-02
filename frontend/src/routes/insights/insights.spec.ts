@@ -89,8 +89,8 @@ test('shows the values in the order given, with their requirement, their test an
   gives(souschef, {
     margins: [
       margin({ value: wake, latest: shares(0.5, null, -0.25) }),
-      margin({ test: 'checks/board/test_noise.py::test_hums[TST020]', value: supply, latest: shares(0.02) }),
       margin({ test: `${BOOTS}[SRS012]`, latest: shares(0.4, 1 / 3) }),
+      margin({ test: 'checks/board/test_noise.py::test_hums[TST020]', value: supply, latest: shares(0.02) }),
     ],
   });
 
@@ -101,8 +101,8 @@ test('shows the values in the order given, with their requirement, their test an
     .poll(() => lines(rows(room(page), 'Measured values')))
     .toEqual([
       'Left, run by run: 50 %, not recorded, -25 % wake time requirement not recorded Boots -25 %',
-      'Left, run by run: 2 % supply SRS001 SRS002 Hums TST020 2 %',
       'Left, run by run: 40 %, 33 % boot time SRS012 Boots 33 %',
+      'Left, run by run: 2 % supply SRS001 SRS002 Hums TST020 2 %',
     ]);
   await expect(rows(room(page), 'Key')).toHaveText(['limit', 'close to the limit', 'beyond the limit']);
 });
@@ -179,12 +179,19 @@ test('opens a value to what it was in each run and how far that was from each li
   await expect(rows(room(page), 'Limits')).toHaveCount(0);
 });
 
-test('shows the tests in the order given, with their share of passes and how each latest run ended', async ({
+test('shows the tests in the order given, with their file, their share of passes and how each latest run ended', async ({
   page,
   souschef,
 }) => {
   gives(souschef, {
     reliability: [
+      reliability({
+        test: 'checks/board/test_wear.py::test_boots',
+        passes: 29,
+        runs: 50,
+        share: 0.58,
+        latest: outcomes('skipped', 'passed'),
+      }),
       reliability({
         test: 'dries',
         name: 'test_dries[TST034]',
@@ -193,16 +200,8 @@ test('shows the tests in the order given, with their share of passes and how eac
         share: 0,
         latest: outcomes('failed', 'error'),
       }),
-      reliability({
-        test: 'holds',
-        name: 'test_holds',
-        passes: 29,
-        runs: 50,
-        share: 0.58,
-        latest: outcomes('skipped', 'passed'),
-      }),
-      reliability({ test: 'lasts', name: 'test_lasts', passes: 2, runs: 3, share: 2 / 3, latest: outcomes('passed') }),
       reliability({ passes: 50, runs: 50, share: 1, latest: outcomes('passed') }),
+      reliability({ test: 'lasts', name: 'test_lasts', passes: 2, runs: 3, share: 2 / 3, latest: outcomes('passed') }),
     ],
   });
   const ended = (run: number, outcome: string): string => `orchard #${String(run)}, 14 Jan 2030, 09:00, ${outcome}`;
@@ -212,14 +211,14 @@ test('shows the tests in the order given, with their share of passes and how eac
   await expect
     .poll(() => lines(rows(least(page), 'Tests')))
     .toEqual([
+      `${ended(1, 'skipped')} ${ended(2, 'passed')} Boots test_wear.py 58 %`,
       `${ended(1, 'failed')} ${ended(2, 'error')} Dries TST034 0 %`,
-      `${ended(1, 'skipped')} ${ended(2, 'passed')} Holds 58 %`,
+      `${ended(1, 'passed')} Boots test_power.py 100 %`,
       `${ended(1, 'passed')} Lasts 66 %`,
-      `${ended(1, 'passed')} Boots 100 %`,
     ]);
 });
 
-test('opens a test to its file, its time in each run and the reason of every failure', async ({ page, souschef }) => {
+test('opens a test to its time in each run and the reason of every failure', async ({ page, souschef }) => {
   const well = 'checks/board/test_wear.py::test_lasts';
   gives(souschef, {
     reliability: [
@@ -243,12 +242,10 @@ test('opens a test to its file, its time in each run and the reason of every fai
   const failures = rows(least(page), 'Failures');
   await page.goto(HERE);
   await expect(opener(least(page), 'Boots')).toBeVisible();
-  await expect(least(page), 'the list itself stays short').not.toContainText('test_power.py');
 
   await opener(least(page), 'Boots').click();
 
   await expect(opener(least(page), 'Boots')).toHaveAttribute('aria-expanded', 'true');
-  await expect(least(page)).toContainText('test_power.py');
   await expect(least(page)).toContainText('passed in 1 of 4 runs');
   await expect
     .poll(() => told(least(page), 'Time of Boots in each run'))
@@ -273,7 +270,6 @@ test('opens a test to its file, its time in each run and the reason of every fai
   await opener(least(page), 'Lasts').click();
 
   await expect(opener(least(page), 'Boots'), 'one row is open at a time').toHaveAttribute('aria-expanded', 'false');
-  await expect(least(page)).toContainText('test_wear.py');
   await expect(least(page)).toContainText('passed in 1 of 1 run');
   await expect(least(page)).toContainText('None failed.');
   await expect(failures).toHaveCount(0);

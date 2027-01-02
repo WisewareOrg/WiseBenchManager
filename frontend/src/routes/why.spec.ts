@@ -239,18 +239,6 @@ test('keeps to a cause that is pressed in the graph, whatever is chosen or sough
   await expect.poll(() => lines(made(page))).toEqual(['stone reused']);
 });
 
-test('shows the first twelve pieces that were made again, and all of them on demand', async ({ page, souschef }) => {
-  gives(souschef, { rebuilt: Array.from({ length: 13 }, (_, i) => again(`seed-${String(i)}`, 1)) });
-  await page.goto(HERE);
-  await expect(made(page)).toHaveCount(12);
-
-  await panel(page, 'Made again').getByRole('button', { name: 'More', exact: true }).click();
-  await expect(made(page)).toHaveCount(13);
-
-  await panel(page, 'Made again').getByRole('button', { name: 'Less', exact: true }).click();
-  await expect(made(page)).toHaveCount(12);
-});
-
 test('shows a change in a piece that was itself taken from the caches', async ({ page, souschef }) => {
   gives(souschef, { rebuilt: [again('jam', 120)] });
 

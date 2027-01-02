@@ -381,6 +381,12 @@ const partial: Record<string, { of: Parameters<typeof testRun>[0]; says: string[
     lists: [],
     never: /none failed| of /,
   },
+  'it broke down before its first test': {
+    of: { state: 'failed', total: 9, results: [] },
+    says: ['Not recorded', 'broke down'],
+    lists: [],
+    never: /none failed|0 failed| of /,
+  },
 };
 for (const [name, { of, says, lists, never }] of Object.entries(partial)) {
   test(`says what the results of a past test run are worth: ${name}`, async ({ page, souschef }) => {
@@ -771,7 +777,7 @@ test('shows a run as ever where the address names a test that it does not hold',
 
 const limited = (kind: 'max' | 'min', limit: number, requirement: string | null, distance: number) =>
   ({ kind, bound: limit, requirement, distance }) as const;
-/** A test, and what it says once it is opened; it is the third of five. */
+/** A test, and what it says once it is opened; it is the third of five, each with times of its own. */
 const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boolean; says: string }> = {
   'one of which all is known': {
     of: {
@@ -804,6 +810,20 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
       'Name test_boots File checks/board/test_power.py Place 3 of 5 Started not recorded Took not recorded ' +
       'Outcome passed Open the log',
   },
+  'one whose length is not known': {
+    of: { ms: null, startedAt: at('09:01:12') },
+    says:
+      'Name test_boots File checks/board/test_power.py Place 3 of 5 Started 09:01:12 Took not recorded ' +
+      'Outcome passed Open the log at this test',
+  },
+  'one that has ended while others go on': {
+    of: { ms: 9000, startedAt: at('11:50:12') },
+    total: 31,
+    live: true,
+    says:
+      'Name test_boots File checks/board/test_power.py Place 3 of 31 Started 11:50:12 Took 9 s Outcome passed ' +
+      'Open the log at this test',
+  },
   'one with a limit of no recorded requirement': {
     of: { values: [value({ limits: [limited('max', 60, null, 20)] })] },
     says:
@@ -832,7 +852,14 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
 };
 for (const [name, { of, total = 5, live, says }] of Object.entries(tellings)) {
   test(`says all that is known of an opened test: ${name}`, async ({ page, souschef }) => {
-    const others = [1, 2, 4, 5].map((order) => result({ name: `test_other_${String(order)}`, order }));
+    const others = [1, 2, 4, 5].map((order) =>
+      result({
+        name: `test_other_${String(order)}`,
+        order,
+        startedAt: at(`08:0${String(order)}:00`),
+        ms: order * 1000,
+      }),
+    );
     const results = [...(live ? others.slice(0, 2) : others), result({ order: 3, ...of })];
     gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, total, results })] }));
     souschef.send(TOPIC, run({ tests: [testRun({ total, results })] }));
@@ -871,23 +898,25 @@ for (const live of [false, true]) {
     const name = 'test_back-to-back[TST034]';
     const begins = (time: string): string => `[2030-01-15T${time}Z] checks/board/test_power.py::${name} `;
     const filling = Array.from({ length: 500 }, (_, i) => `[2030-01-15T09:00:00.000Z] line ${String(i)}`);
-    // Another kind of machine runs the same test in the same run.
-    const log = [...filling, begins('09:01:12.345'), ...filling, begins('09:01:12.346'), ...filling].join('\n');
+    const begun = { apple: '09:01:12.346', pear: '09:01:12.345' };
+    const log = [...filling, begins(begun.pear), ...filling, begins(begun.apple), ...filling].join('\n');
     await page.context().route(
       (url) => url.pathname === LOG,
       (route) => route.fulfill({ contentType: 'text/plain; charset=utf-8', body: log }),
     );
-    const results = [result({ name, startedAt: at('09:01:12.346') })];
-    gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, total: 1, results })] }));
-    souschef.send(TOPIC, run({ tests: [testRun({ total: 1, results })] }));
-    await page.goto((live ? livePage : runPage)(JOB, '7'));
-    await opener(page, /Back-to-back/).click();
-
-    const arrives = page.context().waitForEvent('page');
-    await opened(page).getByRole('link', { name: 'Open the log at this test', exact: true }).click();
-    const reading = await arrives;
-
-    const inView = (line: string): Promise<boolean> =>
+    const tests = Object.entries(begun).map(([machine, time]) =>
+      testRun({
+        part: `${machine}.check`,
+        machine,
+        state: 'passed',
+        durationMs: 1000,
+        total: 1,
+        results: [result({ name, startedAt: at(time) })],
+      }),
+    );
+    gives(souschef, ended({ tests }));
+    souschef.send(TOPIC, run({ tests }));
+    const inView = (reading: Page, line: string): Promise<boolean> =>
       reading.evaluate((text) => {
         const shown = document.querySelector('pre')?.firstChild;
         const from = shown?.textContent?.indexOf(text) ?? -1;
@@ -898,8 +927,23 @@ for (const live of [false, true]) {
         const { top, bottom } = range.getBoundingClientRect();
         return top >= 0 && bottom <= window.innerHeight;
       }, line);
-    await expect.poll(() => inView(begins('09:01:12.346'))).toBe(true);
-    expect(await inView(begins('09:01:12.345')), 'the same test on the other kind of machine').toBe(false);
+
+    for (const [machine, own, other] of [
+      ['apple', begun.apple, begun.pear],
+      ['pear', begun.pear, begun.apple],
+    ] as const) {
+      const shown = panel(page, `Board tests ${machine}`);
+      await page.goto((live ? livePage : runPage)(JOB, '7', `${machine}.check`));
+      await rows(shown, 'Results')
+        .getByRole('button', { name: /Back-to-back/ })
+        .click();
+      const arrives = page.context().waitForEvent('page');
+      await shown.getByRole('link', { name: 'Open the log at this test', exact: true }).click();
+      const reading = await arrives;
+
+      await expect.poll(() => inView(reading, begins(own)), machine).toBe(true);
+      expect(await inView(reading, begins(other)), 'the same test on the other kind of machine').toBe(false);
+    }
   });
 }
 
