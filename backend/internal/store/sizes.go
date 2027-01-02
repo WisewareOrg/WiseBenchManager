@@ -108,10 +108,7 @@ func resized(was, now []pieceIn) []boundary.SoftwareChange {
 func (s *Store) Image(ctx context.Context, project, machine, name string) (*boundary.ImageHistory, error) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
-	if err := s.knows(ctx, project, machine); err != nil {
-		return nil, err
-	}
-	stored, err := s.queries.ImagesOfName(ctx, repository.ImagesOfNameParams{Project: project, Machine: machine, Name: clean(name)})
+	stored, err := s.queries.ImagesOfName(ctx, repository.ImagesOfNameParams{Project: clean(project), Machine: clean(machine), Name: clean(name)})
 	if err == nil && len(stored) == 0 {
 		err = ErrUnknown
 	}
