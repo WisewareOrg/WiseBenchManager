@@ -1,13 +1,28 @@
 package console_test
 
 import (
-	"reflect"
+	"fmt"
 	"testing"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
+
+// written is each step of each stage, with the lines it wrote.
+func written(c *console.Console) []string {
+	var out []string
+	for _, stage := range c.Stages(true) {
+		for _, step := range stage.Steps {
+			said := stage.Name + ", " + step.Command + ":"
+			for _, line := range step.Lines {
+				said += " " + line.Text
+			}
+			out = append(out, said)
+		}
+	}
+	return out
+}
 
 func TestAStageThatJenkinsSaysItSkippedIsSkipped(t *testing.T) {
 	c := &mock.Console{}
@@ -18,11 +33,14 @@ func TestAStageThatJenkinsSaysItSkippedIsSkipped(t *testing.T) {
 	c.Node(6, 4, "getContext", "")
 	c.Node(5, 2, "// stage", `startId="4"`)
 	read := console.New()
+
 	read.Read(c.String())
-	stages := read.Stages(false)
-	if len(stages) != 1 || !stages[0].Skipped || !stages[0].Ended || stages[0].Agent != "bigbox" {
-		t.Errorf("stages %+v", stages)
+
+	var got []string
+	for _, s := range read.Stages(false) {
+		got = append(got, fmt.Sprintf("%s on %s, skipped: %t, ended: %t", s.Name, s.Agent, s.Skipped, s.Ended))
 	}
+	test.Same(t, "the stages", got, []string{"deploy on bigbox, skipped: true, ended: true"})
 }
 
 func TestAMachineKeepsItsWholeName(t *testing.T) {
@@ -52,11 +70,10 @@ func TestAStepIsInTheNearestBlockOpenAroundIt(t *testing.T) {
 	c.Node(4, 3, "sh", "")
 	c.Line(4, "+ one")
 	read := console.New()
+
 	read.Read(c.String())
-	stages := read.Stages(true)
-	if len(stages) != 1 || len(stages[0].Steps) != 1 || stages[0].Steps[0].Command != "one" {
-		t.Errorf("stages %+v", stages)
-	}
+
+	test.Same(t, "the steps", written(read), []string{"compile, one: + one"})
 }
 
 func TestMarkupThatIsNoNodeAndNoOutputIsPassedOver(t *testing.T) {
@@ -64,23 +81,19 @@ func TestMarkupThatIsNoNodeAndNoOutputIsPassedOver(t *testing.T) {
 	c.Block(2, 0, "{ (compile)", "compile")
 	c.Node(3, 2, "sh", "")
 	read := console.New()
+
 	read.Read(c.String() + `<span class="pipeline-node-3"><span class="other">bold</span> text` + "\n</span>")
-	if got := read.Stages(true)[0].Steps[0].Lines; len(got) != 1 {
-		t.Errorf("lines %+v", got)
-	}
+
+	test.Same(t, "the steps", written(read), []string{"compile, sh: bold text"})
 }
 
 // The text comes from outside, so a tag that closes nothing must not stop the reader.
 func TestATagThatClosesNothingIsPassedOver(t *testing.T) {
 	c := &mock.Console{}
 	c.Step(c.Stage(0, "compile", "bigbox"), "+ one", "two")
-	whole, stray := console.New(), console.New()
+	read := console.New()
 
-	whole.Read(c.String())
-	stray.Read("</span>" + c.String())
+	read.Read("</span>" + c.String())
 
-	got, want := stray.Stages(true), whole.Stages(true)
-	if len(want) != 1 || len(want[0].Steps) != 1 || !reflect.DeepEqual(got, want) {
-		t.Errorf("stages with the stray tag %+v, want %+v", got, want)
-	}
+	test.Same(t, "the steps", written(read), []string{"compile, one: + one two"})
 }
