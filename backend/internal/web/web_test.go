@@ -123,8 +123,13 @@ func TestAStreamEndsWhenItsBrowserLeaves(t *testing.T) {
 			ended.Store(true)
 		}()
 		synctest.Wait()
-		if said := browser.Body.String(); ended.Load() || !strings.Contains(said, `"topic":"status"`) {
+		said := browser.Body.String()
+		if ended.Load() || !strings.Contains(said, `"topic":"status"`) {
 			t.Fatalf("the stream has ended: %t, and has said %q", ended.Load(), said)
+		}
+		// The pages take the time from it.
+		if !strings.Contains(said, `"topic":"beat"`) {
+			t.Errorf("the stream opens with %q, want a beat in it", said)
 		}
 
 		browser.left.Store(true)

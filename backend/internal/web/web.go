@@ -226,9 +226,9 @@ func (s Server) stream(w http.ResponseWriter, r *http.Request) {
 	defer beats.Stop()
 	var broken error
 	for broken == nil && ctx.Err() == nil {
+		broken = send(fmt.Sprintf(`{"topic":"beat","payload":%d}`, time.Now().UnixMilli()))
 		select {
 		case <-beats.C:
-			broken = send(fmt.Sprintf(`{"topic":"beat","payload":%d}`, time.Now().UnixMilli()))
 		case <-ctx.Done():
 		}
 	}
