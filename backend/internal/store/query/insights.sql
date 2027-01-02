@@ -1,9 +1,9 @@
 -- name: HeldRuns :many
 -- HeldRuns lists the past runs of a project that held a test on one kind of machine, each once for a test, the newest
--- first: of every test held there in the 30 days up to the latest such run, or of one test alone. A run that held a test
--- twice failed it if it failed once, and its label is the first by name. Of each test it gives the runs up to the last of
--- the counted ones that carried it out. Left out is a test run that named nothing but its failures, without a start or a
--- time, and fewer tests than it had.
+-- first: of every test held there in the 30 days up to the latest such run. A run that held a test twice failed it if it
+-- failed once, and its label is the first by name. Of each test it gives the runs up to the last of the counted ones that
+-- carried it out. Left out is a test run that named nothing but its failures, without a start or a time, and fewer tests
+-- than it had.
 WITH held AS (
     SELECT result.test, min(result.name)::text AS name, min(part.label COLLATE "C")::text AS label, run.id, run.job,
         run.number, run.started, job.name AS job_name,
@@ -14,7 +14,7 @@ WITH held AS (
     JOIN run ON run.id = part.run
     JOIN job ON job.id = run.job
     WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND run.ended IS NOT NULL
-        AND result.outcome IN ('passed', 'failed', 'error', 'skipped') AND (@test::text = '' OR result.test = @test::text)
+        AND result.outcome IN ('passed', 'failed', 'error', 'skipped')
         AND (
             SELECT count(*) >= coalesce((part.rest ->> 'total')::bigint, 0)
                 OR bool_or(named.outcome NOT IN ('failed', 'error') OR named.started IS NOT NULL OR named.ms IS NOT NULL)

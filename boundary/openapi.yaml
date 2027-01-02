@@ -407,7 +407,7 @@ components:
         project: { type: string, description: What bakery calls the project. }
         kind: { type: string, description: '`sstate` holds what builds made, and `downloads` the sources they fetched.' }
         bytes: { type: integer, format: int64, nullable: true, description: How much space its contents take up; null until it has been read once. }
-        left: { type: integer, format: int64, nullable: true, description: 'How much more it can take in; null when that is not known, as without a limit.' }
+        left: { type: integer, format: int64, nullable: true, description: 'How much more it can take in; null when bakery has set it no limit, or until it has been read once.' }
         stale: { type: boolean, description: 'It could not be read of late, so what is said of it may be out of date.' }
         at: { description: 'When what is said of it was read, while it is stale.', allOf: [{ $ref: '#/components/schemas/Time' }] }
         software: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/SoftwareSpace' }, description: 'The most space first; null when its contents name no software, as the sources do not, or until it has been read once.' }
@@ -617,7 +617,7 @@ components:
       required: [job, run, number, project, state, startedAt, endedAt, commit, builds, tests, files, filesGoneEarly, log, jenkins]
       properties:
         job: { type: string }
-        run: { type: string, description: What it goes by in addresses. }
+        run: { type: string, description: 'What it goes by in addresses: its `number`, or `<number>~<second it started, since 1970>` once a newer run of the job has the same number.' }
         number: { type: integer }
         project: { type: string, description: The `project` of its ProjectEntry. }
         state: { $ref: '#/components/schemas/PartState' }
@@ -818,14 +818,13 @@ components:
     Reliability:
       description: How often a test passes.
       type: object
-      required: [test, name, label, passes, runs, share, latest]
+      required: [test, name, label, passes, runs, latest]
       properties:
         test: { type: string }
         name: { type: string }
         label: { type: string, description: 'The name of the set of tests it belongs to: that of the test run that held it in the last of its latest runs, and the first by name of several.' }
         passes: { type: integer, description: How many of the runs it passed in. }
         runs: { type: integer, description: 'How many past runs carried it out, of the latest 50 at most.' }
-        share: { type: number, format: double, description: 'The passes among those runs, from 0 to 1.' }
         latest: { type: array, items: { $ref: '#/components/schemas/RunOutcome' }, description: 'The latest past runs that held it, 16 at most, the oldest first.' }
     RunLeft:
       description: What a value had left of its limit in a past run.
@@ -915,10 +914,7 @@ components:
     TestHistory:
       description: 'What a test did in the past runs, the oldest first.'
       type: object
-      required: [results, share, passes, runs, values]
+      required: [results, values]
       properties:
         results: { type: array, items: { $ref: '#/components/schemas/PastResult' } }
-        share: { type: number, format: double, nullable: true, description: 'As in the ranking; null when no run carried it out.' }
-        passes: { type: integer }
-        runs: { type: integer }
         values: { type: array, items: { $ref: '#/components/schemas/ValueHistory' } }

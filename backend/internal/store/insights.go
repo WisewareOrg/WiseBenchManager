@@ -50,7 +50,7 @@ func (s *Store) Insights(ctx context.Context, project, machine string) (*boundar
 		if passes, of := tally(held[test]); of > 0 {
 			out.Reliability = append(out.Reliability, boundary.Reliability{
 				Test: test, Name: held[test][0].Name, Label: held[test][0].Label,
-				Passes: passes, Runs: of, Share: float64(passes) / float64(of),
+				Passes: passes, Runs: of,
 				Latest: latest(held[test], func(r repository.HeldRunsRow) boundary.RunOutcome {
 					return boundary.RunOutcome{
 						Job: r.Job, Run: called(r.Number, r.Older, r.Started), At: r.Started.UnixMilli(),
@@ -60,8 +60,9 @@ func (s *Store) Insights(ctx context.Context, project, machine string) (*boundar
 			})
 		}
 	}
+	share := func(r boundary.Reliability) float64 { return float64(r.Passes) / float64(r.Runs) }
 	slices.SortFunc(out.Reliability, func(a, b boundary.Reliability) int {
-		return cmp.Or(cmp.Compare(a.Share, b.Share), cmp.Compare(a.Test, b.Test))
+		return cmp.Or(cmp.Compare(share(a), share(b)), cmp.Compare(a.Test, b.Test))
 	})
 	measured, unread := s.queries.Measured(ctx, repository.MeasuredParams{Project: project, Machine: machine, Tests: tests, Runs: runs})
 	out.Margins, out.Zero = rankedMargins(measured, held)
@@ -166,11 +167,7 @@ func (s *Store) Test(ctx context.Context, project, machine, test string) (*bound
 	}
 	test = clean(test)
 	results, err := s.queries.ResultsOfTest(ctx, repository.ResultsOfTestParams{Project: project, Machine: machine, Test: test})
-	held, uncounted := s.queries.HeldRuns(ctx, repository.HeldRunsParams{Project: project, Machine: machine, Test: test, Counted: counted})
 	out := &boundary.TestHistory{Results: []boundary.PastResult{}, Values: []boundary.ValueHistory{}}
-	if out.Passes, out.Runs = tally(held); out.Runs > 0 {
-		out.Share = new(float64(out.Passes) / float64(out.Runs))
-	}
 	runs := []int64{}
 	for _, r := range results {
 		runs = append(runs, r.Run)
@@ -183,7 +180,7 @@ func (s *Store) Test(ctx context.Context, project, machine, test string) (*bound
 		Project: project, Machine: machine, Tests: []string{test}, Runs: runs,
 	})
 	out.Values = histories(measured, results)
-	return out, errors.Join(err, uncounted, unread)
+	return out, errors.Join(err, unread)
 }
 
 // histories follows each value of a test through its results, by the names of the values.
