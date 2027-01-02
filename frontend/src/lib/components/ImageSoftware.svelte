@@ -17,7 +17,6 @@
   const held = $derived(software ?? []);
   const found = $derived(held.filter((one) => one.name.toLowerCase().includes(sought.trim().toLowerCase())));
   const shown = $derived(deep ? found : found.slice(0, FIRST));
-  const changed = $derived((changes ?? []).slice(0, allChanges ? undefined : FIRST));
 
   /** How many changes there are since which image, as far as that is known. */
   const difference = $derived.by(() => {
@@ -78,6 +77,7 @@
   {#if none || !changes}
     <p class="missing">{none}</p>
   {:else}
+    {const changed = $derived(allChanges ? changes : changes.slice(0, FIRST))}
     <div>
       <ul class="list" aria-label={`What changed in ${name}`}>
         {#each changed as change, i (i)}
