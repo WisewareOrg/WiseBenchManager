@@ -48,6 +48,7 @@ each of them. -->
     return [runAt(point), amount(value.value, unit), ...(each.length > 0 ? each : ['limit not recorded'])].join(', ');
   }
 
+  const columns = $derived(points.map((point) => ({ value: point.value, says: label(point) })));
   const heights = $derived(points.map(({ value }) => value && heightOf(value.value)));
 </script>
 
@@ -58,15 +59,19 @@ each of them. -->
     <path class="bound" d={`M${String(run)} ${String(line)}h1`} />
   {/each}
   <path class="line" d={trace(heights)} />
-  {#each points as point, i (i)}
-    <g role="img" aria-label={label(point)}>
-      <title>{label(point)}</title>
+  {#each columns as { value, says }, i (i)}
+    <g role={value ? undefined : 'img'} aria-label={value ? undefined : says}>
+      <title>{says}</title>
       <path d={`M${String(i)} 0h1v${String(HEIGHT)}h-1z`} fill="transparent" />
-      <path
-        class="dot"
-        d={dot(i, heights[i] ?? null)}
-        style:stroke={`var(--${STANDING_COLOURS[point.value?.standing ?? 'within']})`}
-      />
+      {#if value}
+        <path
+          class="dot"
+          role="img"
+          aria-label={says}
+          d={dot(i, heightOf(value.value))}
+          style:stroke={`var(--${STANDING_COLOURS[value.standing ?? 'within']})`}
+        />
+      {/if}
     </g>
   {/each}
 </Columns>
