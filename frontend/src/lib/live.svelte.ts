@@ -28,7 +28,7 @@ export class Live {
   /** Wall clock, ticked once a second. */
   private now: number = $state(Date.now());
   /** The status says it each time, and only another number is a change. */
-  readonly #past: number | undefined = $derived(this.status?.history);
+  private readonly past: number | undefined = $derived(this.status?.history);
 
   /** Souschef does not answer: what is shown may be out of date. */
   get lost(): boolean {
@@ -47,7 +47,7 @@ export class Live {
 
   /** A number that changes when the past has: a page of the past that asks for it in an effect is run again. */
   history(): number | undefined {
-    return this.#past;
+    return this.past;
   }
 
   private attempts(): number {
