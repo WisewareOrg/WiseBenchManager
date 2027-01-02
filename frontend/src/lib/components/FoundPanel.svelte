@@ -29,6 +29,8 @@ here. -->
     ),
   );
   const most = $derived(Math.max(1, ...builds.map(({ row }) => row.lookups?.wanted ?? 0)));
+  /** Whether one of them looked for something, so that there is a bar to explain. */
+  const looked = $derived(builds.some(({ row }) => row.lookups?.wanted));
   const MEANINGS = [
     { word: 'found', colour: 'amount' },
     { word: 'not found', colour: 'unmade' },
@@ -57,7 +59,7 @@ here. -->
           <FoundRow {row} {part} {most} />
         {/each}
       </ul>
-      {#if most > 1}<Key meanings={MEANINGS} />{/if}
+      {#if looked}<Key meanings={MEANINGS} />{/if}
     </div>
   {:else if !onmore}
     <p class="missing">No build yet.</p>

@@ -23,6 +23,7 @@ const again = (page: Page): Locator => panel(page, 'What is made again');
 const found = (page: Page): Locator => panel(page, 'What each build found');
 const software = (page: Page): Locator => rows(again(page), 'Software');
 const builds = (page: Page): Locator => rows(found(page), 'Builds');
+const key = (page: Page): Locator => found(page).getByRole('list', { name: 'Key' });
 /** A build of the image, by its number, that found so many of the outputs it looked for. */
 const row = (number: number, lookups: BuildRow['lookups'], over: Partial<BuildRow> = {}): BuildRow =>
   buildRow({ run: String(number), number, products: [IMAGE], lookups, ...over });
@@ -119,7 +120,7 @@ test('shows what share each build found of what it looked for, and more builds o
   ];
   await page.goto(HERE);
   await expect.poll(() => lines(builds(page))).toEqual(shown);
-  await expect(found(page).getByRole('list', { name: 'Key' }).getByRole('listitem')).toHaveText(['found', 'not found']);
+  await expect(key(page).getByRole('listitem')).toHaveText(['found', 'not found']);
   await expect(builds(page).first().getByRole('link')).toHaveAttribute(
     'href',
     runPage('orchard', '7', 'apple.compile', 'caches'),
@@ -142,7 +143,7 @@ test('shows the builds of one product at a time', async ({ page, souschef }) => 
     { machine: 'apple', products: [TOOLS, IMAGE] },
     { machine: 'pear', products: [IMAGE] },
   ];
-  const lookups = { wanted: 10, found: 5 };
+  const lookups = { wanted: 1, found: 1 };
   souschef.answers({
     [getGetProjectsUrl()]: [project({ machines })],
     [AGAIN]: madeAgain(),
@@ -156,6 +157,7 @@ test('shows the builds of one product at a time', async ({ page, souschef }) => 
   await expect(product).toHaveText([TOOLS.name, IMAGE.name]);
   await expect(product.last(), 'the first image is shown at first').toHaveAttribute('aria-pressed', 'true');
   await expect(builds(page)).toHaveText([/orchard #2/, /orchard #1/]);
+  await expect(key(page), 'one output is enough for a bar to explain').toBeVisible();
 
   await product.first().click();
   await expect(product.first()).toHaveAttribute('aria-pressed', 'true');
@@ -203,6 +205,7 @@ test('does not say that there is no build while there are older ones to look at'
   await more.click();
 
   await expect(builds(page)).toHaveText([/orchard #1/]);
+  await expect(key(page), 'no bar to explain').toHaveCount(0);
 });
 
 /** The question behind each panel, and the other panel, which does not need its answer. */
