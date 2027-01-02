@@ -53,6 +53,11 @@ test('shows the steps of each piece of software with their start and their time'
     'fetch from 0 s 10 s',
     'compile from 12 s 2 m 01 s, failed',
   ]);
+  const bar = (title: string): Promise<{ x: number; width: number } | null> =>
+    rows(timeline(page), 'Steps of fruit').getByTitle(title, { exact: true }).boundingBox();
+  const [fetched, compiled] = [await bar('fetch, 10 s'), await bar('compile, 2 m 01 s')];
+  if (!fetched || !compiled) throw new Error('the bars of the steps are not drawn');
+  expect(fetched.x + fetched.width, 'a step that came first ends before the next begins').toBeLessThan(compiled.x);
 
   await pieces(page).nth(1).click();
 
@@ -79,20 +84,23 @@ test('tells how much of the processor and the memory was in use at each moment',
   const load = { bucketMs: 40_000, processor: [null, 1, 0.456, 0, null], memory: [0.3, 0.05, 0.5, 0.999, null] };
   gives(souschef, { load });
   const moment = timeline(page).getByRole('slider', { name: 'Moment' });
+  const inUse = timeline(page)
+    .getByRole('img', { name: / in use$/ })
+    .locator('..');
   const first = '40 s: processor 100 %, memory 5 %';
   await page.goto(HERE);
   await expect(moment, 'the first moment that has both figures').toHaveAttribute('aria-valuetext', first);
 
-  for (const [second, says] of [
-    ['0', '0 s: no processor figure, memory 30 %'],
-    ['119', '1 m 59 s: processor 45 %, memory 50 %'],
-    ['120', '2 m 00 s: processor 0 %, memory 99 %'],
-    ['200', '3 m 20 s: no processor figure, no memory figure'],
+  for (const [second, says, processor, memory] of [
+    ['0', '0 s: no processor figure, memory 30 %', 'none at 0 s', '30 %'],
+    ['119', '1 m 59 s: processor 45 %, memory 50 %', '45 %', '50 %'],
+    ['120', '2 m 00 s: processor 0 %, memory 99 %', '0 %', '99 %'],
+    ['200', '3 m 20 s: no processor figure, no memory figure', 'none at 3 m 20 s', 'none at 3 m 20 s'],
   ] as const) {
     await moment.fill(second);
     await expect(moment).toHaveAttribute('aria-valuetext', says);
+    await expect(inUse).toHaveText([`Processor in use ${processor}`, `Memory in use ${memory}`]);
   }
-  await expect(timeline(page)).toContainText('none at 3 m 20 s');
   await expect(timeline(page)).not.toContainText('ot recorded');
 
   const graph = await timeline(page).getByRole('img', { name: 'Memory in use' }).boundingBox();
