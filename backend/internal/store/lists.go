@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -102,23 +101,10 @@ func placed(since, started time.Time, number, place int64, job string) string {
 	return fmt.Sprintf("%d.%d.%d.%d.%s", since.UnixMilli(), started.UnixMilli(), number, place, job)
 }
 
-// entry gives a project, or ErrUnknown for one that has no past run.
-func (s *Store) entry(ctx context.Context, project string) (boundary.ProjectEntry, error) {
-	projects, err := s.Projects(ctx)
-	if err != nil {
-		return boundary.ProjectEntry{}, err
-	}
-	i := slices.IndexFunc(projects, func(p boundary.ProjectEntry) bool { return p.Project == project })
-	if i < 0 {
-		return boundary.ProjectEntry{}, ErrUnknown
-	}
-	return projects[i], nil
-}
-
 // knows gives ErrUnknown for a project that has no past run, and for a kind of machine that none of its past runs had.
 func (s *Store) knows(ctx context.Context, project, machine string) error {
-	of, err := s.entry(ctx, project)
-	if err == nil && !slices.ContainsFunc(of.Machines, func(m boundary.ProjectMachine) bool { return m.Machine == machine }) {
+	known, err := s.queries.Knows(ctx, repository.KnowsParams{Project: clean(project), Machine: clean(machine)})
+	if err == nil && !known {
 		err = ErrUnknown
 	}
 	return err

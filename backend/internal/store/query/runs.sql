@@ -59,3 +59,19 @@ JOIN run ON run.job = job.id AND run.ended IS NOT NULL
 LEFT JOIN part ON part.run = run.id
 GROUP BY job.project
 ORDER BY job.project;
+
+-- name: Knows :one
+-- Knows says whether Projects lists a project with a kind of machine.
+SELECT EXISTS (
+    SELECT
+    FROM job
+    JOIN run ON run.job = job.id AND run.ended IS NOT NULL
+    LEFT JOIN part ON part.run = run.id
+    WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND (part.id IS NOT NULL OR NOT EXISTS (
+        SELECT
+        FROM job AS same
+        JOIN run AS other ON other.job = same.id AND other.ended IS NOT NULL
+        JOIN part AS any_part ON any_part.run = other.id
+        WHERE same.project = @project
+    ))
+)::boolean AS known;
