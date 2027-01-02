@@ -38,7 +38,7 @@ func TestJenkinsIsLostAndComesBack(t *testing.T) {
 				if at := int64(lost.At); at > before || at < before-3000 {
 					t.Errorf("what is held was read at %d, want the last round before the loss at %d", at, before)
 				}
-				same(t, "what was held before the loss", h.goingOn(), test.BakingAt("pear 1"))
+				same(t, "what was held before the loss", h.goingOn(), mock.BakingAt("pear 1"))
 				same(t, "runs of which it is said one by one that they cannot be read", h.now().Unread, []boundary.Unread{})
 				same(t, "the past while Jenkins is lost", h.runs(meadow), []string{"clover 1 passed"})
 				time.Sleep(time.Hour)
@@ -136,7 +136,7 @@ func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell(t *testing.T) {
 				same(t, "the other run", test.Own(h.goingOn(), "apple 1"), goesOn)
 				same(t, "the past", h.runs(meadow), []string{"clover 1 passed"})
 				if c.seen {
-					same(t, "what was known of the run", test.Own(h.goingOn(), "pear 1"), test.BakingAt("pear 1"))
+					same(t, "what was known of the run", test.Own(h.goingOn(), "pear 1"), mock.BakingAt("pear 1"))
 				}
 
 				h.mock.Mend(c.path)

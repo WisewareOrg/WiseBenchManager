@@ -94,6 +94,11 @@ func (m *Mock) Bakes(job, source string) *Baking {
 	return b
 }
 
+// BakingAt describes the run of a Baking that has written nothing more, as test.Described says it.
+func BakingAt(run string) []string {
+	return []string{run + ": apple.compile running, 1 of 5, on lib compile", run + ": apple.check waiting"}
+}
+
 // Says lets the build write something.
 func (b *Baking) Says(lines ...string) {
 	for _, l := range lines {
