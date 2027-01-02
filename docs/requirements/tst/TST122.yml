@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Tests in turn and side by side
+  Tests in turn and side by side
 level: 3.10.1
 links:
 - SRS071: 9pmZY2c9EyFlLHcVvNiE6C3-M2ju_DKIIx9rB8F3hyo=
 normative: true
 rationale: |
-  Lines of another test would have a person look for a fault in the wrong one. It waits for its
-  test, due in pull request #236.
+  Lines of another test would have a person look for a fault in the wrong one.
 ref: ''
-reviewed: sFLzk6OUdBvfGJV2JWksE3OWTeqdF97iHGixm7lNmIs=
+references:
+- keyword: func TestWhatTestsSideBySideHaveWritten
+  path: backend/internal/live/output_test.go
+  sha: dcca1567e8f333b8eb4ae24eaee9d6d5f020775060c0f3cc0e7125760bb172d4
+  type: file
+- keyword: shows on demand what the test on now has printed, and goes on to the next
+    test
+  path: frontend/src/routes/run.spec.ts
+  sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
+  type: file
+reviewed: R1qcPXYVs9T3wK0e-dBtRkiKL4mDY2kNPzPaYVzltvQ=
 status: accepted
 text: |
   Given an open screen and a run with two test runs going on at the same time beside a build, all of

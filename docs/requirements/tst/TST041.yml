@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Thin and wide margins
+  Thin and wide margins
 level: 1.7.1
 links:
 - SRS027: c-BZWNoMoHuHo4EhcGeDEAJjaEVvb2WdEpLoF-j3iBI=
 normative: true
 rationale: |
-  Values in different units are easily ranked by their bare numbers, which says nothing. It waits
-  for its test, due in pull request #236.
+  Values in different units are easily ranked by their bare numbers, which says nothing.
 ref: ''
-reviewed: iZXrXJup4vpZuPEXigyVqBPEH7sghBQvwIYE9_ZpTJc=
+references:
+- keyword: func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: shows the values in the order given, with their requirement, their test
+    and what was left in each run
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 652a49dddaaeb54c813cb2f6c4c10c6f916c26af68ab113182cccba5ab781445
+  type: file
+reviewed: 7f13TakaTn9k06YJhTxd2lVQr0eA1fNfNGYiy9AGVdU=
 status: accepted
 text: |
   Given measured values of two projects in different units, some beyond a limit, one exactly at its

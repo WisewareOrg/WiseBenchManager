@@ -1,16 +1,29 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Zero among other limits
+  Zero among other limits
 level: 1.8.1
 links:
 - SRS043: RXym37zgotntr3vdCmum_O1LyLNpRHaTsypfUrhLqB0=
 normative: true
 rationale: |
-  A value that fits nowhere is easily left out without a word. It waits for its test, due in pull
-  request #236.
+  A value that fits nowhere is easily left out without a word.
 ref: ''
-reviewed: NjM73PuQs1y3DuTUctzqjl7s37HwRP0gOZUNRsb7Nac=
+references:
+- keyword: func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: func TestWhatNoRunHeldFor30DaysIsInNoList
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: lists the limits of zero apart, each with its latest figure, and opens
+    one to every run
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 652a49dddaaeb54c813cb2f6c4c10c6f916c26af68ab113182cccba5ab781445
+  type: file
+reviewed: I1SYZpDlPpBQho7BAPUn-7YP18v95FdFva6tmSL9cOs=
 status: accepted
 text: |
   Given measured values inside, at and beyond a limit of zero, some of which have a second limit,

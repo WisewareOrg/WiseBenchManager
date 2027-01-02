@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Short and long chains
+  Short and long chains
 level: 5.11.1
 links:
 - SRS040: lc0-WdPlMk7J_Bh1Hz38NzziX6sBvEhgiwszkxnxQ_4=
 normative: true
 rationale: |
-  The longest chains are the hardest to follow by hand, and the shared pieces reach the furthest. It
-  waits for its test, due in pull request #236.
+  The longest chains are the hardest to follow by hand, and the shared pieces reach the furthest.
 ref: ''
-reviewed: B9OfKhUjK2vgrIrfevTqDOh72hlvnf_vtHYNRKUN2mo=
+references:
+- keyword: func TestTheDependenciesBetweenTheSoftwareOfABuild
+  path: backend/internal/records/causes_test.go
+  sha: 57cae0856dbf2e837a5158822f4c48f3b19ecb17b6bc9225fd94aaa9d2ca26bc
+  type: file
+- keyword: func TestTheDependenciesOfABuildAreStored
+  path: backend/internal/store/store_test.go
+  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  type: file
+- keyword: leads to the end of what a piece needs, and of what needs it
+  path: frontend/src/routes/why.spec.ts
+  sha: b92fe83765824534a0f057a899e2611fafe5d4247daecfe5530628c3ed873ef6
+  type: file
+reviewed: pGKv0hX8iiDyUyAFr3eVYdVRhbSlVUsKHlIqmANrwDA=
 status: accepted
 text: |
   Given a build with software that depends on nothing, on one other piece and on others through

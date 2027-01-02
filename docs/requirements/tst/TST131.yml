@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Every view of the build caches
+  Every view of the build caches
 level: 6.7.1
 links:
 - SRS076: F8Z5Wl1bNbNJ4dhAxSsCBAdrWtKKlVfymMjdNP5ia28=
 normative: true
 rationale: |
-  The way is needed most when a build cache is in trouble, which is when it can go missing. It waits
-  for its test, due in pull request #236.
+  The way is needed most when a build cache is in trouble, which is when it can go missing.
 ref: ''
-reviewed: b0e78wIOxHzqm6iqhGLJvuy53lhVkZXNPEOpjvukN70=
+references:
+- keyword: func TestTheWaysToBothServers
+  path: backend/cmd/main_test.go
+  sha: 821d60951fa0f37d043e1543c19f905587699bcc3e6917bf44618fe7254a71bd
+  type: file
+- keyword: leads to both servers from
+  path: frontend/src/routes/menu.spec.ts
+  sha: f303f02b1cee11a0fe7f6a47a8c1c3be61aa186d1865d7161442c190dc97e2c9
+  type: file
+reviewed: ykTdl4uA7mrF6Hhv0zZX35IxYSONW3PvV4zAOGEcvWo=
 status: accepted
 text: |
   Given a cache server that people reach at another address than Souschef does, with a build cache

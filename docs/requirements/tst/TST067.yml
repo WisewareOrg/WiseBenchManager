@@ -1,16 +1,29 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Share that cannot be known
+  Share that cannot be known
 level: 5.6.3
 links:
 - SRS035: 6rOHRkingxijsi80Xsigi0wCbHun71ZP2O0MBtj48Ho=
 normative: true
 rationale: |
-  A made-up share would look like a change in the build caches. It waits for its test, due in pull
-  request #236.
+  A made-up share would look like a change in the build caches.
 ref: ''
-reviewed: Osp_E8MjeN_RQvgGblu1PEkRt1K3uXi94zozoyfKjBs=
+references:
+- keyword: func TestARowSaysWhatItsPartDid
+  path: backend/internal/store/store_test.go
+  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  type: file
+- keyword: shows what share each build found of what it looked for, and more builds
+    on demand
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: 1b0269c4ddd89b318cefc3be5c2996b50eb33fa8eb26ac1b57a5a2bf8e2ec45a
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  type: file
+reviewed: 0-nJ_4qqjWMSZgMXHZLdN0ClTz5QS5ZSzpMwfJhd9xc=
 status: accepted
 text: |
   Given a finished build that did not report what it looked for in the build caches. Look at its

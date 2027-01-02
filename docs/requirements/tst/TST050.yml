@@ -1,16 +1,41 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: All, some and none found
+  All, some and none found
 level: 5.6.1
 links:
 - SRS035: 6rOHRkingxijsi80Xsigi0wCbHun71ZP2O0MBtj48Ho=
 normative: true
 rationale: |
-  Mixing the builds of different products would show changes that never happened. It waits for its
-  test, due in pull request #236.
+  Mixing the builds of different products would show changes that never happened.
 ref: ''
-reviewed: z5E_8Euu5nPqAntVZ3BVrBRGyU0X0BJ3b38roH8Y4VU=
+references:
+- keyword: func TestEachListHasItsOwn
+  path: backend/internal/store/store_test.go
+  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  type: file
+- keyword: func TestARowSaysWhatItsPartDid
+  path: backend/internal/store/store_test.go
+  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  type: file
+- keyword: func TestEveryPastRunIsListedUnderItsProject
+  path: backend/internal/live/intake_test.go
+  sha: c608cf6e16606a36172b540f0b96e388f372716a26693dbb2da20aa493a9e999
+  type: file
+- keyword: func TestABuildSaysWhatItsCallsDid
+  path: backend/internal/runs/runs_test.go
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  type: file
+- keyword: shows what share each build found of what it looked for, and more builds
+    on demand
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: 1b0269c4ddd89b318cefc3be5c2996b50eb33fa8eb26ac1b57a5a2bf8e2ec45a
+  type: file
+- keyword: shows the builds of one product at a time
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: 1b0269c4ddd89b318cefc3be5c2996b50eb33fa8eb26ac1b57a5a2bf8e2ec45a
+  type: file
+reviewed: 7AWxRuoaQJItcacJR7etybmAw2kg2x3jD3QTi-xfXGo=
 status: accepted
 text: |
   Given finished builds that found all, some and none of the outputs they looked for in the build

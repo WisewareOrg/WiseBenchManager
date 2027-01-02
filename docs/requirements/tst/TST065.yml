@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: says what is not recorded, and makes nothing up
   path: frontend/src/routes/every-page.spec.ts
-  sha: 41312766c24360ece372967b45d414f8851844d3cfccda1e532a168f1219a5c8
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
   type: file
-reviewed: ZYsE63E1_-vDp-KwDIrExyiP9-rVYGa9pns2VxoWGM8=
+reviewed: IENdbFZmP-s81185Sh2LPm6KWt9KTQRth4qIs2gPnLs=
 status: accepted
 text: |
   Given a running build that has not reported any step yet. Look at the build. Expect no step to be

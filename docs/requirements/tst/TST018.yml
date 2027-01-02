@@ -1,16 +1,33 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Runs that build, test and do both
+  Runs that build, test and do both
 level: 5.12.1
 links:
 - SRS010: D2tZ8rbB1_GHaifiVPxR4rxlujhSlvkYzsG09YCwmGQ=
 normative: true
 rationale: |
-  The run that does both is the one that is easily shown as a single thing. It waits for its test,
-  due in pull request #236.
+  The run that does both is the one that is easily shown as a single thing.
 ref: ''
-reviewed: wDyewj3I_fmTnFVU5ZdzvKL8HRenN81drUqyACo4io0=
+references:
+- keyword: func TestEachListHasItsOwn
+  path: backend/internal/store/store_test.go
+  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  type: file
+- keyword: lists the builds as given, each with its commit, its time and what it made
+    again
+  path: frontend/src/routes/builds/builds.spec.ts
+  sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
+  type: file
+- keyword: lists the test runs as given, each with its set, its tests and its time
+  path: frontend/src/routes/tests/tests.spec.ts
+  sha: b5d6517d3785bfc3ff0ae05e433c8531ee0842ced2b220755c5a5eea3e6c6d4d
+  type: file
+- keyword: keeps what goes on and the past apart
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  type: file
+reviewed: 1IWKrqH3cS1XgfGNMCq56hPjRFzJP5wed2wfkZdxLzQ=
 status: accepted
 text: |
   Given a run that only builds, a run that only tests and a run that does both. Look at the builds

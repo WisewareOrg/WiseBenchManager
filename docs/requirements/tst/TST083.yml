@@ -24,9 +24,9 @@ references:
   type: file
 - keyword: func TestAnUpdateKeepsTheFigures
   path: backend/internal/store/store_test.go
-  sha: 0ca8867fcc476b4f8dafe0efa2089cac60f469dc013efdcae93c66e64cc460ce
+  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
   type: file
-reviewed: XbN5FZy52u1IMMdb99b7jcVQL2O2bhb_AyJ47jCxNEQ=
+reviewed: 6dhN4qrD9GC-u5CnBz_O4U7xGkOqkHQYqaiM0f_A0HE=
 status: accepted
 text: |
   Given the figures of several runs, some of which the CI server has deleted, and a run in progress

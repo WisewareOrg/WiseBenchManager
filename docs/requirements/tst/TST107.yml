@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Contents not known or only sources
+  Contents not known or only sources
 level: 6.6.2
 links:
 - SRS063: FK7wLz9hPNFw6noV-WNX2vbxV3xNpb_fgf3iESMpmbo=
 normative: true
 rationale: |
-  A build cache with no software to list can still be full. It waits for its test, due in pull
-  request #236.
+  A build cache with no software to list can still be full.
 ref: ''
-reviewed: EAtH0RtvyegyHu0Qai7iUUZmIR0uTPAWdx4-GLp1gTQ=
+references:
+- keyword: func TestBuildCachesWhoseContentsAreNotAllKnown
+  path: backend/internal/live/caches_test.go
+  sha: 25f4ad8e77e4e6c7e4051193f99a4db5908beed81f895d18338e211a66d9edfa
+  type: file
+- keyword: shows on demand what takes the space in each cache, and follows it
+  path: frontend/src/routes/now.spec.ts
+  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
+  type: file
+reviewed: pw1xRap3LS0oJIqXwEClYUOpzdz7XY_OZf5kV2qaIjw=
 status: accepted
 text: |
   Given a build cache whose space can be read and whose contents cannot, and one that holds only

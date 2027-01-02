@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Skipped in some runs or all
+  Skipped in some runs or all
 level: 1.2.2
 links:
 - SRS002: MBJHUDcrRVkuxyIncedN32t9wP-BodF9vbBTr4Vr5Jo=
 normative: true
 rationale: |
-  Counting a skip as a pass or a failure would make the share say something that did not happen. It
-  waits for its test, due in pull request #236.
+  Counting a skip as a pass or a failure would make the share say something that did not happen.
 ref: ''
-reviewed: fYtG9am06gr_iSDEm_p_E4NVheSmookTOdyrudChQrs=
+references:
+- keyword: func TestTheShareOfPasses
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: says why a list is empty
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 652a49dddaaeb54c813cb2f6c4c10c6f916c26af68ab113182cccba5ab781445
+  type: file
+reviewed: UGs07HHWLwzY7c0MP7N1Utxe8Loyuy9is-GuDRV0dx4=
 status: accepted
 text: |
   Given a test that was skipped in some runs and carried out in others, and one that every run

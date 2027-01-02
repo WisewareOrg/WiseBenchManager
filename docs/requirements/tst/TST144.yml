@@ -11,15 +11,15 @@ rationale: |
   not see.
 ref: ''
 references:
-- keyword: func TestPagesAreFilesOfTheFolderAndAnyOtherAddressIsThePage
-  path: backend/internal/web/web_test.go
-  sha: 0b2981082cf583889fc27c4b7dca01593ee5ba89b3b0f5cd31507c0b261c2979
+- keyword: func TestWhatSomeoneSignedInGetsForbidsBeingShownInsideAnother
+  path: backend/internal/signin/website_test.go
+  sha: c3927e091f3f93e9ea299ea00d1b3ea1026fab45747a5a59ae31ace0b735e6c6
   type: file
 - keyword: func TestTheSignInPageForbidsBeingShownInsideAnother
   path: backend/internal/signin/website_test.go
-  sha: 89129f4cc48fa5dffe07cabce2b6dde19b1577fc029de668e0d23e7a0b4fe3f0
+  sha: c3927e091f3f93e9ea299ea00d1b3ea1026fab45747a5a59ae31ace0b735e6c6
   type: file
-reviewed: n-hoZ1pvEgLh4InkVhLI77i8_26nhfmIr-4BLgWUDlc=
+reviewed: W7Vy4no4ZeP07E2BNH9FAgT0TOBxfYiVecfqvhT4fEQ=
 status: accepted
 text: |
   Given a person who is signed in and one who is not. Ask for each page as the first, and for the

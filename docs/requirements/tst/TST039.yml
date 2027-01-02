@@ -12,11 +12,11 @@ ref: ''
 references:
 - keyword: func TestWhatHasWrittenNothingForHalfAnHourIsSilent
   path: backend/internal/runs/runs_test.go
-  sha: 84bbbcd5240132464ab4c5f38c9461186b81ac0cb724306cb964d26f8564f6f3
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
   type: file
 - keyword: func TestOneSilentPartStandsOutBesideOneThatWrites
   path: backend/internal/runs/runs_test.go
-  sha: 84bbbcd5240132464ab4c5f38c9461186b81ac0cb724306cb964d26f8564f6f3
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
   type: file
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
   path: backend/cmd/live_test.go
@@ -24,9 +24,9 @@ references:
   type: file
 - keyword: lets exactly what failed, fell silent or may be wrong stand out
   path: frontend/src/routes/every-page.spec.ts
-  sha: 41312766c24360ece372967b45d414f8851844d3cfccda1e532a168f1219a5c8
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
   type: file
-reviewed: gSP8hFmNGNqXMIgZFAHrTCCmK00uXUddszOhEjJqIwQ=
+reviewed: FpR_MKmV58YuwNTASYY4amb40qOwvfKIQwZ5OJki3jo=
 status: accepted
 text: |
   Given running builds and test runs that have written nothing for exactly the stated time and for

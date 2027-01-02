@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Nothing written or not known by whom
+  Nothing written or not known by whom
 level: 3.10.2
 links:
 - SRS071: 9pmZY2c9EyFlLHcVvNiE6C3-M2ju_DKIIx9rB8F3hyo=
 normative: true
 rationale: |
-  A test that is busy writing would otherwise be taken for one that hangs. It waits for its test,
-  due in pull request #236.
+  A test that is busy writing would otherwise be taken for one that hangs.
 ref: ''
-reviewed: qmw7hgLVp54ewPAxdtNUSsyqN07byjjSY_DiJ3IA4Tc=
+references:
+- keyword: func TestWhoseLinesTheyAre
+  path: backend/internal/live/output_test.go
+  sha: dcca1567e8f333b8eb4ae24eaee9d6d5f020775060c0f3cc0e7125760bb172d4
+  type: file
+- keyword: says so where there is no output to show
+  path: frontend/src/routes/run.spec.ts
+  sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
+  type: file
+- keyword: says that no test can be told from another where a test run names none
+  path: frontend/src/routes/run.spec.ts
+  sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
+  type: file
+reviewed: mnOy75wsy8-Gc-PEQXF5rw3hxzHQtIOlGo91-h4b8oo=
 status: accepted
 text: |
   Given a running test that has written nothing yet, and a running test run whose log does not tell

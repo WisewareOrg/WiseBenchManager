@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Short, long and shared messages
+  Short, long and shared messages
 level: 2.11.1
 links:
 - SRS072: JqfwZTgij-nBUcIM2LYlAH1vF-EUvo6efHu-SREW1pg=
 normative: true
 rationale: |
-  The message of another commit would put a failure down to the wrong change. It waits for its test,
-  due in pull request #236.
+  The message of another commit would put a failure down to the wrong change.
 ref: ''
-reviewed: ke8zMYcXxjvEY60lEPtBNFhC1N4nyfH_w8v9farKKXs=
+references:
+- keyword: func TestTheCommitOfEachPart
+  path: backend/internal/runs/runs_test.go
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  type: file
+- keyword: func TestEachCommitHasItsOwnMessage
+  path: backend/internal/live/intake_test.go
+  sha: c608cf6e16606a36172b540f0b96e388f372716a26693dbb2da20aa493a9e999
+  type: file
+- keyword: shows each commit with its own message, unchanged
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  type: file
+reviewed: E8DmSU1BIkrpZ7Z02-dpvAvwIz0VySu2JH9EZws31ZQ=
 status: accepted
 text: |
   Given runs of commits whose messages have one line, several lines and characters with a meaning of

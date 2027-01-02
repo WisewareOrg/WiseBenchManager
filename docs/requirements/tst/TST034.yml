@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Results in order
+  Results in order
 level: 1.4.1
 links:
 - SRS020: z-b2S7INNkcMLrWr8lLGNsGpMaxYAgT5nZaPfSxYkuQ=
 normative: true
 rationale: |
-  Results in the wrong order would put the start of a problem at the wrong change. It waits for its
-  test, due in pull request #236.
+  Results in the wrong order would put the start of a problem at the wrong change.
 ref: ''
-reviewed: P5lj1osgMTpyFvrnT6gPwlVfAcqZYTRm73aUCSjKj-w=
+references:
+- keyword: func TestTheHistoryOfATest
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: opens a test to its file, its time in each run and the reason of every
+    failure
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 652a49dddaaeb54c813cb2f6c4c10c6f916c26af68ab113182cccba5ab781445
+  type: file
+reviewed: 0wHWmbI9M0jD_UbuSgHrGaIvPx-_1beugFy5AIJ3H90=
 status: accepted
 text: |
   Given a test that passed, failed and was skipped in different runs on two kinds of machine and has

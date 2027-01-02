@@ -20,13 +20,13 @@ references:
   type: file
 - keyword: func TestAStreamEndsWhenItsBrowserLeaves
   path: backend/internal/web/web_test.go
-  sha: 0b2981082cf583889fc27c4b7dca01593ee5ba89b3b0f5cd31507c0b261c2979
+  sha: 45d3ccc04ee3e712e5520c44f4dbc6f969434d0639a086e4b8c3c2496a139b63
   type: file
 - keyword: makes way for the sign-in when the sign-in has ended
   path: frontend/src/routes/layout.spec.ts
   sha: 465f927510f1fc949c2bd89575c563110d43120d444b3d358d4e11bfe47f1c6d
   type: file
-reviewed: HP6hveqhzWN0wHXeatj8Morl-TEczf1lGbshdeHur7U=
+reviewed: Quw5EZ0Q5CZpphLc4sLHfmKjrosDKrobRkDTjWXEbaI=
 status: accepted
 text: |
   Given a person who has not signed in, one with a forged sign-in, one whose sign-in has ended, one

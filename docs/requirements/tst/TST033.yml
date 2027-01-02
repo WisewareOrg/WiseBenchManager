@@ -1,16 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Value missing from a run
+  Value missing from a run
 level: 1.3.2
 links:
 - SRS019: BNxmQ59sxewRwvqLdTMwMkPMkNTdtixxGcdwHVKIQvM=
 normative: true
 rationale: |
-  A gap filled with a guess would look like a measurement. It waits for its test, due in pull
-  request #236.
+  A gap filled with a guess would look like a measurement.
 ref: ''
-reviewed: JISjSBxcDyXeY8aF7v3MylwhyzbYn5ojrB8IfUa4_08=
+references:
+- keyword: func TestTheHistoryOfATest
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: opens a value to what it was in each run and how far that was from each
+    limit it had then
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 652a49dddaaeb54c813cb2f6c4c10c6f916c26af68ab113182cccba5ab781445
+  type: file
+reviewed: V6AFY6dhEo_7EKHsDe-hn2x8CaymsnLVxQOThKTv9uA=
 status: accepted
 text: |
   Given a value that was measured in some runs and not in one between them. Look at the value.

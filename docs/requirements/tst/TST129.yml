@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: No layers to compare with
+  No layers to compare with
 level: 5.18.2
 links:
 - SRS074: 767ncKgLjaOzlBtpV4iMPkKK9X85oSd9DMJToh7WFxs=
 normative: true
 rationale: |
-  Every layer would otherwise seem to be new, or a change would seem to be ruled out. It waits for
-  its test, due in pull request #236.
+  Every layer would otherwise seem to be new, or a change would seem to be ruled out.
 ref: ''
-reviewed: swtINnB2Cdymg7oxdVZpucDR6RlCKR1IrWpDMOeKrJ4=
+references:
+- keyword: func TestLayersWithNothingToCompareThemWith
+  path: backend/internal/store/products_test.go
+  sha: b4e3974f4c3d5dc9ba1076e12d9c3878a92f70aa3bce20cb0b38346c08dc2df8
+  type: file
+- keyword: shows which layers differ from the build before
+  path: frontend/src/routes/why.spec.ts
+  sha: b92fe83765824534a0f057a899e2611fafe5d4247daecfe5530628c3ed873ef6
+  type: file
+reviewed: qMSjLGixC-2ygwb_4QGvA7al9f5oCzpqwbtpoKeZGAw=
 status: accepted
 text: |
   Given a build that is the first of its product, one whose previous build did not record its

@@ -20,7 +20,7 @@ references:
   type: file
 - keyword: func TestEachListHasItsOwn
   path: backend/internal/store/store_test.go
-  sha: 0ca8867fcc476b4f8dafe0efa2089cac60f469dc013efdcae93c66e64cc460ce
+  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
   type: file
 - keyword: shows every unfinished run with its parts, in the order they started
   path: frontend/src/routes/now.spec.ts
@@ -35,7 +35,7 @@ references:
   path: frontend/src/routes/builds/builds.spec.ts
   sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
   type: file
-reviewed: SN6zixWphxxVv69VBj8Gj-3Hp-0XXPt7ZSCICr7orSk=
+reviewed: mERU2mcW3R4uk1Zyz-2gNJ7Umu7QObfYqkSzFe3FYvc=
 status: accepted
 text: |
   Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project,

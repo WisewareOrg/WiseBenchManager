@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Failures among passes
+  Failures among passes
 level: 4.1.1
 links:
 - SRS022: omjzHpg4Br3ZHlmEBoCbXKHxKu7tC5hB5w6MRLLyZg8=
 normative: true
 rationale: |
-  A failure that is plain on one screen and missed on another would still be missed. It waits for
-  its test, due in pull request #236.
+  A failure that is plain on one screen and missed on another would still be missed.
 ref: ''
-reviewed: rMv8HDbKuUUCQK0ZDPHtY3vMj5j2xsSwV05tb9nDz64=
+references:
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  type: file
+- keyword: func TestTheResultsOfATestRun
+  path: backend/internal/runs/runs_test.go
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  type: file
+- keyword: lets exactly what failed, fell silent or may be wrong stand out
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  type: file
+reviewed: nY4YB0ztuBRTpdpv72s827Uj7qpIJSz3VTsk4T0Rq2o=
 status: accepted
 text: |
   Given runs, builds, steps of builds and test runs that failed, tests that failed and tests that

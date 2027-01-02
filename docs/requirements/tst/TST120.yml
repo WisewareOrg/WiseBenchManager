@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Idle, offline and busy
+  Idle, offline and busy
 level: 3.8.1
 links:
 - SRS069: 9EzIlF2IguIo7_Bm48TlhShT7rAbu1kN3Wge4EjQeWk=
 normative: true
 rationale: |
   A machine that looks free and is not, or is missing from the screen, sends a person the wrong way.
-  It waits for its test, due in pull request #236.
 ref: ''
-reviewed: 7QSyPu4F5b93PA63538o-Ok7cA8Id3hrLob5XbcCNa4=
+references:
+- keyword: func TestWhatEachMachineDoes
+  path: backend/internal/live/yard_test.go
+  sha: 2eeca8a116eaf035b81d486ee0c3c3a70601d7b53177b5bc1a1a60341eb82dcb
+  type: file
+- keyword: says what each machine does, and follows it
+  path: frontend/src/routes/now.spec.ts
+  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
+  type: file
+reviewed: aoBwlvTm_d3BtXgp1fslfB5_xfVC09xPqJJWG0zDaI8=
 status: accepted
 text: |
   Given an open screen and machines that are idle, offline, busy with a build, busy with a test run

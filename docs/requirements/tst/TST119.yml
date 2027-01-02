@@ -1,16 +1,26 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Sets that are no longer run
+  Sets that are no longer run
 level: 1.9.2
 links:
 - SRS068: XUn_5wQ7_6Y3D4McFOUAlYvSCZyIZcXoA4Ct1CoTQQM=
 normative: true
 rationale: |
   A set that the project has given up would otherwise keep its last result for good, and a board
-  that rests for a while would lose all of its own. It waits for its test, due in pull request #236.
+  that rests for a while would lose all of its own.
 ref: ''
-reviewed: RcrY77GRZ-GZRGiT4rJ3Z9woRaa4y_Y5gZ_hjn_amQs=
+references:
+- keyword: func TestASetOfTestsThatIsNoLongerRunHasNoLatestResult
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: shows the latest result of each set of tests in the order given, with its
+    run
+  path: frontend/src/routes/tests/tests.spec.ts
+  sha: b5d6517d3785bfc3ff0ae05e433c8531ee0842ced2b220755c5a5eea3e6c6d4d
+  type: file
+reviewed: U99UMZKEWGHlorz2LyPiSU7QFmTyH9kHuOSEhrZBCAA=
 status: accepted
 text: |
   Given one kind of machine whose newest result of any set of tests is older than the stated time,

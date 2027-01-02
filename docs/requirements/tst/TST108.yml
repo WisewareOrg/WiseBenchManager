@@ -1,16 +1,34 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Images that grow, shrink and stay
+  Images that grow, shrink and stay
 level: 5.14.1
 links:
 - SRS064: 2uiAZdaYo_7dQ3hNkz3TC31BviAJHfgu1ym5mT1yTSA=
 normative: true
 rationale: |
   The installed sizes of different images in one row would show growth that never happened, as would
-  the size of the file that an image comes in. It waits for its test, due in pull request #236.
+  the size of the file that an image comes in.
 ref: ''
-reviewed: a0kOpJq1FMJM14vcjyliCed-iEzKWpCbeG-AOY_zelI=
+references:
+- keyword: func TestTheSizeOfEachImage
+  path: backend/internal/store/products_test.go
+  sha: b4e3974f4c3d5dc9ba1076e12d9c3878a92f70aa3bce20cb0b38346c08dc2df8
+  type: file
+- keyword: func TestTheSoftwareInEachImage
+  path: backend/internal/records/records_test.go
+  sha: 5a2a5821be7d462f16e8b5b418e12673811f1d3ae3025ecb157762b15f18ba40
+  type: file
+- keyword: func TestWhatBuildsMakeFromRunToRun
+  path: backend/internal/live/details_test.go
+  sha: 9cb468440555961a3a7e4f4f284ca73b107fe60ad3519251a9df3477d03e0d08
+  type: file
+- keyword: shows the size of each image in the order of the builds, and how much it
+    changed
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 81309a29645479870d95a28b06479e8a28471711bcba4c1d9bc11b585d960460
+  type: file
+reviewed: xshuny7iL3e2II_t4E7wqp0IHwn1wckYQcc_kY7X9v8=
 status: accepted
 text: |
   Given images that grew, that shrank and that kept their size from one build to the next, each in a

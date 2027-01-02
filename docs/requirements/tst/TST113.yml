@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: No sizes to compare with
+  No sizes to compare with
 level: 5.16.2
 links:
 - SRS066: fOaw-eLY_FigmLT5by6kzOFtd-ADQa3jFTFRA35fUqY=
 normative: true
 rationale: |
-  All software would otherwise seem to have been added at its whole size. It waits for its test, due
-  in pull request #236.
+  All software would otherwise seem to have been added at its whole size.
 ref: ''
-reviewed: MSfTSOrrAPStITcfio4wXmpyHS4pI1vLBynI-z7_Bks=
+references:
+- keyword: func TestWhatChangedSinceTheImageBefore
+  path: backend/internal/store/products_test.go
+  sha: b4e3974f4c3d5dc9ba1076e12d9c3878a92f70aa3bce20cb0b38346c08dc2df8
+  type: file
+- keyword: opens an image to what changed since the one before, where
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 81309a29645479870d95a28b06479e8a28471711bcba4c1d9bc11b585d960460
+  type: file
+- keyword: says why no image is listed
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 81309a29645479870d95a28b06479e8a28471711bcba4c1d9bc11b585d960460
+  type: file
+reviewed: B4ipc7uM_bjOpKDq9fW5tb2yG4oSPlltOUIwKKKx5UU=
 status: accepted
 text: |
   Given an image that is the first of its name, one whose previous image has no recorded installed

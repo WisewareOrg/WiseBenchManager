@@ -1,15 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Outcomes that are no failure
+  Outcomes that are no failure
 level: 4.5.1
 links:
 - SRS026: B-C4gemxtCB0YtPRxbqiVzmVcXp5p3bdvnhTJq4JH_4=
 normative: true
 rationale: |
-  Each of these is easily taken for a failure. It waits for its test, due in pull request #236.
+  Each of these is easily taken for a failure.
 ref: ''
-reviewed: W2uu5eQJOsV7RVmDJMMJBHJ66oANDLsP0lEPZWBD8EY=
+references:
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  type: file
+- keyword: lets exactly what failed, fell silent or may be wrong stand out
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  type: file
+reviewed: 49jltSHEOUAEXNeQV5Xv-cPOTSHdYh_wmIAgseQQGhM=
 status: accepted
 text: |
   Given runs, builds and test runs that passed or that someone stopped before anything in them had

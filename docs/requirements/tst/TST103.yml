@@ -1,17 +1,39 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Software made again or not
+  Software made again or not
 level: 5.13.1
 links:
 - SRS062: tczAtaFqy1wlwcowdfoK-8UdJUqFS8eNIgfz1pH5eD4=
 normative: true
 rationale: |
   A list that mixes projects or kinds of machine, or that names what was only taken from the build
-  caches, would send a person after work that was never done again. It waits for its test, due in pull
-  request #236.
+  caches, would send a person after work that was never done again.
 ref: ''
-reviewed: HCZ4CCg7gEgt_NvB7SVHns6uRGdfyqzRWQKAe3DkHug=
+references:
+- keyword: func TestWhichSoftwareWasMadeAgain
+  path: backend/internal/store/rebuilt_test.go
+  sha: c15757a12ce0cecc6b229fe5ee78364c27efe7e5c238660aeea480e4270bfb0f
+  type: file
+- keyword: func TestWhatABuildMadeAgain
+  path: backend/internal/records/causes_test.go
+  sha: 57cae0856dbf2e837a5158822f4c48f3b19ecb17b6bc9225fd94aaa9d2ca26bc
+  type: file
+- keyword: func TestEveryStepThatTheCachesCanHoldMakesSoftwareAgain
+  path: backend/internal/records/causes_test.go
+  sha: 57cae0856dbf2e837a5158822f4c48f3b19ecb17b6bc9225fd94aaa9d2ca26bc
+  type: file
+- keyword: shows what is made again as given, with its time in an average run and
+    the runs that made it
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: 1b0269c4ddd89b318cefc3be5c2996b50eb33fa8eb26ac1b57a5a2bf8e2ec45a
+  type: file
+- keyword: shows what is made again and the builds of its own kind of machine, with
+    no way to the other on the page
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: 1b0269c4ddd89b318cefc3be5c2996b50eb33fa8eb26ac1b57a5a2bf8e2ec45a
+  type: file
+reviewed: tJjqAiF-R_MarWPLCSS9eDoLOh87g3NI7os61zw_YbI=
 status: accepted
 text: |
   Given past runs of two projects with builds for two kinds of machine, among them a build that

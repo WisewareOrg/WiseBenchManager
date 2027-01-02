@@ -17,9 +17,9 @@ references:
   type: file
 - keyword: func TestAnotherWebsiteCannotEndASignIn
   path: backend/internal/signin/website_test.go
-  sha: 89129f4cc48fa5dffe07cabce2b6dde19b1577fc029de668e0d23e7a0b4fe3f0
+  sha: c3927e091f3f93e9ea299ea00d1b3ea1026fab45747a5a59ae31ace0b735e6c6
   type: file
-reviewed: dsE4ppVRDqmebV7V-tWTsjErwUNuTe8cDQTu8o5Icuo=
+reviewed: nV4Hu1fQYCQkxM6rRQ0fjoRPfTr9tOuV_kJWoVQ7C1g=
 status: accepted
 text: |
   Given a person who is signed in. Ask with their sign-in as another website would, once as one

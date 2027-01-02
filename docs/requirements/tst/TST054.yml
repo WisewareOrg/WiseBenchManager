@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Each cause of a rebuild
+  Each cause of a rebuild
 level: 5.8.1
 links:
 - SRS037: 4RxqtkXdi6_8ooagC39_wm5daZw7V8Dvs7qtE1TPONY=
 normative: true
 rationale: |
-  Naming only the nearest link would leave a person to follow the rest by hand. It waits for its
-  test, due in pull request #236.
+  Naming only the nearest link would leave a person to follow the rest by hand.
 ref: ''
-reviewed: M66CnybgMXVTLRg4kz-AKkZ4Cm0X6d4g_d7aBOYU9nE=
+references:
+- keyword: func TestWhyACakeWasMadeAgain
+  path: backend/internal/records/causes_test.go
+  sha: 57cae0856dbf2e837a5158822f4c48f3b19ecb17b6bc9225fd94aaa9d2ca26bc
+  type: file
+- keyword: func TestWhichBuildARebuildIsComparedWith
+  path: backend/internal/live/causes_test.go
+  sha: 16fedb4267f6d83eff60757a71c625d4cdbd538893fd8c1af61aa49d4f6c21a6
+  type: file
+- keyword: shows why a piece was made again that
+  path: frontend/src/routes/why.spec.ts
+  sha: b92fe83765824534a0f057a899e2611fafe5d4247daecfe5530628c3ed873ef6
+  type: file
+reviewed: SAh63lr9OebnfXTX9wtjO5xPH4QyrqRHrrDGFb6pBW0=
 status: accepted
 text: |
   Given builds that made a piece of software again because it had itself changed, because something

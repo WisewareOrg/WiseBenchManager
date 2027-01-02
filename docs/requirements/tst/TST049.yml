@@ -13,7 +13,7 @@ ref: ''
 references:
 - keyword: func TestTheBuildsOfAProductFromRunToRun
   path: backend/internal/store/products_test.go
-  sha: e397913e14bc42cf0ed26c1b79483739e99a24b7e7eaa61c4344586352f6f729
+  sha: b4e3974f4c3d5dc9ba1076e12d9c3878a92f70aa3bce20cb0b38346c08dc2df8
   type: file
 - keyword: shows how long each build of a product took, in the order given
   path: frontend/src/routes/builds/builds.spec.ts
@@ -23,7 +23,7 @@ references:
   path: frontend/src/routes/builds/builds.spec.ts
   sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
   type: file
-reviewed: n7GVXD9cvPe6tyAPhYWsNh3lnqMayWTJIpHZYSBsyG8=
+reviewed: dzhQ8ZUqseIQaNWk9LhLHh9GmF9lg0tucYQLK7tX0hg=
 status: accepted
 text: |
   Given finished builds of different lengths, some passed and some failed, for images of different

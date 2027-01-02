@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Software large, small and gone
+  Software large, small and gone
 level: 6.6.1
 links:
 - SRS063: FK7wLz9hPNFw6noV-WNX2vbxV3xNpb_fgf3iESMpmbo=
 normative: true
 rationale: |
-  Space counted for the wrong software would send a person after the wrong one. It waits for its
-  test, due in pull request #236.
+  Space counted for the wrong software would send a person after the wrong one.
 ref: ''
-reviewed: kdGCk1GDLxyboJLpo9TbrA8EZ8VqeS53YRnfpkKF07k=
+references:
+- keyword: func TestWhatFillsEachBuildCache
+  path: backend/internal/live/caches_test.go
+  sha: 25f4ad8e77e4e6c7e4051193f99a4db5908beed81f895d18338e211a66d9edfa
+  type: file
+- keyword: shows on demand what takes the space in each cache, and follows it
+  path: frontend/src/routes/now.spec.ts
+  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
+  type: file
+reviewed: NMPjr_ytiR-Lc9FiBcx71mpD-9KMckC5kqnFxCwsdjM=
 status: accepted
 text: |
   Given an open screen, an empty build cache and two that hold outputs of several pieces of

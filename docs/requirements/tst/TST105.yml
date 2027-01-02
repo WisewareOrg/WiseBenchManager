@@ -1,16 +1,32 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Work not recorded
+  Work not recorded
 level: 5.13.3
 links:
 - SRS062: tczAtaFqy1wlwcowdfoK-8UdJUqFS8eNIgfz1pH5eD4=
 normative: true
 rationale: |
-  A gap in the records would otherwise pass for work that was never done, or lower an average. It
-  waits for its test, due in pull request #236.
+  A gap in the records would otherwise pass for work that was never done, or lower an average.
 ref: ''
-reviewed: KfYzSC8tTMVWHyROr_XjcOB4xiS0pPDER7qtdRdsBbQ=
+references:
+- keyword: func TestARunWithAGapDoesNotCount
+  path: backend/internal/store/rebuilt_test.go
+  sha: c15757a12ce0cecc6b229fe5ee78364c27efe7e5c238660aeea480e4270bfb0f
+  type: file
+- keyword: func TestWhatABuildMadeAgain
+  path: backend/internal/records/causes_test.go
+  sha: 57cae0856dbf2e837a5158822f4c48f3b19ecb17b6bc9225fd94aaa9d2ca26bc
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  type: file
+- keyword: says why no software is listed, which is not that it is not recorded
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: 1b0269c4ddd89b318cefc3be5c2996b50eb33fa8eb26ac1b57a5a2bf8e2ec45a
+  type: file
+reviewed: 28oGUHjbsFL8qSwtTmdzyoG3wl0ATN-SYFq3jlcrBOA=
 status: accepted
 text: |
   Given a project in which every past run has a build for one kind of machine that did not report its

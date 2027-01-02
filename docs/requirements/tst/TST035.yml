@@ -1,16 +1,29 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Reliable and unreliable tests
+  Reliable and unreliable tests
 level: 1.6.1
 links:
 - SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
 normative: true
 rationale: |
-  A ranking that puts a reliable test first would waste the work it is meant to direct. It waits for
-  its test, due in pull request #236.
+  A ranking that puts a reliable test first would waste the work it is meant to direct.
 ref: ''
-reviewed: QivL8a7EKQ6rAWSLdtOG9AjWxnzGB6bPQLL7C5QJef8=
+references:
+- keyword: func TestTheLeastReliableTestStandsFirst
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: func TestTheShareOfPasses
+  path: backend/internal/store/insights_test.go
+  sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
+  type: file
+- keyword: shows the tests in the order given, with their share of passes and how
+    each latest run ended
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 652a49dddaaeb54c813cb2f6c4c10c6f916c26af68ab113182cccba5ab781445
+  type: file
+reviewed: 9LQqOJNFYlbIs2NfGOawaNWqKCBpivvnigBVB6-rrn8=
 status: accepted
 text: |
   Given tests of two projects that passed in all, some and none of the past runs that carried them
