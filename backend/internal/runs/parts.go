@@ -439,7 +439,6 @@ func (p *part) tests() boundary.TestPart {
 			Values: append([]boundary.Value{}, t.Values...),
 		})
 	}
-	slices.SortStableFunc(out.Results, func(a, b boundary.Result) int { return cmp.Compare(rank(a.Outcome), rank(b.Outcome)) })
 	return out
 }
 
@@ -450,14 +449,6 @@ func (p *part) output() boundary.TestOutput {
 		out.Lines = []string{}
 	}
 	return out
-}
-
-// rank puts the failures first.
-func rank(o boundary.ResultOutcome) int {
-	if fails(o) {
-		return 0
-	}
-	return 1
 }
 
 // total is how many tests there are, as far as the session or its report says.

@@ -585,7 +585,7 @@ components:
       properties:
         total: { type: integer, nullable: true, description: How many tests it has; null while it has not said. }
         printed: { type: integer, nullable: true, description: 'How many lines the test that is on has written; null when none is on, or the log does not tell which test wrote what.' }
-        results: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Result' }, description: The failures first; null when it left none. }
+        results: { type: array, nullable: true, x-go-type-skip-optional-pointer: true, items: { $ref: '#/components/schemas/Result' }, description: In the order the tests ran; null when it left none. }
     TestOutput:
       description: What the test that is on has written to the log.
       type: object
