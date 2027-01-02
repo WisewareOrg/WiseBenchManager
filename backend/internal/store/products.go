@@ -53,14 +53,10 @@ func (s *Store) Product(ctx context.Context, project, machine, product string) (
 	stored, err := s.queries.BuildsOfProduct(ctx, repository.BuildsOfProductParams{Project: project, Machine: machine, Name: clean(product)})
 	out := &boundary.ProductHistory{Builds: []boundary.PastBuild{}}
 	for _, b := range stored {
-		build := boundary.PastBuild{
+		out.Builds = append(out.Builds, boundary.PastBuild{
 			Job: b.Job, Run: called(b.Number, b.Older, b.RunStarted), Part: b.Key, At: b.Since.UnixMilli(), State: boundary.PartState(b.State),
 			DurationMs: between(b.Started, b.Ended),
-		}
-		if l := lookups(b.Wanted, b.Found); l != nil && l.Wanted > 0 {
-			build.Share = new(float64(l.Found) / float64(l.Wanted))
-		}
-		out.Builds = append(out.Builds, build)
+		})
 	}
 	return out, err
 }

@@ -49,8 +49,7 @@ ORDER BY product.name COLLATE "C";
 -- BuildsOfProduct lists the past builds of a product for one kind of machine, the oldest first.
 SELECT job.name AS job, run.number, run.started AS run_started, EXISTS (
         SELECT FROM run AS newer WHERE newer.job = run.job AND newer.number = run.number AND newer.started > run.started
-    ) AS older, coalesce(part.started, run.started)::timestamptz AS since, part.key, part.state, part.started, part.ended,
-    part.wanted, part.found
+    ) AS older, coalesce(part.started, run.started)::timestamptz AS since, part.key, part.state, part.started, part.ended
 FROM product
 JOIN part ON part.id = product.part
 JOIN run ON run.id = part.run

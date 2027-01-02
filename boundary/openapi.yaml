@@ -759,7 +759,7 @@ components:
     PastBuild:
       description: A past build of a product.
       type: object
-      required: [job, run, part, at, state, durationMs, share]
+      required: [job, run, part, at, state, durationMs]
       properties:
         job: { type: string }
         run: { type: string, description: What the run goes by in addresses. }
@@ -767,7 +767,6 @@ components:
         at: { type: integer, format: int64, description: 'When the build started, in milliseconds since 1970.' }
         state: { $ref: '#/components/schemas/PartState' }
         durationMs: { type: integer, format: int64, nullable: true }
-        share: { type: number, format: double, nullable: true, description: 'What it found of the outputs it looked for in the build caches, from 0 to 1; null when it looked for none or did not say.' }
     ProductHistory:
       description: The past builds of a product.
       type: object
