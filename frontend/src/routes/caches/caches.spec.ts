@@ -128,9 +128,14 @@ test('shows what share each build found of what it looked for, and more builds o
   const width = async (i: number): Promise<number> =>
     (await builds(page).nth(i).getByRole('img').boundingBox())?.width ?? 0;
   expect((await width(0)) / (await width(1)), 'twice as many looked for make a bar twice as long').toBeCloseTo(2, 1);
-  const [most, one] = await builds(page).first().getByRole('img').locator('i').all();
-  await expect(most, 'nearly all were found').toHaveCSS('background-color', await keyed(found(page), 'found'));
-  expect((await most.boundingBox())?.width).toBeGreaterThan((await one.boundingBox())?.width ?? Infinity);
+  const pieces = builds(page).first().getByRole('img').locator('i');
+  await expect(pieces.first(), 'nearly all were found').toHaveCSS(
+    'background-color',
+    await keyed(found(page), 'found'),
+  );
+  expect((await pieces.first().boundingBox())?.width).toBeGreaterThan(
+    (await pieces.last().boundingBox())?.width ?? Infinity,
+  );
 
   await more.click();
 
