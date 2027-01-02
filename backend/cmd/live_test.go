@@ -26,7 +26,7 @@ type screen struct {
 	t      *testing.T
 	mu     sync.Mutex
 	latest map[string]json.RawMessage
-	// leave mock.Closes the screen.
+	// leave closes the screen.
 	leave func()
 }
 

@@ -267,7 +267,7 @@ func lineWith(all, part string) string {
 
 func TestNoCredentialIsToldWhileAServerFails(t *testing.T) {
 	for name, at := range map[string]string{
-		"none": "", "Jenkins": "upstream.example.com/jenkins", "bakery": "upstream.example.com/bakery",
+		"Jenkins": "upstream.example.com/jenkins", "bakery": "upstream.example.com/bakery",
 		"the provider when it is found":      provider + "/.well-known/",
 		"the provider when a code is traded": provider + "/token",
 		"the provider when it signs":         provider + "/keys",
@@ -282,7 +282,7 @@ func TestNoCredentialIsToldWhileAServerFails(t *testing.T) {
 
 					g.asksForAll(addresses)
 
-					if at != "" && g.failed == 0 {
+					if g.failed == 0 {
 						t.Fatal("nothing has failed")
 					}
 					g.assertNothingTold()
@@ -294,6 +294,7 @@ func TestNoCredentialIsToldWhileAServerFails(t *testing.T) {
 
 func TestNoCredentialIsToldWhileTheStorageFails(t *testing.T) {
 	for name, trouble := range map[string]func(g *guarded) (back func()){
+		"nothing fails":             func(*guarded) func() { return func() {} },
 		"it is gone":                func(g *guarded) func() { return test.Gone(g.t, g.database) },
 		"it refuses":                func(g *guarded) func() { return test.Refused(g.t, g.database) },
 		"its errors name a run":     func(g *guarded) func() { return test.Lack(g.t, g.database, "run") },

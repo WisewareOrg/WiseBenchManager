@@ -370,6 +370,16 @@ func (h *house) undisturbed(settles func(other *house)) map[string]string {
 	return other.past()
 }
 
+// assertPast fails the test at each address whose answer is not the one wanted.
+func (h *house) assertPast(want map[string]string) {
+	h.t.Helper()
+	got := h.past()
+	same(h.t, "the addresses of the past", slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
+	for address := range want {
+		same(h.t, address, got[address], want[address])
+	}
+}
+
 func TestTheFiguresStay(t *testing.T) {
 	for name, disturb := range map[string]func(h *house, runs []*mock.Run){
 		"Souschef starts again while Jenkins is off": func(h *house, _ []*mock.Run) {
@@ -395,7 +405,7 @@ func TestTheFiguresStay(t *testing.T) {
 				disturb(h, runs)
 				h.wait()
 
-				same(t, "the past", h.past(), before)
+				h.assertPast(before)
 			})
 		})
 	}
@@ -507,7 +517,7 @@ func TestSouschefIsKilledWhileItTakesInARun(t *testing.T) {
 	h.takesIn(len(runs))
 	h.soon("the unfinished run is read again", func() bool { return len(waits()) == 1 })
 
-	same(t, "the past", h.past(), before)
+	h.assertPast(before)
 	same(t, "what the build of the unfinished run waited for", waits(), waited)
 	kill(t, program)
 }

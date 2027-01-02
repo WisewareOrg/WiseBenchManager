@@ -50,11 +50,14 @@ func waitUntilItAnswers(t *testing.T, at string) {
 
 var same = test.Same
 
-func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
+func TestASettingThatCannotWorkStopsTheProgram(t *testing.T) {
+	taken := httptest.NewServer(nil)
+	defer taken.Close()
 	onlyRead, err := url.Parse(test.Database(t))
 	if err != nil {
 		t.Fatal(err)
 	}
+	database := test.Database(t) // it gets its tables, which the one that can only be read must lack
 	options := onlyRead.Query()
 	options.Set("default_transaction_read_only", "on")
 	onlyRead.RawQuery = options.Encode()
@@ -68,11 +71,12 @@ func TestASettingThatIsMissingStopsTheProgram(t *testing.T) {
 		"an address that is none":          {"DB_URL", "postgres://souschef:hunter2@db:port/souschef", "the address of the database cannot be used"},
 		"a database that does not answer":  {"DB_URL", "postgres://souschef:hunter2@127.0.0.1:1/souschef", "connection refused"},
 		"a database that can only be read": {"DB_URL", onlyRead.String(), "read-only transaction"},
+		"an address that is taken":         {"SOUSCHEF_LISTEN", taken.Listener.Addr().String(), "address already in use"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			env := map[string]string{
 				"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "BAKERY_URL": "http://y", "BAKERY_ORG": "org",
-				"SOUSCHEF_DEV_LOGIN": "1", "DB_URL": "postgres://127.0.0.1:1/souschef", "SOUSCHEF_LISTEN": "127.0.0.1:0",
+				"SOUSCHEF_DEV_LOGIN": "1", "DB_URL": database, "SOUSCHEF_LISTEN": "127.0.0.1:0",
 			}
 			env[c.setting] = c.value
 			// A program that starts all the same ends by itself, and then without an error.
@@ -123,26 +127,6 @@ func TestTheExampleNamesTheSettingsThatAreRead(t *testing.T) {
 	same(t, "the settings that are read, by the example", slices.Sorted(maps.Keys(asked)), named)
 }
 
-func TestTheProgramEndsWithItsStatus(t *testing.T) {
-	up := httptest.NewServer(mock.New(time.Now()))
-	t.Cleanup(up.Close)
-	for name, c := range map[string]struct {
-		args []string
-		env  map[string]string
-		want int
-	}{
-		"an option it does not know": {args: []string{"-bogus"}, want: 2},
-		"a setting that is missing":  {args: nil, env: map[string]string{"JENKINS_URL": ""}, want: 1},
-	} {
-		for k, v := range c.env {
-			t.Setenv(k, v)
-		}
-		if got := run(c.args); got != c.want {
-			t.Errorf("%s: status %d", name, got)
-		}
-	}
-}
-
 func TestTheProgramServesUntilItIsTold(t *testing.T) {
 	up := httptest.NewServer(mock.New(time.Now()))
 	t.Cleanup(up.Close)
@@ -169,30 +153,23 @@ func TestTheProgramServesUntilItIsTold(t *testing.T) {
 	}
 }
 
-func TestAnAddressThatIsTakenStopsTheProgram(t *testing.T) {
-	taken, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer taken.Close() //nolint:errcheck // the test is over
-	env := map[string]string{
-		"JENKINS_URL": "http://x", "JENKINS_USER": "u", "JENKINS_PASSWORD": "p", "SOUSCHEF_DEV_LOGIN": "1", "DB_URL": test.Database(t),
-		"SOUSCHEF_LISTEN": taken.Addr().String(),
-	}
-	err = serve(t.Context(), func(name string) string { return env[name] }, "")
-	if err == nil || !strings.Contains(err.Error(), "address already in use") {
-		t.Error(err)
-	}
-}
-
-func TestMainEndsWithTheStatusOfRun(t *testing.T) {
+func TestTheProgramEndsWithItsStatus(t *testing.T) {
 	was, args := exit, os.Args
 	t.Cleanup(func() { exit, os.Args = was, args })
-	got := -1
-	exit, os.Args = func(status int) { got = status }, []string{"souschef", "-bogus"}
-	main()
-	if got != 2 {
-		t.Errorf("status %d", got)
+	t.Setenv("JENKINS_URL", "")
+	for name, c := range map[string]struct {
+		args []string
+		want int
+	}{
+		"an option it does not know": {[]string{"souschef", "-bogus"}, 2},
+		"a setting that is missing":  {[]string{"souschef"}, 1},
+	} {
+		got := -1
+		exit, os.Args = func(status int) { got = status }, c.args
+
+		main()
+
+		same(t, "status after "+name, got, c.want)
 	}
 }
 
