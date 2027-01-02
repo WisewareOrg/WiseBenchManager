@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -141,8 +142,9 @@ func (g *guarded) fails(w http.ResponseWriter, r *http.Request) bool {
 	case refuses:
 		w.WriteHeader(http.StatusForbidden)
 	case repeats:
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		w.Write(said) //nolint:errcheck,gosec // Souschef may have gone
+		json.NewEncoder(w).Encode(map[string]string{"error": string(said)}) //nolint:errcheck,gosec // Souschef may have gone
 	}
 	return true
 }
