@@ -93,6 +93,23 @@ func Full(t T, address string) (back func()) {
 	}
 }
 
+// Unfit makes the database at an address refuse what is read of the runs of a job for its data, with a code of PostgreSQL.
+func Unfit(t T, address, job, code string) (back func()) {
+	t.Helper()
+	on(t, address, `CREATE FUNCTION unfit() RETURNS trigger LANGUAGE plpgsql
+		AS $$ BEGIN
+			IF NEW.complete AND (SELECT name FROM job WHERE id = NEW.job) = '`+job+`' THEN
+				RAISE EXCEPTION 'the data does not fit' USING ERRCODE = '`+code+`';
+			END IF;
+			RETURN NEW;
+		END $$`,
+		"CREATE TRIGGER unfit BEFORE INSERT OR UPDATE ON run FOR EACH ROW EXECUTE FUNCTION unfit()")
+	return func() {
+		t.Helper()
+		on(t, address, "DROP FUNCTION unfit CASCADE")
+	}
+}
+
 // Refused makes the database at an address one that can only be read, for every connection to it.
 func Refused(t T, address string) (back func()) {
 	t.Helper()

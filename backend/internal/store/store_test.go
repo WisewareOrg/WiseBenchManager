@@ -417,11 +417,14 @@ func TestEachListHasItsOwn(t *testing.T) {
 
 func TestAListOfWhatIsNotKnownIsUnknown(t *testing.T) {
 	s := newShelf(t)
-	s.hold(past(1, boundary.PartStatePassed, []boundary.Build{build(piece(1, "apple.image", "apple", boundary.PartStatePassed))}, nil))
+	// Of a project that has parts, a run without any makes no kind of machine.
+	s.hold(past(1, boundary.PartStatePassed, []boundary.Build{build(piece(1, "apple.image", "apple", boundary.PartStatePassed))}, nil),
+		past(2, boundary.PartStatePassed, nil, nil))
 	same(t, "test runs of a machine that is known and has none", s.rows("tests", "apple"), []string{})
 	for name, at := range map[string][3]string{
 		"project":           {"nobody", "apple", "0"},
 		"kind of machine":   {orchard, "nobody", "0"},
+		"lack of a machine": {orchard, "-", "0"},
 		"place in the list": {orchard, "apple", "nowhere"},
 	} {
 		if _, err := s.Builds(t.Context(), at[0], at[1], at[2]); !errors.Is(err, ErrUnknown) {
@@ -552,6 +555,64 @@ func TestAStoredRunIsTheRunThatWasSaved(t *testing.T) {
 		if _, err := s.Run(t.Context(), "apple", name); !errors.Is(err, ErrUnknown) {
 			t.Errorf("run %q: %v, want that it is not known", name, err)
 		}
+	}
+}
+
+// slowly makes the database take a time to store a run.
+func (s *shelf) slowly(seconds int) {
+	s.t.Helper()
+	_, err := s.pool.Exec(s.t.Context(), fmt.Sprintf(`CREATE FUNCTION slowly() RETURNS trigger LANGUAGE plpgsql
+		AS $$ BEGIN PERFORM pg_sleep(%d); RETURN NEW; END $$;
+		CREATE TRIGGER slowly BEFORE INSERT ON run FOR EACH ROW WHEN (NEW.number = 2) EXECUTE FUNCTION slowly()`, seconds))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// What is read of a run that has ended can be large, and a run that goes on is saved again soon.
+func TestOnlyARunThatIsReadWholeMayTakeLongToBeSaved(t *testing.T) {
+	for name, complete := range map[string]bool{"read whole": true, "not yet": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newShelf(t)
+			s.slowly(4)
+			run := past(2, boundary.PartStatePassed, nil, nil)
+			run.Complete = complete
+
+			err := s.Save(t.Context(), run)
+
+			if complete && err != nil {
+				t.Errorf("a run that takes 4 s is not saved: %v", err)
+			}
+			if !complete && !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("a run that takes 4 s gives %v, want that its time is over", err)
+			}
+		})
+	}
+}
+
+func TestARunIsSavedWhileAnotherOfItsJobTakesLong(t *testing.T) {
+	s := newShelf(t)
+	s.hold(past(1, boundary.PartStatePassed, nil, nil))
+	s.slowly(4)
+	slow := make(chan error, 1)
+	go func() { slow <- s.Save(t.Context(), past(2, boundary.PartStatePassed, nil, nil)) }()
+	for sleeps := false; !sleeps; time.Sleep(10 * time.Millisecond) {
+		const asks = "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep')"
+		if err := s.pool.QueryRow(t.Context(), asks).Scan(&sleeps); err != nil {
+			t.Fatal(err)
+		}
+	}
+	other := past(3, boundary.PartStateRunning, nil, nil)
+	other.Ended, other.Complete = nil, false
+
+	err := s.Save(t.Context(), other)
+
+	if err != nil {
+		t.Errorf("the other run is not saved: %v", err)
+	}
+	if err := <-slow; err != nil {
+		t.Errorf("the slow run is not saved: %v", err)
 	}
 }
 

@@ -338,6 +338,11 @@ func TestTheNamesOfTheParts(t *testing.T) {
 	}{
 		"parts of a plan, before they start": {func(_ *mock.Run, c *mock.Console) { c.Plan(plan) }, declared},
 
+		"a plan that names one lane twice, with the same step": {func(_ *mock.Run, c *mock.Console) {
+			const lane = `{"lane":"apple","steps":[{"id":"compile","kind":"build"}]}`
+			c.Plan(`{"lanes":[` + lane + "," + lane + `]}`)
+		}, map[string]string{"apple.compile": `"Compile" on apple`, "apple.compile~2": `"Compile" on apple`}},
+
 		"the same parts, once they have started": {func(_ *mock.Run, c *mock.Console) {
 			c.Plan(plan)
 			apple := c.Branch("apple")
@@ -1313,6 +1318,23 @@ func TestAFailureThatOnlyAHeadingNames(t *testing.T) {
 	got := only(t, only(t, run.Tests).Results)
 	same(t, "test, file, name, outcome and reason", []string{got.Test, got.File, got.Name, string(got.Outcome), text(got.Reason)},
 		[]string{"TestA::test_b", "", "TestA::test_b", "failed", "E   it fell"})
+}
+
+// Between two frames of a trace pytest fills the line with this, which ends in a space where the width is even.
+func TestTheLineBetweenTwoFramesIsNoHeading(t *testing.T) {
+	for name, line := range map[string]string{"an even width": "_ _ _ _ ", "an odd width": "_ _ _ _ _"} {
+		t.Run(name, func(t *testing.T) {
+			trace := []string{"    climb()", line, "E   it fell"}
+			run := told(t, func(r *mock.Run) {
+				r.Console.Step(r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox"), pytest(slices.Concat(
+					[]string{"collected 1 item", "checks/quick/test_a.py::test_b FAILED [100%]", "===== FAILURES =====", "_____ test_b _____"}, trace,
+					[]string{"===== 1 failed in 1.00s ====="})...)...)
+			})
+
+			got := only(t, only(t, run.Tests).Results)
+			same(t, "test and reason", []string{got.Name, text(got.Reason)}, []string{"test_b", strings.Join(trace, "\n")})
+		})
+	}
 }
 
 // pytest reports a test twice when it fails and then stops on an error while it clears up.

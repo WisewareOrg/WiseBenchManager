@@ -73,6 +73,23 @@ func TestReadOfACallThatWasCutOff(t *testing.T) {
 	}
 }
 
+func TestACallIsFoundByWhatItPrints(t *testing.T) {
+	const wraps = "2030-01-02 03:04:15 - INFO     - "
+	for name, line := range map[string]string{
+		"its version":       `BB_VERSION           = "2.8.1"`,
+		"its count":         "NOTE: Running task 2 of 9 (/w/layer/recipes/lib_1.0.bb:do_compile)",
+		"its cache summary": "Initialising tasks...Sstate summary: Wanted 9 Local 5 Mirrors 1 Missed 3 Current 7 (66% match, 81% complete)",
+	} {
+		for how, before := range map[string]string{"plain": "", "through a tool that wraps BitBake": wraps} {
+			o := mock.Output{}
+			o.At(0, before+"Loading cache...done.", before+line)
+			if calls := Calls(o); len(calls) != 1 {
+				t.Errorf("%s, %s: %d calls, want 1", name, how, len(calls))
+			}
+		}
+	}
+}
+
 func TestReadKeepsTheTimeOfBitBakesOwnClosingNotes(t *testing.T) {
 	o := mock.Output{}
 	o.At(0, "Parsing recipes...done.")

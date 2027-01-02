@@ -2,6 +2,8 @@ package live_test
 
 import (
 	"fmt"
+	"log"
+	"os"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -224,6 +226,50 @@ func TestAnEndedRunThatCannotBeKept(t *testing.T) {
 
 				h.assertKeeping("once the storage is right again", test.FiguresKept)
 				same(t, "the past", h.runs(orchard), []string{"pear 1 passed"})
+			})
+		})
+	}
+}
+
+// The codes are PostgreSQL's, one of each class that says that the data is at fault.
+func TestARunWhoseDataTheStorageRefusesHoldsUpNoOther(t *testing.T) {
+	for name, code := range map[string]string{"a number out of range": "22003", "a key that is taken": "23505", "a limit exceeded": "54000"} {
+		t.Run(name, func(t *testing.T) {
+			onMockClock(t, func(h *reader) {
+				const details = "/jenkins/job/clover/1"
+				const refused = "the storage refuses the figures of clover #1"
+				var logged strings.Builder
+				log.SetOutput(&logged)
+				t.Cleanup(func() { log.SetOutput(os.Stderr) })
+				h.start() // makes the tables
+				h.stop()
+				back := test.Unfit(t, h.database, "clover", code)
+				h.mock.Ended("clover", meadow, "FAILURE")
+				h.mock.Ended("apple", orchard, "SUCCESS")
+
+				h.start()
+				h.wait()
+				asked := h.mock.Asked(details)
+				h.mock.Ended("apple", orchard, "FAILURE")
+				h.wait()
+
+				same(t, "the runs beside it", h.runs(orchard), []string{"apple 2 failed", "apple 1 passed"})
+				same(t, "the run, under the name of its job as long as nothing else of it is stored", h.runs("clover"), []string{"clover 1 failed"})
+				same(t, "how often Jenkins was asked for the run", h.mock.Asked(details), asked)
+				if said := h.status().Keeping; said.Ok || said.Error == nil || *said.Error != refused {
+					t.Errorf("figures are kept: %t, %s; want that they are not, as %s", said.Ok, test.OrDash(said.Error), refused)
+				}
+
+				h.stop()
+				if got := strings.Count(logged.String(), "the data does not fit"); got != 1 || !strings.Contains(logged.String(), "clover #1") {
+					t.Errorf("%d lines in the log say why the run is refused, want 1 that names clover #1:\n%s", got, logged.String())
+				}
+				back()
+				h.start()
+				h.wait()
+
+				same(t, "the run, once Souschef has started again", h.runs(meadow), []string{"clover 1 failed"})
+				h.assertKeeping("once Souschef has started again", test.FiguresKept)
 			})
 		})
 	}
