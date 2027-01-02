@@ -19,7 +19,7 @@ type built struct {
 	machine string
 	// products are what it makes; one whose name ends in `image` is an image.
 	products string
-	// minutes is how long it took: `9`, `9F` when it failed, and `9*` when its run still goes on.
+	// minutes is how long it took: `9`, `9F` when it failed, `9*` when its run still goes on, and `N` when it never started.
 	minutes string
 	// contents is what its image holds, by the product: `lib-1,app-2`; `-` where that was not recorded, and `x` where no
 	// image was made. `900=lib-1:300,app-2:40` has sizes too: of the image, and of each package. A package is of the piece of
@@ -47,21 +47,29 @@ func bakes(project string, lines ...built) []Run {
 			if minutes == "." {
 				continue
 			}
-			if strings.HasSuffix(minutes, "*") {
-				out[n].Ended = nil
-			}
 			state := boundary.PartStatePassed
-			if strings.HasSuffix(minutes, "F") {
+			switch minutes[len(minutes)-1] {
+			case '*':
+				out[n].Ended = nil
+			case 'F':
 				state = boundary.PartStateFailed
+			case 'N':
+				state = boundary.PartStateNotrun
 			}
 			b := build(piece(n+1, fmt.Sprintf("%s.%d", l.machine, i), l.machine, state))
+			for _, name := range strings.Fields(l.products) {
+				b.Products = append(b.Products, boundary.Product{Name: name, Image: strings.HasSuffix(name, "image")})
+			}
+			if state == boundary.PartStateNotrun {
+				out[n].Builds = append(out[n].Builds, b)
+				continue
+			}
 			b.StartedAt += console.Time(time.Duration(i) * time.Minute / time.Millisecond)
 			b.EndedAt = b.StartedAt + console.Time(number(strings.TrimRight(minutes, "F*"))*60_000)
 			detail := boundary.BuildDetail{Images: []boundary.BuildImage{}}
-			for _, name := range strings.Fields(l.products) {
-				b.Products = append(b.Products, boundary.Product{Name: name, Image: strings.HasSuffix(name, "image")})
-				if contents := word(l.contents[name], n); contents != "x" && strings.HasSuffix(name, "image") {
-					detail.Images = append(detail.Images, imageOf(name, contents))
+			for _, p := range b.Products {
+				if contents := word(l.contents[p.Name], n); contents != "x" && p.Image {
+					detail.Images = append(detail.Images, imageOf(p.Name, contents))
 				}
 			}
 			if !slices.Contains(strings.Fields(l.silent), fmt.Sprint(n+1)) {
@@ -137,7 +145,7 @@ func imageOf(name, contents string) boundary.BuildImage {
 func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 	s := newShelf(t)
 	orchards := bakes(orchard,
-		built{machine: "apple", products: "orchard-image", minutes: "10 20F . 5 9 7*"},
+		built{machine: "apple", products: "orchard-image", minutes: "10 20F . 5 9 7* N"},
 		built{machine: "apple", products: "debug-image orchard-sdk", minutes: "30 . 40 . . ."},
 		built{machine: "apple", products: "", minutes: "1 1 1 1 1 1"},
 		built{machine: "apple", products: "orchard-image", minutes: ". . 11 . . ."},
@@ -146,9 +154,6 @@ func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 	slices.Reverse(orchards) // the order they were stored in tells nothing
 	s.hold(orchards...)
 	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: "3"})...)
-	waits := past(7, boundary.PartStateFailed, []boundary.Build{build(piece(7, "apple.0", "apple", boundary.PartStateNotrun))}, nil)
-	waits.Job, waits.Builds[0].Products = "orchard", []boundary.Product{{Name: "orchard-image", Image: true}}
-	s.hold(waits)
 
 	for _, c := range []struct {
 		project, machine, product string
@@ -169,7 +174,7 @@ func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 		}
 		rows := []string{}
 		for _, b := range got.Builds {
-			rows = append(rows, fmt.Sprintf("%s %s %s: %d min", b.Run, b.Part, b.State, *b.DurationMs/60_000))
+			rows = append(rows, fmt.Sprintf("%s %s %s: %d min", b.Run, b.Part, b.State, *cmp.Or(b.DurationMs, new(int64(0)))/60_000))
 		}
 		same(t, "builds of "+c.product+" of "+c.project+" for "+c.machine, rows, c.want)
 	}
@@ -468,7 +473,7 @@ func TestWhichLayersChangedSinceTheBuildBefore(t *testing.T) {
 			layers: "meta=1,orchard=3,old=7,same=1 meta=1,orchard=4,old=7,same=1 meta=2,orchard=3,new=1,same=1 . meta=2,orchard=5,new=1,same=1 meta=8 meta=2,orchard=5,new=1,same=1"},
 		built{machine: "apple", products: "debug-image", minutes: ". 1 . . . . .", layers: ". meta=9,same=1"},
 		built{machine: "apple", products: "orchard-image debug-image", minutes: ". . . 1 . . .", layers: ". . . meta=2,orchard=5,new=1,same=1"},
-		built{machine: "pear", products: "orchard-image", minutes: ". 1 1 . 1 . .", layers: ". meta=6 meta=7 . meta=7"},
+		built{machine: "pear", products: "orchard-image", minutes: ". 1 1 N 1 . .", layers: ". meta=6 meta=7 . meta=7"},
 		built{machine: "apple", products: "orchard-image", minutes: ". . . . . . 1", layers: ". . . . . . meta=3,orchard=5,new=1,same=1"},
 	)
 	slices.Reverse(orchards) // the order they were stored in tells nothing
@@ -488,6 +493,7 @@ func TestWhichLayersChangedSinceTheBuildBefore(t *testing.T) {
 		{"no layer differs", "5", "apple.0", []string{"orchard-image, 4 layers, since 4 apple.2: no difference"}},
 		{"the run before it still goes on", "7", "apple.0", []string{"orchard-image, 4 layers, since 5 apple.0: no difference"}},
 		{"the build before it is in the same run", "7", "apple.4", []string{"orchard-image, 4 layers, since 7 apple.0: meta 2 to 3"}},
+		{"the build before it never started", "5", "pear.3", []string{"orchard-image, 1 layers, since 3 pear.3: no difference"}},
 		{"another kind of machine", "3", "pear.3", []string{"orchard-image, 1 layers, since 2 pear.3: meta 6 to 7"}},
 	} {
 		same(t, c.name, s.relayered(c.run, c.part), c.want)

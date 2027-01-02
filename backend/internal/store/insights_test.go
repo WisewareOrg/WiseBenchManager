@@ -197,8 +197,8 @@ func TestTheShareOfPasses(t *testing.T) {
 			one("PP*"), []string{"test_a 2/2 PP"},
 		},
 		"cut off in the last run": {one("PPU"), []string{"test_a 2/2 PP"}},
-		"twice in each run, failed in one of them": {
-			append(one("PPS"), one("PFP")...), []string{"test_a 2/3 PFP"},
+		"twice in each run, failed in one and broken off in one": {
+			append(one("PPSE"), one("PFPP")...), []string{"test_a 2/4 PFPE"},
 		},
 		"named only because it failed":       {one("PPD"), []string{"test_a 2/2 PP"}},
 		"failed and ended the session":       {one("PPX"), []string{"test_a 2/3 PPF"}},
@@ -331,6 +331,7 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 			{"image size", "100 198", "max 200"},
 			{"errors", "1 2", "max 0"},
 		}},
+		line{machine: "pear", test: "test_a", results: "PP", values: []measured{{"boot time", "90 45", "max 60"}}}, // measured once more
 	)
 	slices.Reverse(orchards) // the order they were stored in tells nothing
 	s.hold(orchards...)
@@ -362,7 +363,7 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 			"noise 45 in orchard 2, left 0.8 0.1",
 		}},
 		{orchard, "pear",
-			[]string{"image size 198 in orchard 2, left 0.5 0.01", "boot time 40 in orchard 2, left -0.167 0.333"},
+			[]string{"image size 198 in orchard 2, left 0.5 0.01", "boot time 45 in orchard 2, left -0.5 0.25"},
 			[]string{"errors 2 in orchard 2, left - -"}},
 		{meadow, "apple", []string{"boot time 30 in meadow 1, left 0.5"}, []string{"errors 7 in meadow 1, left -"}},
 	} {
@@ -571,6 +572,7 @@ func TestTheLatestResultOfEachSetOfTests(t *testing.T) {
 		smoke.Results = append(smoke.Results, more)
 	}
 	smoke.Total = new(len(smoke.Results))
+	orchards[0].Tests = append(orchards[0].Tests, boundary.TestRun{Part: piece(1, "nothing told", "pear", boundary.PartStateFailed)})
 	slices.Reverse(orchards) // the order they were stored in tells nothing
 	s.hold(orchards...)
 	s.hold(history(meadow,
@@ -591,7 +593,10 @@ func TestTheLatestResultOfEachSetOfTests(t *testing.T) {
 			"cut short failed in orchard 3 apple.4, - passed, 1 failed", "smoke failed in nightly 2 apple.1, 3 passed, 2 failed",
 			"soak passed in nightly 2 apple.0, 1 passed, 0 failed", "stopped later passed in orchard 1 apple.2, 1 passed, 0 failed",
 		}},
-		{orchard, "pear", []string{"smoke passed in nightly 2 pear.6, 1 passed, 0 failed", "soak failed in nightly 2 pear.5, 0 passed, 1 failed"}},
+		{orchard, "pear", []string{
+			"nothing told failed in orchard 1 nothing told, - passed, 0 failed", "smoke passed in nightly 2 pear.6, 1 passed, 0 failed",
+			"soak failed in nightly 2 pear.5, 0 passed, 1 failed",
+		}},
 		{orchard, "plum", []string{}},
 		{meadow, "apple", []string{"smoke passed in meadow 3 apple.1, 1 passed, 0 failed", "soak failed in meadow 3 apple.0, 0 passed, 1 failed"}},
 		{meadow, "pear", []string{"soak passed in meadow 1 pear.2, 1 passed, 0 failed"}},
