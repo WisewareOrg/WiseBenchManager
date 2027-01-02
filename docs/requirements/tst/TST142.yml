@@ -1,16 +1,36 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Credentials in answers and in the log
+  Answers and a log without credentials
 level: 7.12.1
 links:
 - SRS080: NZfX-CtkUgw_xZqhgWd6rpW8ut9VcMANf6j0t1oLe6w=
 normative: true
 rationale: |
-  A message about a failure often repeats the address that was asked, with the password in it. It
-  waits for its test, due in pull request #236.
+  A message about a failure often repeats the address that was asked, with the password in it.
 ref: ''
-reviewed: n3EfFLKaGR-SIwK7WhQz8jG-sHm4oKW9BOLRjd6L0uk=
+references:
+- keyword: func TestNoCredentialIsToldWhileAServerFails
+  path: backend/cmd/credentials_test.go
+  sha: 7bb6df50cd5dc9f192e01cf618be72f6767891da0a63f9e2efcd97f042d956cb
+  type: file
+- keyword: func TestNoCredentialIsToldWhileTheStorageFails
+  path: backend/cmd/credentials_test.go
+  sha: 7bb6df50cd5dc9f192e01cf618be72f6767891da0a63f9e2efcd97f042d956cb
+  type: file
+- keyword: func TestNoCredentialIsToldWhileTheStorageHangs
+  path: backend/cmd/credentials_test.go
+  sha: 7bb6df50cd5dc9f192e01cf618be72f6767891da0a63f9e2efcd97f042d956cb
+  type: file
+- keyword: func TestNoCredentialIsToldAtAStartThatCannotWork
+  path: backend/cmd/credentials_test.go
+  sha: 7bb6df50cd5dc9f192e01cf618be72f6767891da0a63f9e2efcd97f042d956cb
+  type: file
+- keyword: func TestTheLogSaysWhyTheProviderCannotBeReached
+  path: backend/internal/signin/provider_test.go
+  sha: 6e8b0dc2e23fc9ad9d5e48db961498da77ed9e23114c3c16055312ec9d360fb2
+  type: file
+reviewed: JJMndQyUDbmOYsgNgk-Uc6P-RkSn2ZWqbG_8VQc5D1s=
 status: accepted
 text: |
   Given settings whose credentials are all known, some of them as a part of an address, and a person

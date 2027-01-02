@@ -4,7 +4,7 @@ header: |
   Figures outlive the clean-up
 level: 8.1
 links:
-- SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
+- SYS008: 8I1IYw3AyjVdGLszueZ9bIMZ-uBct9Iaj979XkzbVIM=
 normative: true
 rationale: |
   The files that many figures come from are deleted long before the run itself, so the figures would

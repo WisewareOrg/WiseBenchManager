@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: shows the software of each image with its version and its size
   path: frontend/src/routes/build.spec.ts
-  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
   type: file
-reviewed: Rs7nH747CcI3WPPD88Da-X3ImXSFsrSh6XRxbY3YXJU=
+reviewed: e4a76oIRpI2IwEScnSC-7_9-Ddbo-VFw7MN0PDtq8gk=
 status: accepted
 text: |
   Given a build that produced one image and a build that produced several with different contents.

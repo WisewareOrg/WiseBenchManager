@@ -4,12 +4,12 @@ header: |
   Tests in the order they ran
 level: 2.13
 links:
-- SYS002: null
+- SYS002: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
 normative: true
 rationale: |
   Whoever looks at a failure needs to see what ran before it, as that can be what caused it.
 ref: ''
-reviewed: 352CsblbzILbw4Zk7Q6i9hWDnLHGizj2jke9yAe1xuQ=
+reviewed: PXQ9JnLHgMSiRORycQqdrPoqXhTJ_HpSfSCORJ25rTk=
 status: accepted
 text: |
   Wherever Souschef lists the results of a test run, it shall put them in the order in

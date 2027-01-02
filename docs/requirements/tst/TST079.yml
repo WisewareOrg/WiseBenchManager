@@ -13,17 +13,17 @@ ref: ''
 references:
 - keyword: func TestHowLongASignInLasts
   path: backend/internal/signin/signin_test.go
-  sha: fd80e950337d888eb974d147f795ffb53f3efeb6706d69063f29828090243d2a
+  sha: 65491813a77489092dc2a67661b8d93f591d1c22f315fb0f286b8f0ee501b527
   type: file
 - keyword: func TestAScreenIsOpenWhileTheStorageOnlyReads
   path: backend/internal/signin/storage_test.go
-  sha: 21fadc5e9536f581ddc1e2e597d87df35d5d7ee9d4dc49ee764b65d5d6eee60f
+  sha: 9e6afbf274d4670ad6eade15ae4b1dd448b0b2a328c9cf346a5362f2913eed7b
   type: file
 - keyword: keeps its stream while the tab is hidden
   path: frontend/src/routes/layout.spec.ts
   sha: 465f927510f1fc949c2bd89575c563110d43120d444b3d358d4e11bfe47f1c6d
   type: file
-reviewed: 9_1RR3AmRQEEu2F4-z7Q5WG9RJ2Ty_29kijrEpRiBoE=
+reviewed: 8MLI8Bp0h6f0jf8VNz6hW_Dv2HJsWrgz0Vdh47Gnc_U=
 status: accepted
 text: |
   Given sign-ins of the same age, one last used slightly less than the stated time ago, one last

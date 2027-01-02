@@ -4,7 +4,7 @@ header: |
   Every setting is one of the example
 level: 8.5.1
 links:
-- SRS058: rGA8_4QJIFNMyJzMUVuj_rn3JmQgy89Wprehqkt6BQs=
+- SRS058: UUPsKxJ-ypr6DDD6eeujPTOsYdQuZVevG8gbBHL3Xn4=
 normative: true
 rationale: |
   A setting that the example lacks is one that no operator gives.
@@ -12,9 +12,9 @@ ref: ''
 references:
 - keyword: func TestTheExampleNamesTheSettingsThatAreRead
   path: backend/cmd/main_test.go
-  sha: a4dceb425e8ae7b256a6b6bd70dace2e2051cc4e141e99829a46371001572f46
+  sha: 821d60951fa0f37d043e1543c19f905587699bcc3e6917bf44618fe7254a71bd
   type: file
-reviewed: LZv0LJgUxI8FalYwRvA8AP4zSCR7mX2sihqsTb2x5IQ=
+reviewed: jI1PvrMOsDz3yiA8tCegqhSa-eHFDb7EjnWsC7Y2zdM=
 status: accepted
 text: |
   Given the example of the settings that an operator fills in. Start Souschef with both servers, a

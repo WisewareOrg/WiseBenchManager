@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing
   path: backend/internal/signin/signin_test.go
-  sha: fd80e950337d888eb974d147f795ffb53f3efeb6706d69063f29828090243d2a
+  sha: 65491813a77489092dc2a67661b8d93f591d1c22f315fb0f286b8f0ee501b527
   type: file
-reviewed: qtUKoY_Zxgt5X0WbZknRJvwK3ln5gn9HKzYxY2RBev4=
+reviewed: MTqMP5643XKlKRsHYCsL0U3GxiXZm62LCRUA829cnrE=
 status: accepted
 text: |
   Given a Souschef whose operator has named several groups, and people who are in one of them, in

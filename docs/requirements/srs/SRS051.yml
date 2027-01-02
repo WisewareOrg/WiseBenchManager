@@ -4,7 +4,7 @@ header: |
   Figures outlive a stop
 level: 8.2
 links:
-- SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
+- SYS008: 8I1IYw3AyjVdGLszueZ9bIMZ-uBct9Iaj979XkzbVIM=
 normative: true
 rationale: |
   Once the CI server has deleted a run, nothing is left to work its figures out from again.

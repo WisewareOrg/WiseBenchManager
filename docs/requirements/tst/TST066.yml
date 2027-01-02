@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: tells a build that made no output again from one that did not record it
   path: frontend/src/routes/build.spec.ts
-  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
   type: file
-reviewed: n3fkBki0phVqAaBoqLCgIOM2z17aTBVeeXZeMcJoDtI=
+reviewed: cCrTeaa8XuOYwlZQIph_3iw2MQrI47H6_Ze_Jtp7Dv8=
 status: accepted
 text: |
   Given a finished build that did not report which steps it ran. Look at the build. Expect it not to

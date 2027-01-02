@@ -1,16 +1,24 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Scripts in a log and in files
+  Scripts in a log and in files
 level: 7.10.2
 links:
 - SRS078: h30cqxaGQex3A_scxxtoyJgnOOfqMMch0P5MVcxqdM4=
 normative: true
 rationale: |
   A log or a file that is opened by itself has no screen around it that could keep a script still.
-  It waits for its test, due in pull request #236.
 ref: ''
-reviewed: XS2FsunlP_Oqi8OxxCTWLp5oUUxtnGTovlZIOPxxTkQ=
+references:
+- keyword: func TestTheWholeLog
+  path: backend/internal/web/answers_test.go
+  sha: f369d2b2a236577e38f892d47a0dc33b1f5eb87b256cf6159a626dfe0858ebb2
+  type: file
+- keyword: func TestEveryKeptFileArrivesAsItWas
+  path: backend/internal/web/answers_test.go
+  sha: f369d2b2a236577e38f892d47a0dc33b1f5eb87b256cf6159a626dfe0858ebb2
+  type: file
+reviewed: lzbhBRvUHzFVp8rlmV6diSGQWePH71ylyv-72rDxHhk=
 status: accepted
 text: |
   Given a run whose log holds a script and that keeps files of kinds in which a browser would run

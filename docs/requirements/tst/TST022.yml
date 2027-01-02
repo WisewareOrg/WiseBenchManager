@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: says why no software is listed
   path: frontend/src/routes/build.spec.ts
-  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
   type: file
-reviewed: E8z9s6yYgGIDOIM4RrT8ZshXmGU2U_g_gAByZgJJTKY=
+reviewed: RiTvNzbdQLEyFT-vS_3kqLvF74hwOSz16FMWUUSdTiM=
 status: accepted
 text: |
   Given an image whose contents the build did not record. Look at the image. Expect it not to be

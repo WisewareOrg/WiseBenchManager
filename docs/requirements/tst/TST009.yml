@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestTheWholeLog
   path: backend/internal/web/answers_test.go
-  sha: 9701b3b7148dd5dee342594fe498d1237523604c781781809d92f921f0aba9c2
+  sha: f369d2b2a236577e38f892d47a0dc33b1f5eb87b256cf6159a626dfe0858ebb2
   type: file
 - keyword: offers the log and the files
   path: frontend/src/routes/run.spec.ts
-  sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
+  sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
   type: file
-reviewed: cY18IW8lmkKhU_Nlo49mxzpiNSr8ATlnJnf4bQEqlGo=
+reviewed: pOnVx66kE9YTOOLly9VF_FmmQKRNtZK-eQF7_jqVmRk=
 status: accepted
 text: |
   Given a finished run and an unfinished one. Look at the log of each. Expect every line written so

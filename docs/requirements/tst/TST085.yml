@@ -12,17 +12,17 @@ ref: ''
 references:
 - keyword: func TestWhatIsSaidOfLogsAndFiles
   path: backend/internal/live/intake_test.go
-  sha: 9701b3b7148dd5dee342594fe498d1237523604c781781809d92f921f0aba9c2
+  sha: c608cf6e16606a36172b540f0b96e388f372716a26693dbb2da20aa493a9e999
   type: file
 - keyword: offers the log and the files
   path: frontend/src/routes/run.spec.ts
-  sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
+  sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
   type: file
 - keyword: says why a run has no files to offer
   path: frontend/src/routes/run.spec.ts
-  sha: 4a808876cc5616c708fe20f7e4afe18b23c52c3a70e1c1e9689aebcb63596c1e
+  sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
   type: file
-reviewed: wbFxFtVsvbCQlM-qLj9HrPzf1Q2PG3EnhjXAVqxmX2U=
+reviewed: gAZXtbG2eP3GNLTHeIdCSzIvPCAewJNl1kv8rt7HPD8=
 status: accepted
 text: |
   Given a run whose files were deleted and whose log is still held, a run that was deleted whole,

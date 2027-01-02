@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestTheSpaceOfImagesThatAreNotAllKnown
   path: backend/internal/live/caches_test.go
-  sha: 9e36a9ed8457c0e964ddce5d0e298422986e11aefbef1fbc888f8355813eb3a3
+  sha: 25f4ad8e77e4e6c7e4051193f99a4db5908beed81f895d18338e211a66d9edfa
   type: file
 - keyword: shows the space that the kept images take
   path: frontend/src/routes/now.spec.ts
-  sha: 0ef1b43493aa184259e133eef3c88feafaf50f42c1b0458ec851b236df8b4021
+  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
   type: file
-reviewed: zQ3iRKTolVB2ltSAfjVpXd5cRJZUzxd_BN6FHPXxcPI=
+reviewed: lGiVIQHJNhj4crROrATXZdivdQwEgowPOK4XxT4-Zws=
 status: accepted
 text: |
   Given several kept images, the size of one of which cannot be read. Look at the space they take.

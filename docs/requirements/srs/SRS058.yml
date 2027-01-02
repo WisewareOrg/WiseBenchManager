@@ -4,13 +4,13 @@ header: |
   Settings from the operator
 level: 8.5
 links:
-- SYS008: YBFva6HZF2bKA6RSsFboE19AnLSkzJrhScHq8UM5cwE=
+- SYS008: 8I1IYw3AyjVdGLszueZ9bIMZ-uBct9Iaj979XkzbVIM=
 normative: true
 rationale: |
   One setting that has to be remembered is enough to make a new installation differ from the old
   one.
 ref: ''
-reviewed: vngjwd9TQJmuX3Um8C1jeakCwO8E9V8t7u-T1cDU1Ts=
+reviewed: OmuuxgA6jFPmFDw7N1mm4TQ_9WGI5JF6tKvX6jfj66k=
 status: accepted
 text: |
   Souschef shall take every setting from what its operator gives it, without any of them being

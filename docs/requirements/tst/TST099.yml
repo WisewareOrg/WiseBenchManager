@@ -12,17 +12,17 @@ ref: ''
 references:
 - keyword: func TestFiguresThatCannotBeKept
   path: backend/cmd/storage_test.go
-  sha: aabd2922420b2e84cd5a7150d475cf83b9ffdd9c859824810c288256e780dfe6
+  sha: f1011cd519e408cb0c6b9f6690bb9f7de7e857b6c89376b15e6515849858d288
   type: file
 - keyword: func TestAnEndedRunThatCannotBeKept
   path: backend/internal/live/intake_test.go
-  sha: aabd2922420b2e84cd5a7150d475cf83b9ffdd9c859824810c288256e780dfe6
+  sha: c608cf6e16606a36172b540f0b96e388f372716a26693dbb2da20aa493a9e999
   type: file
 - keyword: and keeps what it shows
   path: frontend/src/routes/layout.spec.ts
   sha: 465f927510f1fc949c2bd89575c563110d43120d444b3d358d4e11bfe47f1c6d
   type: file
-reviewed: CdI9ekhUpiJDULVW-Wei_7bFFoo3JApLOnxntvIpnBw=
+reviewed: llEiyA-nwPRImsGHIVli1PGb94tf6e0zVemhRMV2lHk=
 status: accepted
 text: |
   Given an open screen and a run in progress. Let the storage for the figures be full, then refuse

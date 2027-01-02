@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: lists the outputs that a build made again by their software, the most first
   path: frontend/src/routes/build.spec.ts
-  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
   type: file
-reviewed: nnbUqa0iHMrPS2LFLkEX4T62byiP-aZvTZwwssOxDMU=
+reviewed: zfTg_hN6FQab1ifjF2dwX7PcKyhm2iX51gCof5U2dgk=
 status: accepted
 text: |
   Given finished builds that took all, some and none of the outputs they needed from the build caches,

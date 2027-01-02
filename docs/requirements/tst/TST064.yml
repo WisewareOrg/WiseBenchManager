@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: tells a build without steps from one whose steps are not recorded
   path: frontend/src/routes/build.spec.ts
-  sha: d975b2d98a7b41d248cd86bebd9000632f806961b40720fe2acdd1210111400f
+  sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
   type: file
-reviewed: Euj3z5g7c7WbPZVaHR6XEtPni5pKSN-_oWjc1wcOup0=
+reviewed: A-0s9jJe8ycWSZSB6ioHCiO2i_9pKWbgUUFV-S4q77Q=
 status: accepted
 text: |
   Given a finished build that did not record when its steps ran. Look at its timeline. Expect it not
