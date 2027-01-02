@@ -135,9 +135,12 @@ test('draws what takes the space as a map of the newest image, where a piece lea
   };
   expect((await area(1)) / (await area(21)), 'a piece four times as large has four times the area').toBeCloseTo(4, 0);
 
+  await page.setViewportSize({ width: 1440, height: 300 });
   await map.getByRole('button', { name: 'piece-20, 21 MiB' }).click();
 
   await expect(shown.getByRole('button', { name: /^piece-20 / })).toHaveAttribute('aria-expanded', 'true');
+  const sizes = shown.getByRole('group', { name: 'Size of piece-20 in each image', exact: true });
+  await expect(sizes, 'the piece is brought into view').toBeInViewport({ ratio: 1 });
   await expect(pieces, 'the twelve largest and the chosen one').toHaveCount(13);
   await shown.getByRole('button', { name: /^piece-20 / }).click();
   await expect(pieces).toHaveCount(12);
