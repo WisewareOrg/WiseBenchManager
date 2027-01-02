@@ -16,7 +16,11 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/records"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store/repository"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -89,6 +93,7 @@ func holding(t *testing.T) (s *shelf, before string) {
 	s = newShelf(t)
 	first := full()
 	first.Graphs = map[string]boundary.Graph{"apple.image": {Software: []string{"kernel", "tool"}, Needs: [][]int{{0, 1}}}}
+	first.Signatures = map[string]records.Signatures{"apple.image": {}}
 	s.hold(first, past(2, boundary.PartStatePassed, nil, nil))
 	return s, answers(t, s.Store)
 }
@@ -308,6 +313,9 @@ func TestEachListHasItsOwn(t *testing.T) {
 	}
 }
 
+// only is the error of a call.
+func only(_ any, err error) error { return err }
+
 func TestWhatIsNotKnownIsUnknown(t *testing.T) {
 	s := newShelf(t)
 	// Of a project that has parts, a run without any makes no kind of machine.
@@ -321,15 +329,15 @@ func TestWhatIsNotKnownIsUnknown(t *testing.T) {
 		ask       func(project, machine, of string) error
 		of, wrong string
 	}{
-		"builds":              {func(p, m, of string) error { _, err := s.Builds(t.Context(), p, m, of); return err }, "0", "nowhere"},
-		"test runs":           {func(p, m, of string) error { _, err := s.Tests(t.Context(), p, m, of); return err }, "0", "nowhere"},
-		"images":              {func(p, m, of string) error { _, err := s.Images(t.Context(), p, m, of); return err }, "0", "nowhere"},
-		"sizes of an image":   {func(p, m, of string) error { _, err := s.Image(t.Context(), p, m, of); return err }, "orchard-image", "nobody"},
-		"builds of a product": {func(p, m, of string) error { _, err := s.Product(t.Context(), p, m, of); return err }, "orchard-image", ""},
-		"history of a test":   {func(p, m, of string) error { _, err := s.Test(t.Context(), p, m, of); return err }, "a.py::test_a", ""},
-		"insights":            {func(p, m, _ string) error { _, err := s.Insights(t.Context(), p, m); return err }, "", ""},
-		"what was made again": {func(p, m, _ string) error { _, err := s.Rebuilt(t.Context(), p, m); return err }, "", ""},
-		"latest results":      {func(p, m, _ string) error { _, err := s.Latest(t.Context(), p, m); return err }, "", ""},
+		"builds":              {func(p, m, of string) error { return only(s.Builds(t.Context(), p, m, of)) }, "0", "nowhere"},
+		"test runs":           {func(p, m, of string) error { return only(s.Tests(t.Context(), p, m, of)) }, "0", "nowhere"},
+		"images":              {func(p, m, of string) error { return only(s.Images(t.Context(), p, m, of)) }, "0", "nowhere"},
+		"sizes of an image":   {func(p, m, of string) error { return only(s.Image(t.Context(), p, m, of)) }, "orchard-image", "nobody"},
+		"builds of a product": {func(p, m, of string) error { return only(s.Product(t.Context(), p, m, of)) }, "orchard-image", ""},
+		"history of a test":   {func(p, m, of string) error { return only(s.Test(t.Context(), p, m, of)) }, "a.py::test_a", ""},
+		"insights":            {func(p, m, _ string) error { return only(s.Insights(t.Context(), p, m)) }, "", ""},
+		"what was made again": {func(p, m, _ string) error { return only(s.Rebuilt(t.Context(), p, m)) }, "", ""},
+		"latest results":      {func(p, m, _ string) error { return only(s.Latest(t.Context(), p, m)) }, "", ""},
 	} {
 		if err := c.ask(orchard, "apple", c.of); err != nil {
 			t.Errorf("the %s of what is known: %v", what, err)
@@ -393,7 +401,7 @@ func TestAPageGoesOnWhereTheOneBeforeItEnded(t *testing.T) {
 	} {
 		var got []string
 		pages := 0
-		for before := new("0"); before != nil; pages++ {
+		for before := new("0"); before != nil && pages < 4; pages++ {
 			rows, next, err := read(*before)
 			if err != nil {
 				t.Fatal(err)
@@ -686,4 +694,177 @@ func TestTextThatPostgreSQLRefusesIsStored(t *testing.T) {
 	same(t, "name of the test", got.Tests[0].Results[0].Test, long)
 	same(t, "reason", got.Tests[0].Results[0].Reason, new("it \uFFFD fell \uFFFD far"))
 	same(t, "label", got.Tests[0].Label, "Check\uFFFD")
+}
+
+var errMock = errors.New("the connection is lost")
+
+// mockConnection is the database, but that the question whose turn it is fails: when it is asked, when a row is read, or at the
+// end of the rows.
+type mockConnection struct {
+	repository.DBTX
+	turn int
+	when string
+}
+
+func (m *mockConnection) fails() bool {
+	m.turn--
+	return m.turn == 0
+}
+
+func (m *mockConnection) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	if m.fails() {
+		return pgconn.CommandTag{}, errMock
+	}
+	return m.DBTX.Exec(ctx, sql, args...)
+}
+
+func (m *mockConnection) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if m.fails() {
+		return mockRows{}
+	}
+	return m.DBTX.QueryRow(ctx, sql, args...)
+}
+
+func (m *mockConnection) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	if !m.fails() {
+		return m.DBTX.Query(ctx, sql, args...)
+	}
+	if m.when == "asked" {
+		return nil, errMock
+	}
+	rows, err := m.DBTX.Query(ctx, sql, args...)
+	return mockRows{rows, m.when == "read"}, err
+}
+
+// mockRows are rows of which the first cannot be read, or whose end never comes.
+type mockRows struct {
+	pgx.Rows
+	unread bool
+}
+
+func (m mockRows) Next() bool { return m.unread || m.Rows.Next() }
+
+func (m mockRows) Scan(into ...any) error {
+	if m.unread || m.Rows == nil {
+		return errMock
+	}
+	return m.Rows.Scan(into...)
+}
+
+func (m mockRows) Err() error { return errMock }
+
+// An answer that lacks what could not be read would pass for the whole one.
+func TestAQuestionFailsWithEachQueryBehindIt(t *testing.T) {
+	s, _ := holding(t)
+	if err := s.KeepSession(t.Context(), []byte("token"), began, began.Add(-time.Hour), began.Add(-time.Hour), nil); err != nil {
+		t.Fatal(err)
+	}
+	run := full().Key
+	signed, err := s.Signed(t.Context(), orchard, "apple", time.Now().AddDate(100, 0, 0), Key{})
+	if err != nil || len(signed) != 1 {
+		t.Fatalf("the builds with signatures: %v, %v", signed, err)
+	}
+	for name, ask := range map[string]func(s *Store) error{
+		"Known":      func(s *Store) error { return only(s.Known(t.Context())) },
+		"Load":       func(s *Store) error { return only(s.Load(t.Context(), run)) },
+		"Run":        func(s *Store) error { return only(s.Run(t.Context(), "apple", "1")) },
+		"Build":      func(s *Store) error { return only(s.Build(t.Context(), "apple", "1", "apple.image")) },
+		"Graph":      func(s *Store) error { return only(s.Graph(t.Context(), "apple", "1", "apple.image")) },
+		"Signed":     func(s *Store) error { return only(s.Signed(t.Context(), orchard, "apple", time.Now(), Key{})) },
+		"Signatures": func(s *Store) error { return only(s.Signatures(t.Context(), signed[0])) },
+		"Messages":   func(s *Store) error { return only(s.Messages(t.Context(), []string{strings.Repeat("a", 40)})) },
+		"Projects":   func(s *Store) error { return only(s.Projects(t.Context())) },
+		"Builds":     func(s *Store) error { return only(s.Builds(t.Context(), orchard, "apple", "0")) },
+		"Tests":      func(s *Store) error { return only(s.Tests(t.Context(), orchard, "apple", "0")) },
+		"Images":     func(s *Store) error { return only(s.Images(t.Context(), orchard, "apple", "0")) },
+		"Image":      func(s *Store) error { return only(s.Image(t.Context(), orchard, "apple", "orchard-image")) },
+		"Product":    func(s *Store) error { return only(s.Product(t.Context(), orchard, "apple", "orchard-image")) },
+		"Test":       func(s *Store) error { return only(s.Test(t.Context(), orchard, "apple", "a.py::test_bad")) },
+		"Insights":   func(s *Store) error { return only(s.Insights(t.Context(), orchard, "apple")) },
+		"Latest":     func(s *Store) error { return only(s.Latest(t.Context(), orchard, "apple")) },
+		"Rebuilt":    func(s *Store) error { return only(s.Rebuilt(t.Context(), orchard, "apple")) },
+		"Session": func(s *Store) error {
+			_, _, err := s.Session(t.Context(), []byte("token"))
+			return err
+		},
+		"UseSession":  func(s *Store) error { return s.UseSession(t.Context(), []byte("token"), time.Now()) },
+		"EndSessions": func(s *Store) error { return s.EndSessions(t.Context(), [][]byte{[]byte("other")}) },
+	} {
+		for _, when := range []string{"asked", "read", "ended"} {
+			for turn := 1; ; turn++ {
+				connection := &mockConnection{s.pool, turn, when}
+
+				err := ask(&Store{s.pool, repository.New(connection)})
+
+				if connection.turn > 0 {
+					if err != nil || turn == 1 {
+						t.Errorf("%s without a failure, after %d queries: %v", name, turn-1, err)
+					}
+					break
+				}
+				if !errors.Is(err, errMock) || errors.Is(err, ErrUnknown) {
+					t.Errorf("%s gives %v when query %d fails as it is %s, want the error of the connection", name, err, turn, when)
+				}
+			}
+		}
+	}
+}
+
+// mockFailure lets the database refuse the statement of a transaction whose turn it is, and so all that follow.
+type mockFailure struct{ turn int }
+
+func (m *mockFailure) TraceQueryStart(ctx context.Context, conn *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	if conn.PgConn().TxStatus() == 'T' {
+		if m.turn--; m.turn == 0 {
+			if _, err := conn.PgConn().Exec(ctx, "SELECT 1 / 0").ReadAll(); err == nil {
+				panic("the transaction still stands")
+			}
+		}
+	}
+	return ctx
+}
+
+func (m *mockFailure) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestAChangeIsKeptWholeOrNotAtAll(t *testing.T) {
+	s, _ := holding(t)
+	failure := &mockFailure{}
+	config, err := pgxpool.ParseConfig(s.at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.ConnConfig.Tracer = failure
+	pool, err := pgxpool.NewWithConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	failing := &Store{pool, repository.New(pool)}
+	kept := func() []string { return append(test.Rows(t, s.at, "sessions"), answers(t, s.Store)) }
+	run := full()
+	run.State, run.Commit = boundary.PartStatePassed, &boundary.Commit{ID: strings.Repeat("b", 40), Message: new("fix: a ladder")}
+	run.Graphs, run.Signatures = map[string]boundary.Graph{"apple.image": {}}, map[string]records.Signatures{"apple.image": {}}
+	for name, change := range map[string]func() error{
+		"Save":        func() error { return failing.Save(t.Context(), run) },
+		"Mark":        func() error { return failing.Mark(t.Context(), []Gone{{run.Key, true, []string{"notes"}}}) },
+		"KeepSession": func() error { return failing.KeepSession(t.Context(), []byte("token"), began, began, began, nil) },
+	} {
+		before := kept()
+		for turn := 1; ; turn++ {
+			failure.turn = turn
+
+			err := change()
+
+			if failure.turn > 0 {
+				if after := kept(); err != nil || reflect.DeepEqual(after, before) {
+					t.Errorf("%s without a failure gives %v, and changes nothing: %t", name, err, reflect.DeepEqual(after, before))
+				}
+				break
+			}
+			if err == nil {
+				t.Errorf("%s gives no error when statement %d fails", name, turn)
+			}
+			same(t, fmt.Sprintf("what is kept when statement %d of %s fails", turn, name), kept(), before)
+		}
+	}
 }

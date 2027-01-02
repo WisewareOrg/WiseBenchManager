@@ -177,6 +177,13 @@ func TestHowEverythingEnded(t *testing.T) {
 			r.End("SUCCESS")
 		}, map[string]string{"run": "passed", "apple.compile": "passed", "apple.unit_checks": "passed", "apple.soak": "passed"}},
 
+		"Jenkins calls the run unstable though every part passed": {plan, func(r *mock.Run, c *mock.Console, apple int) {
+			bake(c, apple, "compile (apple)")
+			c.Step(c.Stage(apple, "unit (apple)", "bigbox"), passing()...)
+			c.Step(c.Stage(apple, "soak (apple)", "rig"), passing()...)
+			r.End("UNSTABLE")
+		}, map[string]string{"run": "failed", "apple.compile": "passed", "apple.unit_checks": "passed", "apple.soak": "passed"}},
+
 		"a build failed": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			c.Fail(c.Step(c.Stage(apple, "compile (apple)", "bigbox"), burnt(true)...), 1)
 			r.End("FAILURE")
@@ -855,7 +862,7 @@ func TestTheResultsOfATestRun(t *testing.T) {
 				}
 			})
 
-			same(t, "results", results(run)["apple.check"], c.want)
+			same(t, "results", results(run), map[string][]string{"apple.check": c.want})
 			if c.total != "" {
 				same(t, "how many tests there are", shared.OrDash(only(t, run.Tests).Total), c.total)
 			}
@@ -881,7 +888,7 @@ func TestWhatIsSaidOfAResult(t *testing.T) {
 	same(t, "files and names in the order the tests ran", got, []string{
 		"checks/quick/test_a.py | test_ok", "checks/quick/test_a.py | TestA::test_bad[X-1]", " | TestB::test_lost",
 	})
-	same(t, "how long the first one took, by the report", results[0].Ms, new(int64(1500)))
+	same(t, "how long the first one took, by the report", shared.OrDash(results[0].Ms), "1500")
 }
 
 func TestTheReasonOfEachFailure(t *testing.T) {
