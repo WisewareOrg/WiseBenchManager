@@ -13,9 +13,13 @@
   const live = getLive();
   const pageOf = (...part: string[]): string => runPage(params.job, params.run, ...part);
 
-  let run = $state.raw<Run>();
+  const job = $derived(params.job);
+  const number = $derived(params.run);
+  /** What was read of the run that the address names, so nothing once it names another. */
+  let read = $derived<{ of: string[]; run?: Run; trouble: string }>({ of: [job, number], trouble: '' });
+  const run = $derived(read.run);
   /** Why there is no run to show; empty while it is on its way. */
-  let trouble = $state('');
+  const trouble = $derived(read.trouble);
 
   /** The test that the address names; empty for none. */
   const test = $derived(page.url.searchParams.get('test') ?? '');
@@ -27,12 +31,15 @@
   $effect(() => {
     void live.history();
     let current = true;
-    void getRun(params.job, params.run)
+    void getRun(job, number)
       .catch(() => ({ status: 503 as const }))
       .then((answer) => {
         if (!current) return;
-        if (answer.status === 200) run = answer.data;
-        else trouble = answer.status === 404 ? 'Souschef does not know this run.' : 'This run cannot be read.';
+        if (answer.status === 200) read = { ...read, run: answer.data };
+        else {
+          const why = answer.status === 404 ? 'Souschef does not know this run.' : 'This run cannot be read.';
+          read = { ...read, trouble: why };
+        }
       });
     return () => {
       current = false;
