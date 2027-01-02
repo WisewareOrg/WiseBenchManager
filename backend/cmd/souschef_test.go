@@ -140,9 +140,12 @@ func (h *house) cookies() []*http.Cookie {
 	return h.browser.Jar.Cookies(at)
 }
 
-// wait lets the stated 10 s pass, and then all that they set going.
+// stated is how soon an open page shows what has changed.
+const stated = 10 * time.Second
+
+// wait lets the stated time pass, and then all that it set going.
 func (h *house) wait() {
-	time.Sleep(10 * time.Second)
+	time.Sleep(stated)
 	h.still()
 }
 
@@ -164,28 +167,39 @@ func (h *house) status(address string) int {
 	return status
 }
 
-// asks gives the answer at an address, and fails the test unless it is 200.
-func asks[T any](h *house, address string) T {
+// answered gives the answer at an address, read and as it was sent, and fails the test unless it is 200.
+func answered[A any](h *house, address string) (A, string) {
 	h.t.Helper()
 	status, body := h.get(address)
-	var out T
+	var out A
 	if err := json.Unmarshal([]byte(body), &out); err != nil || status != http.StatusOK {
 		h.t.Fatalf("%s: %d %s", address, status, body)
 	}
+	return out, body
+}
+
+func asks[A any](h *house, address string) A {
+	h.t.Helper()
+	out, _ := answered[A](h, address)
 	return out
 }
 
+// kindAt is where all is that is said of one kind of machine in a project.
+func kindAt(project, machine string) string {
+	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine)
+}
+
 func listAt(project, machine, list, before string) string {
-	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/" + list + "/" + before
+	return kindAt(project, machine) + "/" + list + "/" + before
 }
 
-func insightsAt(project, machine string) string {
-	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/insights"
-}
+func insightsAt(project, machine string) string { return kindAt(project, machine) + "/insights" }
 
-func imagesAt(project, machine, before string) string {
-	return listAt(project, machine, "images", before)
-}
+func latestAt(project, machine string) string { return kindAt(project, machine) + "/latest" }
+
+func rebuiltAt(project, machine string) string { return kindAt(project, machine) + "/rebuilt" }
+
+func imagesAt(project, machine string) string { return listAt(project, machine, "images", "0") }
 
 func imageAt(project, machine, name string) string {
 	return listAt(project, machine, "images/of", url.PathEscape(name))
@@ -193,14 +207,6 @@ func imageAt(project, machine, name string) string {
 
 func productAt(project, machine, product string) string {
 	return listAt(project, machine, "products", url.PathEscape(product))
-}
-
-func latestAt(project, machine string) string {
-	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/latest"
-}
-
-func rebuiltAt(project, machine string) string {
-	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/rebuilt"
 }
 
 func testAt(project, machine, name string) string {
@@ -241,6 +247,8 @@ type row struct {
 type page struct {
 	Rows []row
 	Next *string
+	// sent is the page as it was sent.
+	sent string
 }
 
 // lists gives each page of the past builds and test runs of a project, with its address, the newest first.
@@ -251,11 +259,12 @@ func (h *house) lists(p boundary.ProjectEntry) iter.Seq2[string, page] {
 			for _, list := range []string{"builds", "tests"} {
 				for before := new("0"); before != nil; {
 					address := listAt(p.Project, m.Machine, list, *before)
-					page := asks[page](h, address)
-					if !yield(address, page) {
+					read, sent := answered[page](h, address)
+					read.sent = sent
+					if !yield(address, read) {
 						return
 					}
-					before = page.Next
+					before = read.Next
 				}
 			}
 		}
@@ -273,12 +282,12 @@ func (h *house) runs(project string) []string {
 		}
 		for _, page := range h.lists(p) {
 			for _, r := range page.Rows {
-				found[runAt(r.Job, r.Run)] = boundary.Run{}
+				address := runAt(r.Job, r.Run)
+				if _, known := found[address]; !known {
+					found[address] = asks[boundary.Run](h, address)
+				}
 			}
 		}
-	}
-	for address := range found {
-		found[address] = asks[boundary.Run](h, address)
 	}
 	var out []string
 	for _, r := range slices.SortedFunc(maps.Values(found), func(a, b boundary.Run) int { return cmp.Compare(b.StartedAt, a.StartedAt) }) {
@@ -290,38 +299,36 @@ func (h *house) runs(project string) []string {
 // past is every address about the past, found by following the names in the answers, with its answer.
 func (h *house) past() map[string]string {
 	h.t.Helper()
-	_, projects := h.get("/api/projects")
-	out := map[string]string{"/api/projects": projects}
-	for _, p := range asks[[]boundary.ProjectEntry](h, "/api/projects") {
+	out := map[string]string{}
+	keep := func(address string) { _, out[address] = answered[any](h, address) }
+	projects, sent := answered[[]boundary.ProjectEntry](h, "/api/projects")
+	out["/api/projects"] = sent
+	for _, p := range projects {
 		for address, page := range h.lists(p) {
-			_, out[address] = h.get(address)
+			out[address] = page.sent
 			for _, r := range page.Rows {
 				out[runAt(r.Job, r.Run)] = h.figures(r.Job, r.Run)
 				if r.Part != nil && strings.Contains(address, "/builds/") {
-					for _, address := range []string{buildAt(r.Job, r.Run, *r.Part), needsAt(r.Job, r.Run, *r.Part)} {
-						_, out[address] = h.get(address)
-					}
+					keep(buildAt(r.Job, r.Run, *r.Part))
+					keep(needsAt(r.Job, r.Run, *r.Part))
 				}
 			}
 		}
 		for _, m := range p.Machines {
-			_, out[rebuiltAt(p.Project, m.Machine)] = h.get(rebuiltAt(p.Project, m.Machine))
-			_, out[latestAt(p.Project, m.Machine)] = h.get(latestAt(p.Project, m.Machine))
-			address := imagesAt(p.Project, m.Machine, "0")
-			_, out[address] = h.get(address)
-			for _, r := range asks[boundary.ImageRows](h, address).Rows {
-				address := imageAt(p.Project, m.Machine, r.Name)
-				_, out[address] = h.get(address)
-			}
+			keep(rebuiltAt(p.Project, m.Machine))
+			keep(latestAt(p.Project, m.Machine))
 			for _, made := range m.Products {
-				address := productAt(p.Project, m.Machine, made.Name)
-				_, out[address] = h.get(address)
+				keep(productAt(p.Project, m.Machine, made.Name))
 			}
-			address = insightsAt(p.Project, m.Machine)
-			_, out[address] = h.get(address)
-			for _, r := range asks[boundary.Insights](h, address).Reliability {
-				address := testAt(p.Project, m.Machine, r.Test)
-				_, out[address] = h.get(address)
+			images, sent := answered[boundary.ImageRows](h, imagesAt(p.Project, m.Machine))
+			out[imagesAt(p.Project, m.Machine)] = sent
+			for _, r := range images.Rows {
+				keep(imageAt(p.Project, m.Machine, r.Name))
+			}
+			insights, sent := answered[boundary.Insights](h, insightsAt(p.Project, m.Machine))
+			out[insightsAt(p.Project, m.Machine)] = sent
+			for _, r := range insights.Reliability {
+				keep(testAt(p.Project, m.Machine, r.Test))
 			}
 		}
 	}
@@ -425,15 +432,15 @@ func (h *house) process() *exec.Cmd {
 	return program
 }
 
-// soon waits, at most the stated 10 s of real time, until something holds.
+// soon waits, at most the stated time as it really passes, until something holds.
 func (h *house) soon(what string, holds func() bool) {
 	h.t.Helper()
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(stated); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		if holds() {
 			return
 		}
 	}
-	h.t.Fatalf("not within 10 s: %s", what)
+	h.t.Fatalf("not within %s: %s", stated, what)
 }
 
 // takesIn waits until the first runs of the job apple have been read whole and stored. Of a run that was only listed it is not

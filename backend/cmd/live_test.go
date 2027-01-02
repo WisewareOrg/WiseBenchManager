@@ -135,7 +135,8 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 				[]string{"apple 2: apple.compile running, 5 of 5", waits}},
 			{"its first number", func() { bakes(mock.TaskStarts(1, 3, "debug", "rootfs")...) },
 				[]string{"apple 2: apple.compile running, 5 of 8, on debug rootfs", waits}},
-			{"the build has written nothing for a second less than 30 minutes", func() { time.Sleep(quiet - 21*time.Second) },
+			// Each moment is followed by the stated time: that of the one before has passed, and that of this one comes.
+			{"the build has written nothing for a second less than 30 minutes", func() { time.Sleep(quiet - 2*stated - time.Second) },
 				[]string{"apple 2: apple.compile running, 5 of 8, on debug rootfs", waits}},
 			{"the build has written nothing for 30 minutes", func() {},
 				[]string{"apple 2: apple.compile running, silent, 5 of 8, on debug rootfs", waits}},

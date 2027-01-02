@@ -40,14 +40,16 @@ type guarded struct {
 	upstreams, souschef http.RoundTripper
 	// credentials are those that the servers take, by the server.
 	credentials map[string]string
+	// log is all that was logged.
+	log *test.Text
+	// mu guards what follows.
+	mu sync.Mutex
 	// failing is the path on a server of the outside below which everything fails, and failed how often it has.
-	mu      sync.Mutex
 	failing string
 	how     how
 	failed  int
-	// answers are all that the browser was sent, each with its headers, and log all that was logged.
+	// answers are all that the browser was sent, each with its headers.
 	answers []*test.Text
-	log     *test.Text
 	// signIns are the sign-ins that were given.
 	signIns []string
 }
@@ -284,7 +286,10 @@ func TestNoCredentialIsToldWhileAServerFails(t *testing.T) {
 
 					g.asksForAll(addresses)
 
-					if g.failed == 0 {
+					g.mu.Lock()
+					failed := g.failed
+					g.mu.Unlock()
+					if failed == 0 {
 						t.Fatal("nothing has failed")
 					}
 					g.assertNothingTold()
