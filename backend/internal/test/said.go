@@ -50,10 +50,10 @@ func Described(r boundary.Run) []string {
 	return out
 }
 
-// GoingOn describes every run that goes on, by job.
+// GoingOn describes every run that goes on, in the order given.
 func GoingOn(now boundary.Now) []string {
 	var out []string
-	for _, r := range slices.SortedFunc(slices.Values(now.Runs), func(a, b boundary.Run) int { return strings.Compare(a.Job, b.Job) }) {
+	for _, r := range now.Runs {
 		out = append(out, Described(r)...)
 	}
 	return out

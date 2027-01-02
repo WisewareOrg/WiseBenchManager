@@ -168,19 +168,19 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 				tests("SKIPPED (no ladder) [ 80%]")
 				tests(file + "test_5 ")
 				h.mock.Bakes("pear", orchard)
-			}, append([]string{
+			}, append(test.BakingAt("pear 1"),
 				"apple 2: apple.compile passed, 6 of 8",
 				"apple 2: apple.check running, test_1 passed, test_2 failed, test_3 error, test_4 skipped, test_5 running",
-			}, test.BakingAt("pear 1")...)},
+			)},
 			{"the test run fails", func() {
 				tests("PASSED [100%]")
 				tests("===== 1 failed, 2 passed, 1 skipped, 1 error in 9.00s =====")
 				run.Console.Fail(session, 1)
 				run.Console.End(check)
-			}, append([]string{
+			}, append(test.BakingAt("pear 1"),
 				"apple 2: apple.compile passed, 6 of 8",
 				"apple 2: apple.check failed, test_1 passed, test_2 failed, test_3 error, test_4 skipped, test_5 passed",
-			}, test.BakingAt("pear 1")...)},
+			)},
 		} {
 			moment.happens()
 			h.wait()

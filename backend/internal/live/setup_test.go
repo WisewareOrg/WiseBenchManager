@@ -100,7 +100,7 @@ func topic[T any](h *reader, name string) T {
 	return said
 }
 
-// goingOn describes every run that goes on, by job.
+// goingOn describes every run that goes on, in the order given.
 func (h *reader) goingOn() []string { return test.GoingOn(h.now()) }
 
 // unfinished is a run as it is held until its end is stored.
