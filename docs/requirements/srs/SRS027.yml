@@ -8,10 +8,10 @@ links:
 normative: true
 rationale: |
   The values at the top are where a requirement is already broken or most likely to be broken next.
-  Shares let values in different units be compared, and a limit of zero, which has none, can only be
-  kept or broken.
+  Shares let values in different units be compared, and as a limit of zero has none, only whether it
+  is broken can place a value.
 ref: ''
-reviewed: hyKUEmUgrf3j4U_0xmtfl9soNrGKIubB7Jjt4E084Fw=
+reviewed: Qm6gRkUzKglDP3crFN32300Dho_RlwO3ZESayT6KAuM=
 status: proposed
 text: |
   For each project and kind of machine, Souschef shall rank the measured values with a limit, of the

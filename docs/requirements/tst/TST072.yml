@@ -4,20 +4,20 @@ header: |
   Pending: Zero among other limits
 level: 1.7.3
 links:
-- SRS027: QAox8c2FOuFjr7twZiCB_w9IX6XsQAf1V2jqq8ElbRg=
+- SRS027: hhlo76NDroZZmwxeoOIi5GFkaKSHWq5T4LumoAnbAmw=
 normative: true
 rationale: |
   A value that has no share to be ranked by is easily left out or put in the wrong place. It waits
   for a test of the one ranking that holds every value with a limit.
 ref: ''
-reviewed: SiorSEatS1HVwMqrnnPe6Isx4pVNzu2zb_ia0FZhbTw=
+reviewed: bfo4OsoqochNBDezFdrsdkvd4zJ8hKrV2105l0a7qEY=
 status: proposed
 text: |
   Given measured values beyond, exactly at and inside a limit of zero, for limits that are a maximum
-  and limits that are a minimum, some of them with a second limit other than zero, among values
-  beyond, at and inside other limits. Given one value that was beyond its limit of zero only in the
-  past run that last measured it, and one that was beyond it only in an earlier one. Look at the
-  ranking. Expect the values last measured beyond a limit of zero before all others, the other
+  and limits that are a minimum, in each case with and without a second limit other than zero, among
+  values beyond, at and inside other limits. Given one value that was beyond its limit of zero only
+  in the past run that last measured it, and one that was beyond it only in an earlier one. Look at
+  the ranking. Expect the values last measured beyond a limit of zero before all others, the other
   values with no limit but zero after all others, and the rest between them in the order of their
   shares, least first.
 verification-justification: |
