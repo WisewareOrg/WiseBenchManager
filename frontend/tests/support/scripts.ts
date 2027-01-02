@@ -5,11 +5,7 @@ import type { Souschef } from './souschef';
 const SCRIPT = `"'><img src onerror=alert(1)>`;
 
 /** What Souschef itself says: its own words, the ways to other servers, and what it calls a run. */
-const OWN = new Set([
-  ...['state', 'outcome', 'standing', 'kind', 'log'],
-  ...['links', 'jenkins', 'error'],
-  ...['run', 'next'],
-]);
+const OWN = new Set([...['state', 'outcome', 'standing', 'kind', 'log'], ...['links', 'jenkins'], ...['run', 'next']]);
 /** The pieces of an address that are the same whatever is asked for. */
 const FIXED = new Set([
   ...['', 'api', 'projects', 'machines', 'builds', 'tests', 'images', 'of', 'products', 'rebuilt', 'latest'],
