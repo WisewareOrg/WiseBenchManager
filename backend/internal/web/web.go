@@ -184,7 +184,7 @@ func ask(question func(r *http.Request) (any, error)) http.HandlerFunc {
 func answer(w http.ResponseWriter, body any, err error) {
 	if err != nil {
 		status := http.StatusBadGateway
-		if errors.Is(err, store.ErrUnknown) || errors.Is(err, upstream.ErrNotFound) {
+		if errors.Is(err, store.ErrUnknown) {
 			status = http.StatusNotFound
 		}
 		if errors.Is(err, errStorage) {
