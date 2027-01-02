@@ -12,34 +12,34 @@ ref: ''
 references:
 - keyword: func TestEveryPastRunIsListedUnderItsProject
   path: backend/internal/live/intake_test.go
-  sha: 1b6f0a361941a3b615e2b11a0ad3e165d8b9b8a312e62d110bf8d12152e01fd9
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
   type: file
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
   path: backend/cmd/live_test.go
-  sha: a66f686f2dfe18c8f59942a8c1d2c544f4bbce3296eb372115f3c65b475389e7
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
   type: file
 - keyword: func TestHowEverythingEnded
   path: backend/internal/runs/runs_test.go
-  sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
   type: file
 - keyword: func TestEachListHasItsOwn
   path: backend/internal/store/store_test.go
-  sha: 9f478a07e8cc65766a11262b5c1c57d8625d283b013af17430e8d70634f5c327
+  sha: e3187e37db551cdd3b0aa3db4f1d8d54fa6e6614034589230b437095fbf98dfc
   type: file
 - keyword: shows every unfinished run with its parts, in the order they started
   path: frontend/src/routes/now.spec.ts
-  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
   type: file
 - keyword: lists the builds as given, each with its commit, its time and what it made
     again
   path: frontend/src/routes/builds/builds.spec.ts
-  sha: 0b39879d10547cb13d496ba60a61ebda756bc19cd2ec8f267aa06bcf91caf599
+  sha: fda4ddb45596eaf8c429a98fbf9a7b2b3276ed611fdb7b17fbbc3fbe3e978e07
   type: file
 - keyword: says that a run failed before its first build, and draws no time for it
   path: frontend/src/routes/builds/builds.spec.ts
-  sha: 0b39879d10547cb13d496ba60a61ebda756bc19cd2ec8f267aa06bcf91caf599
+  sha: fda4ddb45596eaf8c429a98fbf9a7b2b3276ed611fdb7b17fbbc3fbe3e978e07
   type: file
-reviewed: -Ys541mdkRki1qUHD0Rf4znNkSaVRCEL3XckzFwrfug=
+reviewed: GixZoiIIsaBw4LkukAyZXaRonojSo1YKuPiPUXHIHC8=
 status: accepted
 text: |
   Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project,

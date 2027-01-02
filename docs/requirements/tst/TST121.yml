@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestWhatEachMachineDoes
   path: backend/internal/live/yard_test.go
-  sha: 2eeca8a116eaf035b81d486ee0c3c3a70601d7b53177b5bc1a1a60341eb82dcb
+  sha: e3ade2070684f1d44debb3694c8ca61ff010809baaa9bdad609cde5d8ca8976c
   type: file
 - keyword: says what each machine does, and follows it
   path: frontend/src/routes/now.spec.ts
-  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
   type: file
-reviewed: olrbffJDhBrWNCknxqHyI-FXaK_fRUHhbJY_aZ33XV4=
+reviewed: 9251k_vitlSWANh2afA0L1_mchpQY8Njaa3yJ8z7s20=
 status: accepted
 text: |
   Given an open screen and machines that are offline for different reasons, one that is offline

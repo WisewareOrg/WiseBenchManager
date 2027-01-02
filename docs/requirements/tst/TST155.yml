@@ -20,9 +20,9 @@ references:
   type: file
 - keyword: says all that is known of an opened test
   path: frontend/src/routes/run.spec.ts
-  sha: a5f5441094481d2f5b4b9fd603e27b4a512bc1f5f86c4c111358a1af18113234
+  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
   type: file
-reviewed: UVwujCEOmL5PM09uyaee7FsbAolgupu73nqc53XCBUU=
+reviewed: qAAL1ghr0IAWVFc1AIdWXsss1HKvSKdCMBifkvJowpw=
 status: accepted
 text: |
   Given a test run with a test that recorded a requirement and measured nothing, one that recorded a

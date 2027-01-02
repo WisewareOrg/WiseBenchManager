@@ -12,17 +12,17 @@ ref: ''
 references:
 - keyword: func TestWhatChangedSinceTheImageBefore
   path: backend/internal/store/products_test.go
-  sha: 76dc1dd459d9817c387adda6a8650691775bf8f3078bff6fcd9608b19c4890e5
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
   type: file
 - keyword: opens an image to what changed since the one before, where
   path: frontend/src/routes/images/images.spec.ts
-  sha: 2df959150e9d7f6716b43838259dce17b081cfd6ddffda10ba1ceb4930ec5315
+  sha: d01fb4f0081ceeaabe0c259f5d7b3d77cc27aa19ecc507d1a5f455fb1136009f
   type: file
 - keyword: says why no image is listed
   path: frontend/src/routes/images/images.spec.ts
-  sha: 2df959150e9d7f6716b43838259dce17b081cfd6ddffda10ba1ceb4930ec5315
+  sha: d01fb4f0081ceeaabe0c259f5d7b3d77cc27aa19ecc507d1a5f455fb1136009f
   type: file
-reviewed: ycWD8F5M4Y-fp16BSq9WR7roa20ZebnoLUfaUaJoW1w=
+reviewed: AYO9PjQ5vVW1FtaWOyzk2EsjcPlGx6EOwagmTOSeUq4=
 status: accepted
 text: |
   Given an image that is the first of its name, one whose previous image has no recorded installed

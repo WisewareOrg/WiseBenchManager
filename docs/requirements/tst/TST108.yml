@@ -13,22 +13,22 @@ ref: ''
 references:
 - keyword: func TestTheSizeOfEachImage
   path: backend/internal/store/products_test.go
-  sha: 76dc1dd459d9817c387adda6a8650691775bf8f3078bff6fcd9608b19c4890e5
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
   type: file
 - keyword: func TestTheSoftwareInEachImage
   path: backend/internal/records/records_test.go
-  sha: c9ce4b57e04ac587b3c6171e689ad6635783fdfcbd3bf433313271965811f7f2
+  sha: f734980d6951361a9896efc810c8036e89b6dc6d80555acb5bc3271cf88c25ab
   type: file
 - keyword: func TestWhatBuildsMakeFromRunToRun
   path: backend/internal/live/details_test.go
-  sha: 16a4de706104c53f838a992d357aa3a6ae4880a1477350689ffcade16e2a46f9
+  sha: 6113f7bcb1b5c5b7e2decf18ebbd68b27c3a05d2f001625b47564fd6b1185aa9
   type: file
 - keyword: shows the size of each image in the order of the builds, and how much it
     changed
   path: frontend/src/routes/images/images.spec.ts
-  sha: 2df959150e9d7f6716b43838259dce17b081cfd6ddffda10ba1ceb4930ec5315
+  sha: d01fb4f0081ceeaabe0c259f5d7b3d77cc27aa19ecc507d1a5f455fb1136009f
   type: file
-reviewed: _cDhST-osaNUeNSd_EvS-so69P88QTmK2xP4jDocyA8=
+reviewed: YHoXLlIZyea1RPamSKkpCfS1RaBMgIEddu9PXBV2Ct0=
 status: accepted
 text: |
   Given images that grew, that shrank and that kept their size from one build to the next, each in a

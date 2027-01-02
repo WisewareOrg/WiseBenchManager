@@ -12,17 +12,17 @@ ref: ''
 references:
 - keyword: func TestTheLoadOfABuild
   path: backend/internal/records/records_test.go
-  sha: c9ce4b57e04ac587b3c6171e689ad6635783fdfcbd3bf433313271965811f7f2
+  sha: f734980d6951361a9896efc810c8036e89b6dc6d80555acb5bc3271cf88c25ab
   type: file
 - keyword: func TestABuildWithoutALoad
   path: backend/internal/records/records_test.go
-  sha: c9ce4b57e04ac587b3c6171e689ad6635783fdfcbd3bf433313271965811f7f2
+  sha: f734980d6951361a9896efc810c8036e89b6dc6d80555acb5bc3271cf88c25ab
   type: file
 - keyword: has no moment to choose where a build recorded neither
   path: frontend/src/routes/build.spec.ts
-  sha: 755bb6bad2036647d6491c0a5cb65c6af8a4273c5f5b947e0584f9f068cf30a6
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
   type: file
-reviewed: J8MUBj3yJwZZNlEQbbdrBDNrbxu5snem4fQB4yhkZRM=
+reviewed: 4M9EpJwKLhQUvi1l5YeY6uVc7DGaD9wYJIqs0ezipLQ=
 status: accepted
 text: |
   Given a finished build that kept no record of processor use. Look at the build. Expect the

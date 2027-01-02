@@ -12,14 +12,14 @@ ref: ''
 references:
 - keyword: func TestWhatTestsSideBySideHaveWritten
   path: backend/internal/live/output_test.go
-  sha: 53042e51b4abd3c0d72aa821c4fb65fb801566739e8e3ace3110226d50feb608
+  sha: 756ebf5e0489316de5242377954d8edeeb1c0b327c8b9ef172d6077320437a2d
   type: file
 - keyword: shows on demand what the test on now has printed, and goes on to the next
     test
   path: frontend/src/routes/run.spec.ts
-  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
+  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
   type: file
-reviewed: eFggUW_ytfAFyFWUOKPb0eR0Imjdu9vsctmwAUnVaP0=
+reviewed: 9CwnSgOJuiyjDNJtxv6se9TRqJFUFm-GUafnduE94UM=
 status: accepted
 text: |
   Given an open screen and a run with two test runs going on at the same time beside a build, all of

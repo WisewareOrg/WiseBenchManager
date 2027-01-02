@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestAfterSigningOutTheOldSignInIsWorthNothing
   path: backend/internal/signin/signin_test.go
-  sha: 0946925b482135a24b1b53bf312ec27d8051b0010334567b014a660809e0a1c7
+  sha: 999cb17315b0b4b7c2c6bd77e9004244fdc46cb6331e90cae55f81c43a35576e
   type: file
 - keyword: signs out at ${width} width
   path: frontend/src/routes/layout.spec.ts
-  sha: 1e6016107ddfdfd676623128196a34d229845cec9768fa7c18c80b537bc5dad7
+  sha: bee0bf0b3386badbe46604a17f20761e1a1a25481c12d558d7ffe9e5f6e934b8
   type: file
-reviewed: XE8MDlfiR3jCS55NCmBhmMjgLiOVUibYHq3u0HCpGO4=
+reviewed: TcpWci4dLaZtnnVFKTvo7eqPRntfKm7pqPwAONOLVy4=
 status: accepted
 text: |
   Given a person who is signed in, once through a provider and once without a password. Have them

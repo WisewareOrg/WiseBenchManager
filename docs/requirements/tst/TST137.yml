@@ -13,13 +13,13 @@ ref: ''
 references:
 - keyword: func TestNoAnswerAllowsAnotherWebsiteToReadIt
   path: backend/cmd/names_test.go
-  sha: 5e6833e4ede1e64d72c87febeb43a3558c9502c37136b289bf269dc99c8afe11
+  sha: 558b2297680e9d2f62a232c5a325a25dad0bb0bb43c333550da815c2a0c70aa3
   type: file
 - keyword: func TestAnotherWebsiteCanSignNobodyInOrOut
   path: backend/internal/signin/website_test.go
-  sha: 564a85d408c5bf5ce4c9a9a2bca12e627e29a4d00af3c5cc9750a997785686ea
+  sha: 0b0012349c02f1ad5a01cce3300c66d6eb28bde6e331f4c05e5d219a173ec4e4
   type: file
-reviewed: ndqo3YXLCR24T5NEs845NfIkXUlM4FthAu287OuEzYQ=
+reviewed: JuwWCuT3ppTOjex7QRIg5UdgFSFSyUAEVeKMBeti6xs=
 status: accepted
 text: |
   Given a person who is signed in. Ask with their sign-in as another website would, once as one

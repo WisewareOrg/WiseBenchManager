@@ -12,25 +12,25 @@ ref: ''
 references:
 - keyword: func TestNoCredentialIsToldWhileAServerFails
   path: backend/cmd/credentials_test.go
-  sha: 6fec0a40297dc34585ca0bef86ac44c05084434bf3063a894b5ed3147619dbf1
+  sha: 20f474389368d677afe60114536a836a0180ac1c10dcc2d7c70bb5579f8b2bef
   type: file
 - keyword: func TestNoCredentialIsToldWhileTheStorageFails
   path: backend/cmd/credentials_test.go
-  sha: 6fec0a40297dc34585ca0bef86ac44c05084434bf3063a894b5ed3147619dbf1
+  sha: 20f474389368d677afe60114536a836a0180ac1c10dcc2d7c70bb5579f8b2bef
   type: file
 - keyword: func TestNoCredentialIsToldWhileTheStorageHangs
   path: backend/cmd/credentials_test.go
-  sha: 6fec0a40297dc34585ca0bef86ac44c05084434bf3063a894b5ed3147619dbf1
+  sha: 20f474389368d677afe60114536a836a0180ac1c10dcc2d7c70bb5579f8b2bef
   type: file
 - keyword: func TestNoCredentialIsToldAtAStartThatCannotWork
   path: backend/cmd/credentials_test.go
-  sha: 6fec0a40297dc34585ca0bef86ac44c05084434bf3063a894b5ed3147619dbf1
+  sha: 20f474389368d677afe60114536a836a0180ac1c10dcc2d7c70bb5579f8b2bef
   type: file
 - keyword: func TestTheLogSaysWhyTheProviderCannotBeReached
   path: backend/internal/signin/provider_test.go
   sha: 0dc718b19551a5986e69caeb6bf3dcceb64ac6c9203ab9584a699b1e3a9c8eac
   type: file
-reviewed: jdXN960SOANf-Sl6fXnxxR3xNy91_z7KJYqyYCea5k4=
+reviewed: sQMbDSuCYSogpZP7ASpZAZG3fRnZo-hmhRknkqJnVvY=
 status: accepted
 text: |
   Given settings whose credentials are all known, some of them as a part of an address, and a person

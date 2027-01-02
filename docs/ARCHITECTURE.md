@@ -70,7 +70,8 @@ for, `status`, `now` or `run:<job>/<run>`, each whenever it changes. `/download/
 ## Reading Jenkins and bakery
 
 Nothing is inferred from a project's names. Four kinds of loop read, and none waits for another, so a slow run cannot hide that
-Jenkins is gone. The times are set so that a change is on an open page within the time SRS007 sets.
+Jenkins is gone. The times are set so that a change is on an open page within the time
+SRS007<!-- What is running --> sets.
 
 | Loop | How often | What it does |
 |---|---|---|

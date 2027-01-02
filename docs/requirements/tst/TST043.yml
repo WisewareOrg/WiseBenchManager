@@ -12,17 +12,17 @@ ref: ''
 references:
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
   path: backend/cmd/live_test.go
-  sha: a66f686f2dfe18c8f59942a8c1d2c544f4bbce3296eb372115f3c65b475389e7
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
   type: file
 - keyword: shows how far a test run is, and each test so far in the order they ran
   path: frontend/src/routes/run.spec.ts
-  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
+  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
   type: file
 - keyword: shows a run to its end while someone watches, with the same part chosen
   path: frontend/src/routes/run.spec.ts
-  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
+  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
   type: file
-reviewed: vknPeUIU8YFEIYHl6ua8rAPcvLqm508dh8CV21b86yg=
+reviewed: NCigb7Ghy0TaHeHeZV3wlUq32oHH-XEqg_OthC8jcyI=
 status: accepted
 text: |
   Given an open screen that shows a running test run. Let tests pass, fail, stop on an error and be

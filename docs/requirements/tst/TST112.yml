@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestWhatChangedSinceTheImageBefore
   path: backend/internal/store/products_test.go
-  sha: 76dc1dd459d9817c387adda6a8650691775bf8f3078bff6fcd9608b19c4890e5
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
   type: file
 - keyword: opens an image to what changed since the one before, where
   path: frontend/src/routes/images/images.spec.ts
-  sha: 2df959150e9d7f6716b43838259dce17b081cfd6ddffda10ba1ceb4930ec5315
+  sha: d01fb4f0081ceeaabe0c259f5d7b3d77cc27aa19ecc507d1a5f455fb1136009f
   type: file
-reviewed: 9h_J5qmjjp8h46aDrD4AsGXwY8hHy10g_By6CjuKB9I=
+reviewed: DsZJ61EW02hbYJd9-Qh7d49e84tO7m5Ee0SRWR-hdDw=
 status: accepted
 text: |
   Given an image in which, since the previous one of its name, one piece of software grew with a new

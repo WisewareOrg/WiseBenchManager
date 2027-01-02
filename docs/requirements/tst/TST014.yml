@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
   path: backend/cmd/live_test.go
-  sha: a66f686f2dfe18c8f59942a8c1d2c544f4bbce3296eb372115f3c65b475389e7
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
   type: file
 - keyword: keeps up by itself, and leaves as it is what was folded
   path: frontend/src/routes/now.spec.ts
-  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
   type: file
-reviewed: aF3jS-rwsEl6LdW_yGtkiTE2n8v-8UTFCkPYIreTSiA=
+reviewed: C0VNAxRa2Y-drtytQ7908DnTZ5KRSEBvx_0GwiqJDpo=
 status: accepted
 text: |
   Given an open screen that shows what is running. Let a build and a test run start, and later end,

@@ -12,18 +12,18 @@ ref: ''
 references:
 - keyword: func TestTheShareOfPasses
   path: backend/internal/store/insights_test.go
-  sha: 9ecc67b785c3b5e45e7616536761de854d8d14cbe4bed0884fac048ac20d7f52
+  sha: 650b7ced0b4ed6b3a9fe19d9cc94b3d3453e19cecd3b84646b4569390a24ba6f
   type: file
 - keyword: func TestTheLeastReliableTestStandsFirst
   path: backend/internal/store/insights_test.go
-  sha: 9ecc67b785c3b5e45e7616536761de854d8d14cbe4bed0884fac048ac20d7f52
+  sha: 650b7ced0b4ed6b3a9fe19d9cc94b3d3453e19cecd3b84646b4569390a24ba6f
   type: file
 - keyword: shows the tests in the order given, with their file, their share of passes
     and how each latest run ended
   path: frontend/src/routes/insights/insights.spec.ts
-  sha: 950b3956fce0b610d3c469dd91ba5ea0681549b0cce1eb9cd19db4c1e44bfc84
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
   type: file
-reviewed: UNmoRqW3OOGJmy-xxgId8DXnPS6zwF2ivmTglRD0QwU=
+reviewed: sjIweofmwlnICfdRlhkQauk5LoSkGDDMHbnvYu1LXO8=
 status: accepted
 text: |
   Given tests that passed in all, some and none of the past runs that carried them out, each in

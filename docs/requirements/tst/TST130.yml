@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestTheWaysToBothServers
   path: backend/cmd/main_test.go
-  sha: e0fe87df1d814d319e302d32192c70cf0aad4cbe167d918e7cb64e6dad8dd0d7
+  sha: 74d86ba1950c4b502d00995cc8ea034c9fbd942945832f6f5dae2301e1493207
   type: file
 - keyword: leads to the run in Jenkins for as long as it is there
   path: frontend/src/routes/run.spec.ts
-  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
+  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
   type: file
-reviewed: P7pUt00hMvcWgOtFA3hYXmRZWUsf9blAXhwvoTIFbWg=
+reviewed: hWrN5Coqe2zwvVOV_Vq_sGR7P8u1yppjN53YNvf3KVo=
 status: accepted
 text: |
   Given a CI server that people reach at another address than Souschef does, with a finished run, an
