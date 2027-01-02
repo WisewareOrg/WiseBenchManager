@@ -18,11 +18,11 @@ they ran. -->
     /** Its results so far. */
     results: Result[];
     now: number;
-    /** The test that is open; empty for none. */
+    /** The key of the result that is open; empty for none. */
     open: string;
-    onpress: (test: string) => void;
-    /** Opens a test that is pressed elsewhere than in the list. */
-    onfind: (test: string) => void;
+    onpress: (key: string) => void;
+    /** Opens a result that is pressed elsewhere than in the list. */
+    onfind: (key: string) => void;
   }
   const { run, of, tests, results, now, open, onpress, onfind }: Props = $props();
 

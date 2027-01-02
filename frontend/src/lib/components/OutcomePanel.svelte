@@ -18,11 +18,11 @@ order they ran. -->
     of: Named;
     tests: TestRun;
     now: number;
-    /** The test that is open; empty for none. */
+    /** The key of the result that is open; empty for none. */
     open: string;
-    onpress: (test: string) => void;
-    /** Opens a test that is pressed elsewhere than in the list. */
-    onfind: (test: string) => void;
+    onpress: (key: string) => void;
+    /** Opens a result that is pressed elsewhere than in the list. */
+    onfind: (key: string) => void;
     folded: boolean;
     onfold: (folded: boolean) => void;
   }

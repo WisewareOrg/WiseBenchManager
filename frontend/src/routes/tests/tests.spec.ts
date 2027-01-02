@@ -167,7 +167,8 @@ test('opens a test run that failed to its failures and their reasons, one at a t
 });
 
 test('lists one set of tests, only those that failed, and more on demand', async ({ page, souschef }) => {
-  const host = { part: 'apple.host', label: 'Host tests' };
+  /** A set that the pipeline calls what the page calls all of them. */
+  const host = { part: 'apple.host', label: 'All tests' };
   souschef.answers({
     [ROWS]: { rows: [row(5, host), failed(4), row(3)], next: 'older' },
     [OLDER]: { rows: [failed(2, host), row(1)], next: null },
@@ -177,13 +178,13 @@ test('lists one set of tests, only those that failed, and more on demand', async
   const tests = rows(list(page), 'Tests');
   await page.goto(HERE);
   await expect(tests).toHaveText([/orchard #5/, /orchard #4/, /orchard #3/]);
-  await expect(sets).toHaveText(['All tests', 'Board tests', 'Host tests']);
+  await expect(sets).toHaveText(['All tests', 'All tests', 'Board tests']);
   await expect(sets.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(press(page, 'All')).toHaveAttribute('aria-pressed', 'true');
 
-  await press(page, 'Host tests').click();
+  await sets.nth(1).click();
 
-  await expect(press(page, 'Host tests')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sets.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(sets.first()).toHaveAttribute('aria-pressed', 'false');
   await expect(tests).toHaveText([/orchard #5/]);
 
@@ -198,7 +199,7 @@ test('lists one set of tests, only those that failed, and more on demand', async
   await expect(tests).toHaveText([/orchard #2/]);
   await expect(press(page, 'More')).toBeHidden();
 
-  await press(page, 'All tests').click();
+  await sets.first().click();
   await expect(tests).toHaveText([/orchard #4/, /orchard #2/]);
 
   await press(page, 'All').click();

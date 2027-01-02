@@ -16,7 +16,8 @@ them or those that failed. -->
   }
   const { rows, onmore }: Props = $props();
 
-  const EVERY = 'All tests';
+  /** The choice of every set; no set has an empty name. */
+  const EVERY = '';
   const FAILED = 'Failed only';
   let set = $state(EVERY);
   let which = $state('All');
@@ -37,7 +38,13 @@ them or those that failed. -->
 
 {#snippet choices()}
   {#if sets.length > 1}
-    <Switch label="Set" options={[EVERY, ...sets]} chosen={set} onchoose={(chosen: string) => (set = chosen)} />
+    <Switch
+      label="Set"
+      options={[EVERY, ...sets]}
+      chosen={set}
+      words={(option: string) => option || 'All tests'}
+      onchoose={(chosen: string) => (set = chosen)}
+    />
   {/if}
   <Switch label="Shown" options={['All', FAILED]} chosen={which} onchoose={(chosen: string) => (which = chosen)} />
 {/snippet}

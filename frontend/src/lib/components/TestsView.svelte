@@ -20,21 +20,21 @@ them, or found there from its bar or from a value that it measured. -->
   }
   const { run, of, tests, test, now }: Props = $props();
 
-  /** The test that is open; empty for none. */
+  /** The key of the result that is open; empty for none. */
   let open = $state('');
   let folded = $state(false);
   let view: HTMLElement;
 
-  const press = (test: string): void => {
-    open = pressed(open, test);
+  const press = (key: string): void => {
+    open = pressed(open, key);
   };
 
-  /** Opens a test and goes to it. */
-  async function find(test: string): Promise<void> {
-    open = test;
+  /** Opens a result and goes to it. */
+  async function find(key: string): Promise<void> {
+    open = key;
     folded = false;
     await tick();
-    const row = view.querySelector(`[data-test="${CSS.escape(test)}"]`);
+    const row = view.querySelector(`[data-key="${CSS.escape(key)}"]`);
     row?.scrollIntoView({ block: 'nearest' });
     row?.querySelector('button')?.focus({ preventScroll: true });
   }

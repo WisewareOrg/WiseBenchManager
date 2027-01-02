@@ -11,8 +11,8 @@
     /** How many tests there are; null when nobody has said. */
     total: number | null;
     now: number;
-    /** Hears of a test whose bar is pressed. */
-    onpress: (test: string) => void;
+    /** Hears of a result whose bar is pressed, by its key. */
+    onpress: (key: string) => void;
   }
   const { results, total, now, onpress }: Props = $props();
 
@@ -23,7 +23,7 @@
     ...(toCome > 0 ? [{ word: 'still to come', colour: 'unmade' }] : []),
   ]);
   const bars = $derived(
-    ordered.map((result) => {
+    ordered.map(({ key, result }) => {
       const { words, tag } = resultName(result.name);
       const ms = took(result, now);
       const says = [`${words} ${tag}`.trim(), ...endedIn(result.outcome, ms)].join(', ');
@@ -32,7 +32,7 @@
         outcome: result.outcome,
         ms,
         onpress: () => {
-          onpress(result.test);
+          onpress(key);
         },
       };
     }),

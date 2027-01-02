@@ -44,7 +44,7 @@ its place in the log. -->
   {#if result.values.length > 0}
     <p class="caption">Measured</p>
     <ul class="list" aria-label="Measured">
-      {#each result.values as value (value.name)}
+      {#each result.values as value, i (i)}
         <li class="row value">
           <span class="name">{value.name}</span>
           <StandsOut look={lookOf(value.standing)} class={{ chip: lookOf(value.standing) }}>

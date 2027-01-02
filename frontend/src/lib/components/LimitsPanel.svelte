@@ -2,6 +2,7 @@
 behind each. A press leads to the test. -->
 <script lang="ts">
   import type { TestRun } from '#lib/boundary';
+  import { inOrder } from '#lib/results';
   import { amount, limitMeanings, thinnestFirst } from '#lib/values';
   import Key from './Key.svelte';
   import LimitWords from './LimitWords.svelte';
@@ -11,13 +12,17 @@ behind each. A press leads to the test. -->
 
   interface Props {
     tests: TestRun;
-    /** Hears of a test one of whose values is pressed. */
-    onpress: (test: string) => void;
+    /** Hears of a result one of whose values is pressed, by its key. */
+    onpress: (key: string) => void;
   }
   const { tests, onpress }: Props = $props();
 
   const values = $derived(
-    thinnestFirst((tests.results ?? []).flatMap((result) => result.values.map((value) => ({ ...value, result })))),
+    thinnestFirst(
+      inOrder(tests.results ?? []).flatMap(({ key, result }) =>
+        result.values.map((value) => ({ ...value, key, result })),
+      ),
+    ),
   );
 </script>
 
@@ -29,7 +34,7 @@ behind each. A press leads to the test. -->
           <button
             class="row value opens"
             onclick={() => {
-              onpress(value.result.test);
+              onpress(value.key);
             }}
           >
             <span class="name">

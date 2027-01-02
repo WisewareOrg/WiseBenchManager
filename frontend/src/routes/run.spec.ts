@@ -739,6 +739,27 @@ test('opens one test at a time, and shuts it when it is pressed again', async ({
   await expect(opener(page, /Dries/)).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('tells a test that ran twice in one test run apart', async ({ page, souschef }) => {
+  const again = result({ order: 3, ms: 2000, values: [value()] });
+  const results = [result(), result({ name: 'test_dries', order: 2 }), again];
+  gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, total: 3, results })] }));
+
+  await page.goto(testPage(JOB, '7', 'apple.check', again.test));
+  await expect(opened(page), 'its address opens the first').toContainText('1 of 3');
+
+  await opener(page, /Boots.* 2 s/).click();
+  await expect(opened(page)).toHaveCount(1);
+  await expect(opened(page)).toContainText('3 of 3');
+
+  await bar(page, /^Boots, passed, 41 s/).click();
+  await expect(opened(page)).toHaveCount(1);
+  await expect(opened(page)).toContainText('1 of 3');
+
+  await rows(panel(page, 'Room left to each limit'), 'Measured values').getByRole('button').click();
+  await expect(opened(page)).toHaveCount(1);
+  await expect(opened(page)).toContainText('3 of 3');
+});
+
 test('opens no test by a key that only passes its bar', async ({ page, souschef }) => {
   const results = [result({ order: 1 }), result({ name: 'test_wakes', order: 2 })];
   gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, results })] }));
@@ -808,7 +829,8 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
           unit: 'V',
           limits: [limited('max', 5, 'SRS001', 0.1), limited('min', 4.5, 'SRS012', 0.4)],
         }),
-        value({ name: 'noise', value: 12, unit: 'dB', limits: [], left: null, standing: null }),
+        value({ name: 'peak', value: 12, limits: [], left: null, standing: null }),
+        value({ name: 'peak', value: 512, unit: 'MB', limits: [], left: null, standing: null }),
       ],
     },
     says:
@@ -816,7 +838,7 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
       'Place 3 of 5 Started 09:01:12 Took 1 m 02 s Outcome failed Measured ' +
       'wake time 75 s at most 60 s SRS012 15 s beyond ' +
       'supply 4.9 V at most 5 V SRS001 0.1 V left at least 4.5 V SRS012 0.4 V left ' +
-      'noise 12 dB limit not recorded Open the log at this test',
+      'peak 12 s limit not recorded peak 512 MB limit not recorded Open the log at this test',
   },
   'one of which little is known': {
     of: { ms: null },

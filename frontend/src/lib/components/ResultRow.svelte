@@ -12,6 +12,8 @@ opens to all that is known of it. -->
 
   interface Props {
     run: Run;
+    /** What tells it from the others of its test run. */
+    key: string;
     result: Result;
     /** Its place among the tests of its test run, counted from 1; null when that is not known. */
     place: number | null;
@@ -21,10 +23,10 @@ opens to all that is known of it. -->
     open: boolean;
     onpress: () => void;
   }
-  const { run, result, place, total, now, open, onpress }: Props = $props();
+  const { run, key, result, place, total, now, open, onpress }: Props = $props();
 </script>
 
-<StandsOut as="li" look={fails(result) ? 'red' : null} data-test={result.test}>
+<StandsOut as="li" look={fails(result) ? 'red' : null} data-key={key}>
   <button class="row cells opens of-results" aria-expanded={open} onclick={onpress}>
     <Mark state={result.outcome} />
     <span class="minor">{place ?? ''}</span>

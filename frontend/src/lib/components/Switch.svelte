@@ -5,9 +5,11 @@
     label: string;
     options: string[];
     chosen: string | undefined;
+    /** What an option reads; itself by default. */
+    words?: (option: string) => string;
     onchoose: (option: string) => void;
   }
-  const { label, options, chosen, onchoose }: Props = $props();
+  const { label, options, chosen, words = (option) => option, onchoose }: Props = $props();
 </script>
 
 <div class="switch" role="group" aria-label={label}>
@@ -18,7 +20,7 @@
         onchoose(option);
       }}
     >
-      {option}
+      {words(option)}
     </button>
   {/each}
 </div>

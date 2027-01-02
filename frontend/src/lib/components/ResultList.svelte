@@ -10,9 +10,9 @@
     /** Its results so far. */
     results: Result[];
     now: number;
-    /** The test that is open; empty for none. */
+    /** The key of the result that is open; empty for none. */
     open: string;
-    onpress: (test: string) => void;
+    onpress: (key: string) => void;
   }
   const { run, tests, results, now, open, onpress }: Props = $props();
 
@@ -23,16 +23,17 @@
 </script>
 
 <ul class="list opening" aria-label="Results">
-  {#each inOrder(results) as result, i (result.test)}
+  {#each inOrder(results) as { key, result }, i (key)}
     <ResultRow
       {run}
+      {key}
       {result}
       place={placed(result) ? i + 1 : null}
       total={all}
       {now}
-      open={result.test === open}
+      open={key === open}
       onpress={() => {
-        onpress(result.test);
+        onpress(key);
       }}
     />
   {/each}

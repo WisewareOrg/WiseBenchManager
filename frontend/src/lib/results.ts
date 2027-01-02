@@ -28,8 +28,24 @@ export const meaningsOf = (results: Array<{ outcome: ResultOutcome }>): Meaning[
 /** Whether a test failed or stopped on an error. */
 export const fails = ({ outcome }: Pick<Result, 'outcome'>): boolean => outcome === 'failed' || outcome === 'error';
 
-/** In the order they ran. */
-export const inOrder = (results: Result[]): Result[] => [...results].sort((a, b) => a.order - b.order);
+/** A result with what tells it from the others of its test run. */
+export interface Keyed {
+  /** The test; each time but the first that it ran, with a number behind it. No test has a line break in its name. */
+  key: string;
+  result: Result;
+}
+
+/** In the order they ran. A test that ran more than once is there each time. */
+export function inOrder(results: Result[]): Keyed[] {
+  const times = new Map<string, number>();
+  return [...results]
+    .sort((a, b) => a.order - b.order)
+    .map((result) => {
+      const time = (times.get(result.test) ?? 0) + 1;
+      times.set(result.test, time);
+      return { key: time === 1 ? result.test : `${result.test}\n${String(time)}`, result };
+    });
+}
 
 /** How many tests have been carried out or skipped; one that is on, or was cut off, is not among them. */
 export const done = (results: Result[]): number =>
