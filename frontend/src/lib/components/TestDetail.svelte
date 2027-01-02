@@ -1,11 +1,11 @@
-<!-- @component A test in full: its file, how long it took in every past run, and why it failed where it did. -->
+<!-- @component A test in full: how long it took in every past run, and why it failed where it did. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { ask } from '#lib/ask';
   import { getTest, type PastResult, type Reliability } from '#lib/boundary';
   import { moment } from '#lib/format';
   import { getLive } from '#lib/live.svelte';
-  import { resultName, runAt, testFile } from '#lib/names';
+  import { resultName, runAt } from '#lib/names';
   import { testPage } from '#lib/paths';
   import { endedIn, fails, meaningsOf } from '#lib/results';
   import Key from './Key.svelte';
@@ -26,7 +26,6 @@
 </script>
 
 <div class="card">
-  <p class="minor" title={test}>{testFile(test)}</p>
   {#if history === null}
     <p class="missing">This history cannot be read.</p>
   {:else if history}
