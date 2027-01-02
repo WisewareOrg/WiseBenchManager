@@ -38,7 +38,7 @@ func buildsOn(run *mock.Run, machine string) *mock.Run {
 }
 
 func TestWhatEachMachineDoes(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		bigbox, rig1, oven := h.mock.Machine("bigbox"), h.mock.Machine("rig1"), h.mock.Machine("oven")
 		shed, rig2, rig3 := h.mock.Machine("shed"), h.mock.Machine("rig2"), h.mock.Machine("rig3")
 		var barn *mock.Machine

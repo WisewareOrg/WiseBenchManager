@@ -31,7 +31,7 @@ func seenSoon(t *testing.T, what string, at int64, happened time.Time) {
 }
 
 func TestWhatWasWaitedForIsShownAndCanBeLookedUp(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		const words = "Waiting for next available executor on ‘big’"
 		bigbox, rig := h.mock.Machine("bigbox", "big"), h.mock.Machine("rig1", "rig")
 		pear := h.mock.Bakes("pear", meadow)
@@ -116,7 +116,7 @@ func TestWhatWasWaitedForIsShownAndCanBeLookedUp(t *testing.T) {
 }
 
 func TestABuildThatIsStoppedPartOfTheWayIsFoundAsItWas(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.start()
 		pear := h.mock.Bakes("pear", orchard)
 		pear.Console.Checkout(pear.Lane, mock.Commit, mock.Message)
@@ -139,7 +139,7 @@ func TestABuildThatIsStoppedPartOfTheWayIsFoundAsItWas(t *testing.T) {
 		same(t, "the steps of its build", test.Did(h.built("pear", "1", "apple.compile")), "kernel compile passed, lib compile stopped; no load")
 		steps := h.built("pear", "1", "apple.compile").Steps
 		if len(steps) == 0 {
-			h.t.Fatal("its build has no steps")
+			t.Fatal("its build has no steps")
 		}
 		cut := steps[len(steps)-1]
 		same(t, "when the step that was on ended", int64(cut.Start)+cut.Ms, int64(is.EndedAt))
@@ -156,7 +156,7 @@ func TestWhetherAWaitWasSeen(t *testing.T) {
 		"the run is first seen 11 s after its start": {11 * time.Second, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				began := time.Now()
 				h.mock.Bakes("pear", orchard)
 				time.Sleep(c.late)
@@ -179,7 +179,7 @@ func TestWhetherAWaitWasSeen(t *testing.T) {
 }
 
 func TestARunThatNobodyWatchedIsNotSaidToHaveWaitedForNothing(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		run := h.mock.Run("apple", orchard)
 		c := run.Console
 		c.Plan(mock.PlacedPlan)
@@ -217,7 +217,7 @@ func TestWhichChangeIsANewCause(t *testing.T) {
 		"words that go, held by the same machine": {mock.PlacedPlan, []string{"one", ""}, []string{`machine, bigbox offline, "one"`}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				h.mock.Machine("bigbox", "big").Offline("Unplugged")
 				h.start()
 				run := h.mock.Run("apple", orchard)
@@ -238,7 +238,7 @@ func TestWhichChangeIsANewCause(t *testing.T) {
 
 // A pipeline can take a machine for a whole lane, before its first stage. Jenkins' queue then does not name the lane.
 func TestALaneThatWaitsForItsMachineBeforeItsFirstStage(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		const off = "machine, bigbox offline"
 		bigbox, rig := h.mock.Machine("bigbox", "big"), h.mock.Machine("rig1", "rig")
 		bigbox.Offline("Unplugged")
@@ -266,7 +266,7 @@ func TestALaneThatWaitsForItsMachineBeforeItsFirstStage(t *testing.T) {
 }
 
 func TestAMachineInTheHandsOfARunThatCannotBeRead(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.mock.Fail("/jenkins/job/pear/1", mock.Refuses)
 		h.mock.Machine("bigbox", "big").Use(h.mock.Run("pear", meadow))
 		run := h.mock.Run("apple", orchard)
@@ -302,7 +302,7 @@ func TestWhichPartUsesTheMachineIsANewCauseOnlyWhenBothAreKnown(t *testing.T) {
 		}, []string{"machine, bigbox used by pear 1 apple.compile", "machine, bigbox used by pear 1 apple.check"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				user := h.mock.Bakes("pear", meadow)
 				h.mock.Machine("bigbox", "big").Use(user.Run)
 				run := h.mock.Run("apple", orchard)
@@ -322,7 +322,7 @@ func TestWhichPartUsesTheMachineIsANewCauseOnlyWhenBothAreKnown(t *testing.T) {
 }
 
 func TestAWaitGoesOnAfterARestartWhileItsRunCannotBeRead(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		const apple, off = "/jenkins/job/apple/1", "machine, bigbox offline"
 		h.mock.Machine("bigbox", "big").Offline("Unplugged")
 		h.start()
@@ -351,7 +351,7 @@ func TestAWaitGoesOnAfterARestartWhileItsRunCannotBeRead(t *testing.T) {
 }
 
 func TestRunsThatHaveNotStarted(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.mock.Ended("group/orchard", orchard, "SUCCESS")
 		h.mock.Ended("pear", orchard, "SUCCESS")
 		h.start()
@@ -404,7 +404,7 @@ func TestAStoredWaitAndAStorageThatGoesBeforeItIsRead(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				bigbox := h.mock.Machine("bigbox", "big")
 				bigbox.Use(h.mock.Bakes("pear", meadow).Run)
 				run := h.mock.Run("apple", orchard)
@@ -424,7 +424,7 @@ func TestAStoredWaitAndAStorageThatGoesBeforeItIsRead(t *testing.T) {
 				// While Jenkins hangs, Souschef asks the storage for nothing, so it is gone before anything is read.
 				h.mock.Fail("/jenkins", mock.Hangs)
 				h.start()
-				back := test.Gone(h.t, h.database)
+				back := test.Gone(t, h.database)
 				starts := func() {
 					bigbox.Online()
 					bigbox.Use(run)

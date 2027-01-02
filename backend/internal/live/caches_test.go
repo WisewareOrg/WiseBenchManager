@@ -37,7 +37,7 @@ func fills(caches []boundary.Cache) map[string]string {
 }
 
 func TestWhatFillsEachBuildCache(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.mock.Cache("field", "sstate")
 		first, second, sources := h.mock.Cache("orchard", "sstate"), h.mock.Cache("meadow", "sstate"), h.mock.Cache("orchard", "downloads")
 		first.Put(output("kernel", "6.1"), 200)
@@ -87,7 +87,7 @@ func TestBuildCachesWhoseContentsAreNotAllKnown(t *testing.T) {
 		"it holds nothing":          {"sstate", nil, "0: []"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				cache := h.mock.Cache("orchard", c.kind)
 				for key, size := range c.held {
 					cache.Put(key, size)
@@ -115,7 +115,7 @@ func TestABuildCacheIsLostAndComesBack(t *testing.T) {
 		"bakery is off":               {"/bakery", true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				one, other := h.mock.Cache("orchard", "sstate"), h.mock.Cache("meadow", "sstate")
 				one.Quota(1000)
 				one.Put("first", 100)
@@ -169,7 +169,7 @@ func TestABuildCacheIsLostAndComesBack(t *testing.T) {
 func TestABuildCacheThatCouldNeverBeRead(t *testing.T) {
 	for name, how := range map[string]mock.How{"it refuses": mock.Refuses, "it hangs": mock.Hangs, "it makes no sense": mock.Nonsense} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				const contents = bakeries + "/orchard/backends/sstate"
 				h.mock.Cache("orchard", "sstate").Put("first", 100)
 				h.mock.Cache("meadow", "sstate").Put("first", 7)
@@ -201,7 +201,7 @@ func TestWhetherItIsKnownWhichBuildCachesThereAre(t *testing.T) {
 		"bakery has not answered a single time": {func(h *reader) { h.mock.Fail("/bakery", mock.Refuses) }, "not known"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				c.before(h)
 				h.start()
 				h.Watch()
@@ -219,7 +219,7 @@ func TestWhetherItIsKnownWhichBuildCachesThereAre(t *testing.T) {
 }
 
 func TestAScreenThatIsOpenedLongAfterTheLastOne(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		cache := h.mock.Cache("orchard", "sstate")
 		cache.Put("first", 100)
 		h.start()
@@ -255,7 +255,7 @@ func images(i boundary.KeptImages) string {
 }
 
 func TestTheSpaceOfTheKeptImages(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		var first, second, third *mock.Run
 		h.start()
 		h.Watch()
@@ -308,7 +308,7 @@ func TestTheSpaceOfImagesThatAreNotAllKnown(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
 				h.mock.Keeps("pear", orchard, c.plan, c.files).End("SUCCESS")
 				if c.lost != "" {

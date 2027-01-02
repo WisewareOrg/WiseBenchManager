@@ -20,7 +20,7 @@ func TestJenkinsIsLostAndComesBack(t *testing.T) {
 		"it makes no sense": {mock.Nonsense, "Jenkins sent an answer that cannot be read"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				h.mock.Ended("clover", meadow, "SUCCESS")
 				pear := h.mock.Bakes("pear", orchard)
 				h.start()
@@ -57,7 +57,7 @@ func TestJenkinsIsLostAndComesBack(t *testing.T) {
 }
 
 func TestSouschefStartsWhileJenkinsIsLost(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.mock.Fail("/jenkins", mock.Hangs)
 		h.mock.Machine("bigbox")
 		h.start()
@@ -80,7 +80,7 @@ func TestSouschefStartsWhileJenkinsIsLost(t *testing.T) {
 func TestJenkinsIsLostWhenAnyOfItIs(t *testing.T) {
 	for _, path := range []string{"/jenkins/api/json", "/jenkins/computer", "/jenkins/queue"} {
 		t.Run(path, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				h.start()
 				h.wait()
 
@@ -114,7 +114,7 @@ func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell(t *testing.T) {
 		"the sizes of its files cannot be read": {pear + "/wfapi/artifacts", mock.Refuses, "Jenkins answered HTTP 500", true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				h.mock.Ended("clover", meadow, "SUCCESS")
 				unread, other := h.mock.Bakes("pear", orchard), h.mock.Bakes("apple", orchard)
 				if !c.seen {
@@ -154,7 +154,7 @@ func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell(t *testing.T) {
 func TestARunThatEndsWhileItCannotBeRead(t *testing.T) {
 	for name, path := range map[string]string{"nothing of it": "/jenkins/job/pear/1", "not its test report": "/jenkins/job/pear/1/testReport"} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				pear := h.mock.Bakes("pear", orchard)
 				h.start()
 				h.wait()
@@ -188,7 +188,7 @@ func TestARunThatVanishesWhileItGoesOnEndsAtItsLastOutput(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				pear := h.mock.Bakes("pear", orchard)
 				last := time.Now().UnixMilli()
 				h.start()
@@ -235,7 +235,7 @@ func TestAStageThatJenkinsTellsOfNoMoreStandsAsItDid(t *testing.T) {
 			[]string{"pear 1: apple.compile failed, 2 of 5", "pear 1: apple.check notrun"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				pear := h.mock.Bakes("pear", orchard)
 				h.start()
 				pear.Says(mock.TaskEnds("lib", "compile"), mock.Closes)
@@ -261,7 +261,7 @@ func TestAStageThatJenkinsTellsOfNoMoreStandsAsItDid(t *testing.T) {
 // The files of a run can be read later than its end, and then all of the run is read once more.
 func TestAStoredStateIsNotLostToAStageThatJenkinsTellsOfNoMore(t *testing.T) {
 	const records = "records/apple.tar.gz"
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		pear := h.mock.Bakes("pear", orchard)
 		pear.Keep(records, mock.Recorded("0.5", "1"))
 		h.mock.Fail("/jenkins/job/pear/1/artifact/"+records, mock.Refuses)
@@ -307,7 +307,7 @@ func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 			[]string{"pear 1: apple.compile passed, 1 of 1", "pear 1: apple.check failed, test_1 failed, test_2 unfinished"}, kernel},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				console := h.mock.Run("pear", orchard).Console
 				console.Plan(mock.BakePlan)
 				lane := console.Branch("apple")
@@ -324,7 +324,7 @@ func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 
 				same(t, "the past", h.runs(orchard), []string{"pear 1 " + c.state})
 				same(t, "its parts", test.Described(h.finished("pear", "1")), c.parts)
-				same(t, "what was made again for that kind of machine", *stored(h.past.Rebuilt(h.t.Context(), orchard, "apple"))(t), c.again)
+				same(t, "what was made again for that kind of machine", *stored(h.past.Rebuilt(t.Context(), orchard, "apple"))(t), c.again)
 			})
 		})
 	}
@@ -332,7 +332,7 @@ func TestWhatWasOnWhenJenkinsLostTheRun(t *testing.T) {
 
 // A pipeline need not ask for times in its log; then a line counts from when it arrived.
 func TestWorkWithoutTimesInItsLogFallsSilent(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.start()
 		run := h.mock.Run("pear", orchard)
 		c := run.Console
@@ -416,7 +416,7 @@ func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 		"a build in a test had ended without one": {bakesInATest(mock.Closes), nil, passes, "passed", []string{}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				h.start()
 				run := c.runs(h.mock)
 				h.wait()

@@ -68,7 +68,7 @@ func TestWhichBuildARebuildIsComparedWith(t *testing.T) {
 			map[string]string{"plate": "plate package SRC_URI"}},
 		{"the other product, with the flour that changed long ago", bake("apple sdk", "bread", mock.Passes, versions{"flour": "3"}), map[string]string{"bread": flourChanged}},
 	}
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.start()
 		for n, c := range builds {
 			h.starts(c.build)()
@@ -94,7 +94,7 @@ func TestWhichBuildARebuildIsComparedWith(t *testing.T) {
 }
 
 func TestAnOlderRunThatEndsAfterANewerOne(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		flour := func(version string) mock.Bake {
 			return bake("apple image", "cake", mock.Passes, versions{"flour": version})
 		}
@@ -116,7 +116,7 @@ func TestAnOlderRunThatEndsAfterANewerOne(t *testing.T) {
 }
 
 func TestTheStorageFailsWhileCausesAreWorkedOut(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		const archive = "/jenkins/job/apple/2/artifact"
 		for _, flour := range []string{"1", "2"} {
 			h.starts(bake("apple image", "cake", mock.Passes, versions{"flour": flour}))()

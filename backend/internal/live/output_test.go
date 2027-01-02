@@ -42,7 +42,7 @@ func (h *reader) printed(job, run string) map[string][]string {
 }
 
 func TestWhatTestsSideBySideHaveWritten(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		const first, second = "checks/test_a.py::test_1", "checks/test_a.py::test_2"
 		on := func(id string, lines ...string) []string {
 			return append([]string{fmt.Sprintf("the run has %s, lines: %d", id, len(lines)), "the output is of " + id}, lines...)
@@ -115,7 +115,7 @@ func TestWhoseLinesTheyAre(t *testing.T) {
 		"no session has begun":                  {mock.Pytest()[:1], nobody},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				console := h.mock.Run("apple", orchard).Console
 				console.Plan(`{"lanes":[{"lane":"apple","steps":[{"id":"check","kind":"test"}]}]}`)
 				console.Step(console.Stage(console.Branch("apple"), "check (apple)", "rig1"), c.log...)

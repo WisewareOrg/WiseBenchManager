@@ -45,7 +45,7 @@ type reader struct {
 }
 
 // onMockClock runs a test with upstreams that hold nothing and a Live that is not started yet.
-func onMockClock(t *testing.T, tell func(h *reader)) {
+func onMockClock(t *testing.T, tell func(t *testing.T, h *reader)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		m := mock.Empty()
@@ -56,7 +56,7 @@ func onMockClock(t *testing.T, tell func(h *reader)) {
 			bakery:  &upstream.Bakery{URL: "http://upstream.example.com/bakery", Org: "org", Transport: over},
 		}
 		t.Cleanup(func() { h.stop() })
-		tell(h)
+		tell(t, h)
 	})
 }
 

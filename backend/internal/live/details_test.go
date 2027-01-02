@@ -15,7 +15,7 @@ import (
 
 // What two builds are compared by is tested in store. Here it is what reaches it of the log and the records of each.
 func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		for _, version := range []string{"1", "2"} {
 			run := h.mock.Run("apple", orchard)
 			run.Console.Plan(`{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","makes":[` +
@@ -38,7 +38,7 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 		h.wait()
 
 		second := h.built("apple", "2", "apple.compile")
-		builds := stored(h.past.Builds(h.t.Context(), orchard, "apple", "0"))(t).Rows
+		builds := stored(h.past.Builds(t.Context(), orchard, "apple", "0"))(t).Rows
 
 		if len(builds) != 2 {
 			t.Fatalf("builds %+v, want two", builds)
@@ -51,7 +51,7 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 		}})
 		same(t, "outputs it looked for and found", builds[0].Lookups, &boundary.Lookups{Wanted: 4, Found: 3})
 		same(t, "the outputs it made again", second.Outputs, []boundary.Output{{Software: "kernel", Step: "package"}})
-		made := stored(h.past.Rebuilt(h.t.Context(), orchard, "apple"))(t)
+		made := stored(h.past.Rebuilt(t.Context(), orchard, "apple"))(t)
 		same(t, "what was made again for that kind of machine", made, &boundary.MadeAgain{Runs: 2, Software: []boundary.SoftwareMadeAgain{{Software: "kernel", Ms: 60_000, Runs: 2}}})
 		same(t, "the layer that changed", second.Layers, []boundary.ProductLayers{{
 			Product: "orchard-image", Count: new(2), Since: &boundary.BuildPlace{Job: "apple", Run: "1", Part: "apple.compile"},
@@ -69,7 +69,7 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 	const archive = "records/apple.tar.gz"
 	for name, how := range map[string]mock.How{"Jenkins refuses it": mock.Refuses, "Jenkins hangs": mock.Hangs, "it breaks off": mock.BreaksOff} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				run := h.mock.Run("apple", orchard)
 				run.Keep(archive, mock.Recorded("0.5", "1"))
 				run.Baked(run.Console.Branch("apple"), "compile")
@@ -89,7 +89,7 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 		})
 	}
 	t.Run("it is damaged or holds too much", func(t *testing.T) {
-		onMockClock(t, func(h *reader) {
+		onMockClock(t, func(t *testing.T, h *reader) {
 			for job, pack := range map[string]func(files map[string]string) []byte{
 				"apple": mock.Packed, "pear": func(map[string]string) []byte { return []byte("no archive") },
 				"plum": func(files map[string]string) []byte {
@@ -113,7 +113,7 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 		})
 	})
 	t.Run("only its signatures are damaged", func(t *testing.T) {
-		onMockClock(t, func(h *reader) {
+		onMockClock(t, func(t *testing.T, h *reader) {
 			var logged strings.Builder
 			log.SetOutput(&logged)
 			t.Cleanup(func() { log.SetOutput(os.Stderr) })
@@ -128,7 +128,7 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 			h.wait()
 
 			same(t, "what the build did", test.Did(h.built("apple", "1", "apple.compile")), mock.BitbakeDid+"; processor 0.5")
-			same(t, "its dependencies", stored(h.past.Graph(h.t.Context(), "apple", "1", "apple.compile"))(t).Software, []string(nil))
+			same(t, "its dependencies", stored(h.past.Graph(t.Context(), "apple", "1", "apple.compile"))(t).Software, []string(nil))
 			same(t, "how often Jenkins was asked for the archive", h.mock.Asked("/jenkins/job/apple/1/artifact"), 1)
 			if got := strings.Count(logged.String(), archive+" of apple #1: the signatures cannot be read"); got != 1 {
 				t.Errorf("%d lines in the log tell of the damaged signatures, want 1:\n%s", got, logged.String())
@@ -138,7 +138,7 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 }
 
 func TestEachBuildHasItsOwnArchive(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		run := h.mock.Run("apple", orchard)
 		c := run.Console
 		apple := c.Branch("apple")

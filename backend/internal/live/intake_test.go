@@ -16,7 +16,7 @@ import (
 )
 
 func TestEveryPastRunIsListedUnderItsProject(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.mock.Ended("apple", "", "FAILURE") // before it had fetched the source
 		h.mock.Ended("pear", "https://reader:secret@git.example/group/orchard.git", "ABORTED")
 		h.mock.Ended("fields/clover", meadow, "SUCCESS")
@@ -28,7 +28,7 @@ func TestEveryPastRunIsListedUnderItsProject(t *testing.T) {
 		h.wait()
 
 		names := map[string]string{}
-		for _, p := range stored(h.past.Projects(h.t.Context()))(t) {
+		for _, p := range stored(h.past.Projects(t.Context()))(t) {
 			names[p.Project] = p.Name
 		}
 		same(t, "projects and their names", names, map[string]string{
@@ -43,7 +43,7 @@ func TestEveryPastRunIsListedUnderItsProject(t *testing.T) {
 func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole(t *testing.T) {
 	for name, how := range map[string]mock.How{"Jenkins refuses it": mock.Refuses, "Jenkins hangs": mock.Hangs} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				h.mock.Ended("apple", orchard, "SUCCESS")
 				h.mock.Ended("clover", meadow, "FAILURE")
 				h.mock.Ended("pear", orchard, "ABORTED")
@@ -66,7 +66,7 @@ func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole(t *testing.T) {
 }
 
 func TestARunThatGoesBeforeItCouldBeReadStaysListed(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		const details = "/jenkins/job/apple/1"
 		run := h.mock.Ended("apple", orchard, "FAILURE")
 		h.mock.Fail(details, mock.Refuses)
@@ -87,7 +87,7 @@ func TestARunThatGoesBeforeItCouldBeReadStaysListed(t *testing.T) {
 func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
 	for name, answered := range map[string]bool{"the run is then read": true, "Jenkins never answers": false} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				const older = "/jenkins/job/apple/1"
 				h.mock.Ended("apple", orchard, "FAILURE")
 				h.mock.Ended("clover", meadow, "SUCCESS")
@@ -117,7 +117,7 @@ func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
 }
 
 func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		const plan = `{"lanes":[{"lane":"velvet-9","steps":[{"id":"knit","kind":"build","label":"Knit the cloth"},` +
 			`{"id":"tug","kind":"test","label":"Tug at the seams"}]}]}`
 		const job, source = "mill/loom", "https://git.example/weavers/tapestry.git"
@@ -154,7 +154,7 @@ func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
 		weave(second, false)
 		h.wait()
 
-		projects := stored(h.past.Projects(h.t.Context()))(t)
+		projects := stored(h.past.Projects(t.Context()))(t)
 		if len(projects) != 1 || len(projects[0].Machines) != 1 {
 			t.Fatalf("projects %+v, want one with one kind of machine", projects)
 		}
@@ -178,7 +178,7 @@ func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
 }
 
 func TestAMeasuredValueIsKeptWithItsRun(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		h.start()
 		run := h.mock.Run("apple", orchard)
 		check := run.Console.Stage(run.Console.Branch("apple"), "check (apple)", "rig")
@@ -208,14 +208,14 @@ func (h *reader) assertKeeping(when, want string) {
 func TestAnEndedRunThatCannotBeKept(t *testing.T) {
 	for name, trouble := range test.Troubles {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				h.mock.Ended("pear", orchard, "SUCCESS")
 				h.mock.Hide("pear")
 				h.start()
 				h.wait()
 				h.assertKeeping("before the trouble", test.FiguresKept)
 
-				back := trouble(h.t, h.database)
+				back := trouble(t, h.database)
 				h.mock.Show("pear")
 				h.wait()
 
@@ -235,7 +235,7 @@ func TestAnEndedRunThatCannotBeKept(t *testing.T) {
 func TestARunWhoseDataTheStorageRefusesHoldsUpNoOther(t *testing.T) {
 	for name, code := range map[string]string{"a number out of range": "22003", "a key that is taken": "23505", "a limit exceeded": "54000"} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				const details = "/jenkins/job/clover/1"
 				const refused = "the storage refuses the figures of clover #1"
 				var logged strings.Builder
@@ -280,33 +280,33 @@ func TestARunThatJenkinsDeletesBeforeItCouldBeKept(t *testing.T) {
 	const details = "/jenkins/job/pear/1"
 	for name, c := range map[string]struct {
 		// meets makes Souschef come as far with the run as the name says while the storage is gone.
-		meets func(h *reader) (back func())
+		meets func(t *testing.T, h *reader) (back func())
 		under string
 	}{
-		"it was only found": {func(h *reader) func() {
+		"it was only found": {func(t *testing.T, h *reader) func() {
 			h.mock.Hide("pear")
 			h.start()
 			h.wait()
-			back := test.Gone(h.t, h.database)
+			back := test.Gone(t, h.database)
 			h.mock.Show("pear")
 			return back
 		}, "pear"},
-		"it was read whole": {func(h *reader) func() {
+		"it was read whole": {func(t *testing.T, h *reader) func() {
 			h.mock.Fail(details, mock.Hangs)
 			h.start()
 			synctest.Wait()
 			if h.mock.Asked(details) == 0 {
-				h.t.Fatal("the run is not being read")
+				t.Fatal("the run is not being read")
 			}
-			back := test.Gone(h.t, h.database)
+			back := test.Gone(t, h.database)
 			h.mock.Mend(details)
 			return back
 		}, orchard},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				run := h.mock.Ended("pear", orchard, "FAILURE")
-				back := c.meets(h)
+				back := c.meets(t, h)
 				h.wait()
 				h.assertKeeping("before Jenkins deletes the run", test.FiguresNotKept)
 
@@ -386,7 +386,7 @@ func TestEachCommitHasItsOwnMessage(t *testing.T) {
 		}
 		return out
 	}
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		builds := func(commit, message string) *mock.Run {
 			run := h.mock.Run("apple", orchard)
 			apple := run.Console.Branch("apple")
@@ -429,7 +429,7 @@ func TestEachCommitHasItsOwnMessage(t *testing.T) {
 
 // Its end is stored at once, but what it left is read later, and by then Jenkins can have deleted it.
 func TestFilesThatGoBeforeTheEndOfTheirRunIsRead(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		pear := h.mock.Bakes("pear", orchard)
 		pear.Console.Archive(pear.Compile, "Archiving artifacts")
 		pear.Keep(image, []byte("image"))
@@ -449,7 +449,7 @@ func TestFilesThatGoBeforeTheEndOfTheirRunIsRead(t *testing.T) {
 }
 
 func TestAFileWhoseSizeJenkinsDoesNotGive(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		run := h.mock.Run("apple", orchard)
 		run.Keep(image, []byte("image"))
 		run.End("SUCCESS")
@@ -510,7 +510,7 @@ func TestWhatIsSaidOfLogsAndFiles(t *testing.T) {
 		}, "log kept, " + image + " kept", false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			onMockClock(t, func(h *reader) {
+			onMockClock(t, func(t *testing.T, h *reader) {
 				run := h.mock.Run("apple", orchard)
 				c.runs(run)
 				run.End("SUCCESS")
@@ -535,7 +535,7 @@ func TestWhatIsSaidOfLogsAndFiles(t *testing.T) {
 // Only the list of all runs, every ten minutes, can tell that so old a run without files was deleted. When the storage
 // is gone just then, nobody waits ten minutes more.
 func TestWhatIsDeletedWhileTheStorageIsGoneIsMarkedOnceItIsBack(t *testing.T) {
-	onMockClock(t, func(h *reader) {
+	onMockClock(t, func(t *testing.T, h *reader) {
 		old := h.mock.Run("apple", orchard)
 		old.End("SUCCESS")
 		for range 100 {
