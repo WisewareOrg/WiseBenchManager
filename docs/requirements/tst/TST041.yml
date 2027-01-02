@@ -1,33 +1,24 @@
-active: true
+active: false
 derived: false
 header: |
-  Thin and wide margins
+  Pending: Thin and wide margins
 level: 1.7.1
 links:
-- SRS027: c-BZWNoMoHuHo4EhcGeDEAJjaEVvb2WdEpLoF-j3iBI=
+- SRS027: QAox8c2FOuFjr7twZiCB_w9IX6XsQAf1V2jqq8ElbRg=
 normative: true
 rationale: |
-  Values in different units are easily ranked by their bare numbers, which says nothing.
+  Values in different units are easily ranked by their bare numbers, which says nothing. It waits for
+  a test of the one ranking that holds every value with a limit.
 ref: ''
-references:
-- keyword: func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart
-  path: backend/internal/store/insights_test.go
-  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
-  type: file
-- keyword: shows the values in the order given, with their requirement, their test
-    and what was left in each run
-  path: frontend/src/routes/insights/insights.spec.ts
-  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
-  type: file
-reviewed: SVZLmH9BpgntKnnDX_7eRxNBFcH81MQ5BqtqtWlvFUU=
-status: accepted
+reviewed: maRX71ZJ9SE2vCbjwFL7zC1SOGbHuN9B4zdWX9qMcSk=
+status: proposed
 text: |
   Given measured values of two projects in different units, some beyond a limit, one exactly at its
   limit and some inside, for limits that are a maximum, limits that are a minimum, values that have
-  both, one of which has a minimum of zero, values whose only limit is zero, and limits above and
-  below zero, ranked differently on two kinds of machine. Look at the ranking for each project and
-  kind of machine. Expect all of its own values with a limit other than zero and no others, in the
-  order of the share each had left when last measured, least first.
+  both, and limits above and below zero, with one value that has no limit, ranked differently on two
+  kinds of machine. Look at the ranking for each project and kind of machine. Expect all of its own
+  values with a limit and no others, in the order of the share each had left when last measured,
+  least first.
 verification-justification: |
   Test. It settles the order over known values; it does not settle the order of values with equal
   shares.

@@ -7,17 +7,18 @@ links:
 - SYS001: 3WjBNNzA_sAe1zdnqSPrerd66VGrqoVdDvsRwsswdJQ=
 normative: true
 rationale: |
-  The thinnest margin is where a requirement is most likely to be broken next. Taking a share of the
-  limit lets values in different units be compared.
+  The values at the top are where a requirement is already broken or most likely to be broken next.
+  Shares let values in different units be compared, and a limit of zero, which has none, can only be
+  kept or broken.
 ref: ''
-reviewed: NcLMdsSoNAji-qvT0ZsoSOkMI5byL3HMH1YxtJu-GtY=
-status: accepted
+reviewed: hyKUEmUgrf3j4U_0xmtfl9soNrGKIubB7Jjt4E084Fw=
+status: proposed
 text: |
-  For each project and kind of machine, Souschef shall rank the measured values with a limit other
-  than zero, of the tests held there by any past run in the 30 days up to the latest past run that
-  held a test there, by the share of a limit that each had left when last measured there in a past
-  run, least first.
+  For each project and kind of machine, Souschef shall rank the measured values with a limit, of the
+  tests held there by any past run in the 30 days up to the latest past run that held a test there,
+  as each was last measured there in a past run: those beyond a limit of zero first, the others by
+  the share of a limit left, least first, and those without such a share last.
 verification-justification: |
-  Test. Its checks compare the ranking with known values; they do not tell how well a limit of zero
-  is kept, nor notice a value that a test has stopped measuring.
+  Test. Its checks compare the ranking with known values; they do not settle the order of values that
+  rank alike, nor notice a value that a test has stopped measuring.
 verification-method: test
