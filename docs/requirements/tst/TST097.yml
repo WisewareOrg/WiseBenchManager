@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  One and several failed steps
+level: 5.3.1
+links:
+- SRS060: 2RWZciuh8zu7yIT3KkYpsLSmUtzmrlF5b9px5uCXBfk=
+normative: true
+rationale: |
+  When several steps fail, the first reason found is often not the one that matters.
+ref: ''
+references:
+- keyword: func TestTheReasonOfEachFailedStep
+  path: backend/internal/bitbake/bitbake_test.go
+  sha: a158797e70539f80036605799ff45b71aa307b2ce34cdbbfc72fd977bbfac3f6
+  type: file
+- keyword: shows the failed steps of a build above all else of it
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+- keyword: shows the whole of a long reason on demand
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: 7Sp31ryAOAo682XYu0ryNWk-1xdO6PzXJttp6ytN27Q=
+status: accepted
+text: |
+  Given a build in which one step failed, one in which several failed, and one whose failed step
+  gave a reason of many lines. Look at each build. Expect the whole of each reason, with the step
+  that gave it.
+verification-justification: |
+  Test. It settles that each reason is complete and in its place; it does not tell which of several
+  came first.
+verification-method: test

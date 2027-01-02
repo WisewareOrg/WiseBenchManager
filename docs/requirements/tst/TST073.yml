@@ -1,0 +1,43 @@
+active: true
+derived: false
+header: |
+  Failures in their place
+level: 2.13.1
+links:
+- SRS044: FHJinb7KSaw2TwrClBq4ZOg06luDJ8AuencNHPwIvWM=
+normative: true
+rationale: |
+  A failure that is taken out of its place no longer shows what ran before it.
+ref: ''
+references:
+- keyword: func TestTheResultsOfATestRun
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: shows every result of a past test run in the order they ran, and each failure
+    with its whole reason
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: shows how far a test run is, and each test so far in the order they ran
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: func TestARowSaysWhatItsPartDid
+  path: backend/internal/store/store_test.go
+  sha: e3187e37db551cdd3b0aa3db4f1d8d54fa6e6614034589230b437095fbf98dfc
+  type: file
+- keyword: draws each test higher the longer it took
+  path: frontend/src/routes/tests/tests.spec.ts
+  sha: 6f7dfb1db9781a089c5188a512863c98829f359cc52f2dbbf33813580693b234
+  type: file
+reviewed: b5ccZ3T78USWzTrgAu9CsD7QF0TJTO5aodRcc2m-TGU=
+status: accepted
+text: |
+  Given a finished test run and a running one, in both of which tests failed or stopped on an error
+  after others had passed or been skipped. Look at every list of their results. Expect the results in
+  the order in which the tests ran, each failure in its place among them.
+verification-justification: |
+  Test. It settles the order for a test run that has finished and for one that goes on; it does not
+  cover tests that run at the same time.
+verification-method: test

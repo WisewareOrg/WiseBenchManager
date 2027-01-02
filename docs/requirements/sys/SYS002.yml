@@ -1,0 +1,22 @@
+active: true
+derived: false
+header: |
+  One place for every run
+level: 2.0
+links: []
+normative: true
+rationale: |
+  What a run leaves is otherwise spread over several tools, and a person has to know where to look
+  for each piece. The CI server can hold several projects, and those that build in other ways than
+  with Yocto are left out.
+ref: ''
+reviewed: YEV5nWY-z5Qx_0tvw3ZloSMEVvuIt4rSNiDy1Nf8m9o=
+status: accepted
+text: |
+  Souschef shall give a read-only view of the data and files of every run of any Yocto project on the
+  CI server, in one place.
+verification-justification: |
+  Test. It rests on the checks beneath it of which runs are there, what is shown of each, its log
+  and files, what is still shown when something fails, that the CI server is left unchanged, and a
+  project never met before; that project samples the ones there could be.
+verification-method: test

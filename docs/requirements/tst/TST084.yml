@@ -1,0 +1,27 @@
+active: true
+derived: false
+header: |
+  Fewer and more runs than count
+level: 1.2.3
+links:
+- SRS002: MBJHUDcrRVkuxyIncedN32t9wP-BodF9vbBTr4Vr5Jo=
+normative: true
+rationale: |
+  One run too many or too few is not noticed in a share by looking at it.
+ref: ''
+references:
+- keyword: func TestTheShareOfPasses
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+reviewed: 0vMgurKqLisbKPWe7RRR7lP3vgk96w3s9aNgROuijdE=
+status: accepted
+text: |
+  Given a test carried out in one run fewer than the stated number, one carried out in exactly that
+  number and one carried out in one run more, each of which failed only in its first run, and a test
+  skipped in some of its latest runs. Look at their shares. Expect the first failure to count for
+  the first two tests and not for the third, and the skipped runs of the last to be made up for by
+  earlier ones.
+verification-justification: |
+  Test. It settles which runs count; it does not settle whether that number is well chosen.
+verification-method: test

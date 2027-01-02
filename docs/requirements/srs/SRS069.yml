@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  What each machine is doing
+level: 3.8
+links:
+- SYS003: CExoTxfMVCrUEjlMxmKmCMO-RZjvUAxA3pjJR13oWKs=
+normative: true
+rationale: |
+  Runs share the machines, so a person who plans one wants to know what each of them is taken up
+  with. A list of what is running does not show the machines that do nothing.
+ref: ''
+reviewed: 1eew7PBsuz1zre_6lfIWFcvkTFKB3Wqz5aTO7F0Q4IA=
+status: accepted
+text: |
+  On an open screen, Souschef shall show for each machine whether it is idle, offline or busy, and
+  which builds or test runs it is working on, within 10 s of a change.
+verification-justification: |
+  Test. Its checks compare what is shown with what the CI server was made to give each machine; a
+  machine that has broken down without the CI server noticing is not found.
+verification-method: test

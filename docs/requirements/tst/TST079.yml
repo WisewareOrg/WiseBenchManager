@@ -1,0 +1,36 @@
+active: true
+derived: false
+header: |
+  Used, unused and left open
+level: 7.6.1
+links:
+- SRS048: Akts_RL-6ifL2kTw8oUAroUR0gGTP7vsoPljcntIX3g=
+normative: true
+rationale: |
+  A person who only watches a screen is still using it, and would be shut out by a time that counts
+  clicks.
+ref: ''
+references:
+- keyword: func TestHowLongASignInLasts
+  path: backend/internal/signin/signin_test.go
+  sha: 999cb17315b0b4b7c2c6bd77e9004244fdc46cb6331e90cae55f81c43a35576e
+  type: file
+- keyword: func TestAScreenIsOpenWhileTheStorageOnlyReads
+  path: backend/internal/signin/storage_test.go
+  sha: 999548c529b259e1140ee79c389581b542823a9451267ecc4b6f72cdfe40b715
+  type: file
+- keyword: keeps its stream while the tab is hidden
+  path: frontend/src/routes/layout.spec.ts
+  sha: bee0bf0b3386badbe46604a17f20761e1a1a25481c12d558d7ffe9e5f6e934b8
+  type: file
+reviewed: btLKohmnJKEbAZrTclsfK5bRqTVrQ4ThlUVwlLMpha0=
+status: accepted
+text: |
+  Given sign-ins of the same age, one last used slightly less than the stated time ago, one last
+  used slightly more than the stated time ago, and one with a screen left open and untouched for
+  longer than the stated time. Ask for data with each. Expect the first and the last to get it and
+  the second to get none.
+verification-justification: |
+  Test. It settles both sides of the stated time and what counts as use; it does not settle whether
+  that time is well chosen.
+verification-method: test

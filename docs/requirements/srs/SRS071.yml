@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Log of a running test
+level: '3.10'
+links:
+- SYS003: CExoTxfMVCrUEjlMxmKmCMO-RZjvUAxA3pjJR13oWKs=
+normative: true
+rationale: |
+  It shows whether a long test is getting on and what it is doing. In the whole log its lines stand
+  among those of everything else that runs.
+ref: ''
+reviewed: OwDdGP9srdD21_gcd_X7yjLWKCABC641MDJHXVM9seQ=
+status: accepted
+text: |
+  On an open screen, Souschef shall show what each running test has written to the log, apart from
+  the rest of the log, within 10 s of its being written.
+verification-justification: |
+  Test. Its checks compare the lines shown with those each test is known to have written; what a
+  test does without writing it stays unseen.
+verification-method: test

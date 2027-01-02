@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  Finished and unfinished logs
+level: 2.3.1
+links:
+- SRS005: 9JRcDFTXYu7qW6gxxvFvVLxUdaJc0L2xKSDRSfCpkZY=
+normative: true
+rationale: |
+  A log with lines missing can hide the very line that explains a failure.
+ref: ''
+references:
+- keyword: func TestTheWholeLog
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+- keyword: offers the log and the files
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: leads to the place of a test in the log of
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: nSaAuLkbm5ONSZ7BLL5YwlhQnHAqcMvpZBbiYd0Kxv8=
+status: accepted
+text: |
+  Given a finished run and an unfinished one. Look at the log of each. Expect every line written so
+  far, in order.
+verification-justification: |
+  Test. It settles that nothing is lost or reordered; it does not cover how long a very large log
+  takes to appear.
+verification-method: test

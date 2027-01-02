@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  Memory use not recorded
+level: 5.10.2
+links:
+- SRS039: 1yTRwbdlH-EkS5A9KQjSg8vyvJxWUEFjBkyyN01Y9es=
+normative: true
+rationale: |
+  Free memory and unknown memory lead to opposite conclusions about the machine.
+ref: ''
+references:
+- keyword: func TestTheLoadOfABuild(
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: func TestABuildWithoutALoad
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: has no moment to choose where a build recorded neither
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: pHoRiQOoAslLV8TSC2DP0sZmb0IG5eupqffGhwnZbhQ=
+status: accepted
+text: |
+  Given a finished build that kept no record of memory use. Look at the build. Expect the memory not
+  to be shown as free.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for free; it does not say why the record is missing.
+verification-method: test

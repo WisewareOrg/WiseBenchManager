@@ -1,0 +1,26 @@
+active: true
+derived: false
+header: |
+  Runs after everything was used
+level: 2.19.1
+links:
+- SRS086: w8eMjyYJUEklRE6-I_W6H1LPALqrAB7vSZwg0ZYdd-c=
+normative: true
+rationale: |
+  Any part of Souschef could change a run by mistake, not only the part that shows it.
+ref: ''
+references:
+- keyword: func TestEverythingUsedOnceChangesNoCache
+  path: backend/cmd/caches_test.go
+  sha: c5a31e564cb7198798fd0dd429888fe62eb2c204ac4cd5ee6a1b8cb9eee5eca8
+  type: file
+reviewed: 1n35bjodl9HmT8_twmEx9q6k_ArLxuSu85sS5zYSwSA=
+status: accepted
+text: |
+  Given a CI server with finished and unfinished runs, their logs and their files. Use everything
+  Souschef offers a person. Expect the CI server to have been asked for nothing that changes
+  something there.
+verification-justification: |
+  Test. It settles that using what is on offer changes nothing; it does not cover someone who sends
+  requests of their own making.
+verification-method: test

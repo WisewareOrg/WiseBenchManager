@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Processor use during a build
+level: 5.9
+links:
+- SYS005: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
+normative: true
+rationale: |
+  A processor that is busy throughout points to a machine that is too small, and one that is idle
+  points elsewhere.
+ref: ''
+reviewed: B2dnlb-8ia9RBtCa5nV0HkCivkp7raZRueL5gg6-_B4=
+status: accepted
+text: |
+  For each finished build, Souschef shall show how much of its machine's processor was in use over
+  the course of the build.
+verification-justification: |
+  Test. Its checks compare the use shown with known records; whether the machine is too small stays
+  a person's judgement.
+verification-method: test

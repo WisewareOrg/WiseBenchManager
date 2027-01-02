@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Outcomes that are no failure
+level: 4.5.1
+links:
+- SRS026: B-C4gemxtCB0YtPRxbqiVzmVcXp5p3bdvnhTJq4JH_4=
+normative: true
+rationale: |
+  Each of these is easily taken for a failure.
+ref: ''
+references:
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
+  type: file
+- keyword: lets exactly what failed, fell silent or may be wrong stand out
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: g2rs5qgqxQB7ogrpWHNae276IXv70qEmaQxoxYRsLN0=
+status: accepted
+text: |
+  Given runs, builds and test runs that passed or that someone stopped before anything in them had
+  failed, tests that were skipped, and a test that failed in earlier runs and passed in the latest.
+  Look at every screen that shows them. Expect none of them to stand out, apart from the earlier
+  failures themselves.
+verification-justification: |
+  Test. It settles that these outcomes stay quiet; it does not try everything a screen can show.
+verification-method: test

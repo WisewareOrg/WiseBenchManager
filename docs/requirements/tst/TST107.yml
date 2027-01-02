@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Contents not known or only sources
+level: 6.6.2
+links:
+- SRS063: FK7wLz9hPNFw6noV-WNX2vbxV3xNpb_fgf3iESMpmbo=
+normative: true
+rationale: |
+  A build cache with no software to list can still be full.
+ref: ''
+references:
+- keyword: func TestBuildCachesWhoseContentsAreNotAllKnown
+  path: backend/internal/live/caches_test.go
+  sha: 74019394b09873286ee9d887462f660fe8016e7f83da8ff13e850a8fafce06cc
+  type: file
+- keyword: shows on demand what takes the space in each cache, and follows it
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: 8FwInuwnGL0PofXpZJwSPsE4U6WtTL3WQKkcXGMLw_8=
+status: accepted
+text: |
+  Given a build cache whose space can be read and whose contents cannot, and one that holds only
+  fetched sources. Look at the space of each piece of software in them. Expect the first not to be
+  shown as holding no software, and the second not to be shown as empty.
+verification-justification: |
+  Test. It settles that unknown contents are not mistaken for none, nor a build cache of sources
+  for an empty one; it does not say why the contents cannot be read.
+verification-method: test

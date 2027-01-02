@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Nothing looked for
+level: 5.6.2
+links:
+- SRS035: 6rOHRkingxijsi80Xsigi0wCbHun71ZP2O0MBtj48Ho=
+normative: true
+rationale: |
+  Shown as none found, it would look as though the caches had failed.
+ref: ''
+references:
+- keyword: func TestARowSaysWhatItsPartDid
+  path: backend/internal/store/store_test.go
+  sha: e3187e37db551cdd3b0aa3db4f1d8d54fa6e6614034589230b437095fbf98dfc
+  type: file
+- keyword: shows what share each build found of what it looked for, and more builds
+    on demand
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: b6af111a7d1bba521c92ab9466ee243561d9d441c0df7aee9119285b22f76698
+  type: file
+reviewed: hd-2EDOGqvQSC4jCH4a8_YdGP4ayd1xh92kFmzhn-jI=
+status: accepted
+text: |
+  Given a finished build that looked for no output in the build caches. Look at its share. Expect no
+  share to be shown for it.
+verification-justification: |
+  Test. It settles that such a build does not distort the picture; it does not say why the build
+  looked for nothing.
+verification-method: test

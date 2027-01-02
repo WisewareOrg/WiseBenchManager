@@ -1,0 +1,25 @@
+active: true
+derived: false
+header: |
+  Sign-ins in the storage
+level: 7.12.2
+links:
+- SRS080: NZfX-CtkUgw_xZqhgWd6rpW8ut9VcMANf6j0t1oLe6w=
+normative: true
+rationale: |
+  Whoever reads the storage or a copy of it could otherwise go on as that person.
+ref: ''
+references:
+- keyword: func TestASignInOutlivesARestartAndNothingStoredIsOne
+  path: backend/internal/signin/storage_test.go
+  sha: 999548c529b259e1140ee79c389581b542823a9451267ecc4b6f72cdfe40b715
+  type: file
+reviewed: PWp5zWdlopE1JW0q1aa0hmYlYVyfki-1SxoEhs8EVEY=
+status: accepted
+text: |
+  Given a person who has signed in. Look at what the storage holds of their sign-in. Expect the
+  sign-in itself not to be in it.
+verification-justification: |
+  Test. It settles that what is stored is not the sign-in itself; the figures in a copy can still be
+  read by whoever has it.
+verification-method: test

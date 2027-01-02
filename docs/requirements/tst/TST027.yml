@@ -1,0 +1,39 @@
+active: true
+derived: false
+header: |
+  With and without a sign-in
+level: 7.1.1
+links:
+- SRS016: 0FgWltFWeZjYS32aX4GuFI5EEsFH3q6Cdgy4fu6VwJU=
+normative: true
+rationale: |
+  A file or a live update is as easily left open as a page, so each kind is asked for.
+ref: ''
+references:
+- keyword: func TestWhoGetsData
+  path: backend/cmd/signin_test.go
+  sha: 1ef3a427ceeb6a8dc2582fa5bc25bbe41a53ee28687718e1e40350398f6ae2e8
+  type: file
+- keyword: func TestWhatIsOpenEndsWithItsSession
+  path: backend/internal/signin/signin_test.go
+  sha: 999cb17315b0b4b7c2c6bd77e9004244fdc46cb6331e90cae55f81c43a35576e
+  type: file
+- keyword: func TestAStreamEndsWhenItsBrowserLeaves
+  path: backend/internal/web/web_test.go
+  sha: e6cb1f2b533342f05e0c6c2df0e5d26503fc34bd73b6f34def3fe63345009b11
+  type: file
+- keyword: makes way for the sign-in when the sign-in has ended
+  path: frontend/src/routes/layout.spec.ts
+  sha: bee0bf0b3386badbe46604a17f20761e1a1a25481c12d558d7ffe9e5f6e934b8
+  type: file
+reviewed: 6Ax6px6pjLa39uv4biuqFKfXCKh-fUVgzZhoHQ6RKYA=
+status: accepted
+text: |
+  Given a person who has not signed in, one with a forged sign-in, one whose sign-in has ended, one
+  whose sign-in ended while a screen was open, and one who is signed in. Have each ask for every
+  kind of data and file, and let what the open screen shows change. Expect only the last person to
+  get any of it, and the open screen to get nothing new.
+verification-justification: |
+  Test. It settles each kind of data that exists when it runs; it does not replace a security
+  review.
+verification-method: test

@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  Short and long chains
+level: 5.11.1
+links:
+- SRS040: lc0-WdPlMk7J_Bh1Hz38NzziX6sBvEhgiwszkxnxQ_4=
+normative: true
+rationale: |
+  The longest chains are the hardest to follow by hand, and the shared pieces reach the furthest.
+ref: ''
+references:
+- keyword: func TestTheDependenciesBetweenTheSoftwareOfABuild
+  path: backend/internal/records/causes_test.go
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
+  type: file
+- keyword: func TestTheDependenciesOfABuildAreStored
+  path: backend/internal/store/store_test.go
+  sha: e3187e37db551cdd3b0aa3db4f1d8d54fa6e6614034589230b437095fbf98dfc
+  type: file
+- keyword: leads to the end of what a piece needs, and of what needs it
+  path: frontend/src/routes/why.spec.ts
+  sha: fb3bc37737a1830523419ac923e48333ad07be2bbc1a1a9786353a2af095e260
+  type: file
+reviewed: e6y95AG0kr8-WjOFZr7AXF7_DtsTz8t6v1R_Da0KaaM=
+status: accepted
+text: |
+  Given a build with software that depends on nothing, on one other piece and on others through
+  several steps, and with a piece that several others share. From each piece, follow what it depends
+  on and what depends on it. Expect exactly the known dependencies, to the end of every chain.
+verification-justification: |
+  Test. It settles that the dependencies are complete and exact; it does not cover dependencies the
+  build itself records wrongly.
+verification-method: test

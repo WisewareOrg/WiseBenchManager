@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Outcome not known
+level: 2.5.3
+links:
+- SRS041: jsa74DI_eG7L_496jsMofmrt7foKA405icJ0-IO44RQ=
+normative: true
+rationale: |
+  An unknown outcome that looks like a pass would hide a failure.
+ref: ''
+references:
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: gIdLIRtpJ2mn05-1YHAjbg0nQVmujSAVfCfm89_OQXM=
+status: accepted
+text: |
+  Given a run that has ended and whose outcome the CI server does not give. Look at the run. Expect
+  it not to be shown as passed.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for good; it does not say why the outcome is
+  missing.
+verification-method: test

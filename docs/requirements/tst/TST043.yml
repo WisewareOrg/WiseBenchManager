@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  Results arriving
+level: 3.4.1
+links:
+- SRS029: RAlLkGnl-y6FK575JP_23aUfWjLENFT3XKWp-sSkhPw=
+normative: true
+rationale: |
+  A failure that shows only at the end costs the time in which it could have been looked at.
+ref: ''
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: shows how far a test run is, and each test so far in the order they ran
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: shows a run to its end while someone watches, with the same part chosen
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: ae3E4MAcDx7nLGSGW6ZcXbFShEUU9hdyG4tS9RbWRxA=
+status: accepted
+text: |
+  Given an open screen that shows a running test run. Let tests pass, fail, stop on an error and be
+  skipped in turn, and leave the screen untouched. Expect each result once the stated time has
+  passed since it came in.
+verification-justification: |
+  Test. It settles the stated time for each kind of result; it does not cover a project that reports
+  its results only at the end.
+verification-method: test

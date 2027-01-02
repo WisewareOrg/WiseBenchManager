@@ -1,0 +1,28 @@
+active: true
+derived: false
+header: |
+  Space left not known
+level: 6.5.2
+links:
+- SRS049: 6kzeJVMAbYQx4vVbmJ0xDWkEyuCzPMnpPMkfEJJsAcs=
+normative: true
+rationale: |
+  A made-up figure would be taken for room that may not be there.
+ref: ''
+references:
+- keyword: func TestTheSpaceInEachBuildCache
+  path: backend/cmd/caches_test.go
+  sha: c5a31e564cb7198798fd0dd429888fe62eb2c204ac4cd5ee6a1b8cb9eee5eca8
+  type: file
+- keyword: shows the space in each cache, and nothing to change it with
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: rqGn2AUL7Jk9Wy_g9eedo1QCllsE_vcuXyOSjT8kCdI=
+status: accepted
+text: |
+  Given a build cache whose contents can be read and whose space left cannot. Look at it. Expect no
+  space left to be shown for it.
+verification-justification: |
+  Test. It settles that nothing is made up; it does not say why the space left is not known.
+verification-method: test

@@ -1,0 +1,36 @@
+active: true
+derived: false
+header: |
+  Short, long and shared messages
+level: 2.11.1
+links:
+- SRS072: JqfwZTgij-nBUcIM2LYlAH1vF-EUvo6efHu-SREW1pg=
+normative: true
+rationale: |
+  The message of another commit would put a failure down to the wrong change.
+ref: ''
+references:
+- keyword: func TestTheCommitOfEachPart
+  path: backend/internal/runs/runs_test.go
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
+  type: file
+- keyword: func TestEachCommitHasItsOwnMessage
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: shows each commit with its own message, unchanged
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: vNY8Vx_UpElKeKW4IaOQ1LjzOE5po0VatM--X89uvDk=
+status: accepted
+text: |
+  Given runs of commits whose messages have one line, several lines and characters with a meaning of
+  their own on a screen, two runs of the same commit, a run whose project gained a commit after the
+  run had started, and a run that only tests an image which an earlier run built from an older
+  commit. Look at every screen that shows their commits. Expect beside each commit the first line of
+  its own message, unchanged.
+verification-justification: |
+  Test. It settles that each commit has its own message wherever it is shown, not how a long line is
+  fitted in.
+verification-method: test

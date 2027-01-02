@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  When each test ran
+level: 2.14
+links:
+- SYS002: YEV5nWY-z5Qx_0tvw3ZloSMEVvuIt4rSNiDy1Nf8m9o=
+normative: true
+rationale: |
+  What else went on when a test failed, and a test that takes longer than it used to, both point to
+  a cause.
+ref: ''
+reviewed: 7oAvWwGtrrJHpc2I6jfS4Vn--DwL05dx9NGpOZLDUNg=
+status: accepted
+text: |
+  For each test that a test run carried out, Souschef shall show when it began and how long it took,
+  as far as that was recorded.
+verification-justification: |
+  Test. Its checks compare the times shown with those of known tests; how exactly a test run
+  measures them is the project's own concern.
+verification-method: test

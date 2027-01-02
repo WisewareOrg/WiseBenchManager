@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  Dependencies not recorded
+level: 5.11.2
+links:
+- SRS040: lc0-WdPlMk7J_Bh1Hz38NzziX6sBvEhgiwszkxnxQ_4=
+normative: true
+rationale: |
+  Unknown dependencies that look like none would make a change seem harmless.
+ref: ''
+references:
+- keyword: func TestTheDependenciesBetweenTheSoftwareOfABuild
+  path: backend/internal/records/causes_test.go
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
+  type: file
+- keyword: func TestTheDependenciesOfABuildAreStored
+  path: backend/internal/store/store_test.go
+  sha: e3187e37db551cdd3b0aa3db4f1d8d54fa6e6614034589230b437095fbf98dfc
+  type: file
+- keyword: shows the causes without the way between where the dependencies are not
+    recorded
+  path: frontend/src/routes/why.spec.ts
+  sha: fb3bc37737a1830523419ac923e48333ad07be2bbc1a1a9786353a2af095e260
+  type: file
+reviewed: 3CQRbToGTscBb68spFgDsn1ZKatut8ak6I0ZlKa3YFs=
+status: accepted
+text: |
+  Given a build that did not record its dependencies. Look at them. Expect no piece of software to
+  be shown as depending on nothing.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for none; it does not say why the record is missing.
+verification-method: test

@@ -1,0 +1,36 @@
+active: true
+derived: false
+header: |
+  Each cause of a rebuild
+level: 5.8.1
+links:
+- SRS037: 4RxqtkXdi6_8ooagC39_wm5daZw7V8Dvs7qtE1TPONY=
+normative: true
+rationale: |
+  Naming only the nearest link would leave a person to follow the rest by hand.
+ref: ''
+references:
+- keyword: func TestWhyACakeWasMadeAgain
+  path: backend/internal/records/causes_test.go
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
+  type: file
+- keyword: func TestWhichBuildARebuildIsComparedWith
+  path: backend/internal/live/causes_test.go
+  sha: b036abe4a2be9f1825946964fc2f4d5e07545d90922095a16347dcb38f3f6c53
+  type: file
+- keyword: shows why a piece was made again that
+  path: frontend/src/routes/why.spec.ts
+  sha: fb3bc37737a1830523419ac923e48333ad07be2bbc1a1a9786353a2af095e260
+  type: file
+reviewed: lP1b76uCghe464LUUN_gViIuZvSSSzDgZFO7C401fcs=
+status: accepted
+text: |
+  Given builds that made a piece of software again because it had itself changed, because something
+  it is made from had changed, because something further back had changed, because several of these
+  had changed at once, and because the build caches no longer held it although nothing had changed.
+  Look at that software in each build. Expect every change that set it off and no other, or the loss
+  from the build caches.
+verification-justification: |
+  Test. It settles the causes it sets up; it does not show that a person could have avoided the
+  work.
+verification-method: test

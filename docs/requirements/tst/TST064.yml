@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Step times not recorded
+level: 5.1.3
+links:
+- SRS011: wiziSOorBagqR3jEwtB9TOwSUj7AmHGD_J2OqJStScQ=
+normative: true
+rationale: |
+  An empty timeline would say that the build did nothing.
+ref: ''
+references:
+- keyword: func TestTheTimelineOfABuild
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: tells a build without ${name} from one of which they are not known
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: AHJVNDYHDoIMT9-dOnB31vi005gL0RGFDF_HzhSW37U=
+status: accepted
+text: |
+  Given a finished build that did not record when its steps ran. Look at its timeline. Expect it not
+  to be shown as a build without steps.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for nothing; it does not say why the record is
+  missing.
+verification-method: test

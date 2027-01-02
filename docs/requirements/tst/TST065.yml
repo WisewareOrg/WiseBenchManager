@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  No step reported yet
+level: 3.5.2
+links:
+- SRS030: rxFwzg5JRJKFeYKTLUtLiprZor6cnFOroA-NRtpnhgE=
+normative: true
+rationale: |
+  A build that has only just begun is easily taken for one that is stuck.
+ref: ''
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: u1A75I_J4BZ7-82BJrYoUQgYrbIP4Xo783B2qw4MXLg=
+status: accepted
+text: |
+  Given a running build that has not reported any step yet. Look at the build. Expect no step to be
+  named, and the build not to be shown as doing nothing.
+verification-justification: |
+  Test. It settles the time before the first report; it does not cover a build that stops reporting
+  later.
+verification-method: test

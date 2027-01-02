@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Steps not reported
+level: 5.2.2
+links:
+- SRS033: h3pg1O-DL4K853PSSbNNCDknVl2GNA8mxQDkPAqJ2Po=
+normative: true
+rationale: |
+  An empty list would say that the build made nothing again.
+ref: ''
+references:
+- keyword: func TestWhichOutputsABuildMadeAgain
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: tells a build without ${name} from one of which they are not known
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: p2P04SYYFlnT6XpPoMQG7ZqTMjrIOoQeuC-hj1QfxyY=
+status: accepted
+text: |
+  Given a finished build that did not report which steps it ran. Look at the build. Expect it not to
+  be shown as having made nothing again.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for nothing; it does not say why the report is
+  missing.
+verification-method: test

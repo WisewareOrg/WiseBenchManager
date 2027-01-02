@@ -1,0 +1,14 @@
+*
+!mise.toml
+!mise.lock
+!backend
+!boundary
+!frontend
+**/node_modules
+frontend/build
+frontend/.svelte-kit
+frontend/src/lib/boundary.ts
+frontend/tests
+backend/internal/boundary/boundary.gen.go
+backend/internal/store/repository/*
+!backend/internal/store/repository/doc.go

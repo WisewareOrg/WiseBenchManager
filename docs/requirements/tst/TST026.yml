@@ -1,0 +1,25 @@
+active: true
+derived: false
+header: |
+  New names
+level: 2.10.1
+links:
+- SRS015: VI94KHGF2NzIxloNXD46gae_7jWerNIIqlif9Av2S7I=
+normative: true
+rationale: |
+  Names that are built in are the most likely way for a tool to be tied to one project.
+ref: ''
+references:
+- keyword: func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+reviewed: oNhqZ7p9OsFh_3ckWupyLFzOh23zsXrdcgXMLAX8SC0=
+status: accepted
+text: |
+  Given a project whose own name and the names of its steps, tests and machines are all new to
+  Souschef. Look at its runs. Expect its builds and test runs under the names the project uses.
+verification-justification: |
+  Test. It settles that the names come from the project; it does not cover every character a name
+  could hold.
+verification-method: test

@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Nothing to compare with
+level: 5.7.2
+links:
+- SRS036: z9t7KLD_VZnB9m7R_6X2sImm3twEFQvwuUjuoq6YB-c=
+normative: true
+rationale: |
+  Everything would otherwise seem to be new.
+ref: ''
+references:
+- keyword: func TestWhatChangedSinceTheImageBefore
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: shows how an image differs from the one before it
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: JInW0EX1HdkZjG0yHAG_5OR-UpA3XQ8w-64fkGAsfgk=
+status: accepted
+text: |
+  Given an image that is the first of its name, and one whose previous image has no recorded
+  contents. Look at each image. Expect its software not to be shown as added.
+verification-justification: |
+  Test. It settles that a missing comparison is not mistaken for a change; it does not say why the
+  contents are missing.
+verification-method: test

@@ -1,0 +1,28 @@
+active: true
+derived: false
+header: |
+  Steps in turn and side by side
+level: 5.1.1
+links:
+- SRS011: wiziSOorBagqR3jEwtB9TOwSUj7AmHGD_J2OqJStScQ=
+normative: true
+rationale: |
+  Steps that overlap are where a timeline is most easily wrong.
+ref: ''
+references:
+- keyword: func TestTheTimelineOfABuild
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: shows the steps of each piece of software with their start and their time
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: IBbs6sfhmujnYFE8gjfc0yEcLnYGa4lRPIiVbmWgjd0=
+status: accepted
+text: |
+  Given a finished build with steps that ran one after another and steps that ran at the same time.
+  Look at its timeline. Expect every step with its correct start and duration.
+verification-justification: |
+  Test. It settles that the times are right; it does not show that the slow step is easy to find.
+verification-method: test

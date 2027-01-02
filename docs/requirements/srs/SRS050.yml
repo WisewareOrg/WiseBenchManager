@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Figures outlive the clean-up
+level: 8.1
+links:
+- SYS008: 8I1IYw3AyjVdGLszueZ9bIMZ-uBct9Iaj979XkzbVIM=
+normative: true
+rationale: |
+  The files that many figures come from are deleted long before the run itself, so the figures would
+  otherwise go one by one.
+ref: ''
+reviewed: raPs3ihWVBzSLtP2E6rfUZJe4cb3VM8rFS4k-TZ7MG8=
+status: accepted
+text: |
+  Souschef shall go on showing the figures of each recorded run after the CI server has deleted the
+  run or any of its files.
+verification-justification: |
+  Test. Its check compares the figures with those of known runs after a clean-up; it does not cover
+  runs that were deleted before Souschef could find them.
+verification-method: test

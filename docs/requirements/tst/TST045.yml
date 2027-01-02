@@ -1,0 +1,41 @@
+active: true
+derived: false
+header: |
+  From the first step to the last
+level: 3.6.1
+links:
+- SRS031: UZw99q5epumwxIBEoPcS4QwOfLolAHJz6pktQpXfyHM=
+normative: true
+rationale: |
+  A share that is wrong near either end would have a person come back too early or too late.
+ref: ''
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: func TestHowFarABuildIs
+  path: backend/internal/runs/builds_test.go
+  sha: 6ad320574b7fad7615fa56a9d07c153b90e6031e9a09661454df0c0481bb03ff
+  type: file
+- keyword: shows how far a build is and which steps it is on
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: keeps up by itself, and leaves as it is what was folded
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+- keyword: expect(share(part, whole)).toBe(text)
+  path: frontend/src/lib/format.test.ts
+  sha: c8daf3610e105b4de702bcfc57ca6d13a27342e0bfcc3a7886d95f4f487d0373
+  type: file
+reviewed: wR-35reYIxfV6sgb9R9-Lfgk8UX7CsUO8Hq6YbrAqfM=
+status: accepted
+text: |
+  Given an open screen that shows a running build whose number of steps is known. Let it do none,
+  some and all but one of its steps, and leave the screen untouched. Expect the correct share once
+  the stated time has passed since each change.
+verification-justification: |
+  Test. It settles the arithmetic and the stated time; it does not show that the share grows evenly.
+verification-method: test

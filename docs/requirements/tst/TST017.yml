@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  CI server lost and back
+level: 3.3.1
+links:
+- SRS009: 1BFTe3gksLPkVg8IJ2S_auGTVg121dKbyFCqLo3wMjc=
+normative: true
+rationale: |
+  Each way of losing the CI server looks different to a program, and all of them look the same to a
+  person.
+ref: ''
+references:
+- keyword: func TestJenkinsIsLostAndComesBack
+  path: backend/internal/live/follow_test.go
+  sha: 73c4200372f33fa5d0424b696357088072c77fba3686d3c95b24d43fada8ac79
+  type: file
+- keyword: and keeps what it shows
+  path: frontend/src/routes/layout.spec.ts
+  sha: bee0bf0b3386badbe46604a17f20761e1a1a25481c12d558d7ffe9e5f6e934b8
+  type: file
+reviewed: Z746E_V4ZNCsohnj_kX5qHP4HzfntodMKiuGbqDA4RI=
+status: accepted
+text: |
+  Given an open screen that shows runs. Make the CI server refuse to answer, then not answer at all,
+  then give an answer that cannot be understood, and each time bring it back. Expect the statement
+  each time once the stated time has passed since the loss, and not once Souschef can read the CI
+  server again.
+verification-justification: |
+  Test. It settles these ways of losing it; it does not cover a CI server that answers with old data
+  of its own.
+verification-method: test

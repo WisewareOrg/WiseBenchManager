@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Times not recorded
+level: 2.14.2
+links:
+- SRS081: cEP7aB2hXQ8C5zrb9Gk8JN_DTXQyRrJ7zoMklSBBJns=
+normative: true
+rationale: |
+  A made-up time would send a person looking at the wrong moment.
+ref: ''
+references:
+- keyword: func TestWhatIsSaidOfAResult
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: says all that is known of an opened test
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: GNJ-GGXdam10Fc2YXeZRVVNZYaGjPbMjWitZW0Ua7Kw=
+status: accepted
+text: |
+  Given a test of which only the start was recorded, one of which only the length was, and one of
+  which neither was. Look at each. Expect what was recorded to be shown, and no time for what was
+  not.
+verification-justification: |
+  Test. It settles that no time is made up; it does not say why one was not recorded.
+verification-method: test

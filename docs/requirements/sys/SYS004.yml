@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  What matters stands out
+level: 4.0
+links: []
+normative: true
+rationale: |
+  A screen that gives everything the same weight leaves a person to search it for the one thing
+  they came for.
+ref: ''
+reviewed: 3zQWdBeUvT1Ig6bILzjSi8Jhz_qFoZyF4_pwy1VAozA=
+status: accepted
+text: |
+  On every screen, Souschef shall make what matters stand out from the rest.
+verification-justification: |
+  Test. It rests on the checks beneath it of what stands out and what stays quiet; whether
+  these are the right things is learned in use.
+verification-method: test

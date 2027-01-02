@@ -1,0 +1,37 @@
+active: true
+derived: false
+header: |
+  Tests with different histories
+level: 1.2.1
+links:
+- SRS002: MBJHUDcrRVkuxyIncedN32t9wP-BodF9vbBTr4Vr5Jo=
+normative: true
+rationale: |
+  A wrong share would send a person after the wrong test.
+ref: ''
+references:
+- keyword: func TestTheShareOfPasses
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: func TestTheLeastReliableTestStandsFirst
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: shows the tests in the order given, with their file, their share of passes
+    and how each latest run ended
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
+  type: file
+reviewed: iaV19OwU5x-uS-KI8FVP9iHZA4hvGE6i8oqBlir_A2o=
+status: accepted
+text: |
+  Given tests that passed in all, some and none of the past runs that carried them out, each in
+  fewer runs than the stated number, with failures and errors among the rest, one that did better on
+  one kind of machine than on another, one that has just failed in a run that is still going, and
+  one with the same name in another project. Look at each test's shares. Expect each to equal the
+  number of passes on that kind of machine divided by the number of past runs that carried the test
+  out there, with the projects kept apart.
+verification-justification: |
+  Test. It settles the arithmetic over known runs; it does not show why a test failed.
+verification-method: test

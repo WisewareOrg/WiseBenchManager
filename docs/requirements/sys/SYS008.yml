@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  What Souschef keeps lasts
+level: 8.0
+links: []
+normative: true
+rationale: |
+  The CI server clears out old runs, and a slow change in a product shows only over a longer time
+  than it keeps them. Settings that exist only in a running Souschef are lost with it, and nobody
+  remembers them all.
+ref: ''
+reviewed: 8I1IYw3AyjVdGLszueZ9bIMZ-uBct9Iaj979XkzbVIM=
+status: accepted
+text: |
+  Souschef shall keep the figures of every run and its own settings for good.
+verification-justification: |
+  Test. It rests on the checks beneath it of what remains after a clean-up of the CI server and a
+  stop, of where the settings come from, and of what is said when nothing can be kept; making copies
+  is the operator's concern.
+verification-method: test

@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  No sizes to compare with
+level: 5.16.2
+links:
+- SRS066: fOaw-eLY_FigmLT5by6kzOFtd-ADQa3jFTFRA35fUqY=
+normative: true
+rationale: |
+  All software would otherwise seem to have been added at its whole size.
+ref: ''
+references:
+- keyword: func TestWhatChangedSinceTheImageBefore
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: opens an image to what changed since the one before, where
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+- keyword: says why no image is listed
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+reviewed: zqDeZoEoB9ZwRvlZi9IGz-weOFmeb2o60xyRvQ4D5ec=
+status: accepted
+text: |
+  Given an image that is the first of its name, one whose previous image has no recorded installed
+  sizes, and one that has none itself. Look at each image. Expect no software to be shown as grown
+  or shrunk, nor the software to be shown as unchanged in size.
+verification-justification: |
+  Test. It settles that a missing comparison is not mistaken for growth; it does not say why the
+  sizes are missing.
+verification-method: test

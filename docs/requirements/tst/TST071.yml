@@ -1,0 +1,31 @@
+active: true
+derived: false
+header: |
+  Build cache lost and back
+level: 6.4.1
+links:
+- SRS042: JIFbsI9ezTUOMXS-Y7UJjVpFNlsRNmcVyS3j2-qFX2M=
+normative: true
+rationale: |
+  Each way of losing it looks different to a program, and all of them look the same to a person.
+ref: ''
+references:
+- keyword: func TestABuildCacheIsLostAndComesBack
+  path: backend/internal/live/caches_test.go
+  sha: 74019394b09873286ee9d887462f660fe8016e7f83da8ff13e850a8fafce06cc
+  type: file
+- keyword: says of one cache alone that it may be out of date
+  path: frontend/src/routes/layout.spec.ts
+  sha: bee0bf0b3386badbe46604a17f20761e1a1a25481c12d558d7ffe9e5f6e934b8
+  type: file
+reviewed: 03DXoXc6-NjDRPR_Bqsw1uYseNj_N9Iq0c0VIJNq4l4=
+status: accepted
+text: |
+  Given an open screen that shows two build caches. Make one of them refuse to be read, then give no
+  answer at all, then give an answer that cannot be understood, and each time bring it back. Expect
+  the statement for that build cache alone, each time once the stated time has passed since the
+  loss, and not once Souschef can read it again.
+verification-justification: |
+  Test. It settles these ways of losing it; it does not cover a build cache that reports old figures
+  of its own.
+verification-method: test

@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Every view of the build caches
+level: 6.7.1
+links:
+- SRS076: F8Z5Wl1bNbNJ4dhAxSsCBAdrWtKKlVfymMjdNP5ia28=
+normative: true
+rationale: |
+  The way is needed most when a build cache is in trouble, which is when it can go missing.
+ref: ''
+references:
+- keyword: func TestTheWaysToBothServers
+  path: backend/cmd/main_test.go
+  sha: 74d86ba1950c4b502d00995cc8ea034c9fbd942945832f6f5dae2301e1493207
+  type: file
+- keyword: leads to both servers from
+  path: frontend/src/routes/menu.spec.ts
+  sha: ef4a71c7cf5b468b087ec62033eefe95c1b4f9c6f10fdb2493edac4e533548d0
+  type: file
+reviewed: N6y898-QTapc_O5Hzr7hKLxqKvi9gPz8vmUcl1LVfko=
+status: accepted
+text: |
+  Given a cache server that people reach at another address than Souschef does, with a build cache
+  that can be read and one that cannot. Go to the cache server from every view that shows a build
+  cache. Expect to arrive there each time.
+verification-justification: |
+  Test. It settles that the way is there and ends at the right server; what the person may do there
+  is not checked.
+verification-method: test

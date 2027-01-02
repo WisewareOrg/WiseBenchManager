@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Scripts in data and files
+level: '7.10'
+links:
+- SYS007: 1UBRRZF2lJdxO5cRa0WCyP4Wo9vH4JZp7Tv64dCyHeM=
+normative: true
+rationale: |
+  They hold whatever a build, a test or a person wrote. A script among it that ran as a part of
+  Souschef could pass on everything that the person may see.
+ref: ''
+reviewed: y5hRW1AIogUjmxxe3ClBBycMujLaoB4kIw9-tyBDRqU=
+status: accepted
+text: |
+  Souschef shall let no script in the data and files of runs, images, caches and machines use a
+  person's sign-in.
+verification-justification: |
+  Test. Its checks look at how Souschef shows texts that hold scripts and how it sends logs and
+  files; what a file does when a person opens their downloaded copy is not covered.
+verification-method: test

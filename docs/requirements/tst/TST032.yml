@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  Margins that move and stay
+level: 1.3.1
+links:
+- SRS019: BNxmQ59sxewRwvqLdTMwMkPMkNTdtixxGcdwHVKIQvM=
+normative: true
+rationale: |
+  A distance worked out against the wrong limit, machine or project would show a change that never
+  happened.
+ref: ''
+references:
+- keyword: func TestTheHistoryOfATest
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: opens a value to what it was in each run and how far that was from each
+    limit it had then
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
+  type: file
+reviewed: ccQ_7q27vCp-Q5p5FgSFiHPLCmJLPTmiEJpqu_5qVII=
+status: accepted
+text: |
+  Given measured values that moved towards their limits, moved away from them and stayed the same
+  over several runs, one value whose limit was changed between runs, one measured on two kinds of
+  machine, one measured again in a run that is still going, and one with the same name in another
+  project. Look at each value. Expect the correct distance for each past run, in the order of the
+  runs, with the kinds of machine and the projects kept apart.
+verification-justification: |
+  Test. It settles that the distances and their order are right; it does not show that a slow change
+  is easy to notice.
+verification-method: test

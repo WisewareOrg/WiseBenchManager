@@ -1,0 +1,31 @@
+active: true
+derived: false
+header: |
+  Scripts in a log and in files
+level: 7.10.2
+links:
+- SRS078: h30cqxaGQex3A_scxxtoyJgnOOfqMMch0P5MVcxqdM4=
+normative: true
+rationale: |
+  A log or a file that is opened by itself has no screen around it that could keep a script still.
+ref: ''
+references:
+- keyword: func TestTheWholeLog
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+- keyword: func TestEveryKeptFileArrivesAsItWas
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+reviewed: 3C8NZjQz0rCqsH5hHQz94_pGcea7MK0nM1cJWm4usCc=
+status: accepted
+text: |
+  Given a run whose log holds a script and that keeps files of kinds in which a browser would run
+  one. As a person who is signed in, ask for the log and for each file. Expect the log to be sent as
+  plain text that is not to be taken for anything else, and each file as one to be saved and not
+  opened.
+verification-justification: |
+  Test. It settles how Souschef sends the log and the kinds of file that it tries; that a browser
+  does as it is told is not checked.
+verification-method: test

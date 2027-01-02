@@ -1,0 +1,22 @@
+active: true
+derived: false
+header: |
+  All else stays quiet
+level: 4.5
+links:
+- SYS004: 3zQWdBeUvT1Ig6bILzjSi8Jhz_qFoZyF4_pwy1VAozA=
+normative: true
+rationale: |
+  When too much stands out, nothing does.
+ref: ''
+reviewed: c9ZjvKJwStA6AVIgIc-U1V9A_dEG7njwIlAVVfBhQ2g=
+status: accepted
+text: |
+  Souschef shall let nothing stand out except a run or a part of a run that failed, a measured value
+  that is beyond a limit or has less than 10 % of one left, a build or test run that is running and
+  has been silent for 30 minutes, and a statement that what is shown may be out of date or that
+  figures cannot be kept.
+verification-justification: |
+  Test. Its check looks at things of each kind that come close to standing out; it does not try
+  everything a screen can show.
+verification-method: test

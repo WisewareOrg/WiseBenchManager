@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  Part that will never start
+level: 3.2.2
+links:
+- SRS008: 1kgupckAyD412KAfXKc3g28-H-iVl3MS0b-5TkGluu4=
+normative: true
+rationale: |
+  A person would otherwise wait for something that will not come.
+ref: ''
+references:
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
+  type: file
+- keyword: func TestWhatHoldsAPartThatHasNotStarted
+  path: backend/internal/runs/holders_test.go
+  sha: 54f5370a2c83cb3d89b6c2a8680c1ea79b1492af10f69435bc575b8083162c79
+  type: file
+- keyword: shows every unfinished run with its parts, in the order they started
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: QxFoba7mW9m1KfDv1ww8EVbaLcTXkp5cCnzYZOtWRbk=
+status: accepted
+text: |
+  Given a test run that will not start because the build before it failed. Look at the test run.
+  Expect it not to be shown as waiting.
+verification-justification: |
+  Test. It settles the case of a failed build; it does not cover a run that someone stopped.
+verification-method: test

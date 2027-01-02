@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Tests in the order they ran
+level: 2.13
+links:
+- SYS002: YEV5nWY-z5Qx_0tvw3ZloSMEVvuIt4rSNiDy1Nf8m9o=
+normative: true
+rationale: |
+  Whoever looks at a failure needs to see what ran before it, as that can be what caused it.
+ref: ''
+reviewed: PXQ9JnLHgMSiRORycQqdrPoqXhTJ_HpSfSCORJ25rTk=
+status: accepted
+text: |
+  Wherever Souschef lists the results of a test run, it shall put them in the order in
+  which the tests ran.
+verification-justification: |
+  Test. Its check compares the order of the results with a known one; whether an earlier test caused
+  a failure is left to the person.
+verification-method: test

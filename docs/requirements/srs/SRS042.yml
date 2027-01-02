@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Out-of-date cache figures are marked
+level: 6.4
+links:
+- SYS006: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
+normative: true
+rationale: |
+  An old figure that looks current would hide a build cache that has since filled up or been
+  emptied.
+ref: ''
+reviewed: iYJkSCJeAxXUK8GFjJJwGgI5Rpb1CbCHV6K2kObtU2I=
+status: accepted
+text: |
+  Within 10 s of losing sight of a build cache, and until it can read it again, Souschef shall say
+  on an open screen that what it shows of that build cache may be out of date.
+verification-justification: |
+  Test. Its check makes a build cache unreadable and looks for the statement.
+verification-method: test

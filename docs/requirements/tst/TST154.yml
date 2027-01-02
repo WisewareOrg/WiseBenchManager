@@ -1,0 +1,37 @@
+active: true
+derived: false
+header: |
+  Values of one name
+level: 1.10.1
+links:
+- SRS087: eRv-lOuqAgDWNArw9Ro6-cBBY1aPx_ic6mA3ju_wNTg=
+normative: true
+rationale: |
+  A value with the name of its test alone looks complete, so nobody notices that it could be
+  another test's.
+ref: ''
+references:
+- keyword: func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: tells values of one name apart by the test that measured each, and its
+    file
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: tells values of one name apart, by the test and its file, and by the unit
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
+  type: file
+reviewed: lOVmTtl5ZLXWFCQLWp7LXW2wjFuQovKat_bytCkWrAg=
+status: accepted
+text: |
+  Given values of one name, with limits of zero and with others, each measured by three tests: two of
+  the same name from different files, and one whose file was not recorded. Look at every list of
+  measured values. Expect each value with the name of its own test, and with the file of that test
+  where it was recorded.
+verification-justification: |
+  Test. It settles that values of different tests are told apart; it does not cover files of one name
+  in different folders, nor tests of one name in different classes of a file.
+verification-method: test

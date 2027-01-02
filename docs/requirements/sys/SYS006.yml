@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Space in the caches
+level: 6.0
+links: []
+normative: true
+rationale: |
+  The caches explain much of how a build behaves and take up much of the space, so they belong
+  beside the runs. Managing them is another program's job, and two managers would work against each
+  other.
+ref: ''
+reviewed: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
+status: accepted
+text: |
+  Souschef shall give a read-only view of the space in the caches.
+verification-justification: |
+  Test. It rests on the checks beneath it that the space is shown and kept current, that nothing is
+  changed and that a person can go from there to the cache server.
+verification-method: test

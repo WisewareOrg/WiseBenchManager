@@ -1,555 +1,247 @@
-# WiseBenchManager
+# Souschef
 
-A pytest hardware-in-the-loop runner for Yocto-built, RAUC-updated boards. It takes a git ref of a
-Yocto layer through build and test to a verdict, and it knows nothing about the application the board
-runs — installing a candidate on the board is the layer's own job, through its own fixture. Design
-decisions are in [`docs/decisions/`](docs/decisions/README.md).
+**Souschef tells you how healthy a product is.** It brings the data and files of every build and every test into one place, and turns them into insight you can improve the product with.
 
-## Commands
+It is named for the cook who checks each plate before it leaves the kitchen. Jenkins does the cooking and [bakery](https://github.com/jsmith212/bakery) keeps the pantry; Souschef watches both, and writes nothing to either. Builds and tests do not depend on it: if it is down, they carry on.
 
-```sh
-bench run                      # on a timer: the CI tick. Read the merge queue once and, for each CI
-                               # board, start a job for the first built entry that does not yet carry
-                               # that board type's check, after posting the check in progress
-bench test --board <name> [-C <dir>] [--set <name>] [--skip-build] <ref> [-- <pytest args>]
-                               # by hand, for investigations: start a job of <ref> on that board
-                               # and return; --set names a replay set for tests that use one;
-                               # --skip-build tests the board as it already is, with no build and
-                               # no install
-bench exec <place> -- <command> [<args>]
-                               # by hand or from a recipe: run the command holding the place,
-                               # build or a board, in that place's tree at the caller's commit
-bench status --watch           # one board's run, what waits for it, and every run on disk
+## Run it
+
+You need Docker with its compose plugin, a Jenkins that Souschef may read, and, for the build caches, a bakery.
+
+1. Copy `deploy/example.env` to a place outside the repository that only you can read, and fill it in. [Settings](#settings) says what each line does. Needed are the database's password, in two lines, the three lines of Jenkins, and one way to sign in.
+2. Start Souschef and its database. `COMPOSE_ENV_FILES` needs an absolute path:
+
+   ```
+   export COMPOSE_ENV_FILES=/path/to/souschef.env
+   docker compose -f deploy/docker-compose.yaml up -d --build
+   ```
+
+3. Open `http://127.0.0.1:18090` and sign in. Every run that Jenkins still holds is listed at once; what was in it follows, run by run.
+
+Every `docker compose` command below needs `COMPOSE_ENV_FILES` too. If Souschef does not come up, `docker compose -f deploy/docker-compose.yaml logs souschef` says why, and names the setting where one is missing or wrong.
+
+Souschef runs as user 1000 and group 100 on a read-only root filesystem, and the published port can be reached from this machine alone. What it records is in the database, whose files are in the volume `db-data`. `/healthz` says whether Souschef itself is up, whatever Jenkins and bakery are doing.
+
+To let other machines in, put a proxy with HTTPS in front of the port, as [Signing in](#signing-in) says.
+
+### Settings
+
+All settings are environment variables in that one file. The database's container is given the three `POSTGRES_` ones and no other. Nothing can be set in the pages, and the browser never gets to see a setting but the two public addresses. After a change, run the `up` command again. A value with a space or a sign such as `$`, `&` or `#` stands in single quotes.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `DB_URL` | the PostgreSQL database, `postgres://user:password@host:5432/name`. A character such as `/` or `@` in the password is written as in any address, `%2F` or `%40` | required |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | what the database's container is made with at its first start, and only then; `DB_URL` names the same | required |
+| `JENKINS_URL`, `JENKINS_USER`, `JENKINS_PASSWORD` | Jenkins as the server reaches it, and an account there that can read; an API token does as the password | required |
+| `JENKINS_PUBLIC_URL` | Jenkins as people reach it, for the links to it; `http://` or `https://` | `JENKINS_URL`, without a user and password in it |
+| `BAKERY_URL` | bakery as the server reaches it; without it nothing is known of the caches | unset |
+| `BAKERY_ORG` | the organisation in bakery to read; the server signs in there with bakery's no-password account | required with `BAKERY_URL` |
+| `BAKERY_PROJECTS` | the projects to read, separated by commas or spaces. Of each, the caches of the kinds `sstate` and `downloads` are read, and no other | all of the organisation |
+| `BAKERY_PUBLIC_URL` | bakery as people reach it, for the links to it; `http://` or `https://` | `BAKERY_URL`, without a user and password in it |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID` | the OpenID Connect provider people sign in with, and Souschef's name there | unset |
+| `OIDC_CLIENT_SECRET` or `OIDC_CLIENT_SECRET_FILE` | the secret agreed with the provider, or a file that holds it | unset |
+| `OIDC_ALLOWED_GROUPS` | the groups let in, separated by commas | everyone the provider signs in |
+| `SOUSCHEF_PUBLIC_URL` | Souschef as the browser reaches it, with nothing behind the host; required with a provider | unset |
+| `SOUSCHEF_DEV_LOGIN` | `1` turns on the no-password account: whoever can reach the address gets in | off |
+| `SOUSCHEF_LISTEN` | the address that Souschef listens at without a container. In the container it is always port 18090, and the line `ports` of the compose file says where that can be reached | `127.0.0.1:18090` |
+
+A file that a setting names has to be in the container. Mount it with a compose file of your own, and give that with a second `-f` in every command:
+
+```yaml
+services:
+  souschef:
+    volumes:
+      - /path/to/secret:/run/secrets/souschef:ro   # OIDC_CLIENT_SECRET_FILE=/run/secrets/souschef
 ```
 
-`bench` acts on the state folder `[state] folder` names in its settings file, from whatever
-directory it is started in: one state folder, a record history per board. `bench test` resolves the
-ref to a commit in the project clone (`<state>/clone/`), starts the job as a plain detached
-background process, and prints `started <name> <sha>`: the job's labgrid name, which is what labgrid
-lists and what a cancel names, and the commit it will build. It exits 2 and starts nothing for a ref
-that does not resolve to a commit, for a board whose `env.yaml` is out, when the project clone or
-the fetch fails, or when labgrid cannot be reached. A job started by hand posts nothing, and its
-record reads `kind=test`.
+User 1000 or group 100 has to be able to read it.
 
-A job waits in labgrid's lines, which are the queue: first the builder, the place `build`, then its
-board. A job started by hand waits at priority -1 and a CI job at -2, behind a person or an agent at
-a prompt, whose priority is labgrid's default 0. What waits is labgrid's reservation list
-(`labgrid-client reservations`), and cancelling a job is cancelling its reservation; the waiting
-process sees that and ends without running more. A reboot or a coordinator restart drops the jobs
-that were waiting. A CI job lost this way leaves its check in progress. The tick does not start that
-entry again for that type. The PR waits in the merge queue until the queue's status-check timeout
-removes it, or until it is removed by hand and queued again.
+**That file is the copy of your settings.** Keep it, with the files it names and any compose file of your own, and Souschef is set up again on another machine by the same commands. A newer version takes an older copy: a setting that it does not know is ignored. The database is copied [apart from it](#a-copy-of-what-it-recorded).
 
-A job's commit is fetched once, when the job is queued, and no phase fetches. `bench test` makes the
-project clone if it is missing, runs `git fetch origin` in it and resolves the ref there; the CI
-tick makes the project clone if it is missing and runs `git fetch origin` once, after reading the
-merge queue and before it starts any check. Name a branch as `origin/<branch>`: the clone's own
-branches do not move. With `-C <dir>` the ref resolves in `<dir>` (`~` is expanded, a relative path
-is taken against the caller's directory) and the commit is fetched from it into the project clone as
-objects only, no ref and no `FETCH_HEAD`, with no fetch of `origin`; an unpushed commit can be run.
-Nothing checks that `<dir>` is the same project. In the watch, `:run <ref>` previews the commit in
-the board's worktree and `:run -C <dir> <ref>` previews the commit in `<dir>`; neither fetches, and
-`Enter` queues the job, which does.
+### A newer version
 
-`bench exec <place> -- <command>` runs the command holding `place`, `build` or a board, for the
-command's whole life, with no time limit. It resolves the committed `HEAD` of the checkout the
-caller is in, from any directory inside it, and fetches that commit into the project clone at queue
-time, objects only, so an unpushed commit runs and uncommitted edits do not; nothing checks that the
-checkout is the same project. It then waits in the place's line at priority 0, wherever it is called
-from, saying once on stderr that it waits when it has to. Holding the place, it makes the place's
-tree if it is missing, the `builder/` or the board's `checkout/`, checks the commit out there,
-refusing a dirty tree as a job does, and runs the command there. An exec writes no run record and
-posts nothing.
+Get the new source, and run the `up` command again. Souschef brings its tables up to date when it starts; an older version does not start on them, so [make a copy](#a-copy-of-what-it-recorded) before. Where a version records something new, it reads the runs again that Jenkins still has.
 
-Before the command starts, exec exits 2 with one `BENCH ERROR` line and runs nothing. It reserves
-nothing for a place that is neither `build` nor a board with an `env.yaml`, for no command after
-`--`, for a caller's directory that is not in a git checkout or whose `HEAD` is not a commit, when
-the project clone or the fetch fails, for `build` when `bench.env` cannot be read, for a place
-labgrid does not have, and when labgrid cannot be reached. It releases the place first for a board
-whose `env.yaml` went while it waited, a dirty tree, a git failure (git's first line in the
-`BENCH ERROR` line) and a command that cannot be started.
+### An update that was cut off
 
-The command gets the caller's stdin, stdout, stderr and environment, `build`'s with `bench.env`'s
-values over the caller's; exec adds no variable. Exec exits with the command's status, 128+N if
-signal N ended it; a release that fails after the command ends prints one `BENCH ERROR` line and
-keeps that status. A terminal's Ctrl-C reaches the command, and exec releases the place once the
-command ends. `SIGTERM` or `SIGHUP` sent to exec is passed on to the command, `kill -INT` sent to
-exec alone does nothing, and a command that ignores `SIGTERM` keeps the place until it ends.
+If Souschef is cut off while it brings its tables up to date, it does not start again, and its log says `Dirty database version N`. Nothing recorded is lost. Stop Souschef and open the database:
 
-Whoever takes a place through the bench, a job or `bench exec`, writes its process id to
-`<state>/holds/<place>` before anything runs under the hold, and removes it before the release. A
-`bench exec` for that place from a descendant of the holder, such as a job's hook or an outer exec's
-command, passes straight through: it runs at once in the held tree, at the holder's commit,
-reserving nothing and printing nothing. An exec from any other process reserves the place as usual,
-even one started in the held tree.
-
-A job builds the commit resolved when it was started, and refuses a dirty tree when it starts. A
-job whose image folder, `images/<commit>/<machine>/`, is not empty does not build it again. A
-built job's target suite gets that commit as the `bench_candidate` fixture's value; a layer's own
-fixture installs it on the board, and the first target-suite test asserts the booted board's
-`/etc/buildinfo` names that commit. A `--skip-build` job skips the build, `bundle` and the host
-suite, and its target suite gets `bench_candidate` and `bench_image` `None` instead and runs
-against the board as it already is; its record carries an explicit `skip_build` field, and such a
-run is never evidence for a review or an investigation, both of which need a build. A CI job never
-skips the build. Arguments after `--` reach pytest unchanged; the record lists the tests that ran,
-whatever a layer's own tests recorded against them, and the exact command line.
-
-## The job
-
-A job is one process that holds the builder, then its board. Both phases write one record, in the
-board's `records/`.
-
-1. Unless its image is kept or it is `--skip-build`, it waits for the builder. Holding it, in
-   `builder/` it runs the `precondition` hook, then the `build` and `bundle` hooks. It then keeps
-   the bundle in the builder's `deploy/images/<machine>/` directory, wherever that is under the
-   tree, in `images/<commit>/<machine>/`: copies of one content are kept once, and none, or more
-   than one content, fails the job as the candidate's failure with nothing kept. A kept folder that
-   is empty is removed and the commit is built again. It then runs the `host_suite`: pytest on the
-   pipeline host against the built artefacts, before anything is installed. It then releases the
-   builder.
-2. It waits for its board. Holding it, in `boards/<name>/checkout/` it runs the `precondition` hook
-   again, then the `target_suite`: pytest against the board, with the board's own `env.yaml`, the
-   built commit as the `bench_candidate` fixture's value and the kept image file as the
-   `bench_image` fixture's. A layer's own session fixture reads them and installs that commit on the
-   board, through the layer's own update procedure, before any test in the suite runs. It then
-   releases the board.
-3. Verdict. For a CI job, it completes the check run the tick started, with the verdict and the
-   record's path, `boards/<name>/records/<stamp>`; for a job started by hand, the record alone. A
-   CI job that ends in a bench fault, in any phase, completes its check as failure with the same
-   record path. If the job cannot open its record, or the post of the fault itself fails, the check
-   stays in progress, as it does for a job killed outright.
-
-A job holds a place for at most six hours at a time; the time it waits in a line is not counted.
-One that overruns is ended as a bench fault. A job that ends while a step runs stops the step
-first: `SIGTERM` to the step's processes, `SIGKILL` after 5 minutes. Only then does it release its
-place.
-
-In each phase's checkout, after the commit is checked out and `bench.toml` is read, the job runs
-`uv sync --locked` in the tree under `mise exec`, then `pytest --help` of the tree's own `.venv`
-under `mise exec`, which loads every plugin, with the hooks' environment minus `PYTHONPATH`; a
-nonzero exit of either is the candidate's failure, posted with the stage `checkout` failed. A `mise`
-that will not start is the bench's.
-
-A failing hook or test is the candidate's failure and, for a CI job, is posted. An error in a
-fixture or the precondition is the bench's failure: the job ends there and, for a CI job, its check
-fails titled `bench fault`; no board is closed and no timer stops. pytest's own setup/call
-distinction is what tells the two apart: a fixture erroring during setup or teardown is never read
-as the candidate's test failing.
-
-## What a layer provides
-
-The runner reads `bench.toml` from the tree a job runs in, and only its `[hooks]` and `[tests]`; a
-`[github]` or `[run]` table in it is ignored. Board identity is never in it — see "Running it".
-
-```toml
-schema = 1
-
-[hooks]
-precondition = "just bench-precondition"
-build        = "just build"
-bundle       = "just bundle"
-
-[tests]
-host_suite   = "tests/host_suite"
-target_suite = "tests/target_suite"
+```
+docker compose -f deploy/docker-compose.yaml stop souschef
+docker compose -f deploy/docker-compose.yaml exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
 ```
 
-The bench's own settings, `[state]`, `[github]` and `[run]`, are read from `~/.config/wisebench/bench.toml`,
-a file `bench` never writes:
+Clear the mark, with the number before N in the place of `M`, and start Souschef again:
 
-```toml
-[state]
-folder      = "/path/to/the/state/folder"  # absolute, or starting with ~
-
-[github]
-repo        = "owner/name"
-app_id      = 123456
-private_key = "/path/outside/the/tree/app.pem"
-check       = "bench"
-
-[run]
-unit        = "bench-run"
+```sql
+UPDATE schema_migrations SET version = M, dirty = false;  -- if N is 1: DELETE FROM schema_migrations;
 ```
 
-`[run] unit` names the CI timer's systemd user unit, `bench-run` for `bench-run.timer`. Only
-`bench status --watch` reads it; a job and a tick start without it. Without it the watch shows `—`
-for the timer, and `:disable` and `:enable` answer `no [run] unit in the bench's settings file`.
+If the log then says that something `already exists`, the update had been applied whole. Clear the mark once more, now with N itself in the place of `M`. If N was 1, the table is no longer empty by then, so the same line works.
 
-`[state] folder` is required and has no default: it names the folder holding the bench's state, an
-absolute path or one starting with `~`. With the key missing or relative, every `bench` command
-except `--help` exits 2, naming the key and the settings file. The bench makes the folder, parents
-included, when it is missing. Under it: `clone/`, the project's one clone, and its worktrees
-`builder/` and `boards/<name>/checkout/`, which the bench makes; `boards/<name>/` also holds
-`env.yaml`, written by hand, and `records/`; `images/`; and `holds/`, one file per place held
-through the bench, named for the place and holding the holder's process id.
+### A copy of what it recorded
 
-`[github]` names the GitHub App `bench run` posts a verdict through: `repo` the layer's
-own repository, `app_id` the App's id, `private_key` a filesystem path to the App's PEM-encoded
-private key outside any tree (`~` is expanded), `check` the check run's base name. Each board type
-posts its own check run, `<check> (<machine>)`, with `machine` the `machine=` tag of the board's
-labgrid place; the layer's ruleset lists every one as a required check, so a merge needs each type to
-pass. `bench run` builds a `Check` from the table on every tick, so a settings file without it fails
-the tick; `bench test` never reads it. `Check` raises if any of the four is missing.
+Jenkins deletes old runs, so the database is the only place that still has them. This makes a copy while Souschef runs; it is as the database stood at one moment, and holds no sign-ins:
 
-For a merge-queue entry and a board type, the tick calls:
-
-```python
-check = Check(repo, app_id, private_key, check, machine)
-check.posted(sha)  # the type's check run is on the commit, in progress or completed
-check_id = check.start(sha)
-check.complete(check_id, conclusion, title, summary)
+```
+docker compose -f deploy/docker-compose.yaml exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" --exclude-table-data=sessions "$POSTGRES_DB"' > souschef.dump
 ```
 
-`posted` is what stops the next tick starting the entry again for that type. `start` creates the
-check run in progress and its id goes to the job, which calls `complete` with `conclusion`
-`"success"` or `"failure"`, `title` the one-line verdict and `summary` the record's path,
-`boards/<name>/records/<stamp>`.
+This puts it back, on the old volume or a new one:
 
-### Setting the GitHub App up
-
-A one-time, by-hand step, before `[github]` can be filled in:
-
-1. Organization Settings → Developer settings → GitHub Apps → New GitHub App. Name it. Homepage
-   URL: the runner's repository. Webhook: untick Active.
-2. Repository permissions: Checks = Read and write. Nothing else (Metadata read is automatic).
-3. Where can this app be installed: Only on this account. Create.
-4. General page: note the App ID. Generate a private key. Move the downloaded PEM to a path
-   outside any tree, e.g. `~/.config/wisebench/app.pem`, mode 600.
-5. Install the App on the organization: Only select repositories, the layer's repository.
-6. In the layer's repository: Settings → Rules → Rulesets → the main ruleset → Require status
-   checks to pass → add each board type's check name, `<check> (<machine>)`. After the first check run has been posted, edit that
-   entry and set its source to the App, so only the App can satisfy it.
-7. Write `[github]` `repo`, `app_id`, `private_key` and `check` into
-   `~/.config/wisebench/bench.toml`.
-
-A hook is a command run with the tree it runs in, the `builder/` or the board's `checkout/`
-worktree, as its working directory and `BENCH_SHA`, `BENCH_TREE`, `BENCH_SET`, `BENCH_MACHINE` (the
-board's `machine=` tag) and `BENCH_PRIORITY` (the job's labgrid priority, -1 or -2) in its
-environment, output appended to that job's `bench.log`; its exit status is pass or fail.
-The builder phase's steps also get `BENCH_HOLDS_BUILD=1`: the job already holds `build`, so a layer's
-build script that reserves it itself takes nothing. The target suite's own builds do not get it, and
-wait in the builder's line at the job's priority like any other build. The suites are ordinary
-pytest directories, run with the interpreter of the tree's own locked environment (`<tree>/.venv`,
-made by `uv sync --locked` and kept between jobs) under `mise exec`, with the hooks' environment
-minus `PYTHONPATH`, so a layer's test helpers import whatever its own lock ships. The checkout's own
-`pyproject.toml` `addopts` never reach that run. A layer pins WiseBenchManager in its dev
-dependencies, as a uv git source of this repository with `tag = "vX.Y.Z"`, which is where `proxy`,
-`bench_candidate`, `bench_image` and the plugin come from, and declares mitmproxy in its own
-`mise.toml`, which puts `mitmdump` on `PATH` for the `proxy` fixture and for recording. A layer
-that pins none has no `bench_candidate` or `bench_image`, so its target suite exits 4 on
-`--bench-candidate`, a bench fault.
-
-The host's `bench` runs every job, by hand or from the tick. A project's pinned `bench` is its
-recipes' CLI (`bench exec`), not a second runner. A release is a git tag `vX.Y.Z`, which Renovate
-moves a project's `tag =` pin to. Within a major version the state folder's format and labgrid's
-version stay compatible; nothing checks this. An install holds the `wisebench` package only.
-
-The board comes from labgrid's own pytest plugin and env file — a target named `main`, a
-`NetworkService` resource with the address templated from the environment, an `SSHDriver` — pointed
-at with `--lg-env`; the runner adds no fixture of its own for the board itself. The fixtures the
-runner does add:
-
-| Fixture | Gives |
-|---|---|
-| `proxy(har)` | mitmproxy serving that HAR file on a forwarded loopback port, yielded as a `Proxy` whose `port`, `served()` and `killed()` a test reads; a miss kills the connection, is listed by `killed()`, and never ends the session; the file's hash and the served and killed counts go into the record |
-| `bench_candidate` | the commit this run built, as a session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that commit on the board through the layer's own update procedure. |
-| `bench_image` | the kept image of the commit under test, in `images/<commit>/<machine>/`, as a `pathlib.Path` session fixture; `None` outside the runner. A layer's own target-suite fixture reads it and installs that image on the board. |
-
-Everything that names the application under test — its units, its paths on the board, its page state, its
-replay sets — lives in the layer's own `conftest.py` and tests, built on labgrid's fixtures and the
-runner's `proxy`. The runner never learns it; a test attaches its own facts, including any
-requirement item it discharges, through pytest's `record_property`, which pytest-reportlog writes.
-There is no pytest mark and no credit rule of the runner's own.
-
-## The record
-
-A job writes one folder, `boards/<name>/records/<stamp>/`. It holds `bench.log` and one folder per suite,
-`host_suite/` and `target_suite/`; each suite folder holds that suite's `report.jsonl` and
-`run.json`. The runner sets `BENCH_RECORD_DIR` to the suite's folder, and the plugin writes there
-directly. Run on its own, outside the runner, the plugin writes no record and prints no `bench:` line.
-
-`bench.log` holds every hook's and suite's output, and every test's output, passing or failing:
-the suites run with `--capture=tee-sys` and `PYTHONUNBUFFERED=1`, so a line is in the log as it is
-printed. The runner's own lines start `bench: <ISO time> ` and sit on their own line:
-
-- `run started kind=<test|run> ref=<ref>`, with ` pr=<n>` (the PR its queue entry names) for a
-  CI job, then ` name=<name>`, the job's labgrid name, `hand-<board>-<sha7>` or `ci-<board>-<sha7>`;
-- `stage <name> started`, then `passed`, `failed` or `error`, for `checkout`, `precondition`,
-  `build`, `bundle`, `host_suite`, `target_suite` and, when the result is posted, `posted`;
-  `stage <name> skipped` for `build`, `bundle` and `host_suite` of a `--skip-build` job or one whose
-  image was kept; the board's phase writes `checkout` and `precondition` again, under the same
-  names;
-- inside a suite, `test queued <nodeid>` once per test it will run, once collection ends;
-  `setup <fixture> started` when a fixture that takes `bench_candidate` is set up, named as the
-  layer named it; and `test started <nodeid>` when a test's body begins. `<nodeid>` is pytest's
-  own node id, relative to pytest's rootdir and not normalised by the runner;
-- `run passed`, `run failed` or `run error`.
-
-A section runs to the next marker. Test outcomes are not marked: they are in `report.jsonl`.
-
-pytest-reportlog's JSON-lines report is the record of the tests: every test report, with
-whatever a layer attaches through `record_property`. pytest-reportlog writes a test only when the
-test ends and names no fixture, and pytest's own output has neither timestamps nor setup names. No
-maintained tool writes these markers, so the plugin does.
-
-Each suite's `run.json` is written at session end, so a run that fails halfway still leaves
-everything up to that point: the version of the WiseBenchManager the suite ran under, the layer's pin
-(`importlib.metadata.version("wisebench")`), the pytest command
-line, the start and end times, and the exit status. The plugin reads whichever of a set of
-`BENCH_*` variables the runner set are present and writes each into `run.json` under its own
-field name: `test_commit` from `BENCH_SHA`, `set` from `BENCH_SET`, `skip_build` from
-`BENCH_SKIP_BUILD` -- present only for a `--skip-build` run, so its presence is itself the mark of
-one. `BENCH_TREE` (the checkout path) is set for every hook and suite but stays a hook-only variable;
-it never reaches `run.json`. `bench test` itself never opens one. A CI job adds
-the verdict for a merge-queue entry.
-A per-item credit map is not built. The `proxy` fixture attaches the recording's sha256 through
-`record_property` under the key `recording_sha256`, and writes mitmdump's combined stdout and
-stderr to `proxy-<test>-<n>.log` beside that suite's `report.jsonl`, one file per fixture use, with
-the flow file `served()` and `killed()` read back at `proxy-<test>-<n>.flows` beside it. At
-teardown it attaches `served_count` and `killed_count` through `record_property`.
-
-## Design rules
-
-How to take part is the [organization contributing guide](https://github.com/WisewareOrg/.github/blob/main/CONTRIBUTING.md).
-
-**No application knowledge, ever.** No unit name, path on the board, page state, probe, replay set
-or config key of any consumer appears in this code. If a change needs one, it belongs in the
-consumer's `conftest.py` or tests, built on the fixtures here. A name from meta-wisekiosk or
-WiseKiosk in this tree is a defect.
-
-**No reference to a consumer.** No pin, import, URL or path to a layer repository. The runner is
-handed a checkout and a `bench.toml` at run time; that file and the suites in it are the whole
-contract.
-
-**Dependencies run one way.** `tui` imports `lab`, `lab` imports `fixtures`, and `fixtures` imports
-nothing else from `wisebench`; `tests/layering_test.py` holds each direction in CI.
-
-**Python, one language, written to be read.** Small classes with one job each; a `just` recipe or a
-shell line is glue only. Python is read here; shell is not.
-
-**Provenance is structural where the runner controls it, checked where it does not.** A build is
-never swapped for an artefact from outside (ADR 0004 rev 1). `bench test <ref> --skip-build` is the
-one named exception: it installs nothing and runs the target suite against the board as it is, its
-record says so explicitly, and such a run is never evidence for a review or an investigation, which
-need a build. Do not add another bypass, for any reason, including "the build takes a while".
-
-**Outcomes are two things only.** A failing hook or test, or a candidate environment that will not
-sync or whose pytest will not start, is the candidate's and is posted. An error in a fixture or the
-precondition is the bench's: it ends its own job and nothing else, and a CI job's check fails, as
-"The job" says. Never invent a third class.
-
-## Running it
-
-The host needs mise on `bench.env`'s `PATH`, besides uv and git: every job runs `uv sync --locked`
-and its suites under `mise exec`, which installs the tools the tree's `mise.toml` declares.
-
-```sh
-git clone https://github.com/WisewareOrg/WiseBenchManager.git
-git -C WiseBenchManager checkout <tag>
-uv sync --project WiseBenchManager --frozen
-ln -s "$PWD/WiseBenchManager/.venv/bin/bench" ~/.local/bin/bench
-ln -s "$PWD/WiseBenchManager/.venv/bin/labgrid-coordinator" ~/.local/bin/labgrid-coordinator
-ln -s "$PWD/WiseBenchManager/.venv/bin/labgrid-exporter" ~/.local/bin/labgrid-exporter
+```
+docker compose -f deploy/docker-compose.yaml stop souschef
+docker compose -f deploy/docker-compose.yaml exec -T db sh -c '
+  export PGUSER="$POSTGRES_USER"
+  dropdb --if-exists putback &&
+  createdb -T template0 putback &&
+  pg_restore --single-transaction -d putback &&
+  dropdb --if-exists "$POSTGRES_DB" &&
+  psql -d template1 -c "ALTER DATABASE putback RENAME TO \"$POSTGRES_DB\""' < souschef.dump
+docker compose -f deploy/docker-compose.yaml start souschef
 ```
 
-Name the state folder with `[state] folder` in `~/.config/wisebench/bench.toml` ("What a layer
-provides" gives the key, its rules and the layout); with no key, every `bench` command exits 2. The
-state folder is the one `[state] folder` names, not this clone. The link puts `bench` on `PATH`
-without activating the venv. Only the settings file and each board's `env.yaml` are written by hand:
-the bench makes `<state>`, `<state>/clone/` (the project clone, a `--no-checkout` clone of `[github]
-repo` over ssh) when a job or `bench exec` is queued, and the worktrees of it, `<state>/builder/`
-and each board's `checkout/`, when whoever holds that place first needs them, and keeps them between
-holders. `<state>/builder/` is the builder's worktree, where every build runs, and
-`<state>/images/<commit>/<machine>/` holds the finished images, kept; none is a tree to edit by
-hand. `<state>` in the commands is that folder.
-A job reads `~/.config/wisebench/bench.env` (the owner's file, never written by `bench`) itself
-before anything else, so a job started by hand has the timer's environment, its values over the
-caller's; the file is `KEY=value` lines, blank lines and `#` comments.
+The copy goes into a database of its own first, so there has to be room for both, and a copy that is damaged costs nothing: the command fails and the present figures stay. Souschef is stopped then; `docker compose -f deploy/docker-compose.yaml start souschef` starts it on them. After a cut, run the same command again. A copy from an older Souschef is brought up to date at the start. Runs recorded after the copy are taken from Jenkins again, as far as it still has them.
 
-### More than one board
+The copy holds the figures of every project in readable form, so keep it where only you can read it. Souschef makes none by itself: how often is yours to decide.
 
-labgrid is the queue (ADR 0005 rev 4). `labgrid-coordinator` and `labgrid-exporter` run as systemd
-user units with `Restart=always`, from `deploy/labgrid-coordinator.service` and
-`deploy/labgrid-exporter.service`, which run the links "Running it" makes in `~/.local/bin`; put each
-board's address in the exporter's config, `~/.config/wisebench/exporter.yaml`. The bench finds the
-coordinator at `LG_COORDINATOR`, default `127.0.0.1:20408`, as labgrid's own client does. The coordinator has no authentication, so
-its unit listens on loopback only and keeps its `places.yaml` in
-`~/.local/state/labgrid-coordinator`; another machine reaches it through an ssh forward,
-`ssh -L 20408:127.0.0.1:20408 <bench host>`. A restart of the coordinator drops every hold and
-reservation.
+### A new major version of PostgreSQL
 
-Everything about a board is in labgrid and in its folder:
+Updates within the major version of PostgreSQL that the compose file names need nothing of you. A new major version cannot read the files of the one before, and its container does not start on a volume that holds them. When the compose file of a newer Souschef names one, or you want to move by yourself:
 
-| Fact | Where, and how it is edited |
-|---|---|
-| Name | the labgrid place, and its folder `boards/<name>/`; `labgrid-client -p <name> create` |
-| Machine | the place's `machine=` tag; `labgrid-client -p <name> set-tags machine=<machine>` |
-| CI board of its type | the place's `ci=yes` tag; one board per machine |
-| Address | the exporter's config |
-| Access | `boards/<name>/env.yaml`, there or not; `cp` to grant it and `rm` to revoke it |
-| The builder | the place `build`, with no hardware; `labgrid-client -p build create` |
+1. Make a copy with the old version, as above.
+2. In the compose file, see that the new image is there, and give the volume a new name, `db-data-19` for example, in both places where it stands. Then run the `up` command. PostgreSQL begins with an empty database, and the old volume stays as it is.
+3. Put the copy back, as above.
+4. Once all is there, delete the old volume: `docker volume rm souschef_db-data`.
 
-A board's folder holds `env.yaml` (labgrid's env file, naming the place), `checkout/` (the board's
-worktree of the project clone, for whoever holds the board, made by the bench) and `records/` (its
-runs).
+Until then the way back is the old compose file.
 
-```sh
-labgrid-client -p build create
-labgrid-client -p prod create
-labgrid-client -p prod set-tags machine=raspberrypi0-wifi ci=yes
-cp prod-env.yaml <state>/boards/prod/env.yaml
+## Signing in
+
+Souschef speaks plain HTTP. Where people sign in through a provider, put a proxy with HTTPS in front; the provider and `SOUSCHEF_PUBLIC_URL` must use HTTPS, except on the machine itself. With the no-password account alone it is your choice, and without HTTPS whoever can listen on the network can read along. [`SECURITY.md`](SECURITY.md) says what Souschef protects and what it leaves to you.
+
+Souschef asks who you are itself, so whoever reaches it past a proxy is asked too. Only `/healthz` and the sign-in answer without a session, and the server does not start unless a provider or the no-password account is set. A session ends some hours after it began (SRS046<!-- Longest sign-in -->), sooner when it is not used (SRS048<!-- Unused sign-in -->), and on "Sign out"; an open page counts as use. The [requirements](docs/requirements/README.md) have both times. Sessions are kept in the database, under a hash of what the browser holds, so a restart of the server ends none. While the database cannot be reached, whoever is signed in stays so and can sign out, and nobody new can sign in. Signing out here does not sign out at the provider.
+
+At the provider, register a confidential client with the authorization code flow, PKCE (S256), the scopes `openid profile groups` and the redirect address `<SOUSCHEF_PUBLIC_URL>/auth/callback`. Souschef reads the claim `groups` from the ID token and from UserInfo, and lets nobody in of whom it cannot tell the groups, also when `OIDC_ALLOWED_GROUPS` is not set: one of the two must have a list, which can be empty, and neither may say that the groups are to be had elsewhere (`_claim_names`). Some providers, Authelia among them, send `null` for a person in no group; give that person one. For a private certificate authority, mount its certificate and name it in `SSL_CERT_FILE`, which goes into the file of settings like the others. A proxy in front must pass on the `Host` header and must not buffer `/api/live`.
+
+## What it shows
+
+The menu at the side leads to each page and folds to a column of icons; on a phone it is behind the button beside the title. At its end stand the ways to Jenkins and to bakery.
+
+- **Live** shows each unfinished run with its builds and tests: how far each is, which step or test is on now, how many tests have failed so far, and what a waiting part waits for. Under them stand the runs in Jenkins' queue, what each machine works on or why it is offline, the space that each build cache takes and can still take, which opens to what each piece of software takes of it, and that of the images Jenkins keeps.
+- **Builds** lists, for each project and kind of machine, the past builds, the newest first. A run that failed before any build or test of it started has one row, under every kind of machine of its project; one that ended like that without failing has none. Above the list stands how long each build of a product took. It keeps up by itself when a run ends.
+- **Insights** shows, for each project and kind of machine, the measured values with the least room left to their limits, the tests that pass least often, and the values whose limit is zero, over the last weeks up to the latest run with a test (SRS021<!-- Least reliable tests first -->). A value or test opens to every past run, with the reason of each failure. A picture of every test in every run tells a bad run from a bad test.
+- **Tests** shows, for each project and kind of machine, the latest result of each set of tests and under it every past test run: how each of its tests ended, how long each took, and how many failed or passed. One with failures opens to them and their reasons.
+- **Images** shows, for each project and kind of machine, the installed size of the image that each past build made and how much it changed, what takes the space in the newest one, and the images that differ from the one before. An image opens to the software that was added, removed, or has another version or size. Sizes come from what the build leaves (below); an image without them is a gap.
+- **Caches** shows, for each project and kind of machine, the software that the builds make again and what that costs in an average run, where recent runs count more, and how much of what each past build looked for it found in the build caches.
+- **The page of a run** opens from Live while the run goes on and has an address of its own once it is over, `/runs/<job>/<run>`. It shows when each build and test run waited, what for, and when it ran; for the one that is chosen, what it does now, with what the test that is on has printed, and each of its tests in the order they ran, with the reason of each failure, and how much room each measured value left to its limits. A test opens from there, from the bar of its time or from a value it measured: its full name and file, its place, when it began, how long it took, what it measured, and the way to its line in the log. A build that is over shows, a tab at a time, when each step ran with the processor and memory in use, what it found in the build caches and what it made again, the software in each image with what changed since the one before, and its warnings; why a step failed stands above. Below are the files the run kept and its whole log, for as long as Jenkins has them, and so is the way to the run in Jenkins, at the top.
+
+A page keeps up by itself. When Souschef, Jenkins or a build cache does not answer, it says since when, and keeps what it last showed; when figures cannot be kept, it says why.
+
+Beside each commit stands the first line of its message, as Jenkins prints it when it checks the commit out. Jenkins prints all that comes before the first empty line, joined with spaces. So for a commit without an empty line after its first line, the lines that follow are shown too.
+
+## What the pipeline tells it
+
+Souschef reads facts from Jenkins and does not infer them from names. Which step failed, and when a stage is over, comes from the stage data, so Jenkins needs the plugin `pipeline-rest-api`. Three things come from the pipeline.
+
+1. **The plan.** As the first thing a run does it prints one console line, `souschef-plan {...}`, declaring for each lane (a parallel branch: a board type, a variant) its steps in order:
+
+   ```
+   souschef-plan {"v":2,"lanes":[{"lane":"a","steps":[
+     {"id":"build","kind":"build","label":"Build","runs_on":"builder"},
+     {"id":"unit","kind":"test","label":"Unit tests","runs_on":"builder","after":["build"]}]}]}
+   ```
+
+   `kind` is `build` or `test`, and a step of any other kind is not shown; `label` is what the page calls the step; `runs_on` is the Jenkins agent label it needs; `after` lists the steps it follows (default: the one above), and a step runs unless one of those failed. Unknown fields are ignored. Steps are matched to what ran by order within each kind. A run that declares nothing is shown under what Jenkins and pytest call things.
+
+   A build step can say what it makes:
+
+   ```
+   "makes": [{"name": "core-image-base", "image": true, "files": ["build/out/*.wic.bz2"]},
+             {"name": "update-bundle", "image": false, "files": ["build/out/*.raucb"]}]
+   ```
+
+   `name` is the product whose build times are followed: the name of its recipe. Name every product, an update bundle too, since only a named one is kept off the list of software that is made again. `image` says that Yocto records what is in it; an update bundle has no such record, so it is `false`. `files` are the archived files that are this product, and count as built images whatever `image` says; a `*` stands for any part of a name between two `/`. Without `makes`, the products are the recipes whose image tasks ran, or else the label of the step, and nothing is known of which files are images.
+2. **Test results.** pytest output on the console, and Jenkins' JUnit report once the suite has finished (it names every test and its time).
+
+   A test hands on what it measured with pytest's `record_property`, each figure a property of its own, and `junit` passes them on with `keepProperties: true`. A number `x` beside an `x_max` is a measured value with that limit; `x_min` is a least value:
+
+   ```python
+   record_property("back_s", 28.7)
+   record_property("back_s_max", 60)
+   record_property("requirement", "REQ-001")
+   ```
+
+   This one is shown as "back", 28.7 s of 60 s at most. A number without either limit is not shown. `requirement` names the requirement behind the test's limits; `x_max_requirement` or `x_min_requirement`, where there is one, goes before it. The unit is the ending of the name, `_s` for seconds or `_mb` for MB; any other name has none. A limit that is no finite number counts as not recorded, and an `x` that is none is left out.
+
+   A test run whose lane built nothing says which commit the image it tests was built from: it prints `board_commit=<40 digits>` on a line of its own. The last such line counts.
+
+3. **What a build leaves.** BitBake's console output names every task with its time, the layers, how many outputs the caches lacked and which were made again, so nothing more is needed for that (the `timestamps` option must be on). What is in the image, and processor and memory use, come from files the pipeline archives as `records/<lane>.tar.gz`: Yocto's `buildstats` and `buildhistory/images`, both of them text. A second build of the same lane in one run is `<lane>~2`; a build inside a test has none.
+
+   ```groovy
+   sh '''
+       mkdir -p records
+       cd build
+       tar czf "../records/$MACHINE.tar.gz" "tmp-$MACHINE/buildstats" buildhistory/images
+   '''
+   archiveArtifacts artifacts: "records/${MACHINE}.tar.gz", allowEmptyArchive: true
+   ```
+
+   Why something was made again and what depends on what cannot be told from those. For that the archive holds two more files at its root, made from BitBake's own signature files (`*.sigdata.*`):
+
+   - `signatures.txt`: the path of each signature file, one a line. The path names the recipe, which the file itself does not.
+   - `signatures.zst`: the contents of those files, unpacked, one after the other in that order, and packed together with zstd in a window of at most 32 MB (`--long=25`).
+
+   They are BitBake's own files, so that a pipeline needs only a few lines of shell and no program that knows their form; Souschef distils them. They are packed together because each is nearly the same as the next, so that they take far less space than as BitBake packs them, each by itself.
+
+   ```sh
+   rm -f "build/tmp-$MACHINE"/cache/bb_cache_SiggenRecipeInfo.dat*
+   find "build/tmp-$MACHINE/stamps" -name '*.sigdata.*' -delete
+   # in the build's environment, its output kept off the run's log: bitbake -S none <targets>
+   cd build
+   find "tmp-$MACHINE/stamps" -name '*.sigdata.*' | sort > signatures.txt
+   xargs zstd -dqc < signatures.txt | zstd -q --long=25 > signatures.zst
+   ```
+
+   `bitbake -S none <targets>` writes the signatures of all tasks; a normal build writes only a few. It comes after the build, because only then is each task's unified hash settled. What was there before goes first: BitBake removes no old signature file, and does not notice that its cache of the recipes for `-S` is out of date. Files that are damaged, or that do not fit the list, count as not recorded.
+
+## Develop
+
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) says how Souschef is built and why, [`docs/TESTING.md`](docs/TESTING.md) what each kind of test covers, and [`docs/README.md`](docs/README.md) lists every document.
+
+### Start it for working on it
+
+`mise install` brings the tools, the packages of the pages and the generated code. Then, with the PostgreSQL server [below](#test-it) and in front of a mock Jenkins and bakery:
+
+```
+npm --prefix frontend run build
+go -C backend run ./internal/mock/serve 127.0.0.1:18191   # the mock; the rest goes into a second shell
+
+export DB_URL='postgres://postgres@127.0.0.1:5433/postgres?sslmode=disable' SOUSCHEF_DEV_LOGIN=1
+export JENKINS_URL=http://127.0.0.1:18191/jenkins JENKINS_USER=reader JENKINS_PASSWORD=secret
+export BAKERY_URL=http://127.0.0.1:18191/bakery BAKERY_ORG=org
+go -C backend run ./cmd -pages ../frontend/build
 ```
 
-**Access.** `boards/<name>/env.yaml` existing is what opens a board: with no file there is nothing to
-point at, `bench test --board <name>` exits 2, the tick skips the board and the watch view does not
-show it. No command of `bench` writes or removes the file. The gate is cooperative: plain `ssh` from
-another machine stays outside it.
+Souschef is then at `http://127.0.0.1:18090`. With settings of your own in place of the `export` lines, it reads a real Jenkins: `set -a; . /path/to/souschef.env; set +a`.
 
-**Moving a one-board bench** takes `records/` to `boards/<name>/records`, with the timer stopped and
-no run in progress; the bench makes the project clone and the trees. `queue.db` and `lock` are not
-used. A board's env file is its `env.yaml` and its address is in the exporter's config, so `LG_ENV`
-and `LG_BENCH_ADDRESS` are not read.
+To see each change of the pages at once, sign in there first, and run `npm --prefix frontend run dev` beside it; the browser sends the same cookie to both ports. After a change to `boundary/openapi.yaml` or to the SQL of the storage, run `npm --prefix frontend run generate`.
 
-`uv sync --frozen` installs exactly the versions in `uv.lock`. The package's version is derived from
-the checked-out tag by hatch-vcs when uv builds it; `run.json` carries that version.
-Checking out another tag takes the sync again, after the checkout.
+### Test it
 
-mitmproxy is a mise tool, locked by the project's `mise.toml` and `mise.lock`, so that its pins
-never set the runner's; mise puts its `mitmdump` on `PATH`. The `proxy` fixture runs that
-`mitmdump`, and reads the HAR and the flow file back with `wisebench/fixtures/flows.py` in the
-interpreter beside it. No maintained tool prints a flow file's replay marks outside mitmproxy: its
-`hardump` output carries no `is_replay`, holds HTTP flows only and is written at shutdown, and an addon of
-ours inside mitmproxy is what ADR 0002 rev 1 rejects; so `flows.py` runs mitmproxy's own
-`FlowReader` and prints one JSON line per flow.
+The server's tests need a PostgreSQL server, on which each makes a database of its own. Docker starts one:
 
-Three facts from labgrid 26.1 are the contract between this runner and a board's env file:
-
-- The file's path comes from `--lg-env <path>`, which the job passes with the board's own
-  `boards/<name>/env.yaml` (`labgrid/pytestplugin/hooks.py`).
-- The file names the board's place, which the job holds, and the job's labgrid name is its user, so the
-  target suite uses the board as the run that holds it:
-
-  ```yaml
-  targets:
-    main:
-      resources:
-        RemotePlace:
-          name: prod
-      drivers:
-        SSHDriver: {}
-  ```
-
-- The `target` fixture requires a target named `main` in that file
-  (`labgrid/pytestplugin/fixtures.py`); a config without one raises `UserError`.
-
-The board's address is in the exporter's config, not here. Nothing else naming this board lives in
-this repository.
-
-The runner is cloned on the pipeline host and run from its clone at a tag; the record names the tag.
-`bench run` is started by one systemd user timer and returns once it has started its jobs
-([ADR 0003 rev 4](docs/decisions/0003-trigger-from-a-systemd-timer.md)). It reads the first 50 entries of
-GitHub's GraphQL merge queue as the bench's GitHub App
-(`Check.merge_queue`) once, then fetches `origin` into the project clone once, before it starts any
-check. For each CI board, in name order, it takes the first entry GitHub has built, in GitHub's
-order, whose commit lacks that type's check (`Check.posted`), posts the check in progress
-(`Check.start`) and starts a job; the next entry is the next tick's. A CI board with no `env.yaml`
-is skipped, which is no error. A tick that itself fails, a failed fetch included, exits 2; the next
-tick tries again.
-
-`bench status --watch` is the view of all of it, run from any directory. It is a Textual app
-(ADR 0006 rev 1) over one board at a time, shown in an outlined box at the left of the bottom bar,
-with three tabs: Run shows a run's stages and the selected stage's log, headed by bitbake's task
-progress while a build runs; Queue lists the board's jobs that wait, for the builder or for the
-board, from labgrid's reservation list
-(the running run, then the waiting jobs); History lists every run of the board on disk. It follows
-the board's run, which is the one whose name holds the board's place, else the newest, and shows a
-run from History or with `[` and `]` in the same layout. It opens on the first board in name order
-and shows only the boards whose `env.yaml` is in.
-
-| Key | Does |
-|---|---|
-| `1` `2` `3` | Run on the board's run, Queue, History |
-| `b` `B` | show the next or previous board |
-| `j` `k` `h` `l` `g` `G` `^d` `^u` | press Down, Up, Left, Right, Home, End, PgDn, PgUp; `G` in a log also follows it as it grows |
-| `Tab` `Shift-Tab` | move focus between the tab line, the list and the log; on the tab line Left and Right change tab |
-| `Enter` | on a stage, go into its log; on a test or a suite's own output, open or close it; in History, show that run |
-| `Space` | open or close a test or a suite's own output |
-| `Esc` | back to the list; with the command line open, close it |
-| `[` `]` | in Run, the next older or newer run |
-| `/` `n` | in Run, search the log shown, and go to the next match |
-| `:` `;` | open the command line |
-| `?` | open or close Textual's keys panel, which lists the focused widget's keys and the view's |
-| `q` `^c` | quit |
-
-Anything that changes the bench is a typed command. `:run [-C <dir>] <ref>` shows Queue, previews
-the ref as you type, and `Enter` starts a job on the shown board, as `bench test` does. `:remove` in
-Queue cancels the reservation of the job that was selected when the command line opened.
-`:disable` stops the CI timer, `bench-run.timer`, which the bottom bar's `timer on` or `timer off`
-reports; a job in progress finishes. `:enable` asks `Start the timer?` first, and `y` then `Enter`
-starts the timer; any other answer leaves the bench as it is. `:q` quits. Neither on a terminal
-nor served by Textual's web driver, the view prints a `BENCH ERROR` line and exits 2.
-
-To watch from a browser, serve the view with Textual's own server, which starts one view for each
-browser tab:
-
-```sh
-uvx --from textual-dev textual serve -c "bench status --watch" -h localhost -p 8000
+```
+docker run -d --name souschef-test-db -p 127.0.0.1:5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine
+export TEST_DB_URL='postgres://postgres@127.0.0.1:5433/postgres?sslmode=disable&pool_max_conns=4'
 ```
 
-Whoever reaches the port can type every command above, `:run` and `:disable` included; the server
-has no sign-in of its own, so keep it on `localhost` or put access control in front of it.
-
-On a timer, off the screen's thread, it reads the shown board's `records/*/bench.log`, each suite's
-`report.jsonl`, the holder of the board's place from labgrid, and the CI timer's state from
-`systemctl --user`; the settings file's `[run] unit` is read when it starts.
-While Queue shows, it reads the board's reservations on a slower timer, and again after a change.
-It takes no lock and runs no git itself. It reaches labgrid only through `labgrid_adapter.py`,
-the same entry point as `bench test`; beside that, it writes no file, and only `:disable` and
-`:enable` change the timer. Control characters in anything read are shown as text,
-and mouse reporting stays off.
-
-No maintained viewer reads the runner's markers or joins them to pytest-reportlog's outcomes, so the
-view's rules and words are the runner's own, on Textual's widgets and keys. Bitbake shows its task
-progress only on the terminal that ran the build, so the view reads bitbake's `NOTE:` lines from the
-log; and it asks labgrid who holds a board's place, which is the board's lock, so one run is live
-per board whatever the records say.
-
-### Installing `bench run`
-
-The unit runs the `bench` link "Running it" makes. In this clone, rename both
-`deploy/bench-run.service` and `deploy/bench-run.timer` to `<unit>.service` and `<unit>.timer`
-if the settings file's `[run] unit` is not `bench-run`. Create
-`~/.config/wisebench/bench.toml` with `[state]`, `[github]` and `[run]` (see "What a layer provides"). Write
-`~/.config/wisebench/bench.env` with whatever the layer's own steps read, which every job reads
-itself. Link and start the units straight from this checkout: `systemctl --user enable
---now <this clone>/deploy/<unit>.service <this clone>/deploy/<unit>.timer`.
-
-The unit is a tick. It starts each job as a plain detached process and exits, and `KillMode=process`
-is deliberate, so a job outlives the tick: the journal's "remains running after unit stopped" line is
-expected. `TimeoutStartSec` bounds one tick, not a job. `systemctl --user stop <unit>.service` stops
-only a tick; jobs already started are not touched. To stop jobs, cancel the job's reservation
-(`:remove` in the watch). `systemctl --user kill -s TERM --kill-whom=all <unit>.service` ends each job it
-started. One that holds a place releases it as a bench fault, and a CI job's check fails. One that
-waits ends as a cancel. Jobs started by `bench test` or `:run` are not in that unit and are not
-reached.
-A job killed with `SIGKILL`, or by the OOM killer, cannot release: its places stay held under its
-name and every later job for them waits. Free one with `labgrid-client -p <place> release --kick`. The user manager must outlive the login
-session, so `loginctl enable-linger` is a prerequisite.
-
-A job that hits its own failure ends there: a CI job's check fails and the
-merge queue drops the entry, and the next job runs as usual. `bench run` never starts that entry
-again: queuing the PR again, by Renovate or by hand, is the retry. A hand job is started again with
-`bench test`.
-
-Replay recordings are made by hand, the only time a proxy reaches a real upstream:
-
-```sh
-mise exec -- mitmdump --listen-host 127.0.0.1 --listen-port <port> --set hardump=<path>.har
+```
+go -C backend test ./...      # the server, whole against a mock Jenkins and bakery, and the readers
+npm --prefix frontend test    # the pages' own functions
+npm --prefix frontend run check      # svelte-check
+npm --prefix frontend run test:pages    # each page in a browser, with the server's answers mocked
+npm --prefix frontend run test:system   # the built pages on the built server; DB_URL names an empty database
 ```
 
-Run it in any tree that declares mitmproxy; mise installs it as that tree's lock says. Point a
-client at the running `mitmdump` as its HTTP(S) proxy and exercise whatever the set
-should hold; what a recording keeps or drops is decided then, by whoever is recording, not by
-this runner. mitmproxy generates its own CA at `~/.mitmproxy/mitmproxy-ca-cert.pem` on first
-start; installing that CA on the board, so the board trusts the certificates the `proxy`
-fixture's `mitmdump` presents, is the layer's precondition, not something this runner does.
+Tests write the data they need. [`docs/CI.md`](docs/CI.md) has the checks that a change has to pass.

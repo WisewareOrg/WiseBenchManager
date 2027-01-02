@@ -1,0 +1,24 @@
+active: true
+derived: false
+header: |
+  Account not confirmed
+level: 7.2.2
+links:
+- SRS017: k_3_YD431eksO6SJ0o0IehmgOB_uZHF5yl-GslPa8FE=
+normative: true
+rationale: |
+  A sign-in that gives way when something goes wrong protects nothing.
+ref: ''
+references:
+- keyword: func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing
+  path: backend/internal/signin/signin_test.go
+  sha: 999cb17315b0b4b7c2c6bd77e9004244fdc46cb6331e90cae55f81c43a35576e
+  type: file
+reviewed: nQRhaucg01P5e5va0E12zuXItJFMmXhEfn9sez_OKXs=
+status: accepted
+text: |
+  Given a provider that refuses the person, one that does not answer and one whose answer is forged.
+  Have a person try to sign in. Expect them not to be signed in.
+verification-justification: |
+  Test. It settles these failures; it does not replace a security review.
+verification-method: test

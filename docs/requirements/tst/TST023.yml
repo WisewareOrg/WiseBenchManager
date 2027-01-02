@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  Empty and filled build caches
+level: 6.1.1
+links:
+- SRS013: pQP4FyLmL8b70H3P7OZM8RmAVcuhH1j3BFcVr9lXyio=
+normative: true
+rationale: |
+  One build cache's space shown for another would explain a build wrongly.
+ref: ''
+references:
+- keyword: func TestTheSpaceInEachBuildCache
+  path: backend/cmd/caches_test.go
+  sha: c5a31e564cb7198798fd0dd429888fe62eb2c204ac4cd5ee6a1b8cb9eee5eca8
+  type: file
+- keyword: keeps up by itself, and leaves as it is what was folded
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+- keyword: shows the space in each cache, and nothing to change it with
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: kt1sMPVIOJGIBboMtQjK6k-2g2DfjlEN0A9WgaNoqOo=
+status: accepted
+text: |
+  Given an open screen, an empty build cache and several that hold something. Look at them, then let
+  the contents of one grow and those of another shrink, and leave the screen untouched. Expect the
+  correct space for each, and the new space once the stated time has passed since the change.
+verification-justification: |
+  Test. It settles the space and the stated time; it does not show what fills a build cache.
+verification-method: test

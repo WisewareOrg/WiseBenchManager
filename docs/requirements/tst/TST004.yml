@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Skipped in some runs or all
+level: 1.2.2
+links:
+- SRS002: MBJHUDcrRVkuxyIncedN32t9wP-BodF9vbBTr4Vr5Jo=
+normative: true
+rationale: |
+  Counting a skip as a pass or a failure would make the share say something that did not happen.
+ref: ''
+references:
+- keyword: func TestTheShareOfPasses
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: says why a list is empty
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
+  type: file
+reviewed: tVFbtfebgUcRLWUapvFAKs1hm31F4QoJGBGjX2Nz1Sk=
+status: accepted
+text: |
+  Given a test that was skipped in some runs and carried out in others, and one that every run
+  skipped. Look at their shares. Expect the runs that skipped the first to be left out, and no share
+  for the second.
+verification-justification: |
+  Test. It settles that skips do not move the share; it does not cover a run that ended before
+  reaching the test.
+verification-method: test

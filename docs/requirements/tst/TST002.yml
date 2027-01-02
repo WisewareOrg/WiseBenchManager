@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  Value with no known limit
+level: 1.1.2
+links:
+- SRS001: oIRxEKLDScN8EM4RO7A53mVMp6IM2hAxjht50HiBbUA=
+normative: true
+rationale: |
+  An invented margin is worse than none, because a person would act on it.
+ref: ''
+references:
+- keyword: func TestHowAValueStandsToItsLimits
+  path: backend/internal/limits/limits_test.go
+  sha: 817006ea49ba96f8e5ad925f4f7fd5b4bb9742118b2687322fd6e109916492e4
+  type: file
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: shows what is left to each limit, the thinnest first, and the requirement
+    behind it
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: QoAHyUYhCAt0gbooqtX41L4ky0px8ghnSsxYvUYF48I=
+status: accepted
+text: |
+  Given a test run with a measured value whose limit was not recorded. Look at the test run. Expect
+  no distance shown for that value.
+verification-justification: |
+  Test. It settles that a missing limit gives no false margin; it does not cover a limit that was
+  recorded wrongly.
+verification-method: test

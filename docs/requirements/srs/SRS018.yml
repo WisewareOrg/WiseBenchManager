@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Sign-in without a password
+level: 7.3
+links:
+- SYS007: 1UBRRZF2lJdxO5cRa0WCyP4Wo9vH4JZp7Tv64dCyHeM=
+normative: true
+rationale: |
+  Souschef is also used where there is no provider to sign in with. The operator has to allow it
+  because anyone who reaches the address can then get in.
+ref: ''
+reviewed: SowiRrgD18g6BRaqR85qZjwTKKlhY5jIFL1bpX3LZX8=
+status: accepted
+text: |
+  Where its operator has allowed it, Souschef shall let a person sign in without a password.
+verification-justification: |
+  Test. Its checks try the sign-in with and without the operator's permission.
+verification-method: test

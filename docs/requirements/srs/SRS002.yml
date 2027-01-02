@@ -1,0 +1,22 @@
+active: true
+derived: false
+header: |
+  Pass rate of each test
+level: 1.2
+links:
+- SYS001: 3WjBNNzA_sAe1zdnqSPrerd66VGrqoVdDvsRwsswdJQ=
+normative: true
+rationale: |
+  A test that fails now and then points to a weakness, perhaps of one kind of machine only, that a
+  single result cannot show. Old failures say little about the product now, and the figure that
+  leaves them out is a first setting.
+ref: ''
+reviewed: JBPiGU_YP5g3EwyQTzUNd49QgdJP5IPQHsVqLYEq4as=
+status: accepted
+text: |
+  For each test on each kind of machine, Souschef shall show the share of passes among the latest 50
+  past runs that carried it out, or among all of them where there are fewer.
+verification-justification: |
+  Test. Its checks compare the share shown with one worked out from known runs; whether the figure
+  is well chosen is learned in use.
+verification-method: test

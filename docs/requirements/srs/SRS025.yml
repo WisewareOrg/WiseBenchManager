@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Silent work stands out
+level: 4.4
+links:
+- SYS004: 3zQWdBeUvT1Ig6bILzjSi8Jhz_qFoZyF4_pwy1VAozA=
+normative: true
+rationale: |
+  Work that has been silent this long is probably stuck, and it holds a machine that others wait
+  for. The figure is a first setting, to be corrected when it proves too short or too long.
+ref: ''
+reviewed: jUaUhDypFo-K4LaDXxegtut2DYDpN779lQ9ssKYFF-o=
+status: accepted
+text: |
+  Wherever Souschef shows a build or a test run that is running and has written nothing to its log
+  for 30 minutes, it shall make it stand out.
+verification-justification: |
+  Test. Its check tries silences around the figure; it does not tell stuck work from work that is
+  slow and quiet, nor cover a run that hangs outside its builds and test runs.
+verification-method: test

@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Images kept and removed
+level: 6.3.1
+links:
+- SRS032: edAznoBAYWX5erRd6N-GzPwe4VEWvSKGpsjhwh5T5SI=
+normative: true
+rationale: |
+  An image that is gone and still counted would hide that space has been freed.
+ref: ''
+references:
+- keyword: func TestTheSpaceOfTheKeptImages
+  path: backend/internal/live/caches_test.go
+  sha: 74019394b09873286ee9d887462f660fe8016e7f83da8ff13e850a8fafce06cc
+  type: file
+- keyword: shows the space that the kept images take
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: mVl599CUMuBE9ufYMkCW7sOV-TZ-bHk-ZbfS-oTQ8uY=
+status: accepted
+text: |
+  Given an open screen and no kept image. Let images from different runs be kept, then one of them
+  be removed, and leave the screen untouched. Expect the sum of the sizes of the images that are
+  kept, once the stated time has passed since each change.
+verification-justification: |
+  Test. It settles the sum and the stated time; it does not cover files other than images that a run
+  keeps.
+verification-method: test

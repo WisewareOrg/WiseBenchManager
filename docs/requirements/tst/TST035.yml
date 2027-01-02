@@ -1,0 +1,39 @@
+active: true
+derived: false
+header: |
+  Reliable and unreliable tests
+level: 1.6.1
+links:
+- SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
+normative: true
+rationale: |
+  A ranking that puts a reliable test first would waste the work it is meant to direct.
+ref: ''
+references:
+- keyword: func TestTheLeastReliableTestStandsFirst
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: func TestTheShareOfPasses
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: shows the tests in the order given, with their file, their share of passes
+    and how each latest run ended
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
+  type: file
+reviewed: 2xTC8bH6IWRFKSCDiZW-yrMylG1eKXOtO0lUK7WAecU=
+status: accepted
+text: |
+  Given tests of two projects that passed in all, some and none of the past runs that carried them
+  out, one that failed only in runs too old to count, one carried out in fewer runs than the
+  stated number, one that has just failed in a run that is still going, one that every run
+  skipped, and one that every run skipped on only one of two kinds of machine, ranked differently
+  on the two. Look at the ranking for each project and kind of machine. Expect all of its own
+  tests that a past run carried out there and no others, in the order of their shares over the
+  runs that count, lowest first.
+verification-justification: |
+  Test. It settles the order over known runs; it does not settle the order of tests with equal
+  shares.
+verification-method: test

@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  Tests in turn and side by side
+level: 3.10.1
+links:
+- SRS071: 9pmZY2c9EyFlLHcVvNiE6C3-M2ju_DKIIx9rB8F3hyo=
+normative: true
+rationale: |
+  Lines of another test would have a person look for a fault in the wrong one.
+ref: ''
+references:
+- keyword: func TestWhatTestsSideBySideHaveWritten
+  path: backend/internal/live/output_test.go
+  sha: 756ebf5e0489316de5242377954d8edeeb1c0b327c8b9ef172d6077320437a2d
+  type: file
+- keyword: shows on demand what the test on now has printed, and goes on to the next
+    test
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: R728yMdLbhgUYDrZr7Q88bdq75gTuW_W2FACnCBJsuQ=
+status: accepted
+text: |
+  Given an open screen and a run with two test runs going on at the same time beside a build, all of
+  which write to the log in turns. Let a test in each write one line, then many, then end and the
+  next test begin to write, and leave the screen untouched. Expect at each running test every line
+  it has written so far, in order and without any line of another test or of the build, once the
+  stated time has passed since it was written.
+verification-justification: |
+  Test. It settles that lines go to the right test when several write at once; it does not cover a
+  log of any length.
+verification-method: test

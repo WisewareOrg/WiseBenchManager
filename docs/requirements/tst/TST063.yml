@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  No results left
+level: 2.2.3
+links:
+- SRS004: 6CsVQz23vAbhB4jQG_loohAeph7Vey763Skcl9qQGYQ=
+normative: true
+rationale: |
+  A test run that broke down before it could report is easily taken for a clean one.
+ref: ''
+references:
+- keyword: func TestTheResultsOfATestRun
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+- keyword: says what the results of a past test run are worth
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: pu3F9HvgndZinhGZSEtBG58vMI97StFqXVnVlqsSKm4=
+status: accepted
+text: |
+  Given a finished test run that left no test results. Look at the test run. Expect it not to be
+  shown as a test run without failures.
+verification-justification: |
+  Test. It settles that missing results are not mistaken for good ones; it does not say why they are
+  missing.
+verification-method: test

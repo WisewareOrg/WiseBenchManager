@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Dependencies in either direction
+level: 5.11
+links:
+- SYS005: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
+normative: true
+rationale: |
+  One direction leads from software that was made again to what set that off, and the other shows
+  what a change to a piece of software will reach.
+ref: ''
+reviewed: bQwg_iiccm9v-m-cfcR4VJQ2rwhpnBGAFN1zKSn3xK8=
+status: accepted
+text: |
+  For each build, Souschef shall let a person follow the dependencies between the pieces of software
+  in it, in either direction.
+verification-justification: |
+  Test. Its checks follow known dependencies from both ends; they do not show that a large project
+  is easy to read.
+verification-method: test

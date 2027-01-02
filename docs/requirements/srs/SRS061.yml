@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Figures that cannot be kept
+level: 8.4
+links:
+- SYS008: 8I1IYw3AyjVdGLszueZ9bIMZ-uBct9Iaj979XkzbVIM=
+normative: true
+rationale: |
+  The gap would otherwise be found only when the CI server has deleted what could have filled it.
+ref: ''
+reviewed: ThsDKW8rHISMh2kIabcJP2ARW4KtP2fXvILfRMzrEe8=
+status: accepted
+text: |
+  On an open screen, Souschef shall say that it cannot keep the figures of a run, within 10 s of the
+  first figure it could not keep and for as long as that lasts.
+verification-justification: |
+  Test. Its check takes the storage away in several ways and looks for the statement; it does not
+  show that a person sees it in time.
+verification-method: test

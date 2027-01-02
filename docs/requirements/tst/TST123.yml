@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  Nothing written or not known by whom
+level: 3.10.2
+links:
+- SRS071: 9pmZY2c9EyFlLHcVvNiE6C3-M2ju_DKIIx9rB8F3hyo=
+normative: true
+rationale: |
+  A test that is busy writing would otherwise be taken for one that hangs.
+ref: ''
+references:
+- keyword: func TestWhoseLinesTheyAre
+  path: backend/internal/live/output_test.go
+  sha: 756ebf5e0489316de5242377954d8edeeb1c0b327c8b9ef172d6077320437a2d
+  type: file
+- keyword: says so where there is no output to show
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: says that no test can be told from another where a test run names none
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: DhJjlOs16H3F0iBRFFuvl3zz8v2sJWorOyTm8LTL-aQ=
+status: accepted
+text: |
+  Given a running test that has written nothing yet, and a running test run whose log does not tell
+  which test wrote a line. Look at each. Expect no lines at the first test, and the tests of the
+  second not to be shown as having written nothing.
+verification-justification: |
+  Test. It settles that the two cases are told apart; the lines that belong to no known test are in
+  the whole log only.
+verification-method: test

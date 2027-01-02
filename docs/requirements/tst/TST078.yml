@@ -1,0 +1,38 @@
+active: true
+derived: false
+header: |
+  Figures not quite reached
+level: 4.5.2
+links:
+- SRS026: B-C4gemxtCB0YtPRxbqiVzmVcXp5p3bdvnhTJq4JH_4=
+normative: true
+rationale: |
+  Each of these is one step away from something that does stand out.
+ref: ''
+references:
+- keyword: func TestHowAValueStandsToItsLimits
+  path: backend/internal/limits/limits_test.go
+  sha: 817006ea49ba96f8e5ad925f4f7fd5b4bb9742118b2687322fd6e109916492e4
+  type: file
+- keyword: func TestWhatHasWrittenNothingForHalfAnHourIsSilent
+  path: backend/internal/runs/silence_test.go
+  sha: 7ebf001dad93e4df4c7f55aa8f196597f9004d14612b986c662c7b7245ca93bf
+  type: file
+- keyword: func TestOneSilentPartStandsOutBesideOneThatWrites
+  path: backend/internal/runs/silence_test.go
+  sha: 7ebf001dad93e4df4c7f55aa8f196597f9004d14612b986c662c7b7245ca93bf
+  type: file
+- keyword: lets exactly what failed, fell silent or may be wrong stand out
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: XIA2bPvdKrbPFg62is5VP3joqq4k82D28jkLowPkFI0=
+status: accepted
+text: |
+  Given measured values with exactly the stated share left and with more, one exactly at a limit of
+  zero, a running build silent for slightly less than the stated time, one that has written again
+  after a longer silence, and a build and a test run that have waited for longer than the stated
+  time to start. Look at every screen that shows them. Expect none of them to stand out.
+verification-justification: |
+  Test. It settles the quiet side of each figure; it does not try everything a screen can show.
+verification-method: test

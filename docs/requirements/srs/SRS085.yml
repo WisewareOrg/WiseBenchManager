@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Runs that have not started
+level: 3.11
+links:
+- SYS003: CExoTxfMVCrUEjlMxmKmCMO-RZjvUAxA3pjJR13oWKs=
+normative: true
+rationale: |
+  A run that has not started has no build or test run to look at yet, so a person would take it for
+  lost.
+ref: ''
+reviewed: ohVUB9HVtj2s5ueyZU4O8xGAuJoqHZ00CakQKwP9WFs=
+status: accepted
+text: |
+  On an open screen, Souschef shall show each run that the CI server has not started yet and what it
+  is waiting for, within 10 s of a change.
+verification-justification: |
+  Test. Its check compares what is shown with runs that are known to wait; whether the CI server
+  gives the true cause is its own concern.
+verification-method: test

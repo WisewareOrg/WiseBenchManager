@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Parts that start and end
+level: 3.1.2
+links:
+- SRS007: 5WMhfHHYAjZNe4Q58JAPlcXZrlS4xJ8OvMLwJYyVtWM=
+normative: true
+rationale: |
+  A part that stays on as running hides that its result is ready.
+ref: ''
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: keeps up by itself, and leaves as it is what was folded
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: C0VNAxRa2Y-drtytQ7908DnTZ5KRSEBvx_0GwiqJDpo=
+status: accepted
+text: |
+  Given an open screen that shows what is running. Let a build and a test run start, and later end,
+  and leave the screen untouched. Expect each to be shown as running once the stated time has passed
+  since its start, and no longer once the stated time has passed since its end.
+verification-justification: |
+  Test. It settles the stated time for the changes it makes; it does not cover many changes at once.
+verification-method: test

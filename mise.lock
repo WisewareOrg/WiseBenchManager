@@ -2,11 +2,107 @@
 
 lockfile_version = 5
 
-[[tools.mitmproxy]]
-version = "12.3.2"
-backend = "pypi:mitmproxy"
-specifiers = ["12.3.2"]
-uv = { path = ".mise/locks/mitmproxy/12.3.2", digest = "sha256:8f7c3189c8902edba3142ba94dc48fd5833ff28f39a748135028024e7015b1d8" }
+[[tools.go]]
+version = "1.27.5"
+backend = "core:go"
+specifiers = ["1.27.5"]
+
+[tools.go."platforms.linux-arm64"]
+checksum = "sha256:6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
+url = "https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz"
+
+[tools.go."platforms.linux-arm64-musl"]
+checksum = "sha256:6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
+url = "https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz"
+
+[tools.go."platforms.linux-x64"]
+checksum = "sha256:174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
+url = "https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz"
+
+[tools.go."platforms.linux-x64-musl"]
+checksum = "sha256:174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
+url = "https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz"
+
+[tools.go."platforms.macos-arm64"]
+checksum = "sha256:fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0"
+url = "https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz"
+
+[tools.go."platforms.macos-x64"]
+checksum = "sha256:830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597"
+url = "https://dl.google.com/go/go1.27.5.darwin-amd64.tar.gz"
+
+[tools.go."platforms.windows-x64"]
+checksum = "sha256:d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847"
+url = "https://dl.google.com/go/go1.27.5.windows-amd64.zip"
+
+[[tools.node]]
+version = "24.19.0"
+backend = "core:node"
+specifiers = ["24.19.0"]
+
+[tools.node.options]
+compile = "false"
+
+[tools.node."platforms.linux-arm64"]
+checksum = "sha256:d28c8a5bf0a808f0ed434a1dce8c54ae98f0371c0bd86ac58abc613f73e6643f"
+url = "https://nodejs.org/dist/v24.19.0/node-v24.19.0-linux-arm64.tar.gz"
+
+[tools.node."platforms.linux-arm64-musl"]
+checksum = "sha256:20824e4d35948fae5b337dccef47813b04d8995312f59df7386f2256d9f9ab7e"
+url = "https://unofficial-builds.nodejs.org/download/release/v24.19.0/node-v24.19.0-linux-arm64-musl.tar.gz"
+
+[tools.node."platforms.linux-x64"]
+checksum = "sha256:f625d97cd707df4ff96254916fbc5ff014f09c09effe5a1e0ca8f6d41a8789d4"
+url = "https://nodejs.org/dist/v24.19.0/node-v24.19.0-linux-x64.tar.gz"
+
+[tools.node."platforms.linux-x64-musl"]
+checksum = "sha256:c60223786df14a5d23e220ebb8e60318f5322640a62f90e6d9e54d3a18da532e"
+url = "https://unofficial-builds.nodejs.org/download/release/v24.19.0/node-v24.19.0-linux-x64-musl.tar.gz"
+
+[tools.node."platforms.macos-arm64"]
+checksum = "sha256:8294b7aa9b03997481c06babf1e8b270c859358f27da57a11509afe537ac381d"
+url = "https://nodejs.org/dist/v24.19.0/node-v24.19.0-darwin-arm64.tar.gz"
+
+[tools.node."platforms.macos-x64"]
+checksum = "sha256:d1b5e999db158c62fe8f7267a4476b035d8bd93b1a605bac24a3f0dd166e3316"
+url = "https://nodejs.org/dist/v24.19.0/node-v24.19.0-darwin-x64.tar.gz"
+
+[tools.node."platforms.windows-x64"]
+checksum = "sha256:57f71ab3652e797d84acddc79c81cc9ff1c6ddb2a1974cdb83f00fee9bff4c73"
+url = "https://nodejs.org/dist/v24.19.0/node-v24.19.0-win-x64.zip"
+
+[[tools.sqlc]]
+version = "1.32.0"
+backend = "aqua:sqlc-dev/sqlc"
+specifiers = ["1.32.0"]
+
+[tools.sqlc."platforms.linux-arm64"]
+checksum = "sha256:ee7d51e5c61fe5dc8a55d86b783c5bc4a9a9f6537c0222380221fb9c51825c5b"
+url = "https://downloads.sqlc.dev/sqlc_1.32.0_linux_arm64.tar.gz"
+
+[tools.sqlc."platforms.linux-arm64-musl"]
+checksum = "sha256:ee7d51e5c61fe5dc8a55d86b783c5bc4a9a9f6537c0222380221fb9c51825c5b"
+url = "https://downloads.sqlc.dev/sqlc_1.32.0_linux_arm64.tar.gz"
+
+[tools.sqlc."platforms.linux-x64"]
+checksum = "sha256:5e7d5d0b13627b92b57f742a7ffeec3bcbf55ffbd99d7df3b70db4a38546fd91"
+url = "https://downloads.sqlc.dev/sqlc_1.32.0_linux_amd64.tar.gz"
+
+[tools.sqlc."platforms.linux-x64-musl"]
+checksum = "sha256:5e7d5d0b13627b92b57f742a7ffeec3bcbf55ffbd99d7df3b70db4a38546fd91"
+url = "https://downloads.sqlc.dev/sqlc_1.32.0_linux_amd64.tar.gz"
+
+[tools.sqlc."platforms.macos-arm64"]
+checksum = "sha256:24aaddc2fc89f51d041d124b2a11941b88b66ddec31360d616b2b8112c1f2f88"
+url = "https://downloads.sqlc.dev/sqlc_1.32.0_darwin_arm64.tar.gz"
+
+[tools.sqlc."platforms.macos-x64"]
+checksum = "sha256:55161761d83de672a0ab072073c0957747dcc17ed69d6e9f696ab2c42a93d597"
+url = "https://downloads.sqlc.dev/sqlc_1.32.0_darwin_amd64.tar.gz"
+
+[tools.sqlc."platforms.windows-x64"]
+checksum = "sha256:a40783859c4841481b200640a29694da1d3dba5d98f4026e16674f50f6cf9b14"
+url = "https://downloads.sqlc.dev/sqlc_1.32.0_windows_amd64.tar.gz"
 
 [[tools.uv]]
 version = "0.14.0"

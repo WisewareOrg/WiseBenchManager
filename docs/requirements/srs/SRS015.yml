@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Unfamiliar projects
+level: '2.10'
+links:
+- SYS002: YEV5nWY-z5Qx_0tvw3ZloSMEVvuIt4rSNiDy1Nf8m9o=
+normative: true
+rationale: |
+  If the names one project uses were built in, each new project would have to wait for a change to
+  Souschef.
+ref: ''
+reviewed: Wj5_Mec2tqHtscH-mIsuznC1JPcMAl6-SjyIlnM_Zhs=
+status: accepted
+text: |
+  Souschef shall show the runs of a Yocto project it has never met without needing a new version of
+  Souschef.
+verification-justification: |
+  Test. Its check uses a project made up for the purpose, which samples the projects there could be.
+verification-method: test

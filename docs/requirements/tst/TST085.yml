@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  Deleted, kept and never there
+level: 2.6.1
+links:
+- SRS052: aunaKG0-c1-KWXgrhtnr2q1VwEM3iXAMjEsrC1YYsAo=
+normative: true
+rationale: |
+  A file that never was and one that is gone are easily taken for each other.
+ref: ''
+references:
+- keyword: func TestWhatIsSaidOfLogsAndFiles
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: offers the log and the files
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: says why a run has no files to offer
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: EYCfvgEftOree5XHk0w-Fh3s79Oji2oDHK1_9SfLToI=
+status: accepted
+text: |
+  Given a run whose files were deleted and whose log is still held, a run that was deleted whole,
+  and a run that never kept a file. Look at the log and the files of each. Expect each deleted log
+  and file to be shown as deleted, and nothing else to be.
+verification-justification: |
+  Test. It settles that what is gone is told from what never was; files that Souschef never found
+  are left to a check of their own.
+verification-method: test

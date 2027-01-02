@@ -1,0 +1,39 @@
+active: true
+derived: false
+header: |
+  Failures among passes
+level: 4.1.1
+links:
+- SRS022: omjzHpg4Br3ZHlmEBoCbXKHxKu7tC5hB5w6MRLLyZg8=
+normative: true
+rationale: |
+  A failure that is plain on one screen and missed on another would still be missed.
+ref: ''
+references:
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
+  type: file
+- keyword: func TestTheResultsOfATestRun
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: lets exactly what failed, fell silent or may be wrong stand out
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+- keyword: func TestTheTimelineOfABuild
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+reviewed: rv7e0EmDe4mZjRiBu4dr_KER6adfM0zaHqMAs-SfoT4=
+status: accepted
+text: |
+  Given runs, builds, steps of builds and test runs that failed, tests that failed and tests that
+  stopped on an error, a run that failed before any build or test run in it began, and one that
+  carried on to its end after a test run in it had failed, among others that passed. Look at every
+  screen that shows them. Expect each one that failed to stand out.
+verification-justification: |
+  Test. It settles that failures are marked on every screen there is when it runs; it does not show
+  that a person notices them.
+verification-method: test

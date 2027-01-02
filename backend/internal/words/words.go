@@ -1,0 +1,57 @@
+// Package words names things as the pages show them.
+package words
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Capital is the text with its first letter in upper case.
+func Capital(s string) string {
+	first, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
+		return s
+	}
+	return string(unicode.ToUpper(first)) + s[size:]
+}
+
+// Name makes the name of a test or a directory readable: test_dry_run is "Dry run".
+func Name(s string) string {
+	return Capital(strings.ReplaceAll(strings.TrimPrefix(s, "test_"), "_", " "))
+}
+
+var (
+	pytestAt = regexp.MustCompile(`\bpytest\b((?:\s+\S+)*)`)
+	// takesValue are pytest's short options whose value is a word of its own.
+	takesValue = []string{"-c", "-k", "-m", "-n", "-o", "-p", "-r", "-W"}
+	inParens   = regexp.MustCompile(` \(.*\)$`)
+	notASlug   = regexp.MustCompile(`[^a-z0-9]+`)
+)
+
+// Suite is the directory a command points pytest at; empty when it runs no pytest or names none.
+func Suite(command string) string {
+	m := pytestAt.FindStringSubmatch(command)
+	if m == nil {
+		return ""
+	}
+	before := ""
+	for word := range strings.FieldsSeq(m[1]) {
+		if !strings.HasPrefix(word, "-") && !slices.Contains(takesValue, before) {
+			word = strings.TrimSuffix(word, "/")
+			return word[strings.LastIndex(word, "/")+1:]
+		}
+		before = word
+	}
+	return ""
+}
+
+// Stage is `image (board-a)` as "Image".
+func Stage(name string) string { return Capital(inParens.ReplaceAllString(name, "")) }
+
+// Slug is a name fit for an address.
+func Slug(name string) string {
+	return strings.Trim(notASlug.ReplaceAllString(strings.ToLower(name), "_"), "_")
+}

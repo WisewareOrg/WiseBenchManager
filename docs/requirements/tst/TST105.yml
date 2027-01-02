@@ -1,0 +1,45 @@
+active: true
+derived: false
+header: |
+  Work not recorded
+level: 5.13.3
+links:
+- SRS062: tczAtaFqy1wlwcowdfoK-8UdJUqFS8eNIgfz1pH5eD4=
+normative: true
+rationale: |
+  A gap in the records would otherwise pass for work that was never done, or lower an average.
+ref: ''
+references:
+- keyword: func TestARunWithAGapDoesNotCount
+  path: backend/internal/store/rebuilt_test.go
+  sha: c15757a12ce0cecc6b229fe5ee78364c27efe7e5c238660aeea480e4270bfb0f
+  type: file
+- keyword: func TestWhatABuildMadeAgain
+  path: backend/internal/records/causes_test.go
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+- keyword: says why no software is listed, which is not that it is not recorded
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: b6af111a7d1bba521c92ab9466ee243561d9d441c0df7aee9119285b22f76698
+  type: file
+reviewed: Ljf1IOwOkrLLpdrOkV5GlPLDQznqB2MAacD59pF-b74=
+status: accepted
+text: |
+  Given a project in which every past run has a build for one kind of machine that did not report its
+  steps, one of them beside a build for another kind that did. Given a second project in which a piece
+  of software was made again in several past runs for one kind of machine, beside a run with two
+  builds for that kind of which one did not report its steps, a run whose build reported what it made
+  and not when its steps ran, and a run whose build failed before its first step, with another piece
+  made again only in the run with two builds. Look at the list for each project and kind of machine.
+  Expect the first project not to be shown as having made nothing again for the first kind, and its
+  run with the build that did report to count for the other kind. Expect in the second
+  the runs with unreported steps to count neither for the list nor for an average, and the run that
+  failed before its first step to count as one that made nothing again.
+verification-justification: |
+  Test. It settles which runs count; it does not say why the records are missing, and software made
+  again only in a run with a gap stays unseen.
+verification-method: test

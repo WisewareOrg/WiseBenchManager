@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  One step and several at once
+level: 3.5.1
+links:
+- SRS030: rxFwzg5JRJKFeYKTLUtLiprZor6cnFOroA-NRtpnhgE=
+normative: true
+rationale: |
+  A build that does several things at once is easily shown as doing one.
+ref: ''
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: shows how far a build is and which steps it is on
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: QEkOubzECjGy_yzQemf5SO1jda6NGTDrjEcZ6r4DQr0=
+status: accepted
+text: |
+  Given an open screen that shows a running build. Let it work on one step, then on several at the
+  same time, then on others, and leave the screen untouched. Expect exactly the steps it is working
+  on once the stated time has passed since each change.
+verification-justification: |
+  Test. It settles which steps are shown; it does not cover steps that last less than the stated
+  time.
+verification-method: test

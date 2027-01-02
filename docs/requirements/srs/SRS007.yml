@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  What is running
+level: 3.1
+links:
+- SYS003: CExoTxfMVCrUEjlMxmKmCMO-RZjvUAxA3pjJR13oWKs=
+normative: true
+rationale: |
+  It is the first thing a person asks of a shared set of machines. Within this time a person who is
+  watching takes the screen to be current.
+ref: ''
+reviewed: tW7Qqjv5Z5nZamtTUBCdH989rMYryNhHKxxZq6YQ0i8=
+status: accepted
+text: |
+  On an open screen, Souschef shall show which builds and test runs are running, within 10 s of a
+  start or an end.
+verification-justification: |
+  Test. Its checks compare what is shown with a CI server whose state is known, before and after a
+  change.
+verification-method: test

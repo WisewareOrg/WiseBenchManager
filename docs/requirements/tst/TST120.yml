@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  Idle, offline and busy
+level: 3.8.1
+links:
+- SRS069: 9EzIlF2IguIo7_Bm48TlhShT7rAbu1kN3Wge4EjQeWk=
+normative: true
+rationale: |
+  A machine that looks free and is not, or is missing from the screen, sends a person the wrong way.
+ref: ''
+references:
+- keyword: func TestWhatEachMachineDoes
+  path: backend/internal/live/yard_test.go
+  sha: e3ade2070684f1d44debb3694c8ca61ff010809baaa9bdad609cde5d8ca8976c
+  type: file
+- keyword: says what each machine does, and follows it
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: yGxiIQrkI0QvVvhWrOAyQ0tct5-4mEhChw4kN77K9y8=
+status: accepted
+text: |
+  Given an open screen and machines that are idle, offline, busy with a build, busy with a test run
+  of another run, busy with several builds at once, busy with work that belongs to no run Souschef
+  shows, and taken offline while a build on them goes on. Look at them, then let each become what
+  another was, let a machine be added and another be removed, and leave the screen untouched. Expect
+  exactly the machines there are, each with what it is doing and every build and test run it is
+  working on, none named for the work that belongs to no run, and each change once the stated time
+  has passed since.
+verification-justification: |
+  Test. It settles each state and the changes between them for machines the CI server tells of.
+verification-method: test

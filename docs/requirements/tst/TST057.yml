@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  Processor use not recorded
+level: 5.9.2
+links:
+- SRS038: 623NBaRzJlqCeq3FAmOq11WtAt-ideE7mOLIn8moxMI=
+normative: true
+rationale: |
+  An idle processor and an unknown one lead to opposite conclusions about the machine.
+ref: ''
+references:
+- keyword: func TestTheLoadOfABuild(
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: func TestABuildWithoutALoad
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: has no moment to choose where a build recorded neither
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: qLWFb1BnbYGlhFElvIhdZnZq2KrQTh-kVdDGgpZ4AF0=
+status: accepted
+text: |
+  Given a finished build that kept no record of processor use. Look at the build. Expect the
+  processor not to be shown as idle.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for idle; it does not say why the record is missing.
+verification-method: test

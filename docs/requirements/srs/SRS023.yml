@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Values beyond a limit stand out
+level: 4.2
+links:
+- SYS004: 3zQWdBeUvT1Ig6bILzjSi8Jhz_qFoZyF4_pwy1VAozA=
+normative: true
+rationale: |
+  A value beyond its limit means that the product does not meet a requirement.
+ref: ''
+reviewed: EHm63376c8_CXpqs5tTx7ByABk6XEhGZiD_jQblR7wY=
+status: accepted
+text: |
+  Wherever Souschef shows a measured value that is beyond a limit set for it, it shall make it stand
+  out.
+verification-justification: |
+  Test. Its check looks at such values on every screen that shows them; it does not show that a
+  person notices them.
+verification-method: test

@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Runs held, replaced and deleted
+level: 2.12.1
+links:
+- SRS075: nSOQqphBnqgnH9VO8ot0I8TbEyz9VrOCuU1EbzphVV0=
+normative: true
+rationale: |
+  A way that ends at an error or at another run is worse than none.
+ref: ''
+references:
+- keyword: func TestTheWaysToBothServers
+  path: backend/cmd/main_test.go
+  sha: 74d86ba1950c4b502d00995cc8ea034c9fbd942945832f6f5dae2301e1493207
+  type: file
+- keyword: leads to the run in Jenkins for as long as it is there
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: zuhq56KfJE-fiAee4q3ErBqOH0K-BRA2gGc3ykrLZ_8=
+status: accepted
+text: |
+  Given a CI server that people reach at another address than Souschef does, with a finished run, an
+  unfinished one, one it has deleted, and one it has deleted whose number a newer run has taken. Go
+  to the CI server from each run. Expect to arrive at that same run from the first two, and no way
+  to be offered from the other two.
+verification-justification: |
+  Test. It settles that each way ends at its own run, not that the person may see it there.
+verification-method: test

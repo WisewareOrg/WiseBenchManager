@@ -1,0 +1,37 @@
+active: true
+derived: false
+header: |
+  Builds of different lengths
+level: 5.5.1
+links:
+- SRS034: of17FH82-G45x-BwFmCMA_F_Efc-THwEZuRGziQvK6k=
+normative: true
+rationale: |
+  Builds of different products take different times, and mixing them would show changes that never
+  happened.
+ref: ''
+references:
+- keyword: func TestTheBuildsOfAProductFromRunToRun
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: shows how long each build of a product took, in the order given
+  path: frontend/src/routes/builds/builds.spec.ts
+  sha: fda4ddb45596eaf8c429a98fbf9a7b2b3276ed611fdb7b17fbbc3fbe3e978e07
+  type: file
+- keyword: shows the times of one product at a time, and every build in the list
+  path: frontend/src/routes/builds/builds.spec.ts
+  sha: fda4ddb45596eaf8c429a98fbf9a7b2b3276ed611fdb7b17fbbc3fbe3e978e07
+  type: file
+reviewed: wu04ROEsJRaTpipnmndAw5PtM2fm4kpQFtq22B-ilu0=
+status: accepted
+text: |
+  Given finished builds of different lengths, some passed and some failed, for images of different
+  names and a product that is no image, of two projects and for two kinds of machine, with one build
+  that made two of them and one that has finished in a run that is still going. Look at the build
+  times of each product. Expect each of its builds in past runs with its correct time, in the order
+  they ran, and no others.
+verification-justification: |
+  Test. It settles the times and their order; it does not say why one build took longer than
+  another.
+verification-method: test

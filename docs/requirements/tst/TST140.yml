@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  Runs and files that are not recorded
+level: 7.11.1
+links:
+- SRS079: OQhbX7dVUUpfWx0vmF-7erb-XrnMQW44SFbfqC4F968=
+normative: true
+rationale: |
+  A path that leads out of a run's files could end at anything that Souschef may read on the CI
+  server.
+ref: ''
+references:
+- keyword: func TestWhatWasDeletedIsGoneAndWhatNeverWasIsUnknown
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+- keyword: func TestWhatNobodyKnowsIsNotFound
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+reviewed: zn3hQmqHKdM0LuqKTM3I81aGhsOBw4rQUF4drG2FYxY=
+status: accepted
+text: |
+  Given a recorded run that keeps a file. As a person who is signed in, ask for a run that is not
+  recorded, its log and its files, for a file that the recorded run does not keep, and for files of
+  the recorded run by paths that lead out of them to something else on the CI server. Expect nothing
+  to be given for any of them.
+verification-justification: |
+  Test. It settles the paths that it tries; a file that the CI server itself puts under another name
+  is not covered.
+verification-method: test

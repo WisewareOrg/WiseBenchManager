@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Cause of each rebuild
+level: 5.8
+links:
+- SYS005: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
+normative: true
+rationale: |
+  One small change can set off hours of work on software that seems to have nothing to do with it.
+  Knowing where it began is what lets a person prevent it.
+ref: ''
+reviewed: 4Vj_ZAAdgx9zE_jSapxnabba6sEA0b-xx26ZS2PiIyk=
+status: accepted
+text: |
+  For each piece of software a build made again, Souschef shall show each original cause of that,
+  however many steps back it lies.
+verification-justification: |
+  Test. Its checks compare the causes shown with those that were set up; whether the work could have
+  been avoided stays a person's judgement.
+verification-method: test

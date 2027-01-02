@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Log that cannot be read
+level: 2.3.2
+links:
+- SRS005: 9JRcDFTXYu7qW6gxxvFvVLxUdaJc0L2xKSDRSfCpkZY=
+normative: true
+rationale: |
+  An empty log would say that the run printed nothing, which is a different thing.
+ref: ''
+references:
+- keyword: func TestWhatCannotBeHadIsAnError
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+- keyword: keeps offering what Jenkins holds while Jenkins is out of reach
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: I1k_wQWptH4q1PzzeLsqAYrGiWOfksRQeNXt5AAqJXs=
+status: accepted
+text: |
+  Given a run whose log the CI server cannot give. Look at the log. Expect the log not to be shown
+  as empty.
+verification-justification: |
+  Test. It settles that a missing log is not mistaken for an empty one; it does not say why the log
+  is missing.
+verification-method: test

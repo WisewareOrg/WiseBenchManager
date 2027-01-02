@@ -1,0 +1,22 @@
+active: true
+derived: false
+header: |
+  Space of each piece of software
+level: 6.6
+links:
+- SYS006: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
+normative: true
+rationale: |
+  The total says that a build cache has grown, but not what has filled it, and a few pieces of
+  software can take up most of it. Fetched sources are left out, since nothing tells which
+  software they are for.
+ref: ''
+reviewed: 4tH53xFIXzJLL_wZUdE1f7ZboZqifsdMuDViD05VLfM=
+status: accepted
+text: |
+  On an open screen, Souschef shall show how much space the outputs that builds have made of each
+  piece of software take up in each build cache, most first, within 10 s of a change.
+verification-justification: |
+  Test. Its checks compare the spaces shown with those of build caches whose contents are known;
+  they do not say which outputs could be removed.
+verification-method: test

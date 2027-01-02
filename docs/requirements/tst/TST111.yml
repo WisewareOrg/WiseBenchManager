@@ -1,0 +1,44 @@
+active: true
+derived: false
+header: |
+  Software sizes not recorded
+level: 5.15.2
+links:
+- SRS065: zthENEP8LCxoFB8BJ1P3ITEPrYKK3izIuLWMoJDwCCc=
+normative: true
+rationale: |
+  Software of unknown size would otherwise seem to have left the image and come back, and a gap in
+  the latest image would leave the list without an order.
+ref: ''
+references:
+- keyword: func TestTheSizeOfEachPieceOfSoftware
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: func TestTheSoftwareInEachImage
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: shows the software by its size in the newest image, and each piece from
+    image to image
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+- keyword: shows the software of the latest image that has sizes where the newest
+    has none
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+reviewed: s0Y3q3sHxD8kgCWBOtSk5McpnuWYS-dLuN5uUGQhek4=
+status: accepted
+text: |
+  Given an image whose contents the build did not record and one whose software it recorded without
+  the installed sizes, each made between two images whose software and installed sizes are known,
+  and an image of another name whose latest build did not record the sizes. Look at the installed
+  sizes of the software for each image name. Expect no size of any software to be shown for the
+  images without recorded sizes, the software not to be shown as missing from them, and the software
+  of the other name largest first by its latest image whose sizes are known.
+verification-justification: |
+  Test. It settles that unknown is mistaken neither for zero nor for removed; it does not say why
+  the record is missing.
+verification-method: test

@@ -1,0 +1,26 @@
+active: true
+derived: false
+header: |
+  Accounts accepted
+level: 7.2.1
+links:
+- SRS017: k_3_YD431eksO6SJ0o0IehmgOB_uZHF5yl-GslPa8FE=
+normative: true
+rationale: |
+  It is the everyday way in.
+ref: ''
+references:
+- keyword: func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing
+  path: backend/internal/signin/signin_test.go
+  sha: 999cb17315b0b4b7c2c6bd77e9004244fdc46cb6331e90cae55f81c43a35576e
+  type: file
+reviewed: wEAmZGZ3XyLDSs7DknGRHEWDUP07cYlz-E0-GgfjXq4=
+status: accepted
+text: |
+  Given a Souschef whose operator has named no group, and people with an account at the provider, of
+  whom it states that they are in one group, in several and in none. Have each sign in. Expect each
+  to be signed in to Souschef as themselves.
+verification-justification: |
+  Test. It settles that the exchange with a provider works; it does not cover every make of
+  provider.
+verification-method: test

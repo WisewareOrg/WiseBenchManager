@@ -1,0 +1,55 @@
+name: souschef-pages
+
+# The system tests: the built pages on the built server, in a browser, against a mock Jenkins and bakery.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: souschef-pages-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pages:
+    name: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # Renovate updates this image and the one in deploy/docker-compose.yaml in one pull request.
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: 2026.12.21
+          install_args: node go sqlc
+          add_shims_to_path: false
+          cache: false
+
+      - name: Install the browser that Playwright is pinned to
+        working-directory: frontend
+        run: mise exec node -- npx playwright install --with-deps chromium
+
+      - name: Run the system tests
+        env:
+          DB_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: mise exec node go -- npm --prefix frontend run test:system

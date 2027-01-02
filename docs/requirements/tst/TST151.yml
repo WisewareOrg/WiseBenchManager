@@ -1,0 +1,38 @@
+active: true
+derived: false
+header: |
+  Same name in two files
+level: 2.17.1
+links:
+- SRS084: ijtfp4-rEIDB8n68rlcc7Wv7E7e0sfV7QZ5wLyQpNjo=
+normative: true
+rationale: |
+  A name alone looks complete, so nobody notices that it stands for two tests.
+ref: ''
+references:
+- keyword: draws every test in every run
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
+  type: file
+- keyword: shows the tests in the order given, with their file
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
+  type: file
+- keyword: shows every result of a past test run
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: opens a test run that failed to its failures
+  path: frontend/src/routes/tests/tests.spec.ts
+  sha: 6f7dfb1db9781a089c5188a512863c98829f359cc52f2dbbf33813580693b234
+  type: file
+reviewed: YPruCaiSlPG_YJxCXF41XaYBwHH-4AYRz9KASbqEi08=
+status: accepted
+text: |
+  Given test runs of one project in which two tests of the same name from different files failed,
+  and a failed test whose file was not recorded. Look at every list that shows tests with their
+  results. Expect each of them with its name, and the first two each with its own file.
+verification-justification: |
+  Test. It settles that tests of different files are told apart; it does not cover files of one name
+  in different folders, nor tests of one name in different classes of a file.
+verification-method: test

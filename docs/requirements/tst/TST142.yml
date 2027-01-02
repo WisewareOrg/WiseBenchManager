@@ -1,0 +1,45 @@
+active: true
+derived: false
+header: |
+  Answers and a log without credentials
+level: 7.12.1
+links:
+- SRS080: NZfX-CtkUgw_xZqhgWd6rpW8ut9VcMANf6j0t1oLe6w=
+normative: true
+rationale: |
+  A message about a failure often repeats the address that was asked, with the password in it.
+ref: ''
+references:
+- keyword: func TestNoCredentialIsToldWhileAServerFails
+  path: backend/cmd/credentials_test.go
+  sha: 20f474389368d677afe60114536a836a0180ac1c10dcc2d7c70bb5579f8b2bef
+  type: file
+- keyword: func TestNoCredentialIsToldWhileTheStorageFails
+  path: backend/cmd/credentials_test.go
+  sha: 20f474389368d677afe60114536a836a0180ac1c10dcc2d7c70bb5579f8b2bef
+  type: file
+- keyword: func TestNoCredentialIsToldWhileTheStorageHangs
+  path: backend/cmd/credentials_test.go
+  sha: 20f474389368d677afe60114536a836a0180ac1c10dcc2d7c70bb5579f8b2bef
+  type: file
+- keyword: func TestNoCredentialIsToldAtAStartThatCannotWork
+  path: backend/cmd/credentials_test.go
+  sha: 20f474389368d677afe60114536a836a0180ac1c10dcc2d7c70bb5579f8b2bef
+  type: file
+- keyword: func TestTheLogSaysWhyTheProviderCannotBeReached
+  path: backend/internal/signin/provider_test.go
+  sha: 0dc718b19551a5986e69caeb6bf3dcceb64ac6c9203ab9584a699b1e3a9c8eac
+  type: file
+reviewed: sQMbDSuCYSogpZP7ASpZAZG3fRnZo-hmhRknkqJnVvY=
+status: accepted
+text: |
+  Given settings whose credentials are all known, some of them as a part of an address, and a person
+  who signs in. Ask for every kind of data, log and file while every server that Souschef uses
+  answers, and again while each of them gives no answer, refuses, and answers with an error that
+  repeats the request; and start Souschef once with each credential wrong and once with each address
+  unusable. Expect none of the credentials in any answer or in the log, and the sign-in only in the
+  answer that gives it to the person.
+verification-justification: |
+  Test. It settles the failures that it brings about; it does not find a credential that was written
+  in another form.
+verification-method: test

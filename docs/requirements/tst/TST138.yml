@@ -1,0 +1,26 @@
+active: true
+derived: false
+header: |
+  Scripts in what the screens show
+level: 7.10.1
+links:
+- SRS078: h30cqxaGQex3A_scxxtoyJgnOOfqMMch0P5MVcxqdM4=
+normative: true
+rationale: |
+  One text that is shown in another way than the rest would be enough.
+ref: ''
+references:
+- keyword: runs no script in a text that a build, a test or a person chose
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: dCrXCG9sI6EOI0nXCe8xMuevaW_IHfQJ-d8ubGDq-Oo=
+status: accepted
+text: |
+  Given runs, images, caches and machines in which every text that a build, a test or a person could
+  choose holds a script. As a person who is signed in, open every screen that shows such a text.
+  Expect none of the scripts to run.
+verification-justification: |
+  Test. It settles the texts and screens that exist when it runs, each with the forms of script that
+  it tries.
+verification-method: test

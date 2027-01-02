@@ -1,0 +1,38 @@
+active: true
+derived: false
+header: |
+  Runs that build, test and do both
+level: 5.12.1
+links:
+- SRS010: D2tZ8rbB1_GHaifiVPxR4rxlujhSlvkYzsG09YCwmGQ=
+normative: true
+rationale: |
+  The run that does both is the one that is easily shown as a single thing.
+ref: ''
+references:
+- keyword: func TestEachListHasItsOwn
+  path: backend/internal/store/store_test.go
+  sha: e3187e37db551cdd3b0aa3db4f1d8d54fa6e6614034589230b437095fbf98dfc
+  type: file
+- keyword: lists the builds as given, each with its commit, its time and what it made
+    again
+  path: frontend/src/routes/builds/builds.spec.ts
+  sha: fda4ddb45596eaf8c429a98fbf9a7b2b3276ed611fdb7b17fbbc3fbe3e978e07
+  type: file
+- keyword: lists the test runs as given, each with its set, its tests and its time
+  path: frontend/src/routes/tests/tests.spec.ts
+  sha: 6f7dfb1db9781a089c5188a512863c98829f359cc52f2dbbf33813580693b234
+  type: file
+- keyword: keeps what goes on and the past apart
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: KRM8lSfXsNEXDnfAD0LAqvETF4OrnYaZL_euH4QGW3c=
+status: accepted
+text: |
+  Given a run that only builds, a run that only tests and a run that does both. Look at the builds
+  and at the test runs. Expect every build only among the builds and every test run only among the
+  test runs.
+verification-justification: |
+  Test. It settles where each part is listed; it does not cover how the lists look.
+verification-method: test

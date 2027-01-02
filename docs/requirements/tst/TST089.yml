@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Commit not known
+level: 2.8.2
+links:
+- SRS054: Ru4cTtmU42fumo9tGc1jTkaBqpMmYm8q4KZkw4HacXs=
+normative: true
+rationale: |
+  A wrong commit would send a person looking for a fault in the wrong change.
+ref: ''
+references:
+- keyword: func TestTheCommitOfEachPart
+  path: backend/internal/runs/runs_test.go
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: UQb--Rmnzdk9PGmiKG5jJ6bjjQp7MkiiPZiTVBiE8Yk=
+status: accepted
+text: |
+  Given a run that failed before it had fetched the project's source, and a run that only tests an
+  image of which nobody recorded what it was built from. Look at each run. Expect no commit to be
+  shown as the one it built or tested.
+verification-justification: |
+  Test. It settles that nothing is made up; it does not say why the commit is not known.
+verification-method: test

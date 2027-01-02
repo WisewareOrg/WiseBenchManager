@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  One unreadable run
+level: 2.1.2
+links:
+- SRS003: fgxHSN0Xs_9UeFRRloUJmIX6FLtIbk3ienhnRrB_qRk=
+normative: true
+rationale: |
+  One damaged run must not take the others away, nor vanish itself.
+ref: ''
+references:
+- keyword: func TestARunThatCannotBeReadIsListedAndTheOthersAreWhole
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell
+  path: backend/internal/live/follow_test.go
+  sha: 73c4200372f33fa5d0424b696357088072c77fba3686d3c95b24d43fada8ac79
+  type: file
+- keyword: shows a run that is queued, and one that cannot be read, beside the others
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: K2Vwt4F5kF-jZ5qf10Hr2-1mS08nxg4Sz8qoABIdeo0=
+status: accepted
+text: |
+  Given a CI server that holds a run whose details cannot be read, among others that can. Look at
+  the runs. Expect all of them to be shown, the unreadable one included.
+verification-justification: |
+  Test. It settles that the failure stays with the one run; it does not cover a CI server that
+  cannot be read at all.
+verification-method: test

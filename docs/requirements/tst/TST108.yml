@@ -1,0 +1,43 @@
+active: true
+derived: false
+header: |
+  Images that grow, shrink and stay
+level: 5.14.1
+links:
+- SRS064: 2uiAZdaYo_7dQ3hNkz3TC31BviAJHfgu1ym5mT1yTSA=
+normative: true
+rationale: |
+  The installed sizes of different images in one row would show growth that never happened, as would
+  the size of the file that an image comes in.
+ref: ''
+references:
+- keyword: func TestTheSizeOfEachImage
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: func TestTheSoftwareInEachImage
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: func TestWhatBuildsMakeFromRunToRun
+  path: backend/internal/live/details_test.go
+  sha: 6113f7bcb1b5c5b7e2decf18ebbd68b27c3a05d2f001625b47564fd6b1185aa9
+  type: file
+- keyword: shows the size of each image in the order of the builds, and how much it
+    changed
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+reviewed: LRYJ1XGDPikr4ac0G8I_AM-FTjxvBnfTmXFjyt7HmDg=
+status: accepted
+text: |
+  Given images that grew, that shrank and that kept their size from one build to the next, each in a
+  file whose size is not its installed size, of different names, of two projects and for two kinds
+  of machine. Among the builds are one that made two images, two in the same run that made an image
+  of the same name, one that made a product that is no image, one that failed before its image was
+  made, one that failed after it and one that has made its image in a run that is still going. Look
+  at the installed sizes for each image name. Expect each image made in a past run with its correct
+  installed size, in the order the builds ran, and no others.
+verification-justification: |
+  Test. It settles the sizes and their order; it does not say what made an image grow.
+verification-method: test

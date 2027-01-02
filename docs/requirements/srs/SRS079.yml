@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Nothing beyond what is there to see
+level: 7.11
+links:
+- SYS007: 1UBRRZF2lJdxO5cRa0WCyP4Wo9vH4JZp7Tv64dCyHeM=
+normative: true
+rationale: |
+  Souschef itself can reach more on those servers and in its storage than its operator opens to the
+  people who are let in.
+ref: ''
+reviewed: is1UYvnm6eH6RQgTk18E0QI820GEMBHEpaotSJalLOg=
+status: accepted
+text: |
+  Whatever a person asks for, Souschef shall give them nothing from the servers it reads, its
+  storage or its own host but its pages, what those show, and the logs and files of recorded runs.
+verification-justification: |
+  Test. Its checks ask by made-up names and paths; they try known ways to reach further and cannot
+  show that there is no other.
+verification-method: test

@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Nothing without a sign-in
+level: 7.1
+links:
+- SYS007: 1UBRRZF2lJdxO5cRa0WCyP4Wo9vH4JZp7Tv64dCyHeM=
+normative: true
+rationale: |
+  One way around the sign-in would make the rest of it worthless.
+ref: ''
+reviewed: VCKMqUqkXkOmQmxsobSjACUgKXIdx7VWqIN-TKOMSoc=
+status: accepted
+text: |
+  Souschef shall give the data and files of runs, images, caches and machines only to a person who is
+  signed in.
+verification-justification: |
+  Test. Its check asks for each kind of data and file with and without a valid sign-in.
+verification-method: test

@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Failed build without a reason
+level: 5.3.2
+links:
+- SRS060: 2RWZciuh8zu7yIT3KkYpsLSmUtzmrlF5b9px5uCXBfk=
+normative: true
+rationale: |
+  A made-up reason would send a person to the wrong place.
+ref: ''
+references:
+- keyword: func TestTheReasonOfEachFailedStep
+  path: backend/internal/bitbake/bitbake_test.go
+  sha: a158797e70539f80036605799ff45b71aa307b2ce34cdbbfc72fd977bbfac3f6
+  type: file
+- keyword: shows the failed steps of a build above all else of it
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: -hS4-A7I22ReLJ6JDxbcnEl6n5mrA3rgVNzZc79NI4M=
+status: accepted
+text: |
+  Given a build that failed in a step that gave no reason, and one that failed although none of its
+  steps did. Look at each build. Expect each to be shown as failed, with no reason that no step
+  gave.
+verification-justification: |
+  Test. It settles that a missing reason hides no failure; it does not help to find the reason.
+verification-method: test

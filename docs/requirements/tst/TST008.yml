@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Test run cut short
+level: 2.2.2
+links:
+- SRS004: 6CsVQz23vAbhB4jQG_loohAeph7Vey763Skcl9qQGYQ=
+normative: true
+rationale: |
+  A test run cut short must not look like a good one.
+ref: ''
+references:
+- keyword: func TestTheResultsOfATestRun
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: says what the results of a past test run are worth
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: oHEWivGOuxq2PbpUp8VUcsii2CcGqFJsr5mK-5uBGMk=
+status: accepted
+text: |
+  Given a test run that was stopped before all its tests had run. Look at the test run. Expect the
+  results of the tests that finished, and no test that did not finish shown as passed.
+verification-justification: |
+  Test. It settles that an unfinished test is never shown as a pass; it does not cover every way a
+  test run can be stopped.
+verification-method: test

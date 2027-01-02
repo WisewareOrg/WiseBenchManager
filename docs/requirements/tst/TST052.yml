@@ -1,0 +1,35 @@
+active: true
+derived: false
+header: |
+  Software added, removed and changed
+level: 5.7.1
+links:
+- SRS036: z9t7KLD_VZnB9m7R_6X2sImm3twEFQvwuUjuoq6YB-c=
+normative: true
+rationale: |
+  Compared with the wrong image, nearly everything would seem to have changed.
+ref: ''
+references:
+- keyword: func TestWhatChangedSinceTheImageBefore
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: shows how an image differs from the one before it
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+- keyword: opens an image to what changed since the one before
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+reviewed: dc8ok9JW0185ERYJ9aGCVmscdG-MyMcET3uJC8PzBkg=
+status: accepted
+text: |
+  Given an image to which software was added, one from which software was removed, one with another
+  version of the same software and one without any difference, each with images of other names, of
+  another project and for other kinds of machine in between. Look at each image. Expect exactly its
+  differences from the previous image of its own name, project and kind of machine.
+verification-justification: |
+  Test. It settles each kind of difference; it does not cover changes that the list of software does
+  not show.
+verification-method: test

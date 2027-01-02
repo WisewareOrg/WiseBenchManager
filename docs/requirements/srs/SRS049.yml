@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Space left in each build cache
+level: 6.5
+links:
+- SYS006: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
+normative: true
+rationale: |
+  A build cache that is full can stop builds, and the space it takes up does not say how near that
+  is.
+ref: ''
+reviewed: nlWVAxk2mGrIt4bB97NzoFSCIbwhiDRg32pb-Q5z7VI=
+status: accepted
+text: |
+  On an open screen, Souschef shall show how much more each build cache can take in before it is
+  full, within 10 s of a change.
+verification-justification: |
+  Test. Its checks compare the space shown with that of build caches whose space is known; they do
+  not say when a build cache will be full.
+verification-method: test

@@ -1,0 +1,36 @@
+active: true
+derived: false
+header: |
+  Boards and sets with different pasts
+level: 1.9.1
+links:
+- SRS068: XUn_5wQ7_6Y3D4McFOUAlYvSCZyIZcXoA4Ct1CoTQQM=
+normative: true
+rationale: |
+  A result from another board, another project or an older run would be taken for the present state
+  of this one.
+ref: ''
+references:
+- keyword: func TestTheLatestResultOfEachSetOfTests
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: shows the latest result of each set of tests in the order given, with its
+    run
+  path: frontend/src/routes/tests/tests.spec.ts
+  sha: 6f7dfb1db9781a089c5188a512863c98829f359cc52f2dbbf33813580693b234
+  type: file
+reviewed: 8V04J5ne-7bXgark182vijgeicy5ylV5lunIkSDgJtk=
+status: accepted
+text: |
+  Given two projects in which nothing is running, and a third with a run in progress, each with sets
+  of tests of the same names, on two kinds of machine. Given sets that passed and then failed, that
+  failed and then passed, that passed and were then stopped before anything in them had failed, that
+  were only ever stopped, and that have just failed in the run in progress after passing before.
+  Look at the latest results of each project. Expect for each set on each kind of machine how its
+  last test run in a past run that passed or failed ended, and no result for the sets that were only
+  ever stopped.
+verification-justification: |
+  Test. It settles that the right test run is chosen for each set; it does not judge what the set
+  covers.
+verification-method: test

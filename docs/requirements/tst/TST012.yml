@@ -1,0 +1,25 @@
+active: true
+derived: false
+header: |
+  Download that breaks off
+level: 2.4.2
+links:
+- SRS006: NwVhpfcsBHP5Asm3pt9BXFCW0xEMDSone9D7Ti_Dm0A=
+normative: true
+rationale: |
+  A partial image that looks complete could be installed.
+ref: ''
+references:
+- keyword: func TestWhatCannotBeHadIsAnError
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+reviewed: 2eMDRIN4gP6xG_9uHVAVlxB62KGZC4svxyYsAMCQtZ8=
+status: accepted
+text: |
+  Given a file that the CI server stops sending part of the way through. Download the file. Expect
+  the download to fail rather than end as if it were complete.
+verification-justification: |
+  Test. It settles that a break is noticed; it does not cover a file that was already damaged on the
+  CI server.
+verification-method: test

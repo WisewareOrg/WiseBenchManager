@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Sign-in with a provider
+level: 7.2
+links:
+- SYS007: 1UBRRZF2lJdxO5cRa0WCyP4Wo9vH4JZp7Tv64dCyHeM=
+normative: true
+rationale: |
+  People already have an account there, and one account to look after is safer than two. OpenID
+  Connect is named because it is what the provider speaks.
+ref: ''
+reviewed: lrGUpT2h6WW9nhE6HKmX--1NcPKiKO7gcsNOJB8-6Mw=
+status: accepted
+text: |
+  Souschef shall let a person sign in with their account at an OpenID Connect provider where the
+  provider states their groups and the operator has named no group, or has named at least one of
+  theirs.
+verification-justification: |
+  Test. Its checks sign in through a provider and through one that refuses or fails.
+verification-method: test

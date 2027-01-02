@@ -1,0 +1,28 @@
+active: true
+derived: false
+header: |
+  Failure without a reason
+level: 2.9.2
+links:
+- SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
+normative: true
+rationale: |
+  A test that says nothing has failed all the same.
+ref: ''
+references:
+- keyword: func TestTheReasonOfEachFailure
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: Nw22IoLsiNHF09MLDDwtusQQtVD3r-dheWQ43uEB5VM=
+status: accepted
+text: |
+  Given a test that failed and gave no reason, among others that gave one. Look at the results.
+  Expect the test to be shown as failed, with no reason that it did not give.
+verification-justification: |
+  Test. It settles that a missing reason hides no failure; it does not help to find the reason.
+verification-method: test

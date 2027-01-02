@@ -1,0 +1,37 @@
+active: true
+derived: false
+header: |
+  Software that grows, comes and goes
+level: 5.15.1
+links:
+- SRS065: zthENEP8LCxoFB8BJ1P3ITEPrYKK3izIuLWMoJDwCCc=
+normative: true
+rationale: |
+  Growth in small steps shows only over many images.
+ref: ''
+references:
+- keyword: func TestTheSizeOfEachPieceOfSoftware
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: shows the software by its size in the newest image, and each piece from
+    image to image
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+reviewed: 7CmDH59VM-P96qJUaylxNoOtv3bFBv6bDgol6CvkA6g=
+status: accepted
+text: |
+  Given several images of the same name in which one piece of software grew a little each time, one
+  shrank, one kept its size, one was added later, one was removed and one consists of several parts,
+  and in which the largest piece in the latest image is not the largest in the first. Given images
+  of another name, of another project and for another kind of machine that hold the same software
+  with other installed sizes, and one of the same name made in a run that is still going. Look at
+  the installed sizes of the software for each image name. Expect each piece of software with its
+  correct installed size, all its parts together, in every image of a past run that holds it, in the
+  order the builds ran, with no size in the images that do not hold it. Expect the software largest
+  first by the latest image of a past run, and what that image no longer holds after the rest.
+verification-justification: |
+  Test. It settles the sizes and both orders; it does not settle the order of software of equal
+  size, nor of what the latest image no longer holds.
+verification-method: test

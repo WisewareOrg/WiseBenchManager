@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Figures outlive a stop
+level: 8.2
+links:
+- SYS008: 8I1IYw3AyjVdGLszueZ9bIMZ-uBct9Iaj979XkzbVIM=
+normative: true
+rationale: |
+  Once the CI server has deleted a run, nothing is left to work its figures out from again.
+ref: ''
+reviewed: uhi8fH6XxY4ddFZP0NJ37uhjwEJjmlHwjAV-fFDnCvo=
+status: accepted
+text: |
+  Souschef shall lose no figure of a recorded run when it stops, for whatever reason, or is updated
+  to a newer version.
+verification-justification: |
+  Test. Its check stops and updates Souschef and compares the figures; it does not cover the loss of
+  the storage they are kept on.
+verification-method: test

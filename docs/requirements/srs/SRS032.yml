@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Space the kept images take
+level: 6.3
+links:
+- SYS006: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
+normative: true
+rationale: |
+  Images are large, and kept ones fill the storage without anyone noticing.
+ref: ''
+reviewed: XuDDhUZC8K6b_wfm_AGDZiI4jTifMI9fgXwrY-joD6Q=
+status: accepted
+text: |
+  On an open screen, Souschef shall show how much space the built images that are still kept take up
+  together, within 10 s of a change.
+verification-justification: |
+  Test. Its checks compare the space shown with that of images of known size.
+verification-method: test

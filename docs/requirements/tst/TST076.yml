@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Requirement known and unknown
+level: 1.5.1
+links:
+- SRS047: U5CPVJ4AqKFJ0qUpujyYVNRKKvdcXT14D2F-RT8MMwk=
+normative: true
+rationale: |
+  A margin put down to the wrong requirement would send the work to the wrong place.
+ref: ''
+references:
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: shows what is left to each limit, the thinnest first, and the requirement
+    behind it
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: fvaFouFShT3N_IhgNb8-giFEXIvTpaDMJFhXsgQ8saE=
+status: accepted
+text: |
+  Given measured values whose limits come from different requirements, two values that share one, a
+  value whose two limits come from two requirements, and a value whose requirement was not recorded.
+  Look at each limit. Expect the right requirement for each, and none named for the last.
+verification-justification: |
+  Test. It settles that the project's own record is shown; it does not check that record.
+verification-method: test

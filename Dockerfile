@@ -1,0 +1,23 @@
+# mise installs the node, go and sqlc of the mise file, so the image is built by the versions everything else uses.
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS build
+COPY --from=jdxcode/mise:2026.12.21@sha256:8eef8038d0896623077a810dd6bfd9cf8056a7534f672d5569565f6ab3d3d9da /usr/local/bin/mise /usr/local/bin/mise
+RUN apk add --no-cache bash libstdc++
+ENV MISE_TRUSTED_CONFIG_PATHS=/src PATH=/root/.local/share/mise/shims:$PATH
+WORKDIR /src
+COPY mise.toml mise.lock ./
+RUN mise --no-hooks install node go sqlc
+COPY . .
+RUN npm ci --ignore-scripts --prefix frontend \
+	&& npm run generate --prefix frontend \
+	&& npm run build --prefix frontend
+RUN CGO_ENABLED=0 GOTOOLCHAIN=local go -C backend build -o /souschef ./cmd
+
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+COPY --from=build /souschef /usr/local/bin/souschef
+COPY --from=build /src/frontend/build /srv/souschef
+USER 1000:100
+ENV SOUSCHEF_LISTEN=:18090
+EXPOSE 18090
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
+	CMD ["wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:18090/healthz"]
+ENTRYPOINT ["/usr/local/bin/souschef", "-pages", "/srv/souschef"]

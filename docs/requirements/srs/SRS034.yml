@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Build time from build to build
+level: 5.5
+links:
+- SYS005: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
+normative: true
+rationale: |
+  A build that slowly takes longer costs everyone who waits for it, and no single build shows it.
+ref: ''
+reviewed: 1pv0I8P7A7KHTokQeRF5WhPWaSKxhx8h1T8c6gcA0zc=
+status: accepted
+text: |
+  For each project, kind of machine and build product, Souschef shall show how long each finished
+  build of that product in a past run took, in the order the builds ran.
+verification-justification: |
+  Test. Its check compares the times and their order with those of known builds; it does not explain
+  a change.
+verification-method: test

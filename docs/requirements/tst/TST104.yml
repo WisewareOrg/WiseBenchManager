@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  Made again recently and long ago
+level: 5.13.2
+links:
+- SRS062: tczAtaFqy1wlwcowdfoK-8UdJUqFS8eNIgfz1pH5eD4=
+normative: true
+rationale: |
+  An average that counts all runs alike keeps showing work that stopped long ago, and one that
+  counts the last run too much jumps with every long rebuild.
+ref: ''
+references:
+- keyword: func TestARunCountsHalfForEvery7DaysSinceIt
+  path: backend/internal/store/rebuilt_test.go
+  sha: c15757a12ce0cecc6b229fe5ee78364c27efe7e5c238660aeea480e4270bfb0f
+  type: file
+- keyword: shows what is made again as given, with its time in an average run and
+    the runs that made it
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: b6af111a7d1bba521c92ab9466ee243561d9d441c0df7aee9119285b22f76698
+  type: file
+reviewed: jIhhRY7PWHEUu0JX0fRVlet1L1hA-IC8GI4Wok25YEk=
+status: accepted
+text: |
+  Given a project with past runs that started the stated time apart, others that started closer
+  together and others further apart. Given one piece of software made again only in the earliest
+  runs, one only in the latest and one in all of them, and after them runs that only tested. Look at
+  the list. Expect each piece with the average in which each run counts by the stated rule, and the
+  runs that only tested to change nothing.
+verification-justification: |
+  Test. It settles how much each run counts; it does not show that the stated time is well chosen.
+verification-method: test

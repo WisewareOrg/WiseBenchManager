@@ -1,0 +1,27 @@
+active: true
+derived: false
+header: |
+  Inside and outside the groups
+level: 7.7.1
+links:
+- SRS056: y1JEQl_fxhJEHCN_h5KaTVJBoAK_lL28vPR80Wowlb4=
+normative: true
+rationale: |
+  A limit that asks for every group, or takes a similar name for the right one, fails without anyone
+  noticing.
+ref: ''
+references:
+- keyword: func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing
+  path: backend/internal/signin/signin_test.go
+  sha: 999cb17315b0b4b7c2c6bd77e9004244fdc46cb6331e90cae55f81c43a35576e
+  type: file
+reviewed: 3t8Ub1rwKW1VrONEnPdfJBYrglaHvh3oHBvmUn4Tr4M=
+status: accepted
+text: |
+  Given a Souschef whose operator has named several groups, and people who are in one of them, in
+  all of them, only in another group, only in a group whose name begins like a named one, and in
+  none. Have each sign in through the provider. Expect the first two to be signed in and the others
+  not.
+verification-justification: |
+  Test. It settles who gets in; it does not show that the operator has named the right groups.
+verification-method: test

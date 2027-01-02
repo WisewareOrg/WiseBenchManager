@@ -1,0 +1,35 @@
+active: true
+derived: false
+header: |
+  No, one, several and repeated warnings
+level: 5.17.1
+links:
+- SRS073: xFMn78c1C8_G4W-anIZtxOORJq1aDuO1vVZ7xp-gDoc=
+normative: true
+rationale: |
+  A warning that is cut off or lost among its own copies is one that nobody can act on.
+ref: ''
+references:
+- keyword: func TestTheWarningsOfABuild
+  path: backend/internal/runs/builds_test.go
+  sha: 6ad320574b7fad7615fa56a9d07c153b90e6031e9a09661454df0c0481bb03ff
+  type: file
+- keyword: lists each warning of a build whole and once, and how often it came
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+- keyword: tells a build without ${name} from one of which they are not known
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: hmIv7o2EexEect1YNCK6JyUu2IervKB7JIwUDcAaQAg=
+status: accepted
+text: |
+  Given finished builds that passed, failed and were stopped, among them one that gave no warning,
+  one that gave one, and one that gave several, of which one came many times, one runs over several
+  lines and one has the same words as another about other software. Look at each build. Expect the
+  whole of each different warning once, with none that the build did not give, and none at the build
+  that gave none.
+verification-justification: |
+  Test. It settles that the warnings are complete and not repeated, not which of them matter.
+verification-method: test

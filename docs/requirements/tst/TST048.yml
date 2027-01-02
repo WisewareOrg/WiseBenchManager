@@ -1,0 +1,31 @@
+active: true
+derived: false
+header: |
+  All, some and none made again
+level: 5.2.1
+links:
+- SRS033: h3pg1O-DL4K853PSSbNNCDknVl2GNA8mxQDkPAqJ2Po=
+normative: true
+rationale: |
+  An output listed wrongly would send a person looking for a fault that is not there.
+ref: ''
+references:
+- keyword: func TestWhichOutputsABuildMadeAgain
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: lists the outputs that a build made again by their software, the most first
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: Mp4DoFzu-D6F_5Ziu8WvrrGRY36aCMV0X0Viw1YfAMw=
+status: accepted
+text: |
+  Given finished builds that took all, some and none of the outputs they needed from the build caches,
+  among them one in which a step that makes such an output failed, one that did not find an output and
+  did not make it either, and one that also ran a step whose output no build cache can hold. Look at
+  each build. Expect exactly the outputs that it made again and that a build cache can hold.
+verification-justification: |
+  Test. It settles that the list is complete and exact; it does not cover a build that failed before
+  it came to the step that makes an output.
+verification-method: test

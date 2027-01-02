@@ -1,0 +1,23 @@
+active: true
+derived: false
+header: |
+  Least reliable tests first
+level: 1.6
+links:
+- SYS001: 3WjBNNzA_sAe1zdnqSPrerd66VGrqoVdDvsRwsswdJQ=
+normative: true
+rationale: |
+  The tests that fail most often point to where work on the product is most needed. A failure fixed
+  long ago, or a test the project no longer has, would otherwise stay at the top for good.
+ref: ''
+reviewed: 6oCKxnY4Jkzs9ne1I880WsOKO9N80rvf3APjYEEO00A=
+status: accepted
+text: |
+  For each project and kind of machine, Souschef shall rank the tests held there by any past run
+  in the 30 days up to the latest past run that held a test there, except those that no past run
+  has carried out there, by their share of passes among the latest 50 past runs that carried them
+  out there, or among all of them where there are fewer, lowest first.
+verification-justification: |
+  Test. Its checks compare the ranking with known shares; it does not tell a weak product from a
+  badly written test.
+verification-method: test

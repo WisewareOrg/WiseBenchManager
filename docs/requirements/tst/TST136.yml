@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Warnings coming in
+level: 5.17.3
+links:
+- SRS073: xFMn78c1C8_G4W-anIZtxOORJq1aDuO1vVZ7xp-gDoc=
+normative: true
+rationale: |
+  A warning that shows only at the end comes too late for a person who could have stopped a long
+  build.
+ref: ''
+references:
+- keyword: func TestWarningsComeInOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: shows the warnings of a build that runs as they come in
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: JMqwW5OoI38unjDIGSopghhyAdcSJQG7m8uinvJQQiQ=
+status: accepted
+text: |
+  Given an open screen that shows a running build. Let it give a warning, then the same one again,
+  then another, and leave the screen untouched. Expect each different warning once, when the stated
+  time has passed since it was given.
+verification-justification: |
+  Test. It settles that warnings arrive in time, not that a person notices them.
+verification-method: test

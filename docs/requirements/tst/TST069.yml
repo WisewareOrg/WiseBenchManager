@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Ending while someone watches
+level: 2.5.2
+links:
+- SRS041: jsa74DI_eG7L_496jsMofmrt7foKA405icJ0-IO44RQ=
+normative: true
+rationale: |
+  A person who is watching waits for exactly this.
+ref: ''
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: shows a run to its end while someone watches, with the same part chosen
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: Y5gHVAsUooGl8BC-AL6S-gDj0GsyuK-MKBE_F_oK0tA=
+status: accepted
+text: |
+  Given an open screen that shows one run, with a build and a test run. Let the build pass, the test
+  run fail and the run end, and leave the screen untouched. Expect each outcome once the stated time
+  has passed since that end.
+verification-justification: |
+  Test. It settles the stated time for these endings; it does not cover many at once.
+verification-method: test

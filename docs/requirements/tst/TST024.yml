@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Build cache that cannot be read
+level: 6.1.2
+links:
+- SRS013: pQP4FyLmL8b70H3P7OZM8RmAVcuhH1j3BFcVr9lXyio=
+normative: true
+rationale: |
+  An empty build cache and an unknown one call for different action.
+ref: ''
+references:
+- keyword: func TestABuildCacheThatCouldNeverBeRead
+  path: backend/internal/live/caches_test.go
+  sha: 74019394b09873286ee9d887462f660fe8016e7f83da8ff13e850a8fafce06cc
+  type: file
+- keyword: shows the space in each cache, and nothing to change it with
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: SN3wpWLlEnzSHM9h5WfYeH1Wvv_jK4rt1d-uZZtE_g4=
+status: accepted
+text: |
+  Given a build cache that Souschef has never been able to read. Look at it. Expect it not to be
+  shown as empty.
+verification-justification: |
+  Test. It settles that unknown is not mistaken for empty; it does not say why the build cache
+  cannot be read.
+verification-method: test

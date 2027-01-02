@@ -1,0 +1,36 @@
+active: true
+derived: false
+header: |
+  Cause not recorded
+level: 5.8.2
+links:
+- SRS037: 4RxqtkXdi6_8ooagC39_wm5daZw7V8Dvs7qtE1TPONY=
+normative: true
+rationale: |
+  A guessed cause would send a person after the wrong change.
+ref: ''
+references:
+- keyword: func TestWhyACakeWasMadeAgain
+  path: backend/internal/records/causes_test.go
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
+  type: file
+- keyword: func TestWhichBuildARebuildIsComparedWith
+  path: backend/internal/live/causes_test.go
+  sha: b036abe4a2be9f1825946964fc2f4d5e07545d90922095a16347dcb38f3f6c53
+  type: file
+- keyword: shows why a piece was made again that
+  path: frontend/src/routes/why.spec.ts
+  sha: fb3bc37737a1830523419ac923e48333ad07be2bbc1a1a9786353a2af095e260
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: rBJj44R9iJUVgHNni-l2EKRh8gz0tZz9Ov4lYHcgr6Y=
+status: accepted
+text: |
+  Given a build that made a piece of software again and kept no record from which the cause can be
+  told. Look at that software. Expect no cause to be named.
+verification-justification: |
+  Test. It settles that no cause is made up; it does not say why the record is missing.
+verification-method: test

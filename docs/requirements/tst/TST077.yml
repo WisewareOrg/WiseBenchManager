@@ -1,0 +1,28 @@
+active: true
+derived: false
+header: |
+  Size that cannot be read
+level: 6.3.2
+links:
+- SRS032: edAznoBAYWX5erRd6N-GzPwe4VEWvSKGpsjhwh5T5SI=
+normative: true
+rationale: |
+  A sum that is quietly too small would hide that the storage is filling.
+ref: ''
+references:
+- keyword: func TestTheSpaceOfImagesThatAreNotAllKnown
+  path: backend/internal/live/caches_test.go
+  sha: 74019394b09873286ee9d887462f660fe8016e7f83da8ff13e850a8fafce06cc
+  type: file
+- keyword: shows the space that the kept images take
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: 17YOGxS5BXUmXNKoitXrh_T7MyYNc-k6ZSAY87J0iYY=
+status: accepted
+text: |
+  Given several kept images, the size of one of which cannot be read. Look at the space they take.
+  Expect no sum that leaves it out to be shown as the whole.
+verification-justification: |
+  Test. It settles that a gap in the sum is not hidden; it does not say why the size cannot be read.
+verification-method: test

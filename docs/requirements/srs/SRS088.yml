@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Requirement of each test
+level: 2.18
+links:
+- SYS002: YEV5nWY-z5Qx_0tvw3ZloSMEVvuIt4rSNiDy1Nf8m9o=
+normative: true
+rationale: |
+  A failed test matters because of the requirement it checks, and many tests measure nothing that
+  has a limit.
+ref: ''
+reviewed: EKNccS_u0Su4zFlM3BCcnja90WymHk5qjzxlCGECG7E=
+status: accepted
+text: |
+  For each test that recorded a requirement of the project, Souschef shall show which requirement
+  that is.
+verification-justification: |
+  Test. Its check compares the requirement shown with the one recorded; whether the test really
+  checks that requirement is the project's own concern.
+verification-method: test

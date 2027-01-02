@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  Software large, small and gone
+level: 6.6.1
+links:
+- SRS063: FK7wLz9hPNFw6noV-WNX2vbxV3xNpb_fgf3iESMpmbo=
+normative: true
+rationale: |
+  Space counted for the wrong software would send a person after the wrong one.
+ref: ''
+references:
+- keyword: func TestWhatFillsEachBuildCache
+  path: backend/internal/live/caches_test.go
+  sha: 74019394b09873286ee9d887462f660fe8016e7f83da8ff13e850a8fafce06cc
+  type: file
+- keyword: shows on demand what takes the space in each cache, and follows it
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: cJREsZt2Qj-_1TANqMXdQ6jbPSOEO_juHidLHBBwyCQ=
+status: accepted
+text: |
+  Given an open screen, an empty build cache and two that hold outputs of several pieces of
+  software, one piece in both of them, one with outputs of several versions, and some fetched
+  sources. Look at them, then let the outputs of a small piece grow past those of a larger one and
+  remove all those of another, and leave the screen untouched. Expect the correct space for each
+  piece in each build cache, most first, with the fetched sources counted for none, and the new
+  spaces and order once the stated time has passed since the change.
+verification-justification: |
+  Test. It settles the spaces, their order and the stated time; it does not settle the order of
+  software with equal space.
+verification-method: test

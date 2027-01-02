@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Warnings not recorded
+level: 5.17.2
+links:
+- SRS073: xFMn78c1C8_G4W-anIZtxOORJq1aDuO1vVZ7xp-gDoc=
+normative: true
+rationale: |
+  A build that nobody could check would otherwise pass for a clean one.
+ref: ''
+references:
+- keyword: func TestTheLogGoesWhileABuildRuns
+  path: backend/internal/live/follow_test.go
+  sha: 73c4200372f33fa5d0424b696357088072c77fba3686d3c95b24d43fada8ac79
+  type: file
+- keyword: tells a build without ${name} from one of which they are not known
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: 91Wl4bJ50m4ShM5qlWxDVxodFtecg8D0lmxFC_Fn1GQ=
+status: accepted
+text: |
+  Given a finished build whose log was deleted before Souschef could read it. Look at the build.
+  Expect it not to be shown as a build without warnings.
+verification-justification: |
+  Test. It settles that the gap is told apart from a clean build; it does not bring the warnings
+  back.
+verification-method: test

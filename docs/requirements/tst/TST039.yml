@@ -1,0 +1,38 @@
+active: true
+derived: false
+header: |
+  Running work that fell silent
+level: 4.4.1
+links:
+- SRS025: mP2ASMkh46sb5vX6woBn429itRg0fo1NkL3tg810I58=
+normative: true
+rationale: |
+  Work that is stuck gives no other sign of it, and other work in the same run can hide it.
+ref: ''
+references:
+- keyword: func TestWhatHasWrittenNothingForHalfAnHourIsSilent
+  path: backend/internal/runs/silence_test.go
+  sha: 7ebf001dad93e4df4c7f55aa8f196597f9004d14612b986c662c7b7245ca93bf
+  type: file
+- keyword: func TestOneSilentPartStandsOutBesideOneThatWrites
+  path: backend/internal/runs/silence_test.go
+  sha: 7ebf001dad93e4df4c7f55aa8f196597f9004d14612b986c662c7b7245ca93bf
+  type: file
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: lets exactly what failed, fell silent or may be wrong stand out
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: otRV_9cQFcPXG7ke7Sn9BQuRh85_HwuGYiEIt7PVzsE=
+status: accepted
+text: |
+  Given running builds and test runs that have written nothing for exactly the stated time and for
+  longer, one of them in a run whose other parts still write. Look at every screen that shows them.
+  Expect each of them to stand out.
+verification-justification: |
+  Test. It settles the figure from above; shorter silences are left to the check of what stays
+  quiet.
+verification-method: test

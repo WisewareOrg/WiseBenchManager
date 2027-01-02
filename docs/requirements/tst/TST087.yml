@@ -1,0 +1,37 @@
+active: true
+derived: false
+header: |
+  Watched, then looked up
+level: 2.7.1
+links:
+- SRS053: Ez0i-nMbUmM0665969onW0NDYRuZZ7s-S2IEmVLSLfY=
+normative: true
+rationale: |
+  What is only shown while it happens is lost to whoever was not watching.
+ref: ''
+references:
+- keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
+  path: backend/internal/live/waits_test.go
+  sha: 497bedcfc4cfe136f0bd8fc1087081952ee5fb9eb21a53fce6a23b9a526ed84d
+  type: file
+- keyword: func TestABuildThatIsStoppedPartOfTheWayIsFoundAsItWas
+  path: backend/internal/live/waits_test.go
+  sha: 497bedcfc4cfe136f0bd8fc1087081952ee5fb9eb21a53fce6a23b9a526ed84d
+  type: file
+- keyword: shows how a past run and each part of it ended, when, and what each waited
+    for
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: Mz_P6SyxvyjvJc129QmaA-g__ZS5wq3Kha0cHt2Z29I=
+status: accepted
+text: |
+  Given a run in progress with a build that has waited first for one thing and then for another and
+  a test run that has waited for that build, and a second run whose build is stopped part of the way
+  through. Note all that is shown of each run while it is in progress, let the test run fail and
+  both runs end, and look each of them up among the finished ones. Expect to find all that was
+  noted, everything each part waited for included.
+verification-justification: |
+  Test. It settles that nothing is dropped when a run ends; a run that took place while Souschef was
+  not running is left to a check of its own.
+verification-method: test

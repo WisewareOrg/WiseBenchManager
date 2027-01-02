@@ -1,0 +1,40 @@
+active: true
+derived: false
+header: |
+  Different reasons
+level: 2.9.1
+links:
+- SRS055: i-hRARNMfUxswxmJ9i5sH0r-W7RLJl3kTnrmt2CiNj4=
+normative: true
+rationale: |
+  A reason beside the wrong test misleads more than none.
+ref: ''
+references:
+- keyword: func TestTheReasonOfEachFailure
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: shows the whole reason of a failure on demand
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: shows every result of a past test run in the order they ran, and each failure
+    with its whole reason
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: shows the whole reason of a failure, or offers it, where it
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: U64t3-KVnqV4cgIoZDzDArudSMvP5pU1bVa9BWrBX3M=
+status: accepted
+text: |
+  Given a test run with a test that failed because a measured value was beyond its limit, one that
+  failed for another reason, one that stopped on an error, one whose reason runs over many lines,
+  and tests that passed. Look at the results. Expect the whole of each reason beside the test that
+  gave it, and none beside the others.
+verification-justification: |
+  Test. It settles that each reason is complete and in its place; it does not show that a person
+  understands it.
+verification-method: test

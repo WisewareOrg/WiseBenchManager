@@ -1,0 +1,37 @@
+active: true
+derived: false
+header: |
+  Layers moved, added and dropped
+level: 5.18.1
+links:
+- SRS074: 767ncKgLjaOzlBtpV4iMPkKK9X85oSd9DMJToh7WFxs=
+normative: true
+rationale: |
+  A change told of the wrong two builds hides the one that matters.
+ref: ''
+references:
+- keyword: func TestWhichLayersChangedSinceTheBuildBefore
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: func TestTheLayersOfABuild
+  path: backend/internal/runs/builds_test.go
+  sha: 6ad320574b7fad7615fa56a9d07c153b90e6031e9a09661454df0c0481bb03ff
+  type: file
+- keyword: shows which layers differ from the build before
+  path: frontend/src/routes/why.spec.ts
+  sha: fb3bc37737a1830523419ac923e48333ad07be2bbc1a1a9786353a2af095e260
+  type: file
+reviewed: 3VXsXn5FR5K9W5Xk0cxN877QvqevrJXjgGf8TdNs4kY=
+status: accepted
+text: |
+  Given a build with one layer whose source had moved on since the previous build, one whose source
+  had gone back to an older state, one that was added, one that was dropped and one that stayed the
+  same, a build in which no layer differs, and a build of two products of which each had its
+  previous build at another time and with other layers, each with builds of other products, of
+  another project and for other kinds of machine in between. Look at each build. Expect for each
+  product exactly the layers that differ from those of the previous build of that product in the
+  same project and for the same kind of machine.
+verification-justification: |
+  Test. It settles which layers are named, not what the change in them does.
+verification-method: test

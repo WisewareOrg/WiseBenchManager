@@ -1,0 +1,36 @@
+active: true
+derived: false
+header: |
+  Each cause of waiting
+level: 3.2.1
+links:
+- SRS008: 1kgupckAyD412KAfXKc3g28-H-iVl3MS0b-5TkGluu4=
+normative: true
+rationale: |
+  The causes call for different action: one passes by itself, the other can depend on someone else's
+  work.
+ref: ''
+references:
+- keyword: func TestWhatHoldsAPartThatHasNotStarted
+  path: backend/internal/runs/holders_test.go
+  sha: 54f5370a2c83cb3d89b6c2a8680c1ea79b1492af10f69435bc575b8083162c79
+  type: file
+- keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
+  path: backend/internal/live/waits_test.go
+  sha: 497bedcfc4cfe136f0bd8fc1087081952ee5fb9eb21a53fce6a23b9a526ed84d
+  type: file
+- keyword: says what each waiting part waits for
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: pK44py7MBoFVwYpwSLL9zqTl4zp7KVlBDIccBhfjJGY=
+status: accepted
+text: |
+  Given an open screen, a test run held by the build of its own run, and a build and a test run held
+  by a machine that another run is using. Look at each, then let the build of the first end while
+  another run uses the machine it needs. Expect Souschef to name what holds each, and the new cause
+  once the stated time has passed since the change.
+verification-justification: |
+  Test. It settles that these causes are told apart; it does not cover a cause the CI server does
+  not report.
+verification-method: test

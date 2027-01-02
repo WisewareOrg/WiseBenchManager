@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  Run that nobody watched
+level: 2.7.2
+links:
+- SRS053: Ez0i-nMbUmM0665969onW0NDYRuZZ7s-S2IEmVLSLfY=
+normative: true
+rationale: |
+  A wait that was missed is easily taken for none.
+ref: ''
+references:
+- keyword: func TestARunThatNobodyWatchedIsNotSaidToHaveWaitedForNothing
+  path: backend/internal/live/waits_test.go
+  sha: 497bedcfc4cfe136f0bd8fc1087081952ee5fb9eb21a53fce6a23b9a526ed84d
+  type: file
+- keyword: func TestWhetherAWaitWasSeen
+  path: backend/internal/live/waits_test.go
+  sha: 497bedcfc4cfe136f0bd8fc1087081952ee5fb9eb21a53fce6a23b9a526ed84d
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: XHbYzTIU66rtjG52f4HcYztKjWIp5maFUcWODByRUPY=
+status: accepted
+text: |
+  Given a run whose build waited for a machine and that took place from start to end while Souschef
+  was not running. Start Souschef and look at the run. Expect it not to be shown as one that waited
+  for nothing.
+verification-justification: |
+  Test. It settles that not knowing is not taken for no wait; it does not settle whether the wait
+  can still be found out.
+verification-method: test

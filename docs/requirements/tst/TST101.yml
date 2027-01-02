@@ -1,0 +1,35 @@
+active: true
+derived: false
+header: |
+  Out of reach or gone too early
+level: 2.6.2
+links:
+- SRS052: aunaKG0-c1-KWXgrhtnr2q1VwEM3iXAMjEsrC1YYsAo=
+normative: true
+rationale: |
+  Only what is known to be deleted may be called so.
+ref: ''
+references:
+- keyword: func TestWhatIsSaidOfLogsAndFiles
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: says why a run has no files to offer
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: keeps offering what Jenkins holds while Jenkins is out of reach
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: F1LABexIe1bqVGle2dWyWoufY8W92tyxT_5D3Pvr4Dw=
+status: accepted
+text: |
+  Given a run whose files were deleted before Souschef first found the run, and a run whose files
+  are still held by a CI server that cannot be read at present. Look at the files of each. Expect
+  the first not to be shown as a run that kept none, and the files of the second not to be shown as
+  deleted.
+verification-justification: |
+  Test. It settles that neither case is taken for another; it does not say whether the files of the
+  first can be had elsewhere.
+verification-method: test

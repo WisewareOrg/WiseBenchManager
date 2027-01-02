@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  With and without a limit
+level: 2.18.1
+links:
+- SRS088: TY77hfItiQ1ksNTz2pTrj2Plq6ZMIE73QFYx5a_cSvA=
+normative: true
+rationale: |
+  The requirement of a limit is easily shown in place of the test's own.
+ref: ''
+references:
+- keyword: func TestWhatATestRecordedIsKeptWithItsRun
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: says all that is known of an opened test
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: jWb20yKqQuSS54VGWm7LQ70tSWtsOcNN0DNDakq2U_I=
+status: accepted
+text: |
+  Given a test run with a test that recorded a requirement and measured nothing, one that recorded a
+  requirement and measured a value without a limit, one that recorded another requirement than the
+  one behind its limit, and one that recorded none. Look at each test. Expect the requirement that
+  each of the first three recorded, and none for the last.
+verification-justification: |
+  Test. It settles that the project's own record is shown; it does not check that record.
+verification-method: test

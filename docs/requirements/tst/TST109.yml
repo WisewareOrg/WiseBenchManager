@@ -1,0 +1,34 @@
+active: true
+derived: false
+header: |
+  Installed size not recorded
+level: 5.14.2
+links:
+- SRS064: 2uiAZdaYo_7dQ3hNkz3TC31BviAJHfgu1ym5mT1yTSA=
+normative: true
+rationale: |
+  A made-up size would look like a sudden change.
+ref: ''
+references:
+- keyword: func TestTheSizeOfEachImage
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: func TestTheSoftwareInEachImage
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: shows the size of each image in the order of the builds, and how much it
+    changed
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+reviewed: C8pzFE13dlaIoJcBr_gAg36DKy_UxCclr64vVCFO7XQ=
+status: accepted
+text: |
+  Given an image whose installed size the build did not record, made between two whose installed
+  sizes are known. Look at the installed sizes for its name. Expect the image to be shown without
+  one, and the other two with theirs.
+verification-justification: |
+  Test. It settles that nothing is made up; it does not say why the size is missing.
+verification-method: test

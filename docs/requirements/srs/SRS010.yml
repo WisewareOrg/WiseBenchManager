@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Separate lists
+level: 5.12
+links:
+- SYS005: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
+normative: true
+rationale: |
+  One run often builds an image and then tests it, and shown as one thing it hides which half
+  failed.
+ref: ''
+reviewed: qkWP9uG4jBgkyUSYv0Qo61fQhP9uu_jhoAGbA_ppVS0=
+status: accepted
+text: |
+  Souschef shall list builds separately from test runs, including when one run did both.
+verification-justification: |
+  Test. Its check compares both lists with known runs.
+verification-method: test

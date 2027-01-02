@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  One image and several
+level: 5.4.1
+links:
+- SRS012: XfadztFzIE82m8O3B74_pDOA88jgvK9MVOHVv8t_6Y4=
+normative: true
+rationale: |
+  Software listed under the wrong image would mislead a person about what a device runs.
+ref: ''
+references:
+- keyword: func TestTheSoftwareInEachImage
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: shows the software of each image with its version and its size
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: hIpkUtx1HLFjVNp_saCEoxuXaoaZmSO4ErMvovpwceI=
+status: accepted
+text: |
+  Given a build that produced one image and a build that produced several with different contents.
+  Look at each image. Expect exactly the software installed in that image.
+verification-justification: |
+  Test. It settles that the list matches the project's own record; it does not cover a record that
+  is itself wrong.
+verification-method: test

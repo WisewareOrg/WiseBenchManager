@@ -1,0 +1,49 @@
+active: true
+derived: false
+header: |
+  Software made again or not
+level: 5.13.1
+links:
+- SRS062: tczAtaFqy1wlwcowdfoK-8UdJUqFS8eNIgfz1pH5eD4=
+normative: true
+rationale: |
+  A list that mixes projects or kinds of machine, or that names what was only taken from the build
+  caches, would send a person after work that was never done again.
+ref: ''
+references:
+- keyword: func TestWhichSoftwareWasMadeAgain
+  path: backend/internal/store/rebuilt_test.go
+  sha: c15757a12ce0cecc6b229fe5ee78364c27efe7e5c238660aeea480e4270bfb0f
+  type: file
+- keyword: func TestWhatABuildMadeAgain
+  path: backend/internal/records/causes_test.go
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
+  type: file
+- keyword: func TestEveryStepThatTheCachesCanHoldMakesSoftwareAgain
+  path: backend/internal/records/causes_test.go
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
+  type: file
+- keyword: shows what is made again as given, with its time in an average run and
+    the runs that made it
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: b6af111a7d1bba521c92ab9466ee243561d9d441c0df7aee9119285b22f76698
+  type: file
+- keyword: shows what is made again and the builds of its own kind of machine, with
+    no way to the other on the page
+  path: frontend/src/routes/caches/caches.spec.ts
+  sha: b6af111a7d1bba521c92ab9466ee243561d9d441c0df7aee9119285b22f76698
+  type: file
+reviewed: 3bIQ9QT2ZTgqOpvxcg680AyCI699Y4lMRWJhpZqycx8=
+status: accepted
+text: |
+  Given past runs of two projects with builds for two kinds of machine, among them a build that
+  failed while making a piece of software and one that was stopped while making another, and a run
+  that is still going with a build that has finished. Given software that past runs of one project
+  made again once, several times and never, for one kind of machine only and for both, software that
+  was only packaged again, software that every build took from the build caches, software made again
+  only in the run that is still going, and an image and another build product. Look at the list for
+  each project and kind of machine. Expect exactly the software that the project's own past runs made
+  again for that kind, without the build products.
+verification-justification: |
+  Test. It settles which software is listed; it does not settle the times.
+verification-method: test

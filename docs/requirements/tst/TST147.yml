@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Same test on two kinds of machine
+level: 2.15.1
+links:
+- SRS082: 6Gu6sLXb-_15lccXedMcH00XDBhgiCif-DxDQp5PsRs=
+normative: true
+rationale: |
+  A log in which one test stands twice easily leads to the wrong one.
+ref: ''
+references:
+- keyword: func TestTheLogHasEachTestWhereItStarted
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+- keyword: leads to the place of a test in the log of
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: zD0vGIH4pYXFmAA6t9eyOKfhxNc7dwZFS6hKdIaCVDE=
+status: accepted
+text: |
+  Given a finished run and an unfinished one whose logs the CI server holds, in each of which two
+  kinds of machine carried out the same test. Go to the log from that test on each kind of machine.
+  Expect to arrive each time where the test began on that kind of machine.
+verification-justification: |
+  Test. It settles that the way ends at the right test; it does not cover two that began within the
+  same millisecond.
+verification-method: test

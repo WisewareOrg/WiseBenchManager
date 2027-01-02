@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  No layers to compare with
+level: 5.18.2
+links:
+- SRS074: 767ncKgLjaOzlBtpV4iMPkKK9X85oSd9DMJToh7WFxs=
+normative: true
+rationale: |
+  Every layer would otherwise seem to be new, or a change would seem to be ruled out.
+ref: ''
+references:
+- keyword: func TestLayersWithNothingToCompareThemWith
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: shows which layers differ from the build before
+  path: frontend/src/routes/why.spec.ts
+  sha: fb3bc37737a1830523419ac923e48333ad07be2bbc1a1a9786353a2af095e260
+  type: file
+reviewed: 21kQGdYsWkE-CMmQw9M6bTU8q9AzWxmXqa4t7JPucUU=
+status: accepted
+text: |
+  Given a build that is the first of its product, one whose previous build did not record its
+  layers, and one that did not record its own. Look at each build. Expect no layer to be shown as
+  changed, and none of the builds to be shown as one in which no layer changed.
+verification-justification: |
+  Test. It settles that a missing comparison is not taken for a result; it does not say why the
+  layers are missing.
+verification-method: test

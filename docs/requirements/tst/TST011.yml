@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  Every kept file
+level: 2.4.1
+links:
+- SRS006: NwVhpfcsBHP5Asm3pt9BXFCW0xEMDSone9D7Ti_Dm0A=
+normative: true
+rationale: |
+  A file that is missing or altered is of no use, and an altered image could do harm.
+ref: ''
+references:
+- keyword: func TestEveryKeptFileArrivesAsItWas
+  path: backend/internal/web/answers_test.go
+  sha: 6fbbd74b903453cc4584301e2f0ca3ffd2d564ed844fa8a0e81456479df337f9
+  type: file
+- keyword: offers the log and the files
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+- keyword: says why a run has no files to offer
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: BQ65kQQyahw-raAunEQrYQdW2gRpZkTWRTAJstp2w3A=
+status: accepted
+text: |
+  Given runs that keep no file, one file and several files, some of them in folders. Download each
+  file. Expect every kept file to be offered and each download to be identical to the original.
+verification-justification: |
+  Test. It settles that the files arrive whole; it does not cover how long a large file takes.
+verification-method: test

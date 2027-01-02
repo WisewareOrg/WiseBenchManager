@@ -1,0 +1,26 @@
+active: true
+derived: false
+header: |
+  Operator has not allowed it
+level: 7.3.2
+links:
+- SRS018: RtBSyWgDD5s6oEyQcrav4HQm6tK_NzdB6srY-RLd7Aw=
+normative: true
+rationale: |
+  If it were open by default, a forgotten setting would let everyone in.
+ref: ''
+references:
+- keyword: func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo
+  path: backend/internal/signin/signin_test.go
+  sha: 999cb17315b0b4b7c2c6bd77e9004244fdc46cb6331e90cae55f81c43a35576e
+  type: file
+reviewed: RlNTQN9SQW-KWGYUVEftr-ifxeq5VLh_-BGyhO5SvBU=
+status: accepted
+text: |
+  Given a Souschef whose operator has said nothing about signing in without a password, and one
+  whose operator has refused it. Have a person try to sign in that way. Expect them not to be signed
+  in.
+verification-justification: |
+  Test. It settles that silence counts as a refusal; it does not cover an operator who allows it by
+  mistake.
+verification-method: test

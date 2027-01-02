@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Tests that come and go
+level: 1.6.2
+links:
+- SRS021: 2fvJYK8mzaN_kCKAK9wi02Fi5uiYJrVcrtErZXIhBew=
+normative: true
+rationale: |
+  A kind of machine that is seldom tested must keep its ranking while the others are tested daily.
+ref: ''
+references:
+- keyword: func TestWhatNoRunHeldFor30DaysIsInNoList
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+reviewed: Ls92beBHbQbwSidm6zlfM6_k0N-B1ijPoBaDbluBlSo=
+status: accepted
+text: |
+  Given a project and one kind of machine whose latest past run with a test is longer ago than the
+  stated time, with runs since that only built or that held tests on another kind of machine
+  alone. Given four tests that failed when last carried out: one last held on the first kind of
+  machine slightly less than the stated time before that latest run; one slightly more, and
+  carried out in the latest run on the other kind as well; one only skipped within that time; and
+  one held on the other kind of machine alone. Look at the ranking for each kind of machine.
+  Expect only the first and the third on the one, and only the second and the fourth on the other.
+verification-justification: |
+  Test. It settles both sides of the stated time; a test that has been removed stays in the ranking
+  until that time has passed.
+verification-method: test

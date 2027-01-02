@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Settings from the operator
+level: 8.5
+links:
+- SYS008: 8I1IYw3AyjVdGLszueZ9bIMZ-uBct9Iaj979XkzbVIM=
+normative: true
+rationale: |
+  One setting that has to be remembered is enough to make a new installation differ from the old
+  one.
+ref: ''
+reviewed: NvI2Hj1sUZ01yEPULmVNxuYAgFchRfE1YGNdEGVgUK0=
+status: accepted
+text: |
+  Souschef shall take its settings only from what its operator gives it when it starts.
+verification-justification: |
+  Test. Its check compares the settings that Souschef reads with those that its operator is told of;
+  it does not cover how a copy with secrets in it is kept safe.
+verification-method: test

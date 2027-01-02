@@ -1,0 +1,27 @@
+active: true
+derived: false
+header: |
+  Runs and files deleted
+level: 8.1.1
+links:
+- SRS050: govkb-ERJPVvCPsGBBkTG69q23dB0rLQ0YgM-Xljz7k=
+normative: true
+rationale: |
+  A figure that is worked out only when someone asks for it is lost if nobody asks in time.
+ref: ''
+references:
+- keyword: func TestTheFiguresStay
+  path: backend/cmd/souschef_test.go
+  sha: eb6f5c0898bce3874f82cdaad9669e84b9479ba2db80162c8d78d22657d0be5e
+  type: file
+reviewed: N2fe6-QU9e7VFNg3RkEmwH3YSe31SuuM3AuR_XTjP40=
+status: accepted
+text: |
+  Given finished runs with builds and test runs, one of which nobody has looked at, and one that
+  ended while Souschef was not running. Once Souschef is running again, have the CI server delete
+  the files of some runs and the whole of others, these two among them. Look at each run and at
+  every view over past runs. Expect every figure to be what it would be had nothing been deleted.
+verification-justification: |
+  Test. It settles that a clean-up costs no figure; it does not settle how soon after its end a run
+  may be deleted.
+verification-method: test

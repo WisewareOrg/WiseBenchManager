@@ -1,0 +1,51 @@
+active: true
+derived: false
+header: |
+  Runs of every outcome
+level: 2.1.1
+links:
+- SRS003: fgxHSN0Xs_9UeFRRloUJmIX6FLtIbk3ienhnRrB_qRk=
+normative: true
+rationale: |
+  The runs that ended badly are the ones a person most needs to find.
+ref: ''
+references:
+- keyword: func TestEveryPastRunIsListedUnderItsProject
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
+  type: file
+- keyword: func TestEachListHasItsOwn
+  path: backend/internal/store/store_test.go
+  sha: e3187e37db551cdd3b0aa3db4f1d8d54fa6e6614034589230b437095fbf98dfc
+  type: file
+- keyword: shows every unfinished run with its parts, in the order they started
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+- keyword: lists the builds as given, each with its commit, its time and what it made
+    again
+  path: frontend/src/routes/builds/builds.spec.ts
+  sha: fda4ddb45596eaf8c429a98fbf9a7b2b3276ed611fdb7b17fbbc3fbe3e978e07
+  type: file
+- keyword: says that a run failed before its first build, and draws no time for it
+  path: frontend/src/routes/builds/builds.spec.ts
+  sha: fda4ddb45596eaf8c429a98fbf9a7b2b3276ed611fdb7b17fbbc3fbe3e978e07
+  type: file
+reviewed: GixZoiIIsaBw4LkukAyZXaRonojSo1YKuPiPUXHIHC8=
+status: accepted
+text: |
+  Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project,
+  and three that ended before any build or test run in them began, one failed, one passed and one
+  stopped. Look at the runs. Expect every run to be shown but the last two.
+verification-justification: |
+  Test. It settles which kinds of run are shown; it does not cover how many runs can be shown at
+  once.
+verification-method: test

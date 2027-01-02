@@ -1,0 +1,33 @@
+active: true
+derived: false
+header: |
+  Software that made the difference
+level: 5.16.1
+links:
+- SRS066: fOaw-eLY_FigmLT5by6kzOFtd-ADQa3jFTFRA35fUqY=
+normative: true
+rationale: |
+  Compared with the wrong image, nearly all software would seem to have grown or shrunk.
+ref: ''
+references:
+- keyword: func TestWhatChangedSinceTheImageBefore
+  path: backend/internal/store/products_test.go
+  sha: 7162cf2cd5481f8674a1b7c7fd4140a7a6122156eb70fc56ae31279f2470d492
+  type: file
+- keyword: opens an image to what changed since the one before, where
+  path: frontend/src/routes/images/images.spec.ts
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
+  type: file
+reviewed: pEbgWbLlkYuQHnvFzB_sGeom7yj1n1PuThZTr-E2Llo=
+status: accepted
+text: |
+  Given an image in which, since the previous one of its name, one piece of software grew with a new
+  version, one grew with the same version, one shrank by more than either grew, one kept its size,
+  one was added and one was removed, with images of other names, of another project and for other
+  kinds of machine in between. Look at the image. Expect each of these pieces to be shown as grown
+  or shrunk by the correct amount since the previous image of its own name, project and kind of
+  machine, the one that kept its size not as changed, and the greatest change first, whichever way
+  it went.
+verification-justification: |
+  Test. It settles the changes and their order; it does not settle the order of equal changes.
+verification-method: test

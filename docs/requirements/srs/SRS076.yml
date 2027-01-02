@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  From the build caches to their server
+level: 6.7
+links:
+- SYS006: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
+normative: true
+rationale: |
+  Souschef only shows the build caches, so a person who finds one full has to act on the cache
+  server.
+ref: ''
+reviewed: 6Aa1g09CD-TlppbW8s1u6Gff_AwbTo7fNewKWHzkSwc=
+status: accepted
+text: |
+  Wherever Souschef shows the build caches, it shall let a person go to the cache server.
+verification-justification: |
+  Test. Its check follows the way from each view of the build caches; what the cache server then
+  lets the person do is its own concern.
+verification-method: test

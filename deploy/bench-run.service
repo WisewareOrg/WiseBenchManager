@@ -1,8 +1,0 @@
-[Unit]
-Description=bench run: the CI tick, one job per CI board per merge-queue entry that lacks that board type's check
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/bench run
-KillMode=process
-TimeoutStartSec=5min

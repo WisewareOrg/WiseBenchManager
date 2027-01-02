@@ -1,0 +1,41 @@
+active: true
+derived: false
+header: |
+  Servers that cannot be read
+level: 2.16.2
+links:
+- SRS083: jZ3yQ5fMX2cXcAq8Fky6leeo0qdBWzQTOx9HUi-yBf8=
+normative: true
+rationale: |
+  A server that takes a question and never answers can hold up everything that waits for it, which
+  one that refuses does not.
+ref: ''
+references:
+- keyword: func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell
+  path: backend/internal/live/follow_test.go
+  sha: 73c4200372f33fa5d0424b696357088072c77fba3686d3c95b24d43fada8ac79
+  type: file
+- keyword: func TestJenkinsIsLostAndComesBack
+  path: backend/internal/live/follow_test.go
+  sha: 73c4200372f33fa5d0424b696357088072c77fba3686d3c95b24d43fada8ac79
+  type: file
+- keyword: func TestRunsGoOnWithoutBakery
+  path: backend/internal/live/caches_test.go
+  sha: 74019394b09873286ee9d887462f660fe8016e7f83da8ff13e850a8fafce06cc
+  type: file
+- keyword: func TestADatabaseThatHangs
+  path: backend/cmd/storage_test.go
+  sha: eab8cc4d6da02a55e4684d9ee5f6f4ea956a7fde01f7adf03361bd6b945ebe6f
+  type: file
+reviewed: SbvnbFTzJU8sTHcgCXsYGyK1_ZhGdWT_eScXH4cyEgs=
+status: accepted
+text: |
+  Given finished and unfinished runs. Let the CI server give no answer about one of them, then no
+  answer about any, and then answers that cannot be understood. Once it is back, let the cache
+  server give no answer and then such answers, and after that let the storage give no answer. Look
+  at the runs each time. Expect everything known of the unfinished runs to be shown throughout, and
+  the finished ones whenever the storage answers.
+verification-justification: |
+  Test. It settles one server at a time; it does not cover several that fail together, nor the
+  provider, which tells nothing about the runs.
+verification-method: test

@@ -1,0 +1,31 @@
+active: true
+derived: false
+header: |
+  Results in order
+level: 1.4.1
+links:
+- SRS020: z-b2S7INNkcMLrWr8lLGNsGpMaxYAgT5nZaPfSxYkuQ=
+normative: true
+rationale: |
+  Results in the wrong order would put the start of a problem at the wrong change.
+ref: ''
+references:
+- keyword: func TestTheHistoryOfATest
+  path: backend/internal/store/insights_test.go
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
+  type: file
+- keyword: opens a test to its time in each run and the reason of every failure
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
+  type: file
+reviewed: IyY2p5aX2c2vkb2Bdbezz9IHx5dIdEZqwOcB-Xomqow=
+status: accepted
+text: |
+  Given a test that passed, failed and was skipped in different runs on two kinds of machine and has
+  just failed in one that is still going, and one with the same name in another project. Look at
+  each test. Expect the result of each past run, in the order the runs took place, with the kinds of
+  machine and the projects kept apart.
+verification-justification: |
+  Test. It settles the results and their order; it does not cover how many runs can be shown at
+  once.
+verification-method: test

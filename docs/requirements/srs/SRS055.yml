@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Reason for each failure
+level: 2.9
+links:
+- SYS002: YEV5nWY-z5Qx_0tvw3ZloSMEVvuIt4rSNiDy1Nf8m9o=
+normative: true
+rationale: |
+  The reason tells a person whether the product or something around it is at fault, and without it
+  they have to search the log.
+ref: ''
+reviewed: WMveDaN7iibzcNJISqYzI3zO4JjlDPNhO4JXmT3qT4o=
+status: accepted
+text: |
+  Beside the result of each failed test, Souschef shall show the reason that the test gave for it.
+verification-justification: |
+  Test. Its checks compare the reason shown with the one the test recorded; how much that reason
+  explains is the project's own concern.
+verification-method: test

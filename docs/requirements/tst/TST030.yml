@@ -1,0 +1,25 @@
+active: true
+derived: false
+header: |
+  Operator has allowed it
+level: 7.3.1
+links:
+- SRS018: RtBSyWgDD5s6oEyQcrav4HQm6tK_NzdB6srY-RLd7Aw=
+normative: true
+rationale: |
+  Without it, Souschef could not be used where there is no provider.
+ref: ''
+references:
+- keyword: func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo
+  path: backend/internal/signin/signin_test.go
+  sha: 999cb17315b0b4b7c2c6bd77e9004244fdc46cb6331e90cae55f81c43a35576e
+  type: file
+reviewed: Rt8Q4BwJJsfheAeI7qpLNfCckeEAO0xRm_5EfGDsM0w=
+status: accepted
+text: |
+  Given a Souschef whose operator has allowed signing in without a password. Have a person sign in
+  that way. Expect them to be signed in.
+verification-justification: |
+  Test. It settles that the way in works once allowed; it does not cover whether allowing it was
+  wise.
+verification-method: test

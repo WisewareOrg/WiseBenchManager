@@ -1,0 +1,36 @@
+active: true
+derived: false
+header: |
+  Values around their limits
+level: 1.1.1
+links:
+- SRS001: oIRxEKLDScN8EM4RO7A53mVMp6IM2hAxjht50HiBbUA=
+normative: true
+rationale: |
+  A margin shown on the wrong side of a limit would hide a failure.
+ref: ''
+references:
+- keyword: func TestHowAValueStandsToItsLimits
+  path: backend/internal/limits/limits_test.go
+  sha: 817006ea49ba96f8e5ad925f4f7fd5b4bb9742118b2687322fd6e109916492e4
+  type: file
+- keyword: func TestWhatATestRecordedIsKeptWithItsRun
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: shows what is left to each limit, the thinnest first, and the requirement
+    behind it
+  path: frontend/src/routes/run.spec.ts
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
+  type: file
+reviewed: r0EHLMw-wgNYt6O8lWCo5K_inkbiSwFl3-R1NIQi-CY=
+status: accepted
+text: |
+  Given a test run with measured values inside, exactly at and beyond their limits, for limits that
+  are a maximum, limits that are a minimum and values that have both. Look at the test run. Expect
+  the correct distance from each limit for each value, and each value beyond a limit shown as beyond
+  it.
+verification-justification: |
+  Test. It settles that the distance and its side are right; it does not show that the margin is
+  easy to notice.
+verification-method: test

@@ -1,0 +1,26 @@
+active: true
+derived: false
+header: |
+  Every setting is one of the example
+level: 8.5.1
+links:
+- SRS058: oZrCXUhoHOWldyWiORIHpvaWJU_US-7FthIJIrbgzOc=
+normative: true
+rationale: |
+  A setting that the example lacks is one that no operator gives.
+ref: ''
+references:
+- keyword: func TestTheExampleNamesTheSettingsThatAreRead
+  path: backend/cmd/main_test.go
+  sha: 74d86ba1950c4b502d00995cc8ea034c9fbd942945832f6f5dae2301e1493207
+  type: file
+reviewed: uogrprfepFtWFlojd506VoVEO8DR02S2XJ6rLeurSmY=
+status: accepted
+text: |
+  Given the example of the settings that an operator fills in. Start Souschef with both servers, a
+  database and a way to sign in given. Expect it to read each setting of the example that is its own,
+  and no other.
+verification-justification: |
+  Test. It settles every setting that exists when it runs; what each of them does is for the checks of
+  what it changes.
+verification-method: test

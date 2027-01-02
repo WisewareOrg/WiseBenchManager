@@ -1,6 +1,14 @@
 [tools]
-mitmproxy = "12.3.2"
 uv = "0.14.0"
+node = "24.19.0"
+go = "1.27.5"
+sqlc = "1.32.0"
 
 [settings]
+experimental = true # the `postinstall` hook below is experimental
 lockfile = true
+node.compile = false
+
+[hooks]
+# Souschef's types are generated from its contract and not tracked, and the shared checks read a clean checkout.
+postinstall = "npm ci --ignore-scripts --prefix frontend && npm run generate --prefix frontend"

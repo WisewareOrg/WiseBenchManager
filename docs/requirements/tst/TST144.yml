@@ -1,0 +1,27 @@
+active: true
+derived: false
+header: |
+  Souschef inside another website
+level: 7.9.2
+links:
+- SRS077: 4iSieuTvLlOxIPE81drp1D25ZY_qSLnqBy5lWioXorQ=
+normative: true
+rationale: |
+  A website that shows Souschef under something of its own can lead a person to press what they do
+  not see.
+ref: ''
+references:
+- keyword: func TestEachPageIsSentForNoOtherWebsiteToShow
+  path: backend/cmd/signin_test.go
+  sha: 1ef3a427ceeb6a8dc2582fa5bc25bbe41a53ee28687718e1e40350398f6ae2e8
+  type: file
+reviewed: Grai-UDXp7GlGxStnRQuuveMNXM65211_LRpWc9EkiE=
+status: accepted
+text: |
+  Given a person who is signed in and one who is not. Ask for each page as the first, and for the
+  page to sign in as the second. Expect each to be sent with the word that no other website may show
+  it inside its own page.
+verification-justification: |
+  Test. It settles the pages that exist when it runs; that a browser does as it is told is not
+  checked, nor is a website that only looks like Souschef.
+verification-method: test

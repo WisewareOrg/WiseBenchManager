@@ -1,0 +1,40 @@
+active: true
+derived: false
+header: |
+  Stopped, cut off and updated
+level: 8.2.1
+links:
+- SRS051: h7L0-KRD_piPx7vV4qUSFJzEKEb83vg4e90BZ3d_w4o=
+normative: true
+rationale: |
+  A stop at the wrong moment can leave a run half recorded or counted twice.
+ref: ''
+references:
+- keyword: func TestTheFiguresStay
+  path: backend/cmd/souschef_test.go
+  sha: eb6f5c0898bce3874f82cdaad9669e84b9479ba2db80162c8d78d22657d0be5e
+  type: file
+- keyword: func TestSouschefIsKilledWhileItTakesInARun
+  path: backend/cmd/souschef_test.go
+  sha: eb6f5c0898bce3874f82cdaad9669e84b9479ba2db80162c8d78d22657d0be5e
+  type: file
+- keyword: func TestWhatWasWaitedForIsShownAndCanBeLookedUp
+  path: backend/internal/live/waits_test.go
+  sha: 497bedcfc4cfe136f0bd8fc1087081952ee5fb9eb21a53fce6a23b9a526ed84d
+  type: file
+- keyword: func TestAnUpdateKeepsTheFigures
+  path: backend/internal/store/store_test.go
+  sha: e3187e37db551cdd3b0aa3db4f1d8d54fa6e6614034589230b437095fbf98dfc
+  type: file
+reviewed: js2a-65v19gpPGoDHIpyyrlEpAsQC673UEjRYDy5v1Y=
+status: accepted
+text: |
+  Given the figures of several runs, some of which the CI server has deleted, and a run in progress
+  whose build has already waited for a machine. Stop Souschef and start it again, cut it off without
+  warning while it takes in another, finished run and start it again, and update it to a newer
+  version. Expect every figure to be unchanged each time, what the build waited for included, and
+  those of the finished run to be complete once Souschef has started again.
+verification-justification: |
+  Test. It settles these ways of stopping; it does not cover every version that Souschef could be
+  updated from.
+verification-method: test

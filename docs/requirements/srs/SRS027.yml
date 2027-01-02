@@ -1,0 +1,23 @@
+active: true
+derived: false
+header: |
+  Thinnest margins first
+level: 1.7
+links:
+- SYS001: 3WjBNNzA_sAe1zdnqSPrerd66VGrqoVdDvsRwsswdJQ=
+normative: true
+rationale: |
+  The thinnest margin is where a requirement is most likely to be broken next. Taking a share of the
+  limit lets values in different units be compared.
+ref: ''
+reviewed: NcLMdsSoNAji-qvT0ZsoSOkMI5byL3HMH1YxtJu-GtY=
+status: accepted
+text: |
+  For each project and kind of machine, Souschef shall rank the measured values with a limit other
+  than zero, of the tests held there by any past run in the 30 days up to the latest past run that
+  held a test there, by the share of a limit that each had left when last measured there in a past
+  run, least first.
+verification-justification: |
+  Test. Its checks compare the ranking with known values; they do not tell how well a limit of zero
+  is kept, nor notice a value that a test has stopped measuring.
+verification-method: test

@@ -1,0 +1,31 @@
+active: true
+derived: false
+header: |
+  None, one and several running
+level: 3.1.1
+links:
+- SRS007: 5WMhfHHYAjZNe4Q58JAPlcXZrlS4xJ8OvMLwJYyVtWM=
+normative: true
+rationale: |
+  Both a missing part and one that is no longer running would mislead a person about what the
+  machines are doing.
+ref: ''
+references:
+- keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
+  path: backend/cmd/live_test.go
+  sha: 7620472ba7d4ca2f2d82095bb679896fb8e0cee7471ec45ddc4bf7b05d9844b9
+  type: file
+- keyword: shows every unfinished run with its parts, in the order they started
+  path: frontend/src/routes/now.spec.ts
+  sha: 3e6cef4b3f1feb5e7379a466ca6158eb55a15ac705354e8517c66a50551a368c
+  type: file
+reviewed: iHpoAAX_f6sbQiF3_1Vnk8EjISHCeiXTJUIC1tEMcGc=
+status: accepted
+text: |
+  Given a CI server on which no part, one part and several parts of runs are running, beside others
+  that have finished or not started. Look at what is running. Expect exactly the running builds and
+  test runs.
+verification-justification: |
+  Test. It settles that the right parts are shown in a steady state; a start and an end are left to
+  the check of changes.
+verification-method: test

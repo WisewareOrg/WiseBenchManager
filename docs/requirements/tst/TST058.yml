@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Full and free memory
+level: 5.10.1
+links:
+- SRS039: 1yTRwbdlH-EkS5A9KQjSg8vyvJxWUEFjBkyyN01Y9es=
+normative: true
+rationale: |
+  A single average would hide a short time in which memory ran out.
+ref: ''
+references:
+- keyword: func TestTheLoadOfABuild(
+  path: backend/internal/records/records_test.go
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
+  type: file
+- keyword: tells how much of the processor and the memory was in use at each moment
+  path: frontend/src/routes/build.spec.ts
+  sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
+  type: file
+reviewed: cIpNOxCDSlb0-XAUnGvNNWFXFuedtkeBFPQ3GFMVtNE=
+status: accepted
+text: |
+  Given a finished build during which the memory was nearly full, partly in use and mostly free at
+  different times. Look at the build. Expect the correct use for each of those times.
+verification-justification: |
+  Test. It settles the use and its place in time; it does not cover peaks shorter than the record
+  can show.
+verification-method: test

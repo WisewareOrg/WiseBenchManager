@@ -1,0 +1,37 @@
+active: true
+derived: false
+header: |
+  Values beyond their limits
+level: 4.2.1
+links:
+- SRS023: jED3eYxf44VB5LT2KXiuZXkeotzn7f31AJo3zqIbJcc=
+normative: true
+rationale: |
+  The value just beyond its limit is the one most easily taken for a good one.
+ref: ''
+references:
+- keyword: func TestHowAValueStandsToItsLimits
+  path: backend/internal/limits/limits_test.go
+  sha: 817006ea49ba96f8e5ad925f4f7fd5b4bb9742118b2687322fd6e109916492e4
+  type: file
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: lets exactly what failed, fell silent or may be wrong stand out
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+- keyword: func TestWhatATestRecordedIsKeptWithItsRun
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+reviewed: HiVlsUU541fKhEsyVhINV7cmGlbhxhyI9NjNEeLyd6w=
+status: accepted
+text: |
+  Given measured values just beyond and far beyond a limit, for limits that are a maximum, limits
+  that are a minimum, values that have both, and limits above, below and at zero. Look at every
+  screen that shows them. Expect each of them to stand out.
+verification-justification: |
+  Test. It settles each kind of limit; it does not cover a limit that was recorded wrongly.
+verification-method: test

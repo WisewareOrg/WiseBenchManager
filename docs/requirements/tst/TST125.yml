@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  Message not known
+level: 2.11.2
+links:
+- SRS072: JqfwZTgij-nBUcIM2LYlAH1vF-EUvo6efHu-SREW1pg=
+normative: true
+rationale: |
+  A message taken from the nearest other commit would look right and be wrong.
+ref: ''
+references:
+- keyword: func TestTheCommitOfEachPart
+  path: backend/internal/runs/runs_test.go
+  sha: 67750bbd8b27fd256578770deaecbf7538d2079e3c17562693e08614ff0800a1
+  type: file
+- keyword: func TestEachCommitHasItsOwnMessage
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: says what is not recorded, and makes nothing up
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
+  type: file
+reviewed: S5vTR3VryHqD6BgwrhD45u0PtuY171gGjfvhST35RxE=
+status: accepted
+text: |
+  Given a run that tests an image whose commit is known and whose message nobody recorded. Look at
+  the run. Expect the commit with no message that is not its own.
+verification-justification: |
+  Test. It settles that no message is made up; it does not say how often one is missing.
+verification-method: test

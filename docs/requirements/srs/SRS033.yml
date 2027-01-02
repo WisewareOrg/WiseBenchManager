@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Outputs made again
+level: 5.2
+links:
+- SYS005: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
+normative: true
+rationale: |
+  What a build has to make again is what makes it slow. An output that was neither found nor made
+  cost nothing, so it is not listed.
+ref: ''
+reviewed: JVj88kTZ265q1Hyyrj6R6V_IzBJd7vXtdfhzbPWnC8M=
+status: accepted
+text: |
+  For each finished build, Souschef shall list the outputs that a build cache can hold and that the
+  build made again instead of taking them from there.
+verification-justification: |
+  Test. Its checks compare the list with builds whose steps are known; they do not say why an
+  output was not taken from a build cache.
+verification-method: test

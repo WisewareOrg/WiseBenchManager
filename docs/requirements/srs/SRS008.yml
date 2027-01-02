@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  What each part waits for
+level: 3.2
+links:
+- SYS003: CExoTxfMVCrUEjlMxmKmCMO-RZjvUAxA3pjJR13oWKs=
+normative: true
+rationale: |
+  A person who sees only that something waits cannot tell whether to be patient or to step in.
+ref: ''
+reviewed: u6_oXyD971wzT9FaFd97bATqgjoPg-dACxqZ9vvMSYs=
+status: accepted
+text: |
+  On an open screen, Souschef shall show what each build or test run that is waiting to start is
+  waiting for, within 10 s of a change.
+verification-justification: |
+  Test. Its checks compare the cause shown with the one that was set up.
+verification-method: test

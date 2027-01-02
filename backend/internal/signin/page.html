@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Sign in - Souschef</title>
+		<style>
+			:root { color-scheme: dark; }
+			body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #2d2d2d; color: #eeeeec; font: 14px/20px system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+			main { background: #353535; border-radius: 12px; padding: 32px; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; display: grid; gap: 16px; }
+			h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; }
+			p { margin: 0; color: #f5c211; }
+			button { width: 100%; height: 36px; border: 0; border-radius: 9px; background: #15539e; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+			button:hover { background: #1a5fb4; }
+			button.other { background: #484848; }
+			button:focus-visible { outline: 2px solid #eeeeec; outline-offset: 2px; }
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Souschef</h1>
+			{{with .Message}}<p role="alert">{{.}}</p>{{end}}
+			{{if .Provider}}<form method="post" action="/auth/login"><input type="hidden" name="to" value="{{.To}}" /><button>Sign in</button></form>{{end}}
+			{{if .NoPassword}}<form method="post" action="/auth/no-password"><input type="hidden" name="to" value="{{.To}}" /><button{{if .Provider}} class="other"{{end}}>Use the no-password account</button></form>{{end}}
+		</main>
+	</body>
+</html>

@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Out-of-date data is marked
+level: 3.3
+links:
+- SYS003: CExoTxfMVCrUEjlMxmKmCMO-RZjvUAxA3pjJR13oWKs=
+normative: true
+rationale: |
+  Old data that looks current would have a person believe a run is still going when it has long
+  ended.
+ref: ''
+reviewed: eoDyhIYrg9FcnIDnA-EFkQ1LmcJaf-8e1E3QzaDjCBA=
+status: accepted
+text: |
+  Within 10 s of losing the CI server, and until it can read it again, Souschef shall say on an open
+  screen that what it shows may be out of date.
+verification-justification: |
+  Test. Its check makes the CI server unreadable and looks for the statement.
+verification-method: test
