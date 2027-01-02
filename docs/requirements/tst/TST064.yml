@@ -14,7 +14,7 @@ references:
   path: backend/internal/records/records_test.go
   sha: 5a2a5821be7d462f16e8b5b418e12673811f1d3ae3025ecb157762b15f18ba40
   type: file
-- keyword: tells a build without steps from one whose steps are not recorded
+- keyword: tells a build without ${name} from one of which they are not known
   path: frontend/src/routes/build.spec.ts
   sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
   type: file

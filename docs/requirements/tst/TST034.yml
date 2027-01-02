@@ -14,8 +14,7 @@ references:
   path: backend/internal/store/insights_test.go
   sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
   type: file
-- keyword: opens a test to its file, its time in each run and the reason of every
-    failure
+- keyword: opens a test to its time in each run and the reason of every failure
   path: frontend/src/routes/insights/insights.spec.ts
   sha: 652a49dddaaeb54c813cb2f6c4c10c6f916c26af68ab113182cccba5ab781445
   type: file

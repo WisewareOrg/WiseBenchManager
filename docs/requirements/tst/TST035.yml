@@ -18,8 +18,8 @@ references:
   path: backend/internal/store/insights_test.go
   sha: 9f66fa58f56d6a870c37ddfaf42abce915f5063eba1267aa30aceeb53d667320
   type: file
-- keyword: shows the tests in the order given, with their share of passes and how
-    each latest run ended
+- keyword: shows the tests in the order given, with their file, their share of
+    passes and how each latest run ended
   path: frontend/src/routes/insights/insights.spec.ts
   sha: 652a49dddaaeb54c813cb2f6c4c10c6f916c26af68ab113182cccba5ab781445
   type: file

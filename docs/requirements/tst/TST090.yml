@@ -18,8 +18,8 @@ references:
   path: frontend/src/routes/run.spec.ts
   sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
   type: file
-- keyword: shows every result of a past test run in the order given, and each failure
-    with its whole reason
+- keyword: shows every result of a past test run in the order they ran, and each
+    failure with its whole reason
   path: frontend/src/routes/run.spec.ts
   sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
   type: file

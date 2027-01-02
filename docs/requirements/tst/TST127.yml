@@ -14,7 +14,7 @@ references:
   path: backend/internal/live/follow_test.go
   sha: b29ada4ef27059e78b6d1e024563451b023dfd45f49f8f64f8d5980e0771aa94
   type: file
-- keyword: tells a build without warnings from one of which they are not known
+- keyword: tells a build without ${name} from one of which they are not known
   path: frontend/src/routes/build.spec.ts
   sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
   type: file
