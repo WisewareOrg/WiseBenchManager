@@ -43,8 +43,8 @@ type Call struct {
 	// Ran are the tasks that ran to their end, Restored those that came from the cache, and Running those still open.
 	Ran, Restored, Running []Task
 
-	// files are the recipe files it named, by recipe.
-	files map[string]string
+	// named are the recipes whose files it named, each as its file is called.
+	named map[string]bool
 }
 
 var (
@@ -72,6 +72,8 @@ var (
 	revision  = regexp.MustCompile(`-r[\d.]+$`)
 	epoch     = regexp.MustCompile(`^\d+_`)
 	variant   = regexp.MustCompile(`^nativesdk-|-native$|-cross-.*$`)
+	// A cross compiler's file is called without the machine it compiles for.
+	target    = regexp.MustCompile(`(-cross(?:-canadian)?)-.*$`)
 	plainName = regexp.MustCompile(`^(.+?)-\d`)
 )
 
@@ -172,7 +174,7 @@ func ran(lines []console.Line) bool {
 
 // Read reads the output of one call of BitBake.
 func Read(lines []console.Line) *Call {
-	c := &Call{Layers: map[string]string{}, files: map[string]string{}}
+	c := &Call{Layers: map[string]string{}, named: map[string]bool{}}
 	r := reader{Call: c}
 	for _, l := range lines {
 		r.line(l)
@@ -312,7 +314,7 @@ func (r *reader) work(text string, at console.Time) {
 		}
 		if m[4] != "" {
 			recipe, _, _ := strings.Cut(path.Base(m[4]), "_")
-			r.files[recipe] = m[4]
+			r.named[recipe] = true
 		}
 	} else if m := taskLine.FindStringSubmatch(text); m != nil {
 		r.task(m[1], m[2], m[3], at)
@@ -360,7 +362,7 @@ func (c *Call) nameRecipes() {
 func (c *Call) split(pf string) (recipe, version string) {
 	full := revision.ReplaceAllString(pf, "")
 	for i := len(full) - 1; i > 0; i-- {
-		if full[i] == '-' && c.fileOf(full[:i]) != "" {
+		if full[i] == '-' && c.hasFile(full[:i]) {
 			return full[:i], epoch.ReplaceAllString(full[i+1:], "")
 		}
 	}
@@ -370,9 +372,6 @@ func (c *Call) split(pf string) (recipe, version string) {
 	return full, ""
 }
 
-func (c *Call) fileOf(recipe string) string {
-	if f, ok := c.files[recipe]; ok {
-		return f
-	}
-	return c.files[variant.ReplaceAllString(recipe, "")]
+func (c *Call) hasFile(recipe string) bool {
+	return c.named[recipe] || c.named[target.ReplaceAllString(recipe, "$1")] || c.named[variant.ReplaceAllString(recipe, "")]
 }

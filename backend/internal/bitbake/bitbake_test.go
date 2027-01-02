@@ -188,6 +188,7 @@ func TestTheNameAndTheVersionOfARecipe(t *testing.T) {
 		prints          string
 		recipe, version string
 	}{
+		"a cross compiler":                        {[]string{"gcc-cross_13.5"}, "gcc-cross-aarch64-13.5.0-r0", "gcc-cross-aarch64", "13.5.0"},
 		"a cross compiler beside the compiler":    {[]string{"gcc_13.5", "gcc-cross_13.5"}, "gcc-cross-aarch64-13.5.0-r0", "gcc-cross-aarch64", "13.5.0"},
 		"for the SDK, with a version in its name": {[]string{"glib-2.0_2.78.6"}, "nativesdk-glib-2.0-1_2.78.6-r0", "nativesdk-glib-2.0", "2.78.6"},
 		"no version and no file":                  {nil, "plain-r0", "plain", ""},
