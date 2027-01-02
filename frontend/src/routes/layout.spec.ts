@@ -1,14 +1,14 @@
 import { getGetBuildsUrl, getGetProjectsUrl } from '../lib/boundary';
 import { buildsPage } from '../../tests/support/addresses';
-import { lines, panel } from '../../tests/support/reading';
+import { lines, panel, PHONE } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, buildRow, cache, now, project, run, status } from '../../tests/support/views';
+import { at, build, buildRow, cache, now, project, run, status } from '../../tests/support/views';
 
 const LOST = 'Souschef has not answered since 12:00. What is shown may be out of date.';
 
 for (const [width, viewport] of Object.entries({
   desktop: { width: 1440, height: 900 },
-  phone: { width: 390, height: 844 },
+  phone: PHONE,
 })) {
   test(`signs out at ${width} width`, async ({ page, souschef }) => {
     await page.setViewportSize(viewport);
@@ -106,7 +106,7 @@ test('says so while the stream is silent', async ({ page, souschef }) => {
   await page.clock.fastForward(16_000);
   await expect(page.getByText(LOST)).toBeVisible();
 
-  souschef.send('beat', 0);
+  souschef.send('beat', at('12:00:16'));
   await expect(page.getByText(LOST)).toBeHidden();
 });
 
@@ -207,35 +207,48 @@ test('says of one cache alone that it may be out of date', async ({ page, sousch
   await expect.poll(() => lines(caches)).toEqual(well);
 });
 
-/** Whom the page no longer hears, and how long a run that started at 11:00 then runs at 12:05. */
-const stands: Record<string, { lose: (souschef: Souschef) => void; runs: string }> = {
+/** A run that started at 11:00, with a step that started at 11:41:40. */
+const GOES_ON = run({
+  builds: [build({ working: [{ software: 'kernel', step: 'compile', since: at('11:41:40') }] })],
+});
+/** What the page no longer hears of, and what it then says of that run ten seconds later. */
+const stands: Record<string, { lose: (souschef: Souschef) => void; says: string; step: string }> = {
   'Jenkins does not answer': {
     lose: (souschef) => {
       souschef.send('status', status({ jenkins: { ok: false, error: 'down', at: at('11:58:00') } }));
     },
-    runs: 'running 58 m 00 s',
+    says: 'running 58 m 00 s',
+    step: '16 m 20 s',
   },
   'Souschef does not answer': {
     lose: (souschef) => {
       souschef.drop();
     },
-    runs: 'running 1 h 00 m',
+    says: 'running 1 h 00 m',
+    step: '18 m 20 s',
+  },
+  'the run cannot be read': {
+    lose: (souschef) => {
+      souschef.send('now', now({ runs: [GOES_ON], unread: [{ job: GOES_ON.job, run: GOES_ON.run, error: 'down' }] }));
+    },
+    says: 'Cannot be read: down',
+    step: '18 m 20 s',
   },
 };
-for (const [name, { lose, runs }] of Object.entries(stands)) {
+for (const [name, { lose, says, step }] of Object.entries(stands)) {
   test(`counts no time on that nobody has read, while ${name}`, async ({ page, souschef }) => {
     const shown = panel(page, 'orchard #7');
-    souschef.send('now', now({ runs: [run()] }));
+    souschef.send('now', now({ runs: [GOES_ON] }));
     await page.goto('/');
     await expect(shown).toContainText('running 1 h 00 m');
 
     lose(souschef);
-    await expect(page.getByRole('status')).not.toHaveText('');
-    await page.clock.setFixedTime(at('12:05:00'));
-    await expect(page.getByRole('status')).not.toHaveText('');
+    await expect(shown.locator('.pulse'), 'nothing moves').toHaveCSS('animation-name', 'none');
+    await page.clock.setFixedTime(at('12:00:10'));
 
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1500)));
-    await expect(shown).toContainText(runs);
+    await expect(shown).toContainText(says);
+    await expect(shown).toContainText(step);
   });
 }
 
