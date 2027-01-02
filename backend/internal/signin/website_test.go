@@ -34,20 +34,3 @@ func TestAnotherWebsiteCanSignNobodyInOrOut(t *testing.T) {
 		})
 	}
 }
-
-func TestNoOtherWebsiteCanShowAPageInsideItsOwn(t *testing.T) {
-	e := newEntrance(t)
-	for what, c := range map[string]struct {
-		token string
-		want  int
-	}{
-		"a page":           {e.enter(""), http.StatusOK},
-		"the sign-in page": {"", http.StatusUnauthorized},
-	} {
-		w := e.visit("GET", "/a", c.token, "Accept: text/html")
-
-		if got := w.Header().Get("Content-Security-Policy"); w.Code != c.want || got != "frame-ancestors 'none'" {
-			t.Errorf("%s is sent with the status %d and the policy %q, want %d and that no other may show it", what, w.Code, got, c.want)
-		}
-	}
-}

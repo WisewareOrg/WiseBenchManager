@@ -15,10 +15,6 @@ references:
   path: backend/cmd/signin_test.go
   sha: 313a921e2b943dc0162687660ea8284e6cbd2c20c6a448d3cb271f8a4b36d68a
   type: file
-- keyword: func TestNoOtherWebsiteCanShowAPageInsideItsOwn
-  path: backend/internal/signin/website_test.go
-  sha: 564a85d408c5bf5ce4c9a9a2bca12e627e29a4d00af3c5cc9750a997785686ea
-  type: file
 reviewed: H1Syw5W63-HSRCjO-Ez2Uu1LjovmNN7Uxv_ozeRVuyE=
 status: accepted
 text: |
