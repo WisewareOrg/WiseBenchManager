@@ -9,10 +9,10 @@ it.each([
   expect(await ask(answer())).toBe(given);
 });
 
-const PAGES: Record<string, Rows<string>> = {
-  ['0']: { rows: ['a'], next: 'b' },
-  b: { rows: ['b'], next: 'c' },
-};
+const PAGES = new Map<string, Rows<string>>([
+  ['0', { rows: ['a'], next: 'b' }],
+  ['b', { rows: ['b'], next: 'c' }],
+]);
 const shown = { rows: ['older'], next: null };
 it.each([
   ['the pages that were asked for as one', 2, undefined, { rows: ['a', 'b'], next: 'c' }],
@@ -20,7 +20,7 @@ it.each([
   ['null where a later page cannot be read and nothing was shown', 3, undefined, null],
 ])('gives %s', async (_name, count, last, given) => {
   const page = (before: string): Promise<{ status: 200; data: Rows<string> } | { status: 503; data: null }> => {
-    const data = PAGES[before];
+    const data = PAGES.get(before);
     return Promise.resolve(data ? { status: 200, data } : { status: 503, data: null });
   };
 

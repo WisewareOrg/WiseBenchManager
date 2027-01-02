@@ -833,7 +833,7 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     says: {
       'Room left to each limit': ['Not recorded'],
       'Limits of zero': ['Not recorded'],
-      'Least reliable tests': ['Boots 50 %'],
+      'Least reliable tests': ['Boots test_power.py 50 %'],
     },
   },
   'the caches': {
