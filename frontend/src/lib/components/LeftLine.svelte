@@ -1,4 +1,5 @@
-<!-- @component What a value had left of its limit in each of its latest runs, as a line that ends in a dot. -->
+<!-- @component What a value had left of its limit in each of its latest runs, as a line that ends in a dot where
+the latest run measured it. -->
 <script lang="ts">
   import type { RunLeft } from '#lib/boundary';
   import { dot, trace } from '#lib/graphs';
@@ -20,6 +21,7 @@
       share === null ? null : EDGE + (1 - (share - least) / (most - least)) * (HEIGHT - 2 * EDGE),
     ),
   );
+  const last = $derived(shares.at(-1) ?? null);
   const says = $derived(
     `Left, run by run: ${shares.map((share) => (share === null ? 'not recorded' : left(share))).join(', ')}`,
   );
@@ -27,12 +29,14 @@
 
 <svg
   class="left-line wide"
-  role="img"
+  role="group"
   aria-label={says}
   viewBox={`0 0 ${String(latest.length)} ${String(HEIGHT)}`}
   preserveAspectRatio="none"
 >
   <title>{says}</title>
   <path class="line" d={trace(heights)} />
-  <path class="dot" d={dot(heights.length - 1, heights.at(-1) ?? null)} />
+  {#if last !== null}
+    <path class="dot" role="img" aria-label={left(last)} d={dot(heights.length - 1, heights.at(-1) ?? null)} />
+  {/if}
 </svg>
