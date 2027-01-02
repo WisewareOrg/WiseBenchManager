@@ -7,7 +7,7 @@ the space in it, and what changed from one build to the next. -->
   import { getLive } from '#lib/live.svelte';
   import { productsOf } from '#lib/names';
   import type { ListView } from '#lib/sizes';
-  import ImagesList from './ImagesList.svelte';
+  import ImagesPanel from './ImagesPanel.svelte';
   import Loading from './Loading.svelte';
   import MapPanel from './MapPanel.svelte';
   import Panel from './Panel.svelte';
@@ -67,7 +67,7 @@ the space in it, and what changed from one build to the next. -->
     {/if}
     {#if history?.images.length !== 0}
       {#if rows}
-        <ImagesList
+        <ImagesPanel
           rows={rows.rows.filter((row) => row.name === name)}
           onmore={rows.next === null ? undefined : () => pages++}
         />

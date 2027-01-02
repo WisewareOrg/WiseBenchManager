@@ -6,7 +6,7 @@ with why it failed if it did. -->
   import { getLive } from '#lib/live.svelte';
   import type { Named } from '#lib/names';
   import FailedSteps from './FailedSteps.svelte';
-  import ImagePanels from './ImagePanels.svelte';
+  import ImageSoftware from './ImageSoftware.svelte';
   import Loading from './Loading.svelte';
   import LookupsPanel from './LookupsPanel.svelte';
   import OutputsPanel from './OutputsPanel.svelte';
@@ -85,7 +85,7 @@ with why it failed if it did. -->
   <OutputsPanel outputs={detail.outputs} />
 {:else if open === 'software'}
   {#each detail.images as image (image.name)}
-    <ImagePanels {run} {image} />
+    <ImageSoftware {run} {image} />
   {:else}
     <Panel title="Software"><p class="missing">This build made no image.</p></Panel>
   {/each}

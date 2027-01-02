@@ -7,7 +7,7 @@
   import { runPage } from '#lib/paths';
   import Commit from './Commit.svelte';
   import Icon from './Icon.svelte';
-  import PastRun from './PastRun.svelte';
+  import RunCell from './RunCell.svelte';
 
   interface Props {
     row: ImageRow;
@@ -33,7 +33,7 @@
 
 <li>
   <button class="row cells opens of-images" aria-expanded={open} onclick={onpress}>
-    <PastRun {job} {run} {state} />
+    <RunCell {job} {run} {state} />
     <span>{bytes === null ? 'not recorded' : size(bytes)}</span>
     <span>{since ? growth(row.grew) : 'first'}</span>
     <span class="pieces">{pieces}</span>

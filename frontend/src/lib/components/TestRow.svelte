@@ -9,9 +9,9 @@
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import OutcomeBars from './OutcomeBars.svelte';
-  import PastRun from './PastRun.svelte';
   import Reason from './Reason.svelte';
   import ResultLabel from './ResultLabel.svelte';
+  import RunCell from './RunCell.svelte';
   import StandsOut from './StandsOut.svelte';
   import TestCount from './TestCount.svelte';
 
@@ -38,7 +38,7 @@
 
 {#snippet cells()}
   <Mark {state} />
-  <PastRun {job} {run} {state} page={failures.length > 0 ? undefined : page} />
+  <RunCell {job} {run} {state} page={failures.length > 0 ? undefined : page} />
   <span class="set cut" title={label}>{label}</span>
   <span class="times">
     {#if strip}<OutcomeBars title={says} bars={strip} whole />{/if}

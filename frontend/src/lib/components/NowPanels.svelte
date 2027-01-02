@@ -3,7 +3,7 @@
   import type { Health, Now, Run } from '#lib/boundary';
   import { runName } from '#lib/names';
   import CachesPanel from './CachesPanel.svelte';
-  import ImagesPanel from './ImagesPanel.svelte';
+  import KeptImagesPanel from './KeptImagesPanel.svelte';
   import MachinesPanel from './MachinesPanel.svelte';
   import Panel from './Panel.svelte';
   import QueuePanel from './QueuePanel.svelte';
@@ -48,4 +48,4 @@
 {/if}
 <MachinesPanel machines={now.machines} runs={now.runs} />
 <CachesPanel caches={now.caches} />
-<ImagesPanel images={now.images} readAt={jenkins.at} />
+<KeptImagesPanel images={now.images} readAt={jenkins.at} />

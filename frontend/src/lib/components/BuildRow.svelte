@@ -9,7 +9,7 @@ steps opens to them and their reasons. -->
   import FailedSteps from './FailedSteps.svelte';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
-  import PastRun from './PastRun.svelte';
+  import RunCell from './RunCell.svelte';
 
   interface Props {
     row: BuildRow;
@@ -29,7 +29,7 @@ steps opens to them and their reasons. -->
 
 {#snippet cells()}
   <Mark {state} />
-  <PastRun {job} {run} {state} page={failures.length > 0 ? undefined : page} />
+  <RunCell {job} {run} {state} page={failures.length > 0 ? undefined : page} />
   <span class="what">
     <span class="wide cut"><Commit commit={row.commit} brief /></span>
     {#if inside !== null}<span class="during second">{`${String(label)}, during tests`}</span>{/if}

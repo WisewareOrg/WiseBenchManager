@@ -3,7 +3,7 @@
   import type { BuildRow } from '#lib/boundary';
   import { count, moment, share } from '#lib/format';
   import { runPage } from '#lib/paths';
-  import PastRun from './PastRun.svelte';
+  import RunCell from './RunCell.svelte';
 
   interface Props {
     row: BuildRow;
@@ -21,7 +21,7 @@
 </script>
 
 <li class="row cells of-found">
-  <PastRun job={row.job} run={row.run} state={row.state} page={runPage(row.job, row.run, part, 'caches')} />
+  <RunCell job={row.job} run={row.run} state={row.state} page={runPage(row.job, row.run, part, 'caches')} />
   {#if lookups}
     <span>
       <span
