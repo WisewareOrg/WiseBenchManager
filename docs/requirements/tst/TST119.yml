@@ -18,9 +18,9 @@ references:
 - keyword: shows the latest result of each set of tests in the order given, with its
     run
   path: frontend/src/routes/tests/tests.spec.ts
-  sha: 44c9a7b610fecc3816a2286061c252ae0d1305303fe8740ecf658b3ba24a26fa
+  sha: 12c2da746c061604a7783a200e7eb61ddd021e8ec76b61f167c5e550e3c3332c
   type: file
-reviewed: zntS990VeBO6Jva7w7n_AzREECmCmi-heAoFLhprz4U=
+reviewed: 9SjlBSn2iBjPZRpGRM6K3ZFBOtmgKgVY2k6DktboRXo=
 status: accepted
 text: |
   Given one kind of machine whose newest result of any set of tests is older than the stated time,

@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: shows a run to its end while someone watches, with the same part chosen
   path: frontend/src/routes/run.spec.ts
-  sha: aa6234efeceac61b3ac46b8d8a14eb36c090d8491eb60d8b309c8b4de90ec9a6
+  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
   type: file
-reviewed: db_GWW5M6WbdBoNhH54KNjR2yqt34oCRegCDycbqPo4=
+reviewed: YtJGIIQpXy95Fa1QhpFuWeKWb2qg_Zj3jdKNE9IVdU0=
 status: accepted
 text: |
   Given an open screen that shows one run, with a build and a test run. Let the build pass, the test

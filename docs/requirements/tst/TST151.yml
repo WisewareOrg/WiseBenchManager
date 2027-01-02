@@ -1,16 +1,32 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Same name in two files
+  Same name in two files
 level: 2.17.1
 links:
 - SRS084: ijtfp4-rEIDB8n68rlcc7Wv7E7e0sfV7QZ5wLyQpNjo=
 normative: true
 rationale: |
-  A name alone looks complete, so nobody notices that it stands for two tests. It waits for its
-  test, due in pull request #236.
+  A name alone looks complete, so nobody notices that it stands for two tests.
 ref: ''
-reviewed: uVLjhLdOCcckG9-HEbn-NmYImZAzVvW73Ln-ArBRXZA=
+references:
+- keyword: draws every test in every run
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 950b3956fce0b610d3c469dd91ba5ea0681549b0cce1eb9cd19db4c1e44bfc84
+  type: file
+- keyword: shows the tests in the order given, with their file
+  path: frontend/src/routes/insights/insights.spec.ts
+  sha: 950b3956fce0b610d3c469dd91ba5ea0681549b0cce1eb9cd19db4c1e44bfc84
+  type: file
+- keyword: shows every result of a past test run
+  path: frontend/src/routes/run.spec.ts
+  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
+  type: file
+- keyword: opens a test run that failed to its failures
+  path: frontend/src/routes/tests/tests.spec.ts
+  sha: 12c2da746c061604a7783a200e7eb61ddd021e8ec76b61f167c5e550e3c3332c
+  type: file
+reviewed: _z5n0hka5ALeZLhI_1iRzGjJdAObQLan1oZA-L1KZ0g=
 status: accepted
 text: |
   Given test runs of one project in which two tests of the same name from different files failed,

@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: opens a test to its time in each run and the reason of every failure
   path: frontend/src/routes/insights/insights.spec.ts
-  sha: 428aa120ea0fd8204e8d4a482852aab8f22aea6bc7052e0e689da3cf15c79387
+  sha: 950b3956fce0b610d3c469dd91ba5ea0681549b0cce1eb9cd19db4c1e44bfc84
   type: file
-reviewed: GCwFKkWnxjgAtmkf0MaQJ4VgOIMYlpbvYmLKrm_DSNo=
+reviewed: oD7R3b-GjL-_YYJdn9MKLq59YYNlgyEhNRTY594pjXE=
 status: accepted
 text: |
   Given a test that passed, failed and was skipped in different runs on two kinds of machine and has

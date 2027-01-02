@@ -16,13 +16,13 @@ references:
   type: file
 - keyword: says what is not recorded, and makes nothing up
   path: frontend/src/routes/every-page.spec.ts
-  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
+  sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
 - keyword: says what the results of a past test run are worth
   path: frontend/src/routes/run.spec.ts
-  sha: aa6234efeceac61b3ac46b8d8a14eb36c090d8491eb60d8b309c8b4de90ec9a6
+  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
   type: file
-reviewed: Vnub1lu8REWXD8zw8WEFfein5KiucRhanfKZkWEF304=
+reviewed: TPEYAxUfB03p0fg1VQIYp2seoUnCU7qJX2cfnTHLaoc=
 status: accepted
 text: |
   Given a finished test run that left no test results. Look at the test run. Expect it not to be

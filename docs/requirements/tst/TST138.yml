@@ -12,9 +12,9 @@ ref: ''
 references:
 - keyword: runs no script in a text that a build, a test or a person chose
   path: frontend/src/routes/every-page.spec.ts
-  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
+  sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
-reviewed: Cks6ZcTm2Eiwc4t4ied3RNPYw3Wcsk20XuZYyOOkd4k=
+reviewed: o5eL9VXg20sFHd6r1zqZ2FuPQzkPxayaUh_7JrAlLRw=
 status: accepted
 text: |
   Given runs, images, caches and machines in which every text that a build, a test or a person could

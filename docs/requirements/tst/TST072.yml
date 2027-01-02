@@ -21,9 +21,9 @@ references:
 - keyword: lists the limits of zero apart, each with its latest figure, and opens
     one to every run
   path: frontend/src/routes/insights/insights.spec.ts
-  sha: 428aa120ea0fd8204e8d4a482852aab8f22aea6bc7052e0e689da3cf15c79387
+  sha: 950b3956fce0b610d3c469dd91ba5ea0681549b0cce1eb9cd19db4c1e44bfc84
   type: file
-reviewed: W8Zmwl1S7Bhq-okWKhSJ6znJaQNYE336ABRdRGHwGDw=
+reviewed: voQ978HqPXPWA0VImoeZn1LLbTPgSXgOd4WQuB27dkI=
 status: accepted
 text: |
   Given measured values inside, at and beyond a limit of zero, some of which have a second limit,

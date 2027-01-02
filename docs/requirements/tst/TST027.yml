@@ -12,7 +12,7 @@ ref: ''
 references:
 - keyword: func TestWhoGetsData
   path: backend/cmd/signin_test.go
-  sha: e63cbd0b47bf38c30dbfbe8e775d88228cbc7679d193afc35238b9aa5ccd7c80
+  sha: 313a921e2b943dc0162687660ea8284e6cbd2c20c6a448d3cb271f8a4b36d68a
   type: file
 - keyword: func TestWhatIsOpenEndsWithItsSession
   path: backend/internal/signin/signin_test.go
@@ -26,7 +26,7 @@ references:
   path: frontend/src/routes/layout.spec.ts
   sha: 1e6016107ddfdfd676623128196a34d229845cec9768fa7c18c80b537bc5dad7
   type: file
-reviewed: ZVhesaprMLB4V53VxJV9Jfqdhf94-W5KDln4eie5kwY=
+reviewed: Nak8VJpin2jKZTva4QC3e2gNkrAqQTtB-U-3OMVyzgU=
 status: accepted
 text: |
   Given a person who has not signed in, one with a forged sign-in, one whose sign-in has ended, one

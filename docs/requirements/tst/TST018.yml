@@ -21,13 +21,13 @@ references:
   type: file
 - keyword: lists the test runs as given, each with its set, its tests and its time
   path: frontend/src/routes/tests/tests.spec.ts
-  sha: 44c9a7b610fecc3816a2286061c252ae0d1305303fe8740ecf658b3ba24a26fa
+  sha: 12c2da746c061604a7783a200e7eb61ddd021e8ec76b61f167c5e550e3c3332c
   type: file
 - keyword: keeps what goes on and the past apart
   path: frontend/src/routes/every-page.spec.ts
-  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
+  sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
-reviewed: k20adDnVzTah1jMAcx9UxvvvNcmYQuH2aeXaC7_sHbw=
+reviewed: m1kdLk6ag4zJku0R2MCXJIRQ4ew-vTPBBdU_alkqy4g=
 status: accepted
 text: |
   Given a run that only builds, a run that only tests and a run that does both. Look at the builds

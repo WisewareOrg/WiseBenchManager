@@ -20,9 +20,9 @@ references:
   type: file
 - keyword: says what is not recorded, and makes nothing up
   path: frontend/src/routes/every-page.spec.ts
-  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
+  sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
-reviewed: ZUVM8wzvpRuOuvSPFN4ultNE0n-Ilzqyij-f9FrZB-s=
+reviewed: EWwKp_72tWNkI8a276cctUPmxCJYLcSZOs76hVpu-qw=
 status: accepted
 text: |
   Given a run that tests an image whose commit is known and whose message nobody recorded. Look at

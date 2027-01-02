@@ -20,13 +20,13 @@ references:
   type: file
 - keyword: says what is not recorded, and makes nothing up
   path: frontend/src/routes/every-page.spec.ts
-  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
+  sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
 - keyword: says why no software is listed, which is not that it is not recorded
   path: frontend/src/routes/caches/caches.spec.ts
   sha: c8dc9bf9dbbc844cc6b3d403b65d77769a38a55e3b76bf8141f29cba243846c7
   type: file
-reviewed: OXZ2pROMEHGpWtmattyx3tnHwBeRLZTF9DMddWazSaQ=
+reviewed: x9YwUSvxeMopW8bswDd_CBdM3r98KgOOB9YiHB4CVRI=
 status: accepted
 text: |
   Given a project in which every past run has a build for one kind of machine that did not report its
