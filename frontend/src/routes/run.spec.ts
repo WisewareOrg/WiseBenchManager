@@ -876,7 +876,7 @@ test('shows a run as ever where the address names a test that it does not hold',
 
 /** A test, and what it says once it is opened; it is the third of five, each with times of its own. */
 const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boolean; says: string }> = {
-  'one of which all is known': {
+  'one that measured much, and recorded no requirement': {
     of: {
       name: 'TestPower::test_back_after_a_fault[TST034]',
       outcome: 'failed',
@@ -896,7 +896,7 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
       ],
     },
     says:
-      'Name TestPower::test_back_after_a_fault[TST034] File checks/board/test_power.py Requirement SRS012 SRS001 ' +
+      'Name TestPower::test_back_after_a_fault[TST034] File checks/board/test_power.py ' +
       'Place 3 of 5 Started 09:01:12 Took 1 m 02 s Outcome failed Measured ' +
       'wake time 75 s at most 60 s SRS012 15 s beyond ' +
       'supply 4.9 V at most 5 V SRS001 0.1 V left at least 4.5 V SRS012 0.4 V left ' +
@@ -946,7 +946,7 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
       values: [value(), value({ name: 'wake time', limits: [max(60, 'SRS030', 20)] })],
     },
     says:
-      'Name test_boots File checks/board/test_power.py Requirement SRS030 SRS012 Place 3 of 5 Started not recorded ' +
+      'Name test_boots File checks/board/test_power.py Requirement SRS030 Place 3 of 5 Started not recorded ' +
       'Took 41 s Outcome passed Measured boot time 40 s at most 60 s SRS012 20 s left ' +
       'wake time 40 s at most 60 s SRS030 20 s left Open the log',
   },

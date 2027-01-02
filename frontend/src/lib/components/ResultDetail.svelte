@@ -18,15 +18,11 @@ its place in the log. -->
   }
   const { run, result, place, now }: Props = $props();
 
-  /** The one that the test recorded, and those behind the limits of its values. */
-  const requirements = $derived(
-    new Set([result, ...result.values.flatMap(({ limits }) => limits)].flatMap(({ requirement }) => requirement ?? [])),
-  );
   const facts = $derived(
     [
       { term: 'Name', says: result.name, mono: true },
       { term: 'File', says: result.file, mono: true },
-      { term: 'Requirement', says: [...requirements].join(' ') },
+      { term: 'Requirement', says: result.requirement },
       { term: 'Place', says: place },
       { term: 'Started', says: result.startedAt === null ? 'not recorded' : clockToTheSecond(result.startedAt) },
       { term: 'Took', says: timed(result.outcome) ? timeOf(result, now) : '' },
