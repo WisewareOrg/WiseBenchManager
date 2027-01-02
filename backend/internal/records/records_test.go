@@ -464,7 +464,7 @@ func TestReadArchive(t *testing.T) {
 	}
 }
 
-// Two cuts of an archive that is too large look whole: one behind its last file, and one between two files.
+// An archive that is cut between two files looks whole.
 func TestReadArchiveRefusesOneThatIsTooLarge(t *testing.T) {
 	const header, closing = 512, 1024
 	for name, c := range map[string]struct {
