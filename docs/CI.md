@@ -21,7 +21,7 @@ requirements are, and which tests are the system tests. `branch`, `pr_title` and
 ## Running them here
 
 `mise install` brings the tools. The server's tests need a PostgreSQL in `TEST_DB_URL`, for which the README, §
-[Test it](../README.md#test-it), has the command, and Docker.
+[Test it](../README.md#test-it), has the command.
 
 ```
 uv run --locked wise-ci              # every check

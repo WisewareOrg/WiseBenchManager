@@ -172,7 +172,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    record_property("requirement", "SRS012")
    ```
 
-   This one is shown as "back", 28.7 s of 60 s at most. A number without either limit is not shown. `requirement` names the requirement behind the test's limits; `x_max_requirement` or `x_min_requirement`, where there is one, goes before it. The unit is the ending of the name, `_s` for seconds or `_mb` for MB; any other name has none. A limit that is no finite number counts as not recorded, and an `x` that is none is left out. Two values of one test that differ only in their unit, `run_s` and `run_mb`, have one name, so their histories mix: name them apart.
+   This one is shown as "back", 28.7 s of 60 s at most. A number without either limit is not shown. `requirement` names the requirement behind the test's limits; `x_max_requirement` or `x_min_requirement`, where there is one, goes before it. The unit is the ending of the name, `_s` for seconds or `_mb` for MB; any other name has none. A limit that is no finite number counts as not recorded, and an `x` that is none is left out.
 
    A test run whose lane built nothing says which commit the image it tests was built from: it prints `board_commit=<40 digits>` on a line of its own. The last such line counts.
 
@@ -229,7 +229,7 @@ To see each change of the pages at once, sign in there first, and run `npm --pre
 
 ### Test it
 
-The server's tests need Docker and a PostgreSQL server, on which each makes a database of its own:
+The server's tests need a PostgreSQL server, on which each makes a database of its own. Docker starts one:
 
 ```
 docker run -d --name souschef-test-db -p 127.0.0.1:5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine
