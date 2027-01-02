@@ -4,7 +4,7 @@ header: |
   Installed size of each image
 level: 5.14
 links:
-- SYS005: 1qytp5pgMr2OvZuNuYYLkjbVc3RHLcQbvLyMvXEEL90=
+- SYS005: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
 normative: true
 rationale: |
   An image that grows with every build takes longer to install and in the end no longer fits its

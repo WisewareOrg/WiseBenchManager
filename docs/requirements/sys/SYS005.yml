@@ -11,14 +11,14 @@ rationale: |
   is too small or from work that need not have been done again, and the two call for different
   action.
 ref: ''
-reviewed: 1qytp5pgMr2OvZuNuYYLkjbVc3RHLcQbvLyMvXEEL90=
+reviewed: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
 status: accepted
 text: |
   Separately from test runs, Souschef shall show what a project's builds did and made, and why,
   each by itself and over time.
 verification-justification: |
-  Test. It rests on the checks beneath it of the separate lists, the course of a build, how much it
-  found in the build caches, what it made again and why, how its software depends on other software,
-  how busy its machine was, what is in its image and how these change; other reasons for a slow build
-  are not covered.
+  Test. It rests on the checks beneath it of the separate lists, the course of a build, why it
+  failed, its warnings, its layers, how much it found in the build caches, what it made again and
+  why, how its software depends on other software, how busy its machine was, what is in its image and
+  how these change; other reasons for a slow build are not covered.
 verification-method: test

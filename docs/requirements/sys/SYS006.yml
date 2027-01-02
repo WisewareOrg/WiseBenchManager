@@ -10,11 +10,11 @@ rationale: |
   beside the runs. Managing them is another program's job, and two managers would work against each
   other.
 ref: ''
-reviewed: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
+reviewed: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
 status: accepted
 text: |
   Souschef shall give a read-only view of the space in the caches.
 verification-justification: |
-  Test. It rests on the checks beneath it that the space is shown and kept current and that nothing
-  is changed.
+  Test. It rests on the checks beneath it that the space is shown and kept current, that nothing is
+  changed and that a person can go from there to the cache server.
 verification-method: test

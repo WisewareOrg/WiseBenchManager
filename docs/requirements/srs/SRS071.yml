@@ -4,7 +4,7 @@ header: |
   Log of a running test
 level: '3.10'
 links:
-- SYS003: CD1dm_jsOBVbNOBlMUeqBIezNoCqPX0ossUN3Qtwy-s=
+- SYS003: CExoTxfMVCrUEjlMxmKmCMO-RZjvUAxA3pjJR13oWKs=
 normative: true
 rationale: |
   It shows whether a long test is getting on and what it is doing. In the whole log its lines stand

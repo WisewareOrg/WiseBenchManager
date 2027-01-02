@@ -1,0 +1,29 @@
+active: true
+derived: false
+header: |
+  Place not known, and log deleted
+level: 2.15.2
+links:
+- SRS082: fVIe-m-DzVlskHN-KHYdsiModgdDMil403JZBAViTG8=
+normative: true
+rationale: |
+  A way that ends at the wrong lines, or at nothing, is worse than none.
+ref: ''
+references:
+- keyword: says all that is known of an opened test
+  path: frontend/src/routes/run.spec.ts
+  sha: e1c1da2b2a907190323423b0170e78a9bf4ea3ebd8b562ce09102c054408396a
+  type: file
+- keyword: offers of the log of a test what there is
+  path: frontend/src/routes/run.spec.ts
+  sha: e1c1da2b2a907190323423b0170e78a9bf4ea3ebd8b562ce09102c054408396a
+  type: file
+reviewed: 93oW6O4Yreu9iMCjyuo_4FdDFXSq9ocszDnh5Jnm_dI=
+status: accepted
+text: |
+  Given a test whose start was not recorded, in a run whose log the CI server holds, and a test in a
+  run whose log it has deleted. Look at each test. Expect no place in a log to be offered as the one
+  where either of them began.
+verification-justification: |
+  Test. It settles that no wrong place is offered; it does not help to find the right one.
+verification-method: test

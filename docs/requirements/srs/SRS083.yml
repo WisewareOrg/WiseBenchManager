@@ -1,0 +1,22 @@
+active: true
+derived: false
+header: |
+  Trouble that stays where it is
+level: 2.16
+links:
+- SYS002: q5dScQu_ANOaS5hhTJZwNUrdMYDkb7P9dhcegU7KO0s=
+normative: true
+rationale: |
+  Souschef reads whatever a run has left behind, from servers that can fail, and one of these must
+  not take away what has nothing to do with it.
+ref: ''
+reviewed: YJU44Mu7srpm1CGH7TBFkMO27VhaKSxw1_-YmPfyQGw=
+status: accepted
+text: |
+  While the files of one run are damaged or unpack to more than Souschef can hold, or a server that
+  Souschef reads from does not answer, Souschef shall go on showing everything about the runs that
+  does not come from there.
+verification-justification: |
+  Test. Its checks give Souschef such files and such servers. A log or a file that is itself too
+  large to fetch is not covered: it can use up the memory of Souschef, which SECURITY.md accepts.
+verification-method: test

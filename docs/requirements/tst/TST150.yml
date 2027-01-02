@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Servers that do not answer
+level: 2.16.2
+links:
+- SRS083: vL01j6Z8pYYs9n09WnIF05tb3V9p5cy9IUM2_efVtg0=
+normative: true
+rationale: |
+  A server that takes a question and never answers can hold up everything that waits for it, which
+  one that refuses does not. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: 53rgo87mzzF6vwcWvZIQQIkIjKF2XMRNLZKwUkZfoGI=
+status: accepted
+text: |
+  Given finished and unfinished runs. Let the CI server give no answer about one of them, and then
+  about any. Once it is back, let the cache server give no answer, and then the storage. Look at the
+  runs each time. Expect everything known of the unfinished runs to be shown throughout, and the
+  finished ones whenever the storage answers.
+verification-justification: |
+  Test. It settles one server at a time; it does not cover several that fail together.
+verification-method: test

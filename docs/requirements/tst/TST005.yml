@@ -18,6 +18,10 @@ references:
   path: backend/cmd/live_test.go
   sha: f37ff51cf97a38e854ec722de6b96c0ce55c01de3d5c435c4edafc8da1f60436
   type: file
+- keyword: func TestHowEverythingEnded
+  path: backend/internal/runs/runs_test.go
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  type: file
 - keyword: func TestEachListHasItsOwn
   path: backend/internal/store/store_test.go
   sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
@@ -29,19 +33,19 @@ references:
 - keyword: lists the builds as given, each with its commit, its time and what it made
     again
   path: frontend/src/routes/builds/builds.spec.ts
-  sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
+  sha: bc567a0c32e24a85895a029bd652bba7ffcd29018491b0743a5ca9a35932f23e
   type: file
 - keyword: says that a run failed before its first build, and draws no time for it
   path: frontend/src/routes/builds/builds.spec.ts
-  sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
+  sha: bc567a0c32e24a85895a029bd652bba7ffcd29018491b0743a5ca9a35932f23e
   type: file
-reviewed: mERU2mcW3R4uk1Zyz-2gNJ7Umu7QObfYqkSzFe3FYvc=
+reviewed: iofQn5WfG9HCTgPIMdPAlm7V4dJ06OQFZZqrtLjjvZ4=
 status: accepted
 text: |
   Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project,
-  and two that ended before any build or test run in them began, one failed and one stopped. Look at
-  the runs. Expect every run to be shown but the stopped one.
+  and three that ended before any build or test run in them began, one failed, one passed and one
+  stopped. Look at the runs. Expect every run to be shown but the last two.
 verification-justification: |
-  Test. It settles that no kind of run is left out; it does not cover how many runs can be shown at
-  once, nor a run that passed before any build or test run in it began.
+  Test. It settles which kinds of run are shown; it does not cover how many runs can be shown at
+  once.
 verification-method: test

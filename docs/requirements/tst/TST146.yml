@@ -1,0 +1,25 @@
+active: true
+derived: false
+header: |
+  Times not recorded
+level: 2.14.2
+links:
+- SRS081: Z5iog14UrXkSXp3EiSV7LQ38WIKseRxAic89bmPIrmg=
+normative: true
+rationale: |
+  A made-up time would send a person looking at the wrong moment.
+ref: ''
+references:
+- keyword: says all that is known of an opened test
+  path: frontend/src/routes/run.spec.ts
+  sha: e1c1da2b2a907190323423b0170e78a9bf4ea3ebd8b562ce09102c054408396a
+  type: file
+reviewed: q2Z85rNgJSvmY5Xx-brTmQNaZHygjP3lY5VyeMfxhWM=
+status: accepted
+text: |
+  Given a test of which only the length was recorded, and one of which neither the start nor the
+  length was. Look at each. Expect the length that was recorded to be shown, and no time for what
+  was not.
+verification-justification: |
+  Test. It settles that no time is made up; it does not say why one was not recorded.
+verification-method: test

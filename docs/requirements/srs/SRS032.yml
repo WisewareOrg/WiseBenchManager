@@ -4,7 +4,7 @@ header: |
   Space the kept images take
 level: 6.3
 links:
-- SYS006: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
+- SYS006: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
 normative: true
 rationale: |
   Images are large, and kept ones fill the storage without anyone noticing.

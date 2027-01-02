@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  From a test to its place in the log
+level: 2.15
+links:
+- SYS002: q5dScQu_ANOaS5hhTJZwNUrdMYDkb7P9dhcegU7KO0s=
+normative: true
+rationale: |
+  The lines around a failure often explain it, and the log of a run is too long to search for them.
+ref: ''
+reviewed: RiaOlwl55AiVAmUPMscAjttcQXMb1CvvBrnIQN9ry2o=
+status: accepted
+text: |
+  For as long as the CI server holds the log of a run, Souschef shall let a person go from each test
+  in that run to the place in the log where the test began.
+verification-justification: |
+  Test. Its checks follow the way from known tests; whether the lines there explain anything is the
+  project's own concern.
+verification-method: test

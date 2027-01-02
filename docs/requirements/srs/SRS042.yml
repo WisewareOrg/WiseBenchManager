@@ -4,7 +4,7 @@ header: |
   Out-of-date cache figures are marked
 level: 6.4
 links:
-- SYS006: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
+- SYS006: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
 normative: true
 rationale: |
   An old figure that looks current would hide a build cache that has since filled up or been

@@ -4,7 +4,7 @@ header: |
   Cache use from build to build
 level: 5.6
 links:
-- SYS005: 1qytp5pgMr2OvZuNuYYLkjbVc3RHLcQbvLyMvXEEL90=
+- SYS005: d54vIm5NgKNyuo2IAL-1Pfx31pnzMKSZtzlhQQ0iIts=
 normative: true
 rationale: |
   A falling share means that the caches are losing their use, which shows in build times only later.

@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Only for people let in
+  Only what the operator allows
 level: 7.0
 links: []
 normative: true
@@ -9,11 +9,11 @@ rationale: |
   Logs, images and files can hold things not meant for everyone who can reach the address, and
   Souschef itself can reach more than it shows.
 ref: ''
-reviewed: e2CFW1_9XZSyHDPum-0dT5YdLhgrgQAzHVbovKsR2Bc=
+reviewed: 1UBRRZF2lJdxO5cRa0WCyP4Wo9vH4JZp7Tv64dCyHeM=
 status: accepted
 text: |
-  Souschef shall keep everything it can reach from anyone whom its operator has not allowed to see
-  it.
+  Souschef shall give each person what its operator allows them to see, and nothing else that it can
+  reach.
 verification-justification: |
   Test. It rests on the checks beneath it of what is refused without a sign-in, of each way to sign
   in, of who is turned away, of how a sign-in ends, of the ways around a sign-in and of what is

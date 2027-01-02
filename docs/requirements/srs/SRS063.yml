@@ -4,7 +4,7 @@ header: |
   Space of each piece of software
 level: 6.6
 links:
-- SYS006: cvA6WH4GXqdJiMYDHPR-PsFeW-wfCaiUeW1uLklK5g8=
+- SYS006: O9F94Puka7ZiAz9oVJ2ROQDbbvnHSQE2BmMOpbWM5y4=
 normative: true
 rationale: |
   The total says that a build cache has grown, but not what has filled it, and a few pieces of
