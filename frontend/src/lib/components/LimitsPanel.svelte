@@ -1,5 +1,5 @@
-<!-- @component What a test run measured, each value with the test that did and its file, what is left to its limits and the requirement
-behind each. A press leads to the test. -->
+<!-- @component What a test run measured, each value with the test that did and its file, what is left to its limits
+and the requirement behind each. A press leads to the test. -->
 <script lang="ts">
   import type { TestRun } from '#lib/boundary';
   import { inOrder } from '#lib/results';
