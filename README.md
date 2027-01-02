@@ -9,7 +9,7 @@ It is named for the cook who checks each plate before it leaves the kitchen. Jen
 You need Docker with its compose plugin, a Jenkins that Souschef may read, and, for the build caches, a bakery.
 
 1. Copy `deploy/example.env` to a place outside the repository that only you can read, and fill it in. [Settings](#settings) says what each line does. Needed are the database's password, in two lines, the three lines of Jenkins, and one way to sign in.
-2. Start Souschef and its database:
+2. Start Souschef and its database. `COMPOSE_ENV_FILES` needs an absolute path:
 
    ```
    export COMPOSE_ENV_FILES=/path/to/souschef.env
@@ -169,7 +169,7 @@ Souschef reads facts from Jenkins and does not infer them from names. Which step
    ```python
    record_property("back_s", 28.7)
    record_property("back_s_max", 60)
-   record_property("requirement", "SRS012")
+   record_property("requirement", "REQ-001")
    ```
 
    This one is shown as "back", 28.7 s of 60 s at most. A number without either limit is not shown. `requirement` names the requirement behind the test's limits; `x_max_requirement` or `x_min_requirement`, where there is one, goes before it. The unit is the ending of the name, `_s` for seconds or `_mb` for MB; any other name has none. A limit that is no finite number counts as not recorded, and an `x` that is none is left out.

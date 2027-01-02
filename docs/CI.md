@@ -15,8 +15,8 @@ Every job has to pass on a change before it can be merged into `main`.
 ## The checks of `wise-ci`
 
 They are the organization's, in [`WisewareOrg/wise-ci`](https://github.com/WisewareOrg/wise-ci/tree/main/wise_ci), where the README of each
-says what it enforces. `pyproject.toml` pins their version, and `wise-ci.toml` has what this repository sets: where the tests of the
-requirements are, and which tests are the system tests. `branch`, `pr_title` and `repo_floor` judge only on GitHub.
+says what it enforces. `pyproject.toml` pins their version, and `wise-ci.toml` has what this repository sets: which code is test
+code though its path does not say so, and which tests are the system tests. `branch`, `pr_title` and `repo_floor` judge only on GitHub.
 
 ## Running them here
 
