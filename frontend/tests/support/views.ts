@@ -33,6 +33,7 @@ import {
   type TestRun,
   type Value,
 } from '../../src/lib/boundary';
+import type { Body } from './souschef';
 
 /** A time of the day on which every test takes place, which is noon there. */
 export const at = (time: string): number => Date.parse(`2030-01-15T${time}Z`);
@@ -325,7 +326,7 @@ export const ended = (over: Partial<Run> = {}): Run =>
   run({ state: 'passed', startedAt: at('09:00:00'), endedAt: at('10:00:00'), ...over });
 
 /** The answers for run 7 of the past with one build, which took 200 s from 9:00 on, and for what that build did. */
-export const baked = (what: Partial<BuildDetail> = {}, over: Partial<Build> = {}): Record<string, unknown> => {
+export const baked = (what: Partial<BuildDetail> = {}, over: Partial<Build> = {}): Record<string, Body> => {
   const one = build({ state: 'passed', startedAt: at('09:00:00'), durationMs: 200_000, steps: null, ...over });
   const { job, run: of } = ended();
   return {

@@ -1,5 +1,5 @@
 /** Answers in which every text that a build, a test or a person could choose holds a script. */
-import type { Souschef } from './souschef';
+import type { Body, Payload, Souschef } from './souschef';
 
 /** A script in each way in which a text could get out of its place: out of an attribute, and as an element. */
 const SCRIPT = `"'><img src onerror=alert(1)>`;
@@ -33,14 +33,14 @@ export const scriptedAt = (address: string): string =>
 /** Souschef's server, whose answers and topics get a script in every text. */
 export const withScripts = (souschef: Souschef): Souschef =>
   Object.assign(Object.create(souschef) as Souschef, {
-    answers: (bodies: Record<string, unknown>) => {
+    answers: (bodies: Record<string, Body>) => {
       for (const [address, body] of Object.entries(bodies)) {
-        souschef.answers({ [scriptedAt(address)]: throughout(body) });
+        souschef.answers({ [scriptedAt(address)]: throughout(body) as Body });
       }
     },
-    send: (topic: string, payload: unknown) => {
+    send: (topic: string, payload: Payload) => {
       const end = topic.lastIndexOf('/');
       const of = topic.startsWith('run:') ? `run:${scripted(topic.slice(4, end))}${topic.slice(end)}` : topic;
-      souschef.send(of, throughout(payload));
+      souschef.send(of, throughout(payload) as Payload);
     },
   });

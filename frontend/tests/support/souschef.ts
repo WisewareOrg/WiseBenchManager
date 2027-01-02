@@ -15,7 +15,8 @@ import {
   type PlaywrightWorkerOptions,
   type TestType,
 } from '@playwright/test';
-import { getGetProjectsUrl } from '../../src/lib/boundary';
+import type * as contract from '../../src/lib/boundary';
+import { getGetProjectsUrl, type Now, type Run, type Status } from '../../src/lib/boundary';
 import { at, status } from './views';
 
 /** When every test takes place. */
@@ -24,12 +25,20 @@ const NOW = new Date(at('12:00:00'));
 /** What the server sends in place of a page to a browser that is not signed in. */
 const SIGN_IN = '<!doctype html><h1>Souschef</h1><button>Sign in</button>';
 
+/** The functions of the contract that ask the server for something. */
+type Asking = Extract<(typeof contract)[keyof typeof contract], (...of: never[]) => Promise<{ status: number }>>;
+/** What the server answers when all is well, by the contract. */
+export type Body = Extract<Awaited<ReturnType<Asking>>, { status: 200 }>['data'];
+
+/** What the server streams, by the contract: a topic, or the time of its beat. */
+export type Payload = Now | Run | Status | number | null;
+
 /** The server: it knows no project, answers what a test tells it to, and streams what a test sends. */
 export class Souschef {
-  private readonly bodies = new Map<string, unknown>([[getGetProjectsUrl(), []]]);
+  private readonly bodies = new Map<string, Body>([[getGetProjectsUrl(), []]]);
   private readonly failures = new Map<string, number | 'no answer'>();
-  private readonly held = new Map<string, { body: Promise<unknown>; every: boolean }>();
-  private readonly topics = new Map<string, unknown>([['status', status()]]);
+  private readonly held = new Map<string, { body: Promise<Body>; every: boolean }>();
+  private readonly topics = new Map<string, Payload>([['status', status()]]);
   private readonly requests: string[] = [];
   private readonly unanswered: string[] = [];
   private readonly streams = new Map<ServerResponse, string>();
@@ -38,7 +47,7 @@ export class Souschef {
   private away = 0;
 
   /** Answers these addresses with these bodies from now on. */
-  answers(bodies: Record<string, unknown>): void {
+  answers(bodies: Record<string, Body>): void {
     for (const [address, body] of Object.entries(bodies)) {
       this.bodies.set(address, body);
       this.failures.delete(address);
@@ -46,12 +55,12 @@ export class Souschef {
   }
 
   /** Keeps the next request for one address waiting, until the function it gives is called with the body. */
-  holds(address: string): (body: unknown) => void {
+  holds(address: string): (body: Body) => void {
     return this.hold(address, false);
   }
 
   /** Keeps every request for one address waiting, until the function it gives is called with the body for all. */
-  holdsAll(address: string): (body: unknown) => void {
+  holdsAll(address: string): (body: Body) => void {
     return this.hold(address, true);
   }
 
@@ -61,7 +70,7 @@ export class Souschef {
   }
 
   /** Sends a topic to every open stream, and to each that opens later. */
-  send(topic: string, payload: unknown): void {
+  send(topic: string, payload: Payload): void {
     this.topics.set(topic, payload);
     for (const stream of this.streams.keys()) write(stream, topic, payload);
   }
@@ -141,8 +150,8 @@ export class Souschef {
     }
   }
 
-  private hold(address: string, every: boolean): (body: unknown) => void {
-    const { promise, resolve } = Promise.withResolvers<unknown>();
+  private hold(address: string, every: boolean): (body: Body) => void {
+    const { promise, resolve } = Promise.withResolvers<Body>();
     this.held.set(address, { body: promise, every });
     return resolve;
   }

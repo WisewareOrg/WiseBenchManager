@@ -36,7 +36,7 @@ import {
   testsPage,
 } from '../../tests/support/addresses';
 import { panel } from '../../tests/support/reading';
-import { expect, type Souschef, test } from '../../tests/support/souschef';
+import { type Body, expect, type Souschef, test } from '../../tests/support/souschef';
 import { scriptedAt, withScripts } from '../../tests/support/scripts';
 import { standingOut } from '../../tests/support/standing-out';
 import {
@@ -146,7 +146,7 @@ const pictured = (souschef: Souschef, rows: ImageRow[], history: ImageHistory = 
   });
 };
 /** The answer for the past builds, each of the image unless it says otherwise. */
-const builtRows = (rows: Array<Partial<BuildRow>>): Record<string, unknown> => ({
+const builtRows = (rows: Array<Partial<BuildRow>>): Record<string, Body> => ({
   [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: {
     rows: rows.map((of) => buildRow({ products: [IMAGE], ...of })),
     next: null,
