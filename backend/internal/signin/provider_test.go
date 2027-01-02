@@ -59,7 +59,10 @@ func TestTheLogSaysWhyTheProviderCannotBeReached(t *testing.T) {
 			return over
 		}, []string{cannot, "certificate signed by unknown authority"}},
 		"it never answers": {func(t *testing.T) *http.Transport {
-			return answering(t, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+			return answering(t, func(_ http.ResponseWriter, r *http.Request) {
+				<-r.Context().Done()
+				panic(http.ErrAbortHandler) // returning would answer
+			})
 		}, []string{"the sign-in provider did not answer in time"}},
 		"it answers with an error that repeats the request": {func(t *testing.T) *http.Transport {
 			return answering(t, func(w http.ResponseWriter, r *http.Request) {
