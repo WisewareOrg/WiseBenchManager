@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/naming-convention -- the titles of panels are keys here */
-/** What holds for every page alike: each has a row in each of these tables. */
+/** What holds for every page alike: `loud`, `gaps` and `asks` have a row for each, or they do not compile. */
 import {
   type Build,
   type BuildDetail,
@@ -81,6 +81,24 @@ test.beforeEach(({ souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 
+/** Every page, and every tab of a past build. */
+type Page =
+  | 'what goes on'
+  | 'an unfinished run'
+  | 'a past run'
+  | 'a past build'
+  | 'the build caches of a past build'
+  | 'the software of a past build'
+  | 'the warnings of a past build'
+  | 'why a past build was built'
+  | 'past builds'
+  | 'past images'
+  | 'past tests'
+  | 'what the tests tell'
+  | 'the caches';
+/** A row for each page, and as many more as it takes. */
+type Pages<Row> = Record<Page, Row> & Record<string, Row>;
+
 const JOB = 'group/orchard';
 const TOPIC = `run:${JOB}/7`;
 const over = { startedAt: at('11:00:00'), durationMs: 54_000 };
@@ -148,7 +166,7 @@ const tested = (souschef: Souschef, rows: TestRow[], results: LatestResult[] = [
     [getGetLatestUrl(ORCHARD.project, 'apple')]: results,
   });
 };
-/** The same for why it was built: the build has fruit, which needs water, unless nothing of that was recorded. */
+/** Answers for why a past build was built: it has fruit, which needs water, unless nothing of that was recorded. */
 const explained = (souschef: Souschef, what: Partial<BuildDetail>, of: Partial<Build> = {}, recorded = true): void => {
   const needs = recorded ? { software: ['fruit', 'water'], needs: [[0, 1]] } : { software: null, needs: null };
   souschef.answers({ ...baked(what, of), [getGetDependenciesUrl(JOB, '7', 'apple.compile')]: needs });
@@ -176,7 +194,7 @@ const failedTests = [
 ];
 
 /** Each page with something of every kind in it, and all that may stand out there, from the top down. */
-const loud: Record<string, { at: string; given: (souschef: Souschef) => void; opens?: string; out: string[] }> = {
+const loud: Pages<{ at: string; given: (souschef: Souschef) => void; opens?: string; out: string[] }> = {
   'what goes on': {
     at: '/',
     given: (souschef) => {
@@ -316,6 +334,19 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       souschef.answers(baked({ outputs }, { state: 'failed', lookups: { wanted: 10, found: 0 } }));
     },
     opens: 'fruit 1',
+    out: ['Failed', 'failed', 'Build, failed, 3 m 20 s'],
+  },
+  'the software of a past build': {
+    at: runPage(JOB, '7', 'apple.compile', 'software'),
+    given: (souschef) => {
+      const changes = [
+        { name: 'libfruit', was: '1.0', now: '1.1' },
+        { name: 'libwater', was: null, now: '2.0' },
+        { name: 'libstone', was: '3.0', now: null },
+      ];
+      const since = { job: JOB, run: '6', part: 'apple.compile' };
+      souschef.answers(baked({ images: [buildImage({ since, changes })] }, { state: 'failed' }));
+    },
     out: ['Failed', 'failed', 'Build, failed, 3 m 20 s'],
   },
   'the warnings of a past build': {
@@ -559,7 +590,7 @@ const unrecorded = (souschef: Souschef): void => {
   souschef.answers(baked({ outputs: null, images }, { lookups: null, warnings: null }));
 };
 /** Each page with a gap wherever there can be one, and what each of its panels then says. */
-const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; says: Record<string, string[]> }> = {
+const gaps: Pages<{ at: string; given: (souschef: Souschef) => void; says: Record<string, string[]> }> = {
   'what goes on': {
     at: '/',
     given: (souschef) => {
@@ -666,7 +697,7 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       'Board tests apple': ['commit 08d3b46', 'message not recorded'],
     },
   },
-  'a past build that recorded nothing': {
+  'a past build': {
     at: runPage(JOB, '7'),
     given: (souschef) => {
       const of = { state: 'failed', durationMs: null, warnings: null } as const;
@@ -676,22 +707,22 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       Timeline: ['Processor in use Not recorded', 'Memory in use Not recorded'],
     },
   },
-  'the build caches of a past build that recorded nothing': {
+  'the build caches of a past build': {
     at: runPage(JOB, '7', 'apple.compile', 'caches'),
     given: unrecorded,
     says: { 'Found in the build caches': ['Not recorded'], 'Outputs made again': ['Not recorded'] },
   },
-  'the software of a past build that recorded nothing': {
+  'the software of a past build': {
     at: runPage(JOB, '7', 'apple.compile', 'software'),
     given: unrecorded,
     says: { 'Software in orchard-image': ['Not recorded'] },
   },
-  'the warnings of a past build that recorded nothing': {
+  'the warnings of a past build': {
     at: runPage(JOB, '7', 'apple.compile', 'warnings'),
     given: unrecorded,
     says: { Warnings: ['Not recorded'] },
   },
-  'why a past build was built that recorded nothing': {
+  'why a past build was built': {
     at: runPage(JOB, '7', 'apple.compile', 'why'),
     given: (souschef) => {
       const layers = [{ product: 'orchard-image', count: null, since: null, changes: null }];
@@ -920,7 +951,7 @@ for (const [name, { at: address, given, opens, has }] of Object.entries(messages
 }
 
 /** Each page, what it shows once it is there, and all that it asks for besides the projects of the menu. */
-const asks: Record<string, { at: string; given: (souschef: Souschef) => void; shows: string; for: string[] }> = {
+const asks: Pages<{ at: string; given: (souschef: Souschef) => void; shows: string; for: string[] }> = {
   'what goes on': {
     at: '/',
     given: (souschef) => {
@@ -1001,6 +1032,30 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
     shows: 'Processor in use',
     for: ['/api/live?t=status', getGetRunUrl(JOB, '7'), getGetBuildUrl(JOB, '7', 'apple.compile')],
   },
+  'the build caches of a past build': {
+    at: runPage(JOB, '7', 'apple.compile', 'caches'),
+    given: (souschef) => {
+      souschef.answers(baked());
+    },
+    shows: 'Found in the build caches',
+    for: ['/api/live?t=status', getGetRunUrl(JOB, '7'), getGetBuildUrl(JOB, '7', 'apple.compile')],
+  },
+  'the software of a past build': {
+    at: runPage(JOB, '7', 'apple.compile', 'software'),
+    given: (souschef) => {
+      souschef.answers(baked({ images: [buildImage()] }));
+    },
+    shows: 'Software in orchard-image',
+    for: ['/api/live?t=status', getGetRunUrl(JOB, '7'), getGetBuildUrl(JOB, '7', 'apple.compile')],
+  },
+  'the warnings of a past build': {
+    at: runPage(JOB, '7', 'apple.compile', 'warnings'),
+    given: (souschef) => {
+      souschef.answers(baked());
+    },
+    shows: 'None.',
+    for: ['/api/live?t=status', getGetRunUrl(JOB, '7'), getGetBuildUrl(JOB, '7', 'apple.compile')],
+  },
   'why a past build was built': {
     at: runPage(JOB, '7', 'apple.compile', 'why'),
     given: (souschef) => {
@@ -1056,7 +1111,7 @@ for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(
   });
 }
 
-/** Pages that `loud` has nothing of, as nothing may stand out there, and what comes only after a press. */
+/** What the pages of `loud` can show besides, where nothing may stand out or what comes only after a press. */
 const quiet: Record<string, { at: string; given: (souschef: Souschef) => void; comes?: string }> = {
   'what the machines do, and what waits': {
     at: '/',
@@ -1093,18 +1148,6 @@ const quiet: Record<string, { at: string; given: (souschef: Souschef) => void; c
     given: (souschef) => {
       const files = [{ path: 'notes.txt', size: 812, image: false, deleted: false }];
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ files }) });
-    },
-  },
-  'the software of a past build': {
-    at: runPage(JOB, '7', 'apple.compile', 'software'),
-    given: (souschef) => {
-      const changes = [
-        { name: 'libfruit', was: '1.0', now: '1.1' },
-        { name: 'libwater', was: null, now: '2.0' },
-        { name: 'libstone', was: '3.0', now: null },
-      ];
-      const since = { job: JOB, run: '6', part: 'apple.compile' };
-      souschef.answers(baked({ images: [buildImage({ since, changes })] }));
     },
   },
 };
