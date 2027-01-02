@@ -22,7 +22,7 @@ references:
   path: frontend/src/routes/every-page.spec.ts
   sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
-- keyword: func TestAMeasuredValueIsKeptWithItsRun
+- keyword: func TestWhatATestRecordedIsKeptWithItsRun
   path: backend/internal/live/intake_test.go
   sha: 83d49ff95730bab3658a0a80fe274d295fbb38115d8c50998a39dd18dd37e799
   type: file

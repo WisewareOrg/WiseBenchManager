@@ -3,6 +3,7 @@ package live_test
 import (
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -177,25 +178,39 @@ func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
 	})
 }
 
-func TestAMeasuredValueIsKeptWithItsRun(t *testing.T) {
+func TestWhatATestRecordedIsKeptWithItsRun(t *testing.T) {
 	onMockClock(t, func(t *testing.T, h *reader) {
 		h.start()
 		run := h.mock.Run("apple", orchard)
 		check := run.Console.Stage(run.Console.Branch("apple"), "check (apple)", "rig")
-		run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collected 1 item", "checks/test_a.py::test_boot PASSED [100%]",
-			"===== 1 passed in 2.00s =====")
-		run.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{{Class: "checks.test_a", Name: "test_boot", Status: "PASSED", Properties: map[string]string{
-			"boot_time_s": "75", "boot_time_s_max": "60", "requirement": "SRS012",
-		}}}})
+		run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collected 4 items")
+		var cases []mock.Case
+		for _, recorded := range []map[string]string{
+			{"requirement": "REQ-001"},
+			{"requirement": "REQ-002", "heat_s": "5", "heat_s_max": "inf"},
+			{"requirement": "REQ-003", "boot_time_s": "75", "boot_time_s_max": "60", "boot_time_s_max_requirement": "REQ-004"},
+			nil,
+		} {
+			cases = append(cases, mock.Case{Class: "checks.test_a", Name: fmt.Sprintf("test_%d", len(cases)+1), Status: "PASSED", Properties: recorded})
+		}
+		run.Report(mock.Suite{In: []int{check}, Cases: cases})
 		run.End("SUCCESS")
 		h.wait()
 
 		found := h.finished("apple", "1")
 
 		same(t, "the past", h.runs(orchard), []string{"apple 1 passed"})
-		same(t, "what its test measured", found.Tests[0].Results[0].Values, []boundary.Value{limits.Judge(boundary.Value{
-			Name: "boot time", Value: 75, Unit: new("s"), Limits: limits.Of(new(60.0), new("SRS012"), nil, nil),
-		})})
+		var requirements []string
+		var values []boundary.Value
+		for _, r := range found.Tests[0].Results {
+			requirements = append(requirements, r.Name+" "+test.OrDash(r.Requirement))
+			values = append(values, r.Values...)
+		}
+		same(t, "the requirement of each test", requirements, []string{"test_1 REQ-001", "test_2 REQ-002", "test_3 REQ-003", "test_4 -"})
+		same(t, "what they measured", values, []boundary.Value{
+			{Name: "heat", Value: 5, Unit: new("s"), Limits: []boundary.Limit{}},
+			limits.Judge(boundary.Value{Name: "boot time", Value: 75, Unit: new("s"), Limits: limits.Of(new(60.0), new("REQ-004"), nil, nil)}),
+		})
 	})
 }
 
@@ -446,6 +461,61 @@ func TestFilesThatGoBeforeTheEndOfTheirRunIsRead(t *testing.T) {
 		same(t, "the past", h.runs(orchard), []string{"pear 1 stopped"})
 		same(t, "its log and files", test.Kept(h.finished("pear", "1")), "log kept, "+image+" deleted")
 	})
+}
+
+// delayed is a way to Jenkins on which things happen between a list of the runs and its arrival.
+type delayed struct {
+	http.RoundTripper
+	// between has what happens at each of the next lists.
+	between chan func()
+}
+
+// RoundTrip gives an answer, and a list only once what happens at it is over.
+func (d delayed) RoundTrip(r *http.Request) (*http.Response, error) {
+	answer, err := d.RoundTripper.RoundTrip(r)
+	if r.URL.Path == "/jenkins/api/json" {
+		select {
+		case happens := <-d.between:
+			happens()
+		default:
+		}
+	}
+	return answer, err
+}
+
+// The run is read and stored at once when it ends, so that a list can be older than what is stored.
+func TestAListFromBeforeTheEndOfARunSaysNothingOfIt(t *testing.T) {
+	const late = 2 * time.Second // longer than it takes until the run is read without a list
+	ends := func(h *reader, pear *mock.Baking) {
+		pear.Keep(image, []byte("image"))
+		pear.End("SUCCESS")
+	}
+	for name, between := range map[string][]func(h *reader, pear *mock.Baking){
+		"the next list is late": {ends, func(*reader, *mock.Baking) { time.Sleep(late) }},
+		"it arrives after the run is stored": {func(h *reader, pear *mock.Baking) {
+			ends(h, pear)
+			time.Sleep(late)
+			h.mock.Fail("/jenkins/job/pear/1", mock.Hangs) // so that a run that is followed anew stays in sight
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			onMockClock(t, func(t *testing.T, h *reader) {
+				lists := delayed{h.jenkins.Transport, make(chan func(), len(between))}
+				h.jenkins.Transport = lists
+				pear := h.mock.Bakes("pear", orchard)
+				h.start()
+				h.wait()
+
+				for _, happens := range between {
+					lists.between <- func() { happens(h, pear) }
+				}
+				time.Sleep(6 * time.Second)
+				synctest.Wait()
+
+				same(t, "its log and files", test.Kept(h.finished("pear", "1")), "log kept, "+image+" kept")
+			})
+		})
+	}
 }
 
 func TestAFileWhoseSizeJenkinsDoesNotGive(t *testing.T) {

@@ -65,7 +65,7 @@ func TestHowAValueStandsToItsLimits(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			v := boundary.Value{Name: "load", Value: c.value, Unit: new("s"), Limits: []boundary.Limit{}}
 			if c.max != nil {
-				v.Limits = append(v.Limits, boundary.Limit{Kind: boundary.LimitKindMax, Bound: *c.max, Requirement: new("SRS012")})
+				v.Limits = append(v.Limits, boundary.Limit{Kind: boundary.LimitKindMax, Bound: *c.max, Requirement: new("REQ-012")})
 			}
 			if c.min != nil {
 				v.Limits = append(v.Limits, boundary.Limit{Kind: boundary.LimitKindMin, Bound: *c.min})

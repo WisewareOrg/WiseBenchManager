@@ -14,7 +14,7 @@ references:
   path: backend/internal/limits/limits_test.go
   sha: beb01ff963e27d847b002450691d94e2755f66b1a3b2963e79391d092eb15b36
   type: file
-- keyword: func TestAMeasuredValueIsKeptWithItsRun
+- keyword: func TestWhatATestRecordedIsKeptWithItsRun
   path: backend/internal/live/intake_test.go
   sha: 1b6f0a361941a3b615e2b11a0ad3e165d8b9b8a312e62d110bf8d12152e01fd9
   type: file

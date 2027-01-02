@@ -155,7 +155,7 @@ func TestTheLogHasEachTestWhereItStarted(t *testing.T) {
 				c.Step(c.Stage(c.Branch("apple"), "check (apple)", "rig1"), mock.Pytest()...),
 				c.Step(c.Stage(c.Branch("pear"), "check (pear)", "rig2"), mock.Pytest()...),
 			}
-			for _, line := range []string{"checks/test_a.py::test_1 ", "PASSED [ 50%]", "checks/test_a.py::test_2[TST034] ", "PASSED [100%]"} {
+			for _, line := range []string{"checks/test_a.py::test_1 ", "PASSED [ 50%]", "checks/test_a.py::test_2[REQ-034] ", "PASSED [100%]"} {
 				for _, lane := range lanes {
 					time.Sleep(time.Millisecond)
 					c.Line(lane, line)
@@ -183,7 +183,7 @@ func TestTheLogHasEachTestWhereItStarted(t *testing.T) {
 			}
 
 			same(t, "lines that the tests of run "+run+" start with", found, map[string]int{
-				"apple.check test_1": 1, "apple.check test_2[TST034]": 1, "pear.check test_1": 1, "pear.check test_2[TST034]": 1,
+				"apple.check test_1": 1, "apple.check test_2[REQ-034]": 1, "pear.check test_1": 1, "pear.check test_2[REQ-034]": 1,
 			})
 		}
 	})
