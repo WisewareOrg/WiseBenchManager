@@ -104,61 +104,79 @@ func TestABuildCacheIsLostAndComesBack(t *testing.T) {
 	const orchards = bakeries + "/orchard/backends/sstate"
 	for name, c := range map[string]struct {
 		lost string
-		// both says that the other cache is lost too.
-		both bool
+		// other is what is shown of the other cache meanwhile.
+		other string
 	}{
-		"its contents cannot be read": {orchards + "/objects", false},
-		"nothing of it can be read":   {orchards, false},
-		"no project can be read":      {bakeries, true},
-		"bakery is off":               {"/bakery", true},
+		"its contents cannot be read": {orchards + "/objects", "holds 50, left not known"},
+		"nothing of it can be read":   {orchards, "holds 50, left not known"},
+		"no project can be read":      {bakeries, "holds 7, left not known, out of date"},
+		"bakery is off":               {"/bakery", "holds 7, left not known, out of date"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			onMockClock(t, func(t *testing.T, h *reader) {
 				one, other := h.mock.Cache("orchard", "sstate"), h.mock.Cache("meadow", "sstate")
 				one.Quota(1000)
-				one.Put("first", 100)
-				h.mock.Bakes("pear", orchard)
 				h.start()
 				h.Watch()
-				h.wait()
-				before, otherBefore := "holds 100, left 900", "holds 0, left not known"
-				same(t, "the caches before the loss", test.Space(h.now().Caches), map[string]string{"orchard sstate": before, "meadow sstate": otherBefore})
+				for _, loss := range []struct {
+					name string
+					how  mock.How
+				}{{"it refuses", mock.Refuses}, {"it hangs", mock.Hangs}, {"it makes no sense", mock.Nonsense}} {
+					one.Put("first", 100)
+					other.Put("first", 7)
+					h.wait()
+					same(t, "the caches before "+loss.name, test.Space(h.now().Caches), map[string]string{
+						"orchard sstate": "holds 100, left 900", "meadow sstate": "holds 7, left not known",
+					})
 
-				for n, how := range []mock.How{mock.Refuses, mock.Hangs, mock.Nonsense} {
-					size := int64(1000 * (n + 1))
 					lost := time.Now()
-					h.mock.Fail(c.lost, how)
-					one.Put("first", 100+int64(n)+1)
-					other.Put("first", size)
+					h.mock.Fail(c.lost, loss.how)
+					one.Put("first", 200)
+					other.Put("first", 50)
 					h.wait()
 
-					otherNow := fmt.Sprintf("holds %d, left not known", size)
-					during := otherNow
-					if c.both {
-						during = otherBefore + ", out of date"
-					}
-					same(t, fmt.Sprintf("the caches 10 s after loss %d", n+1), test.Space(h.now().Caches), map[string]string{
-						"orchard sstate": before + ", out of date", "meadow sstate": during,
-					})
+					during := map[string]string{"orchard sstate": "holds 100, left 900, out of date", "meadow sstate": c.other}
+					same(t, "the caches 10 s after "+loss.name, test.Space(h.now().Caches), during)
 					for _, cache := range h.now().Caches {
 						read := time.UnixMilli(int64(cache.At))
 						if cache.Project == "orchard" && (read.After(lost) || lost.Sub(read) > 10*time.Second) {
-							t.Errorf("loss %d: the figure is said to be of %s, want one from the 10 s before %s", n+1, read, lost)
+							t.Errorf("%s: the figure is said to be of %s, want one from the 10 s before %s", loss.name, read, lost)
 						}
 					}
-					h.mock.Bakes("clover", meadow).End("SUCCESS")
 					time.Sleep(time.Hour)
 					synctest.Wait()
-					same(t, "what goes on without bakery", h.goingOn(), []string{"pear 1: apple.compile running, silent, 1 of 5, on lib compile", "pear 1: apple.check waiting"})
-					same(t, "how many runs have ended", len(h.runs(meadow)), n+1)
-					same(t, "the lost cache an hour later", test.Space(h.now().Caches)["orchard sstate"], before+", out of date")
+					same(t, "the caches an hour after "+loss.name, test.Space(h.now().Caches), during)
 
 					h.mock.Mend(c.lost)
 					h.wait()
 
-					before, otherBefore = fmt.Sprintf("holds %d, left %d", 101+n, 899-n), otherNow
-					same(t, fmt.Sprintf("the caches 10 s after return %d", n+1), test.Space(h.now().Caches), map[string]string{"orchard sstate": before, "meadow sstate": otherNow})
+					same(t, "the caches 10 s after the end of: "+loss.name, test.Space(h.now().Caches), map[string]string{
+						"orchard sstate": "holds 200, left 800", "meadow sstate": "holds 50, left not known",
+					})
 				}
+			})
+		})
+	}
+}
+
+func TestRunsGoOnWithoutBakery(t *testing.T) {
+	for name, how := range map[string]mock.How{"it refuses": mock.Refuses, "it hangs": mock.Hangs, "it makes no sense": mock.Nonsense} {
+		t.Run(name, func(t *testing.T) {
+			onMockClock(t, func(t *testing.T, h *reader) {
+				h.mock.Cache("orchard", "sstate")
+				pear := h.mock.Bakes("pear", orchard)
+				h.start()
+				h.Watch()
+				h.wait()
+
+				h.mock.Fail("/bakery", how)
+				h.wait()
+				h.mock.Ended("clover", meadow, "SUCCESS")
+				pear.Says(mock.TaskEnds("lib", "compile"))
+				h.wait()
+
+				same(t, "what goes on", h.goingOn(), []string{"pear 1: apple.compile running, 2 of 5", "pear 1: apple.check waiting"})
+				same(t, "the past", h.runs(meadow), []string{"clover 1 passed"})
 			})
 		})
 	}
