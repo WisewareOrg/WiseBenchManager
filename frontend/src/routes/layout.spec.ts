@@ -211,7 +211,7 @@ test('says of one cache alone that it may be out of date', async ({ page, sousch
 const GOES_ON = run({
   builds: [build({ working: [{ software: 'kernel', step: 'compile', since: at('11:41:40') }] })],
 });
-/** What the page no longer hears of, and what it then says of that run ten seconds later. */
+/** What the page no longer hears of, and what it says of that run ten seconds after noon by the server's clock. */
 const stands: Record<string, { lose: (souschef: Souschef) => void; says: string; step: string }> = {
   'Jenkins does not answer': {
     lose: (souschef) => {
@@ -238,13 +238,16 @@ const stands: Record<string, { lose: (souschef: Souschef) => void; says: string;
 for (const [name, { lose, says, step }] of Object.entries(stands)) {
   test(`counts no time on that nobody has read, while ${name}`, async ({ page, souschef }) => {
     const shown = panel(page, 'orchard #7');
+    await page.clock.setFixedTime(at('13:00:00'));
     souschef.send('now', now({ runs: [GOES_ON] }));
     await page.goto('/');
-    await expect(shown).toContainText('running 1 h 00 m');
+    await expect(shown).toBeVisible();
+    souschef.send('beat', at('12:00:00'));
+    await expect(shown, "by the server's clock, not the browser's").toContainText('running 1 h 00 m');
 
     lose(souschef);
     await expect(shown.locator('.pulse'), 'nothing moves').toHaveCSS('animation-name', 'none');
-    await page.clock.setFixedTime(at('12:00:10'));
+    await page.clock.setFixedTime(at('13:00:10'));
 
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1500)));
     await expect(shown).toContainText(says);

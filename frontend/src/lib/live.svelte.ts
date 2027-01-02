@@ -29,6 +29,8 @@ export class Live {
   private returns: number = $state(0);
   /** Wall clock, ticked once a second. */
   private now: number = $state(Date.now());
+  /** How far the server's clock is ahead of this one, in milliseconds. */
+  private ahead: number = $state(0);
   /** The status says it each time, and only another number is a change. */
   private readonly past: number | undefined = $derived(this.status?.history);
 
@@ -42,9 +44,9 @@ export class Live {
     return this.lost || this.status?.jenkins.ok === false;
   }
 
-  /** The time that what is shown is of: now, or when it was last read. */
+  /** The time that what is shown is of, by the server's clock: now, or when it was last read. */
   get time(): number {
-    return this.status?.jenkins.at ?? (this.lost ? this.heard : this.now);
+    return this.status?.jenkins.at ?? (this.lost ? this.heard : this.now) + this.ahead;
   }
 
   /**
@@ -146,6 +148,7 @@ export class Live {
   }
 
   /** The server refused the stream: without a session the page makes way for the sign-in, otherwise it asks again. */
+      if (topic === 'beat') this.ahead = (payload as number) - this.heard;
   private async refused(): Promise<void> {
     const answer = await fetch(getGetProjectsUrl(), { method: 'HEAD' }).catch(() => null);
     if (answer?.status === 401) {
