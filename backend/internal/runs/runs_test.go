@@ -71,7 +71,7 @@ func told(t *testing.T, happens func(r *mock.Run)) boundary.Run {
 	t.Helper()
 	m := mock.Empty()
 	happens(m.Past("orchard", "https://git.example/orchard.git", mock.Start))
-	return Read(source(t, m))
+	return Read(source(t, m)).Run
 }
 
 // parts says something of each part of a run, by the name that the part goes by.
@@ -1258,7 +1258,7 @@ func TestTheLayersOfABuild(t *testing.T) {
 				run.Console.Step(stage, prints...)
 			}
 
-			got := Layers(Calls(source(t, m))["apple.compile"])
+			got := Layers(Read(source(t, m)).Calls["apple.compile"])
 
 			same(t, "layers", got, c.want)
 		})
@@ -1308,10 +1308,10 @@ func TestABuildThatNeverCalledBitBakeLookedForNothing(t *testing.T) {
 
 	from := source(t, m)
 
-	if got := Calls(from)["apple.compile"]; got == nil || len(got) > 0 {
+	if got := Read(from).Calls["apple.compile"]; got == nil || len(got) > 0 {
 		t.Errorf("calls of the build: %#v, want an empty list", got)
 	}
-	same(t, "outputs that it looked for", only(t, Read(from).Builds).Lookups, (*boundary.Lookups)(nil))
+	same(t, "outputs that it looked for", only(t, Read(from).Run.Builds).Lookups, (*boundary.Lookups)(nil))
 }
 
 func TestARunSaysWhatJenkinsSaysOfIt(t *testing.T) {
@@ -1321,10 +1321,10 @@ func TestARunSaysWhatJenkinsSaysOfIt(t *testing.T) {
 	} {
 		m := mock.Empty()
 		r := m.Past("orchard", c.fetched, mock.Start)
-		on := Read(source(t, m))
+		on := Read(source(t, m)).Run
 		r.End("SUCCESS")
 
-		run := Read(source(t, m))
+		run := Read(source(t, m)).Run
 
 		same(t, "job, run, number and project", []any{run.Job, run.Run, run.Number, run.Project}, []any{"orchard", "1", 1, c.project})
 		same(t, "start", run.StartedAt, mock.Start.UnixMilli())
@@ -1423,10 +1423,10 @@ func TestWhatHasWrittenNothingForHalfAnHourIsSilent(t *testing.T) {
 			r := m.Past("orchard", "", mock.Start)
 			c.happens(r.Console, r.Console.Branch("apple"))
 			from := source(t, m)
-			from.At = last(Read(from)) + console.Time(c.after.Milliseconds())
+			from.At = last(Read(from).Run) + console.Time(c.after.Milliseconds())
 
 			got := map[string]bool{}
-			run := Read(from)
+			run := Read(from).Run
 			for _, b := range run.Builds {
 				got[b.Key] = b.Silent
 			}
@@ -1462,8 +1462,8 @@ func TestOneSilentPartStandsOutBesideOneThatWrites(t *testing.T) {
 	// silent says of the build and of the test run whether it is, at the moment of the last line of either.
 	silent := func() []bool {
 		from := source(t, m)
-		from.At = last(Read(from))
-		run := Read(from)
+		from.At = last(Read(from).Run)
+		run := Read(from).Run
 		return []bool{only(t, run.Builds).Silent, only(t, run.Tests).Silent}
 	}
 

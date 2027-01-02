@@ -42,7 +42,7 @@ func holders(t *testing.T, happens func(c *mock.Console, apple int), machines []
 	happens(r.Console, r.Console.Branch("apple"))
 	from := source(t, m)
 	from.Machines, from.Queue = machines, queue
-	return parts(t, Read(from), held)
+	return parts(t, Read(from).Run, held)
 }
 
 func TestWhatHoldsAPartThatHasNotStarted(t *testing.T) {

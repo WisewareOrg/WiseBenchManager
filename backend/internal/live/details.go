@@ -40,19 +40,15 @@ func newMade() *made {
 
 // detail makes the detail of each build that has ended, unless nothing has changed since it was made. All the files it
 // needs have to come within a limit. Where they cannot be read it does without them, and gives the error.
-func (l *Live) detail(ctx context.Context, limit time.Duration, from runs.Source, run *boundary.Run, out *made) error {
+func (l *Live) detail(ctx context.Context, limit time.Duration, run *boundary.Run, calls map[string][]*bitbake.Call, out *made) error {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	var calls map[string][]*bitbake.Call
 	var errs []error
 	for _, b := range run.Builds {
 		archive := archiveOf(run, b)
 		now := fmt.Sprint(b.EndedAt, " ", archive)
 		if b.EndedAt == 0 || out.as[b.Key] == now {
 			continue
-		}
-		if calls == nil {
-			calls = runs.Calls(from)
 		}
 		files, err := l.files(ctx, run, archive)
 		out.details[b.Key] = records.Detail(b, calls[b.Key], files)

@@ -255,10 +255,10 @@ func (i *intake) take(ctx context.Context, run store.Run) error {
 		return nil
 	}
 	read, made := runs.Read(from), newMade()
-	keepKnown(&read, stored)
-	waited(&read, waitsOf(stored), false, read.EndedAt)
-	lacks := i.detail(ctx, time.Minute, from, &read, made)
-	whole := record(run.Key, &read)
+	keepKnown(&read.Run, stored)
+	waited(&read.Run, waitsOf(stored), false, read.Run.EndedAt)
+	lacks := i.detail(ctx, time.Minute, &read.Run, read.Calls, made)
+	whole := record(run.Key, &read.Run)
 	whole.Layers = overlaid(stored.Layers, made.layers)
 	whole.Details, whole.Complete = richer(stored.Details, made.details), lacks == nil
 	if lacks != nil {
@@ -271,7 +271,7 @@ func (i *intake) take(ctx context.Context, run store.Run) error {
 		return i.store(ctx, whole)
 	}
 	whole.Graphs, whole.Signatures = made.graphs, made.signatures
-	err = i.explain(ctx, whole, read.Project, runs.Calls(from))
+	err = i.explain(ctx, whole, read.Run.Project, read.Calls)
 	i.keeps(run.Key, err)
 	if err != nil {
 		return err

@@ -135,8 +135,19 @@ type run struct {
 	pending []*stage
 }
 
+// Reading is a run, and what else is known of its parts from the same reading.
+type Reading struct {
+	Run boundary.Run
+	// Calls are the BitBake calls of each part. It is empty for one that called BitBake for nothing.
+	Calls map[string][]*bitbake.Call
+	// On are the parts that go on, by the name of the machine they are on. A build inside a test run comes after that.
+	On map[string][]string
+	// Output is what the test that is on has printed, by the test run that goes on.
+	Output map[string]boundary.TestOutput
+}
+
 // Read reads a run.
-func Read(from Source) boundary.Run {
+func Read(from Source) Reading {
 	r := read(from)
 	out := boundary.Run{
 		Job: from.Job, Run: from.Run, Number: from.Build.Number, Project: cmp.Or(from.Build.Source(), from.Job),
@@ -146,6 +157,7 @@ func Read(from Source) boundary.Run {
 	if !from.Build.Building {
 		out.State, out.EndedAt = Ended(from.Build.Result), from.Build.Timestamp+console.Time(from.Build.Duration)
 	}
+	all := Reading{Calls: map[string][]*bitbake.Call{}, On: map[string][]string{}, Output: map[string]boundary.TestOutput{}}
 	for _, p := range r.parts {
 		shown := r.shown(p)
 		// The parts are in the order they started, a test run before the builds inside it.
@@ -158,18 +170,16 @@ func Read(from Source) boundary.Run {
 		} else {
 			out.Tests = append(out.Tests, boundary.TestRun{Part: shown, TestPart: p.tests()})
 		}
+		all.Calls[p.key] = append([]*bitbake.Call{}, p.calls...)
+		if p.state == boundary.PartStateRunning {
+			all.On[p.stage.Agent] = append(all.On[p.stage.Agent], p.key)
+			if p.kind == test {
+				all.Output[p.key] = p.output()
+			}
+		}
 	}
-	return out
-}
-
-// Calls gives the BitBake calls of each build of a run, by its part. A build that called BitBake for nothing has an empty list,
-// and one that the log does not show has none.
-func Calls(from Source) map[string][]*bitbake.Call {
-	out := map[string][]*bitbake.Call{}
-	for _, p := range read(from).parts {
-		out[p.key] = append([]*bitbake.Call{}, p.calls...)
-	}
-	return out
+	all.Run = out
+	return all
 }
 
 // Layers gives each layer of a build with its revision; nil when none of its BitBake calls lists them.
@@ -180,22 +190,6 @@ func Layers(calls []*bitbake.Call) map[string]string {
 		}
 	}
 	return nil
-}
-
-// On gives the parts of a run that go on, by the name of the machine they are on, and what the test that is on has
-// printed in each test run among them. A build inside a test run comes after that test run.
-func On(from Source) (parts map[string][]string, output map[string]boundary.TestOutput) {
-	parts, output = map[string][]string{}, map[string]boundary.TestOutput{}
-	for _, p := range read(from).parts {
-		if p.state != boundary.PartStateRunning {
-			continue
-		}
-		parts[p.stage.Agent] = append(parts[p.stage.Agent], p.key)
-		if p.kind == test {
-			output[p.key] = p.output()
-		}
-	}
-	return parts, output
 }
 
 func read(from Source) *run {

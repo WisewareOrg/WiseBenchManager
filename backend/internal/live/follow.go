@@ -56,7 +56,7 @@ func (l *Live) follow(ctx context.Context, run store.Key) *held {
 	h.reading.console.Watched = true
 	h.source = runs.Source{Job: run.Job, Console: h.reading.console}
 	h.source.Build = runs.Build{Number: run.Number, Building: true, Timestamp: console.Time(run.Started.UnixMilli())}
-	h.run = h.read()
+	h.run = &h.read().Run
 	h.run.Jenkins = new(l.jenkins.Page(run.Job, run.Number))
 	l.held[run] = h
 	l.loops.Go(func() {
@@ -83,10 +83,9 @@ func (l *Live) follow(ctx context.Context, run store.Key) *held {
 }
 
 // read puts the run together from what was read last, as it stands now.
-func (h *held) read() *boundary.Run {
+func (h *held) read() *runs.Reading {
 	h.source.Run, h.source.At = strconv.Itoa(h.Number), console.Time(time.Now().UnixMilli())
-	run := runs.Read(h.source)
-	return &run
+	return new(runs.Read(h.source))
 }
 
 // round brings a run up to date and saves it when it stands otherwise than before; done is called once its end is stored.
@@ -99,30 +98,22 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 		h.seen = true
 	}
 	stored, wrong := l.stored(ctx, h)
-	run := h.read()
-	keepKnown(run, h.known)
-	keepKnown(run, stored)
-	l.name(ctx, h, run)
-	cut := l.asListed(h, run, err == nil)
-	waited(run, joined(waitsOf(stored), waitsOf(h.known)), h.whole, h.source.At)
+	read := h.read()
+	run := &read.Run
+	cut := l.complete(ctx, h, run, stored, err == nil)
 	now := record(h.Key, run)
 	now.Details, now.Layers = richer(stored.Details, h.known.Details), overlaid(stored.Layers, h.known.Layers)
 	if h.seen {
-		lacks := l.detail(ctx, patience, h.source, run, h.made)
-		tell(&h.unmade, fmt.Sprintf("the files of %s #%d are not read", h.Job, h.Number), lacks)
-		forget(h.made.details, cut)
+		l.detailed(ctx, h, read, cut)
 		now.Details, now.Graphs = richer(now.Details, h.made.details), maps.Clone(h.made.graphs)
 		now.Layers = overlaid(now.Layers, h.made.layers)
-		// The intake alone stores signatures.
-		clear(h.made.signatures)
 	}
 	// An error here never marks the run as deleted (docs/ARCHITECTURE.md, Reading Jenkins and bakery).
 	unread := h.unread
 	tell(&unread, fmt.Sprintf("%s #%d is not read", h.Job, h.Number), optional(err))
-	on, output := runs.On(h.source)
 	l.set(func() {
 		h.run, h.known = run, &now
-		h.unread, h.on, h.output = unread, on, output
+		h.unread, h.on, h.output = unread, read.On, read.Output
 	})
 	if stands := standing(run) + fmt.Sprint(h.made.as); wrong == nil && stands != h.saved {
 		if wrong = l.save(ctx, now); wrong == nil {
@@ -133,6 +124,26 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 		}
 	}
 	tell(&h.trouble, fmt.Sprintf("%s #%d is not stored", h.Job, h.Number), wrong)
+}
+
+// complete adds to a run as its console and files tell it what the rounds before, the storage and the list of the runs
+// know of it. Read says that Jenkins gave it in this round. It gives the builds that the end cut off.
+func (l *Live) complete(ctx context.Context, h *held, run *boundary.Run, stored *store.Run, read bool) []string {
+	keepKnown(run, h.known)
+	keepKnown(run, stored)
+	l.name(ctx, h, run)
+	cut := l.asListed(h, run, read)
+	waited(run, joined(waitsOf(stored), waitsOf(h.known)), h.whole, h.source.At)
+	return cut
+}
+
+// detailed makes what the builds of a run did that have ended since the round before; cut are those that the end cut off.
+func (l *Live) detailed(ctx context.Context, h *held, read *runs.Reading, cut []string) {
+	lacks := l.detail(ctx, patience, &read.Run, read.Calls, h.made)
+	tell(&h.unmade, fmt.Sprintf("the files of %s #%d are not read", h.Job, h.Number), lacks)
+	forget(h.made.details, cut)
+	// The intake alone stores signatures.
+	clear(h.made.signatures)
 }
 
 // asListed gives a run what the list of the runs knows of it: its page in Jenkins and, where its console does not tell or
@@ -180,7 +191,8 @@ func (l *Live) name(ctx context.Context, h *held, run *boundary.Run) {
 	}
 }
 
-// stored asks the storage once what it has of a run; what it gives is empty at any other time.
+// stored asks the storage what it has of a run, until it has told. In every other round this is empty, since held.known
+// has it from then on.
 func (l *Live) stored(ctx context.Context, h *held) (*store.Run, error) {
 	if h.loaded {
 		return &store.Run{}, nil
