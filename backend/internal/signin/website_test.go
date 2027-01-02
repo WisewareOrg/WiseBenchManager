@@ -16,35 +16,34 @@ var websites = map[string][]string{
 func TestAnotherWebsiteCannotEndASignIn(t *testing.T) {
 	for name, says := range websites {
 		t.Run(name, func(t *testing.T) {
-			h := noPassword(t, inside)
-			token := enter(h, "")
+			e := newEntrance(t)
+			token := e.enter("")
 
-			out := visit(h, "POST", "/auth/logout", token, says...)
+			out := e.visit("POST", "/auth/logout", token, says...)
 
 			if out.Code != http.StatusForbidden || len(out.Result().Cookies()) != 0 {
 				t.Errorf("the sign-out gives %d and the cookies %v, want %d and none", out.Code, out.Result().Cookies(), http.StatusForbidden)
 			}
-			if w := visit(h, "GET", "/a", token); w.Code != http.StatusOK {
+			if w := e.visit("GET", "/a", token); w.Code != http.StatusOK {
 				t.Errorf("the person then gets %d, want %d", w.Code, http.StatusOK)
 			}
 		})
 	}
 }
 
-func TestWhatSomeoneSignedInGetsForbidsBeingShownInsideAnother(t *testing.T) {
-	h := noPassword(t, inside)
+func TestNoOtherWebsiteCanShowAPageInsideItsOwn(t *testing.T) {
+	e := newEntrance(t)
+	for what, c := range map[string]struct {
+		token string
+		want  int
+	}{
+		"a page":           {e.enter(""), http.StatusOK},
+		"the sign-in page": {"", http.StatusUnauthorized},
+	} {
+		w := e.visit("GET", "/a", c.token, "Accept: text/html")
 
-	w := visit(h, "GET", "/a", enter(h, ""))
-
-	if got := w.Header().Get("Content-Security-Policy"); w.Code != http.StatusOK || got != "frame-ancestors 'none'" {
-		t.Errorf("a page is sent with the status %d and the policy %q", w.Code, got)
-	}
-}
-
-func TestTheSignInPageForbidsBeingShownInsideAnother(t *testing.T) {
-	w := visit(noPassword(t, inside), "GET", "/", "", "Accept: text/html")
-
-	if got := w.Header().Get("Content-Security-Policy"); got != "frame-ancestors 'none'" {
-		t.Errorf("the sign-in page is sent with the policy %q", got)
+		if got := w.Header().Get("Content-Security-Policy"); w.Code != c.want || got != "frame-ancestors 'none'" {
+			t.Errorf("%s is sent with the status %d and the policy %q, want %d and that no other may show it", what, w.Code, got, c.want)
+		}
 	}
 }

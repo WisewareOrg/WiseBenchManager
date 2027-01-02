@@ -17,6 +17,7 @@ import (
 // T is what the helpers use of a testing.T, which only a test file may import.
 type T interface {
 	Helper()
+	Errorf(format string, args ...any)
 	Fatal(args ...any)
 	Cleanup(do func())
 }

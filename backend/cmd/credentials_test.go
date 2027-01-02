@@ -3,9 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"crypto/rsa"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -14,7 +12,6 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -24,26 +21,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
-	"github.com/coreos/go-oidc/v3/oidc/oidctest"
 )
-
-// text is what several goroutines write and a test then reads.
-type text struct {
-	mu  sync.Mutex
-	all strings.Builder
-}
-
-func (x *text) Write(more []byte) (int, error) {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	return x.all.Write(more)
-}
-
-func (x *text) String() string {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	return x.all.String()
-}
 
 // how is a way in which a server of the outside fails.
 type how string
@@ -53,51 +31,6 @@ const (
 	refuses how = "refuses"
 	repeats how = "answers with an error that repeats the request"
 )
-
-// signsIn is a provider that signs in whoever comes.
-func signsIn(key *rsa.PrivateKey) http.Handler {
-	var mu sync.Mutex
-	var nonce string
-	mux := http.NewServeMux()
-	says := func(path string, body func(at string, r *http.Request) map[string]any) {
-		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			if err := json.NewEncoder(w).Encode(body("http://"+r.Host, r)); err != nil {
-				panic(err)
-			}
-		})
-	}
-	says("/.well-known/openid-configuration", func(at string, _ *http.Request) map[string]any {
-		return map[string]any{
-			"issuer": at, "authorization_endpoint": at + "/authorize", "token_endpoint": at + "/token", "jwks_uri": at + "/keys",
-			"userinfo_endpoint": at + "/userinfo",
-		}
-	})
-	mux.Handle("/keys", &oidctest.Server{PublicKeys: []oidctest.PublicKey{{PublicKey: key.Public(), KeyID: "k", Algorithm: "RS256"}}})
-	mux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
-		back := r.FormValue("redirect_uri")
-		mu.Lock()
-		nonce = r.FormValue("nonce")
-		mu.Unlock()
-		http.Redirect(w, r, back+"?"+url.Values{"state": {r.FormValue("state")}, "code": {"code"}}.Encode(), http.StatusSeeOther) //nolint:gosec // a mock provider
-	})
-	says("/token", func(at string, r *http.Request) map[string]any {
-		client, _, _ := r.BasicAuth()
-		mu.Lock()
-		defer mu.Unlock()
-		claims, err := json.Marshal(map[string]any{
-			"iss": at, "aud": client, "sub": "dee", "nonce": nonce, "exp": time.Now().Add(time.Minute).Unix(),
-		})
-		if err != nil {
-			panic(err)
-		}
-		return map[string]any{"access_token": "a", "token_type": "Bearer", "id_token": oidctest.SignIDToken(key, "k", "RS256", string(claims))}
-	})
-	says("/userinfo", func(string, *http.Request) map[string]any {
-		return map[string]any{"sub": "dee", "groups": []string{"bench"}}
-	})
-	return mux
-}
 
 // guarded is a house whose servers each ask for a credential of its own, and that keeps all that Souschef says.
 type guarded struct {
@@ -112,8 +45,8 @@ type guarded struct {
 	how     how
 	failed  int
 	// answers are all that the browser was sent, each with its headers, and log all that was logged.
-	answers []*text
-	log     *text
+	answers []*test.Text
+	log     *test.Text
 	// signIns are the sign-ins that were given.
 	signIns []string
 }
@@ -139,25 +72,18 @@ func to(r *http.Request, host string) *http.Request {
 
 func newGuarded(t *testing.T, upstreams *mock.Mock) *guarded {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g := &guarded{house: newHouse(t, upstreams), log: &text{}, credentials: map[string]string{}}
+	g := &guarded{house: newHouse(t, upstreams), log: test.Logged(t), credentials: map[string]string{}}
 	for _, server := range []string{"jenkins", "address-of-jenkins", "bakery", "provider", "database"} {
 		g.credentials[server] = server + "-" + rand.Text()
 	}
-	log.SetOutput(g.log)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
-	signIn := signsIn(key)
+	signIn := mock.NewProvider("http://"+provider, g.credentials["provider"])
 	up := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if g.fails(w, r) {
 			return
 		}
 		_, password, _ := r.BasicAuth()
 		switch {
-		case r.Host == provider && r.URL.Path == "/token" && password != g.credentials["provider"],
-			strings.HasPrefix(r.URL.Path, "/jenkins/") && password != g.credentials["jenkins"],
+		case strings.HasPrefix(r.URL.Path, "/jenkins/") && password != g.credentials["jenkins"],
 			strings.HasPrefix(r.URL.Path, "/bakery/") && password != g.credentials["bakery"]:
 			w.WriteHeader(http.StatusUnauthorized)
 		case r.Host == provider:
@@ -230,7 +156,7 @@ func (g *guarded) RoundTrip(r *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	answer := &text{}
+	answer := &test.Text{}
 	if _, err := fmt.Fprintln(answer, r.Method, r.URL.Path, res.StatusCode, res.Header); err != nil {
 		return nil, err
 	}
@@ -323,7 +249,7 @@ func (g *guarded) assertNothingTold() {
 		if strings.Contains(logged, signIn) {
 			g.t.Errorf("the log tells a sign-in:\n%s", lineWith(logged, signIn))
 		}
-		told := slices.DeleteFunc(slices.Clone(g.answers), func(a *text) bool { return !strings.Contains(a.String(), signIn) })
+		told := slices.DeleteFunc(slices.Clone(g.answers), func(a *test.Text) bool { return !strings.Contains(a.String(), signIn) })
 		if len(told) != 1 {
 			g.t.Errorf("%d answers hold one sign-in, want the one that gives it", len(told))
 		}

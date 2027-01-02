@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"testing"
 	"testing/synctest"
+
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 // repeated is what a request carries of the user and the password in an address.
@@ -91,7 +93,7 @@ func TestTheLogSaysWhyTheProviderCannotBeReached(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				out := logged(t)
+				out := test.Logged(t)
 				s, err := New(settings(map[string]string{
 					"OIDC_ISSUER": "https://" + as + "@id.example.com", "OIDC_CLIENT_ID": "souschef", "OIDC_CLIENT_SECRET": "secret",
 					"SOUSCHEF_PUBLIC_URL": here,

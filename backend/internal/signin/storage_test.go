@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
@@ -31,7 +32,41 @@ func newEntrance(t *testing.T) *entrance {
 // nothing at its end either.
 func (e *entrance) startsAgain() {
 	e.t.Helper()
-	e.Handler = noPasswordOn(e.t, storageAt(e.t, e.database), inside)
+	s, err := New(settings(map[string]string{"SOUSCHEF_DEV_LOGIN": "1"}), http.DefaultTransport)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.Handler = s.Guard(storageAt(e.t, e.database), http.HandlerFunc(inside))
+}
+
+func storageAt(t *testing.T, address string) *store.Store {
+	t.Helper()
+	past, err := store.Open(t.Context(), address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(past.Close)
+	return past
+}
+
+// visit asks in the same goroutine, so that a mock clock can run.
+func (e *entrance) visit(method, at, token string, header ...string) *httptest.ResponseRecorder {
+	r := httptest.NewRequestWithContext(context.Background(), method, at, nil)
+	if token != "" {
+		r.AddCookie(&http.Cookie{Name: "souschef-session", Value: token}) //nolint:gosec // the browser's side of it
+	}
+	for _, h := range header {
+		name, value, _ := strings.Cut(h, ": ")
+		r.Header.Set(name, value)
+	}
+	w := httptest.NewRecorder()
+	e.ServeHTTP(w, r)
+	return w
+}
+
+// enter signs in, from a browser that had a sign-in or none, and gives the new one.
+func (e *entrance) enter(token string) string {
+	return e.visit(http.MethodPost, "/auth/no-password", token).Result().Cookies()[0].Value
 }
 
 // opens opens a screen that stays open until the test ends, and that nobody touches.
@@ -52,11 +87,11 @@ func (e *entrance) opens(token string) {
 }
 
 // asks is the status that a request with a sign-in gets.
-func (e *entrance) asks(token string) int { return visit(e, http.MethodGet, "/a", token).Code }
+func (e *entrance) asks(token string) int { return e.visit(http.MethodGet, "/a", token).Code }
 
 // leaves signs out, and gives what the browser then has of the sign-in.
 func (e *entrance) leaves(token string) string {
-	return visit(e, http.MethodPost, "/auth/logout", token).Result().Cookies()[0].Value
+	return e.visit(http.MethodPost, "/auth/logout", token).Result().Cookies()[0].Value
 }
 
 // stored are the sign-ins in the database.
@@ -67,7 +102,7 @@ func (e *entrance) stored() []string {
 
 func (e *entrance) assertNobodyCanSignIn() {
 	e.t.Helper()
-	if w := visit(e, http.MethodPost, "/auth/no-password", ""); w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), written(noStorage)) {
+	if w := e.visit(http.MethodPost, "/auth/no-password", ""); w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), written(noStorage)) {
 		e.t.Errorf("a new sign-in gives %d %s, want %d and %q", w.Code, w.Body, http.StatusServiceUnavailable, noStorage)
 	}
 }
@@ -81,7 +116,7 @@ func (e *entrance) assertGets(who, token string, want int) {
 
 func TestASignInOutlivesARestartAndNothingStoredIsOne(t *testing.T) {
 	e := newEntrance(t)
-	token := enter(e, "")
+	token := e.enter("")
 	rows := e.stored()
 	if len(rows) != 1 {
 		t.Fatalf("the storage has the sign-ins %q, want one", rows)
@@ -100,7 +135,7 @@ func TestASignInOutlivesARestartAndNothingStoredIsOne(t *testing.T) {
 func TestAnOpenScreenCountsAsUseWhenSouschefIsCutOff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEntrance(t)
-		token := enter(e, "")
+		token := e.enter("")
 		e.opens(token)
 		time.Sleep(3 * time.Hour)
 		synctest.Wait()
@@ -122,14 +157,14 @@ func TestASignInThatHasEndedIsNotKept(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				e := newEntrance(t)
-				token := enter(e, "")
+				token := e.enter("")
 				if c.open {
 					e.opens(token)
 				}
 				old := e.stored()
 				time.Sleep(c.age)
 
-				enter(e, "")
+				e.enter("")
 
 				if rows := e.stored(); len(old) != 1 || len(rows) != 1 || rows[0] == old[0] {
 					t.Errorf("the storage has the sign-ins %q after %q, want the new one alone", rows, old)
@@ -142,7 +177,7 @@ func TestASignInThatHasEndedIsNotKept(t *testing.T) {
 func TestAScreenIsOpenWhileTheStorageOnlyReads(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEntrance(t)
-		token := enter(e, "")
+		token := e.enter("")
 		e.opens(token)
 		time.Sleep(10 * time.Second)
 
@@ -163,7 +198,7 @@ func TestAScreenIsOpenWhileTheStorageOnlyReads(t *testing.T) {
 func TestSignInsWhileTheStorageIsGone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEntrance(t)
-		leaves, remains := enter(e, ""), enter(e, "")
+		leaves, remains := e.enter(""), e.enter("")
 		if rows := e.stored(); len(rows) != 2 {
 			t.Fatalf("the storage has the sign-ins %q, want two", rows)
 		}
@@ -190,18 +225,18 @@ func TestSignInsWhileTheStorageIsGone(t *testing.T) {
 func TestASignInThatCannotBeLookedUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEntrance(t)
-		token := enter(e, "")
+		token := e.enter("")
 		e.startsAgain()
 		back := test.Gone(t, e.database)
 
 		for accept, c := range map[string]struct{ kind, says string }{
 			"text/html": {"text/html; charset=utf-8", written(noStorage)}, "application/json": {"text/plain; charset=utf-8", noStorage},
 		} {
-			w := visit(e, http.MethodGet, "/", token, "Accept: "+accept)
+			w := e.visit(http.MethodGet, "/", token, "Accept: "+accept)
 			if kind := w.Header().Get("Content-Type"); w.Code != http.StatusServiceUnavailable || kind != c.kind || !strings.Contains(w.Body.String(), c.says) {
 				t.Errorf("who asks for %s gets %d %s %s, want %d %s and %q", accept, w.Code, kind, w.Body, http.StatusServiceUnavailable, c.kind, c.says)
 			}
-			if w := visit(e, http.MethodGet, "/", "", "Accept: "+accept); w.Code != http.StatusUnauthorized {
+			if w := e.visit(http.MethodGet, "/", "", "Accept: "+accept); w.Code != http.StatusUnauthorized {
 				t.Errorf("who has no cookie and asks for %s gets %d, want %d", accept, w.Code, http.StatusUnauthorized)
 			}
 		}
@@ -221,7 +256,7 @@ func TestSigningOutIsTheFirstThingAfterARestart(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				e := newEntrance(t)
-				token := enter(e, "")
+				token := e.enter("")
 				e.startsAgain()
 
 				back := trouble(e)

@@ -11,11 +11,7 @@ rationale: |
   not see.
 ref: ''
 references:
-- keyword: func TestWhatSomeoneSignedInGetsForbidsBeingShownInsideAnother
-  path: backend/internal/signin/website_test.go
-  sha: c3927e091f3f93e9ea299ea00d1b3ea1026fab45747a5a59ae31ace0b735e6c6
-  type: file
-- keyword: func TestTheSignInPageForbidsBeingShownInsideAnother
+- keyword: func TestNoOtherWebsiteCanShowAPageInsideItsOwn
   path: backend/internal/signin/website_test.go
   sha: c3927e091f3f93e9ea299ea00d1b3ea1026fab45747a5a59ae31ace0b735e6c6
   type: file
