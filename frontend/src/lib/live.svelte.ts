@@ -87,8 +87,8 @@ export class Live {
 
   /**
    * Asks something of the past for as long as the component that asks is there, and again whenever the past or what the
-   * question reads has changed, or the server is back. `latest` is undefined until there is an answer, and an older one until there is a newer.
-   * The question is given it too.
+   * question reads has changed, or the server is back. `latest` is undefined until there is an answer, and an older one
+   * until there is a newer. The question is given it too.
    */
   ask<T>(question: (latest: T | undefined) => Promise<T>): { readonly latest: T | undefined } {
     let latest = $state.raw<T>();
