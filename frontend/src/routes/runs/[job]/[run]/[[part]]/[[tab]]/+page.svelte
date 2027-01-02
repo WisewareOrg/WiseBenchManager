@@ -15,8 +15,12 @@
 
   const job = $derived(params.job);
   const number = $derived(params.run);
+  const named = (): string[] => [job, number];
   /** What was read of the run that the address names, so nothing once it names another. */
-  let read = $derived<{ of: string[]; run?: Run; trouble: string }>({ of: [job, number], trouble: '' });
+  let read = $derived.by<{ run?: Run; trouble: string }>(() => {
+    void named();
+    return { trouble: '' };
+  });
   const run = $derived(read.run);
   /** Why there is no run to show; empty while it is on its way. */
   const trouble = $derived(read.trouble);
