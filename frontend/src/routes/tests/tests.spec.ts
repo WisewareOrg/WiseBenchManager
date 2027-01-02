@@ -127,6 +127,7 @@ test('draws each test higher the longer it took, and one that failed as high as 
 test('opens a test run that failed to its failures and their reasons, one at a time', async ({ page, souschef }) => {
   const failures = [
     { test: 'checks/board/test_power.py::test_dries[TST034]', name: 'test_dries[TST034]', reason: 'assert 61.8 < 60' },
+    { test: 'checks/board/test_wear.py::test_dries[TST034]', name: 'test_dries[TST034]', reason: 'wet' },
     { test: 'holds', name: 'test_holds', reason: null },
   ];
   gives(souschef, [failed(3, { part: 'apple.b', failures }), failed(2), row(1)]);
@@ -140,7 +141,11 @@ test('opens a test run that failed to its failures and their reasons, one at a t
   await third.click();
 
   await expect(third).toHaveAttribute('aria-expanded', 'true');
-  expect(await lines(shown)).toEqual(['Dries TST034 test_power.py assert 61.8 < 60', 'Holds reason not recorded']);
+  expect(await lines(shown)).toEqual([
+    'Dries TST034 test_power.py assert 61.8 < 60',
+    'Dries TST034 test_wear.py wet',
+    'Holds reason not recorded',
+  ]);
   await expect(list(page).getByRole('link', { name: 'Open the run' })).toHaveAttribute(
     'href',
     runPage('orchard', '3', 'apple.b'),

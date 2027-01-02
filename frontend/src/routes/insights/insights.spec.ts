@@ -199,7 +199,7 @@ test('shows the tests in the order given, with their file, their share of passes
         test: 'checks/board/test_wear.py::test_boots',
         passes: 29,
         runs: 50,
-        latest: outcomes('skipped', 'passed'),
+        latest: outcomes('skipped', 'failed'),
       }),
       reliability({
         test: 'dries',
@@ -208,7 +208,8 @@ test('shows the tests in the order given, with their file, their share of passes
         runs: 2,
         latest: outcomes('failed', 'error'),
       }),
-      reliability({ passes: 50, runs: 50, latest: outcomes('passed') }),
+      reliability({ passes: 49, runs: 50, latest: outcomes('failed') }),
+      reliability({ test: 'holds', name: 'test_holds', passes: 50, runs: 50, latest: outcomes('passed') }),
       reliability({ test: 'lasts', name: 'test_lasts', passes: 2, runs: 3, latest: outcomes('passed') }),
     ],
   });
@@ -219,9 +220,10 @@ test('shows the tests in the order given, with their file, their share of passes
   await expect
     .poll(() => lines(rows(least(page), 'Tests')))
     .toEqual([
-      `${ended(1, 'skipped')} ${ended(2, 'passed')} Boots test_wear.py 58 %`,
+      `${ended(1, 'skipped')} ${ended(2, 'failed')} Boots test_wear.py 58 %`,
       `${ended(1, 'failed')} ${ended(2, 'error')} Dries TST034 0 %`,
-      `${ended(1, 'passed')} Boots test_power.py 100 %`,
+      `${ended(1, 'failed')} Boots test_power.py 98 %`,
+      `${ended(1, 'passed')} Holds 100 %`,
       `${ended(1, 'passed')} Lasts 66 %`,
     ]);
 });
@@ -395,6 +397,12 @@ test('draws every test in every run, the runs in the order they started', async 
         ],
       }),
       reliability({
+        test: 'checks/board/test_power.py::test_dries[TST034]',
+        name: 'test_dries[TST034]',
+        latest: [{ ...newest, outcome: 'failed' }],
+      }),
+      reliability({ test: 'holds', name: 'test_holds', latest: [{ ...newest, outcome: 'failed' }] }),
+      reliability({
         test: 'lints',
         name: 'test_lints',
         label: 'Host tests',
@@ -416,6 +424,10 @@ test('draws every test in every run, the runs in the order they started', async 
       `${test}, orchard #2, 14 Jan 2030, 11:00, ${third}`,
     ].join(' ');
   const dries = cells('Dries TST034', 'failed', 'not in this run', 'passed');
+  const others = [
+    `${cells('Dries TST034', 'not in this run', 'not in this run', 'failed')} Dries TST034 test_power.py`,
+    `${cells('Holds', 'not in this run', 'not in this run', 'failed')} Holds`,
+  ];
   const boots = cells('Boots', 'passed', 'skipped', 'passed');
   const lints = cells('Lints', 'not in this run', 'not in this run', 'passed');
   await page.goto(HERE);
@@ -425,6 +437,7 @@ test('draws every test in every run, the runs in the order they started', async 
   await expect(rows(every(page), 'Runs')).toHaveText(['orchard #1', 'nightly #1', 'orchard #2']);
   expect(await lines(rows(every(page), 'Board tests')), 'only a test that failed has its name and its file').toEqual([
     `${dries} Dries TST034 test_wear.py`,
+    ...others,
     boots,
   ]);
   expect(await lines(rows(every(page), 'Host tests'))).toEqual([lints]);
@@ -434,7 +447,7 @@ test('draws every test in every run, the runs in the order they started', async 
 
   await expect
     .poll(() => lines(rows(every(page), 'Board tests')))
-    .toEqual([`${dries} Dries TST034 test_wear.py`, `${boots} Boots test_power.py`]);
+    .toEqual([`${dries} Dries TST034 test_wear.py`, ...others, `${boots} Boots test_power.py`]);
   expect(await lines(rows(every(page), 'Host tests'))).toEqual([`${lints} Lints`]);
 });
 

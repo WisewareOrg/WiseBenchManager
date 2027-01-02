@@ -216,24 +216,42 @@ test('shows every result of a past test run in the order they ran, and each fail
   const long = 'the arm is down\n\nassert 61.8 < 60';
   const results = [
     result({ name: 'test_back_after_a_fault[TST034]', order: 3, outcome: 'failed', ms: 62_000, reason: long }),
-    result({ name: 'test_holds', order: 4, outcome: 'error', ms: 5000, reason: 'the rig is gone' }),
+    result({
+      test: 'holds',
+      file: '',
+      name: 'test_holds',
+      order: 4,
+      outcome: 'error',
+      ms: 5000,
+      reason: 'the rig is gone',
+    }),
     result({ name: 'test_starts', order: 1 }),
     result({ name: 'test_dries', order: 2, outcome: 'skipped', ms: null }),
     result({ name: 'test_climbs', order: 5, ms: 2000 }),
+    result({
+      test: 'checks/board/test_wear.py::test_back_after_a_fault[TST034]',
+      file: 'checks/board/test_wear.py',
+      name: 'test_back_after_a_fault[TST034]',
+      order: 6,
+      outcome: 'failed',
+      ms: 3000,
+      reason: 'wet',
+    }),
   ];
   gives(
     souschef,
-    ended({ state: 'failed', tests: [testRun({ state: 'failed', durationMs: 71_000, total: 5, results })] }),
+    ended({ state: 'failed', tests: [testRun({ state: 'failed', durationMs: 71_000, total: 6, results })] }),
   );
   await page.goto(runPage(JOB, '7'));
   const shown = panel(page, 'Board tests apple');
-  for (const text of ['1 m 11 s', '2 of 4', '2 failed', '1 skipped']) await expect(shown).toContainText(text);
+  for (const text of ['1 m 11 s', '2 of 5', '3 failed', '1 skipped']) await expect(shown).toContainText(text);
   expect(await lines(rows(shown, 'Results'))).toEqual([
     'passed 1 Starts test_power.py 41 s',
     'skipped 2 Dries test_power.py skipped',
     'failed 3 Back after a fault TST034 test_power.py 1 m 02 s the arm is down assert 61.8 < 60',
-    'error 4 Holds test_power.py 5 s the rig is gone',
+    'error 4 Holds 5 s the rig is gone',
     'passed 5 Climbs test_power.py 2 s',
+    'failed 6 Back after a fault TST034 test_wear.py 3 s wet',
   ]);
   const bars = shown.getByRole('group', { name: 'Time of each test' }).getByRole('button');
   expect(await labels(bars)).toEqual([
@@ -242,6 +260,7 @@ test('shows every result of a past test run in the order they ran, and each fail
     'Back after a fault TST034, failed, 1 m 02 s',
     'Holds, error, 5 s',
     'Climbs, passed, 2 s',
+    'Back after a fault TST034, failed, 3 s',
   ]);
   await expect(rows(shown, 'Key')).toHaveText(['passed', 'failed', 'skipped']);
 });
