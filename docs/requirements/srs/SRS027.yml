@@ -12,7 +12,7 @@ rationale: |
   is broken can place a value.
 ref: ''
 reviewed: Qm6gRkUzKglDP3crFN32300Dho_RlwO3ZESayT6KAuM=
-status: proposed
+status: accepted
 text: |
   For each project and kind of machine, Souschef shall rank the measured values with a limit, of the
   tests held there by any past run in the 30 days up to the latest past run that held a test there,

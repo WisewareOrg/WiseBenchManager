@@ -11,7 +11,7 @@ rationale: |
   for a test of the one ranking that holds every value with a limit.
 ref: ''
 reviewed: bfo4OsoqochNBDezFdrsdkvd4zJ8hKrV2105l0a7qEY=
-status: proposed
+status: accepted
 text: |
   Given measured values beyond, exactly at and inside a limit of zero, for limits that are a maximum
   and limits that are a minimum, in each case with and without a second limit other than zero, among

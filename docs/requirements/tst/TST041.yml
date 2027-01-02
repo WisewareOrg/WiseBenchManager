@@ -11,7 +11,7 @@ rationale: |
   a test of the one ranking that holds every value with a limit.
 ref: ''
 reviewed: maRX71ZJ9SE2vCbjwFL7zC1SOGbHuN9B4zdWX9qMcSk=
-status: proposed
+status: accepted
 text: |
   Given measured values of two projects in different units, some beyond a limit, one exactly at its
   limit and some inside, for limits that are a maximum, limits that are a minimum, values that have
