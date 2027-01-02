@@ -351,7 +351,7 @@ func TestWorkWithoutTimesInItsLogFallsSilent(t *testing.T) {
 }
 
 func TestTheLogGoesWhileABuildRuns(t *testing.T) {
-	const oddFile = "lib-1.0-r0 do_package: odd file"
+	const log, oddFile = "/jenkins/job/apple/1/logText", "lib-1.0-r0 do_package: odd file"
 	bakes := func(says ...string) func(m *mock.Mock) *mock.Run {
 		return func(m *mock.Mock) *mock.Run {
 			apple := m.Bakes("apple", orchard)
@@ -383,7 +383,12 @@ func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 		run.End("SUCCESS")
 		h.start()
 	}
-	vanishes := func(_ *reader, run *mock.Run) { run.Delete() }
+	// The log is there once more before all of the run goes at once.
+	vanishes := func(h *reader, run *mock.Run) {
+		h.mock.Mend(log)
+		h.wait()
+		run.Delete()
+	}
 	for name, c := range map[string]struct {
 		runs func(m *mock.Mock) *mock.Run
 		// then is what happens once the log is gone; nil for nothing.
@@ -415,7 +420,7 @@ func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 				run := c.runs(h.mock)
 				h.wait()
 
-				h.mock.Fail("/jenkins/job/apple/1/logText", mock.Lacks)
+				h.mock.Fail(log, mock.Lacks)
 				time.Sleep(time.Minute)
 				h.wait()
 				if c.then != nil {
