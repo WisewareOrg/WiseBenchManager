@@ -407,26 +407,42 @@ for (const [name, { tab, title, list = title, few, first, of }] of Object.entrie
   });
 }
 
-/** Panels that can be empty, and what each says then. */
-const EMPTY: Record<string, { tab?: string; title: string; holds: 'steps' | 'outputs' | 'warnings'; says: string }> = {
-  steps: { title: 'Timeline', holds: 'steps', says: 'No step ran.' },
+/** Panels that can be empty, what each says then, and the builds that have nothing and that recorded nothing. */
+const EMPTY: Record<
+  string,
+  {
+    tab?: string;
+    title: string;
+    says: string;
+    nothing: Parameters<typeof baked>;
+    unrecorded: Parameters<typeof baked>;
+  }
+> = {
+  steps: { title: 'Timeline', says: 'No step ran.', nothing: [{ steps: [] }], unrecorded: [{ steps: null }] },
   'outputs made again': {
     tab: 'caches',
     title: 'Outputs made again',
-    holds: 'outputs',
     says: 'No output was made again.',
+    nothing: [{ outputs: [] }],
+    unrecorded: [{ outputs: null }],
   },
-  warnings: { tab: 'warnings', title: 'Warnings', holds: 'warnings', says: 'None.' },
+  warnings: {
+    tab: 'warnings',
+    title: 'Warnings',
+    says: 'None.',
+    nothing: [{}, { warnings: [] }],
+    unrecorded: [{}, { warnings: null }],
+  },
 };
-for (const [name, { tab, title, holds, says }] of Object.entries(EMPTY)) {
+for (const [name, { tab, title, says, nothing, unrecorded }] of Object.entries(EMPTY)) {
   test(`tells a build without ${name} from one of which they are not known`, async ({ page, souschef }) => {
     const shown = panel(page, title);
-    gives(souschef, { [holds]: [] }, { [holds]: [] });
+    gives(souschef, ...nothing);
     await page.goto(runPage(JOB, '7', PART, tab));
     await expect(shown).toContainText(says);
     await expect(tabs(page).last()).toHaveText('Warnings');
 
-    gives(souschef, { [holds]: null }, { [holds]: null });
+    gives(souschef, ...unrecorded);
     souschef.send('status', status({ history: 2 }));
 
     await expect(shown).toContainText('Not recorded');
