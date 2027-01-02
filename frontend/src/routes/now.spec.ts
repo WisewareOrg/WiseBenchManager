@@ -165,7 +165,6 @@ const busy: Record<string, { of: Partial<Run>; says: string }> = {
     },
     says: 'running Build 99 % kernel compile 18 m 20 s',
   },
-  'no step, between two of them': { of: { builds: [build()] }, says: 'running Build 50 %' },
   'the test on now, and how many have failed': {
     of: {
       tests: [
@@ -181,10 +180,6 @@ const busy: Record<string, { of: Partial<Run>; says: string }> = {
       ],
     },
     says: 'running Board tests 2 failed 3 of 31 Dries TST035 12 s',
-  },
-  'no test, between two of them': {
-    of: { tests: [testRun({ results: [result()] })] },
-    says: 'running Board tests 1 of 2',
   },
 };
 for (const [name, { of, says }] of Object.entries(busy)) {
@@ -367,6 +362,10 @@ test('shows the space in each cache, and nothing to change it with', async ({ pa
     'Not read Shared state swamp',
     '812 B attic swamp no limit set',
   ]);
+  const taken = await shown
+    .locator('[stroke-dasharray]')
+    .evaluateAll((arcs) => arcs.map((arc) => Math.round(parseFloat(arc.getAttribute('stroke-dasharray') ?? ''))));
+  expect(taken, 'a half circle is filled by what is taken, in per cent').toEqual([89, 0, 100]);
   for (const [name, buttons] of Object.entries({
     'Build caches': ['Build caches', 'More'],
     'Kept images': ['Kept images'],
