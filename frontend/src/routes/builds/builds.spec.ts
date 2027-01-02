@@ -7,7 +7,7 @@ import {
   type ProductHistory,
 } from '../../lib/boundary';
 import { buildsPage, runPage } from '../../../tests/support/addresses';
-import { lines } from '../../../tests/support/reading';
+import { lines, panel, rows as rowsOf, told } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
 import { at, buildRow, commit, pastBuild, project, status } from '../../../tests/support/views';
 
@@ -19,18 +19,13 @@ const ROWS = getGetBuildsUrl(ORCHARD.project, 'apple', '0');
 const OLDER = getGetBuildsUrl(ORCHARD.project, 'apple', 'older');
 const historyOf = (product: string): string => getGetProductUrl(ORCHARD.project, 'apple', product);
 
-const times = (page: Page): Locator => page.getByRole('region', { name: 'Build time', exact: true });
-const list = (page: Page): Locator => page.getByRole('region', { name: 'Builds, run by run', exact: true });
-const rows = (page: Page): Locator => list(page).getByRole('list', { name: 'Builds' }).getByRole('listitem');
-const failedSteps = (page: Page): Locator =>
-  list(page).getByRole('list', { name: 'Failed steps' }).getByRole('listitem');
+const times = (page: Page): Locator => panel(page, 'Build time');
+const list = (page: Page): Locator => panel(page, 'Builds, run by run');
+const rows = (page: Page): Locator => rowsOf(list(page), 'Builds');
+const failedSteps = (page: Page): Locator => rowsOf(list(page), 'Failed steps');
 const more = (page: Page): Locator => list(page).getByRole('button', { name: 'More', exact: true });
 /** What each bar of the build times says. */
-const bars = (page: Page): Promise<Array<string | null>> =>
-  times(page)
-    .getByRole('group', { name: 'Build time', exact: true })
-    .getByRole('img')
-    .evaluateAll((all) => all.map((bar) => bar.getAttribute('aria-label')));
+const bars = (page: Page): Promise<Array<string | null>> => told(times(page), 'Build time');
 /** A build by the number of its run. */
 const row = (number: number, over: Partial<BuildRow> = {}): BuildRow =>
   buildRow({ run: String(number), number, products: [IMAGE], ...over });
@@ -39,8 +34,7 @@ const gives = (souschef: Souschef, all: BuildRow[], builds: ProductHistory['buil
   souschef.answers({ [ROWS]: { rows: all, next: null }, [historyOf(IMAGE.name)]: { builds } });
 };
 
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
+test.beforeEach(({ souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 

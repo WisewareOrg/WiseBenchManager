@@ -8,9 +8,9 @@ import {
   type SoftwareHistory,
 } from '../../lib/boundary';
 import { imagesPage, runPage } from '../../../tests/support/addresses';
-import { lines } from '../../../tests/support/reading';
+import { lines, panel, rows, told } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
-import { at, commit, imageHistory, imageRow, pastImage, project, status } from '../../../tests/support/views';
+import { commit, imageHistory, imageRow, pastImage, project, status } from '../../../tests/support/views';
 
 const IMAGE = 'orchard-image';
 const ORCHARD = project({ machines: [{ machine: 'apple', products: [{ name: IMAGE, image: true }] }] });
@@ -19,16 +19,7 @@ const ROWS = getGetImagesUrl(ORCHARD.project, 'apple', '0');
 const historyOf = (name: string): string => getGetImageUrl(ORCHARD.project, 'apple', name);
 const MIB = 2 ** 20;
 
-const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
 const list = (page: Page): Locator => panel(page, 'Images, run by run');
-const rows = (within: Locator, name: string): Locator =>
-  within.getByRole('list', { name, exact: true }).getByRole('listitem');
-/** What each picture of a graph says. */
-const told = (within: Locator, graph: string): Promise<Array<string | null>> =>
-  within
-    .getByRole('group', { name: graph, exact: true })
-    .getByRole('img')
-    .evaluateAll((all) => all.map((picture) => picture.getAttribute('aria-label')));
 /** Shows the software, which is folded at first. */
 async function unfold(page: Page): Promise<Locator> {
   const software = panel(page, 'Software in the newest image');
@@ -51,8 +42,7 @@ const piece = (software: string, version: string | null, ...sizes: Array<number 
   bytes: sizes.map((mib) => mib && mib * MIB),
 });
 
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
+test.beforeEach(({ souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 

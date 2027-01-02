@@ -74,8 +74,7 @@ const gives = (souschef: Souschef, ...projects: Array<ReturnType<typeof project>
   }
 };
 
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
+test.beforeEach(({ souschef }) => {
   souschef.send('now', now());
   gives(souschef, ORCHARD);
 });

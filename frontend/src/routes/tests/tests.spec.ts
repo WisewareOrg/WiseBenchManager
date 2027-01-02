@@ -8,7 +8,7 @@ import {
   type TestRow,
 } from '../../lib/boundary';
 import { runPage, testPage, testsPage } from '../../../tests/support/addresses';
-import { lines } from '../../../tests/support/reading';
+import { lines, panel, rows } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
 import { at, latestResult, project, status, testRow } from '../../../tests/support/views';
 
@@ -18,10 +18,8 @@ const ROWS = getGetTestsUrl(ORCHARD.project, 'apple', '0');
 const OLDER = getGetTestsUrl(ORCHARD.project, 'apple', 'older');
 const LATEST = getGetLatestUrl(ORCHARD.project, 'apple');
 
-const latest = (page: Page): Locator => page.getByRole('region', { name: 'Latest results', exact: true });
-const list = (page: Page): Locator => page.getByRole('region', { name: 'Tests, run by run', exact: true });
-const rows = (within: Locator, name: string): Locator =>
-  within.getByRole('list', { name, exact: true }).getByRole('listitem');
+const latest = (page: Page): Locator => panel(page, 'Latest results');
+const list = (page: Page): Locator => panel(page, 'Tests, run by run');
 const press = (page: Page, name: string): Locator => list(page).getByRole('button', { name, exact: true });
 /** A test run by the number of its run. */
 const row = (number: number, over: Partial<TestRow> = {}): TestRow => testRow({ run: String(number), number, ...over });
@@ -40,8 +38,7 @@ const gives = (souschef: Souschef, all: TestRow[], results: LatestResult[] = [])
   souschef.answers({ [ROWS]: { rows: all, next: null }, [LATEST]: results });
 };
 
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
+test.beforeEach(({ souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 

@@ -35,6 +35,7 @@ import {
   runPage,
   testsPage,
 } from '../../tests/support/addresses';
+import { panel } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { scriptedAt, withScripts } from '../../tests/support/scripts';
 import { standingOut } from '../../tests/support/standing-out';
@@ -74,8 +75,7 @@ import {
 const IMAGE = { name: 'orchard-image', image: true };
 const ORCHARD = project({ machines: [{ machine: 'apple', products: [IMAGE] }] });
 
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
+test.beforeEach(({ souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 
@@ -847,8 +847,7 @@ for (const [name, { at: address, given, says }] of Object.entries(gaps)) {
     await page.goto(address);
 
     for (const [title, words] of Object.entries(says)) {
-      const panel = page.getByRole('region', { name: title, exact: true });
-      for (const text of words) await expect(panel).toContainText(text, { useInnerText: true });
+      for (const text of words) await expect(panel(page, title)).toContainText(text, { useInnerText: true });
     }
     await expect(page.getByRole('main')).not.toContainText(MADE_UP, { useInnerText: true });
     await expect(page.getByRole('main')).not.toContainText('Nothing is running or waiting.');
@@ -915,9 +914,8 @@ for (const [name, { at: address, given, opens, has }] of Object.entries(messages
     if (opens !== undefined) await page.getByRole('button', { name: opens }).click();
 
     for (const [title, message] of Object.entries(has)) {
-      const panel = page.getByRole('region', { name: title, exact: true });
-      await expect(panel).toContainText(message, { useInnerText: true });
-      await expect(panel).not.toContainText(message === ROPE ? LADDER : ROPE, { useInnerText: true });
+      await expect(panel(page, title)).toContainText(message, { useInnerText: true });
+      await expect(panel(page, title)).not.toContainText(message === ROPE ? LADDER : ROPE, { useInnerText: true });
     }
   });
 }

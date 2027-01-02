@@ -6,14 +6,13 @@ import {
   type Cause,
   getGetBuildUrl,
   getGetDependenciesUrl,
-  getGetProjectsUrl,
   getGetRunUrl,
   type Graph,
   type ProductLayers,
   type Rebuilt,
 } from '../lib/boundary';
 import { livePage, runPage } from '../../tests/support/addresses';
-import { lines } from '../../tests/support/reading';
+import { lines, panel } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { at, build, detail, ended, run, step } from '../../tests/support/views';
 
@@ -67,7 +66,6 @@ const gives = (souschef: Souschef, of: Partial<BuildDetail>, needs: Graph = GRAP
   });
 };
 
-const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
 const offs = (page: Page): Locator => panel(page, 'What set it off').getByRole('listitem').getByRole('button');
 const made = (page: Page): Locator => panel(page, 'Made again').getByRole('listitem').getByRole('button');
 const nodes = (page: Page): Locator => page.getByRole('group', { name: /^Dependencies of / }).getByRole('button');
@@ -86,11 +84,6 @@ const columns = (page: Page): Promise<string[][]> =>
     }
     return [...found].sort(([a], [b]) => a - b).map(([, names]) => names.sort());
   });
-
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
-  souschef.answers({ [getGetProjectsUrl()]: [] });
-});
 
 test('tells what set the work off, and how it came to the piece that took the longest', async ({ page, souschef }) => {
   gives(souschef, { rebuilt: REBUILT });

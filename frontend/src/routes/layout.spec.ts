@@ -1,14 +1,10 @@
 import { getGetBuildsUrl, getGetProjectsUrl } from '../lib/boundary';
 import { buildsPage } from '../../tests/support/addresses';
-import { lines } from '../../tests/support/reading';
+import { lines, panel } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { at, buildRow, cache, now, project, run, status } from '../../tests/support/views';
 
 const LOST = 'Souschef has not answered since 12:00. What is shown may be out of date.';
-
-test.beforeEach(({ souschef }) => {
-  souschef.answers({ [getGetProjectsUrl()]: [] });
-});
 
 for (const [width, viewport] of Object.entries({
   desktop: { width: 1440, height: 900 },
@@ -95,6 +91,7 @@ for (const [name, { lose, met }] of Object.entries(troubles)) {
 }
 
 test('says so while the stream is silent', async ({ page, souschef }) => {
+  await page.clock.setSystemTime(at('12:00:00'));
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.getByText(LOST)).toBeHidden();
@@ -166,7 +163,7 @@ for (const [name, { of, says }] of Object.entries(statements)) {
 }
 
 test('says of one cache alone that it may be out of date', async ({ page, souschef }) => {
-  const caches = page.getByRole('region', { name: 'Build caches' }).getByRole('listitem');
+  const caches = panel(page, 'Build caches').getByRole('listitem');
   const other = cache({ kind: 'downloads', bytes: 2 ** 30 });
   const well = ['1.0 GiB Downloads orchard no limit set', '8.7 GiB Shared state orchard no limit set'];
   souschef.send('now', now({ caches: [other, cache()] }));
@@ -198,8 +195,7 @@ const stands: Record<string, { lose: (souschef: Souschef) => void; runs: string 
 };
 for (const [name, { lose, runs }] of Object.entries(stands)) {
   test(`counts no time on that nobody has read, while ${name}`, async ({ page, souschef }) => {
-    const shown = page.getByRole('region', { name: 'orchard #7', exact: true });
-    await page.clock.setFixedTime(at('12:00:00'));
+    const shown = panel(page, 'orchard #7');
     souschef.send('now', now({ runs: [run()] }));
     await page.goto('/');
     await expect(shown).toContainText('running 1 h 00 m');

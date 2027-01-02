@@ -15,6 +15,7 @@ import {
   type PlaywrightWorkerOptions,
   type TestType,
 } from '@playwright/test';
+import { getGetProjectsUrl } from '../../src/lib/boundary';
 import { at, status } from './views';
 
 /** When every test takes place. */
@@ -23,9 +24,9 @@ const NOW = new Date(at('12:00:00'));
 /** What the server sends in place of a page to a browser that is not signed in. */
 const SIGN_IN = '<!doctype html><h1>Souschef</h1><button>Sign in</button>';
 
-/** The server: it answers what a test tells it to, and streams what a test sends. */
+/** The server: it knows no project, answers what a test tells it to, and streams what a test sends. */
 export class Souschef {
-  private readonly bodies = new Map<string, unknown>();
+  private readonly bodies = new Map<string, unknown>([[getGetProjectsUrl(), []]]);
   private readonly failures = new Map<string, number>();
   private readonly held = new Map<string, { body: Promise<unknown>; every: boolean }>();
   private readonly topics = new Map<string, unknown>([['status', status()]]);
@@ -216,7 +217,7 @@ interface Fixtures {
   souschef: Souschef;
 }
 
-/** Playwright's test, with Souschef's server mocked and the browser's clock set to `NOW`. */
+/** Playwright's test, with Souschef's server mocked and the browser's clock standing at `NOW`. */
 export const test: TestType<
   PlaywrightTestArgs & PlaywrightTestOptions & Fixtures,
   PlaywrightWorkerArgs & PlaywrightWorkerOptions
@@ -228,7 +229,7 @@ export const test: TestType<
         souschef.answer(request, response);
       });
       await connect(context, souschef, await listening(server));
-      await context.clock.install({ time: NOW });
+      await context.clock.setFixedTime(NOW);
       const folder = process.env['ISTANBUL_TEMP_DIR'];
       const finish = folder === undefined ? () => Promise.resolve() : await measured(context, folder);
 

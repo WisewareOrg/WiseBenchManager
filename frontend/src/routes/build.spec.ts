@@ -5,13 +5,12 @@ import {
   type BuildImage,
   getGetBuildUrl,
   getGetDependenciesUrl,
-  getGetProjectsUrl,
   getGetRunUrl,
   type Lookups,
   type StepFailure,
 } from '../lib/boundary';
 import { livePage, runPage } from '../../tests/support/addresses';
-import { lines } from '../../tests/support/reading';
+import { lines, panel, rows } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { at, build, buildImage, detail, ended, run, status, step } from '../../tests/support/views';
 
@@ -21,9 +20,6 @@ const DETAIL = getGetBuildUrl(JOB, '7', PART);
 const HERE = runPage(JOB, '7', PART);
 const TOPIC = `run:${JOB}/7`;
 
-const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
-const rows = (within: Locator, list: string): Locator =>
-  within.getByRole('list', { name: list, exact: true }).getByRole('listitem');
 const timeline = (page: Page): Locator => panel(page, 'Timeline');
 /** The pieces of software on the timeline. */
 const pieces = (page: Page): Locator =>
@@ -36,11 +32,6 @@ const gives = (souschef: Souschef, of: Partial<BuildDetail>, over: Partial<Build
     [DETAIL]: detail(of),
   });
 };
-
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
-  souschef.answers({ [getGetProjectsUrl()]: [] });
-});
 
 /** Steps of three pieces, two of them at the same time. */
 const STEPS = [

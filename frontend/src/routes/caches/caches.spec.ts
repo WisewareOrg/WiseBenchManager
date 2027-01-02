@@ -8,9 +8,9 @@ import {
   type SoftwareMadeAgain,
 } from '../../lib/boundary';
 import { cachesPage, runPage } from '../../../tests/support/addresses';
-import { lines } from '../../../tests/support/reading';
+import { lines, panel, rows } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
-import { at, buildRow, madeAgain, project, status } from '../../../tests/support/views';
+import { buildRow, madeAgain, project, status } from '../../../tests/support/views';
 
 const IMAGE = { name: 'orchard-image', image: true };
 const TOOLS = { name: 'tools', image: false };
@@ -20,21 +20,20 @@ const againFor = (machine: string): string => getGetRebuiltUrl(ORCHARD.project, 
 const AGAIN = againFor('apple');
 const buildsOf = (machine: string, before = '0'): string => getGetBuildsUrl(ORCHARD.project, machine, before);
 
-const again = (page: Page): Locator => page.getByRole('region', { name: 'What is made again', exact: true });
-const found = (page: Page): Locator => page.getByRole('region', { name: 'What each build found', exact: true });
-const software = (page: Page): Locator => again(page).getByRole('list', { name: 'Software' }).getByRole('listitem');
-const builds = (page: Page): Locator => found(page).getByRole('list', { name: 'Builds' }).getByRole('listitem');
+const again = (page: Page): Locator => panel(page, 'What is made again');
+const found = (page: Page): Locator => panel(page, 'What each build found');
+const software = (page: Page): Locator => rows(again(page), 'Software');
+const builds = (page: Page): Locator => rows(found(page), 'Builds');
 /** A build of the image, by its number, that found so many of the outputs it looked for. */
 const row = (number: number, lookups: BuildRow['lookups'], over: Partial<BuildRow> = {}): BuildRow =>
   buildRow({ run: String(number), number, products: [IMAGE], lookups, ...over });
 const piece = (name: string, ms: number, runs: number): SoftwareMadeAgain => ({ software: name, ms, runs });
 /** Answers for both panels. */
-const gives = (souschef: Souschef, rows: BuildRow[], made: MadeAgain = madeAgain()): void => {
-  souschef.answers({ [AGAIN]: made, [buildsOf('apple')]: { rows, next: null } });
+const gives = (souschef: Souschef, all: BuildRow[], made: MadeAgain = madeAgain()): void => {
+  souschef.answers({ [AGAIN]: made, [buildsOf('apple')]: { rows: all, next: null } });
 };
 
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
+test.beforeEach(({ souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 

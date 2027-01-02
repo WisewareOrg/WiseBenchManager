@@ -10,7 +10,7 @@ import {
   type Run,
 } from '../lib/boundary';
 import { fileOf, livePage, runPage, testPage } from '../../tests/support/addresses';
-import { lines } from '../../tests/support/reading';
+import { labels, lines, panel, rows } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import {
   at,
@@ -31,9 +31,6 @@ import {
 const JOB = 'group/orchard';
 const TOPIC = `run:${JOB}/7`;
 const LOG = getGetLogUrl(JOB, '7');
-const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
-const rows = (within: Locator, list: string): Locator =>
-  within.getByRole('list', { name: list, exact: true }).getByRole('listitem');
 /** Opens the files of the run, which are folded at first. */
 async function unfold(page: Page): Promise<Locator> {
   const files = panel(page, 'Files of this run');
@@ -45,15 +42,12 @@ async function unfold(page: Page): Promise<Locator> {
 /** The head of the run, which goes by how the run stands. */
 const headOf = (page: Page): Locator => page.getByRole('region', { name: /^(Passed|Failed|Stopped|Running|Unknown)$/ });
 const chosen = (page: Page): Locator => headOf(page).locator('a[aria-current="true"]');
-const labels = (pictures: Locator): Promise<Array<string | null>> =>
-  pictures.evaluateAll((all) => all.map((picture) => picture.getAttribute('aria-label')));
 const gives = (souschef: Souschef, of: Run): void => {
   souschef.answers({ [getGetRunUrl(JOB, '7')]: of });
 };
 
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
-  souschef.answers({ [getGetProjectsUrl()]: [], [getGetBuildUrl(JOB, '7', 'apple.compile')]: detail() });
+test.beforeEach(({ souschef }) => {
+  souschef.answers({ [getGetBuildUrl(JOB, '7', 'apple.compile')]: detail() });
 });
 
 test('shows how a past run and each part of it ended, when, and what each waited for', async ({ page, souschef }) => {

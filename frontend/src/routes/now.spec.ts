@@ -1,20 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
-import { type Build, type Cache, getGetProjectsUrl, type KeptImages, type Machine, type Run } from '../lib/boundary';
+import { type Build, type Cache, type KeptImages, type Machine, type Run } from '../lib/boundary';
 import { livePage } from '../../tests/support/addresses';
-import { lines } from '../../tests/support/reading';
+import { lines, panel, rows } from '../../tests/support/reading';
 import { expect, test } from '../../tests/support/souschef';
 import { at, build, cache, holder, images, machine, now, result, run, testRun } from '../../tests/support/views';
 
 const IDLE = 'Nothing is running or waiting.';
-const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
-const rows = (within: Locator, list: string): Locator =>
-  within.getByRole('list', { name: list, exact: true }).getByRole('listitem');
 const titles = (page: Page): Locator => page.getByRole('main').getByRole('heading', { level: 2 });
-
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
-  souschef.answers({ [getGetProjectsUrl()]: [] });
-});
 
 test('shows every unfinished run with its parts, in the order they started', async ({ page, souschef }) => {
   const waits = { state: 'waiting', startedAt: null, holder: holder({ text: 'Waiting for rig' }) } as const;

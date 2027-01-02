@@ -13,9 +13,9 @@ import {
   type Value,
 } from '../../lib/boundary';
 import { insightsPage, runPage, testPage } from '../../../tests/support/addresses';
-import { lines } from '../../../tests/support/reading';
+import { lines, panel, rows, told } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
-import { at, insights, margin, project, reliability, status, testHistory, value } from '../../../tests/support/views';
+import { insights, margin, project, reliability, status, testHistory, value } from '../../../tests/support/views';
 
 const ORCHARD = project();
 const HERE = insightsPage(ORCHARD.project, 'apple');
@@ -25,21 +25,12 @@ const BOOTS = margin().test;
 const NINE = Date.parse('2030-01-14T09:00:00Z');
 const HOUR = 3_600_000;
 
-const panel = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
 const room = (page: Page): Locator => panel(page, 'Room left to each limit');
 const least = (page: Page): Locator => panel(page, 'Least reliable tests');
 const zero = (page: Page): Locator => panel(page, 'Limits of zero');
 const every = (page: Page): Locator => panel(page, 'Every test in every run');
-const rows = (within: Locator, name: string): Locator =>
-  within.getByRole('list', { name, exact: true }).getByRole('listitem');
 const opener = (within: Locator, name: string): Locator =>
   within.getByRole('button', { name: new RegExp(String.raw`\b${name}\b`) });
-/** What each picture of a graph says. */
-const told = (within: Locator, graph: string): Promise<Array<string | null>> =>
-  within
-    .getByRole('group', { name: graph, exact: true })
-    .getByRole('img')
-    .evaluateAll((all) => all.map((picture) => picture.getAttribute('aria-label')));
 const gives = (souschef: Souschef, over: Partial<Insights>): void => {
   souschef.answers({ [ASKED]: insights(over) });
 };
@@ -78,8 +69,7 @@ const results = (...all: Array<Partial<PastResult>>): PastResult[] =>
 const points = (...all: Array<Partial<Value> | null>): Point[] =>
   all.map((of, i) => ({ job: 'orchard', run: String(i + 1), at: NINE, value: of && value(of) }));
 
-test.beforeEach(async ({ page, souschef }) => {
-  await page.clock.setFixedTime(at('12:00:00'));
+test.beforeEach(({ souschef }) => {
   souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
 });
 
