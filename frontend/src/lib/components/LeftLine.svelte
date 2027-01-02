@@ -16,11 +16,8 @@ the latest run measured it. -->
   const known = $derived(shares.filter((share) => share !== null));
   const least = $derived(Math.min(0, ...known));
   const most = $derived(Math.max(0.2, ...known));
-  const heights = $derived(
-    shares.map((share) =>
-      share === null ? null : EDGE + (1 - (share - least) / (most - least)) * (HEIGHT - 2 * EDGE),
-    ),
-  );
+  const heightOf = (share: number): number => EDGE + (1 - (share - least) / (most - least)) * (HEIGHT - 2 * EDGE);
+  const heights = $derived(shares.map((share) => (share === null ? null : heightOf(share))));
   const last = $derived(shares.at(-1) ?? null);
   const says = $derived(
     `Left, run by run: ${shares.map((share) => (share === null ? 'not recorded' : left(share))).join(', ')}`,
@@ -37,6 +34,6 @@ the latest run measured it. -->
   <title>{says}</title>
   <path class="line" d={trace(heights)} />
   {#if last !== null}
-    <path class="dot" role="img" aria-label={left(last)} d={dot(heights.length - 1, heights.at(-1) ?? null)} />
+    <path class="dot" role="img" aria-label={left(last)} d={dot(shares.length - 1, heightOf(last))} />
   {/if}
 </svg>
