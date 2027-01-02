@@ -19,9 +19,9 @@ func output(software, version string) string {
 	return "00/sstate:" + software + ":apple-poky-linux:" + version + ":r0:apple:12:ab12_package.tar.zst"
 }
 
-// fills is what is shown of the contents of each build cache: its space, and that of each piece of software.
-func fills(caches []boundary.Cache) map[string]string {
-	out := map[string]string{}
+// fills is what is shown of the contents of each build cache, in the order given: its space, and that of each piece of software.
+func fills(caches []boundary.Cache) []string {
+	var out []string
 	for _, c := range caches {
 		software := "not known"
 		if c.Software != nil {
@@ -31,7 +31,7 @@ func fills(caches []boundary.Cache) map[string]string {
 			}
 			software = "[" + strings.Join(pieces, ", ") + "]"
 		}
-		out[c.Project+" "+c.Kind] = test.Figure(c.Bytes) + ": " + software
+		out = append(out, c.Project+" "+c.Kind+" "+test.Figure(c.Bytes)+": "+software)
 	}
 	return out
 }
@@ -49,15 +49,12 @@ func TestWhatFillsEachBuildCache(t *testing.T) {
 		sources.Put("kernel-6.1.tar.xz", 400)
 		h.start()
 		h.Watch()
-		want := map[string]string{
-			"field sstate": "0: []", "orchard sstate": "360: [kernel 300, app 50, lib 10]", "meadow sstate": "16: [tool 9, lib 7]", "orchard downloads": "400: not known",
-		}
 		for _, moment := range []struct {
 			name    string
 			happens func()
 			now     string
 		}{
-			{"at first", func() {}, want["orchard sstate"]},
+			{"at first", func() {}, "360: [kernel 300, app 50, lib 10]"},
 			{"a small piece grows past a larger one", func() { first.Put(output("lib", "1.1"), 80) }, "440: [kernel 300, lib 90, app 50]"},
 			{"all of another is removed", func() {
 				first.Remove(output("kernel", "6.1"))
@@ -69,8 +66,9 @@ func TestWhatFillsEachBuildCache(t *testing.T) {
 			moment.happens()
 			h.wait()
 
-			want["orchard sstate"] = moment.now
-			same(t, "what fills the caches: "+moment.name, fills(h.now().Caches), want)
+			same(t, "what fills the caches: "+moment.name, fills(h.now().Caches), []string{
+				"field sstate 0: []", "meadow sstate 16: [tool 9, lib 7]", "orchard downloads 400: not known", "orchard sstate " + moment.now,
+			})
 		}
 	})
 }
@@ -96,7 +94,7 @@ func TestBuildCachesWhoseContentsAreNotAllKnown(t *testing.T) {
 				h.Watch()
 				h.wait()
 
-				same(t, "what fills the cache", fills(h.now().Caches), map[string]string{"orchard " + c.kind: c.want})
+				same(t, "what fills the cache", fills(h.now().Caches), []string{"orchard " + c.kind + " " + c.want})
 			})
 		})
 	}
