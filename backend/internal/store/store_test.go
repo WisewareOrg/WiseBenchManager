@@ -312,6 +312,7 @@ func TestEachListHasItsOwn(t *testing.T) {
 func only(_ any, err error) error { return err }
 
 func TestWhatIsNotKnownIsUnknown(t *testing.T) {
+	const nobody = "nobody\x00\xff" // PostgreSQL refuses both
 	s := newShelf(t)
 	// Of a project that has parts, a run without any makes no kind of machine.
 	image := build(piece(1, "apple.image", "apple", boundary.PartStatePassed))
@@ -327,7 +328,7 @@ func TestWhatIsNotKnownIsUnknown(t *testing.T) {
 		"builds":              {func(p, m, of string) error { return only(s.Builds(t.Context(), p, m, of)) }, "0", "nowhere"},
 		"test runs":           {func(p, m, of string) error { return only(s.Tests(t.Context(), p, m, of)) }, "0", "nowhere"},
 		"images":              {func(p, m, of string) error { return only(s.Images(t.Context(), p, m, of)) }, "0", "nowhere"},
-		"sizes of an image":   {func(p, m, of string) error { return only(s.Image(t.Context(), p, m, of)) }, "orchard-image", "nobody"},
+		"sizes of an image":   {func(p, m, of string) error { return only(s.Image(t.Context(), p, m, of)) }, "orchard-image", nobody},
 		"builds of a product": {func(p, m, of string) error { return only(s.Product(t.Context(), p, m, of)) }, "orchard-image", ""},
 		"history of a test":   {func(p, m, of string) error { return only(s.Test(t.Context(), p, m, of)) }, "a.py::test_a", ""},
 		"insights":            {func(p, m, _ string) error { return only(s.Insights(t.Context(), p, m)) }, "", ""},
@@ -338,7 +339,7 @@ func TestWhatIsNotKnownIsUnknown(t *testing.T) {
 			t.Errorf("the %s of what is known: %v", what, err)
 		}
 		unknown := map[string]error{
-			"project": c.ask("nobody", "apple", c.of), "kind of machine": c.ask(orchard, "nobody", c.of), "lack of a machine": c.ask(orchard, "-", c.of),
+			"project": c.ask(nobody, "apple", c.of), "kind of machine": c.ask(orchard, nobody, c.of), "lack of a machine": c.ask(orchard, "-", c.of),
 		}
 		if c.wrong != "" {
 			unknown["place or name"] = c.ask(orchard, "apple", c.wrong)
