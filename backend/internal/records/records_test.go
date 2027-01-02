@@ -430,6 +430,31 @@ func TestReadArchiveRefusesWhatIsNotOne(t *testing.T) {
 	}
 }
 
+// Two cuts of an archive that is too large look whole: one behind its last file, and one between two files.
+func TestReadArchiveRefusesOneThatIsTooLarge(t *testing.T) {
+	const header, closing = 512, 1024
+	for name, c := range map[string]struct {
+		files, size int
+		refused     bool
+	}{
+		"as large as it may be":               {2, (maxUnpacked-closing)/2 - header, false},
+		"larger, with a file after the limit": {5, maxUnpacked/4 - header, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files, body := map[string]string{}, strings.Repeat("x", c.size)
+			for n := range c.files {
+				files[fmt.Sprint(n)] = body
+			}
+
+			got, err := ReadArchive(mock.Packed(files))
+
+			if (err != nil) != c.refused {
+				t.Errorf("%d of %d files were read, with the error %v; want it refused: %t", len(got), c.files, err, c.refused)
+			}
+		})
+	}
+}
+
 func TestReadArchiveSkipsWhatIsNoFileAndRefusesABodyCutShort(t *testing.T) {
 	pack := func(cut int, entries ...tar.Header) []byte {
 		var raw bytes.Buffer
