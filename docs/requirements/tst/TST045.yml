@@ -20,7 +20,7 @@ references:
   type: file
 - keyword: shows how far a build is and which steps it is on
   path: frontend/src/routes/run.spec.ts
-  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
   type: file
 - keyword: keeps up by itself, and leaves as it is what was folded
   path: frontend/src/routes/now.spec.ts
@@ -30,7 +30,7 @@ references:
   path: frontend/src/lib/format.test.ts
   sha: c8daf3610e105b4de702bcfc57ca6d13a27342e0bfcc3a7886d95f4f487d0373
   type: file
-reviewed: jwUxFsrJ_9thFp8FH7G1mRvApD4MPj480gpKzzNsB9g=
+reviewed: wR-35reYIxfV6sgb9R9-Lfgk8UX7CsUO8Hq6YbrAqfM=
 status: accepted
 text: |
   Given an open screen that shows a running build whose number of steps is known. Let it do none,

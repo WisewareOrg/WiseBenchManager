@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: shows how far a build is and which steps it is on
   path: frontend/src/routes/run.spec.ts
-  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
   type: file
-reviewed: ZJ0EmFLj9sI_4jtLDN5Y1y4__xm4TwlcfeB2rzQbkiI=
+reviewed: QEkOubzECjGy_yzQemf5SO1jda6NGTDrjEcZ6r4DQr0=
 status: accepted
 text: |
   Given an open screen that shows a running build. Let it work on one step, then on several at the

@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: says what the results of a past test run are worth
   path: frontend/src/routes/run.spec.ts
-  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
   type: file
-reviewed: o_IoUH1O8TL-xr99LQ_BuaVW16BP_kDXUmxxu2UjO74=
+reviewed: oHEWivGOuxq2PbpUp8VUcsii2CcGqFJsr5mK-5uBGMk=
 status: accepted
 text: |
   Given a test run that was stopped before all its tests had run. Look at the test run. Expect the

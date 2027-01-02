@@ -10,7 +10,7 @@ rationale: |
   A failed test matters because of the requirement it checks, and many tests measure nothing that
   has a limit.
 ref: ''
-reviewed: KQ3KlOwscQgT5bw-doHmAcmlbuRpNJIwgcR_iVvwb5A=
+reviewed: EKNccS_u0Su4zFlM3BCcnja90WymHk5qjzxlCGECG7E=
 status: accepted
 text: |
   For each test that recorded a requirement of the project, Souschef shall show which requirement

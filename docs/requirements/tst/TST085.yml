@@ -16,13 +16,13 @@ references:
   type: file
 - keyword: offers the log and the files
   path: frontend/src/routes/run.spec.ts
-  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
   type: file
 - keyword: says why a run has no files to offer
   path: frontend/src/routes/run.spec.ts
-  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
   type: file
-reviewed: Pai5H7dsMa2dsXzknlg9NZLFS5gDm9UITctr4TDkpT4=
+reviewed: EYCfvgEftOree5XHk0w-Fh3s79Oji2oDHK1_9SfLToI=
 status: accepted
 text: |
   Given a run whose files were deleted and whose log is still held, a run that was deleted whole,

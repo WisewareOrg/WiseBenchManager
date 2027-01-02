@@ -12,7 +12,7 @@ ref: ''
 references:
 - keyword: func TestTheReasonOfEachFailedStep
   path: backend/internal/bitbake/bitbake_test.go
-  sha: a8049eccb91f672fe69a21b2a04f5dd86618c371a5118336d3a3d95c1301ed33
+  sha: a158797e70539f80036605799ff45b71aa307b2ce34cdbbfc72fd977bbfac3f6
   type: file
 - keyword: shows the failed steps of a build above all else of it
   path: frontend/src/routes/build.spec.ts
@@ -22,7 +22,7 @@ references:
   path: frontend/src/routes/build.spec.ts
   sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
   type: file
-reviewed: n8lzCO9yY5lb9rGzAPGcM2DoyGkmhm3qPrEoGiYI3vQ=
+reviewed: 7Sp31ryAOAo682XYu0ryNWk-1xdO6PzXJttp6ytN27Q=
 status: accepted
 text: |
   Given a build in which one step failed, one in which several failed, and one whose failed step

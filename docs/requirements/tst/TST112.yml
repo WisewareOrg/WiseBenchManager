@@ -16,9 +16,9 @@ references:
   type: file
 - keyword: opens an image to what changed since the one before, where
   path: frontend/src/routes/images/images.spec.ts
-  sha: d01fb4f0081ceeaabe0c259f5d7b3d77cc27aa19ecc507d1a5f455fb1136009f
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
   type: file
-reviewed: DsZJ61EW02hbYJd9-Qh7d49e84tO7m5Ee0SRWR-hdDw=
+reviewed: pEbgWbLlkYuQHnvFzB_sGeom7yj1n1PuThZTr-E2Llo=
 status: accepted
 text: |
   Given an image in which, since the previous one of its name, one piece of software grew with a new

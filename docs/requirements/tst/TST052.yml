@@ -20,9 +20,9 @@ references:
   type: file
 - keyword: opens an image to what changed since the one before
   path: frontend/src/routes/images/images.spec.ts
-  sha: d01fb4f0081ceeaabe0c259f5d7b3d77cc27aa19ecc507d1a5f455fb1136009f
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
   type: file
-reviewed: HT_1SU1xULv_gssFnmVFQTY0MHkirVyUm4lwmevg4Nc=
+reviewed: dc8ok9JW0185ERYJ9aGCVmscdG-MyMcET3uJC8PzBkg=
 status: accepted
 text: |
   Given an image to which software was added, one from which software was removed, one with another

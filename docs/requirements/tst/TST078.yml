@@ -24,9 +24,9 @@ references:
   type: file
 - keyword: lets exactly what failed, fell silent or may be wrong stand out
   path: frontend/src/routes/every-page.spec.ts
-  sha: 320bb9a5baa2b5a4a050a624eb569e7777a0bc650c567ca09e8d0c5acc16c916
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
   type: file
-reviewed: mgv4FdrWS842fNp-blSPJlQh8Je_r5p15NAM1WGDTzI=
+reviewed: XIA2bPvdKrbPFg62is5VP3joqq4k82D28jkLowPkFI0=
 status: accepted
 text: |
   Given measured values with exactly the stated share left and with more, one exactly at a limit of

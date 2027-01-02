@@ -13,18 +13,18 @@ ref: ''
 references:
 - keyword: func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart
   path: backend/internal/store/insights_test.go
-  sha: 650b7ced0b4ed6b3a9fe19d9cc94b3d3453e19cecd3b84646b4569390a24ba6f
+  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
   type: file
 - keyword: tells values of one name apart by the test that measured each, and its
     file
   path: frontend/src/routes/run.spec.ts
-  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
   type: file
 - keyword: tells values of one name apart, by the test and its file, and by the unit
   path: frontend/src/routes/insights/insights.spec.ts
   sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
   type: file
-reviewed: Wb7QF3DXBDjwHVEuNPC1GEm21-PY5E7ix_y2dcMzXYY=
+reviewed: lOVmTtl5ZLXWFCQLWp7LXW2wjFuQovKat_bytCkWrAg=
 status: accepted
 text: |
   Given values of one name, with limits of zero and with others, each measured by three tests: two of

@@ -20,9 +20,9 @@ references:
   type: file
 - keyword: shows each commit with its own message, unchanged
   path: frontend/src/routes/every-page.spec.ts
-  sha: 320bb9a5baa2b5a4a050a624eb569e7777a0bc650c567ca09e8d0c5acc16c916
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
   type: file
-reviewed: 0162ICUxMVhYhsBVlIYYWTciYvHYRVBjOT0vHohdkDc=
+reviewed: vNY8Vx_UpElKeKW4IaOQ1LjzOE5po0VatM--X89uvDk=
 status: accepted
 text: |
   Given runs of commits whose messages have one line, several lines and characters with a meaning of

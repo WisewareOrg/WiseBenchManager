@@ -17,9 +17,9 @@ references:
 - keyword: shows the software by its size in the newest image, and each piece from
     image to image
   path: frontend/src/routes/images/images.spec.ts
-  sha: d01fb4f0081ceeaabe0c259f5d7b3d77cc27aa19ecc507d1a5f455fb1136009f
+  sha: 8cca429811168066757dfec947871bad4cdb8707031cff3f9646bf444924b956
   type: file
-reviewed: M0iNyMwXVPE5r221SJCXlcYry-gM9o-FKCJyRKDhK5k=
+reviewed: 7CmDH59VM-P96qJUaylxNoOtv3bFBv6bDgol6CvkA6g=
 status: accepted
 text: |
   Given several images of the same name in which one piece of software grew a little each time, one

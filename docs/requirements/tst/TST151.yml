@@ -20,13 +20,13 @@ references:
   type: file
 - keyword: shows every result of a past test run
   path: frontend/src/routes/run.spec.ts
-  sha: bc2c6e35945eb0d95261e7a783edd241286e46b1c4e6dc5295be5bf0fbc94030
+  sha: e5ff774c88cffc1a31649fdea9249de715c62d1caf7e7cf173d1c51c7815ee49
   type: file
 - keyword: opens a test run that failed to its failures
   path: frontend/src/routes/tests/tests.spec.ts
   sha: 6f7dfb1db9781a089c5188a512863c98829f359cc52f2dbbf33813580693b234
   type: file
-reviewed: eNxOIJ3vGiUBAO8-tMPRl2tPIuH5cIvqez1huu0U8zM=
+reviewed: YPruCaiSlPG_YJxCXF41XaYBwHH-4AYRz9KASbqEi08=
 status: accepted
 text: |
   Given test runs of one project in which two tests of the same name from different files failed,

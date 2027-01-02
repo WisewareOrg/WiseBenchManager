@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestTheSoftwareInEachImage
   path: backend/internal/records/records_test.go
-  sha: f734980d6951361a9896efc810c8036e89b6dc6d80555acb5bc3271cf88c25ab
+  sha: 74a94249aa8458607666116c68d37c0c6a5a4a55ca7e805472ca35c2c8ee1bb0
   type: file
 - keyword: shows the software of each image with its version and its size
   path: frontend/src/routes/build.spec.ts
   sha: d16c0b926993dec6c422881ea455ca9f84bdbf2473e91f4f9eb25ad17a934c51
   type: file
-reviewed: jmG5WjtGRBzv7dHsKs1kGR6l7FFM2am5It94DdeOPU8=
+reviewed: hIpkUtx1HLFjVNp_saCEoxuXaoaZmSO4ErMvovpwceI=
 status: accepted
 text: |
   Given a build that produced one image and a build that produced several with different contents.

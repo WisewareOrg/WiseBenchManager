@@ -16,7 +16,7 @@ references:
   type: file
 - keyword: keeps what goes on and the past apart
   path: frontend/src/routes/every-page.spec.ts
-  sha: 320bb9a5baa2b5a4a050a624eb569e7777a0bc650c567ca09e8d0c5acc16c916
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
   type: file
 - keyword: shows a run that ends, and the runs of a server that has started again,
     untouched
@@ -27,7 +27,7 @@ references:
   path: frontend/src/routes/tests/tests.spec.ts
   sha: 6f7dfb1db9781a089c5188a512863c98829f359cc52f2dbbf33813580693b234
   type: file
-reviewed: Pe0kIxrDTsvg-H_KBSTU6m0gZ5i8IsqrGvjUqX5DXH4=
+reviewed: u7k4zQCoITCaGKtORSCyhKAVVmXLUTrFGsZdtJaWvMc=
 status: accepted
 text: |
   Given a project with unfinished runs, finished runs that passed, failed and were stopped, caches

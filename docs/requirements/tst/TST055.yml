@@ -24,9 +24,9 @@ references:
   type: file
 - keyword: says what is not recorded, and makes nothing up
   path: frontend/src/routes/every-page.spec.ts
-  sha: 320bb9a5baa2b5a4a050a624eb569e7777a0bc650c567ca09e8d0c5acc16c916
+  sha: 816e08bb3df4fa0a202acf3011367311542b629ad5ff70c48fd7968029c1163a
   type: file
-reviewed: Mk-AkITgSnF9a7KTfQ8vi1c_dENvbeHJ0GQGMk9C1Ho=
+reviewed: rBJj44R9iJUVgHNni-l2EKRh8gz0tZz9Ov4lYHcgr6Y=
 status: accepted
 text: |
   Given a build that made a piece of software again and kept no record from which the cause can be
