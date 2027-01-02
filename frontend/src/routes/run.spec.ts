@@ -1171,11 +1171,11 @@ test('shows nothing of the run one was at before under the name of a run that ca
   page,
   souschef,
 }) => {
-  const ORCHARD = project();
+  const orchard = project();
   gives(souschef, ended({ commit: commit({ message: 'feat: a rope' }) }));
   souschef.answers({
-    [getGetProjectsUrl()]: [ORCHARD],
-    [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: {
+    [getGetProjectsUrl()]: [orchard],
+    [getGetBuildsUrl(orchard.project, 'apple', '0')]: {
       rows: [buildRow({ job: JOB, run: '8', number: 8, part: null })],
       next: null,
     },
