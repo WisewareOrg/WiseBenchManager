@@ -45,10 +45,6 @@ func TestANameMadeToReachFurtherGivesNothing(t *testing.T) {
 	inHouse(t, func(h *house) {
 		tried := 0
 		addresses := h.stocked(h.start)
-		known := map[string]string{}
-		for _, address := range addresses {
-			_, known[address] = h.get(address)
-		}
 		asked := h.mock.Asked("/jenkins") + h.mock.Asked("/bakery")
 
 		for _, address := range addresses {
@@ -58,18 +54,11 @@ func TestANameMadeToReachFurtherGivesNothing(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				with := func(made string) string {
-					return strings.Join(slices.Concat(pieces[:i], []string{made}, pieces[i+1:]), "/")
-				}
-				// Of some things that nobody knows an empty list is given.
-				_, nothing := h.get(with("nobody"))
-				if nothing == known[address] {
-					t.Fatalf("%s gives the same for a name that nobody knows: %s", address, nothing)
-				}
-				for _, made := range reaching(name) {
+				for _, made := range append(reaching(name), "nobody") {
 					tried++
-					if status, body := h.get(with(made)); status < http.StatusBadRequest && body != "the pages" && body != nothing {
-						t.Errorf("%.200s gives %d %.200s", with(made), status, body)
+					with := strings.Join(slices.Concat(pieces[:i], []string{made}, pieces[i+1:]), "/")
+					if status, body := h.get(with); status < http.StatusBadRequest && body != "the pages" {
+						t.Errorf("%.200s gives %d %.200s, want a refusal or the page", with, status, body)
 					}
 				}
 			}
