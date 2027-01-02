@@ -31,6 +31,16 @@ func TestAnotherWebsiteCannotEndASignIn(t *testing.T) {
 	}
 }
 
+func TestWhatSomeoneSignedInGetsForbidsBeingShownInsideAnother(t *testing.T) {
+	h := noPassword(t, inside)
+
+	w := visit(h, "GET", "/a", enter(h, ""))
+
+	if got := w.Header().Get("Content-Security-Policy"); w.Code != http.StatusOK || got != "frame-ancestors 'none'" {
+		t.Errorf("a page is sent with the status %d and the policy %q", w.Code, got)
+	}
+}
+
 func TestTheSignInPageForbidsBeingShownInsideAnother(t *testing.T) {
 	w := visit(noPassword(t, inside), "GET", "/", "", "Accept: text/html")
 

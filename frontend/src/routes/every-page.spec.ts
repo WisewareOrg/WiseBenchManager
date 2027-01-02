@@ -22,6 +22,7 @@ import {
   type LatestResult,
   type MadeAgain,
   type PastBuild,
+  type Result,
   type Run,
   type TestRow,
 } from '../lib/boundary';
@@ -156,6 +157,16 @@ const cached = (souschef: Souschef, rows: Array<Partial<BuildRow>>, again: MadeA
     [getGetRebuiltUrl(ORCHARD.project, 'apple')]: again,
   });
 };
+/** A passed test that measured one value beyond its limit and one close to it. */
+const measures = (): Result => {
+  const limit = { kind: 'max', bound: 60, requirement: 'SRS012' } as const;
+  return result({
+    values: [
+      value({ name: 'wake time', value: 75, limits: [{ ...limit, distance: -15 }], left: -0.25, standing: 'beyond' }),
+      value({ name: 'sleep time', value: 57, limits: [{ ...limit, distance: 3 }], left: 0.05, standing: 'close' }),
+    ],
+  });
+};
 /** What stands out of the failed test run on the page of its run. */
 const failedTests = [
   'failed',
@@ -244,6 +255,44 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       souschef.answers({ [getGetRunUrl(JOB, '7')]: mixed({ state: 'failed', log: 'deleted', files }) });
     },
     out: ['Failed', ...failedTests],
+  },
+  'a past run that someone stopped': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const close = value({ value: 57, left: 0.05, standing: 'close' });
+      const results = [
+        result({ values: [close] }),
+        result({ name: 'test_climbs', order: 2, outcome: 'skipped', ms: null }),
+        result({ name: 'test_lasts', order: 3, outcome: 'unfinished', ms: null }),
+      ];
+      const builds = [
+        build({ ...over, state: 'passed' }),
+        build({ part: 'apple.third', label: 'Tools', ...over, state: 'stopped' }),
+      ];
+      const tests = [
+        testRun({ state: 'stopped', durationMs: 120_000, total: 3, results }),
+        testRun({ part: 'apple.soak', label: 'Soak tests', startedAt: null, state: 'notrun' }),
+      ];
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'stopped', builds, tests }) });
+    },
+    out: ['Measured values', '5 %'],
+  },
+  'an opened test of a past run that passed': {
+    at: runPage(JOB, '7'),
+    given: (souschef) => {
+      const tests = [testRun({ state: 'passed', durationMs: 120_000, total: 1, results: [measures()] })];
+      souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'passed', tests }) });
+    },
+    opens: 'Boots test_power.py',
+    out: ['75 s', '57 s', 'Measured values', '-25 %', 'Measured values', '5 %'],
+  },
+  'an opened test of an unfinished run': {
+    at: livePage(JOB, '7'),
+    given: (souschef) => {
+      souschef.send(TOPIC, run({ tests: [testRun({ total: 2, results: [measures()] })] }));
+    },
+    opens: 'Boots test_power.py',
+    out: ['75 s', '57 s'],
   },
   'a past build': {
     at: runPage(JOB, '7'),
