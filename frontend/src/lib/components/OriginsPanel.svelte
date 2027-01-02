@@ -15,7 +15,7 @@ what came of it. -->
   }
   const { origins, none, picked, onpick }: Props = $props();
 
-  const most = $derived(Math.max(1, ...origins.map(({ ms }) => ms ?? 0)));
+  const most = $derived(Math.max(1, ...origins.map(({ ms }) => Number(ms))));
 </script>
 
 <Panel title="What set it off">
