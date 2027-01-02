@@ -470,7 +470,7 @@ func (p *part) total() *int {
 		counted += p.session.Counts[word]
 	}
 	n := cmp.Or(p.session.Selected, max(counted, len(p.session.Tests)))
-	if n == 0 || p.session.Selected == 0 && p.session.Counts == nil && !p.reported {
+	if n == 0 || p.session.Unread || p.session.Selected == 0 && p.session.Counts == nil && !p.reported {
 		return nil
 	}
 	return &n

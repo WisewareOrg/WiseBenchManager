@@ -152,6 +152,10 @@ func TestTheResultsOfATestRun(t *testing.T) {
 		},
 		"a file that cannot be read is no test": {
 			prints: pytest("collected 0 items / 1 error", "===== ERRORS =====", "_____ ERROR collecting "+file+" _____", "E   no such module", "===== 1 error in 1.00s ====="),
+			total: "-",
+		},
+		"a file that cannot be read beside one that can": {
+			prints: pytest("collected 5 items / 1 error / 2 deselected / 3 selected", "===== 1 error in 1.00s ====="), total: "3",
 		},
 		"a summary of another kind holds no tests": {
 			prints: pytest(file+"::test_x PASSED", "===== warnings summary =====", file+"::test_z PASSED"), total: "-", want: []string{file + "::test_x passed"},

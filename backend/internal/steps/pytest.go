@@ -34,6 +34,8 @@ type Pytest struct {
 	Started, Ended, Last console.Time
 	// Selected is how many tests the session will run; zero until it says.
 	Selected int
+	// Unread says that it found no test and could not read a file that may hold some, so nobody can tell how many there are.
+	Unread bool
 	// Tests are in the order they ran.
 	Tests []Test
 	// Counts are the closing line's, each word in the singular; nil while there is none.
@@ -59,7 +61,7 @@ var (
 	resultLine = regexp.MustCompile(
 		`^(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)\b(?: \(.*?\))?\s*(?:\[\s*\d+%\])?\s*$`)
 	collectedLine = regexp.MustCompile(
-		`^(?:collecting \.\.\. )?collected (\d+) items?(?: / (\d+) deselected)?(?: / (\d+) selected)?`)
+		`^(?:collecting \.\.\. )?collected (\d+) items?(?: / (\d+) errors?)?(?: / (\d+) deselected)?(?: / (\d+) selected)?`)
 	dotsLine   = regexp.MustCompile(`^(\S+\.py) [.FsExX]+\s*(?:\[\s*\d+%\])?$`)
 	bannerLine = regexp.MustCompile(`^=+ (.+?) =+$`)
 	// What has only `_` and spaces is the line between two frames of a trace.
@@ -198,7 +200,7 @@ func (s *session) collected(text string) bool {
 		return false
 	}
 	n := console.Numbers(m)
-	s.Selected = cmp.Or(n[3], n[1]-n[2])
+	s.Selected, s.Unread = cmp.Or(n[4], n[1]-n[3]), n[1] == 0 && n[2] > 0
 	return true
 }
 
