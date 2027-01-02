@@ -421,16 +421,29 @@ test('says that there is no image only once that is known', async ({ page, sousc
   await expect(none).toBeVisible();
 });
 
-/** The questions of the page, each of which can stay without an answer. */
-const questions: Record<string, string> = { 'their list': ROWS, 'their sizes': historyOf(IMAGE) };
-for (const [name, address] of Object.entries(questions)) {
+/** What the page cannot read, and why. */
+const unreadable: Record<string, (souschef: Souschef, page: Page) => unknown> = {
+  'their list': (souschef) => {
+    souschef.fails(ROWS, 503);
+  },
+  'their sizes': (souschef) => {
+    souschef.fails(historyOf(IMAGE), 503);
+  },
+  'their sizes, while nobody answers': (_souschef, page) =>
+    page.route(
+      (url) => url.pathname === historyOf(IMAGE),
+      (route) => route.abort('connectionrefused'),
+    ),
+};
+for (const [name, given] of Object.entries(unreadable)) {
   test(`says that the images cannot be read, and shows them once they can: ${name}`, async ({ page, souschef }) => {
     const unread = page.getByText('These images cannot be read.');
     gives(souschef, [imageRow()]);
-    souschef.fails(address, 503);
+    await given(souschef, page);
     await page.goto(HERE);
     await expect(unread).toBeVisible();
 
+    await page.unrouteAll();
     gives(souschef, [imageRow()]);
     souschef.send('status', status({ history: 2 }));
 
