@@ -19,10 +19,11 @@ const (
 	shown = 16
 )
 
-// measure is a value of a test in a run.
-type measure struct {
-	test, name string
-	run        int64
+// measure tells a value of a test from its others: by its name and its unit, which is empty where it has none.
+type measure struct{ test, name, unit string }
+
+func measureOf(m repository.MeasuredRow) measure {
+	return measure{m.Test, m.Value.Name, *cmp.Or(m.Value.Unit, new(""))}
 }
 
 // Insights ranks the tests held of late on one kind of machine and what they measured, or gives ErrUnknown.
@@ -116,12 +117,16 @@ func latest[T any](held []repository.HeldRunsRow, say func(repository.HeldRunsRo
 }
 
 // rankedMargins lists each value as it was measured last: those with a limit other than zero, the least left first, and those
-// with a limit of zero.
+// with a limit of zero, in the order that they come in.
 func rankedMargins(measured []repository.MeasuredRow, held map[string][]repository.HeldRunsRow) (ranked, zero []boundary.Margin) {
-	left := map[measure]*float64{}
+	type inRun struct {
+		measure
+		run int64
+	}
+	left := map[inRun]*float64{}
 	// Of a run that measured a value twice the latter counts, which comes first.
 	for _, m := range slices.Backward(measured) {
-		left[measure{m.Test, m.Value.Name, m.Run}] = judged(m.Value).Left
+		left[inRun{measureOf(m), m.Run}] = judged(m.Value).Left
 	}
 	ranked, zero = []boundary.Margin{}, []boundary.Margin{}
 	for _, m := range measured {
@@ -129,9 +134,10 @@ func rankedMargins(measured []repository.MeasuredRow, held map[string][]reposito
 			continue
 		}
 		margin := boundary.Margin{
-			Test: m.Test, Value: judged(m.Value), Job: m.Job, Run: called(m.Number, m.Older, m.Started), At: m.Started.UnixMilli(),
+			Test: m.Test, File: m.File, Name: m.TestName, Value: judged(m.Value),
+			Job: m.Job, Run: called(m.Number, m.Older, m.Started), At: m.Started.UnixMilli(),
 			Latest: latest(held[m.Test], func(r repository.HeldRunsRow) boundary.RunLeft {
-				return boundary.RunLeft{Job: r.Job, Run: called(r.Number, r.Older, r.Started), Left: left[measure{m.Test, m.Value.Name, r.Run}]}
+				return boundary.RunLeft{Job: r.Job, Run: called(r.Number, r.Older, r.Started), Left: left[inRun{measureOf(m), r.Run}]}
 			}),
 		}
 		if margin.Value.Left != nil {
@@ -141,13 +147,7 @@ func rankedMargins(measured []repository.MeasuredRow, held map[string][]reposito
 			zero = append(zero, margin)
 		}
 	}
-	byName := func(a, b boundary.Margin) int {
-		return cmp.Or(cmp.Compare(a.Test, b.Test), cmp.Compare(a.Value.Name, b.Value.Name))
-	}
-	slices.SortFunc(ranked, func(a, b boundary.Margin) int {
-		return cmp.Or(cmp.Compare(*a.Value.Left, *b.Value.Left), byName(a, b))
-	})
-	slices.SortFunc(zero, byName)
+	slices.SortStableFunc(ranked, func(a, b boundary.Margin) int { return cmp.Compare(*a.Value.Left, *b.Value.Left) })
 	return ranked, zero
 }
 
@@ -183,24 +183,28 @@ func (s *Store) Test(ctx context.Context, project, machine, test string) (*bound
 	return out, errors.Join(err, unread)
 }
 
-// histories follows each value of a test through its results, by the names of the values.
+// histories follows each value of a test through its results, in the order that the values come in.
 func histories(measured []repository.MeasuredRow, results []repository.ResultsOfTestRow) []boundary.ValueHistory {
-	out := []boundary.ValueHistory{}
-	values := map[string]map[tested]*boundary.Value{}
-	for _, m := range measured {
-		if values[m.Value.Name] == nil {
-			values[m.Value.Name] = map[tested]*boundary.Value{}
-			out = append(out, boundary.ValueHistory{Name: m.Value.Name, Unit: m.Value.Unit})
-		}
-		values[m.Value.Name][tested{m.Value.Part, m.Value.Result}] = new(judged(m.Value))
+	type inResult struct {
+		measure
+		tested
 	}
-	for i := range out {
+	values := map[inResult]*boundary.Value{}
+	for _, m := range measured {
+		values[inResult{measureOf(m), tested{m.Value.Part, m.Value.Result}}] = new(judged(m.Value))
+	}
+	out := []boundary.ValueHistory{}
+	for _, m := range measured {
+		if m.Place > 1 {
+			continue
+		}
+		history := boundary.ValueHistory{Name: m.Value.Name, Unit: m.Value.Unit}
 		for _, r := range results {
-			out[i].Points = append(out[i].Points, boundary.Point{
-				Job: r.Job, Run: called(r.Number, r.Older, r.Started), At: r.Started.UnixMilli(), Value: values[out[i].Name][tested{r.Part, r.Ord}],
+			history.Points = append(history.Points, boundary.Point{
+				Job: r.Job, Run: called(r.Number, r.Older, r.Started), At: r.Started.UnixMilli(), Value: values[inResult{measureOf(m), tested{r.Part, r.Ord}}],
 			})
 		}
+		out = append(out, history)
 	}
-	slices.SortFunc(out, func(a, b boundary.ValueHistory) int { return cmp.Compare(a.Name, b.Name) })
 	return out
 }

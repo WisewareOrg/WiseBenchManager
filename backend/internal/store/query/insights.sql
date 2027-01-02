@@ -37,11 +37,11 @@ ORDER BY test, place;
 
 -- name: Measured :many
 -- Measured lists what some tests measured in the past runs of a project on one kind of machine, the newest first: each
--- value as it was measured last, and as some runs measured it.
+-- value as it was measured last, and as some runs measured it. Two of one test with one name and two units are two values.
 WITH measured AS (
-    SELECT value.part, value.result, value.ord, result.test, run.id AS run, run.job, job.name AS job_name, run.number,
+    SELECT value.part, value.result, value.ord, result.test, result.file, result.name AS test_name, run.id AS run, run.job, job.name AS job_name, run.number,
         run.started, row_number() OVER (
-            PARTITION BY result.test, value.name ORDER BY run.started DESC, run.number DESC, job.name DESC, part.ord DESC
+            PARTITION BY result.test, value.name, value.unit ORDER BY run.started DESC, run.number DESC, job.name DESC, part.ord DESC
         ) AS place
     FROM value
     JOIN result ON result.part = value.part AND result.ord = value.result
@@ -51,14 +51,14 @@ WITH measured AS (
     WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND run.ended IS NOT NULL
         AND result.test = ANY(@tests::text[])
 )
-SELECT measured.test, measured.run, measured.job_name AS job, measured.number, measured.started, measured.place, EXISTS (
+SELECT measured.test, measured.file, measured.test_name, measured.run, measured.job_name AS job, measured.number, measured.started, measured.place, EXISTS (
         SELECT FROM run AS newer
         WHERE newer.job = measured.job AND newer.number = measured.number AND newer.started > measured.started
     ) AS older, sqlc.embed(value)
 FROM measured
 JOIN value ON value.part = measured.part AND value.result = measured.result AND value.ord = measured.ord
 WHERE measured.place = 1 OR measured.run = ANY(@runs::bigint[])
-ORDER BY measured.test, value.name, measured.place;
+ORDER BY measured.test COLLATE "C", value.name COLLATE "C", value.unit COLLATE "C" NULLS FIRST, measured.place;
 
 -- name: ResultsOfTest :many
 -- ResultsOfTest lists the results of a test in the past runs of a project on one kind of machine, the oldest first.

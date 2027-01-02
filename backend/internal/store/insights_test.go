@@ -13,6 +13,7 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/limits"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 const meadow = "https://git.example/group/meadow.git"
@@ -32,7 +33,7 @@ type line struct {
 }
 
 // measured is a value that a test measured, a word for each run: the figure, or `.` where there is none. Its limits read
-// `min 5 max 60`.
+// `min 5 max 60`. A name can have a unit with it, as in `fan in rpm`, or `fan in -` for none.
 type measured struct{ name, figures, limits string }
 
 // units are those of some values; all others are said to be in seconds, whatever they are.
@@ -105,7 +106,12 @@ func (m measured) value(figure string) boundary.Value {
 	for i := 0; i < len(words); i += 2 {
 		bounds[slices.Index([]string{"max", "min"}, words[i])] = new(number(words[i+1]))
 	}
-	return limits.Judge(boundary.Value{Name: m.name, Value: number(figure), Unit: new(cmp.Or(units[m.name], "s")), Limits: limits.Of(bounds[0], new("SRS012"), bounds[1], nil)})
+	name, unit, _ := strings.Cut(m.name, " in ")
+	told := new(cmp.Or(unit, units[name], "s"))
+	if unit == "-" {
+		told = nil
+	}
+	return limits.Judge(boundary.Value{Name: name, Value: number(figure), Unit: told, Limits: limits.Of(bounds[0], new("REQ-012"), bounds[1], nil)})
 }
 
 func number(text string) float64 {
@@ -315,6 +321,10 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 			{"errors", "0 3", "max 0"},
 			{"lost", "5 0", "max 0"},
 			{"noise", "10 45", "min 0 max 50"},
+			{"fan in rpm", "900 700", "max 1000"},
+			{"fan in %", "50 45", "max 100"},
+			{"leak in ml", "0 1", "max 0"},
+			{"leak in -", "2 3", "max 0"},
 		}},
 		line{machine: "pear", test: "test_a", results: "PP", values: []measured{
 			{"boot time", "70 40", "max 60"},
@@ -339,11 +349,15 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 			"noise 45 in orchard 2, left 0.8 0.1",
 			"lifetime 12 in orchard 2, left 2 0.2",
 			"image size 150 in orchard 2, left 0.5 0.25",
+			"fan 700 in orchard 2, left 0.1 0.3",
+			"fan 45 in orchard 2, left 0.5 0.55",
 			"once 4 in orchard 1, left 0.6 -",
 			"cold -10 in orchard 2, left 0.5 0.75",
 		}, []string{
 			"drift -2 in orchard 2, left - -",
 			"errors 3 in orchard 2, left - -",
+			"leak 3 in orchard 2, left - -",
+			"leak 1 in orchard 2, left - -",
 			"lost 0 in orchard 2, left - -",
 			"noise 45 in orchard 2, left 0.8 0.1",
 		}},
@@ -357,12 +371,12 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 		same(t, "limits of zero of "+c.project+" on "+c.machine, margins(got.Zero), c.zero)
 	}
 	zero := s.insights(orchard, "apple").Zero
-	if len(zero) != 4 {
-		t.Fatalf("limits of zero %+v, want 4", zero)
+	if len(zero) != 6 {
+		t.Fatalf("limits of zero %+v, want 6", zero)
 	}
-	noise := zero[3]
+	noise := zero[5]
 	same(t, "whole value with two limits", noise.Value, measured{"noise", "", "min 0 max 50"}.value("45"))
-	same(t, "test that measured it", noise.Test, "a.py::test_a")
+	same(t, "test that measured it", []string{noise.Test, noise.File, noise.Name}, []string{"a.py::test_a", "a.py", "test_a"})
 }
 
 func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
@@ -420,6 +434,8 @@ func TestTheHistoryOfATest(t *testing.T) {
 			{"boot time", "50 55 . . 40", "max 60"},
 			{"boot time", ". . . . . 40 40 . . 90", "max 80"}, // its limit changes
 			{"errors", "0", "max 0"},
+			{"fan in rpm", "900", "max 1000"},
+			{"fan in -", ". 1", "max 3"},
 		}},
 		line{machine: "apple", test: "test_b", results: "FFF"},
 		line{machine: "pear", test: "test_a", results: "FP", values: []measured{{"boot time", "70 30", "max 60"}}},
@@ -431,30 +447,33 @@ func TestTheHistoryOfATest(t *testing.T) {
 	for _, c := range []struct {
 		project, machine string
 		results          []string
-		// distances are those to the limit, run by run.
-		distances map[string]string
+		// distances are those of each value to its limit, run by run.
+		distances []string
 	}{
 		{orchard, "apple",
 			[]string{"1 passed", "2 failed", "4 skipped", "5 error", "6 passed", "7 passed", "8 failed", "9 unfinished"},
-			map[string]string{"boot time": "1:10 2:5 4:- 5:20 6:40 7:40 8:- 9:-", "errors": "1:0 2:- 4:- 5:- 6:- 7:- 8:- 9:-"}},
-		{orchard, "pear", []string{"1 failed", "2 passed"}, map[string]string{"boot time": "1:-10 2:30"}},
-		{meadow, "apple", []string{"1 failed"}, map[string]string{"boot time": "1:50"}},
+			[]string{
+				"boot time s 1:10 2:5 4:- 5:20 6:40 7:40 8:- 9:-", "errors s 1:0 2:- 4:- 5:- 6:- 7:- 8:- 9:-",
+				"fan - 1:- 2:2 4:- 5:- 6:- 7:- 8:- 9:-", "fan rpm 1:100 2:- 4:- 5:- 6:- 7:- 8:- 9:-",
+			}},
+		{orchard, "pear", []string{"1 failed", "2 passed"}, []string{"boot time s 1:-10 2:30"}},
+		{meadow, "apple", []string{"1 failed"}, []string{"boot time s 1:50"}},
 	} {
 		got := s.test(c.project, c.machine, "test_a")
-		results, distances := []string{}, map[string]string{}
+		results, distances := []string{}, []string{}
 		for _, r := range got.Results {
 			results = append(results, r.Run+" "+string(r.Outcome))
 		}
 		for _, v := range got.Values {
-			points := []string{}
+			line := v.Name + " " + test.OrDash(v.Unit)
 			for _, p := range v.Points {
 				if p.Value == nil {
-					points = append(points, p.Run+":-")
+					line += " " + p.Run + ":-"
 				} else {
-					points = append(points, fmt.Sprintf("%s:%g", p.Run, p.Value.Limits[0].Distance))
+					line += fmt.Sprintf(" %s:%g", p.Run, p.Value.Limits[0].Distance)
 				}
 			}
-			distances[v.Name] = strings.Join(points, " ")
+			distances = append(distances, line)
 		}
 		same(t, "results in "+c.project+" on "+c.machine, results, c.results)
 		same(t, "distances in "+c.project+" on "+c.machine, distances, c.distances)

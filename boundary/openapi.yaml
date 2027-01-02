@@ -838,9 +838,11 @@ components:
     Margin:
       description: A measured value as it was measured last.
       type: object
-      required: [test, value, job, run, at, latest]
+      required: [test, file, name, value, job, run, at, latest]
       properties:
-        test: { type: string }
+        test: { type: string, description: The `test` of the Result that measured it. }
+        file: { type: string, description: The `file` of that Result. }
+        name: { type: string, description: The `name` of that Result. }
         value: { $ref: '#/components/schemas/Value' }
         job: { type: string }
         run: { type: string, description: What the run goes by in addresses. }
@@ -905,12 +907,12 @@ components:
         at: { type: integer, format: int64, description: 'When the run started, in milliseconds since 1970.' }
         value: { nullable: true, allOf: [{ $ref: '#/components/schemas/Value' }], description: Null when it was not measured. }
     ValueHistory:
-      description: A measured value from run to run.
+      description: 'A measured value from run to run. Its name and its unit together tell it from the other values of its test.'
       type: object
       required: [name, unit, points]
       properties:
         name: { type: string }
-        unit: { type: string, nullable: true, description: The unit it was measured in last. }
+        unit: { type: string, nullable: true }
         points: { type: array, items: { $ref: '#/components/schemas/Point' } }
     TestHistory:
       description: 'What a test did in the past runs, the oldest first.'
