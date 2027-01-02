@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/naming-convention -- the titles of panels are keys here */
 /** What holds for every page alike: each has a row in each of these tables. */
 import {
   type Build,
@@ -22,7 +23,6 @@ import {
   type LatestResult,
   type MadeAgain,
   type PastBuild,
-  type Result,
   type Run,
   type TestRow,
 } from '../lib/boundary';
@@ -41,12 +41,12 @@ import { scriptedAt, withScripts } from '../../tests/support/scripts';
 import { standingOut } from '../../tests/support/standing-out';
 import {
   at,
+  baked,
   build,
   buildImage,
   buildRow,
   cache,
   commit,
-  detail,
   ended,
   holder,
   imageHistory,
@@ -83,19 +83,28 @@ const JOB = 'group/orchard';
 const TOPIC = `run:${JOB}/7`;
 const over = { startedAt: at('11:00:00'), durationMs: 54_000 };
 const waiting = { state: 'waiting', startedAt: null, holder: holder() } as const;
+const max = { kind: 'max', bound: 60, requirement: 'SRS012' } as const;
+const BEYOND = value({
+  name: 'wake time',
+  value: 75,
+  limits: [{ ...max, distance: -15 }],
+  left: -0.25,
+  standing: 'beyond',
+});
+const CLOSE = value({
+  name: 'sleep time',
+  value: 57,
+  limits: [{ ...max, distance: 3 }],
+  left: 0.05,
+  standing: 'close',
+});
 
 /** A run with a failed part, and a failed test run with something of every kind in it. */
 const mixed = (of: Partial<Run>): Run => {
-  const max = { kind: 'max', bound: 60, requirement: 'SRS012' } as const;
-  const values = [
-    value(),
-    value({ name: 'wake time', value: 75, limits: [{ ...max, distance: -15 }], left: -0.25, standing: 'beyond' }),
-    value({ name: 'sleep time', value: 57, limits: [{ ...max, distance: 3 }], left: 0.05, standing: 'close' }),
-  ];
   const results = [
     result({ name: 'test_dries', order: 2, outcome: 'failed', ms: 62_000, reason: 'wet' }),
     result({ name: 'test_climbs', order: 1, outcome: 'skipped', ms: null }),
-    result({ order: 3, values }),
+    result({ order: 3, values: [value(), BEYOND, CLOSE] }),
     result({ name: 'test_holds', order: 4, outcome: 'error', ms: 5000, reason: 'the rig is gone' }),
   ];
   return ended({
@@ -117,13 +126,17 @@ const pictured = (souschef: Souschef, rows: ImageRow[], history: ImageHistory = 
     [getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image')]: history,
   });
 };
+/** The answer for the past builds, each of the image unless it says otherwise. */
+const builtRows = (rows: Array<Partial<BuildRow>>): Record<string, unknown> => ({
+  [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: {
+    rows: rows.map((of) => buildRow({ products: [IMAGE], ...of })),
+    next: null,
+  },
+});
 /** Answers for the page of the builds: its rows, and how long each build of the image took. */
 const built = (souschef: Souschef, rows: Array<Partial<BuildRow>>, builds: PastBuild[] = [pastBuild()]): void => {
   souschef.answers({
-    [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: {
-      rows: rows.map((of) => buildRow({ products: [IMAGE], ...of })),
-      next: null,
-    },
+    ...builtRows(rows),
     [getGetProductUrl(ORCHARD.project, 'apple', IMAGE.name)]: { builds },
   });
 };
@@ -134,38 +147,16 @@ const tested = (souschef: Souschef, rows: TestRow[], results: LatestResult[] = [
     [getGetLatestUrl(ORCHARD.project, 'apple')]: results,
   });
 };
-/** Answers for the page of a past run with one build, which took a minute. */
-const baked = (souschef: Souschef, of: Partial<Build>, what: BuildDetail): void => {
-  const one = build({ startedAt: at('09:00:00'), durationMs: 60_000, state: 'passed', steps: null, ...of });
-  souschef.answers({
-    [getGetRunUrl(JOB, '7')]: ended({ state: one.state, builds: [one] }),
-    [getGetBuildUrl(JOB, '7', one.part)]: what,
-  });
-};
-/** The same for why it was built, where the build has fruit, which needs water, unless nothing of that was recorded. */
-const explained = (souschef: Souschef, of: Partial<Build>, what: BuildDetail, recorded = true): void => {
-  baked(souschef, of, what);
+/** The same for why it was built: the build has fruit, which needs water, unless nothing of that was recorded. */
+const explained = (souschef: Souschef, what: Partial<BuildDetail>, of: Partial<Build> = {}, recorded = true): void => {
   const needs = recorded ? { software: ['fruit', 'water'], needs: [[0, 1]] } : { software: null, needs: null };
-  souschef.answers({ [getGetDependenciesUrl(JOB, '7', 'apple.compile')]: needs });
+  souschef.answers({ ...baked(what, of), [getGetDependenciesUrl(JOB, '7', 'apple.compile')]: needs });
 };
 /** Answers for the page of the caches: the builds of the image, and what is made again. */
 const cached = (souschef: Souschef, rows: Array<Partial<BuildRow>>, again: MadeAgain = madeAgain()): void => {
   souschef.answers({
-    [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: {
-      rows: rows.map((of) => buildRow({ products: [IMAGE], ...of })),
-      next: null,
-    },
+    ...builtRows(rows),
     [getGetRebuiltUrl(ORCHARD.project, 'apple')]: again,
-  });
-};
-/** A passed test that measured one value beyond its limit and one close to it. */
-const measures = (): Result => {
-  const limit = { kind: 'max', bound: 60, requirement: 'SRS012' } as const;
-  return result({
-    values: [
-      value({ name: 'wake time', value: 75, limits: [{ ...limit, distance: -15 }], left: -0.25, standing: 'beyond' }),
-      value({ name: 'sleep time', value: 57, limits: [{ ...limit, distance: 3 }], left: 0.05, standing: 'close' }),
-    ],
   });
 };
 /** What stands out of the failed test run on the page of its run. */
@@ -264,9 +255,8 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
   'a past run that someone stopped': {
     at: runPage(JOB, '7'),
     given: (souschef) => {
-      const close = value({ value: 57, left: 0.05, standing: 'close' });
       const results = [
-        result({ values: [close] }),
+        result({ values: [CLOSE] }),
         result({ name: 'test_climbs', order: 2, outcome: 'skipped', ms: null }),
         result({ name: 'test_lasts', order: 3, outcome: 'unfinished', ms: null }),
       ];
@@ -285,7 +275,9 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
   'an opened test of a past run that passed': {
     at: runPage(JOB, '7'),
     given: (souschef) => {
-      const tests = [testRun({ state: 'passed', durationMs: 120_000, total: 1, results: [measures()] })];
+      const tests = [
+        testRun({ state: 'passed', durationMs: 120_000, total: 1, results: [result({ values: [BEYOND, CLOSE] })] }),
+      ];
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'passed', tests }) });
     },
     opens: 'Boots test_power.py',
@@ -294,7 +286,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
   'an opened test of an unfinished run': {
     at: livePage(JOB, '7'),
     given: (souschef) => {
-      souschef.send(TOPIC, run({ tests: [testRun({ total: 2, results: [measures()] })] }));
+      souschef.send(TOPIC, run({ tests: [testRun({ total: 2, results: [result({ values: [BEYOND, CLOSE] })] })] }));
     },
     opens: 'Boots test_power.py',
     out: ['75 s', '57 s'],
@@ -312,26 +304,26 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       const failures = [{ software: 'fruit', step: 'compile', reason: 'no ladder' }];
       const warnings = [{ text: 'WARNING: the ladder is old', count: 4 }];
       const rebuilt = [{ software: 'fruit', ms: 60_000, causes: null, notHeld: false }];
-      baked(souschef, { state: 'failed', failures, warnings }, detail({ steps, load, rebuilt }));
+      souschef.answers(baked({ steps, load, rebuilt }, { state: 'failed', failures, warnings }));
     },
-    out: ['Failed', 'failed', 'Build, failed, 1 m 00 s', 'fruit compile no ladder', 'Steps by software'],
+    out: ['Failed', 'failed', 'Build, failed, 3 m 20 s', 'fruit compile no ladder', 'Steps by software'],
   },
   'the build caches of a past build': {
     at: runPage(JOB, '7', 'apple.compile', 'caches'),
     given: (souschef) => {
       const outputs = [{ software: 'fruit', step: 'package' }];
-      baked(souschef, { state: 'failed', lookups: { wanted: 10, found: 0 } }, detail({ outputs }));
+      souschef.answers(baked({ outputs }, { state: 'failed', lookups: { wanted: 10, found: 0 } }));
     },
     opens: 'fruit 1',
-    out: ['Failed', 'failed', 'Build, failed, 1 m 00 s'],
+    out: ['Failed', 'failed', 'Build, failed, 3 m 20 s'],
   },
   'the warnings of a past build': {
     at: runPage(JOB, '7', 'apple.compile', 'warnings'),
     given: (souschef) => {
       const warnings = [{ text: 'WARNING: the ladder is old', count: 4 }];
-      baked(souschef, { state: 'failed', warnings }, detail());
+      souschef.answers(baked({}, { state: 'failed', warnings }));
     },
-    out: ['Failed', 'failed', 'Build, failed, 1 m 00 s'],
+    out: ['Failed', 'failed', 'Build, failed, 3 m 20 s'],
   },
   'why a past build was built': {
     at: runPage(JOB, '7', 'apple.compile', 'why'),
@@ -347,9 +339,9 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       const layers = [{ product: 'orchard-image', count: 2, since, changes }];
       const failures = [{ software: 'fruit', step: 'compile', reason: 'no ladder' }];
       const steps = [step({ state: 'failed' }), step({ software: 'water', state: 'stopped' })];
-      explained(souschef, { state: 'failed', failures }, detail({ steps, rebuilt, layers }));
+      explained(souschef, { steps, rebuilt, layers }, { state: 'failed', failures });
     },
-    out: ['Failed', 'failed', 'Build, failed, 1 m 00 s', 'fruit compile no ladder', 'fruit 1 m 00 s'],
+    out: ['Failed', 'failed', 'Build, failed, 3 m 20 s', 'fruit compile no ladder', 'fruit 1 m 00 s'],
   },
   'a past run with a test run that broke down': {
     at: runPage(JOB, '7'),
@@ -471,11 +463,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       const second = { job: 'orchard', run: '2', at: at('10:00:00') };
       souschef.answers({
         [getGetInsightsUrl(ORCHARD.project, 'apple')]: insights({
-          margins: [
-            margin({ value: value({ name: 'wake time', value: 75, left: -0.25, standing: 'beyond' }) }),
-            margin({ value: value({ name: 'sleep time', value: 57, left: 0.05, standing: 'close' }) }),
-            margin(),
-          ],
+          margins: [margin({ value: BEYOND }), margin({ value: CLOSE }), margin()],
           reliability: [
             reliability({
               test: 'dries',
@@ -507,6 +495,12 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
           ],
         }),
       });
+      // What the rows of the lists open to.
+      const results = testHistory().results.map((one) => ({ ...one, outcome: 'failed', reason: 'wet' }) as const);
+      const values = [{ name: 'boot time', unit: 's', points: [{ ...first, value: value() }] }];
+      for (const test of [reliability().test, 'dries', 'climbs']) {
+        souschef.answers({ [getGetTestUrl(ORCHARD.project, 'apple', test)]: testHistory({ results, values }) });
+      }
     },
     opens: 'Every test in every run',
     out: [
@@ -552,7 +546,7 @@ const MADE_UP = /\b0\b|100 %|none failed|null|NaN|undefined|Invalid|1970/;
 /** Answers for a past build that recorded nothing. */
 const unrecorded = (souschef: Souschef): void => {
   const images = [buildImage({ bytes: null, software: null })];
-  baked(souschef, { lookups: null, warnings: null }, detail({ outputs: null, images }));
+  souschef.answers(baked({ outputs: null, images }, { lookups: null, warnings: null }));
 };
 /** Each page with a gap wherever there can be one, and what each of its panels then says. */
 const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; says: Record<string, string[]> }> = {
@@ -603,7 +597,6 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     },
     says: {
       'Running and waiting': ['Not read'],
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
       Machines: ['Not read'],
       'Build caches': ['Not read'],
       'Kept images': ['Not recorded'],
@@ -631,7 +624,6 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       });
     },
     says: {
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
       Unknown: [
         'commit not recorded',
         'how long is not recorded',
@@ -660,7 +652,6 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ commit: unnamed, tests }) });
     },
     says: {
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
       Passed: ['commit 08d3b46', 'message not recorded'],
       'Board tests apple': ['commit 08d3b46', 'message not recorded'],
     },
@@ -669,10 +660,9 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     at: runPage(JOB, '7'),
     given: (souschef) => {
       const of = { state: 'failed', durationMs: null, warnings: null } as const;
-      baked(souschef, of, detail({ steps: null, load: null, outputs: null, rebuilt: null }));
+      souschef.answers(baked({ steps: null, load: null, outputs: null, rebuilt: null }, of));
     },
     says: {
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
       Timeline: ['Processor in use Not recorded', 'Memory in use Not recorded'],
     },
   },
@@ -689,14 +679,13 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
   'the warnings of a past build that recorded nothing': {
     at: runPage(JOB, '7', 'apple.compile', 'warnings'),
     given: unrecorded,
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
     says: { Warnings: ['Not recorded'] },
   },
   'why a past build was built that recorded nothing': {
     at: runPage(JOB, '7', 'apple.compile', 'why'),
     given: (souschef) => {
       const layers = [{ product: 'orchard-image', count: null, since: null, changes: null }];
-      explained(souschef, { state: 'failed', durationMs: null }, detail({ steps: null, rebuilt: null, layers }), false);
+      explained(souschef, { steps: null, rebuilt: null, layers }, { state: 'failed', durationMs: null }, false);
     },
     says: {
       'Layers that changed': ['Not recorded'],
@@ -708,7 +697,7 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     at: runPage(JOB, '7', 'apple.compile', 'why'),
     given: (souschef) => {
       const rebuilt = [{ software: 'fruit', ms: null, causes: null, notHeld: false }];
-      explained(souschef, { state: 'failed', durationMs: null }, detail({ steps: null, rebuilt }));
+      explained(souschef, { steps: null, rebuilt }, { state: 'failed', durationMs: null });
     },
     says: {
       'What set it off': ['Not known'],
@@ -725,7 +714,6 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'failed', tests }) });
     },
     says: {
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
       Failed: ['Board tests waited 22 s; for what is not recorded.'],
       'Board tests apple': ['1 Boots test_power.py not recorded reason not recorded'],
       'Room left to each limit': ['Not recorded'],
@@ -740,7 +728,6 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
       );
     },
     says: {
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
       Running: ['commit not recorded', 'Build not recorded', 'What Build waited for is not recorded.'],
       'Build apple': ['Not recorded', 'No step reported yet'],
     },
@@ -881,7 +868,6 @@ const messages: Record<
       const tests = [testRun({ ...over, state: 'passed', commit: rope, total: 1, results: [result()] })];
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ commit: commit({ message: LADDER }), tests }) });
     },
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
     has: { Passed: LADDER, 'Board tests apple': ROPE },
   },
   'an unfinished run': {
@@ -890,7 +876,6 @@ const messages: Record<
       const builds = [build({ commit: commit({ message: LADDER }) })];
       souschef.send(TOPIC, run({ commit: commit({ message: ROPE }), builds }));
     },
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the title of a panel
     has: { Running: ROPE, 'Build apple': LADDER },
   },
   'past builds': {
@@ -1001,7 +986,7 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
   'a past build': {
     at: runPage(JOB, '7'),
     given: (souschef) => {
-      baked(souschef, {}, detail());
+      souschef.answers(baked());
     },
     shows: 'Processor in use',
     for: ['/api/live?t=status', getGetRunUrl(JOB, '7'), getGetBuildUrl(JOB, '7', 'apple.compile')],
@@ -1009,7 +994,7 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
   'why a past build was built': {
     at: runPage(JOB, '7', 'apple.compile', 'why'),
     given: (souschef) => {
-      explained(souschef, {}, detail());
+      explained(souschef, {});
     },
     shows: 'What set it off',
     for: [
@@ -1041,24 +1026,8 @@ for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(
   });
 }
 
-/** What else is asked for, or there to be seen, once everything on a page of `loud` is pressed. */
-const pressed = new Map<string, (souschef: Souschef) => void>([
-  [
-    'what the tests tell',
-    (souschef): void => {
-      const results = testHistory().results.map((one) => ({ ...one, outcome: 'failed', reason: 'wet' }) as const);
-      const when = { job: 'orchard', run: '1', at: at('09:00:00') };
-      const values = [{ name: 'boot time', unit: 's', points: [{ ...when, value: value() }] }];
-      for (const test of ['checks/board/test_power.py::test_boots', 'dries', 'climbs']) {
-        souschef.answers({ [getGetTestUrl(ORCHARD.project, 'apple', test)]: testHistory({ results, values }) });
-      }
-    },
-  ],
-]);
-/** What comes only after a press, by the page. */
-const comes = new Map([['what the test that is on has printed', 'it is ripe']]);
-/** Pages that `loud` has nothing of, as nothing may stand out there. */
-const quiet: Record<string, { at: string; given: (souschef: Souschef) => void }> = {
+/** Pages that `loud` has nothing of, as nothing may stand out there, and what comes only after a press. */
+const quiet: Record<string, { at: string; given: (souschef: Souschef) => void; comes?: string }> = {
   'what the machines do, and what waits': {
     at: '/',
     given: (souschef) => {
@@ -1087,6 +1056,7 @@ const quiet: Record<string, { at: string; given: (souschef: Souschef) => void }>
         [getGetTestOutputUrl(JOB, '7', 'apple.check')]: { test: 'test_lasts', lines: ['it is ripe'] },
       });
     },
+    comes: 'it is ripe',
   },
   'the files of a past run': {
     at: runPage(JOB, '7'),
@@ -1104,11 +1074,14 @@ const quiet: Record<string, { at: string; given: (souschef: Souschef) => void }>
         { name: 'libstone', was: '3.0', now: null },
       ];
       const since = { job: JOB, run: '6', part: 'apple.compile' };
-      baked(souschef, {}, detail({ images: [buildImage({ since, changes })] }));
+      souschef.answers(baked({ images: [buildImage({ since, changes })] }));
     },
   },
 };
-for (const [name, { at: address, given }] of Object.entries({ ...loud, ...quiet })) {
+for (const [name, { at: address, given, comes = '' }] of Object.entries<(typeof quiet)[string]>({
+  ...loud,
+  ...quiet,
+})) {
   test(`runs no script in a text that a build, a test or a person chose: ${name}`, async ({ page, souschef }) => {
     const ran: string[] = [];
     page.on('dialog', (dialog) => {
@@ -1118,7 +1091,6 @@ for (const [name, { at: address, given }] of Object.entries({ ...loud, ...quiet 
     const scripts = withScripts(souschef);
     scripts.answers({ [getGetProjectsUrl()]: [ORCHARD] });
     given(scripts);
-    pressed.get(name)?.(scripts);
 
     await page.goto(scriptedAt(address));
     const main = page.getByRole('main');
@@ -1128,7 +1100,7 @@ for (const [name, { at: address, given }] of Object.entries({ ...loud, ...quiet 
       const button = buttons.nth(i);
       if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
     }
-    await expect(main).toContainText(comes.get(name) ?? '');
+    await expect(main).toContainText(comes);
 
     // A browser tells of a script some time after it has met it, so one that comes last is waited for.
     await page.evaluate(() => {

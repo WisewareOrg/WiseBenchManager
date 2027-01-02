@@ -1,38 +1,55 @@
 /** Builders for what Souschef's server answers, so a test states only what it is about. */
-import type {
-  Build,
-  BuildDetail,
-  BuildImage,
-  BuildRow,
-  BuildStep,
-  Cache,
-  Commit,
-  Holder,
-  ImageHistory,
-  ImageRow,
-  Insights,
-  KeptImages,
-  LatestResult,
-  Machine,
-  MadeAgain,
-  Margin,
-  Now,
-  Part,
-  PastBuild,
-  PastImage,
-  ProjectEntry,
-  Reliability,
-  Result,
-  Run,
-  Status,
-  TestHistory,
-  TestRow,
-  TestRun,
-  Value,
+import {
+  type Build,
+  type BuildDetail,
+  type BuildImage,
+  type BuildRow,
+  type BuildStep,
+  type Cache,
+  type Commit,
+  getGetBuildUrl,
+  getGetRunUrl,
+  type Holder,
+  type ImageHistory,
+  type ImageRow,
+  type Insights,
+  type KeptImages,
+  type LatestResult,
+  type Machine,
+  type MadeAgain,
+  type Margin,
+  type Now,
+  type Part,
+  type PastBuild,
+  type PastImage,
+  type ProjectEntry,
+  type Reliability,
+  type Result,
+  type Run,
+  type Status,
+  type TestHistory,
+  type TestRow,
+  type TestRun,
+  type Value,
 } from '../../src/lib/boundary';
 
 /** A time of the day on which every test takes place, which is noon there. */
 export const at = (time: string): number => Date.parse(`2030-01-15T${time}Z`);
+
+/** The day before, on which the past took place. */
+const PAST = Date.parse('2030-01-14T09:00:00Z');
+/** What every line of the past has: its run, which passed in an hour. */
+const LINE = {
+  job: 'orchard',
+  run: '1',
+  number: 1,
+  state: 'passed',
+  startedAt: PAST,
+  durationMs: 3_600_000,
+  commit: null,
+} as const;
+/** The same run, where only that and its time are told. */
+const RUN = { job: 'orchard', run: '1', at: PAST } as const;
 
 /** What every open page takes from the stream: all is well. */
 export const status = (over: Partial<Status> = {}): Status => ({
@@ -53,13 +70,7 @@ export const project = (over: Partial<ProjectEntry> = {}): ProjectEntry => ({
 
 /** A line of the past builds: one that passed. */
 export const buildRow = (over: Partial<BuildRow> = {}): BuildRow => ({
-  job: 'orchard',
-  run: '1',
-  number: 1,
-  state: 'passed',
-  startedAt: Date.parse('2030-01-14T09:00:00Z'),
-  durationMs: 3_600_000,
-  commit: null,
+  ...LINE,
   part: 'apple.compile',
   inside: null,
   label: 'Compile',
@@ -72,10 +83,8 @@ export const buildRow = (over: Partial<BuildRow> = {}): BuildRow => ({
 
 /** A past build of a product: an hour, and it passed. */
 export const pastBuild = (over: Partial<PastBuild> = {}): PastBuild => ({
-  job: 'orchard',
-  run: '1',
+  ...RUN,
   part: 'apple.compile',
-  at: Date.parse('2030-01-14T09:00:00Z'),
   state: 'passed',
   durationMs: 3_600_000,
   ...over,
@@ -83,13 +92,8 @@ export const pastBuild = (over: Partial<PastBuild> = {}): PastBuild => ({
 
 /** A line of the past test runs: one of a single test, which passed. */
 export const testRow = (over: Partial<TestRow> = {}): TestRow => ({
-  job: 'orchard',
-  run: '1',
-  number: 1,
-  state: 'passed',
-  startedAt: Date.parse('2030-01-14T09:00:00Z'),
+  ...LINE,
   durationMs: 120_000,
-  commit: null,
   part: 'apple.check',
   label: 'Board tests',
   strip: [{ outcome: 'passed', ms: 41_000 }],
@@ -99,11 +103,9 @@ export const testRow = (over: Partial<TestRow> = {}): TestRow => ({
 
 /** The latest result of a set of tests: its only test passed. */
 export const latestResult = (over: Partial<LatestResult> = {}): LatestResult => ({
+  ...RUN,
   label: 'Board tests',
-  job: 'orchard',
-  run: '1',
   part: 'apple.check',
-  at: Date.parse('2030-01-14T09:00:00Z'),
   state: 'passed',
   passed: 1,
   failed: 0,
@@ -112,12 +114,9 @@ export const latestResult = (over: Partial<LatestResult> = {}): LatestResult => 
 
 /** A line of the past images: one that grew by 1 MiB since the one before, and nobody knows through what. */
 export const imageRow = (over: Partial<ImageRow> = {}): ImageRow => ({
-  job: 'orchard',
+  ...LINE,
   run: '2',
   number: 2,
-  state: 'passed',
-  startedAt: Date.parse('2030-01-14T09:00:00Z'),
-  durationMs: 3_600_000,
   commit: commit(),
   part: 'apple.compile',
   name: 'orchard-image',
@@ -131,10 +130,8 @@ export const imageRow = (over: Partial<ImageRow> = {}): ImageRow => ({
 
 /** A past image, of 300 MiB. */
 export const pastImage = (over: Partial<PastImage> = {}): PastImage => ({
-  job: 'orchard',
-  run: '1',
+  ...RUN,
   part: 'apple.compile',
-  at: Date.parse('2030-01-14T09:00:00Z'),
   bytes: 300 * 2 ** 20,
   sized: true,
   ...over,
@@ -322,6 +319,16 @@ export const holder = (over: Partial<Holder> = {}): Holder => ({
 export const ended = (over: Partial<Run> = {}): Run =>
   run({ state: 'passed', startedAt: at('09:00:00'), endedAt: at('10:00:00'), ...over });
 
+/** The answers for run 7 of the past with one build, which took 200 s from 9:00 on, and for what that build did. */
+export const baked = (what: Partial<BuildDetail> = {}, over: Partial<Build> = {}): Record<string, unknown> => {
+  const one = build({ state: 'passed', startedAt: at('09:00:00'), durationMs: 200_000, steps: null, ...over });
+  const { job, run: of } = ended();
+  return {
+    [getGetRunUrl(job, of)]: ended({ state: one.state, builds: [one] }),
+    [getGetBuildUrl(job, of, one.part)]: detail(what),
+  };
+};
+
 /** A measured value with a largest limit, of which a third is left. */
 export const value = (over: Partial<Value> = {}): Value => ({
   name: 'boot time',
@@ -340,7 +347,7 @@ export const reliability = (over: Partial<Reliability> = {}): Reliability => ({
   label: 'Board tests',
   passes: 1,
   runs: 1,
-  latest: [{ job: 'orchard', run: '1', at: Date.parse('2030-01-14T09:00:00Z'), outcome: 'passed' }],
+  latest: [{ ...RUN, outcome: 'passed' }],
   ...over,
 });
 
@@ -348,16 +355,14 @@ export const reliability = (over: Partial<Reliability> = {}): Reliability => ({
 export const margin = (over: Partial<Margin> = {}): Margin => ({
   test: 'checks/board/test_power.py::test_boots',
   value: value(),
-  job: 'orchard',
-  run: '1',
-  at: Date.parse('2030-01-14T09:00:00Z'),
+  ...RUN,
   latest: [{ job: 'orchard', run: '1', left: 1 / 3 }],
   ...over,
 });
 
 /** What the tests tell: one that passed, and no measured value. */
 export const insights = (over: Partial<Insights> = {}): Insights => ({
-  until: Date.parse('2030-01-14T09:00:00Z'),
+  until: PAST,
   reliability: [reliability()],
   margins: [],
   zero: [],
@@ -366,17 +371,7 @@ export const insights = (over: Partial<Insights> = {}): Insights => ({
 
 /** What a test did in the past runs: it passed in one, and measured nothing. */
 export const testHistory = (over: Partial<TestHistory> = {}): TestHistory => ({
-  results: [
-    {
-      job: 'orchard',
-      run: '1',
-      part: 'apple.check',
-      at: Date.parse('2030-01-14T09:00:00Z'),
-      outcome: 'passed',
-      ms: 41_000,
-      reason: null,
-    },
-  ],
+  results: [{ ...RUN, part: 'apple.check', outcome: 'passed', ms: 41_000, reason: null }],
   values: [],
   ...over,
 });

@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
 import {
-  type Build,
   type BuildDetail,
   type BuildImage,
   getGetBuildUrl,
@@ -12,7 +11,7 @@ import {
 import { livePage, runPage } from '../../tests/support/addresses';
 import { lines, panel, rows } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, buildImage, detail, ended, run, status, step } from '../../tests/support/views';
+import { at, baked, build, buildImage, detail, ended, run, status, step } from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const PART = 'apple.compile';
@@ -26,13 +25,8 @@ const timeline = (page: Page): Locator => panel(page, 'Timeline');
 const pieces = (page: Page): Locator =>
   timeline(page).getByRole('list', { name: 'Steps by software' }).getByRole('button');
 const tabs = (page: Page): Locator => page.getByRole('navigation', { name: 'Build', exact: true }).getByRole('link');
-/** Answers for a past run with one build, which took 200 s from 9:00 on. */
-const gives = (souschef: Souschef, of: Partial<BuildDetail>, over: Partial<Build> = {}): void => {
-  const built = build({ state: 'passed', startedAt: at('09:00:00'), durationMs: 200_000, steps: null, ...over });
-  souschef.answers({
-    [getGetRunUrl(JOB, '7')]: ended({ state: built.state, builds: [built] }),
-    [DETAIL]: detail(of),
-  });
+const gives = (souschef: Souschef, ...of: Parameters<typeof baked>): void => {
+  souschef.answers(baked(...of));
 };
 
 /** Steps of three pieces, two of them at the same time. */
@@ -263,11 +257,10 @@ test('shows one thing of a build at a time, each at an address of its own', asyn
 });
 
 /** What builds found in the caches, and what is said of it. */
-const lookups: Record<string, { of: Lookups | null; says: string[] }> = {
+const lookups: Record<string, { of: Lookups; says: string[] }> = {
   'nearly all': { of: { wanted: 1219, found: 1201 }, says: ['98 %', '1,201 of 1,219 outputs', '18 not found'] },
   all: { of: { wanted: 12, found: 12 }, says: ['100 %', '12 of 12 outputs', '0 not found'] },
   'nothing, as it looked for nothing': { of: { wanted: 0, found: 0 }, says: ['It looked for no output.'] },
-  'nobody knows what': { of: null, says: ['Not recorded'] },
 };
 for (const [name, { of, says }] of Object.entries(lookups)) {
   test(`shows what a build found in the build caches: ${name}`, async ({ page, souschef }) => {

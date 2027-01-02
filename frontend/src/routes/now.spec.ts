@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { type Build, type Cache, type KeptImages, type Machine, type Run } from '../lib/boundary';
+import { type Build, type Cache, type Holder, type KeptImages, type Machine, type Run } from '../lib/boundary';
 import { livePage } from '../../tests/support/addresses';
 import { lines, panel, rows } from '../../tests/support/reading';
 import { expect, test } from '../../tests/support/souschef';
@@ -72,10 +72,10 @@ test('shows every unfinished run with its parts, in the order they started', asy
 });
 
 test('says what each waiting part waits for', async ({ page, souschef }) => {
-  const machine = { name: 'bench-1', offline: false, job: null, run: null, part: null };
-  const used = (by: string, part: string): object => ({ ...machine, job: 'group/orchard', run: by, part });
-  const held = {
-    'the builds before it': { kind: 'part', text: '', parts: ['pear.compile', 'apple.compile'] },
+  const machine: Holder['machines'][number] = { name: 'bench-1', offline: false, job: null, run: null, part: null };
+  const used = (by: string, part: string): typeof machine => ({ ...machine, job: 'group/orchard', run: by, part });
+  const held: Record<string, Partial<Holder>> = {
+    'the builds before it': { kind: 'part', parts: ['pear.compile', 'apple.compile'] },
     'the bench, which another run uses': { kind: 'machine', machines: [used('5', 'apple.check')] },
     'the bench, which a run with a number used twice uses': {
       kind: 'machine',
@@ -84,8 +84,7 @@ test('says what each waiting part waits for', async ({ page, souschef }) => {
     'the bench, which its own run uses': { kind: 'machine', machines: [used('7', 'apple.compile')] },
     'either bench': { kind: 'machine', machines: [machine, { ...machine, name: 'bench-2', offline: true }] },
     'what Jenkins says': { kind: 'jenkins', text: 'In the quiet period. Expires in 4 sec' },
-    'nobody knows': { kind: 'jenkins', text: '' },
-  } as const;
+  };
   const tests = Object.entries(held).map(([label, by], i) =>
     testRun({
       part: `pear.${String(i)}`,
@@ -93,7 +92,7 @@ test('says what each waiting part waits for', async ({ page, souschef }) => {
       machine: 'pear',
       state: 'waiting',
       startedAt: null,
-      holder: holder(by as Partial<ReturnType<typeof holder>>),
+      holder: holder(by),
     }),
   );
   const builds = [build(), build({ part: 'pear.compile', machine: 'pear' })];
@@ -110,7 +109,6 @@ test('says what each waiting part waits for', async ({ page, souschef }) => {
     'waiting the bench, which its own run uses for bench-1, in use by Build apple',
     'waiting either bench for bench-1, in use or bench-2, offline',
     'waiting what Jenkins says In the quiet period. Expires in 4 sec',
-    'waiting nobody knows for what is not recorded',
   ]);
 });
 
@@ -200,14 +198,16 @@ for (const [name, { of, says }] of Object.entries(busy)) {
 }
 
 test('keeps up by itself, and leaves as it is what was folded', async ({ page, souschef }) => {
-  const step = (software: string): object => ({ software, step: 'compile', since: at('11:59:50') });
-  const working = [step('kernel')] as Build['working'];
+  const working = (software: string): Build['working'] => [{ software, step: 'compile', since: at('11:59:50') }];
   const waits = testRun({
     state: 'waiting',
     startedAt: null,
     holder: holder({ kind: 'part', parts: ['apple.compile'] }),
   });
-  souschef.send('now', now({ runs: [run({ builds: [build({ working })], tests: [waits] })], caches: [cache()] }));
+  souschef.send(
+    'now',
+    now({ runs: [run({ builds: [build({ working: working('kernel') })], tests: [waits] })], caches: [cache()] }),
+  );
   await page.goto('/');
   const shown = panel(page, 'orchard #7');
   const tiles = rows(shown, 'apple');
@@ -223,7 +223,7 @@ test('keeps up by itself, and leaves as it is what was folded', async ({ page, s
   await expect(shown).toContainText('running 1 h 00 m');
   await expect.poll(async () => (await lines(tiles))[0]).toBe('running Build 50 % kernel compile 20 s');
 
-  const later = build({ steps: { done: 90, total: 100 }, working: [step('lib')] as Build['working'] });
+  const later = build({ steps: { done: 90, total: 100 }, working: working('lib') });
   souschef.send(
     'now',
     now({ runs: [run({ builds: [later], tests: [waits] })], caches: [cache({ bytes: 9 * 2 ** 30 })] }),

@@ -1,20 +1,18 @@
 /** Why a build made its software again, on the page of the build. */
 import type { Locator, Page } from '@playwright/test';
 import {
-  type Build,
   type BuildDetail,
   type Cause,
   getGetBuildUrl,
   getGetDependenciesUrl,
-  getGetRunUrl,
   type Graph,
   type ProductLayers,
   type Rebuilt,
 } from '../lib/boundary';
 import { livePage, runPage } from '../../tests/support/addresses';
-import { lines, panel } from '../../tests/support/reading';
+import { lines, panel, rows } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
-import { at, build, detail, ended, run, step } from '../../tests/support/views';
+import { baked, build, detail, run, step } from '../../tests/support/views';
 
 const JOB = 'group/orchard';
 const PART = 'apple.compile';
@@ -56,15 +54,13 @@ function graph(...pieces: string[]): Graph {
 }
 const GRAPH = graph('pie: jam nuts stone', 'jam: fruit water', 'fruit: water', 'water: soil', 'rope');
 
-/** Answers for a past run with one build. */
-const gives = (souschef: Souschef, of: Partial<BuildDetail>, needs: Graph = GRAPH, over: Partial<Build> = {}): void => {
-  const built = build({ state: 'passed', startedAt: at('09:00:00'), durationMs: 200_000, steps: null, ...over });
-  souschef.answers({
-    [getGetRunUrl(JOB, '7')]: ended({ state: built.state, builds: [built] }),
-    [getGetBuildUrl(JOB, '7', PART)]: detail(of),
-    [NEEDS]: needs,
-  });
+/** Answers for a past run with one build, which made `REBUILT` again unless a test says otherwise. */
+const gives = (souschef: Souschef, of: Partial<BuildDetail>, needs: Graph = GRAPH): void => {
+  souschef.answers({ ...baked(of), [NEEDS]: needs });
 };
+test.beforeEach(({ souschef }) => {
+  gives(souschef, { rebuilt: REBUILT });
+});
 
 const offs = (page: Page): Locator => panel(page, 'What set it off').getByRole('listitem').getByRole('button');
 const made = (page: Page): Locator => panel(page, 'Made again').getByRole('listitem').getByRole('button');
@@ -85,9 +81,7 @@ const columns = (page: Page): Promise<string[][]> =>
     return [...found].sort(([a], [b]) => a - b).map(([, names]) => names.sort());
   });
 
-test('tells what set the work off, and how it came to the piece that took the longest', async ({ page, souschef }) => {
-  gives(souschef, { rebuilt: REBUILT });
-
+test('tells what set the work off, and how it came to the piece that took the longest', async ({ page }) => {
   await page.goto(runPage(JOB, '7', PART));
   await page.getByRole('navigation', { name: 'Build' }).getByRole('link', { name: 'Why it was built' }).click();
 
@@ -167,8 +161,7 @@ const reasons: Record<string, { piece: string; shows: string[][] }> = {
   'was made again for a reason that is not known': { piece: 'rope', shows: [['Not known'], ['rope, made again']] },
 };
 for (const [name, { piece, shows }] of Object.entries(reasons)) {
-  test(`shows why a piece was made again that ${name}`, async ({ page, souschef }) => {
-    gives(souschef, { rebuilt: REBUILT });
+  test(`shows why a piece was made again that ${name}`, async ({ page }) => {
     await page.goto(HERE);
 
     await made(page).filter({ hasText: piece }).click();
@@ -179,8 +172,7 @@ for (const [name, { piece, shows }] of Object.entries(reasons)) {
   });
 }
 
-test('finds a piece that was not made again, which nothing set off', async ({ page, souschef }) => {
-  gives(souschef, { rebuilt: REBUILT });
+test('finds a piece that was not made again, which nothing set off', async ({ page }) => {
   await page.goto(HERE);
   await expect(made(page)).toHaveCount(7);
 
@@ -192,8 +184,7 @@ test('finds a piece that was not made again, which nothing set off', async ({ pa
   await expect(nodes(page)).toHaveCount(0);
 });
 
-test('keeps only what one cause set off while that is pressed', async ({ page, souschef }) => {
-  gives(souschef, { rebuilt: REBUILT });
+test('keeps only what one cause set off while that is pressed', async ({ page }) => {
   await page.goto(HERE);
   const own = offs(page).filter({ hasText: 'PACKAGECONFIG' });
   await expect(made(page)).toHaveCount(7);
@@ -214,8 +205,7 @@ test('keeps only what one cause set off while that is pressed', async ({ page, s
   await expect(made(page)).toHaveCount(7);
 });
 
-test('keeps to a cause that is pressed in the graph, whatever is chosen or sought', async ({ page, souschef }) => {
-  gives(souschef, { rebuilt: REBUILT });
+test('keeps to a cause that is pressed in the graph, whatever is chosen or sought', async ({ page }) => {
   const card = offs(page).filter({ hasText: 'PACKAGECONFIG' });
   const find = panel(page, 'Made again').getByRole('textbox', { name: 'Find software' });
   await page.goto(HERE);
@@ -249,8 +239,7 @@ test('shows a change in a piece that was itself taken from the caches', async ({
     .toEqual([['SRC_URI'], ['soil, reused'], ['water, reused'], ['jam, made again']]);
 });
 
-test('leads to the end of what a piece needs, and of what needs it', async ({ page, souschef }) => {
-  gives(souschef, { rebuilt: REBUILT });
+test('leads to the end of what a piece needs, and of what needs it', async ({ page }) => {
   await page.goto(HERE);
   await show(page, 'Neighbours');
 
@@ -350,10 +339,9 @@ for (const [name, { needs, rebuilt, shortest, all }] of Object.entries(mazes)) {
   });
 }
 
-test('tells the same in lines on a phone, where each piece can be pressed', async ({ page, souschef }) => {
+test('tells the same in lines on a phone, where each piece can be pressed', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  gives(souschef, { rebuilt: REBUILT });
-  const list = (name: string): Locator => page.getByRole('list', { name, exact: true }).getByRole('listitem');
+  const list = (name: string): Locator => rows(page.getByRole('main'), name);
   await page.goto(HERE);
   await expect
     .poll(() => lines(list('Causes of jam')))
@@ -375,9 +363,8 @@ test('tells the same in lines on a phone, where each piece can be pressed', asyn
   await expect.poll(async () => (await lines(list('Needed by'))).sort()).toEqual(['fruit', 'jam']);
 });
 
-test('keeps to a cause that is pressed in the lines on a phone', async ({ page, souschef }) => {
+test('keeps to a cause that is pressed in the lines on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  gives(souschef, { rebuilt: REBUILT });
   const causes = page.getByRole('list', { name: 'Causes of jam', exact: true });
   const own = causes.getByRole('button', { name: 'PACKAGECONFIG, PV', exact: true });
   await page.goto(HERE);
@@ -429,7 +416,6 @@ test('shows the causes without the way between where the dependencies are not re
 });
 
 test('shows what set the work off although the dependencies cannot be read', async ({ page, souschef }) => {
-  gives(souschef, { rebuilt: REBUILT });
   souschef.fails(NEEDS, 503);
 
   await page.goto(HERE);
@@ -442,7 +428,7 @@ test('shows what was made again where no step has a recorded time', async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   const rebuilt = [again('jam', 0, { causes: [JAM] }), again('pie', 0), again('stone', 0)];
   gives(souschef, { rebuilt: rebuilt.map((piece) => ({ ...piece, ms: null })) });
-  const needs = page.getByRole('list', { name: 'Needs', exact: true }).getByRole('listitem');
+  const needs = rows(page.getByRole('main'), 'Needs');
   await page.goto(HERE);
 
   await expect
@@ -475,8 +461,9 @@ test('shows what needs what where it is not recorded what was made again', async
   await show(page, 'Neighbours');
 
   await expect.poll(() => columns(page)).toEqual([['stone'], ['pie']]);
-  const key = panel(page, 'What stone needs, and what needs it').getByRole('list', { name: 'Key', exact: true });
-  await expect(key.getByRole('listitem')).toHaveText(['not known whether made again']);
+  await expect(rows(panel(page, 'What stone needs, and what needs it'), 'Key')).toHaveText([
+    'not known whether made again',
+  ]);
 });
 
 test('says that the causes come once the run has finished', async ({ page, souschef }) => {
@@ -558,10 +545,8 @@ for (const [name, { layers, lists, says }] of Object.entries(layered)) {
 
     for (const text of says) await expect(changed).toContainText(text, { useInnerText: true });
     await expect(changed.getByRole('list')).toHaveCount(Object.keys(lists).length);
-    for (const [products, rows] of Object.entries(lists)) {
-      expect(await lines(changed.getByRole('list', { name: products, exact: true }).getByRole('listitem'))).toEqual(
-        rows,
-      );
+    for (const [products, each] of Object.entries(lists)) {
+      expect(await lines(rows(changed, products))).toEqual(each);
     }
     if (!says.includes('None.')) await expect(changed).not.toContainText('None.');
   });

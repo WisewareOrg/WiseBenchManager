@@ -20,6 +20,7 @@ import {
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import {
   at,
+  baked,
   build,
   cache,
   detail,
@@ -50,6 +51,8 @@ const TOP = [
   'Jenkins',
   'Sign out',
 ];
+/** What is below a section where there is one project. */
+const KINDS = ['apple', 'pear', 'Unknown machine'];
 const PHONE = { width: 390, height: 844 };
 
 const menu = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
@@ -88,7 +91,7 @@ test('shows what is below a section once it is pressed, and stays on the page un
   await expect(here(page)).toHaveText(['Live']);
 
   await section(page, 'Builds').click();
-  await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'Unknown machine'));
+  await expect.poll(() => offered(page)).toEqual(below('Builds', ...KINDS));
   await expect(section(page, 'Builds')).toHaveAttribute('aria-expanded', 'true');
 
   await section(page, 'Builds').click();
@@ -101,29 +104,25 @@ test('shows what is below a section once it is pressed, and stays on the page un
   await expect(page).toHaveURL(APPLES);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Builds apple');
   await expect(here(page)).toHaveText(['apple']);
-  await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'Unknown machine'));
+  await expect.poll(() => offered(page)).toEqual(below('Builds', ...KINDS));
 });
 
 /** The sections with a page for each kind of machine, besides the builds. */
-const others: Record<string, string> = {
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
-  Insights: insightsPage(ORCHARD.project, 'apple'),
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
-  Tests: testsPage(ORCHARD.project, 'apple'),
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
-  Images: imagesPage(ORCHARD.project, 'apple'),
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of a section
-  Caches: cachesPage(ORCHARD.project, 'apple'),
-};
-for (const [name, apples] of Object.entries(others)) {
+const others = [
+  ['Insights', insightsPage(ORCHARD.project, 'apple')],
+  ['Tests', testsPage(ORCHARD.project, 'apple')],
+  ['Images', imagesPage(ORCHARD.project, 'apple')],
+  ['Caches', cachesPage(ORCHARD.project, 'apple')],
+] as const;
+for (const [name, apples] of others) {
   test(`shuts the section that was open when another is pressed: ${name}`, async ({ page }) => {
     await page.goto('/');
     await section(page, 'Builds').click();
-    await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'Unknown machine'));
+    await expect.poll(() => offered(page)).toEqual(below('Builds', ...KINDS));
 
     await section(page, name).click();
 
-    await expect.poll(() => offered(page)).toEqual(below(name, 'apple', 'pear', 'Unknown machine'));
+    await expect.poll(() => offered(page)).toEqual(below(name, ...KINDS));
     await expect(section(page, 'Builds')).toHaveAttribute('aria-expanded', 'false');
     await expect(link(page, 'apple')).toHaveAttribute('href', apples);
   });
@@ -131,7 +130,7 @@ for (const [name, apples] of Object.entries(others)) {
 
 test('opens the section of the page one arrives at, and keeps it marked when it is shut', async ({ page }) => {
   await page.goto(APPLES);
-  await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'Unknown machine'));
+  await expect.poll(() => offered(page)).toEqual(below('Builds', ...KINDS));
   await expect(here(page)).toHaveText(['apple']);
 
   await section(page, 'Builds').click();
@@ -159,9 +158,7 @@ test('has each project below a section where there are several', async ({ page, 
   await expect(link(page, 'meadow')).toHaveAttribute('href', buildsPage('meadow', 'clover'));
 
   await section(page, 'orchard').click();
-  await expect
-    .poll(() => offered(page))
-    .toEqual(below('Builds', 'orchard', 'apple', 'pear', 'Unknown machine', 'meadow'));
+  await expect.poll(() => offered(page)).toEqual(below('Builds', 'orchard', ...KINDS, 'meadow'));
   await section(page, 'orchard').click();
   await expect.poll(() => offered(page)).toEqual(below('Builds', 'orchard', 'meadow'));
 
@@ -169,13 +166,9 @@ test('has each project below a section where there are several', async ({ page, 
   await link(page, 'pear').click();
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Builds pear, orchard');
-  await expect
-    .poll(() => offered(page))
-    .toEqual(below('Builds', 'orchard', 'apple', 'pear', 'Unknown machine', 'meadow'));
+  await expect.poll(() => offered(page)).toEqual(below('Builds', 'orchard', ...KINDS, 'meadow'));
   await page.reload();
-  await expect
-    .poll(() => offered(page))
-    .toEqual(below('Builds', 'orchard', 'apple', 'pear', 'Unknown machine', 'meadow'));
+  await expect.poll(() => offered(page)).toEqual(below('Builds', 'orchard', ...KINDS, 'meadow'));
 });
 
 test('says so where there is nothing below a section yet', async ({ page, souschef }) => {
@@ -223,7 +216,7 @@ test('has the opened past run below the kind of machine of the chosen part, a bu
   await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'orchard #7', 'pear', 'Unknown machine'));
   await title.getByRole('link', { name: 'Builds' }).click();
   await expect(page).toHaveURL(APPLES);
-  await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'pear', 'Unknown machine'));
+  await expect.poll(() => offered(page)).toEqual(below('Builds', ...KINDS));
 });
 
 test('tells nothing of an unfinished run in the menu', async ({ page, souschef }) => {
@@ -317,11 +310,7 @@ for (const [name, { at: address, width }] of Object.entries(shelves)) {
   test(`leads to both servers from ${name}`, async ({ context, page, souschef }) => {
     const links = { jenkins: 'https://ci.example/tools', bakery: 'https://bakery.example/' };
     await context.route(links.bakery, (route) => route.fulfill({ body: 'bakery' }));
-    souschef.answers({
-      [getGetRunUrl(JOB, '7')]: ended({ builds: [build({ state: 'passed', durationMs: 1000 })] }),
-      [getGetBuildUrl(JOB, '7', 'apple.compile')]: detail(),
-      [getGetRebuiltUrl(ORCHARD.project, 'apple')]: madeAgain(),
-    });
+    souschef.answers({ ...baked(), [getGetRebuiltUrl(ORCHARD.project, 'apple')]: madeAgain() });
     souschef.send('status', status({ links }));
     souschef.send('now', now({ caches: [cache(), cache({ kind: 'downloads', bytes: null, stale: true })] }));
     await page.setViewportSize({ ...PHONE, width: width ?? 1440 });
