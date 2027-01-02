@@ -40,6 +40,7 @@ func TestJenkinsIsLostAndComesBack(t *testing.T) {
 					t.Errorf("what is held was read at %d, want the last round before the loss at %d", at, before)
 				}
 				same(t, "what was held before the loss", h.goingOn(), test.BakingAt("pear 1"))
+				same(t, "runs of which it is said one by one that they cannot be read", h.now().Unread, []boundary.Unread{})
 				same(t, "the past while Jenkins is lost", h.runs(meadow), []string{"clover 1 passed"})
 				time.Sleep(time.Hour)
 				h.wait()
