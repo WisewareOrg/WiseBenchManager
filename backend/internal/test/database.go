@@ -1,4 +1,4 @@
-// Package test holds what the tests of several packages need.
+// Package test holds what the tests of several packages need, and every way to make a database fail.
 package test
 
 import (
