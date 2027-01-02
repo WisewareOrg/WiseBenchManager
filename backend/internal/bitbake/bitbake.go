@@ -25,8 +25,8 @@ type Task struct {
 // Count is how far BitBake has counted; Done is the number of the task it started last.
 type Count struct{ Done, Total int }
 
-// Summary is BitBake's closing count of its tasks.
-type Summary struct{ Attempted, NotRerun, Failed int }
+// Summary is BitBake's closing count: how many of its tasks failed.
+type Summary struct{ Failed int }
 
 // Call is one call of BitBake as far as its output tells.
 type Call struct {
@@ -57,7 +57,7 @@ var (
 		`^NOTE: Running (setscene |noexec )?task (\d+) of (\d+)(?: \((?:[a-z][\w:-]*:)?(/.*)\.bb:do_\w+\))?`)
 	taskLine    = regexp.MustCompile(`^NOTE: recipe (\S+): task do_(\w+): (Started|Succeeded|Failed|Skipped)`)
 	summaryLine = regexp.MustCompile(
-		`^NOTE: Tasks Summary: Attempted (\d+) tasks of which (\d+) didn't need to be rerun and (?:all succeeded|(\d+) failed)`)
+		`^NOTE: Tasks Summary: Attempted \d+ tasks of which \d+ didn't need to be rerun and (?:all succeeded|(\d+) failed)`)
 	errorLine = regexp.MustCompile(`^ERROR: (\S+) do_(\w+): (.*)`)
 	// The path holds the recipe two folders above the log.
 	logLine = regexp.MustCompile(`^ERROR: .*Logfile of failure stored in: .*/([^/]+)/[^/]+/temp/log\.do_(\w+)`)
@@ -319,9 +319,8 @@ func (r *reader) work(text string, at console.Time) {
 	} else if m := taskLine.FindStringSubmatch(text); m != nil {
 		r.task(m[1], m[2], m[3], at)
 	} else if m := summaryLine.FindStringSubmatch(text); m != nil {
-		n := console.Numbers(m)
 		r.Closed = at
-		r.Summary = &Summary{Attempted: n[1], NotRerun: n[2], Failed: n[3]}
+		r.Summary = &Summary{Failed: console.Numbers(m)[1]}
 	}
 }
 
