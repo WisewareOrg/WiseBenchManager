@@ -888,6 +888,28 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
       'Name test_boots File checks/board/test_power.py Place 3 of 5 Started not recorded Took 41 s Outcome passed ' +
       'Measured boot time 40 s at most 60 s requirement not recorded 20 s left Open the log',
   },
+  'one that recorded a requirement and measured nothing': {
+    of: { requirement: 'SRS030' },
+    says:
+      'Name test_boots File checks/board/test_power.py Requirement SRS030 Place 3 of 5 Started not recorded ' +
+      'Took 41 s Outcome passed Open the log',
+  },
+  'one that recorded a requirement and measured a value without a limit': {
+    of: { requirement: 'SRS030', values: [value({ limits: [], left: null, standing: null })] },
+    says:
+      'Name test_boots File checks/board/test_power.py Requirement SRS030 Place 3 of 5 Started not recorded ' +
+      'Took 41 s Outcome passed Measured boot time 40 s limit not recorded Open the log',
+  },
+  'one that recorded another requirement than that of its limit': {
+    of: {
+      requirement: 'SRS030',
+      values: [value(), value({ name: 'wake time', limits: [max(60, 'SRS030', 20)] })],
+    },
+    says:
+      'Name test_boots File checks/board/test_power.py Requirement SRS030 SRS012 Place 3 of 5 Started not recorded ' +
+      'Took 41 s Outcome passed Measured boot time 40 s at most 60 s SRS012 20 s left ' +
+      'wake time 40 s at most 60 s SRS030 20 s left Open the log',
+  },
   'one whose place is not known': {
     of: {},
     total: 30,
