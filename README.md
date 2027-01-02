@@ -12,13 +12,13 @@ You need Docker with its compose plugin, a Jenkins that Souschef may read, and, 
 2. Start Souschef and its database:
 
    ```
-   export SOUSCHEF_ENV_FILE=/path/to/souschef.env
+   export COMPOSE_ENV_FILES=/path/to/souschef.env
    docker compose -f deploy/docker-compose.yaml up -d --build
    ```
 
 3. Open `http://127.0.0.1:18090` and sign in. Every run that Jenkins still holds is listed at once; what was in it follows, run by run.
 
-Every `docker compose` command below needs `SOUSCHEF_ENV_FILE` too. If Souschef does not come up, `docker compose -f deploy/docker-compose.yaml logs souschef` says why, and names the setting where one is missing or wrong.
+Every `docker compose` command below needs `COMPOSE_ENV_FILES` too. If Souschef does not come up, `docker compose -f deploy/docker-compose.yaml logs souschef` says why, and names the setting where one is missing or wrong.
 
 Souschef runs as user 1000 and group 100 on a read-only root filesystem, and the published port can be reached from this machine alone. What it records is in the database, whose files are in the volume `db-data`. `/healthz` says whether Souschef itself is up, whatever Jenkins and bakery are doing.
 
@@ -26,12 +26,12 @@ To let other machines in, put a proxy with HTTPS in front of the port, as [Signi
 
 ### Settings
 
-All settings are environment variables in that one file, which both containers read. Nothing can be set in the pages, and the browser never gets to see a setting but the two public addresses. After a change, run the `up` command again. A value with a space or a sign such as `$`, `&` or `#` stands in single quotes.
+All settings are environment variables in that one file. The database's container is given the three `POSTGRES_` ones and no other. Nothing can be set in the pages, and the browser never gets to see a setting but the two public addresses. After a change, run the `up` command again. A value with a space or a sign such as `$`, `&` or `#` stands in single quotes.
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `DB_URL` | the PostgreSQL database, `postgres://user:password@host:5432/name`. A character such as `/` or `@` in the password is written as in any address, `%2F` or `%40` | required |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | what the database's container is made with at its first start, and only then; `DB_URL` names the same | |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | what the database's container is made with at its first start, and only then; `DB_URL` names the same | required |
 | `JENKINS_URL`, `JENKINS_USER`, `JENKINS_PASSWORD` | Jenkins as the server reaches it, and an account there that can read; an API token does as the password | required |
 | `JENKINS_PUBLIC_URL` | Jenkins as people reach it, for the links to it; `http://` or `https://` | `JENKINS_URL`, without a user and password in it |
 | `BAKERY_URL` | bakery as the server reaches it; without it nothing is known of the caches | unset |

@@ -1,4 +1,4 @@
-# Souschef and its database. SOUSCHEF_ENV_FILE names the settings, a filled-in copy of example.env.
+# Souschef and its database. COMPOSE_ENV_FILES names the settings, a filled-in copy of example.env.
 name: souschef
 
 services:
@@ -9,7 +9,7 @@ services:
     ports:
       - "127.0.0.1:18090:18090"
     env_file:
-      - ${SOUSCHEF_ENV_FILE:?names the file of the settings}
+      - ${COMPOSE_ENV_FILES:?names the file of the settings}
     # The port above leads here, whatever the settings say for a Souschef without a container.
     environment:
       SOUSCHEF_LISTEN: ":18090"
@@ -17,12 +17,14 @@ services:
       db:
         condition: service_healthy
 
-  # No port is published: only Souschef needs it.
+  # No port is published: only Souschef needs it. Of the settings it gets its own alone, and none of the other secrets.
   db:
     image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     restart: unless-stopped
-    env_file:
-      - ${SOUSCHEF_ENV_FILE:?names the file of the settings}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?is missing in the settings}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?is missing in the settings}
+      POSTGRES_DB: ${POSTGRES_DB:?is missing in the settings}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 2s
