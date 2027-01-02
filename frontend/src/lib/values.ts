@@ -38,7 +38,9 @@ export function nameAmong({ test, value }: Margin, all: Margin[]): string {
 
 /** A figure with at most three decimals, and its unit. */
 export const amount = (n: number, unit: string | null): string =>
-  [n.toLocaleString('en', { maximumFractionDigits: 3 }), unit].filter((word) => word !== null).join(' ');
+  [n.toLocaleString('en', { maximumFractionDigits: 3 }).replace('-', '−'), unit]
+    .filter((word) => word !== null)
+    .join(' ');
 
 /** What a limit allows: "at most 60 s". */
 export const bound = ({ kind, bound: most }: Limit, unit: string | null): string =>
