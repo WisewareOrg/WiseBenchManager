@@ -355,21 +355,33 @@ func TestRunsThatHaveNotStarted(t *testing.T) {
 		h.mock.Ended("group/orchard", orchard, "SUCCESS")
 		h.mock.Ended("pear", orchard, "SUCCESS")
 		h.start()
-		since := time.Now().UnixMilli()
-		starts := h.mock.Queue("pear", "In the quiet period")
-		h.mock.Queue("group", "Waiting to look for branches")
-		h.mock.Queue("group/orchard", "Build #7 is already in progress")
-		run := h.mock.Run("apple", orchard)
-		run.Queue(run.Console.Stage(run.Console.Branch("apple"), "compile", ""), "Waiting for a machine")
-		h.wait()
+		at := time.Now()
+		pear := boundary.Queued{Job: "pear", Why: "In the quiet period", Since: at.Add(10 * time.Second).UnixMilli()}
+		other := boundary.Queued{Job: "group/orchard", Why: "Build #7 is already in progress", Since: at.Add(20 * time.Second).UnixMilli()}
+		changed := pear
+		changed.Why = "Waiting for a machine"
+		var starts func()
+		for _, moment := range []struct {
+			name    string
+			happens func()
+			want    []boundary.Queued
+		}{
+			{"at first", func() {}, []boundary.Queued{}},
+			{"once one waits, beside what is no run", func() {
+				starts = h.mock.Queue(pear.Job, pear.Why)
+				h.mock.Queue("group", "Waiting to look for branches")
+				run := h.mock.Run("apple", orchard)
+				run.Queue(run.Console.Stage(run.Console.Branch("apple"), "compile", ""), "Waiting for a machine")
+			}, []boundary.Queued{pear}},
+			{"once two wait", func() { h.mock.Queue(other.Job, other.Why) }, []boundary.Queued{pear, other}},
+			{"once one waits for something else", func() { h.mock.Queue(pear.Job, changed.Why) }, []boundary.Queued{changed, other}},
+			{"once one has started", func() { starts() }, []boundary.Queued{other}},
+		} {
+			moment.happens()
+			h.wait()
 
-		other := boundary.Queued{Job: "group/orchard", Why: "Build #7 is already in progress", Since: since}
-		same(t, "runs that wait to start", h.now().Queued, []boundary.Queued{{Job: "pear", Why: "In the quiet period", Since: since}, other})
-
-		starts()
-		h.wait()
-
-		same(t, "once one has started", h.now().Queued, []boundary.Queued{other})
+			same(t, "runs that wait to start "+moment.name, h.now().Queued, moment.want)
+		}
 	})
 }
 

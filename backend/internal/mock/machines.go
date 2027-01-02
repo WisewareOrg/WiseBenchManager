@@ -78,16 +78,21 @@ type queued struct {
 	since time.Time
 }
 
-// Queue makes a run of a job wait to start, for a reason in Jenkins' words; calling starts ends that.
+// Queue makes a run of a job wait to start, for a reason in Jenkins' words; calling starts ends that. Of a run that waits
+// already it changes the reason.
 func (m *Mock) Queue(job, why string) (starts func()) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	item := &queued{job: job, why: why, since: time.Now()}
-	m.queue = append(m.queue, item)
+	same := func(q *queued) bool { return q.run == nil && q.job == job }
+	if i := slices.IndexFunc(m.queue, same); i >= 0 {
+		m.queue[i].why = why
+	} else {
+		m.queue = append(m.queue, &queued{job: job, why: why, since: time.Now()})
+	}
 	return func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
-		m.queue = slices.DeleteFunc(m.queue, func(q *queued) bool { return q == item })
+		m.queue = slices.DeleteFunc(m.queue, same)
 	}
 }
 
