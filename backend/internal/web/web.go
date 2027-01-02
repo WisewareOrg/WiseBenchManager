@@ -333,7 +333,6 @@ func (s Server) pages(w http.ResponseWriter, r *http.Request) {
 	if info, err := fs.Stat(files, name); err != nil || info.IsDir() {
 		name = "index.html"
 	}
-	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	w.Header().Set("Cache-Control", "no-cache")
 	if strings.HasPrefix(name, "_app/immutable/") {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

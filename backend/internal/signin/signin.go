@@ -76,7 +76,8 @@ type SignIn struct {
 	unnoted bool
 }
 
-// Guard answers for next: without a session only its health check can be reached. The sessions are kept in past.
+// Guard answers for next: without a session only its health check can be reached. The sessions are kept in past. No answer
+// can be shown inside another website.
 func (s *SignIn) Guard(past vault, next http.Handler) http.Handler {
 	s.past = past
 	mux := http.NewServeMux()
@@ -109,7 +110,11 @@ func (s *SignIn) Guard(past vault, next http.Handler) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, text, status)
 	})
-	return http.NewCrossOriginProtection().Handler(mux)
+	protected := http.NewCrossOriginProtection().Handler(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		protected.ServeHTTP(w, r)
+	})
 }
 
 // enter gives a request the context of its session, which ends with the session; leave is nil when there is none. It gives an
@@ -294,7 +299,6 @@ func (s *SignIn) end(r *http.Request) {
 func (s *SignIn) show(w http.ResponseWriter, status int, message, to string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.WriteHeader(status)
 	err := page.Execute(w, map[string]any{
