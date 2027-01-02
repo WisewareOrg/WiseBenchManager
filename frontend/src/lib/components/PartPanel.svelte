@@ -1,7 +1,7 @@
 <!-- @component The panel of a part that runs: which one it is, for how long it has run, and what it is at. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { duration, silence, since } from '#lib/format';
+  import { duration, silentFor, since } from '#lib/format';
   import type { Named } from '#lib/names';
   import Commit from './Commit.svelte';
   import Panel from './Panel.svelte';
@@ -24,7 +24,7 @@
   {#snippet figure()}
     <Commit commit={of.part.commit} />
     {#if of.part.silent}
-      <StandsOut look="yellow" class="chip">{`silent for ${silence(since(of.part.lastOutputAt, now))}`}</StandsOut>
+      <StandsOut look="yellow" class="chip">{silentFor(of.part.lastOutputAt, now)}</StandsOut>
     {/if}
     <span>{`running ${duration(since(of.part.startedAt, now))}`}</span>
   {/snippet}

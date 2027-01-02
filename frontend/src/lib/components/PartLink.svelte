@@ -2,7 +2,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Run } from '#lib/boundary';
-  import { duration, silence, since } from '#lib/format';
+  import { duration, silentFor, since } from '#lib/format';
   import { holderName, type Named } from '#lib/names';
   import Mark from './Mark.svelte';
   import StandsOut from './StandsOut.svelte';
@@ -28,7 +28,7 @@
   <Mark state={part.state} />
   <b>{of.name}</b>
   {#if part.silent}
-    <StandsOut look="yellow" class="chip">{`silent for ${silence(since(part.lastOutputAt, now))}`}</StandsOut>
+    <StandsOut look="yellow" class="chip">{silentFor(part.lastOutputAt, now)}</StandsOut>
   {/if}
   <span class="second">{time}</span>
   {#if of.during}<span class="second">{`during ${of.during}`}</span>{/if}

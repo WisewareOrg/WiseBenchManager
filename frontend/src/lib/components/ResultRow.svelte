@@ -34,7 +34,7 @@ opens to all that is known of it. -->
     <Icon name="open" />
   </button>
   {#if fails(result)}
-    <Reason text={result.reason ?? 'reason not recorded'} />
+    <Reason reason={result.reason} />
   {/if}
   {#if open}
     <ResultDetail {run} {result} place={place === null ? '' : `${String(place)} of ${String(total)}`} {now} />

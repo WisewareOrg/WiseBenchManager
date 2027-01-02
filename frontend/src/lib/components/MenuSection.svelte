@@ -4,6 +4,7 @@ open to a single page is a link to that page. -->
   import type { Snippet } from 'svelte';
   import { resolve } from '$app/paths';
   import type { ProjectEntry } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import { getFrame, type Kind, type Section } from '#lib/frame.svelte';
   import Icon from './Icon.svelte';
   import MenuFold from './MenuFold.svelte';
@@ -50,7 +51,7 @@ open to a single page is a link to that page. -->
           <button
             class="item"
             aria-expanded={project === entry.project}
-            onclick={() => (project = project === entry.project ? '' : entry.project)}
+            onclick={() => (project = pressed(project, entry.project))}
           >
             <span class="cut">{entry.name}</span><Icon name="open" />
           </button>

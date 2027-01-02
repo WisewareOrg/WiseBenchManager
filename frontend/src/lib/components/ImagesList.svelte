@@ -1,6 +1,7 @@
 <!-- @component The past images of one name, the newest first: those that differ from the one before, or all. -->
 <script lang="ts">
   import type { ImageRow as Row } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import ImageRow from './ImageRow.svelte';
   import Panel from './Panel.svelte';
   import Switch from './Switch.svelte';
@@ -49,7 +50,7 @@
       </div>
       <ul class="opening" aria-label="Images">
         {#each shown as row (keyOf(row))}
-          <ImageRow {row} open={keyOf(row) === open} onpress={() => (open = keyOf(row) === open ? '' : keyOf(row))} />
+          <ImageRow {row} open={keyOf(row) === open} onpress={() => (open = pressed(open, keyOf(row)))} />
         {/each}
       </ul>
     {/if}

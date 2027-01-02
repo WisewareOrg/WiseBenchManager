@@ -2,6 +2,7 @@
 opens to every run of the test. -->
 <script lang="ts">
   import type { Reliability } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import { count, share } from '#lib/format';
   import { runAt } from '#lib/names';
   import { meaningsOf } from '#lib/results';
@@ -42,7 +43,7 @@ opens to every run of the test. -->
             <button
               class="row cells opens of-tests"
               aria-expanded={result.test === open}
-              onclick={() => (open = result.test === open ? '' : result.test)}
+              onclick={() => (open = pressed(open, result.test))}
             >
               <ResultLabel {result} />
               <span>{share(result.passes, result.runs)}</span>

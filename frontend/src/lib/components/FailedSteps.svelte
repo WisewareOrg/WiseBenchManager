@@ -14,7 +14,7 @@
     <StandsOut as="li" look="red" class="row">
       <Mark state="failed" />
       <span>{`${software} ${stepName(step)}`}</span>
-      <Reason text={reason ?? 'reason not recorded'} />
+      <Reason {reason} />
     </StandsOut>
   {/each}
 </ul>

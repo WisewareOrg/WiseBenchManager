@@ -49,6 +49,10 @@ export const average = (ms: number): string => (ms < 1000 ? 'under 1 s' : durati
 /** How long something has been silent, in whole minutes: "34 m" or "1 h 17 m". */
 export const silence = (ms: number | null): string => duration(ms).replace(/ m \d\d s$/, ' m');
 
+/** What is said of a part that has written nothing since a time: "silent for 34 m". */
+export const silentFor = (lastOutputAt: number | null, now: number): string =>
+  `silent for ${silence(since(lastOutputAt, now))}`;
+
 /** A part of a whole in per cent, rounded down, so that 100 % is the whole. */
 export const share = (part: number, whole: number): string => `${String(Math.floor((part * 100) / whole))} %`;
 

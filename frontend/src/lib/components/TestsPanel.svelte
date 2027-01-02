@@ -2,6 +2,7 @@
 them or those that failed. -->
 <script lang="ts">
   import type { TestRow as Row } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import { meaningsOf } from '#lib/results';
   import Key from './Key.svelte';
   import Panel from './Panel.svelte';
@@ -56,7 +57,7 @@ them or those that failed. -->
       </div>
       <ul class="opening" aria-label="Tests">
         {#each shown as row (keyOf(row))}
-          <TestRow {row} open={keyOf(row) === open} onpress={() => (open = keyOf(row) === open ? '' : keyOf(row))} />
+          <TestRow {row} open={keyOf(row) === open} onpress={() => (open = pressed(open, keyOf(row)))} />
         {/each}
       </ul>
     </div>

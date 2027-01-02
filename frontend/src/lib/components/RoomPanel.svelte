@@ -2,6 +2,7 @@
 run. -->
 <script lang="ts">
   import type { Margin } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import { count } from '#lib/format';
   import { limitMeanings, marginKey } from '#lib/values';
   import Key from './Key.svelte';
@@ -46,7 +47,7 @@ run. -->
             limits={margin.value.limits}
             columns="of-room"
             open={marginKey(margin) === open}
-            onpress={() => (open = marginKey(margin) === open ? '' : marginKey(margin))}
+            onpress={() => (open = pressed(open, marginKey(margin)))}
           >
             <RoomLeft value={margin.value} />
             <LeftLine latest={margin.latest} />

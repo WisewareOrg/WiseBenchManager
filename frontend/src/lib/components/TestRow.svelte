@@ -65,7 +65,7 @@
                 <ResultLabel result={failure} />
               </a>
               <span class="file" title={failure.test}>{testFile(failure.test)}</span>
-              <Reason text={failure.reason ?? 'reason not recorded'} />
+              <Reason reason={failure.reason} />
             </StandsOut>
           {/each}
         </ul>

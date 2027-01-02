@@ -3,7 +3,7 @@ it is busy with or waits for. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Run } from '#lib/boundary';
-  import { duration, share, silence, since } from '#lib/format';
+  import { duration, share, silentFor, since } from '#lib/format';
   import { holderName, isBuild, type Named, resultName } from '#lib/names';
   import { done, fails, progress } from '#lib/results';
   import { livePage } from '#lib/paths';
@@ -62,7 +62,7 @@ it is busy with or waits for. -->
     <StandsOut look="red" class="chip">{`${String(failed)} failed`}</StandsOut>
   {/if}
   {#if part.silent}
-    <StandsOut look="yellow" class="chip">{`silent for ${silence(since(part.lastOutputAt, now))}`}</StandsOut>
+    <StandsOut look="yellow" class="chip">{silentFor(part.lastOutputAt, now)}</StandsOut>
   {:else if !part.holder}
     <span class="amount">{figure}</span>
   {/if}

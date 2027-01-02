@@ -48,7 +48,7 @@
               </StandsOut>
               <time class="minor">{moment(at)}</time>
             </div>
-            <Reason text={reason ?? 'reason not recorded'} />
+            <Reason {reason} />
           </li>
         {/each}
       </ul>

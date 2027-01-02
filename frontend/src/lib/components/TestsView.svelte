@@ -3,6 +3,7 @@ them, or found there from its bar or from a value that it measured. -->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import type { Run, TestRun } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import type { Named } from '#lib/names';
   import LimitsPanel from './LimitsPanel.svelte';
   import OutcomePanel from './OutcomePanel.svelte';
@@ -25,7 +26,7 @@ them, or found there from its bar or from a value that it measured. -->
   let view: HTMLElement;
 
   const press = (test: string): void => {
-    open = open === test ? '' : test;
+    open = pressed(open, test);
   };
 
   /** Opens a test and goes to it. */

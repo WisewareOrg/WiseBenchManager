@@ -2,6 +2,7 @@
 run. -->
 <script lang="ts">
   import type { Margin } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import { amount, bound, lookOf, marginKey } from '#lib/values';
   import Panel from './Panel.svelte';
   import StandsOut from './StandsOut.svelte';
@@ -44,7 +45,7 @@ run. -->
             {limits}
             columns="of-zero"
             open={marginKey(margin) === open}
-            onpress={() => (open = marginKey(margin) === open ? '' : marginKey(margin))}
+            onpress={() => (open = pressed(open, marginKey(margin)))}
           >
             <span class="minor">{limits.map((limit) => bound(limit, margin.value.unit)).join(', ')}</span>
             <StandsOut {look} class={['share', { chip: look }]}>

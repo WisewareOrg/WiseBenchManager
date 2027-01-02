@@ -1,6 +1,7 @@
 <!-- @component The software in an image by its size, each piece with how it changed from image to image. -->
 <script lang="ts">
   import type { ImageHistory, SoftwareHistory } from '#lib/boundary';
+  import { pressed } from '#lib/builds';
   import { count, growth, size } from '#lib/format';
   import { asOf, latestSized, type ListView, pieceSizes, span } from '#lib/sizes';
   import Icon from './Icon.svelte';
@@ -83,7 +84,7 @@
               class="row cells opens of-software"
               aria-expanded={piece.software === open}
               onclick={() => {
-                onview({ ...view, open: piece.software === open ? '' : piece.software });
+                onview({ ...view, open: pressed(open, piece.software) });
               }}
             >
               <span class="cut" title={piece.software}>{piece.software}</span>
