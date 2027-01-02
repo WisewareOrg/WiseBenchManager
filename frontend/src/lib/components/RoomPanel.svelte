@@ -2,9 +2,9 @@
 run. -->
 <script lang="ts">
   import type { Margin } from '#lib/boundary';
-  import { count } from '#lib/format';
   import { pressed } from '#lib/rows';
-  import { limitMeanings, marginKey } from '#lib/values';
+  import { limitMeanings, marginKey, nameAmong } from '#lib/values';
+  import AndMore from './AndMore.svelte';
   import Key from './Key.svelte';
   import LeftLine from './LeftLine.svelte';
   import Panel from './Panel.svelte';
@@ -44,6 +44,7 @@ run. -->
             {project}
             {machine}
             {margin}
+            name={nameAmong(margin, margins)}
             limits={margin.value.limits}
             columns="of-room"
             open={marginKey(margin) === open}
@@ -54,9 +55,7 @@ run. -->
           </ValueRow>
         {/each}
       </ul>
-      {#if margins.length > shown.length}
-        <p class="row minor">{`and ${count(margins.length - shown.length)} more`}</p>
-      {/if}
+      <AndMore all={margins.length} shown={shown.length} />
       <Key {meanings} />
     </div>
   {:else}

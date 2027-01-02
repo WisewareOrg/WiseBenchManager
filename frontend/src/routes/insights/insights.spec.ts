@@ -87,7 +87,7 @@ test('shows the values in the order given, with their requirement, their test an
     margins: [
       margin({ value: wake, latest: shares(0.5, null, -0.25) }),
       margin({ test: `${BOOTS}[SRS012]`, latest: shares(0.4, 1 / 3) }),
-      margin({ test: 'checks/board/test_noise.py::test_hums[TST020]', value: supply, latest: shares(0.02) }),
+      margin({ test: 'hums', file: '', name: 'test_hums[TST020]', value: supply, latest: shares(0.02) }),
     ],
   });
 
@@ -97,16 +97,50 @@ test('shows the values in the order given, with their requirement, their test an
   await expect
     .poll(() => lines(rows(room(page), 'Measured values')))
     .toEqual([
-      '-25 % wake time requirement not recorded Boots -25 %',
-      '33 % boot time SRS012 Boots 33 %',
+      '−25 % wake time requirement not recorded Boots test_power.py −25 %',
+      '33 % boot time SRS012 Boots test_power.py 33 %',
       '2 % supply SRS001 SRS002 Hums TST020 2 %',
     ]);
   expect(await labels(rows(room(page), 'Measured values').getByRole('group'))).toEqual([
-    'Left, run by run: 50 %, not recorded, -25 %',
+    'Left, run by run: 50 %, not recorded, −25 %',
     'Left, run by run: 40 %, 33 %',
     'Left, run by run: 2 %',
   ]);
   await expect(rows(room(page), 'Key')).toHaveText(['limit', 'close to the limit', 'beyond the limit']);
+});
+
+test('tells values of one name apart, by the test and its file, and by the unit where one test measured both', async ({
+  page,
+  souschef,
+}) => {
+  const tests = [
+    {},
+    { test: 'checks/board/test_wear.py::test_boots', file: 'checks/board/test_wear.py' },
+    { test: 'holds', file: '', name: 'test_holds' },
+  ];
+  const peak = value({ name: 'peak' });
+  const stalls = value({ name: 'stalls', value: 0, unit: null, limits: [max(0, 'SRS008', 0)], left: null });
+  gives(souschef, {
+    margins: [...tests.map((of) => margin({ ...of, value: peak })), margin({ value: { ...peak, unit: 'MB' } })],
+    zero: [...tests.map((of) => margin({ ...of, value: stalls })), margin({ value: { ...stalls, unit: 's' } })],
+  });
+
+  await page.goto(HERE);
+
+  await expect
+    .poll(() => lines(rows(room(page), 'Measured values')))
+    .toEqual([
+      '33 % peak in s SRS012 Boots test_power.py 33 %',
+      '33 % peak SRS012 Boots test_wear.py 33 %',
+      '33 % peak SRS012 Holds 33 %',
+      '33 % peak in MB SRS012 Boots test_power.py 33 %',
+    ]);
+  expect(await lines(rows(zero(page), 'Measured values'))).toEqual([
+    'stalls SRS008 Boots test_power.py at most 0 0',
+    'stalls SRS008 Boots test_wear.py at most 0 0',
+    'stalls SRS008 Holds at most 0 0',
+    'stalls in s SRS008 Boots test_power.py at most 0 s 0 s',
+  ]);
 });
 
 test('ends the line of a value without a dot where the latest run did not measure it', async ({ page, souschef }) => {
@@ -147,6 +181,7 @@ test('opens a value to what it was in each run and how far that was from each li
   );
   const values = [
     { name: 'age', unit: 's', points: points(null, null, null, null, null, null) },
+    { name: 'boot time', unit: 'MB', points: points({ value: 512, unit: 'MB' }) },
     { name: 'boot time', unit: 's', points: boot },
   ];
   souschef.answers({
@@ -295,7 +330,9 @@ test('lists the limits of zero apart, each with its latest figure, and opens one
     zero: [
       margin({ value: value({ ...count, name: 'stalls', value: 0, limits: [max(0, 'SRS008', 0)] }) }),
       margin({ value: resets }),
-      margin({ value: value({ name: 'swing', value: 2, unit: 'V', limits: [max(5, 'SRS001', 3), min(0, null, 2)] }) }),
+      margin({
+        value: value({ name: 'swing', value: -2, unit: 'V', limits: [max(5, 'SRS001', 7), min(0, null, -2)] }),
+      }),
     ],
   });
   const none = value({ ...resets, value: 0, limits: [max(0, 'SRS007', 0)], standing: 'within' });
@@ -306,9 +343,9 @@ test('lists the limits of zero apart, each with its latest figure, and opens one
   await expect
     .poll(() => lines(rows(zero(page), 'Measured values')))
     .toEqual([
-      'stalls SRS008 Boots at most 0 0',
-      'resets SRS007 Boots at most 0 3',
-      'swing requirement not recorded Boots at least 0 V 2 V',
+      'stalls SRS008 Boots test_power.py at most 0 0',
+      'resets SRS007 Boots test_power.py at most 0 3',
+      'swing requirement not recorded Boots test_power.py at least 0 V −2 V',
     ]);
 
   await opener(zero(page), 'resets').click();

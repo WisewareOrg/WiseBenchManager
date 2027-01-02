@@ -449,14 +449,38 @@ test('shows what is left to each limit, the thinnest first, and the requirement 
   const shown = panel(page, 'Room left to each limit');
   await expect(rows(shown, 'Measured values')).toHaveCount(6);
   expect(await lines(rows(shown, 'Measured values'))).toEqual([
-    'resets Wakes TST031 3 beyond at most 0 SRS007 3 beyond',
-    'wake time Wakes TST031 75 s -25 % at most 60 s requirement not recorded 15 s beyond',
-    'supply Boots SRS012 4.9 V 2 % at most 5 V SRS001 0.1 V left at least 4.5 V SRS002 0.4 V left',
-    'boot time Boots 40 s 33 % at most 60 s SRS012 20 s left',
-    'noise Boots SRS012 12 dB limit not recorded',
-    'stalls Boots SRS012 0 at most 0 SRS007 0 left',
+    'resets Wakes TST031 test_power.py 3 beyond at most 0 SRS007 3 beyond',
+    'wake time Wakes TST031 test_power.py 75 s −25 % at most 60 s requirement not recorded 15 s beyond',
+    'supply Boots SRS012 test_power.py 4.9 V 2 % at most 5 V SRS001 0.1 V left at least 4.5 V SRS002 0.4 V left',
+    'boot time Boots test_power.py 40 s 33 % at most 60 s SRS012 20 s left',
+    'noise Boots SRS012 test_power.py 12 dB limit not recorded',
+    'stalls Boots SRS012 test_power.py 0 at most 0 SRS007 0 left',
   ]);
   await expect(rows(shown, 'Key')).toHaveText(['limit', 'close to the limit', 'beyond the limit']);
+});
+
+test('tells values of one name apart by the test that measured each, and its file', async ({ page, souschef }) => {
+  const stalls = value({ name: 'stalls', value: 0, unit: null, limits: [max(0, 'SRS008', 0)], left: null });
+  const values = [value(), stalls];
+  const results = [
+    result({ values }),
+    result({ test: 'wear', file: 'checks/board/test_wear.py', order: 2, values }),
+    result({ test: 'holds', file: '', name: 'test_holds', order: 3, values }),
+  ];
+  gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 60_000, total: 3, results })] }));
+
+  await page.goto(runPage(JOB, '7'));
+
+  await expect
+    .poll(() => lines(rows(panel(page, 'Room left to each limit'), 'Measured values')))
+    .toEqual([
+      'boot time Boots test_power.py 40 s 33 % at most 60 s SRS012 20 s left',
+      'boot time Boots test_wear.py 40 s 33 % at most 60 s SRS012 20 s left',
+      'boot time Holds 40 s 33 % at most 60 s SRS012 20 s left',
+      'stalls Boots test_power.py 0 at most 0 SRS008 0 left',
+      'stalls Boots test_wear.py 0 at most 0 SRS008 0 left',
+      'stalls Holds 0 at most 0 SRS008 0 left',
+    ]);
 });
 
 /** What is known of the log and the files of a run, and what is then said of them. */

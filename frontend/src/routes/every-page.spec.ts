@@ -59,6 +59,7 @@ import {
   madeAgain,
   margin,
   max,
+  min,
   now,
   pastBuild,
   pastImage,
@@ -169,7 +170,7 @@ const failedTests = [
   '2 Dries test_power.py 1 m 02 s wet',
   '4 Holds test_power.py 5 s the rig is gone',
   'Measured values',
-  '-25 %',
+  '−25 %',
   'Measured values',
   '5 %',
 ];
@@ -280,8 +281,8 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
       ];
       souschef.answers({ [getGetRunUrl(JOB, '7')]: ended({ state: 'passed', tests }) });
     },
-    opens: 'Boots test_power.py',
-    out: ['75 s', '57 s', 'Measured values', '-25 %', 'Measured values', '5 %'],
+    opens: 'passed 1 Boots test_power.py',
+    out: ['75 s', '57 s', 'Measured values', '−25 %', 'Measured values', '5 %'],
   },
   'an opened test of an unfinished run': {
     at: livePage(JOB, '7'),
@@ -499,6 +500,8 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
               }),
             }),
             margin({ value: value({ ...none, name: 'stalls', value: 0, limits: [max(0, 'SRS007', 0)] }) }),
+            // It is close to its other limit, which this list does not show.
+            margin({ value: { ...CLOSE, limits: [min(0, null, 57), ...CLOSE.limits] } }),
           ],
         }),
       });
@@ -512,7 +515,7 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
     opens: 'Every test in every run',
     out: [
       'Measured values',
-      '-25 %',
+      '−25 %',
       'Measured values',
       '5 %',
       'orchard #1, 15 Jan 2030, 09:00, error',

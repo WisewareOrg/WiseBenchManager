@@ -1,4 +1,4 @@
-<!-- @component What a test run measured, each value with the test that did, what is left to its limits and the requirement
+<!-- @component What a test run measured, each value with the test that did and its file, what is left to its limits and the requirement
 behind each. A press leads to the test. -->
 <script lang="ts">
   import type { TestRun } from '#lib/boundary';
@@ -39,7 +39,11 @@ behind each. A press leads to the test. -->
           >
             <span class="name">
               <span>{value.name}</span>
-              <ResultLabel result={value.result} beside={value.limits.map(({ requirement }) => requirement)} />
+              <ResultLabel
+                result={value.result}
+                beside={value.limits.map(({ requirement }) => requirement)}
+                file={value.result.file}
+              />
             </span>
             <span>{amount(value.value, value.unit)}</span>
             <RoomLeft {value} />

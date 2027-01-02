@@ -54,7 +54,8 @@ export const silentFor = (lastOutputAt: number | null, now: number): string =>
   `silent for ${silence(since(lastOutputAt, now))}`;
 
 /** A part of a whole in per cent, rounded down, so that 100 % is the whole; an error in binary is no lack. */
-export const share = (part: number, whole: number): string => `${String(Math.floor((part * 100) / whole + 1e-9))} %`;
+export const share = (part: number, whole: number): string =>
+  `${String(Math.floor((part * 100) / whole + 1e-9)).replace('-', '−')} %`;
 
 /** A size: "512 B", "821 MiB" or "8.7 GiB". What would round to 1024 of a unit is 1 of the next. */
 export function size(bytes: number): string {

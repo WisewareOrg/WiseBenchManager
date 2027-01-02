@@ -3,7 +3,7 @@ run. -->
 <script lang="ts">
   import type { Margin } from '#lib/boundary';
   import { pressed } from '#lib/rows';
-  import { amount, bound, lookOf, marginKey } from '#lib/values';
+  import { amount, bound, marginKey, nameAmong } from '#lib/values';
   import Panel from './Panel.svelte';
   import StandsOut from './StandsOut.svelte';
   import ValueRow from './ValueRow.svelte';
@@ -20,13 +20,12 @@ run. -->
   /** The row that is open; empty for none. */
   let open = $state('');
 
-  /** The values with their limits of zero alone. */
+  /** The values with their limits of zero alone, beyond which a value stands out. None can be close to zero. */
   const rows = $derived(
-    margins.map((margin) => ({
-      margin,
-      limits: margin.value.limits.filter((limit) => limit.bound === 0),
-      look: lookOf(margin.value.standing),
-    })),
+    margins.map((margin) => {
+      const limits = margin.value.limits.filter((limit) => limit.bound === 0);
+      return { margin, limits, look: limits.some((limit) => limit.distance < 0) ? ('red' as const) : null };
+    }),
   );
 </script>
 
@@ -42,6 +41,7 @@ run. -->
             {project}
             {machine}
             {margin}
+            name={nameAmong(margin, margins)}
             {limits}
             columns="of-zero"
             open={marginKey(margin) === open}

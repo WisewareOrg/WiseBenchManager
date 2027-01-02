@@ -28,7 +28,13 @@ export const limitMeanings = (values: Value[]): Array<{ word: string; colour: st
   ].filter(({ shown }) => shown);
 
 /** What tells a measured value of the past from the others of its kind of machine. */
-export const marginKey = ({ test, value }: Margin): string => `${test} ${value.name}`;
+export const marginKey = ({ test, value }: Margin): string => `${test} ${value.name} ${value.unit ?? ''}`;
+
+/** The name of a measured value, with its unit where another in the same list has the same name and test. */
+export function nameAmong({ test, value }: Margin, all: Margin[]): string {
+  const same = all.filter((other) => other.test === test && other.value.name === value.name);
+  return same.length > 1 && value.unit !== null ? `${value.name} in ${value.unit}` : value.name;
+}
 
 /** A figure with at most three decimals, and its unit. */
 export const amount = (n: number, unit: string | null): string =>

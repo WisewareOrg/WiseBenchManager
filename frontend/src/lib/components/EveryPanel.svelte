@@ -2,7 +2,7 @@
 Only a test that failed has its name and its file, until all of them are asked for. -->
 <script lang="ts">
   import type { Reliability, RunOutcome } from '#lib/boundary';
-  import { runAt, wholeResultName } from '#lib/names';
+  import { runAt, testFile, wholeResultName } from '#lib/names';
   import { fails, meaningsOf } from '#lib/results';
   import Key from './Key.svelte';
   import OutcomeCell from './OutcomeCell.svelte';
@@ -53,7 +53,7 @@ Only a test that failed has its name and its file, until all of them are asked f
       <ul class="of-set" aria-label={label}>
         {#each rows as { test, named, cells } (test.test)}
           <li class={{ named }}>
-            {#if named}<ResultLabel result={test} filed />{/if}
+            {#if named}<ResultLabel result={test} file={testFile(test.test)} />{/if}
             {#each cells as { outcome, says }, i (i)}<OutcomeCell {outcome} {says} />{/each}
           </li>
         {/each}

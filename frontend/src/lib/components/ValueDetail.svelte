@@ -27,7 +27,9 @@
   {#if history === null}
     <p class="missing">This history cannot be read.</p>
   {:else if history}
-    {const points = $derived(history.values.filter(({ name }) => name === value.name).flatMap((of) => of.points))}
+    {const points = $derived(
+      history.values.filter(({ name, unit }) => name === value.name && unit === value.unit).flatMap((of) => of.points),
+    )}
     <ValueGraph title={`${value.name} in each run`} {points} />
   {/if}
   <div class="facts"><a class="button" href={resolve(runPage(margin.job, margin.run))}>Open the run</a></div>

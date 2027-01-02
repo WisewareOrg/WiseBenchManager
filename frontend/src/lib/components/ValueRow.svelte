@@ -10,6 +10,8 @@
     project: string;
     machine: string;
     margin: Margin;
+    /** What the value is called in the list. */
+    name: string;
     /** The limits that the row is about. */
     limits: Limit[];
     /** The columns that it has. */
@@ -19,12 +21,12 @@
     /** What stands beside the name. */
     children: Snippet;
   }
-  const { project, machine, margin, limits, columns, open, onpress, children }: Props = $props();
+  const { project, machine, margin, name, limits, columns, open, onpress, children }: Props = $props();
 </script>
 
 <li>
   <button class={['row cells opens', columns]} aria-expanded={open} onclick={onpress}>
-    <ValueName name={margin.value.name} {limits} test={margin.test} />
+    <ValueName {margin} {name} {limits} />
     {@render children()}
     <Icon name="open" />
   </button>
