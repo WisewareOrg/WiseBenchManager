@@ -50,9 +50,10 @@ const (
 )
 
 var (
-	planLine    = regexp.MustCompile(`^souschef-plan (\{.*\})\s*$`)
-	skipLine    = regexp.MustCompile(`^Stage "(.+)" skipped`)
-	agentLine   = regexp.MustCompile(`^Running on (\S+)`)
+	planLine = regexp.MustCompile(`^souschef-plan (\{.*\})\s*$`)
+	skipLine = regexp.MustCompile(`^Stage "(.+)" skipped`)
+	// A machine's name can have spaces, and even an `in`; what follows it is the path of a folder.
+	agentLine   = regexp.MustCompile(`^Running on (.+?) in \S*[/\\]`)
 	commitLine  = regexp.MustCompile(`^Checking out Revision (\w{7,40}) \(.*\)`)
 	messageLine = regexp.MustCompile(`^Commit message: "(.*)"$`)
 )

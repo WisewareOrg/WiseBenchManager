@@ -6,6 +6,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 func TestAStageThatJenkinsSaysItSkippedIsSkipped(t *testing.T) {
@@ -21,6 +22,26 @@ func TestAStageThatJenkinsSaysItSkippedIsSkipped(t *testing.T) {
 	stages := read.Stages(false)
 	if len(stages) != 1 || !stages[0].Skipped || !stages[0].Ended || stages[0].Agent != "bigbox" {
 		t.Errorf("stages %+v", stages)
+	}
+}
+
+func TestAMachineKeepsItsWholeName(t *testing.T) {
+	for says, want := range map[string]string{
+		"Running on bigbox in /w":                   "bigbox",
+		"Running on Built-In Node in /var/jenkins":  "Built-In Node",
+		"Running on board 3 in /w":                  "board 3",
+		"Running on board in lab in /w":             "board in lab",
+		"Running on bigbox in /w/apples in a field": "bigbox",
+		`Running on oven 2 in C:\w`:                 "oven 2",
+	} {
+		c := &mock.Console{}
+		c.Block(2, 0, "{ (compile)", "compile")
+		c.Line(2, says)
+		read := console.New()
+
+		read.Read(c.String())
+
+		test.Same(t, says, read.Stages(false)[0].Agent, want)
 	}
 }
 
