@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -494,6 +495,83 @@ func TestAStoredRunIsTheRunThatWasSaved(t *testing.T) {
 		if _, err := s.Run(t.Context(), "apple", name); !errors.Is(err, ErrUnknown) {
 			t.Errorf("run %q: %v, want that it is not known", name, err)
 		}
+	}
+}
+
+// A job that is made again counts from 1 again. Each run that an answer names has to lead to that run, not to the newer one.
+func TestAnAnswerTellsARunFromTheNewerOneOfItsNumber(t *testing.T) {
+	s := newShelf(t)
+	runs := append([]Run{}, full(), full())
+	dated(runs, runs[0].Started, began.AddDate(0, 0, 1))
+	// What only the older one has is told of it alone.
+	check := &runs[1].Tests[0]
+	check.Label, check.Results[1].Values[0].Name = "Another label", "start time"
+	s.hold(runs...)
+	named := regexp.MustCompile(`"run":"([^"]*)"`)
+	names := map[string]string{"1": "newer", fmt.Sprintf("1~%d", runs[0].Started.Unix()): "older"}
+	told := func(answer any, err error) string {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, err := json.Marshal(answer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, run := range named.FindAllStringSubmatch(string(text), -1) {
+			out = append(out, cmp.Or(names[run[1]], run[1]))
+		}
+		return strings.Join(out, " ")
+	}
+
+	insights, err := s.Insights(t.Context(), orchard, "apple")
+
+	same(t, "margins, each with its latest runs before its own", told(insights.Margins, err), "older newer older older newer newer")
+	same(t, "reliability of two tests", told(insights.Reliability, err), "older newer older newer")
+	same(t, "latest result of each set of tests", told(s.Latest(t.Context(), orchard, "apple")), "newer older")
+	same(t, "a test, and three values of it", told(s.Test(t.Context(), orchard, "apple", "a.py::test_bad")), strings.Repeat("older newer ", 3)+"older newer")
+	same(t, "builds of a product", told(s.Product(t.Context(), orchard, "apple", "orchard-image")), "older newer")
+	same(t, "images, each before the one it is compared with", told(s.Images(t.Context(), orchard, "apple", "0")), "newer older older")
+	same(t, "sizes of an image", told(s.Image(t.Context(), orchard, "apple", "orchard-image")), "older newer")
+	same(t, "what an image and the layers of three products are compared with", told(s.Build(t.Context(), "apple", "1", "apple.image")), "older older older older")
+}
+
+func TestAStorageWithoutRoomIsCalledFull(t *testing.T) {
+	s := newShelf(t)
+	test.Full(t, s.at)
+
+	err := s.Save(t.Context(), full())
+
+	same(t, "the trouble", Trouble(err), "the storage is full")
+}
+
+// A build that passed left nothing unmade, so no later one is compared with what came before the last two of those.
+func TestSignaturesAreKeptAsFarBackAsABuildIsComparedWith(t *testing.T) {
+	s := newShelf(t)
+	runs := bakes(orchard,
+		built{machine: "apple", products: "orchard-image", minutes: "1 1F 1 1F 1 1F"},
+		built{machine: "apple", products: "debug-image", minutes: ". 1 . . . ."},
+		built{machine: "pear", products: "orchard-image", minutes: "1 . . . . ."},
+	)
+	for i := range runs {
+		runs[i].Signatures = map[string]records.Signatures{}
+		for _, b := range runs[i].Builds {
+			runs[i].Signatures[b.Key] = records.Signatures{}
+		}
+	}
+	s.hold(runs...)
+
+	for machine, want := range map[string][]string{"apple": {"6 apple.0", "5 apple.0", "4 apple.0", "3 apple.0", "2 apple.1"}, "pear": {"1 pear.2"}} {
+		signed, err := s.Signed(t.Context(), orchard, machine, began.AddDate(0, 0, 1), Key{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept := []string{}
+		for _, b := range signed {
+			kept = append(kept, fmt.Sprintf("%d %s", int(b.Started.Sub(began).Hours()), b.part))
+		}
+		same(t, "builds for "+machine+" with signatures", kept, want)
 	}
 }
 
