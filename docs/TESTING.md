@@ -25,5 +25,6 @@ What they run on:
   [README](../README.md) gives the command that starts one. Without it the tests fail; they do not skip.
 - **Jenkins and bakery are a mock**, `backend/internal/mock`, that a test changes while Souschef reads it.
 - **Time is a mock clock** in the tests of the whole server and, where time counts, of `live`, `web` and `signin`, so ten seconds or a day pass at once.
+  Real time passes only while the database hangs or is slow to save, and where Souschef runs as a program of its own.
 - **For the pages, the server is a mock**, `frontend/tests/support`. Its bodies have the types generated from the contract, so
   a change of the contract breaks the compile. A page that asks for something the test gave no answer for fails.
