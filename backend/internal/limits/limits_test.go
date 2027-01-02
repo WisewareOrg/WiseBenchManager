@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 func TestHowAValueStandsToItsLimits(t *testing.T) {
@@ -79,18 +80,9 @@ func TestHowAValueStandsToItsLimits(t *testing.T) {
 			assertNumber(t, "distance to the largest", distances[boundary.LimitKindMax], c.toMax)
 			assertNumber(t, "distance to the smallest", distances[boundary.LimitKindMin], c.toMin)
 			assertNumber(t, "share left", got.Left, c.left)
-			if (got.Standing == nil) != (c.standing == nil) || got.Standing != nil && *got.Standing != *c.standing {
-				t.Errorf("the value stands %v, want %v", said(got.Standing), said(c.standing))
-			}
+			test.Same(t, "how the value stands", test.OrDash(got.Standing), test.OrDash(c.standing))
 		})
 	}
-}
-
-func said(s *boundary.Standing) string {
-	if s == nil {
-		return "nowhere"
-	}
-	return string(*s)
 }
 
 // assertNumber fails the test unless a figure is the one wanted, but for what a computer rounds, or is missing as wanted.
