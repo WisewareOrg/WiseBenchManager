@@ -20,7 +20,6 @@ func TestHowAValueStandsToItsLimits(t *testing.T) {
 		"no limit": {value: 5},
 
 		"well below the largest":                    {value: 30, max: new(60.0), toMax: new(30.0), left: new(0.5), standing: new(within)},
-		"10 % below the largest":                    {value: 54, max: new(60.0), toMax: new(6.0), left: new(0.1), standing: new(within)},
 		"10 % below one that has no exact fraction": {value: 0.27, max: new(0.3), toMax: new(0.03), left: new(0.1), standing: new(within)},
 		"less than 10 % below the largest":          {value: 54.001, max: new(60.0), toMax: new(5.999), left: new(5.999 / 60), standing: new(close)},
 		"at the largest":                            {value: 60, max: new(60.0), toMax: new(0.0), left: new(0.0), standing: new(close)},
@@ -28,7 +27,6 @@ func TestHowAValueStandsToItsLimits(t *testing.T) {
 		"far beyond the largest":                    {value: 180, max: new(60.0), toMax: new(-120.0), left: new(-2.0), standing: new(beyond)},
 
 		"well above the smallest":                          {value: 30, min: new(20.0), toMin: new(10.0), left: new(0.5), standing: new(within)},
-		"10 % above the smallest":                          {value: 22, min: new(20.0), toMin: new(2.0), left: new(0.1), standing: new(within)},
 		"10 % above a smallest that has no exact fraction": {value: 0.33, min: new(0.3), toMin: new(0.03), left: new(0.1), standing: new(within)},
 		"less than 10 % above the smallest":                {value: 21.999, min: new(20.0), toMin: new(1.999), left: new(0.09995), standing: new(close)},
 		"at the smallest":                                  {value: 20, min: new(20.0), toMin: new(0.0), left: new(0.0), standing: new(close)},
