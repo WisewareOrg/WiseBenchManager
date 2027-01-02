@@ -1,7 +1,6 @@
 package runs
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
@@ -13,27 +12,6 @@ import (
 const placed = `{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","runs_on":"big"},` +
 	`{"id":"unit","kind":"test","runs_on":"rig"},{"id":"soak","kind":"test","runs_on":"rig"}]}]}`
 
-// held says what holds a part: the kind, then the parts or machines, and Jenkins' words in quotes.
-func held(p boundary.Part) string {
-	h := p.Holder
-	if h == nil {
-		return "nothing"
-	}
-	out := append([]string{string(h.Kind)}, h.Parts...)
-	for _, m := range h.Machines {
-		switch {
-		case m.Offline:
-			out = append(out, m.Name+" offline")
-		default:
-			out = append(out, m.Name+" used by "+shared.OrDash(m.Job)+" "+shared.OrDash(m.Run)+" "+shared.OrDash(m.Part))
-		}
-	}
-	if h.Text != "" {
-		out = append(out, `"`+h.Text+`"`)
-	}
-	return strings.Join(out, ", ")
-}
-
 // holders reads the only run of a mock, with what Jenkins says of its machines and its queue.
 func holders(t *testing.T, happens func(c *mock.Console, apple int), machines []Machine, queue []Waiting) map[string]string {
 	t.Helper()
@@ -42,7 +20,7 @@ func holders(t *testing.T, happens func(c *mock.Console, apple int), machines []
 	happens(r.Console, r.Console.Branch("apple"))
 	from := source(t, m)
 	from.Machines, from.Queue = machines, queue
-	return parts(t, Read(from).Run, held)
+	return parts(t, Read(from).Run, func(p boundary.Part) string { return shared.Cause(p.Holder) })
 }
 
 func TestWhatHoldsAPartThatHasNotStarted(t *testing.T) {
@@ -54,7 +32,7 @@ func TestWhatHoldsAPartThatHasNotStarted(t *testing.T) {
 	waits := func(c *mock.Console, apple int) { c.Plan(placed); c.Stage(apple, "compile (apple)", "") }
 	built := func(c *mock.Console, apple int) { c.Plan(placed); c.End(bake(c, apple, "compile (apple)")) }
 	words := []Waiting{{Label: "compile (apple)", Why: "Waiting for a machine"}}
-	for name, c := range map[string]struct {
+	for name, row := range map[string]struct {
 		happens  func(c *mock.Console, apple int)
 		machines []Machine
 		queue    []Waiting
@@ -111,13 +89,13 @@ func TestWhatHoldsAPartThatHasNotStarted(t *testing.T) {
 		}, []Machine{off}, nil, map[string]string{"apple.compile": "nothing", "apple.unit": "nothing", "apple.soak": "nothing"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			same(t, "what holds each part", holders(t, c.happens, c.machines, c.queue), c.want)
+			same(t, "what holds each part", holders(t, row.happens, row.machines, row.queue), row.want)
 		})
 	}
 }
 
 func TestWhoseWordsJenkinsQueueHolds(t *testing.T) {
-	for name, c := range map[string]struct {
+	for name, row := range map[string]struct {
 		queue []Waiting
 		want  string
 	}{
@@ -134,9 +112,9 @@ func TestWhoseWordsJenkinsQueueHolds(t *testing.T) {
 			got := holders(t, func(c *mock.Console, apple int) {
 				c.Plan(`{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build"}]}]}`)
 				c.Stage(apple, "compile (apple)", "")
-			}, nil, c.queue)
+			}, nil, row.queue)
 
-			same(t, "what holds the build", got["apple.compile"], c.want)
+			same(t, "what holds the build", got["apple.compile"], row.want)
 		})
 	}
 }
@@ -146,7 +124,7 @@ func TestWordsThatNameNoLane(t *testing.T) {
 	const two = `{"lanes":[{"lane":"apple","steps":[{"id":"compile","kind":"build","runs_on":"big"}]},` +
 		`{"lane":"pear","steps":[{"id":"compile","kind":"build","runs_on":"big"},{"id":"unit","kind":"test","runs_on":"rig"}]}]}`
 	machines := []Machine{{Name: "bigbox", Labels: []string{"big"}, Offline: true}, {Name: "rig1", Labels: []string{"rig"}}}
-	for name, c := range map[string]struct {
+	for name, row := range map[string]struct {
 		pear func(c *mock.Console, pear int)
 		want map[string]string
 	}{
@@ -165,10 +143,10 @@ func TestWordsThatNameNoLane(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got := holders(t, func(console *mock.Console, _ int) {
 				console.Plan(two)
-				c.pear(console, console.Branch("pear"))
+				row.pear(console, console.Branch("pear"))
 			}, machines, []Waiting{{Why: "Waiting for a machine"}})
 
-			same(t, "what holds each part", got, c.want)
+			same(t, "what holds each part", got, row.want)
 		})
 	}
 }
