@@ -56,7 +56,8 @@ export function originsOf(rebuilt: Rebuilt[]): Origin[] {
 /** What the software of a build needs, as links from what is needed; null when it was not recorded. */
 export function needsOf({ software, needs }: Graph): Link[] | null {
   if (!software || !needs) return null;
-  return needs.flatMap((pair) => asLinks(pair.toReversed().flatMap((place) => software.slice(place, place + 1))));
+  // The contract has pairs, each of two places that are in `software`.
+  return (needs as Array<[number, number]>).map(([needing, needed]) => [software[needed], software[needing]] as Link);
 }
 
 /** For each name, those that its links lead to. */
@@ -110,8 +111,8 @@ export function shortestWay(origin: Origin, piece: string, needs: Link[]): strin
   return through.length > 0 ? through : [piece];
 }
 
-const asLinks = (path: string[]): Link[] =>
-  path.slice(1).flatMap((to, i) => path.slice(i, i + 1).map((from): Link => [from, to]));
+/** The links from each name of a path to the next. */
+const asLinks = (path: string[]): Link[] => path.slice(1).map((to, i) => [path[i], to] as Link);
 
 /** Every way from an origin to a piece of software through what the build made again. */
 function everyWay(origin: Origin, piece: string, needs: Link[]): Link[] {
