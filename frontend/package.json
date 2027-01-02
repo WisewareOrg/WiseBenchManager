@@ -19,14 +19,14 @@
     "@sveltejs/kit": "3.7.1",
     "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@types/node": "^24.19.5",
-    "@vitest/coverage-istanbul": "4.1.12",
+    "@vitest/coverage-istanbul": "5.1.2",
     "orval": "8.54.0",
     "svelte": "5.64.0",
     "svelte-check": "4.8.2",
     "typescript": "6.0.3",
     "vite": "8.4.6",
     "vite-plugin-istanbul": "9.0.1",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "imports": {
     "#lib/live.svelte": "./src/lib/live.svelte.ts",
