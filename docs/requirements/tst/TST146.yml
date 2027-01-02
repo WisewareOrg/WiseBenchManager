@@ -1,15 +1,23 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Times not recorded
+  Times not recorded
 level: 2.14.2
 links:
 - SRS081: cEP7aB2hXQ8C5zrb9Gk8JN_DTXQyRrJ7zoMklSBBJns=
 normative: true
 rationale: |
-  A made-up time would send a person looking at the wrong moment. It waits for its test, due in pull
-  request #236.
+  A made-up time would send a person looking at the wrong moment.
 ref: ''
+references:
+- keyword: func TestWhatIsSaidOfAResult
+  path: backend/internal/runs/runs_test.go
+  sha: 39b0ffdf6c0df696ffca016a1cad097a96b109e53609421a87662f5a6d2fe85f
+  type: file
+- keyword: says all that is known of an opened test
+  path: frontend/src/routes/run.spec.ts
+  sha: aa6234efeceac61b3ac46b8d8a14eb36c090d8491eb60d8b309c8b4de90ec9a6
+  type: file
 reviewed: 4KhOUE-58DqoQPvNoB2af1cOjZD_j5g10t7MY4uIPEU=
 status: accepted
 text: |
