@@ -3,7 +3,7 @@ ended. A row opens to every run of the test. -->
 <script lang="ts">
   import type { Reliability } from '#lib/boundary';
   import { count, share } from '#lib/format';
-  import { runAt, testFile } from '#lib/names';
+  import { runAt } from '#lib/names';
   import { meaningsOf } from '#lib/results';
   import { pressed } from '#lib/rows';
   import Icon from './Icon.svelte';
@@ -45,10 +45,7 @@ ended. A row opens to every run of the test. -->
               aria-expanded={result.test === open}
               onclick={() => (open = pressed(open, result.test))}
             >
-              <span class="value-name">
-                <ResultLabel {result} />
-                <span class="minor cut" title={result.test}>{testFile(result.test)}</span>
-              </span>
+              <ResultLabel {result} filed />
               <span>{share(result.passes, result.runs)}</span>
               <span class="strip">
                 {#each result.latest as run (`${run.job} ${run.run}`)}

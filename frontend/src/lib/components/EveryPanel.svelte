@@ -1,5 +1,5 @@
 <!-- @component How every test ended in every run, by the set of tests it belongs to. It tells a bad run from a bad test.
-Only a test that failed has its name, until all of them are asked for. -->
+Only a test that failed has its name and its file, until all of them are asked for. -->
 <script lang="ts">
   import type { Reliability, RunOutcome } from '#lib/boundary';
   import { resultName, runAt } from '#lib/names';
@@ -54,7 +54,7 @@ Only a test that failed has its name, until all of them are asked for. -->
       <ul class="of-set" aria-label={label}>
         {#each rows as { test, named, cells } (test.test)}
           <li class={{ named }}>
-            {#if named}<ResultLabel result={test} />{/if}
+            {#if named}<ResultLabel result={test} filed />{/if}
             {#each cells as { outcome, says }, i (i)}<OutcomeCell {outcome} {says} />{/each}
           </li>
         {/each}

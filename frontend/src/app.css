@@ -113,6 +113,7 @@ main > [role="status"] { margin-bottom: calc(-1 * var(--s2)); }
 .run-name { display: inline-flex; min-width: 0; max-width: 100%; white-space: pre; }
 .run-name > :last-child { flex: none; }
 .result-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.result-name:has(> .file) { flex-wrap: wrap; row-gap: 0; }
 .red .tag { background: none; outline: 1px solid; color: inherit; }
 
 /* panels, side by side where the page has the room */
