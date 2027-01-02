@@ -28,8 +28,8 @@
   const leftOut = $derived(which === CHANGED ? rows.filter((row) => unsure(row)).length : 0);
   /** What is said when there is nothing to list. */
   const none = $derived.by(() => {
-    if (which !== CHANGED || shown.length > 0 || leftOut > 0) return '';
     if (rows.length === 0 && onmore) return 'None among the newest.';
+    if (which !== CHANGED || shown.length > 0 || leftOut > 0) return '';
     if (!onmore) return 'No image differs from the one before it.';
     const words =
       rows.length === 1 ? 'The newest does not differ' : `None of the newest ${String(rows.length)} differs`;

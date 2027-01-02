@@ -297,8 +297,8 @@ test('shuts an opened image when another is pressed, or the same again', async (
   await expect(list(page).getByRole('link', { name: 'Open the run' })).toHaveCount(0);
 });
 
-/** Images of which none is known to differ, and what is said in place of a list. */
-const alike: Record<string, { all: ImageRow[]; next?: string; says: string; never: string }> = {
+/** Images of which none is listed by what is chosen, and what is said in place of a list. */
+const alike: Record<string, { all: ImageRow[]; next?: string; chosen?: string; says: string; never: string }> = {
   'none differs': { all: [imageRow({ grew: 0 })], says: 'No image differs from the one before it.', never: 'left out' },
   'none of the newest differs, and there are older ones': {
     all: [imageRow({ run: '3', number: 3, grew: 0 }), imageRow({ grew: 0 })],
@@ -318,17 +318,25 @@ const alike: Record<string, { all: ImageRow[]; next?: string; says: string; neve
     says: 'None among the newest.',
     never: 'differ',
   },
+  'the newest are others, there are older ones, and all are asked for': {
+    all: [imageRow({ name: 'bundle' })],
+    next: 'older',
+    chosen: 'All',
+    says: 'None among the newest.',
+    never: 'differ',
+  },
   'nobody knows whether one differs': {
     all: [imageRow({ grew: null, sized: false })],
     says: '1 left out: changes not recorded',
     never: 'No image differs',
   },
 };
-for (const [name, { all, next = null, says, never }] of Object.entries(alike)) {
+for (const [name, { all, next = null, chosen = 'Changed only', says, never }] of Object.entries(alike)) {
   test(`says why no image is listed: ${name}`, async ({ page, souschef }) => {
     souschef.answers({ [ROWS]: { rows: all, next }, [historyOf(IMAGE.name)]: imageHistory() });
 
     await page.goto(HERE);
+    await list(page).getByRole('button', { name: chosen, exact: true }).click();
 
     await expect(list(page)).toContainText(says);
     await expect(list(page)).not.toContainText(never);
