@@ -22,8 +22,7 @@ type held struct {
 	store.Key
 	reading *reading
 	source  runs.Source
-	// known is what the storage and the rounds before have of it, and loaded says that the storage has answered.
-	known  *store.Run
+	// loaded says that the storage has told what it has of it.
 	loaded bool
 	// whole says that it was seen from its start, and seen that it has been read at all.
 	whole, seen bool
@@ -40,10 +39,9 @@ type held struct {
 	trouble, untold, unmade string
 
 	// Live guards all that follows, which is what the pages are told.
-	run     *boundary.Run
-	details map[string]boundary.BuildDetail
-	layers  map[string]map[string]string
-	graphs  map[string]boundary.Graph
+	run *boundary.Run
+	// known is what the storage and the rounds before have of it.
+	known *store.Run
 	// unread is why Jenkins did not give this unfinished run in the last round.
 	unread string
 	// on are its parts on each machine that it uses.
@@ -113,18 +111,17 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 		lacks := l.detail(ctx, patience, h.source, run, h.made)
 		tell(&h.unmade, fmt.Sprintf("the files of %s #%d are not read", h.Job, h.Number), lacks)
 		forget(h.made.details, cut)
-		now.Details, now.Graphs = richer(now.Details, h.made.details), h.made.graphs
+		now.Details, now.Graphs = richer(now.Details, h.made.details), maps.Clone(h.made.graphs)
 		now.Layers = overlaid(now.Layers, h.made.layers)
 		// The intake alone stores signatures.
 		clear(h.made.signatures)
 	}
-	h.known = &now
 	// An error here never marks the run as deleted (docs/ARCHITECTURE.md, Reading Jenkins and bakery).
 	unread := h.unread
 	tell(&unread, fmt.Sprintf("%s #%d is not read", h.Job, h.Number), optional(err))
 	on, output := runs.On(h.source)
 	l.set(func() {
-		h.run, h.details, h.layers, h.graphs = run, now.Details, now.Layers, maps.Clone(now.Graphs)
+		h.run, h.known = run, &now
 		h.unread, h.on, h.output = unread, on, output
 	})
 	if stands := standing(run) + fmt.Sprint(h.made.as); wrong == nil && stands != h.saved {

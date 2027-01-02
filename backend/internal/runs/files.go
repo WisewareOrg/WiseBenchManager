@@ -25,7 +25,8 @@ func (r *run) files() []boundary.File {
 	return out
 }
 
-// image says whether a file is one of the built images by the plan, which are the files of any product; nil when no build of the plan says what it makes.
+// image says whether a file is one of the built images by the plan, which are the files of any product; nil when no build of
+// the plan says what it makes.
 func (r *run) image(file string) *bool {
 	var out *bool
 	for _, l := range r.plan {

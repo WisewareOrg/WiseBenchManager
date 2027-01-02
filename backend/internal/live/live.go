@@ -201,10 +201,10 @@ func (l *Live) Build(job, run, part string) (detail *boundary.BuildDetail, needs
 	}
 	for _, b := range h.run.Builds {
 		if b.Key == part && b.State != boundary.PartStateWaiting && b.State != boundary.PartStateRunning {
-			detail := h.details[part]
+			detail := h.known.Details[part]
 			detail.Images = append([]boundary.BuildImage{}, detail.Images...)
-			detail.Layers = layered(b.Products, h.layers[part])
-			return &detail, new(h.graphs[part]), true
+			detail.Layers = layered(b.Products, h.known.Layers[part])
+			return &detail, new(h.known.Graphs[part]), true
 		}
 	}
 	return nil, nil, true

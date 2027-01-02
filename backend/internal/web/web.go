@@ -297,8 +297,8 @@ func (s Server) download(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// pass sends on what Jenkins has under the headers given, unless it is known to be deleted. An answer that breaks off is aborted, so that the
-// browser does not take a part for the whole.
+// pass sends on what Jenkins has under the headers given, unless it is known to be deleted. An answer that breaks off is
+// aborted, so that the browser does not take a part for the whole.
 func pass(w http.ResponseWriter, deleted bool, as map[string]string, open func() (io.ReadCloser, int64, error)) {
 	if deleted {
 		answer(w, nil, errDeleted)

@@ -60,8 +60,8 @@ ORDER BY since, run.started, run.number, job.name, part.ord;
 
 -- name: PastImages :many
 -- PastImages lists the images that past builds of a project made for one kind of machine, the newest first, each with the
--- build that made the image of that name before it, whose part is 0 when there is none: those of one build, or those after the row that the page before ended
--- with.
+-- build that made the image of that name before it, whose part is 0 when there is none: those of one build, or those after
+-- the row that the page before ended with.
 WITH made AS (
     SELECT product.part, product.name, product.bytes, job.name AS job, run.number, run.started AS run_started, EXISTS (
             SELECT FROM run AS newer WHERE newer.job = run.job AND newer.number = run.number AND newer.started > run.started
@@ -77,7 +77,8 @@ WITH made AS (
     WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND run.ended IS NOT NULL AND product.made
 )
 SELECT made.part, made.name, made.job, made.number, made.run_started, made.older, made.since::timestamptz AS since, made.place,
-    made.key, made.state, made.started, made.ended, made.commit_id, commit_message.message, made.bytes, prior.bytes AS prior_bytes, coalesce(prior.part, 0)::bigint AS prior,
+    made.key, made.state, made.started, made.ended, made.commit_id, commit_message.message, made.bytes,
+    prior.bytes AS prior_bytes, coalesce(prior.part, 0)::bigint AS prior,
     coalesce(prior.job, '')::text AS prior_job, coalesce(prior.number, 0)::bigint AS prior_number,
     coalesce(prior.run_started, made.run_started)::timestamptz AS prior_started, coalesce(prior.older, false)::boolean AS prior_older,
     coalesce(prior.key, '')::text AS prior_key

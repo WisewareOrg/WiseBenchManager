@@ -6,7 +6,6 @@ import (
 	"path"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
@@ -221,7 +220,7 @@ func (r *reader) line(l console.Line) {
 		r.header = r.configuration(text)
 	}
 	if m := sstateLine.FindStringSubmatch(text); m != nil {
-		n := numbers(m)
+		n := console.Numbers(m)
 		r.Lookups = &boundary.Lookups{Wanted: n[1], Found: n[2] + n[3]}
 	}
 	if strings.HasPrefix(text, "NOTE: ") {
@@ -307,7 +306,7 @@ func (r *reader) configuration(text string) bool {
 // work reads the tasks and the closing count.
 func (r *reader) work(text string, at console.Time) {
 	if m := countLine.FindStringSubmatch(text); m != nil {
-		n := numbers(m)
+		n := console.Numbers(m)
 		if m[1] != "setscene " {
 			r.Tasks = &Count{Done: n[2], Total: n[3]}
 		}
@@ -318,7 +317,7 @@ func (r *reader) work(text string, at console.Time) {
 	} else if m := taskLine.FindStringSubmatch(text); m != nil {
 		r.task(m[1], m[2], m[3], at)
 	} else if m := summaryLine.FindStringSubmatch(text); m != nil {
-		n := numbers(m)
+		n := console.Numbers(m)
 		r.Closed = at
 		r.Summary = &Summary{Attempted: n[1], NotRerun: n[2], Failed: n[3]}
 	}
@@ -376,15 +375,4 @@ func (c *Call) fileOf(recipe string) string {
 		return f
 	}
 	return c.files[variant.ReplaceAllString(recipe, "")]
-}
-
-// numbers are a match's groups as numbers; a group that is absent or no number is zero.
-func numbers(m []string) []int {
-	out := make([]int, len(m))
-	for i := range m {
-		if n, err := strconv.Atoi(m[i]); err == nil {
-			out[i] = n
-		}
-	}
-	return out
 }

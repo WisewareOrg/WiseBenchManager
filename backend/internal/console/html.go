@@ -194,3 +194,14 @@ func (r *reader) text(raw string, out []event) []event {
 		text = rest
 	}
 }
+
+// Numbers are a match's groups as numbers; a group that is absent or no number is zero.
+func Numbers(m []string) []int {
+	out := make([]int, len(m))
+	for i := range m {
+		if n, err := strconv.Atoi(m[i]); err == nil {
+			out[i] = n
+		}
+	}
+	return out
+}

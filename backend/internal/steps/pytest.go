@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/bitbake"
@@ -196,7 +195,7 @@ func (s *session) collected(text string) bool {
 	if m == nil {
 		return false
 	}
-	n := numbers(m)
+	n := console.Numbers(m)
 	s.Selected = cmp.Or(n[3], n[1]-n[2])
 	return true
 }
@@ -217,7 +216,7 @@ func (s *session) banner(l console.Line, on bool) bool {
 	case closing.MatchString(title) || strings.HasPrefix(title, "no tests ran"):
 		s.Counts, s.Ended = map[string]int{}, l.At
 		for _, c := range counted.FindAllStringSubmatch(title, -1) {
-			s.Counts[strings.TrimSuffix(c[2], "s")] = numbers(c)[1]
+			s.Counts[strings.TrimSuffix(c[2], "s")] = console.Numbers(c)[1]
 		}
 	default:
 		return !on
@@ -322,14 +321,3 @@ func (s *session) test(holds func(Test) bool) *Test {
 
 // reason is a text without the empty lines around it; nil when nothing is left.
 func reason(text string) *string { return boundary.Known(strings.Trim(text, "\n")) }
-
-// numbers are a match's groups as numbers; a group that is absent or no number is zero.
-func numbers(m []string) []int {
-	out := make([]int, len(m))
-	for i := range m {
-		if n, err := strconv.Atoi(m[i]); err == nil {
-			out[i] = n
-		}
-	}
-	return out
-}
