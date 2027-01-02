@@ -18,6 +18,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
@@ -35,7 +36,7 @@ func (c *connection) Write(more []byte) (int, error) {
 }
 
 func TestWhatBreaksOffIsLogged(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		run := s.mock.Run("apple", orchard)
 		run.Keep(image, []byte("image"))
 		run.End("SUCCESS")
@@ -76,7 +77,7 @@ func writes(t *testing.T, folder, name, text string) {
 }
 
 func TestPagesAreFilesOfTheFolderAndAnyOtherAddressIsThePage(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		writes(t, s.pages, "index.html", "the page")
 		writes(t, s.pages, "_app/immutable/a.js", "script")
 		writes(t, s.pages, "other.txt", "other")
@@ -95,7 +96,7 @@ func TestPagesAreFilesOfTheFolderAndAnyOtherAddressIsThePage(t *testing.T) {
 }
 
 func TestNoPathLeadsOutOfThePages(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		writes(t, s.pages, "index.html", "the page")
 		writes(t, filepath.Dir(s.pages), "outside.txt", "not for the browser")
 		outside := filepath.Join(filepath.Dir(s.pages), "outside.txt")
@@ -113,9 +114,9 @@ func TestNoPathLeadsOutOfThePages(t *testing.T) {
 }
 
 func TestAStreamEndsWhenItsBrowserLeaves(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		s.start()
-		ctx, leave := context.WithCancel(s.t.Context())
+		ctx, leave := context.WithCancel(t.Context())
 		browser := &connection{ResponseRecorder: httptest.NewRecorder()}
 		var ended atomic.Bool
 		go func() {
@@ -170,7 +171,7 @@ func (s *site) told(topics ...string) map[string]string {
 }
 
 func TestAStreamBeatsAndSaysNothingOfWhatNoScreenKeepsCurrent(t *testing.T) {
-	onMockClock(t, func(s *site) {
+	onMockClock(t, func(t *testing.T, s *site) {
 		s.start()
 		want := map[string]string{"": "null", "other": "null", "run:": "null", "run:apple": "null", "run:apple/9": "null", "run:apple/x": "null"}
 
@@ -181,5 +182,23 @@ func TestAStreamBeatsAndSaysNothingOfWhatNoScreenKeepsCurrent(t *testing.T) {
 		}
 		delete(got, "beat")
 		same(t, "what the stream says of the topics", got, want)
+	})
+}
+
+func TestAnOpenPageOfAPastRunLearnsWhatJenkinsDeletes(t *testing.T) {
+	onMockClock(t, func(t *testing.T, s *site) {
+		run := s.mock.Run("apple", orchard)
+		run.Keep(image, []byte("image"))
+		run.End("SUCCESS")
+		s.start()
+		time.AfterFunc(time.Second, run.DropFiles)
+
+		got := s.told("run:apple/1")["run:apple/1"]
+
+		var shown boundary.Run
+		if err := json.Unmarshal([]byte(got), &shown); err != nil {
+			t.Fatal(err)
+		}
+		same(t, "log and files", test.Kept(shown), "log kept, "+image+" deleted")
 	})
 }

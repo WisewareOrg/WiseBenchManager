@@ -43,6 +43,8 @@ type Live struct {
 	health  boundary.Health
 	good    console.Time
 	history int
+	// stores goes up whenever something of a run is stored, be it a mark or a run that goes on.
+	stores int
 	// listed is nil until there is a list.
 	listed *listing
 	yard   yard
@@ -129,6 +131,14 @@ func (l *Live) Changed() <-chan struct{} {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.changed
+}
+
+// Stores is how often something of a run has been stored since the start. What the storage gave of a run holds until it
+// goes up.
+func (l *Live) Stores() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.stores
 }
 
 // First waits until Jenkins has been asked once for the runs, and for each unfinished one, or the context ends.
@@ -271,6 +281,7 @@ func (l *Live) save(ctx context.Context, run store.Run) error {
 		// Saving a run leaves the mark of its log as it was.
 		stored.Gone.Log = l.known[run.Key].Gone.Log
 		l.known[run.Key] = stored
+		l.stores++
 		if run.Ended != nil {
 			l.history++
 			l.ended[run.Key] = time.Now()

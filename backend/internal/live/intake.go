@@ -175,6 +175,7 @@ func (i *intake) mark(ctx context.Context, gone []store.Gone) error {
 	}
 	i.unmarked = nil
 	i.set(func() {
+		i.stores++
 		for _, now := range gone {
 			run := i.known[now.Key]
 			run.Gone = now

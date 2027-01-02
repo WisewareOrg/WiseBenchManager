@@ -139,18 +139,31 @@ func known[T any](body *T) (any, error) {
 	return body, nil
 }
 
-// topic is what a stream says of a topic; nil when it is unknown. `run:<job>/<run>` is a run, also once it has ended.
-func (s Server) topic(ctx context.Context, name string) (any, error) {
+// topic gives what a stream says of a topic whenever it is asked; nil when the topic is unknown. `run:<job>/<run>` is a
+// run, also once it has ended.
+func (s Server) topic(name string) func(context.Context) (any, error) {
 	at, found := strings.CutPrefix(name, "run:")
 	if !found {
-		return s.Live.Topic(name), nil
+		return func(context.Context) (any, error) { return s.Live.Topic(name), nil }
 	}
 	job, run := path.Split(at)
-	of, err := s.run(ctx, strings.TrimSuffix(job, "/"), run)
-	if errors.Is(err, store.ErrUnknown) {
-		return nil, nil
+	job = strings.TrimSuffix(job, "/")
+	// ended is what the storage gave last, when as much had been stored as read says.
+	var ended *boundary.Run
+	read := -1
+	return func(ctx context.Context) (any, error) {
+		if on := s.Live.OnNow(job, run); on != nil {
+			return on, nil
+		}
+		if stores := s.Live.Stores(); stores != read {
+			of, err := s.run(ctx, job, run)
+			if err != nil && !errors.Is(err, store.ErrUnknown) {
+				return nil, err
+			}
+			ended, read = of, stores
+		}
+		return ended, nil
 	}
-	return of, err
 }
 
 // ready waits until Jenkins has been read once, so that a page which opens as the program starts is not empty.
@@ -242,11 +255,11 @@ func (s Server) tell(ctx context.Context, topic string, send func(string) error)
 	if topic == "now" {
 		defer s.Live.Watch()()
 	}
-	sent := ""
+	now, sent := s.topic(topic), ""
 	var broken error
 	for broken == nil && ctx.Err() == nil {
 		changed := s.Live.Changed()
-		payload, unread := s.topic(ctx, topic)
+		payload, unread := now(ctx)
 		text, err := json.Marshal(map[string]any{"topic": topic, "payload": payload})
 		if errors.Join(unread, err) == nil && string(text) != sent {
 			sent = string(text)
