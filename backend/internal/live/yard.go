@@ -38,8 +38,8 @@ type waiting struct {
 	since int64
 }
 
-// look reads the machines and the queue.
-func look(ctx context.Context, jenkins upstream.Jenkins) (yard, error) {
+// readYard reads the machines and the queue.
+func readYard(ctx context.Context, jenkins upstream.Jenkins) (yard, error) {
 	var out yard
 	var all struct {
 		Computers []struct {

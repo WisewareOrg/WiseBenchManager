@@ -100,7 +100,7 @@ func (l *Live) round(ctx context.Context, done func(), h *held) {
 		h.whole = h.whole || !h.seen && time.Since(h.Started) <= early
 		h.seen = true
 	}
-	stored, wrong := l.recall(ctx, h)
+	stored, wrong := l.stored(ctx, h)
 	run := h.read()
 	keepKnown(run, h.known)
 	keepKnown(run, stored)
@@ -183,8 +183,8 @@ func (l *Live) name(ctx context.Context, h *held, run *boundary.Run) {
 	}
 }
 
-// recall asks the storage once what it has of a run; what it gives is empty at any other time.
-func (l *Live) recall(ctx context.Context, h *held) (*store.Run, error) {
+// stored asks the storage once what it has of a run; what it gives is empty at any other time.
+func (l *Live) stored(ctx context.Context, h *held) (*store.Run, error) {
 	if h.loaded {
 		return &store.Run{}, nil
 	}

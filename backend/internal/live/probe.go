@@ -81,7 +81,7 @@ func (l *Live) probe(ctx context.Context) {
 	listed, err := list(limited, l.jenkins, l.reach())
 	var now yard
 	if err == nil {
-		now, err = look(limited, l.jenkins)
+		now, err = readYard(limited, l.jenkins)
 	}
 	var found []*held
 	l.set(func() {
