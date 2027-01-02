@@ -401,9 +401,10 @@ func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 		// parts is how they stand in the end; nil where a row does not ask.
 		parts []string
 	}{
-		"it had given no warning":                    {bakes(), nil, vanishes, "unknown", nil, nil},
-		"it had given one":                           {bakes("WARNING: " + oddFile), nil, vanishes, "unknown", []string{"1 " + oddFile}, nil},
-		"it had given no warning, and then it ended": {bakes(), nil, passes, "passed", nil, nil},
+		"it had given no warning": {bakes(), nil, vanishes, "unknown", nil, nil},
+		"it had given one":        {bakes("WARNING: " + oddFile), nil, vanishes, "unknown", []string{"1 " + oddFile}, nil},
+		"it had given no warning, and then it ended": {bakes(), nil, passes, "passed", nil,
+			[]string{"apple 1: apple.compile unknown, 1 of 5", "apple 1: apple.check notrun"}},
 		"it had given none, and ended while Souschef was off": {bakes(), nil, passesUnseen, "passed", nil,
 			[]string{"apple 1: apple.compile unknown, 1 of 5", "apple 1: apple.check notrun"}},
 		"it had given none, and Souschef started again before it ended": {bakes(), restarts, passes, "passed", nil,

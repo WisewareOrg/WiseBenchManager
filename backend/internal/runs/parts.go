@@ -249,6 +249,7 @@ func (p *part) judge() {
 	}
 	broke := p.stage.ends(failed, p.steps) || unnamed == failed
 	cut := p.stage.ends(aborted, p.steps) || unnamed == aborted
+	unclosed := slices.ContainsFunc(p.calls, func(c *bitbake.Call) bool { return c.Summary == nil })
 	switch {
 	case !p.over:
 		p.state = boundary.PartStateRunning
@@ -256,14 +257,17 @@ func (p *part) judge() {
 		p.state = boundary.PartStateFailed
 	case p.kind == build && p.inside == nil && p.stage.said.Status == "":
 		p.state = boundary.PartStateUnknown
-	case cut, slices.ContainsFunc(p.calls, func(c *bitbake.Call) bool { return c.Summary == nil }):
+	case cut, unclosed && !p.lost():
 		p.state = boundary.PartStateStopped
-	case p.kind == test && p.session.Counts == nil && !p.reported:
+	case unclosed, p.kind == test && p.session.Counts == nil && !p.reported:
 		p.state = boundary.PartStateUnknown
 	default:
 		p.state = boundary.PartStatePassed
 	}
 }
+
+// lost says that the log went before the end of a build could be read.
+func (p *part) lost() bool { return p.stage.Lost && !p.told }
 
 // bad says whether BitBake or pytest tells of a failure.
 func (p *part) bad() bool {
@@ -376,7 +380,7 @@ func (p *part) build() boundary.BuildPart {
 	if p.stage != nil {
 		out.Warnings = bitbake.Warnings(p.printed...)
 		// It can have given some in what nobody has read.
-		if len(out.Warnings) == 0 && p.stage.Lost && !p.told {
+		if len(out.Warnings) == 0 && p.lost() {
 			out.Warnings = nil
 		}
 	}
