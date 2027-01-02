@@ -4,7 +4,7 @@ import { chain, layout, type Link } from './dependencies';
 /** Links as words: "soil water" says that soil leads to water. */
 const links = (...pairs: string[]): Link[] => pairs.map((pair) => pair.split(' ') as unknown as Link);
 
-/** Columns and links in an order of their own, since none is asked for within a column. */
+/** Columns and links in an order of their own, where a test asks for none within a column. */
 const sorted = (of: ReturnType<typeof layout>): { columns: string[][]; links: string[] } => ({
   columns: of.columns.map((column) => column.toSorted()),
   links: of.links.map((link) => link.join(' ')).toSorted(),
@@ -33,6 +33,15 @@ it.each([
   ],
 ])('puts each piece one column after the last of what leads to it: %s', (_name, given, columns, kept) => {
   expect(sorted(layout(links(...given)))).toEqual({ columns, links: kept });
+});
+
+it('puts what the same piece leads to side by side', () => {
+  const { columns } = layout(links('soil seed', 'sun fruit', 'soil water'));
+
+  expect(columns).toEqual([
+    ['soil', 'sun'],
+    ['seed', 'water', 'fruit'],
+  ]);
 });
 
 const CIRCLE = links('sun water', 'water fruit', 'fruit water', 'fruit jam');
