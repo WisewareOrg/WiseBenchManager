@@ -56,25 +56,21 @@ func (s *shelf) hold(runs ...Run) {
 // answers is what a Store says of the past.
 func answers(t *testing.T, s *Store) string {
 	t.Helper()
-	projects, err := s.Projects(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	builds, err := s.Builds(t.Context(), orchard, "-", "0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	all := []any{projects, builds}
+	var all []any
 	add := func(answer any, err error) {
 		if err != nil {
 			t.Fatal(err)
 		}
 		all = append(all, answer)
 	}
+	add(s.Projects(t.Context()))
+	add(s.Builds(t.Context(), orchard, "apple", "0"))
+	add(s.Tests(t.Context(), orchard, "apple", "0"))
 	add(s.Run(t.Context(), "apple", "1"))
 	add(s.Build(t.Context(), "apple", "1", "apple.image"))
 	add(s.Graph(t.Context(), "apple", "1", "apple.image"))
 	add(s.Images(t.Context(), orchard, "apple", "0"))
+	add(s.Image(t.Context(), orchard, "apple", "orchard-image"))
 	add(s.Product(t.Context(), orchard, "apple", "orchard-image"))
 	add(s.Insights(t.Context(), orchard, "apple"))
 	add(s.Test(t.Context(), orchard, "apple", "a.py::test_bad"))
@@ -490,12 +486,12 @@ func TestAStoredRunIsTheRunThatWasSaved(t *testing.T) {
 	}
 }
 
-// slowly makes the database take a time to store a run.
-func (s *shelf) slowly(seconds int) {
+// slowSecond makes the database take 4 s to store the run with the number 2.
+func (s *shelf) slowSecond() {
 	s.t.Helper()
-	_, err := s.pool.Exec(s.t.Context(), fmt.Sprintf(`CREATE FUNCTION slowly() RETURNS trigger LANGUAGE plpgsql
-		AS $$ BEGIN PERFORM pg_sleep(%d); RETURN NEW; END $$;
-		CREATE TRIGGER slowly BEFORE INSERT ON run FOR EACH ROW WHEN (NEW.number = 2) EXECUTE FUNCTION slowly()`, seconds))
+	_, err := s.pool.Exec(s.t.Context(), `CREATE FUNCTION slowly() RETURNS trigger LANGUAGE plpgsql
+		AS $$ BEGIN PERFORM pg_sleep(4); RETURN NEW; END $$;
+		CREATE TRIGGER slowly BEFORE INSERT ON run FOR EACH ROW WHEN (NEW.number = 2) EXECUTE FUNCTION slowly()`)
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -507,7 +503,7 @@ func TestOnlyARunThatIsReadWholeMayTakeLongToBeSaved(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			s := newShelf(t)
-			s.slowly(4)
+			s.slowSecond()
 			run := past(2, boundary.PartStatePassed, nil, nil)
 			run.Complete = complete
 
@@ -526,7 +522,7 @@ func TestOnlyARunThatIsReadWholeMayTakeLongToBeSaved(t *testing.T) {
 func TestARunIsSavedWhileAnotherOfItsJobTakesLong(t *testing.T) {
 	s := newShelf(t)
 	s.hold(past(1, boundary.PartStatePassed, nil, nil))
-	s.slowly(4)
+	s.slowSecond()
 	slow := make(chan error, 1)
 	go func() { slow <- s.Save(t.Context(), past(2, boundary.PartStatePassed, nil, nil)) }()
 	for sleeps := false; !sleeps; time.Sleep(10 * time.Millisecond) {
@@ -755,8 +751,8 @@ func TestAQuestionFailsWithEachQueryBehindIt(t *testing.T) {
 	if err := s.KeepSession(t.Context(), []byte("token"), began, began.Add(-time.Hour), began.Add(-time.Hour), nil); err != nil {
 		t.Fatal(err)
 	}
-	run := full().Key
-	signed, err := s.Signed(t.Context(), orchard, "apple", time.Now().AddDate(100, 0, 0), Key{})
+	run, later := full().Key, began.AddDate(0, 0, 1)
+	signed, err := s.Signed(t.Context(), orchard, "apple", later, Key{})
 	if err != nil || len(signed) != 1 {
 		t.Fatalf("the builds with signatures: %v, %v", signed, err)
 	}
@@ -766,7 +762,7 @@ func TestAQuestionFailsWithEachQueryBehindIt(t *testing.T) {
 		"Run":        func(s *Store) error { return only(s.Run(t.Context(), "apple", "1")) },
 		"Build":      func(s *Store) error { return only(s.Build(t.Context(), "apple", "1", "apple.image")) },
 		"Graph":      func(s *Store) error { return only(s.Graph(t.Context(), "apple", "1", "apple.image")) },
-		"Signed":     func(s *Store) error { return only(s.Signed(t.Context(), orchard, "apple", time.Now(), Key{})) },
+		"Signed":     func(s *Store) error { return only(s.Signed(t.Context(), orchard, "apple", later, Key{})) },
 		"Signatures": func(s *Store) error { return only(s.Signatures(t.Context(), signed[0])) },
 		"Messages":   func(s *Store) error { return only(s.Messages(t.Context(), []string{strings.Repeat("a", 40)})) },
 		"Projects":   func(s *Store) error { return only(s.Projects(t.Context())) },
