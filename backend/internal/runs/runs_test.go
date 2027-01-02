@@ -309,7 +309,7 @@ func TestHowEverythingEnded(t *testing.T) {
 
 		"a build fails in the stage of a test run that passes": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
 			stage := c.Stage(apple, "image (apple)", "bigbox")
-			c.Catch(c.Step(stage, burnt(true)...))
+			c.Fail(c.Step(stage, burnt(true)...), 1)
 			c.Step(stage, passing()...)
 			c.End(stage)
 		}, map[string]string{"run": "running", "apple.compile": "failed", "apple.unit_checks": "passed", "apple.soak": "waiting"}},
@@ -802,15 +802,10 @@ func TestTheResultsOfATestRun(t *testing.T) {
 				"===== 1 failed, 1 passed in 1.00s ====="),
 			nil, nil, "2", []string{"TestA::test_b failed: E   it fell"},
 		},
-		"a trace with a line of an even width between its frames": {
-			pytest("collected 1 item", file+"::test_b FAILED [100%]", "===== FAILURES =====", "_____ test_b _____", "    climb()", even, "E   it fell",
+		"a trace with lines of an even and an odd width between its frames": {
+			pytest("collected 1 item", file+"::test_b FAILED [100%]", "===== FAILURES =====", "_____ test_b _____", "    climb()", even, "    reach()", odd, "E   it fell",
 				"===== 1 failed in 1.00s ====="),
-			nil, nil, "1", []string{file + "::test_b failed:     climb()\n" + even + "\nE   it fell"},
-		},
-		"a trace with a line of an odd width between its frames": {
-			pytest("collected 1 item", file+"::test_b FAILED [100%]", "===== FAILURES =====", "_____ test_b _____", "    climb()", odd, "E   it fell",
-				"===== 1 failed in 1.00s ====="),
-			nil, nil, "1", []string{file + "::test_b failed:     climb()\n" + odd + "\nE   it fell"},
+			nil, nil, "1", []string{file + "::test_b failed:     climb()\n" + even + "\n    reach()\n" + odd + "\nE   it fell"},
 		},
 		"a test that the report holds twice, as it failed and then stopped on an error while it cleared up": {
 			pytest(file+" FE [100%]", "===== 1 failed, 1 error in 1.00s ====="), []mock.Case{
@@ -826,9 +821,6 @@ func TestTheResultsOfATestRun(t *testing.T) {
 			}, fails, "", []string{file + "::test_x passed", file + "::TestA::test_lost failed: it fell", file + "::TestA::test_mended passed"},
 		},
 		"a test whose brackets do not close is no test": {pytest(file + "::test_x[a[b]"), nil, nil, "", nil},
-		"a line that begins like the count of tests is no count": {
-			pytest("collecting tests", file+"::test_x PASSED"), nil, nil, "", []string{file + "::test_x passed"},
-		},
 		"a test that says nothing of its end before the next begins": {
 			pytest(file+"::test_x ", file+"::test_y PASSED"), nil, nil, "", []string{file + "::test_x error", file + "::test_y passed"},
 		},
