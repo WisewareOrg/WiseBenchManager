@@ -56,6 +56,18 @@ test('shows the size of each image in the order of the builds, and how much it c
     'orchard #5, 14 Jan 2030, 09:00, 310 MiB',
     'orchard #6, 14 Jan 2030, 09:00, 310 MiB, the same as the image before',
   ]);
+  /** The bar of an image, or below it that of its change. */
+  const boxOf = async (run: number, which: 1 | 2): Promise<{ y: number; height: number }> => {
+    const bar = sizes
+      .getByRole('img', { name: `orchard #${String(run)}, ` })
+      .locator('rect')
+      .nth(which);
+    return (await bar.boundingBox()) ?? { y: NaN, height: NaN };
+  };
+  const [smaller, larger] = [await boxOf(1, 1), await boxOf(2, 1)];
+  expect(smaller.height / larger.height, 'a bar is as high as the image is large').toBeCloseTo(300 / 320, 2);
+  const [grown, shrunk] = [await boxOf(2, 2), await boxOf(3, 2)];
+  expect(grown.y, 'growth goes up, and shrinking down').toBeLessThan(shrunk.y);
 });
 
 test('shows the software by its size in the newest image, and each piece from image to image', async ({

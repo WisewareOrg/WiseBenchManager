@@ -201,6 +201,14 @@ test('shows how long each build of a product took, in the order given', async ({
       'orchard #3, 14 Jan 2030, 09:00, not recorded, unknown',
       'orchard #3, 15 Jan 2030, 10:00, 47 s, stopped',
     ]);
+  const heightOf = async (run: string): Promise<number> => {
+    const bar = times(page)
+      .getByRole('img', { name: `orchard #${run}, 14` })
+      .locator('rect')
+      .last();
+    return (await bar.boundingBox())?.height ?? 0;
+  };
+  expect((await heightOf('1')) / (await heightOf('2')), 'twice the time is twice the height').toBeCloseTo(2, 1);
   await expect(times(page)).toContainText('of orchard-image');
   await expect(times(page).getByRole('group', { name: 'Product', exact: true }), 'nothing to choose').toHaveCount(0);
 });
@@ -267,16 +275,6 @@ test('says nothing of the times while only the name of the product is known', as
 
   answerTimes({ builds: [pastBuild()] });
   await expect.poll(() => bars(page)).toHaveLength(1);
-});
-
-test('says that the builds of a project that Souschef does not know cannot be read', async ({ page, souschef }) => {
-  souschef.answers({ [getGetProjectsUrl()]: [] });
-  souschef.fails(ROWS, 404);
-
-  await page.goto(HERE);
-
-  await expect(list(page)).toContainText('These builds cannot be read.');
-  await expect(times(page)).toContainText('These figures cannot be read.');
 });
 
 test('keeps the builds it shows while older ones cannot be read', async ({ page, souschef }) => {

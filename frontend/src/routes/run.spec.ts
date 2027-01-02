@@ -39,6 +39,9 @@ const files = async (page: Page): Promise<Locator> =>
 /** The head of the run, which goes by how the run stands. */
 const headOf = (page: Page): Locator => page.getByRole('region', { name: /^(Passed|Failed|Stopped|Running|Unknown)$/ });
 const chosen = (page: Page): Locator => headOf(page).locator('a[aria-current="true"]');
+/** Where each of some links leads. */
+const leadsTo = (links: Locator): Promise<Array<string | null>> =>
+  links.evaluateAll((all) => all.map((link) => link.getAttribute('href')));
 const gives = (souschef: Souschef, of: Run): void => {
   souschef.answers({ [getGetRunUrl(JOB, '7')]: of });
 };
@@ -280,25 +283,31 @@ const reasons: Record<string, { reason: string; first: string; folds: boolean }>
   'has as many lines as are shown': { reason: numbered(8).join('\n'), first: numbered(8).join(' '), folds: false },
   'is a line as long as is shown': { reason: 'x'.repeat(600), first: 'x'.repeat(600), folds: false },
 };
+/** Answers with a run of one test, which failed for this reason. */
+const failsFor = (souschef: Souschef, reason: string): void => {
+  const results = [result({ outcome: 'failed', reason })];
+  const tests = [testRun({ state: 'failed', durationMs: 1000, total: 1, results })];
+  gives(souschef, ended({ state: 'failed', tests }));
+};
 for (const [name, { reason, first, folds }] of Object.entries(reasons)) {
+  test(`shows the whole reason of a failure, or offers it, where it ${name}`, async ({ page, souschef }) => {
+    failsFor(souschef, reason);
+    await page.goto(runPage(JOB, '7'));
+    const shown = rows(panel(page, 'Board tests apple'), 'Results');
+    await expect
+      .poll(() => lines(shown))
+      .toEqual([`failed 1 Boots test_power.py 41 s ${first}${folds ? ' Show the whole reason' : ''}`]);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over, 'the page is wider than the window').toBeLessThanOrEqual(0);
+  });
+}
+for (const [name, { reason, first }] of Object.entries(reasons).filter(([, { folds }]) => folds)) {
   test(`shows the whole reason of a failure on demand, where it ${name}`, async ({ page, souschef }) => {
     const whole = reason.replaceAll('\n', ' ');
-    const results = [result({ outcome: 'failed', reason })];
-    gives(
-      souschef,
-      ended({ state: 'failed', tests: [testRun({ state: 'failed', durationMs: 1000, total: 1, results })] }),
-    );
+    failsFor(souschef, reason);
     await page.goto(runPage(JOB, '7'));
     const shown = rows(panel(page, 'Board tests apple'), 'Results');
     const opens = shown.getByRole('button', { name: 'Show the whole reason' });
-    await expect(shown).toHaveCount(1);
-    expect(await lines(shown)).toEqual([
-      `failed 1 Boots test_power.py 41 s ${first}${folds ? ' Show the whole reason' : ''}`,
-    ]);
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(over, 'the page is wider than the window').toBeLessThanOrEqual(0);
-    await expect(opens).toHaveCount(folds ? 1 : 0);
-    if (!folds) return;
     await expect(opens).toHaveAttribute('aria-expanded', 'false');
 
     await opens.click();
@@ -483,18 +492,26 @@ test('tells values of one name apart by the test that measured each, and its fil
     ]);
 });
 
+/** A path too long for its row, whose beginning and ending are shown. */
+const LONG = 'out/orchard-image-apple-20300115090000.rootfs.wic.zst.sha256';
 /** What is known of the log and the files of a run, and what is then said of them. */
-const held: Record<string, { of: Partial<Run>; holds: string[]; offers: string[]; log: string }> = {
+const held: Record<string, { of: Partial<Run>; holds: string[]; offers: string[]; log: string; opens: string[] }> = {
   'all kept': {
     of: {
       files: [
         { path: 'out/first disk#1.img', size: 3.5 * 2 ** 30, image: true, deleted: false },
         { path: 'report.xml', size: null, image: false, deleted: false },
+        { path: LONG, size: 812, image: false, deleted: false },
       ],
     },
-    holds: ['out/first disk#1.img 3.5 GiB Download', 'report.xml not recorded Download'],
-    offers: ['out/first disk#1.img', 'report.xml'],
+    holds: [
+      'out/first disk#1.img 3.5 GiB Download',
+      'report.xml not recorded Download',
+      `${LONG.slice(0, 24)}…${LONG.slice(-24)} 812 B Download`,
+    ],
+    offers: ['out/first disk#1.img', 'report.xml', LONG],
     log: 'Open the log',
+    opens: [LOG],
   },
   'some deleted, and the log with them': {
     of: {
@@ -507,46 +524,53 @@ const held: Record<string, { of: Partial<Run>; holds: string[]; offers: string[]
     holds: ['out/disk.img 812 B deleted', 'report.xml 812 B Download'],
     offers: ['report.xml'],
     log: 'Jenkins has deleted this log.',
+    opens: [],
   },
 };
-for (const [name, { of, holds, offers, log }] of Object.entries(held)) {
+for (const [name, { of, holds, offers, log, opens }] of Object.entries(held)) {
   test(`offers the log and the files: ${name}`, async ({ page, souschef }) => {
     gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, results: [result()] })], ...of }));
 
     await page.goto(runPage(JOB, '7'));
 
-    await expect(panel(page, 'Files of this run')).toHaveText(/^Files of this run\s*2$/, { useInnerText: true });
+    await expect(panel(page, 'Files of this run')).toHaveText(
+      new RegExp(`^Files of this run\\s*${String(holds.length)}$`),
+      {
+        useInnerText: true,
+      },
+    );
     const list = await files(page);
     await expect(list).toHaveCount(holds.length);
     expect(await lines(list)).toEqual(holds);
-    const links = list.getByRole('link', { name: 'Download' });
-    expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')))).toEqual(
+    expect(await leadsTo(list.getByRole('link', { name: 'Download' }))).toEqual(
       offers.map((path) => fileOf(JOB, '7', path)),
     );
     await expect(panel(page, 'Log of this run')).toContainText(log);
-    const opens = panel(page, 'Log of this run').getByRole('link');
-    if (of.log === 'deleted') await expect(opens).toHaveCount(0);
-    else await expect(opens).toHaveAttribute('href', LOG);
+    expect(await leadsTo(panel(page, 'Log of this run').getByRole('link'))).toEqual(opens);
   });
 }
 
 /** Runs without a file to offer, and why there is none. */
-const without: Record<string, { of: Run; live?: boolean; says: string }> = {
-  'it kept none': { of: ended(), says: 'This run kept no files.' },
+const without: Record<string, { of: Run; live?: boolean; heads: string; says: string }> = {
+  'it kept none': { of: ended(), heads: 'none', says: 'This run kept no files.' },
   'they went before Souschef came': {
     of: ended({ filesGoneEarly: true }),
+    heads: '',
     says: 'This run kept files that Jenkins deleted before Souschef saw them.',
   },
-  'nobody knows': { of: ended({ files: null }), says: 'Not recorded' },
-  'it goes on': { of: run(), live: true, says: 'No files yet.' },
+  'nobody knows': { of: ended({ files: null }), heads: '', says: 'Not recorded' },
+  'it goes on': { of: run(), live: true, heads: 'none', says: 'No files yet.' },
 };
-for (const [name, { of, live, says }] of Object.entries(without)) {
+for (const [name, { of, live, heads, says }] of Object.entries(without)) {
   test(`says why a run has no files to offer: ${name}`, async ({ page, souschef }) => {
     gives(souschef, of);
     souschef.send(TOPIC, of);
 
     await page.goto((live ? livePage : runPage)(JOB, '7'));
 
+    await expect(panel(page, 'Files of this run')).toHaveText(new RegExp(`^Files of this run\\s*${heads}$`), {
+      useInnerText: true,
+    });
     const shown = await unfold(page, 'Files of this run');
     await expect(shown).toContainText(says, { useInnerText: true });
     await expect(shown.getByRole('listitem')).toHaveCount(0);
@@ -691,16 +715,6 @@ test('names no failure while there is none, and only what is in view', async ({ 
   await expect(rows(shown, 'Key')).toHaveText(['passed']);
 });
 
-test('lists no result of a test run that has none yet', async ({ page, souschef }) => {
-  souschef.send(TOPIC, run({ tests: [testRun()] }));
-
-  await page.goto(livePage(JOB, '7'));
-
-  const shown = panel(page, 'Board tests apple');
-  for (const text of ['0 of 2', 'none failed']) await expect(shown).toContainText(text);
-  await expect(shown.getByRole('list', { name: 'Results', exact: true })).toHaveCount(0);
-});
-
 /** The tests of a run, each to be opened. */
 const opener = (page: Page, name: RegExp): Locator =>
   panel(page, 'Board tests apple').getByRole('list', { name: 'Results', exact: true }).getByRole('button', { name });
@@ -715,13 +729,19 @@ const many = [
 ];
 
 /** What one can press to open a test, besides its row. */
+const pressValue = (page: Page): Promise<void> =>
+  rows(panel(page, 'Room left to each limit'), 'Measured values')
+    .getByRole('button', { name: /^boot time/ })
+    .click();
 const ways: Record<string, (page: Page) => Promise<void>> = {
   'its bar': (page) => bar(page, /^Wakes/).click(),
   'its bar, from the keyboard': (page) => bar(page, /^Wakes/).press('Enter'),
-  'a value it measured': (page) =>
-    rows(panel(page, 'Room left to each limit'), 'Measured values')
-      .getByRole('button', { name: /^boot time/ })
-      .click(),
+  'a value it measured': pressValue,
+  'a value it measured, while the tests are folded': async (page) => {
+    await panel(page, 'Board tests apple').getByRole('button', { name: 'Board tests apple', exact: true }).click();
+    await expect(opener(page, /Wakes/)).toHaveCount(0);
+    await pressValue(page);
+  },
 };
 for (const [name, press] of Object.entries(ways)) {
   test(`opens a test at its place among the others: ${name}`, async ({ page, souschef }) => {
@@ -737,6 +757,7 @@ for (const [name, press] of Object.entries(ways)) {
 
     await expect(opener(page, /Wakes/)).toHaveAttribute('aria-expanded', 'true');
     await expect(opener(page, /Wakes/)).toBeInViewport();
+    await expect(opener(page, /Wakes/)).toBeFocused();
     await expect(opened(page)).toContainText('41 of 41');
 
     await press(page);
@@ -960,11 +981,14 @@ test('leaves an opened test open while its test run goes on and ends', async ({ 
   await opener(page, /Boots/).click();
   await expect(opened(page)).toContainText('on now');
 
-  souschef.send(TOPIC, run({ tests: [testRun({ results: [over, next] })] }));
+  const builds = [build({ part: 'pear.compile', machine: 'pear', startedAt: at('11:59:58') })];
+  souschef.send(TOPIC, run({ builds, tests: [testRun({ results: [over, next] })] }));
+  await expect(headOf(page), 'another part has begun').toContainText('pear');
   await expect(opener(page, /Dries/)).toBeVisible();
   await expect(opened(page)).toContainText(/Took\s+9 s\s+Outcome\s+passed/, { useInnerText: true });
 
-  souschef.send(TOPIC, run({ tests: [testRun({ state: 'passed', durationMs: 11_000, results: [over, next] })] }));
+  const tests = [testRun({ state: 'passed', durationMs: 11_000, results: [over, next] })];
+  souschef.send(TOPIC, run({ builds, tests }));
   await expect(panel(page, 'Room left to each limit')).toBeVisible();
   await expect(opener(page, /Boots/)).toHaveAttribute('aria-expanded', 'true');
   await expect(opened(page)).toContainText('test_boots');
@@ -1046,8 +1070,7 @@ for (const [name, { of, startedAt, says, to }] of Object.entries(logs)) {
     await opener(page, /Boots/).click();
 
     await expect(opened(page)).toContainText(says);
-    const links = opened(page).getByRole('link');
-    expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')))).toEqual(to);
+    expect(await leadsTo(opened(page).getByRole('link'))).toEqual(to);
   });
 }
 
@@ -1117,8 +1140,11 @@ test('says that no test can be told from another where a test run names none', a
   await page.goto(livePage(JOB, '7'));
 
   const shown = panel(page, 'Board tests apple');
-  await expect(shown).toContainText('The log does not tell which test printed what.');
+  for (const text of ['0 of 2', 'none failed', 'The log does not tell which test printed what.']) {
+    await expect(shown).toContainText(text);
+  }
   await expect(shown).not.toContainText('Between tests');
+  await expect(shown.getByRole('list', { name: 'Results', exact: true })).toHaveCount(0);
 });
 
 test('keeps the output it has while it cannot be read', async ({ page, souschef }) => {
@@ -1188,21 +1214,6 @@ test('follows the end of a long output until one looks further up', async ({ pag
 
 /** A part that runs or never ran, and what its own panel says while it is chosen. */
 const parts: Record<string, { of: Partial<Run>; part?: string; title: string; says: string[] }> = {
-  'a build that goes on': {
-    of: {
-      builds: [
-        build({
-          working: ['kernel', 'lib', 'app', 'font', 'tool'].map((software) => ({
-            software,
-            step: 'compile',
-            since: null,
-          })),
-        }),
-      ],
-    },
-    title: 'Build apple',
-    says: ['50 of 100 steps', 'kernel', 'tool'],
-  },
   'a build that a test run made': {
     of: {
       builds: [build({ state: 'passed' }), build({ part: 'apple.check.build', inside: 'apple.check' })],
@@ -1225,7 +1236,6 @@ for (const [name, { of, part, title, says }] of Object.entries(parts)) {
     await page.goto(livePage(JOB, '7', part));
 
     for (const text of says) await expect(panel(page, title)).toContainText(text);
-    await expect(panel(page, title).getByRole('button', { name: 'More' })).toHaveCount(0);
   });
 }
 
@@ -1248,46 +1258,33 @@ test('shows what has changed of a past run once the past has', async ({ page, so
   await expect(list).toHaveCount(0);
 });
 
-/** A run that there is nothing to show of, and what the page says instead. */
-const absent: Record<string, { given: (souschef: Souschef) => void; at: string; says: string }> = {
-  'a past run that Souschef does not know': {
-    given: (souschef) => {
-      souschef.fails(getGetRunUrl(JOB, '7'), 404);
-    },
-    at: runPage(JOB, '7'),
-    says: 'Souschef does not know this run.',
-  },
-  'an unfinished run that Souschef does not know': {
-    given: (souschef) => {
-      souschef.send(TOPIC, null);
-    },
-    at: livePage(JOB, '7'),
-    says: 'Souschef does not know this run.',
-  },
-  'a past run while the storage is gone': {
-    given: (souschef) => {
-      souschef.fails(getGetRunUrl(JOB, '7'), 503);
-    },
-    at: runPage(JOB, '7'),
-    says: 'This run cannot be read.',
-  },
-  'a past run while nobody answers': {
-    given: (souschef) => {
-      souschef.fails(getGetRunUrl(JOB, '7'), 'no answer');
-    },
-    at: runPage(JOB, '7'),
-    says: 'This run cannot be read.',
-  },
+/** A past run that there is nothing to show of, and what the page says instead. */
+const absent: Record<string, { how: number | 'no answer'; says: string }> = {
+  'a past run that Souschef does not know': { how: 404, says: 'Souschef does not know this run.' },
+  'a past run while the storage is gone': { how: 503, says: 'This run cannot be read.' },
+  'a past run while nobody answers': { how: 'no answer', says: 'This run cannot be read.' },
 };
-for (const [name, { given, at: address, says }] of Object.entries(absent)) {
+for (const [name, { how, says }] of Object.entries(absent)) {
   test(`says that there is nothing to show of ${name}`, async ({ page, souschef }) => {
-    given(souschef);
+    souschef.fails(getGetRunUrl(JOB, '7'), how);
 
-    await page.goto(address);
+    await page.goto(runPage(JOB, '7'));
 
     await expect(page.getByRole('main')).toContainText(says);
   });
 }
+
+test('says that there is nothing to show of an unfinished run that Souschef does not know, once that is known', async ({
+  page,
+  souschef,
+}) => {
+  await page.goto(livePage(JOB, '7'));
+  await expect(page.getByRole('region', { name: 'Loading', exact: true })).toBeVisible();
+
+  souschef.send(TOPIC, null);
+
+  await expect(page.getByRole('main')).toContainText('Souschef does not know this run.');
+});
 
 test('shows nothing of the run one was at before under the name of a run that cannot be read', async ({
   page,

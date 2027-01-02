@@ -152,14 +152,19 @@ test('ends the line of a value without a dot where the latest run did not measur
   });
   const lineOf = (name: string): Locator =>
     rows(room(page), 'Measured values').filter({ hasText: name }).getByRole('group');
-  const middle = (of: Locator): Promise<number> =>
-    of.evaluate((one) => one.getBoundingClientRect().x + one.getBoundingClientRect().width / 2);
+  const middle = (of: Locator): Promise<{ x: number; y: number }> =>
+    of.evaluate((one) => {
+      const { x, y, width, height } = one.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    });
 
   await page.goto(HERE);
 
   const dot = lineOf('boot time').getByRole('img');
   await expect(dot).toHaveAccessibleName('50 %');
-  expect(await middle(dot), 'it stands at the latest run').toBeGreaterThan(await middle(lineOf('boot time')));
+  const [end, line] = [await middle(dot), await middle(lineOf('boot time'))];
+  expect(end.x, 'it stands at the latest run').toBeGreaterThan(line.x);
+  expect(end.y, 'the more is left, the higher it stands').toBeLessThan(line.y);
   await expect(lineOf('wake time')).toBeVisible();
   await expect(lineOf('wake time').getByRole('img')).toHaveCount(0);
 });
@@ -525,8 +530,8 @@ test('says that there is no test only once that is known', async ({ page, sousch
   const none = page.getByText('No test yet.');
   const answer = souschef.holdsAll(ASKED);
   await page.goto(HERE);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(none).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Loading', exact: true })).toHaveCount(2);
+  await expect(page.getByText(/No test yet|cannot be read/)).toHaveCount(0);
 
   answer(insights({ until: null, reliability: [] }));
 

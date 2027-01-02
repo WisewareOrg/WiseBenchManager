@@ -228,8 +228,8 @@ test('says that there is no test and no result only once that is known', async (
   const answerLatest = souschef.holdsAll(LATEST);
   await page.goto(HERE);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText('No test yet.')).toBeHidden();
-  await expect(page.getByText('None yet.')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Loading', exact: true })).toHaveCount(2);
+  await expect(page.getByText(/No test yet|None yet|cannot be read/)).toHaveCount(0);
 
   answerRows({ rows: [], next: null });
   await expect(list(page)).toContainText('No test yet.');
