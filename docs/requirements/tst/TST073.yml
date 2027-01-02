@@ -12,18 +12,26 @@ ref: ''
 references:
 - keyword: func TestTheResultsOfATestRun
   path: backend/internal/runs/runs_test.go
-  sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
+  sha: 2729cb495971084bbca880e4741302b836bee44c602e758455be6b8cc6119be2
   type: file
 - keyword: shows every result of a past test run in the order they ran, and each failure
     with its whole reason
   path: frontend/src/routes/run.spec.ts
-  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
+  sha: ae61c83daf09b43590168be3146eb01e4a183a7f7ed177437501b0bbfda4a943
   type: file
 - keyword: shows how far a test run is, and each test so far in the order they ran
   path: frontend/src/routes/run.spec.ts
-  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
+  sha: ae61c83daf09b43590168be3146eb01e4a183a7f7ed177437501b0bbfda4a943
   type: file
-reviewed: TYW7de3qpNrjiRJIzqp-FEwgn75qqr8bKflEmD8vlzs=
+- keyword: func TestARowSaysWhatItsPartDid
+  path: backend/internal/store/store_test.go
+  sha: 4b6adaba55b39ab51a47bb08d81ecc874db05f727d3ee63fff47e1f4971cda17
+  type: file
+- keyword: draws each test higher the longer it took
+  path: frontend/src/routes/tests/tests.spec.ts
+  sha: 33a753d7ba4859465dbc1d3d76bc7275c2c6ce6a01dc7a5800a5242a1e124c0c
+  type: file
+reviewed: tVjxcY0LyyfBXGUk_cZzNawHQw4ALs0xN7QjnQ3KmYU=
 status: accepted
 text: |
   Given a finished test run and a running one, in both of which tests failed or stopped on an error

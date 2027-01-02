@@ -12,7 +12,7 @@ ref: ''
 references:
 - keyword: func TestARowSaysWhatItsPartDid
   path: backend/internal/store/store_test.go
-  sha: 9f478a07e8cc65766a11262b5c1c57d8625d283b013af17430e8d70634f5c327
+  sha: 4b6adaba55b39ab51a47bb08d81ecc874db05f727d3ee63fff47e1f4971cda17
   type: file
 - keyword: shows what share each build found of what it looked for, and more builds
     on demand
@@ -23,7 +23,11 @@ references:
   path: frontend/src/routes/every-page.spec.ts
   sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
-reviewed: WkCO6Dss_FSGsrL3-QQa2SpVYUFCSOel-YL0cOEI_Pk=
+- keyword: func TestABuildThatNeverCalledBitBakeLookedForNothing
+  path: backend/internal/runs/runs_test.go
+  sha: 2729cb495971084bbca880e4741302b836bee44c602e758455be6b8cc6119be2
+  type: file
+reviewed: dEi4QE70e7QLaYfHr8Tjq79Fr6YhlrDAiwhZaJlFo4Y=
 status: accepted
 text: |
   Given a finished build that did not report what it looked for in the build caches. Look at its

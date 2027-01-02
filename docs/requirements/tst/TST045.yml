@@ -16,13 +16,21 @@ references:
   type: file
 - keyword: func TestHowFarABuildIs
   path: backend/internal/runs/runs_test.go
-  sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
+  sha: 2729cb495971084bbca880e4741302b836bee44c602e758455be6b8cc6119be2
   type: file
 - keyword: shows how far a build is and which steps it is on
   path: frontend/src/routes/run.spec.ts
-  sha: 09ff834fc7d6e6e599bbfd33a753949e8bd407b61dc3ddf02e1185d83302a412
+  sha: ae61c83daf09b43590168be3146eb01e4a183a7f7ed177437501b0bbfda4a943
   type: file
-reviewed: aAgRil-UmE4WTSOfm4HVccL6p6RVz_ABEkYLcQxpgJk=
+- keyword: keeps up by itself, and leaves as it is what was folded
+  path: frontend/src/routes/now.spec.ts
+  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
+  type: file
+- keyword: expect(share(part, whole)).toBe(text)
+  path: frontend/src/lib/format.test.ts
+  sha: c8daf3610e105b4de702bcfc57ca6d13a27342e0bfcc3a7886d95f4f487d0373
+  type: file
+reviewed: UHMfuESuN09ae-xw2zgYNzEBwzzEKZJ2OSnUdXVWk0A=
 status: accepted
 text: |
   Given an open screen that shows a running build whose number of steps is known. Let it do none,

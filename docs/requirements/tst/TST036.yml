@@ -12,17 +12,21 @@ ref: ''
 references:
 - keyword: func TestHowEverythingEnded
   path: backend/internal/runs/runs_test.go
-  sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
+  sha: 2729cb495971084bbca880e4741302b836bee44c602e758455be6b8cc6119be2
   type: file
 - keyword: func TestTheResultsOfATestRun
   path: backend/internal/runs/runs_test.go
-  sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
+  sha: 2729cb495971084bbca880e4741302b836bee44c602e758455be6b8cc6119be2
   type: file
 - keyword: lets exactly what failed, fell silent or may be wrong stand out
   path: frontend/src/routes/every-page.spec.ts
   sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
-reviewed: xMtH0dIhJYlAJrtGXT0qxE486z3gUxqiVfgbLaAO_LM=
+- keyword: func TestTheTimelineOfABuild
+  path: backend/internal/records/records_test.go
+  sha: badb612d5d1d17af5431b43d9f1b4b29a37a424d103fec7ca4177578cd71e6e7
+  type: file
+reviewed: NCAu-zi7cm8_9n7UoIm_YI6ON9PrCXrzNs5anGVWxLo=
 status: accepted
 text: |
   Given runs, builds, steps of builds and test runs that failed, tests that failed and tests that
