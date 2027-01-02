@@ -13,21 +13,22 @@
   const { images, readAt }: Props = $props();
 
   const { bytes, knownBytes, count, sizeUnknown, stale } = $derived(images);
+  /** What they take, as far as it is known; empty when nothing is. */
   const sum = $derived.by(() => {
     if (bytes !== null) return size(bytes);
-    return knownBytes > 0 ? `at least ${size(knownBytes)}` : 'Not recorded';
+    return knownBytes > 0 ? `at least ${size(knownBytes)}` : '';
   });
 </script>
 
 <Panel title="Kept images" columns={4}>
-  {#if sum === 'Not recorded'}
-    <p class="missing">{sum}</p>
-  {:else}
+  {#if sum}
     <div class="card gauge">
       <b class="large">{sum}</b>
       <span>{`taken by ${String(count)} ${count === 1 ? 'image' : 'images'}`}</span>
       {#if sizeUnknown > 0}<span class="minor">{`${String(sizeUnknown)} not read`}</span>{/if}
     </div>
+  {:else}
+    <p class="missing">Not recorded</p>
   {/if}
   {#if stale && readAt !== null}
     <StandsOut look="yellow" class="chip">{`Not read since ${clock(readAt)}, may be out of date`}</StandsOut>
