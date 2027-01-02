@@ -161,7 +161,6 @@ func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 		{orchard, "apple", "debug-image", []string{"1 apple.1 passed: 30 min", "3 apple.1 passed: 40 min"}},
 		{orchard, "apple", "orchard-sdk", []string{"1 apple.1 passed: 30 min", "3 apple.1 passed: 40 min"}},
 		{orchard, "pear", "orchard-image", []string{"1 pear.4 passed: 60 min", "3 pear.4 failed: 50 min"}},
-		{orchard, "pear", "orchard-sdk", []string{}},
 		{meadow, "apple", "orchard-image", []string{"1 apple.0 passed: 3 min"}},
 	} {
 		got, err := s.Product(t.Context(), c.project, c.machine, c.product)

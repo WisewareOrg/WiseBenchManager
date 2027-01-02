@@ -313,10 +313,12 @@ func TestWhatIsNotKnownIsUnknown(t *testing.T) {
 	// Of a project that has parts, a run without any makes no kind of machine.
 	image := build(piece(1, "apple.image", "apple", boundary.PartStatePassed))
 	image.Products = []boundary.Product{{Name: "orchard-image", Image: true}}
-	run := past(1, boundary.PartStatePassed, []boundary.Build{image}, nil)
+	run := past(1, boundary.PartStatePassed, []boundary.Build{image}, []boundary.TestRun{{
+		Part: piece(1, "apple.check", "apple", boundary.PartStatePassed), TestPart: boundary.TestPart{Results: []boundary.Result{resultOf("test_a", 'P')}},
+	}})
 	run.Details = map[string]boundary.BuildDetail{image.Key: {Images: []boundary.BuildImage{imageOf("orchard-image", "")}}}
 	s.hold(run, past(2, boundary.PartStatePassed, nil, nil))
-	// of is the place in a list or the name of a thing, and wrong one that nobody knows; empty where a name always gets an answer.
+	// of is the place in a list or the name of a thing, and wrong one that nobody knows; empty where nothing is named.
 	for what, c := range map[string]struct {
 		ask       func(project, machine, of string) error
 		of, wrong string
@@ -325,8 +327,8 @@ func TestWhatIsNotKnownIsUnknown(t *testing.T) {
 		"test runs":           {func(p, m, of string) error { return only(s.Tests(t.Context(), p, m, of)) }, "0", "nowhere"},
 		"images":              {func(p, m, of string) error { return only(s.Images(t.Context(), p, m, of)) }, "0", "nowhere"},
 		"sizes of an image":   {func(p, m, of string) error { return only(s.Image(t.Context(), p, m, of)) }, "orchard-image", nobody},
-		"builds of a product": {func(p, m, of string) error { return only(s.Product(t.Context(), p, m, of)) }, "orchard-image", ""},
-		"history of a test":   {func(p, m, of string) error { return only(s.Test(t.Context(), p, m, of)) }, "a.py::test_a", ""},
+		"builds of a product": {func(p, m, of string) error { return only(s.Product(t.Context(), p, m, of)) }, "orchard-image", nobody},
+		"history of a test":   {func(p, m, of string) error { return only(s.Test(t.Context(), p, m, of)) }, "a.py::test_a", nobody},
 		"insights":            {func(p, m, _ string) error { return only(s.Insights(t.Context(), p, m)) }, "", ""},
 		"what was made again": {func(p, m, _ string) error { return only(s.Rebuilt(t.Context(), p, m)) }, "", ""},
 		"latest results":      {func(p, m, _ string) error { return only(s.Latest(t.Context(), p, m)) }, "", ""},
@@ -685,9 +687,9 @@ func TestTextThatPostgreSQLRefusesIsStored(t *testing.T) {
 
 	same(t, "name of the test", got.Tests[0].Results[0].Test, long)
 	same(t, "reason", got.Tests[0].Results[0].Reason, new("it \uFFFD fell \uFFFD far"))
+	same(t, "requirement", got.Tests[0].Results[0].Requirement, new("REQ\uFFFD"))
 	same(t, "label", got.Tests[0].Label, "Check\uFFFD")
 }
-	same(t, "requirement", got.Tests[0].Results[0].Requirement, new("REQ\uFFFD"))
 
 var errMock = errors.New("the connection is lost")
 

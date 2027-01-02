@@ -47,10 +47,12 @@ func softwareOf(stored []byte) ([]boundary.Software, error) {
 func (s *Store) Product(ctx context.Context, project, machine, product string) (*boundary.ProductHistory, error) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
-	if err := s.knows(ctx, project, machine); err != nil {
-		return nil, err
+	stored, err := s.queries.BuildsOfProduct(ctx, repository.BuildsOfProductParams{
+		Project: clean(project), Machine: clean(machine), Name: clean(product),
+	})
+	if err == nil && len(stored) == 0 {
+		err = ErrUnknown
 	}
-	stored, err := s.queries.BuildsOfProduct(ctx, repository.BuildsOfProductParams{Project: project, Machine: machine, Name: clean(product)})
 	out := &boundary.ProductHistory{Builds: []boundary.PastBuild{}}
 	for _, b := range stored {
 		out.Builds = append(out.Builds, boundary.PastBuild{

@@ -162,11 +162,11 @@ func judged(v repository.Value) boundary.Value {
 func (s *Store) Test(ctx context.Context, project, machine, test string) (*boundary.TestHistory, error) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
-	if err := s.knows(ctx, project, machine); err != nil {
-		return nil, err
-	}
-	test = clean(test)
+	project, machine, test = clean(project), clean(machine), clean(test)
 	results, err := s.queries.ResultsOfTest(ctx, repository.ResultsOfTestParams{Project: project, Machine: machine, Test: test})
+	if err == nil && len(results) == 0 {
+		err = ErrUnknown
+	}
 	out := &boundary.TestHistory{Results: []boundary.PastResult{}, Values: []boundary.ValueHistory{}}
 	runs := []int64{}
 	for _, r := range results {

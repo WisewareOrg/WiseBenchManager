@@ -493,17 +493,19 @@ func TestAResultIsOfTheTestRunThatHeldIt(t *testing.T) {
 
 func TestInsightsWhereThereIsNothingToTell(t *testing.T) {
 	s := newShelf(t)
-	s.hold(past(1, boundary.PartStatePassed, []boundary.Build{build(piece(1, "apple.image", "apple", boundary.PartStatePassed))}, nil))
+	runs := history(orchard, line{machine: "pear", test: "test_a", results: "P"})
+	runs[0].Builds = []boundary.Build{build(piece(1, "apple.image", "apple", boundary.PartStatePassed))}
+	s.hold(runs...)
 
 	none := s.insights(orchard, "apple")
-	never := s.test(orchard, "apple", "test_a")
+	unmeasured := s.test(orchard, "pear", "test_a")
 
 	// An empty list and none at all look alike when they are printed, but not in JSON.
-	lists, err := json.Marshal([]any{none.Reliability, none.Margins, none.Zero, never.Results, never.Values})
+	lists, err := json.Marshal([]any{none.Reliability, none.Margins, none.Zero, unmeasured.Values})
 	if err != nil {
 		t.Fatal(err)
 	}
-	same(t, "all lists", string(lists), "[[],[],[],[],[]]")
+	same(t, "all lists", string(lists), "[[],[],[],[]]")
 	same(t, "end of the 30 days", int64(none.Until), int64(0))
 }
 
