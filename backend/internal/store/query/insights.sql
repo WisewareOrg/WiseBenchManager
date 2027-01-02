@@ -39,8 +39,8 @@ ORDER BY test, place;
 -- Measured lists what some tests measured in the past runs of a project on one kind of machine, the newest first: each
 -- value as it was measured last, and as some runs measured it. Two of one test with one name and two units are two values.
 WITH measured AS (
-    SELECT value.part, value.result, value.ord, result.test, result.file, result.name AS test_name, run.id AS run, run.job, job.name AS job_name, run.number,
-        run.started, row_number() OVER (
+    SELECT value.part, value.result, value.ord, result.test, result.file, result.name AS test_name, run.id AS run, run.job,
+        job.name AS job_name, run.number, run.started, row_number() OVER (
             PARTITION BY result.test, value.name, value.unit ORDER BY run.started DESC, run.number DESC, job.name DESC, part.ord DESC
         ) AS place
     FROM value
@@ -51,7 +51,8 @@ WITH measured AS (
     WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND run.ended IS NOT NULL
         AND result.test = ANY(@tests::text[])
 )
-SELECT measured.test, measured.file, measured.test_name, measured.run, measured.job_name AS job, measured.number, measured.started, measured.place, EXISTS (
+SELECT measured.test, measured.file, measured.test_name, measured.run, measured.job_name AS job, measured.number,
+    measured.started, measured.place, EXISTS (
         SELECT FROM run AS newer
         WHERE newer.job = measured.job AND newer.number = measured.number AND newer.started > measured.started
     ) AS older, sqlc.embed(value)
