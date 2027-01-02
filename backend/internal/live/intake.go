@@ -189,7 +189,8 @@ func (i *intake) marks(listed *listing) []store.Gone {
 	defer i.mu.Unlock()
 	var out []store.Gone
 	for _, run := range i.known {
-		if _, there := listed.runs[run.Key]; i.held[run.Key] != nil || !there && !listed.lacks(run.Key) {
+		_, there := listed.runs[run.Key]
+		if i.held[run.Key] != nil || i.outdated(listed, run.Key) || !there && !listed.lacks(run.Key) {
 			continue
 		}
 		if now := listed.gone(run); now.Log != run.Gone.Log || !slices.Equal(now.Files, run.Gone.Files) {

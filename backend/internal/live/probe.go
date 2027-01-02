@@ -17,7 +17,9 @@ const latest = 100
 
 // listing is what one list of Jenkins had.
 type listing struct {
-	runs map[store.Key]runs.Build
+	// asked is when Jenkins was asked for it.
+	asked time.Time
+	runs  map[store.Key]runs.Build
 	// since is the start of the oldest run of a job beyond which the list may have left some out.
 	since map[string]time.Time
 	// newest is the highest number of each job; zero for one that has no run yet.
@@ -28,6 +30,12 @@ type listing struct {
 func (l *listing) lacks(run store.Key) bool {
 	_, there := l.runs[run]
 	return !there && !run.Started.Before(l.since[run.Job])
+}
+
+// outdated says that a list tells nothing of a run, whose end was stored after it was asked for.
+func (l *Live) outdated(listed *listing, run store.Key) bool {
+	stored, ended := l.ended[run]
+	return ended && !listed.asked.After(stored)
 }
 
 // folder is a job, or a folder of jobs.
@@ -48,10 +56,11 @@ func list(ctx context.Context, jenkins upstream.Jenkins, most int) (*listing, er
 		tree = fields + ",jobs[" + tree + "]"
 	}
 	var root folder
+	asked := time.Now()
 	if err := jenkins.JSON(ctx, "/api/json?tree=jobs["+tree+"]", &root); err != nil {
 		return nil, err
 	}
-	out := &listing{map[store.Key]runs.Build{}, map[string]time.Time{}, map[string]int{}}
+	out := &listing{asked, map[store.Key]runs.Build{}, map[string]time.Time{}, map[string]int{}}
 	out.add(root, most)
 	return out, nil
 }
@@ -94,7 +103,7 @@ func (l *Live) probe(ctx context.Context) {
 		l.good = console.Time(time.Now().UnixMilli())
 		l.health, l.listed, l.yard = boundary.Health{Ok: true}, listed, now
 		for run, as := range listed.runs {
-			if as.Building && l.held[run] == nil {
+			if as.Building && l.held[run] == nil && !l.outdated(listed, run) {
 				found = append(found, l.follow(ctx, run))
 			}
 		}

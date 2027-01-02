@@ -50,6 +50,8 @@ type Live struct {
 	held map[store.Key]*held
 	// known is what is stored of each run, as far as this is known.
 	known map[store.Key]store.Known
+	// ended is when the end of a run was stored, of those since the start of the program.
+	ended map[store.Key]time.Time
 	// unkept says why figures could not be kept the last time, by their run; without a run it is of what Jenkins deleted,
 	// or of what the storage was asked at the start.
 	unkept map[store.Key]string
@@ -68,7 +70,8 @@ func New(jenkins upstream.Jenkins, bakery *upstream.Bakery, past *store.Store) *
 		jenkins: jenkins, bakery: bakery, past: past,
 		first: make(chan struct{}), changed: make(chan struct{}), probed: make(chan struct{}), watched: make(chan struct{}),
 		health: boundary.Health{Error: new("Jenkins has not answered yet")},
-		held:   map[store.Key]*held{}, known: map[store.Key]store.Known{}, unkept: map[store.Key]string{},
+		held:   map[store.Key]*held{}, known: map[store.Key]store.Known{}, ended: map[store.Key]time.Time{},
+		unkept: map[store.Key]string{},
 	}
 }
 
@@ -265,6 +268,7 @@ func (l *Live) save(ctx context.Context, run store.Run) error {
 		l.known[run.Key] = stored
 		if run.Ended != nil {
 			l.history++
+			l.ended[run.Key] = time.Now()
 			delete(l.held, run.Key)
 		}
 	})
