@@ -6,6 +6,7 @@ the piece of software that is chosen. The address can name that piece behind a `
   import { type Build, type BuildDetail, getDependencies, type Run } from '#lib/boundary';
   import { needsOf, originsOf } from '#lib/dependencies';
   import { getLive } from '#lib/live.svelte';
+  import { pressed } from '#lib/rows';
   import DependencyPanel from './DependencyPanel.svelte';
   import LayersPanel from './LayersPanel.svelte';
   import Loading from './Loading.svelte';
@@ -16,7 +17,11 @@ the piece of software that is chosen. The address can name that piece behind a `
   const { run, build, detail }: { run: Run; build: Build; detail: BuildDetail } = $props();
   const live = getLive();
 
-  const answer = live.ask(() => ask(getDependencies(run.job, run.run, build.part)));
+  // Each a value of its own, since every message of the stream replaces the run.
+  const job = $derived(run.job);
+  const number = $derived(run.run);
+  const part = $derived(build.part);
+  const answer = live.ask(() => ask(getDependencies(job, number, part)));
   const graph = $derived(answer.latest);
 
   /** The piece that was chosen, and the key of the origin that is pressed; empty for none. */
@@ -53,7 +58,7 @@ the piece of software that is chosen. The address can name that piece behind a `
     if (!origin?.made.some((piece) => piece.software === name)) picked = '';
   }
   function pick(key: string): void {
-    picked = key === picked ? '' : key;
+    picked = pressed(picked, key);
   }
 </script>
 

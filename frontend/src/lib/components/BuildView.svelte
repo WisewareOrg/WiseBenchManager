@@ -31,7 +31,11 @@ with why it failed if it did. -->
   const live = getLive();
 
   const over = $derived(build.state !== 'running');
-  const answer = live.ask(async () => (over ? await ask(getBuild(run.job, run.run, build.part)) : undefined));
+  // Each a value of its own, since every message of the stream replaces the run.
+  const job = $derived(run.job);
+  const number = $derived(run.run);
+  const part = $derived(build.part);
+  const answer = live.ask(async () => (over ? await ask(getBuild(job, number, part)) : undefined));
   const detail = $derived(answer.latest);
 
   const tabs = $derived([

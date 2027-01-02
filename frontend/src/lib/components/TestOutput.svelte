@@ -12,7 +12,12 @@ one scrolls up. -->
     /** How many lines it has printed. */
     printed: number | null;
   }
-  const { job, run, part, printed }: Props = $props();
+  const props: Props = $props();
+  // Each a value of its own, since every message of the stream replaces the run that they come from.
+  const job = $derived(props.job);
+  const run = $derived(props.run);
+  const part = $derived(props.part);
+  const printed = $derived(props.printed);
   const live = getLive();
 
   /** The last answer there was, which stays while there is no newer one. */
