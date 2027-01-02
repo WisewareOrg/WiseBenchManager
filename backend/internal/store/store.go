@@ -23,8 +23,10 @@ import (
 )
 
 const (
-	// keepTime is how long it may take to save a run, or to load one before that.
-	keepTime = 2 * time.Second
+	// keepTime is how long it may take to save a run, or to load one before that, and wholeTime how long to save one that
+	// is complete: only such a run brings signatures, which are large.
+	keepTime  = 2 * time.Second
+	wholeTime = 8 * time.Second
 	// askTime is how long a question about the past may take.
 	askTime = 10 * time.Second
 	// diskFull is PostgreSQL's code for a disk without room.
@@ -33,6 +35,19 @@ const (
 
 // ErrUnknown means that nothing of that name is stored.
 var ErrUnknown = errors.New("no such thing is known")
+
+// RefusedError means that the storage refuses a run for its data, as it would every time.
+type RefusedError struct {
+	Key
+	reason error
+}
+
+// Error names the run, and says what the database said.
+func (e *RefusedError) Error() string { return fmt.Sprintf("%s: %s", e.says(), e.reason) }
+
+func (e *RefusedError) says() string {
+	return fmt.Sprintf("the storage refuses the figures of %s #%d", e.Job, e.Number)
+}
 
 //go:embed migrations
 var migrations embed.FS
@@ -117,6 +132,9 @@ func (s *Store) Close() { s.pool.Close() }
 
 // Trouble says why figures could not be kept. Unlike the error itself, it does not tell where the database is.
 func Trouble(err error) string {
+	if refused, ok := errors.AsType[*RefusedError](err); ok {
+		return refused.says()
+	}
 	if refused, ok := errors.AsType[*pgconn.PgError](err); ok && refused.Code == diskFull {
 		return "the storage is full"
 	}
@@ -200,15 +218,20 @@ func (s *Store) load(ctx context.Context, run Key) (*Run, error) {
 	return out, err
 }
 
-// Save stores a run in the place of what was stored of it. A run without a project leaves its job the one it has.
+// Save stores a run in the place of what was stored of it, or gives a RefusedError. A run without a project leaves its job the
+// one it has.
 func (s *Store) Save(ctx context.Context, run Run) error {
-	ctx, cancel := context.WithTimeout(ctx, keepTime)
+	within := keepTime
+	if run.Complete {
+		within = wholeTime
+	}
+	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		job, wrong := q.SaveJob(ctx, repository.SaveJobParams{Name: clean(run.Job), Source: clean(run.Project), Started: run.Started})
+		wrong := q.AddJob(ctx, clean(run.Job))
 		id, err := q.SaveRun(ctx, repository.SaveRunParams{
-			Job: job, Number: int64(run.Number), Started: run.Started, Ended: run.Ended, State: string(run.State), CommitID: idOf(run.Commit),
+			Job: clean(run.Job), Number: int64(run.Number), Started: run.Started, Ended: run.Ended, State: string(run.State), CommitID: idOf(run.Commit),
 			FilesGoneEarly: run.FilesGoneEarly, Complete: run.Complete,
 		})
 		// After a first failure the database refuses the rest.
@@ -218,9 +241,20 @@ func (s *Store) Save(ctx context.Context, run Run) error {
 				Run: id, Ord: int64(i), Path: clean(f.Path), Size: f.Size, Image: f.Image, Gone: f.Deleted,
 			}))
 		}
-		// What two runs can both hold up comes last, so that neither waits for the other.
-		return errors.Join(err, keepMessages(ctx, q, run))
+		// What two runs can both hold up comes last, so that neither waits long for the other.
+		source := q.SetSource(ctx, repository.SetSourceParams{Job: clean(run.Job), Source: clean(run.Project), Started: run.Started})
+		return errors.Join(err, source, q.DropSignatures(ctx), keepMessages(ctx, q, run))
 	})
+	if answer, ok := errors.AsType[*pgconn.PgError](err); ok && unfit(answer.Code) {
+		return &RefusedError{run.Key, err}
+	}
+	return err
+}
+
+// unfit says whether a code of PostgreSQL is of a class that finds fault with the data: a data exception, a constraint that
+// does not hold, or a limit that is exceeded.
+func unfit(code string) bool {
+	return strings.HasPrefix(code, "22") || strings.HasPrefix(code, "23") || strings.HasPrefix(code, "54")
 }
 
 // Mark stores what Jenkins no longer has of some runs, or has again.

@@ -74,7 +74,7 @@ func New(jenkins upstream.Jenkins, bakery *upstream.Bakery, past *store.Store) *
 
 // Run keeps everything current until the context ends.
 func (l *Live) Run(ctx context.Context) {
-	taken := intake{Live: l, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}, unsaved: map[store.Key]store.Run{}}
+	taken := intake{Live: l, open: map[store.Key]store.Run{}, unread: map[store.Key]string{}, unsaved: map[store.Key]store.Run{}, refused: map[store.Key]bool{}}
 	// The intake needs a list to begin with.
 	l.probe(ctx)
 	l.loops.Go(func() { every(ctx, l.probe) })

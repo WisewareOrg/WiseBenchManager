@@ -26,6 +26,8 @@ type intake struct {
 	open map[store.Key]store.Run
 	// unsaved are the runs that could not be stored the last time. Nothing else is read until they are.
 	unsaved map[store.Key]store.Run
+	// refused are the runs that the storage refuses for their data. They are not read again until Souschef starts again.
+	refused map[store.Key]bool
 	// unmarked are the marks that could not be stored the last time.
 	unmarked []store.Gone
 	// unread is why an ended run could not be read the last time, and trouble what the last pass failed on.
@@ -129,9 +131,16 @@ func (i *intake) again(ctx context.Context) error {
 	return err
 }
 
-// store stores a run, or holds it until that can be done.
+// store stores a run, or holds it until that can be done. One that is refused for its data is let go, since it would hold up
+// the others for good.
 func (i *intake) store(ctx context.Context, run store.Run) error {
 	err := i.save(ctx, run)
+	if _, refused := errors.AsType[*store.RefusedError](err); refused {
+		tell(new(""), "a run is not taken in", err)
+		i.refused[run.Key] = true
+		delete(i.open, run.Key)
+		err = nil
+	}
 	if err != nil {
 		i.unsaved[run.Key] = run
 	} else {
@@ -197,7 +206,7 @@ func (i *intake) find(listed *listing) []store.Run {
 	var out []store.Run
 	for key, as := range listed.runs {
 		known, stored := i.known[key]
-		if as.Building || known.Complete || i.held[key] != nil {
+		if as.Building || known.Complete || i.held[key] != nil || i.refused[key] {
 			delete(i.open, key)
 			continue
 		}

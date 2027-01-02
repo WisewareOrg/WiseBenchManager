@@ -1,20 +1,18 @@
--- name: SaveJob :one
--- SaveJob adds a job, or keeps the one there is, and gives its id. The job has the source of its newest run that has one.
-INSERT INTO job (name, project)
-VALUES (@name, coalesce(nullif(@source::text, ''), @name))
-ON CONFLICT (name) DO UPDATE SET project = CASE
-    WHEN @source::text = '' THEN job.project
-    WHEN job.project <> job.name AND EXISTS (
-        SELECT FROM run WHERE run.job = job.id AND run.started > @started::timestamptz AND run.complete
-    ) THEN job.project
-    ELSE EXCLUDED.project
-END
-RETURNING id;
+-- name: AddJob :exec
+-- AddJob adds a job whose source is not known, and leaves one that is there as it is, without holding it.
+INSERT INTO job (name, project) VALUES (@name, @name) ON CONFLICT (name) DO NOTHING;
+
+-- name: SetSource :exec
+-- SetSource gives a job the source of a run, unless that is empty. The job has the source of its newest run that has one.
+UPDATE job SET project = @source
+WHERE name = @job AND @source::text <> '' AND NOT (project <> name AND EXISTS (
+    SELECT FROM run WHERE run.job = job.id AND run.started > @started::timestamptz AND run.complete
+));
 
 -- name: SaveRun :one
 -- SaveRun adds a run, or replaces what is stored of it, and gives its id.
 INSERT INTO run (job, number, started, ended, state, commit_id, files_gone_early, complete)
-VALUES (@job, @number, @started, @ended, @state, @commit_id, @files_gone_early, @complete)
+VALUES ((SELECT job.id FROM job WHERE job.name = @job), @number, @started, @ended, @state, @commit_id, @files_gone_early, @complete)
 ON CONFLICT (job, number, started) DO UPDATE
 SET ended = EXCLUDED.ended, state = EXCLUDED.state, commit_id = EXCLUDED.commit_id,
     files_gone_early = EXCLUDED.files_gone_early, complete = EXCLUDED.complete
@@ -67,11 +65,7 @@ SELECT EXISTS (
     FROM job
     JOIN run ON run.job = job.id AND run.ended IS NOT NULL
     LEFT JOIN part ON part.run = run.id
-    WHERE job.project = @project AND coalesce(part.machine, '-') = @machine::text AND (part.id IS NOT NULL OR NOT EXISTS (
-        SELECT
-        FROM job AS same
-        JOIN run AS other ON other.job = same.id AND other.ended IS NOT NULL
-        JOIN part AS any_part ON any_part.run = other.id
-        WHERE same.project = @project
-    ))
+    WHERE job.project = @project
+    GROUP BY job.project
+    HAVING @machine::text = ANY(coalesce(array_agg(coalesce(part.machine, '-')) FILTER (WHERE part.id IS NOT NULL), '{-}'))
 )::boolean AS known;

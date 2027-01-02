@@ -12,8 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// keepCauses stores the dependencies and the signatures that a run comes with, and drops the signatures that are no longer
-// needed then.
+// keepCauses stores the dependencies and the signatures that a run comes with.
 func keepCauses(ctx context.Context, q *repository.Queries, run int64, of Run) error {
 	var errs []error
 	for part, graph := range of.Graphs {
@@ -24,7 +23,7 @@ func keepCauses(ctx context.Context, q *repository.Queries, run int64, of Run) e
 		body, err := json.Marshal(signatures)
 		errs = append(errs, err, q.KeepSignatures(ctx, repository.KeepSignaturesParams{Run: run, Part: clean(part), Body: body}))
 	}
-	return errors.Join(append(errs, q.DropSignatures(ctx))...)
+	return errors.Join(errs...)
 }
 
 // Graph gives what the pieces of software of a build of a past run need of each other, or ErrUnknown.

@@ -152,8 +152,11 @@ numbered SQL migrations that the program runs at its start, and queries in SQL f
 - **A copy is made with `pg_dump`** and put back into a new database, which then takes the old one's place. A plain copy of the
   volume of a running database is not of one moment. Put back into the present database, it is refused once a newer table refers
   to an older one.
-- **While it cannot be written**, figures stay in memory and are tried again in each round, and the pages say so. A save has 2 s, a
-  question of a page 10 s. Souschef does not start without its database; the container starts it again until it can.
+- **While it cannot be written**, figures stay in memory and are tried again in each round, and the pages say so. A save has 2 s,
+  that of a run that has been read whole 8 s, and a question of a page 10 s. Souschef does not start without its database; the
+  container starts it again until it can.
+- **A run that the storage refuses for its data does not hold up the others.** The same data would be refused again, so the run is
+  logged and left until Souschef starts again, and the pages name it.
 
 ## Signing in
 
