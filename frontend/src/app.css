@@ -246,7 +246,6 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); min-height: 30px; padding: var(--s1) 6px; }
 .row + .row { border-top: 1px solid var(--hair); }
 .row.red { border-radius: 7px; }
-.result > .result-name { flex: 1; }
 .reason { flex-basis: 100%; margin: 2px 0 var(--s1) 22px; overflow-wrap: anywhere; white-space: pre-wrap; font: 400 12px/18px var(--mono); font-variant-ligatures: none; }
 .unfold { margin: 0 0 var(--s1) 22px; text-decoration: underline; }
 .caches { display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: var(--s2); }

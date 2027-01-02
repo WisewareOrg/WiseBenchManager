@@ -60,7 +60,7 @@
       <div class="card">
         <ul class="list" aria-label="Failures">
           {#each failures as failure, i (i)}
-            <StandsOut as="li" look="red" class="row result">
+            <StandsOut as="li" look="red" class="row">
               <a class="of-run" href={resolve(testPage(job, run, part, failure.test))}>
                 <ResultLabel result={failure} />
               </a>
