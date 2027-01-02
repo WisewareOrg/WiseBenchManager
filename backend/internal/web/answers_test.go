@@ -50,8 +50,15 @@ func onMockClock(t *testing.T, tell func(s *site)) {
 	})
 }
 
-// start answers the browser until the test ends, and gives Jenkins the time to be read.
+// start opens the site, and gives Jenkins the time to be read.
 func (s *site) start() {
+	s.t.Helper()
+	s.open()
+	s.wait()
+}
+
+// open answers the browser until the test ends.
+func (s *site) open() {
 	s.t.Helper()
 	jenkins := upstream.Jenkins{URL: "http://upstream.example.com/jenkins", User: "reader", Password: "secret", Transport: s.over}
 	past, err := store.Open(s.t.Context(), s.database)
@@ -69,7 +76,6 @@ func (s *site) start() {
 	})
 	s.handler = web.Server{Live: all, Jenkins: jenkins, Past: past, Pages: s.pages}.Handler()
 	s.browser = httptest.NewTestServer(s.t, s.handler).Client()
-	s.wait()
 }
 
 // wait lets the stated 10 s pass, and then all that they set going.
@@ -186,6 +192,15 @@ func TestTheLogHasEachTestWhereItStarted(t *testing.T) {
 				"apple.check test_1": 1, "apple.check test_2[REQ-034]": 1, "pear.check test_1": 1, "pear.check test_2[REQ-034]": 1,
 			})
 		}
+	})
+}
+
+func TestAPageThatOpensWithTheStartWaitsForJenkins(t *testing.T) {
+	onMockClock(t, func(s *site) {
+		s.mock.Bakes("apple", orchard)
+		s.open()
+
+		same(t, "the state of a run that goes on", s.run("1").State, boundary.PartStateRunning)
 	})
 }
 
