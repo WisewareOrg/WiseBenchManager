@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestTheTimelineOfABuild
   path: backend/internal/records/records_test.go
-  sha: 5a2a5821be7d462f16e8b5b418e12673811f1d3ae3025ecb157762b15f18ba40
+  sha: c9ce4b57e04ac587b3c6171e689ad6635783fdfcbd3bf433313271965811f7f2
   type: file
 - keyword: shows the steps of each piece of software with their start and their time
   path: frontend/src/routes/build.spec.ts
-  sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
+  sha: 755bb6bad2036647d6491c0a5cb65c6af8a4273c5f5b947e0584f9f068cf30a6
   type: file
-reviewed: cFr7UoTZqbAVSpObBTJa4Zq80PQMKDGoSKsujGU9ntg=
+reviewed: 3XOrhDalWBqqy0l-O51aX7cUYs8Csw36vvuQhSwYDp4=
 status: accepted
 text: |
   Given a build that failed during one of its steps. Look at its timeline. Expect the steps that

@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestABuildCacheIsLostAndComesBack
   path: backend/internal/live/caches_test.go
-  sha: 25f4ad8e77e4e6c7e4051193f99a4db5908beed81f895d18338e211a66d9edfa
+  sha: 8bd53370363d0e1df885fb385b2d7ecc9c1a9801b1bb5f894e702cf3638c2944
   type: file
 - keyword: says of one cache alone that it may be out of date
   path: frontend/src/routes/layout.spec.ts
-  sha: 465f927510f1fc949c2bd89575c563110d43120d444b3d358d4e11bfe47f1c6d
+  sha: 1e6016107ddfdfd676623128196a34d229845cec9768fa7c18c80b537bc5dad7
   type: file
-reviewed: UP7adBoGerdqeAsPALsdIuI_2lj-Siw0e4dU9ma7w24=
+reviewed: YA0J4fGs8w8WYvWKjrBQlavKFojpp_75j3FLydO4jRk=
 status: accepted
 text: |
   Given an open screen that shows two build caches. Make one of them refuse to be read, then give no

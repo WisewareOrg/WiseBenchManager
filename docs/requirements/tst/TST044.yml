@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
   path: backend/cmd/live_test.go
-  sha: f37ff51cf97a38e854ec722de6b96c0ce55c01de3d5c435c4edafc8da1f60436
+  sha: a66f686f2dfe18c8f59942a8c1d2c544f4bbce3296eb372115f3c65b475389e7
   type: file
 - keyword: shows how far a build is and which steps it is on
   path: frontend/src/routes/run.spec.ts
-  sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
+  sha: aa6234efeceac61b3ac46b8d8a14eb36c090d8491eb60d8b309c8b4de90ec9a6
   type: file
-reviewed: _4jTdxq3uhrfGY4g5Nq1f4UZKvL7bbFhuNmtvcx-sUA=
+reviewed: n8eqCQl1r0Ckm56oJbES0CQLghoyie4WUbAr7YIEnqM=
 status: accepted
 text: |
   Given an open screen that shows a running build. Let it work on one step, then on several at the

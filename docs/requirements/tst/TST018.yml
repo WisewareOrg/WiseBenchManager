@@ -12,22 +12,22 @@ ref: ''
 references:
 - keyword: func TestEachListHasItsOwn
   path: backend/internal/store/store_test.go
-  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  sha: 9f478a07e8cc65766a11262b5c1c57d8625d283b013af17430e8d70634f5c327
   type: file
 - keyword: lists the builds as given, each with its commit, its time and what it made
     again
   path: frontend/src/routes/builds/builds.spec.ts
-  sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
+  sha: 0b39879d10547cb13d496ba60a61ebda756bc19cd2ec8f267aa06bcf91caf599
   type: file
 - keyword: lists the test runs as given, each with its set, its tests and its time
   path: frontend/src/routes/tests/tests.spec.ts
-  sha: b5d6517d3785bfc3ff0ae05e433c8531ee0842ced2b220755c5a5eea3e6c6d4d
+  sha: 44c9a7b610fecc3816a2286061c252ae0d1305303fe8740ecf658b3ba24a26fa
   type: file
 - keyword: keeps what goes on and the past apart
   path: frontend/src/routes/every-page.spec.ts
-  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
   type: file
-reviewed: 1IWKrqH3cS1XgfGNMCq56hPjRFzJP5wed2wfkZdxLzQ=
+reviewed: k20adDnVzTah1jMAcx9UxvvvNcmYQuH2aeXaC7_sHbw=
 status: accepted
 text: |
   Given a run that only builds, a run that only tests and a run that does both. Look at the builds

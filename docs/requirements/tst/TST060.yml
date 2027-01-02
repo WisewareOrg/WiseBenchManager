@@ -12,17 +12,17 @@ ref: ''
 references:
 - keyword: func TestTheDependenciesBetweenTheSoftwareOfABuild
   path: backend/internal/records/causes_test.go
-  sha: 57cae0856dbf2e837a5158822f4c48f3b19ecb17b6bc9225fd94aaa9d2ca26bc
+  sha: 6ea4abd6c461179d31c7a92c9859c02c41fbe8abcf3bae365999cdbdb4cb562e
   type: file
 - keyword: func TestTheDependenciesOfABuildAreStored
   path: backend/internal/store/store_test.go
-  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  sha: 9f478a07e8cc65766a11262b5c1c57d8625d283b013af17430e8d70634f5c327
   type: file
 - keyword: leads to the end of what a piece needs, and of what needs it
   path: frontend/src/routes/why.spec.ts
-  sha: b92fe83765824534a0f057a899e2611fafe5d4247daecfe5530628c3ed873ef6
+  sha: fbd4032717ace2c1ba0e010676365e0b605e7e57b0834b973979962b59c1ef3d
   type: file
-reviewed: pGKv0hX8iiDyUyAFr3eVYdVRhbSlVUsKHlIqmANrwDA=
+reviewed: WmJ3NLkMe_DVX848uwNNYAeVP1ikQitYRxXd7Dg0vhM=
 status: accepted
 text: |
   Given a build with software that depends on nothing, on one other piece and on others through

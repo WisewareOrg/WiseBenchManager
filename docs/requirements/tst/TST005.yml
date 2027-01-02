@@ -12,34 +12,34 @@ ref: ''
 references:
 - keyword: func TestEveryPastRunIsListedUnderItsProject
   path: backend/internal/live/intake_test.go
-  sha: c608cf6e16606a36172b540f0b96e388f372716a26693dbb2da20aa493a9e999
+  sha: 1b6f0a361941a3b615e2b11a0ad3e165d8b9b8a312e62d110bf8d12152e01fd9
   type: file
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
   path: backend/cmd/live_test.go
-  sha: f37ff51cf97a38e854ec722de6b96c0ce55c01de3d5c435c4edafc8da1f60436
+  sha: a66f686f2dfe18c8f59942a8c1d2c544f4bbce3296eb372115f3c65b475389e7
   type: file
 - keyword: func TestHowEverythingEnded
   path: backend/internal/runs/runs_test.go
-  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
   type: file
 - keyword: func TestEachListHasItsOwn
   path: backend/internal/store/store_test.go
-  sha: 6b7cb639753f204ef71b70dfeb6f063398473877e51bf9ab011f0978d7bae713
+  sha: 9f478a07e8cc65766a11262b5c1c57d8625d283b013af17430e8d70634f5c327
   type: file
 - keyword: shows every unfinished run with its parts, in the order they started
   path: frontend/src/routes/now.spec.ts
-  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
+  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
   type: file
 - keyword: lists the builds as given, each with its commit, its time and what it made
     again
   path: frontend/src/routes/builds/builds.spec.ts
-  sha: bc567a0c32e24a85895a029bd652bba7ffcd29018491b0743a5ca9a35932f23e
+  sha: 0b39879d10547cb13d496ba60a61ebda756bc19cd2ec8f267aa06bcf91caf599
   type: file
 - keyword: says that a run failed before its first build, and draws no time for it
   path: frontend/src/routes/builds/builds.spec.ts
-  sha: bc567a0c32e24a85895a029bd652bba7ffcd29018491b0743a5ca9a35932f23e
+  sha: 0b39879d10547cb13d496ba60a61ebda756bc19cd2ec8f267aa06bcf91caf599
   type: file
-reviewed: iofQn5WfG9HCTgPIMdPAlm7V4dJ06OQFZZqrtLjjvZ4=
+reviewed: -Ys541mdkRki1qUHD0Rf4znNkSaVRCEL3XckzFwrfug=
 status: accepted
 text: |
   Given a CI server that holds unfinished, passed, failed and stopped runs of more than one project,

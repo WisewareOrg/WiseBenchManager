@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestWhatChangedSinceTheImageBefore
   path: backend/internal/store/products_test.go
-  sha: b4e3974f4c3d5dc9ba1076e12d9c3878a92f70aa3bce20cb0b38346c08dc2df8
+  sha: 76dc1dd459d9817c387adda6a8650691775bf8f3078bff6fcd9608b19c4890e5
   type: file
 - keyword: shows how an image differs from the one before it
   path: frontend/src/routes/build.spec.ts
-  sha: 38c53135c4a57da6d1c88ade13d8bce9cdbaab1a40e06d4ed9809773452388de
+  sha: 755bb6bad2036647d6491c0a5cb65c6af8a4273c5f5b947e0584f9f068cf30a6
   type: file
-reviewed: MAmUb8SHHc_8vSv22z9JStmeaNcQkTGZXf0nJwDh6JY=
+reviewed: f8INVS6zRD9uej4oVSAjhjDcSJmCyk23P-vIhl3eBsM=
 status: accepted
 text: |
   Given an image that is the first of its name, and one whose previous image has no recorded

@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
   path: backend/cmd/live_test.go
-  sha: f37ff51cf97a38e854ec722de6b96c0ce55c01de3d5c435c4edafc8da1f60436
+  sha: a66f686f2dfe18c8f59942a8c1d2c544f4bbce3296eb372115f3c65b475389e7
   type: file
 - keyword: shows a run to its end while someone watches, with the same part chosen
   path: frontend/src/routes/run.spec.ts
-  sha: c7e15dda2411ba9e7e738182c787838d2c810afaf8fc3ada89397983363ba183
+  sha: aa6234efeceac61b3ac46b8d8a14eb36c090d8491eb60d8b309c8b4de90ec9a6
   type: file
-reviewed: f069YJm5H_GFguoawmUg2d3xc--KPUphWzh-r5bA9u0=
+reviewed: db_GWW5M6WbdBoNhH54KNjR2yqt34oCRegCDycbqPo4=
 status: accepted
 text: |
   Given an open screen that shows one run, with a build and a test run. Let the build pass, the test

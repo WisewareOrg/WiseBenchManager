@@ -12,22 +12,22 @@ ref: ''
 references:
 - keyword: func TestARunFromItsStartToItsEndOnAScreenNobodyTouches
   path: backend/cmd/live_test.go
-  sha: f37ff51cf97a38e854ec722de6b96c0ce55c01de3d5c435c4edafc8da1f60436
+  sha: a66f686f2dfe18c8f59942a8c1d2c544f4bbce3296eb372115f3c65b475389e7
   type: file
 - keyword: keeps what goes on and the past apart
   path: frontend/src/routes/every-page.spec.ts
-  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  sha: 7e6de4adb0f64d39dade037103dabcc2c603291b909fdd9f10f47e4692bf1154
   type: file
 - keyword: shows a run that ends, and the runs of a server that has started again,
     untouched
   path: frontend/src/routes/builds/builds.spec.ts
-  sha: df6ba3905cce0d45c6f7244f506f57647940a43356198f3d85d85cb91405d37d
+  sha: 0b39879d10547cb13d496ba60a61ebda756bc19cd2ec8f267aa06bcf91caf599
   type: file
 - keyword: shows a run that ends while someone looks, and leaves an opened one open
   path: frontend/src/routes/tests/tests.spec.ts
-  sha: b5d6517d3785bfc3ff0ae05e433c8531ee0842ced2b220755c5a5eea3e6c6d4d
+  sha: 44c9a7b610fecc3816a2286061c252ae0d1305303fe8740ecf658b3ba24a26fa
   type: file
-reviewed: yAgAcsZKZRNzMUGHXqYryE5lP30epy2JMQWXCYoGYqk=
+reviewed: 2F7d9DzqkiErSQcxotdd4itLelwf3L0PDAuqSDOLAyM=
 status: accepted
 text: |
   Given a project with unfinished runs, finished runs that passed, failed and were stopped, caches

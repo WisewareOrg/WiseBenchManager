@@ -12,13 +12,13 @@ ref: ''
 references:
 - keyword: func TestTheSpaceOfTheKeptImages
   path: backend/internal/live/caches_test.go
-  sha: 25f4ad8e77e4e6c7e4051193f99a4db5908beed81f895d18338e211a66d9edfa
+  sha: 8bd53370363d0e1df885fb385b2d7ecc9c1a9801b1bb5f894e702cf3638c2944
   type: file
 - keyword: shows the space that the kept images take
   path: frontend/src/routes/now.spec.ts
-  sha: 7f4c4f3895d834a621735b4ae580c6cc804ebabc96f9508b2d642e32d8815404
+  sha: 18614409a09676c2f5d725e93240158cc00acf8587a41b48a4f13918066ab49e
   type: file
-reviewed: TihpasCpnnD3mU9-1YIr8gweoHvYW8aSj8OFBYkLYmA=
+reviewed: _u17LpyHQTPF7n7CspymfG5ZBFdsOra2V6xbj3nBWag=
 status: accepted
 text: |
   Given an open screen and no kept image. Let images from different runs be kept, then one of them
