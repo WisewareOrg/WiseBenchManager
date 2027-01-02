@@ -10,13 +10,13 @@ rationale: |
   for each piece. The CI server can hold several projects, and those that build in other ways than
   with Yocto are left out.
 ref: ''
-reviewed: q5dScQu_ANOaS5hhTJZwNUrdMYDkb7P9dhcegU7KO0s=
+reviewed: YEV5nWY-z5Qx_0tvw3ZloSMEVvuIt4rSNiDy1Nf8m9o=
 status: accepted
 text: |
-  Souschef shall give the data and files of every run of any Yocto project on the CI server in one
-  place.
+  Souschef shall give a read-only view of the data and files of every run of any Yocto project on the
+  CI server, in one place.
 verification-justification: |
   Test. It rests on the checks beneath it of which runs are there, what is shown of each, its log
-  and files, what is still shown when something fails, and a project never met before; that project
-  samples the ones there could be.
+  and files, what is still shown when something fails, that the CI server is left unchanged, and a
+  project never met before; that project samples the ones there could be.
 verification-method: test

@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: With and without a limit
+level: 2.18.1
+links:
+- SRS088: EZ0b5ks5FTfHVhOMd_vSLlpKlcDcQV4lfoxtJTOyXLc=
+normative: true
+rationale: |
+  The requirement of a limit is easily shown in place of the test's own. It waits for its test, due
+  in pull request #236.
+ref: ''
+reviewed: 928yo34Pw2eW6qF5Ym0v8bXYcwX83nLF8IXQXvvenWA=
+status: accepted
+text: |
+  Given a test run with a test that recorded a requirement and measured nothing, one that recorded a
+  requirement and measured a value without a limit, one that recorded another requirement than the
+  one behind its limit, and one that recorded none. Look at each test. Expect the requirement that
+  each of the first three recorded, and none for the last.
+verification-justification: |
+  Test. It settles that the project's own record is shown; it does not check that record.
+verification-method: test

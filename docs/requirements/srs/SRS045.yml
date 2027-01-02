@@ -9,11 +9,12 @@ normative: true
 rationale: |
   Someone who leaves a shared computer must be able to close the door behind them.
 ref: ''
-reviewed: wHGQU4sMkYOV_82368WZexI58BzcHcOgkV4GHfWzg3U=
+reviewed: p2Suqt07xOovWuOTUtU8ZcJT4m0l9C_lvoakGYEWaBU=
 status: accepted
 text: |
   Souschef shall let a person end their own sign-in.
 verification-justification: |
   Test. Its check asks for data after signing out; a sign-in at the provider is the provider's own
-  concern.
+  concern. One that was ended while the storage was away can count again if Souschef stops before the
+  storage is back, which SECURITY.md accepts.
 verification-method: test

@@ -4,7 +4,7 @@ header: |
   Asking after signing out
 level: 7.4.1
 links:
-- SRS045: OECGxt1_nWTUjd2J8rDbcFv3WwyQ7Pcbq6rZHtQEkM4=
+- SRS045: 1nQjhnItH0GSAV0W9-PXdFjQzUBIQY6YCv9ajjHRy1Y=
 normative: true
 rationale: |
   A sign-in that only looks ended could still be used by the next person at the screen.

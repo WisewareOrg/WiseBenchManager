@@ -1,0 +1,18 @@
+active: true
+derived: false
+header: |
+  CI server left unchanged
+level: 2.19
+links:
+- SYS002: YEV5nWY-z5Qx_0tvw3ZloSMEVvuIt4rSNiDy1Nf8m9o=
+normative: true
+rationale: |
+  A run that is started, stopped or deleted by mistake costs others their time or their results.
+ref: ''
+reviewed: jABrEEr6eYml3YPFQEZ1vmQA-wbUHdj9_7TIEQUj-Hg=
+status: accepted
+text: |
+  Souschef shall change nothing on the CI server.
+verification-justification: |
+  Test. Its check uses everything Souschef offers and looks at what the CI server was asked to do.
+verification-method: test

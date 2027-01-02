@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Values of one name
+level: 1.10.1
+links:
+- SRS087: eRv-lOuqAgDWNArw9Ro6-cBBY1aPx_ic6mA3ju_wNTg=
+normative: true
+rationale: |
+  A value with the name of its test alone looks complete, so nobody notices that it could be
+  another test's. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: 01Mfg3ajEJ4BzoV2YQ-lha5fh7uIN0LiX2ZzRRenwk8=
+status: accepted
+text: |
+  Given values of one name, with limits of zero and with others, each measured by three tests: two of
+  the same name from different files, and one whose file was not recorded. Look at every list of
+  measured values. Expect each value with the name of its own test, and with the file of that test
+  where it was recorded.
+verification-justification: |
+  Test. It settles that values of different tests are told apart; it does not cover files of one name
+  in different folders, nor tests of one name in different classes of a file.
+verification-method: test

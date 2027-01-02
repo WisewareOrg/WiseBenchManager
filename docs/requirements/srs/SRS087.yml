@@ -1,0 +1,20 @@
+active: true
+derived: false
+header: |
+  Which test a value is of
+level: '1.10'
+links:
+- SYS001: 3WjBNNzA_sAe1zdnqSPrerd66VGrqoVdDvsRwsswdJQ=
+normative: true
+rationale: |
+  Many tests measure a value of the same name, and a thin margin helps nobody who cannot tell which
+  test it came from.
+ref: ''
+reviewed: 4Wez9iO5fDxUZjcXhUJknBZN8FNspvpUW1v05nMrEPo=
+status: accepted
+text: |
+  Wherever Souschef shows a measured value, it shall show the name of the test that measured it and
+  the file that test is in, as far as these were recorded.
+verification-justification: |
+  Test. Its check looks at every list of measured values for tests whose names and files are known.
+verification-method: test

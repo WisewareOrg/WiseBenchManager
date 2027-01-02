@@ -10,11 +10,10 @@ rationale: |
   One setting that has to be remembered is enough to make a new installation differ from the old
   one.
 ref: ''
-reviewed: OmuuxgA6jFPmFDw7N1mm4TQ_9WGI5JF6tKvX6jfj66k=
+reviewed: NvI2Hj1sUZ01yEPULmVNxuYAgFchRfE1YGNdEGVgUK0=
 status: accepted
 text: |
-  Souschef shall take every setting from what its operator gives it, without any of them being
-  entered by hand.
+  Souschef shall take its settings only from what its operator gives it when it starts.
 verification-justification: |
   Test. Its check compares the settings that Souschef reads with those that its operator is told of;
   it does not cover how a copy with secrets in it is kept safe.

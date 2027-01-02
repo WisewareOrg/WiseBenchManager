@@ -1,0 +1,23 @@
+active: false
+derived: false
+header: |
+  Pending: Runs that come and go in the queue
+level: 3.11.1
+links:
+- SRS085: 8UixVDPr_ELbzpziVW-072jpvOFFx7lup_LEMxDtKH4=
+normative: true
+rationale: |
+  The CI server keeps its waiting runs in one queue with other work, which is easily taken for a
+  run. It waits for its test, due in pull request #236.
+ref: ''
+reviewed: Y6Ru8lkXYfsab_ei8My5yiEDRiscM43PCx8s7hqpruY=
+status: accepted
+text: |
+  Given an open screen and a CI server at which no run waits to start. Let one run wait there, then
+  several, beside work that is not a run. Let what one of them waits for change, and then let that
+  run start. Expect exactly the runs that wait to be shown as waiting, each with its own cause, once
+  the stated time has passed since each change.
+verification-justification: |
+  Test. It settles that waiting runs come, change and go on the screen; it does not cover a cause
+  that the CI server does not report.
+verification-method: test
