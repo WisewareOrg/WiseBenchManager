@@ -136,13 +136,15 @@ func imageOf(name, contents string) boundary.BuildImage {
 
 func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 	s := newShelf(t)
-	s.hold(bakes(orchard,
+	orchards := bakes(orchard,
 		built{machine: "apple", products: "orchard-image", minutes: "10 20F . 5 9 7*"},
 		built{machine: "apple", products: "debug-image orchard-sdk", minutes: "30 . 40 . . ."},
 		built{machine: "apple", products: "", minutes: "1 1 1 1 1 1"},
 		built{machine: "apple", products: "orchard-image", minutes: ". . 11 . . ."},
 		built{machine: "pear", products: "orchard-image", minutes: "60 . 50F . . ."},
-	)...)
+	)
+	slices.Reverse(orchards) // the order they were stored in tells nothing
+	s.hold(orchards...)
 	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: "3"})...)
 	waits := past(7, boundary.PartStateFailed, []boundary.Build{build(piece(7, "apple.0", "apple", boundary.PartStateNotrun))}, nil)
 	waits.Job, waits.Builds[0].Products = "orchard", []boundary.Product{{Name: "orchard-image", Image: true}}
