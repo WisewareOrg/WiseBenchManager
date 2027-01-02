@@ -6,6 +6,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	shared "github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 // placed declares a build that needs the label big, and two test runs that need the label rig.
@@ -24,7 +25,7 @@ func held(p boundary.Part) string {
 		case m.Offline:
 			out = append(out, m.Name+" offline")
 		default:
-			out = append(out, m.Name+" used by "+text(m.Job)+" "+text(m.Run)+" "+text(m.Part))
+			out = append(out, m.Name+" used by "+shared.OrDash(m.Job)+" "+shared.OrDash(m.Run)+" "+shared.OrDash(m.Part))
 		}
 	}
 	if h.Text != "" {

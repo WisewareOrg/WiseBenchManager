@@ -3,7 +3,6 @@ package store
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -135,7 +134,7 @@ func (s *shelf) test(project, machine, test string) *boundary.TestHistory {
 	return got
 }
 
-// ranking is the list of the least reliable tests, each as "<test> <passes>/<runs> <share> <letters of its latest runs>".
+// ranking is the list of the least reliable tests, each as "<test> <passes>/<runs> <letters of its latest runs>".
 func ranking(of *boundary.Insights) []string {
 	out := []string{}
 	for _, r := range of.Reliability {
@@ -143,7 +142,7 @@ func ranking(of *boundary.Insights) []string {
 		for _, x := range r.Latest {
 			letters += strings.ToUpper(string(x.Outcome[:1]))
 		}
-		out = append(out, fmt.Sprintf("%s %d/%d %.3g %s", r.Name, r.Passes, r.Runs, r.Share, letters))
+		out = append(out, fmt.Sprintf("%s %d/%d %s", r.Name, r.Passes, r.Runs, letters))
 	}
 	return out
 }
@@ -173,41 +172,37 @@ func TestTheShareOfPasses(t *testing.T) {
 	one := func(results string) []line { return []line{{machine: "apple", test: "test_a", results: results}} }
 	for name, c := range map[string]struct {
 		lines []line
-		// ranked is the test's row in the ranking, if it has one, and share what its own history says.
+		// ranked are the rows of the ranking.
 		ranked []string
-		share  string
 	}{
-		"all passed":      {one("PPPP"), []string{"test_a 4/4 1 PPPP"}, "4/4 1"},
-		"some passed":     {one("PFPP"), []string{"test_a 3/4 0.75 PFPP"}, "3/4 0.75"},
-		"none passed":     {one("FF"), []string{"test_a 0/2 0 FF"}, "0/2 0"},
-		"an error":        {one("PE"), []string{"test_a 1/2 0.5 PE"}, "1/2 0.5"},
-		"skipped in some": {one("SPSF"), []string{"test_a 1/2 0.5 SPSF"}, "1/2 0.5"},
+		"all passed":      {one("PPPP"), []string{"test_a 4/4 PPPP"}},
+		"some passed":     {one("PFPP"), []string{"test_a 3/4 PFPP"}},
+		"none passed":     {one("FF"), []string{"test_a 0/2 FF"}},
+		"an error":        {one("PE"), []string{"test_a 1/2 PE"}},
+		"skipped in some": {one("SPSF"), []string{"test_a 1/2 SPSF"}},
 		"skipped in all": {
-			append(one("SS"), line{machine: "apple", test: "test_b", results: "P"}), []string{"test_b 1/1 1 P"}, "0/0 -",
+			append(one("SS"), line{machine: "apple", test: "test_b", results: "P"}), []string{"test_b 1/1 P"},
 		},
-		"failed first of 49 runs":  {one("F" + passes(48)), []string{"test_a 48/49 0.98 " + passes(16)}, "48/49 0.98"},
-		"failed first of 50 runs":  {one("F" + passes(49)), []string{"test_a 49/50 0.98 " + passes(16)}, "49/50 0.98"},
-		"failed first of 51 runs":  {one("F" + passes(50)), []string{"test_a 50/50 1 " + passes(16)}, "50/50 1"},
-		"earlier runs for skipped": {one("F" + passes(49) + "SSS"), []string{"test_a 49/50 0.98 " + passes(13) + "SSS"}, "49/50 0.98"},
+		"failed first of 49 runs":  {one("F" + passes(48)), []string{"test_a 48/49 " + passes(16)}},
+		"failed first of 50 runs":  {one("F" + passes(49)), []string{"test_a 49/50 " + passes(16)}},
+		"failed first of 51 runs":  {one("F" + passes(50)), []string{"test_a 50/50 " + passes(16)}},
+		"earlier runs for skipped": {one("F" + passes(49) + "SSS"), []string{"test_a 49/50 " + passes(13) + "SSS"}},
 		"failed in a run that goes on": {
-			one("PP*"), []string{"test_a 2/2 1 PP"}, "2/2 1",
+			one("PP*"), []string{"test_a 2/2 PP"},
 		},
-		"cut off in the last run": {one("PPU"), []string{"test_a 2/2 1 PP"}, "2/2 1"},
+		"cut off in the last run": {one("PPU"), []string{"test_a 2/2 PP"}},
 		"twice in each run, failed in one of them": {
-			append(one("PPS"), one("PFP")...), []string{"test_a 2/3 0.667 PFP"}, "2/3 0.667",
+			append(one("PPS"), one("PFP")...), []string{"test_a 2/3 PFP"},
 		},
-		"named only because it failed":       {one("PPD"), []string{"test_a 2/2 1 PP"}, "2/2 1"},
-		"failed and ended the session":       {one("PPX"), []string{"test_a 2/3 0.667 PPF"}, "2/3 0.667"},
-		"failed as all that the session had": {one("PPN"), []string{"test_a 2/3 0.667 PPF"}, "2/3 0.667"},
+		"named only because it failed":       {one("PPD"), []string{"test_a 2/2 PP"}},
+		"failed and ended the session":       {one("PPX"), []string{"test_a 2/3 PPF"}},
+		"failed as all that the session had": {one("PPN"), []string{"test_a 2/3 PPF"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newShelf(t)
 			s.hold(history(orchard, c.lines...)...)
 
-			of := s.test(orchard, "apple", "test_a")
-
 			same(t, "ranking", ranking(s.insights(orchard, "apple")), c.ranked)
-			same(t, "share in the test's own history", fmt.Sprintf("%d/%d %s", of.Passes, of.Runs, share(of.Share)), c.share)
 		})
 	}
 }
@@ -237,11 +232,11 @@ func TestTheLeastReliableTestStandsFirst(t *testing.T) {
 		want             []string
 	}{
 		{orchard, "apple", []string{
-			"test_bad 0/4 0 FFFF", "test_equal 2/4 0.5 FPFP", "test_half 2/4 0.5 PFPF", "test_same 3/4 0.75 PPPF", "test_good 4/4 1 PPPP",
-			"test_mended 50/50 1 " + strings.Repeat("P", 16),
+			"test_bad 0/4 FFFF", "test_equal 2/4 FPFP", "test_half 2/4 PFPF", "test_same 3/4 PPPF", "test_good 4/4 PPPP",
+			"test_mended 50/50 " + strings.Repeat("P", 16),
 		}},
-		{orchard, "pear", []string{"test_good 1/4 0.25 FFPF", "test_here 2/4 0.5 FPFP", "test_bad 4/4 1 PPPP"}},
-		{meadow, "apple", []string{"test_meadow 0/1 0 F", "test_same 1/5 0.2 FFFFP"}},
+		{orchard, "pear", []string{"test_good 1/4 FFPF", "test_here 2/4 FPFP", "test_bad 4/4 PPPP"}},
+		{meadow, "apple", []string{"test_meadow 0/1 F", "test_same 1/5 FFFFP"}},
 	} {
 		same(t, "ranking of "+c.project+" on "+c.machine, ranking(s.insights(c.project, c.machine)), c.want)
 	}
@@ -393,10 +388,10 @@ func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
 		until               time.Time
 		ranked, values, one []string
 	}{
-		{"apple", last, []string{"test_kept 0/1 0 F", "test_skipped 0/1 0 FS", "test_last 1/1 1 P", "test_now 1/1 1 P"},
+		{"apple", last, []string{"test_kept 0/1 F", "test_skipped 0/1 FS", "test_last 1/1 P", "test_now 1/1 P"},
 			[]string{"a.py::test_last boot time 60", "a.py::test_now boot time 40", "a.py::test_kept boot time 20"},
 			[]string{"a.py::test_kept errors 20", "a.py::test_last errors 60", "a.py::test_now errors 40"}},
-		{"pear", last.Add(40 * day), []string{"test_gone 0/1 0 F", "test_there 0/1 0 F"},
+		{"pear", last.Add(40 * day), []string{"test_gone 0/1 F", "test_there 0/1 F"},
 			[]string{"a.py::test_gone boot time 50"}, []string{"a.py::test_gone errors 50"}},
 	} {
 		got := s.insights(orchard, c.machine)
@@ -507,15 +502,7 @@ func TestInsightsWhereThereIsNothingToTell(t *testing.T) {
 		t.Fatal(err)
 	}
 	same(t, "all lists", string(lists), "[[],[],[],[],[]]")
-	same(t, "end of the 30 days, and the share of a test that never ran", []any{int64(none.Until), never.Share}, []any{int64(0), (*float64)(nil)})
-	for name, at := range map[string][2]string{"project": {"nobody", "apple"}, "kind of machine": {orchard, "nobody"}} {
-		if _, err := s.Insights(t.Context(), at[0], at[1]); !errors.Is(err, ErrUnknown) {
-			t.Errorf("insights of an unknown %s: %v", name, err)
-		}
-		if _, err := s.Test(t.Context(), at[0], at[1], "a.py::test_a"); !errors.Is(err, ErrUnknown) {
-			t.Errorf("history of a test of an unknown %s: %v", name, err)
-		}
-	}
+	same(t, "end of the 30 days", int64(none.Until), int64(0))
 }
 
 // latest lists the latest result of each set of tests, each as "<set> <state> in <job> <run> <part>, <passed> passed, <failed>

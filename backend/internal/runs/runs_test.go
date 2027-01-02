@@ -17,6 +17,7 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/steps"
+	shared "github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 const (
@@ -53,7 +54,7 @@ func source(t *testing.T, m *mock.Mock) Source {
 	read("testReport/api/json", from.Report)
 	read("wfapi/describe", &described)
 	for i, s := range described.Stages {
-		if s.Status == "FAILED" || s.Status == "ABORTED" {
+		if s.BrokeOff() {
 			read("execution/node/"+s.ID+"/wfapi/describe", &described.Stages[i])
 		}
 	}
@@ -101,13 +102,18 @@ func states(t *testing.T, r boundary.Run) map[string]string {
 	return out
 }
 
-// results lists the results of each test run in their order, each as its test and its outcome; nil where there are none.
+// results lists the results of each test run in their order, each as "<test> <outcome>" with its reason after that; nil where
+// there are none.
 func results(r boundary.Run) map[string][]string {
 	out := map[string][]string{}
 	for _, x := range r.Tests {
 		out[x.Key] = nil
 		for _, result := range x.Results {
-			out[x.Key] = append(out[x.Key], result.Test+" "+string(result.Outcome))
+			line := result.Test + " " + string(result.Outcome)
+			if result.Reason != nil {
+				line += ": " + *result.Reason
+			}
+			out[x.Key] = append(out[x.Key], line)
 		}
 	}
 	return out
@@ -120,13 +126,6 @@ func only[T any](t *testing.T, list []T) T {
 		t.Fatalf("there are %d of them, want one: %+v", len(list), list)
 	}
 	return list[0]
-}
-
-func text(s *string) string {
-	if s == nil {
-		return "-"
-	}
-	return *s
 }
 
 func same(t *testing.T, what string, got, want any) {
@@ -167,111 +166,112 @@ func failing() []string {
 
 func TestHowEverythingEnded(t *testing.T) {
 	for name, c := range map[string]struct {
+		plan    string
 		happens func(r *mock.Run, c *mock.Console, apple int)
 		want    map[string]string
 	}{
-		"all passed": {func(r *mock.Run, c *mock.Console, apple int) {
+		"all passed": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Step(c.Stage(apple, "unit (apple)", "bigbox"), passing()...)
 			c.Step(c.Stage(apple, "soak (apple)", "rig"), passing()...)
 			r.End("SUCCESS")
 		}, map[string]string{"run": "passed", "apple.compile": "passed", "apple.unit_checks": "passed", "apple.soak": "passed"}},
 
-		"a build failed": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a build failed": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			c.Fail(c.Step(c.Stage(apple, "compile (apple)", "bigbox"), burnt(true)...), 1)
 			r.End("FAILURE")
 		}, map[string]string{"run": "failed", "apple.compile": "failed", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
 
-		"a test run failed, and Jenkins skipped the stage after it": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a test run failed, and Jenkins skipped the stage after it": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Fail(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), failing()...), 1)
 			c.Skip(apple, "soak (apple)", "earlier failure(s)")
 			r.End("FAILURE")
 		}, map[string]string{"run": "failed", "apple.compile": "passed", "apple.unit_checks": "failed", "apple.soak": "notrun"}},
 
-		"a build was stopped": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a build was stopped": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			c.Abort(c.Step(c.Stage(apple, "compile (apple)", "bigbox"), mock.Bitbake(false)...))
 			r.End("ABORTED")
 		}, map[string]string{"run": "stopped", "apple.compile": "stopped", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
 
-		"a test run was stopped": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a test run was stopped": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Abort(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), pytest("checks/quick/test_a.py::test_a ")...))
 			r.End("ABORTED")
 		}, map[string]string{"run": "stopped", "apple.compile": "passed", "apple.unit_checks": "stopped", "apple.soak": "notrun"}},
 
-		"the run failed before anything began": {func(r *mock.Run, _ *mock.Console, _ int) { r.End("FAILURE") },
+		"the run failed before anything began": {plan, func(r *mock.Run, _ *mock.Console, _ int) { r.End("FAILURE") },
 			map[string]string{"run": "failed", "apple.compile": "notrun", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
 
-		"Jenkins calls the run a success though a test failed": {func(r *mock.Run, c *mock.Console, apple int) {
+		"Jenkins calls the run a success though a test failed": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Catch(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), failing()...))
 			c.Step(c.Stage(apple, "soak (apple)", "rig"), passing()...)
 			r.End("SUCCESS")
 		}, map[string]string{"run": "failed", "apple.compile": "passed", "apple.unit_checks": "failed", "apple.soak": "passed"}},
 
-		"the run was stopped after a test had failed": {func(r *mock.Run, c *mock.Console, apple int) {
+		"the run was stopped after a test had failed": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Catch(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), failing()...))
 			c.Abort(c.Step(c.Stage(apple, "soak (apple)", "rig"), pytest("checks/quick/test_a.py::test_a ")...))
 			r.End("ABORTED")
 		}, map[string]string{"run": "failed", "apple.compile": "passed", "apple.unit_checks": "failed", "apple.soak": "stopped"}},
 
-		"a build was stopped after a step in it had failed": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a build was stopped after a step in it had failed": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			c.Abort(c.Step(c.Stage(apple, "compile (apple)", "bigbox"), burnt(false)...))
 			r.End("ABORTED")
 		}, map[string]string{"run": "failed", "apple.compile": "failed", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
 
-		"a build goes on after a step in it has failed": {func(_ *mock.Run, c *mock.Console, apple int) {
+		"a build goes on after a step in it has failed": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
 			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), burnt(false)...)
 		}, map[string]string{"run": "running", "apple.compile": "running", "apple.unit_checks": "waiting", "apple.soak": "waiting"}},
 
-		"a test run goes on after a test in it has failed": {func(_ *mock.Run, c *mock.Console, apple int) {
+		"a test run goes on after a test in it has failed": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Step(c.Stage(apple, "unit (apple)", "bigbox"), pytest("checks/quick/test_a.py::test_a FAILED [ 50%]")...)
 		}, map[string]string{"run": "running", "apple.compile": "passed", "apple.unit_checks": "running", "apple.soak": "waiting"}},
 
-		"Jenkins gives no result": {func(r *mock.Run, c *mock.Console, apple int) {
+		"Jenkins gives no result": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Step(c.Stage(apple, "unit (apple)", "bigbox"), passing()...)
 			c.Step(c.Stage(apple, "soak (apple)", "rig"), passing()...)
 			r.End("")
 		}, map[string]string{"run": "unknown", "apple.compile": "passed", "apple.unit_checks": "passed", "apple.soak": "passed"}},
 
-		"a build broke down before BitBake, and one step after it still ran": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a build broke down before BitBake, and one step after it still ran": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			compile := c.Stage(apple, "compile (apple)", "bigbox")
 			c.Fail(c.Step(compile, "+ just build", "error: recipe `build` failed on line 49 with exit code 2"), 2)
 			c.Step(compile, "+ tar czf records.tar.gz records")
 			r.End("FAILURE")
 		}, map[string]string{"run": "failed", "apple.compile": "failed", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
 
-		"a step of a build failed and the pipeline caught it": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a step of a build failed and the pipeline caught it": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			c.Catch(c.Step(bake(c, apple, "compile (apple)"), "+ push"))
 			c.Step(c.Stage(apple, "unit (apple)", "bigbox"), passing()...)
 			c.Step(c.Stage(apple, "soak (apple)", "rig"), passing()...)
 			r.End("SUCCESS")
 		}, map[string]string{"run": "passed", "apple.compile": "passed", "apple.unit_checks": "passed", "apple.soak": "passed"}},
 
-		"BitBake ended without its closing line": {func(r *mock.Run, c *mock.Console, apple int) {
+		"BitBake ended without its closing line": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			c.Step(c.Stage(apple, "compile (apple)", "bigbox"), mock.Bitbake(false)...)
 			r.End("SUCCESS")
 		}, map[string]string{"run": "passed", "apple.compile": "stopped", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
 
-		"test runs broke down before pytest, and after it": {func(r *mock.Run, c *mock.Console, apple int) {
+		"test runs broke down before pytest, and after it": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Fail(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), "+ uv sync"), 2)
 			c.Fail(c.Step(c.Stage(apple, "soak (apple)", "rig"), passing()...), 1)
 			r.End("FAILURE")
 		}, map[string]string{"run": "failed", "apple.compile": "passed", "apple.unit_checks": "failed", "apple.soak": "failed"}},
 
-		"a test run was stopped before pytest, and one could not read its tests": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a test run was stopped before pytest, and one could not read its tests": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			c.Abort(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), "+ uv sync"))
 			c.Step(c.Stage(apple, "soak (apple)", "rig"), pytest("collected 0 items / 2 errors", "===== 2 errors in 1.00s =====")...)
 			r.End("ABORTED")
 		}, map[string]string{"run": "failed", "apple.compile": "passed", "apple.unit_checks": "stopped", "apple.soak": "failed"}},
 
-		"pytest without a closing line, once with a report and once without": {func(r *mock.Run, c *mock.Console, apple int) {
+		"pytest without a closing line, once with a report and once without": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			unit := c.Stage(apple, "unit (apple)", "bigbox")
 			c.Step(unit, pytest("checks/quick/test_a.py::test_a PASSED [100%]")...)
@@ -280,52 +280,97 @@ func TestHowEverythingEnded(t *testing.T) {
 			r.End("SUCCESS")
 		}, map[string]string{"run": "passed", "apple.compile": "passed", "apple.unit_checks": "passed", "apple.soak": "unknown"}},
 
-		"a stage was stopped while it waited for its machine": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a stage was stopped while it waited for its machine": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			c.Abort(c.Stage(apple, "compile (apple)", ""))
 			r.End("ABORTED")
 		}, map[string]string{"run": "stopped", "apple.compile": "notrun", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
 
-		"a stage failed before its first step": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a stage failed before its first step": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			c.Fail(c.Stage(apple, "compile (apple)", "bigbox"), 1)
 			r.End("FAILURE")
 		}, map[string]string{"run": "failed", "apple.compile": "failed", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
 
-		"a stage was stopped, and Jenkins names no step": {func(r *mock.Run, c *mock.Console, apple int) {
+		"a stage was stopped, and Jenkins names no step": {plan, func(r *mock.Run, c *mock.Console, apple int) {
 			bake(c, apple, "compile (apple)")
 			unit := c.Stage(apple, "unit (apple)", "bigbox")
 			c.Step(unit, pytest("checks/quick/test_a.py::test_a ")...)
 			c.Abort(unit)
 			r.End("ABORTED")
 		}, map[string]string{"run": "stopped", "apple.compile": "passed", "apple.unit_checks": "stopped", "apple.soak": "notrun"}},
+
+		"Jenkins says nothing of any stage": {plan, func(r *mock.Run, c *mock.Console, apple int) {
+			c.Omit(bake(c, apple, "compile (apple)"))
+			unit := c.Stage(apple, "unit (apple)", "bigbox")
+			c.Step(unit, passing()...)
+			c.Omit(unit)
+			r.End("SUCCESS")
+		}, map[string]string{"run": "passed", "apple.compile": "unknown", "apple.unit_checks": "passed", "apple.soak": "notrun"}},
+
+		"a build fails in the stage of a test run that passes": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
+			stage := c.Stage(apple, "image (apple)", "bigbox")
+			c.Catch(c.Step(stage, burnt(true)...))
+			c.Step(stage, passing()...)
+			c.End(stage)
+		}, map[string]string{"run": "running", "apple.compile": "failed", "apple.unit_checks": "passed", "apple.soak": "waiting"}},
+
+		"a test run fails in the stage of a build that passes": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
+			stage := bake(c, apple, "image (apple)")
+			c.Fail(c.Step(stage, failing()...), 1)
+			c.End(stage)
+		}, map[string]string{"run": "running", "apple.compile": "passed", "apple.unit_checks": "failed", "apple.soak": "waiting"}},
+
+		"a step after BitBake is still the build's": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
+			c.Step(bake(c, apple, "image (apple)"), "+ pack")
+		}, map[string]string{"run": "running", "apple.compile": "running", "apple.unit_checks": "waiting", "apple.soak": "waiting"}},
+
+		"a step after BitBake that fails is the build's failure": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
+			stage := bake(c, apple, "image (apple)")
+			c.Fail(c.Step(stage, "+ pack"), 2)
+			c.End(stage)
+		}, map[string]string{"run": "running", "apple.compile": "failed", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
+
+		"a build failed in one lane while another goes on": {lanes, func(_ *mock.Run, c *mock.Console, apple int) {
+			compile := c.Stage(apple, "compile (apple)", "bigbox")
+			c.Fail(c.Step(compile, burnt(true)...), 1)
+			c.End(compile)
+			c.Step(c.Stage(c.Branch("pear"), "compile (pear)", "bigbox"), mock.Bitbake(false)...)
+		}, map[string]string{
+			"run": "running", "apple.compile": "failed", "apple.unit": "notrun", "apple.soak": "notrun",
+			"pear.compile": "running", "pear.unit": "waiting", "pear.soak": "waiting",
+		}},
+
+		"a build was stopped, and its run goes on": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
+			compile := c.Stage(apple, "compile (apple)", "bigbox")
+			c.Abort(c.Step(compile, mock.Bitbake(false)...))
+			c.End(compile)
+		}, map[string]string{"run": "running", "apple.compile": "stopped", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
+
+		"a test run failed, and its branch goes on": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
+			bake(c, apple, "compile (apple)")
+			unit := c.Stage(apple, "unit (apple)", "bigbox")
+			c.Fail(c.Step(unit, failing()...), 1)
+			c.End(unit)
+		}, map[string]string{"run": "running", "apple.compile": "passed", "apple.unit_checks": "failed", "apple.soak": "waiting"}},
+
+		"a test run failed, and its branch has closed": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
+			bake(c, apple, "compile (apple)")
+			c.Fail(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), failing()...), 1)
+			c.End(apple)
+		}, map[string]string{"run": "running", "apple.compile": "passed", "apple.unit_checks": "failed", "apple.soak": "notrun"}},
+
+		"Jenkins ended a stage before it began": {plan, func(_ *mock.Run, c *mock.Console, apple int) {
+			c.End(c.Stage(apple, "compile (apple)", ""))
+		}, map[string]string{"run": "running", "apple.compile": "waiting", "apple.unit_checks": "waiting", "apple.soak": "waiting"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			run := told(t, func(r *mock.Run) {
-				r.Console.Plan(plan)
+				r.Console.Plan(c.plan)
 				c.happens(r, r.Console, r.Console.Branch("apple"))
 			})
 
 			same(t, "states", states(t, run), c.want)
 		})
 	}
-}
-
-// A job that is no pipeline, or a Jenkins without the plugin that sums its stages up.
-func TestABuildThatJenkinsSaysNothingOfIsNeverCalledPassed(t *testing.T) {
-	m := mock.Empty()
-	r := m.Past("orchard", "", mock.Start)
-	r.Console.Plan(plan)
-	apple := r.Console.Branch("apple")
-	bake(r.Console, apple, "compile (apple)")
-	r.Console.Step(r.Console.Stage(apple, "unit (apple)", "bigbox"), passing()...)
-	r.End("SUCCESS")
-	from := source(t, m)
-	from.Reported = nil
-
-	run := Read(from)
-
-	same(t, "states", states(t, run), map[string]string{
-		"run": "passed", "apple.compile": "unknown", "apple.unit_checks": "passed", "apple.soak": "notrun",
-	})
 }
 
 func TestTheNamesOfTheParts(t *testing.T) {
@@ -423,7 +468,7 @@ func TestTheNamesOfTheParts(t *testing.T) {
 			run := told(t, func(r *mock.Run) { c.happens(r, r.Console) })
 
 			same(t, "parts", parts(t, run, func(p boundary.Part) string {
-				return fmt.Sprintf("%q on %s", p.Label, text(p.Machine))
+				return fmt.Sprintf("%q on %s", p.Label, shared.OrDash(p.Machine))
 			}), c.want)
 		})
 	}
@@ -609,45 +654,9 @@ func TestABuildInsideATest(t *testing.T) {
 
 			same(t, "states", states(t, run), c.want)
 			for _, b := range run.Builds {
-				same(t, "the test run that holds "+b.Key, text(b.Inside), "apple.soak")
+				same(t, "the test run that holds "+b.Key, shared.OrDash(b.Inside), "apple.soak")
 				same(t, "waits of "+b.Key, b.Waits, []boundary.Wait{})
 			}
-		})
-	}
-}
-
-func TestABuildAndATestRunInOneStage(t *testing.T) {
-	for name, c := range map[string]struct {
-		happens func(c *mock.Console, stage int)
-		want    map[string]string
-	}{
-		"the build fails for itself": {func(c *mock.Console, stage int) {
-			c.Catch(c.Step(stage, burnt(true)...))
-			c.Step(stage, passing()...)
-			c.End(stage)
-		}, map[string]string{"run": "running", "apple.compile": "failed", "apple.unit_checks": "passed", "apple.soak": "waiting"}},
-		"the test run fails for itself": {func(c *mock.Console, stage int) {
-			c.Step(stage, mock.Bitbake(true)...)
-			c.Fail(c.Step(stage, failing()...), 1)
-			c.End(stage)
-		}, map[string]string{"run": "running", "apple.compile": "passed", "apple.unit_checks": "failed", "apple.soak": "waiting"}},
-		"a step between them is still the build's": {func(c *mock.Console, stage int) {
-			c.Step(stage, mock.Bitbake(true)...)
-			c.Step(stage, "+ pack")
-		}, map[string]string{"run": "running", "apple.compile": "running", "apple.unit_checks": "waiting", "apple.soak": "waiting"}},
-		"a step between them that fails is the build's failure": {func(c *mock.Console, stage int) {
-			c.Step(stage, mock.Bitbake(true)...)
-			c.Fail(c.Step(stage, "+ pack"), 2)
-			c.End(stage)
-		}, map[string]string{"run": "running", "apple.compile": "failed", "apple.unit_checks": "notrun", "apple.soak": "notrun"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			run := told(t, func(r *mock.Run) {
-				r.Console.Plan(plan)
-				c.happens(r.Console, r.Console.Stage(r.Console.Branch("apple"), "image (apple)", "bigbox"))
-			})
-
-			same(t, "states", states(t, run), c.want)
 		})
 	}
 }
@@ -749,61 +758,130 @@ func TestTheResultsOfATestRun(t *testing.T) {
 		file + "::test_ok passed", file + "::TestA::test_error[X-1] error", file + "::test_skip skipped", file + "::test_bad failed",
 		file + "::test_xfail skipped", file + "::test_xpass passed",
 	}
+	fails := func(r *mock.Run, step int) {
+		r.Console.Fail(step, 1)
+		r.End("FAILURE")
+	}
+	passes := func(r *mock.Run, _ int) { r.End("SUCCESS") }
+	even, odd := "_ _ _ _ ", "_ _ _ _ _" // pytest writes it between two frames of a trace
 	for name, c := range map[string]struct {
 		prints []string
-		ends   func(r *mock.Run, step int)
-		total  *int
-		want   []string
+		report []mock.Case
+		// ends is nil for a run that goes on.
+		ends func(r *mock.Run, step int)
+		// total is how many tests there are, or a dash; empty where a row does not ask.
+		total string
+		want  []string
 	}{
 		"each kind, in a run that has ended": {
 			append(slices.Clone(each), file+"::test_last PASSED [100%]", "===== 1 failed, 2 passed, 1 skipped, 1 deselected, 1 xfailed, 1 xpassed, 1 error in 9.00s ====="),
-			func(r *mock.Run, step int) { r.Console.Fail(step, 1); r.End("FAILURE") }, new(7), append(slices.Clone(inOrder), file+"::test_last passed"),
+			nil, fails, "7", append(slices.Clone(inOrder), file+"::test_last passed"),
 		},
 		"each kind, while the last test is on": {
-			append(slices.Clone(each), file+"::test_last "), func(*mock.Run, int) {}, new(7), append(slices.Clone(inOrder), file+"::test_last running"),
+			append(slices.Clone(each), file+"::test_last "), nil, nil, "7", append(slices.Clone(inOrder), file+"::test_last running"),
 		},
 		"a run cut short": {
 			append(slices.Clone(each), file+"::test_last "),
-			func(r *mock.Run, step int) { r.Console.Abort(step); r.End("ABORTED") }, new(7), append(slices.Clone(inOrder), file+"::test_last unfinished"),
+			nil, func(r *mock.Run, step int) { r.Console.Abort(step); r.End("ABORTED") }, "7", append(slices.Clone(inOrder), file+"::test_last unfinished"),
 		},
 		"no results at all": {
-			pytest(), func(r *mock.Run, step int) { r.Console.Fail(step, 1); r.End("FAILURE") }, nil, nil,
+			pytest(), nil, fails, "-", nil,
 		},
 		"dots, of which pytest names the failures alone": {
 			pytest("collected 3 items", file+" .F. [100%]", "===== FAILURES =====", "_____ test_bad _____", "E   it fell",
 				"===== short test summary info =====", "FAILED "+file+"::test_bad - it fell", "===== 1 failed, 2 passed in 1.00s ====="),
-			func(r *mock.Run, step int) { r.Console.Fail(step, 1); r.End("FAILURE") }, new(3), []string{file + "::test_bad failed"},
+			nil, fails, "3", []string{file + "::test_bad failed: E   it fell"},
 		},
 		"dots alone": {
 			pytest("collected 3 items", file+" ... [100%]", "===== 3 passed in 1.00s ====="),
-			func(r *mock.Run, _ int) { r.End("SUCCESS") }, new(3), nil,
+			nil, passes, "3", nil,
+		},
+		"a failure that only a heading names": {
+			pytest("collected 2 items", file+" .F [100%]", "===== FAILURES =====", "_____ TestA.test_b _____", "E   it fell",
+				"===== 1 failed, 1 passed in 1.00s ====="),
+			nil, nil, "2", []string{"TestA::test_b failed: E   it fell"},
+		},
+		"a trace with a line of an even width between its frames": {
+			pytest("collected 1 item", file+"::test_b FAILED [100%]", "===== FAILURES =====", "_____ test_b _____", "    climb()", even, "E   it fell",
+				"===== 1 failed in 1.00s ====="),
+			nil, nil, "1", []string{file + "::test_b failed:     climb()\n" + even + "\nE   it fell"},
+		},
+		"a trace with a line of an odd width between its frames": {
+			pytest("collected 1 item", file+"::test_b FAILED [100%]", "===== FAILURES =====", "_____ test_b _____", "    climb()", odd, "E   it fell",
+				"===== 1 failed in 1.00s ====="),
+			nil, nil, "1", []string{file + "::test_b failed:     climb()\n" + odd + "\nE   it fell"},
+		},
+		"a test that the report holds twice, as it failed and then stopped on an error while it cleared up": {
+			pytest(file+" FE [100%]", "===== 1 failed, 1 error in 1.00s ====="), []mock.Case{
+				{Class: "checks.quick.test_a", Name: "test_x", Status: "FAILED", Details: "it fell"},
+				{Class: "checks.quick.test_a", Name: "test_x", Status: "FAILED", Details: "the rig is still on"},
+			}, fails, "", []string{file + "::test_x failed: it fell"},
+		},
+		"a report with tests that the console lost": {
+			pytest(file+"::test_x PASSED [ 50%]", "===== 1 failed, 1 passed in 1.00s ====="), []mock.Case{
+				{Class: "checks.quick.test_a", Name: "test_x", Status: "PASSED"},
+				{Class: "checks.quick.test_a.TestA", Name: "test_lost", Status: "REGRESSION", Details: "it fell"},
+				{Class: "checks.quick.test_a.TestA", Name: "test_mended", Status: "FIXED"},
+			}, fails, "", []string{file + "::test_x passed", file + "::TestA::test_lost failed: it fell", file + "::TestA::test_mended passed"},
+		},
+		"a test whose brackets do not close is no test": {pytest(file + "::test_x[a[b]"), nil, nil, "", nil},
+		"a line that begins like the count of tests is no count": {
+			pytest("collecting tests", file+"::test_x PASSED"), nil, nil, "", []string{file + "::test_x passed"},
+		},
+		"a test that says nothing of its end before the next begins": {
+			pytest(file+"::test_x ", file+"::test_y PASSED"), nil, nil, "", []string{file + "::test_x error", file + "::test_y passed"},
+		},
+		"a test that passes and then stops on an error while it clears up": {
+			pytest(file+"::test_x PASSED [ 50%]", file+"::test_x ERROR [ 50%]", file+"::test_y PASSED [100%]"),
+			nil, nil, "", []string{file + "::test_x error", file + "::test_y passed"},
+		},
+		"a file that cannot be read is no test": {
+			pytest("collected 0 items / 1 error", "===== ERRORS =====", "_____ ERROR collecting "+file+" _____", "E   no such module", "===== 1 error in 1.00s ====="),
+			nil, nil, "", nil,
+		},
+		"a summary of another kind holds no tests": {
+			pytest(file+"::test_x PASSED", "===== warnings summary =====", file+"::test_z PASSED"), nil, nil, "", []string{file + "::test_x passed"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			run := told(t, func(r *mock.Run) {
 				check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
-				c.ends(r, r.Console.Step(check, c.prints...))
+				step := r.Console.Step(check, c.prints...)
+				if c.report != nil {
+					r.Report(mock.Suite{In: []int{check}, Cases: c.report})
+				}
+				if c.ends != nil {
+					c.ends(r, step)
+				}
 			})
 
 			same(t, "results", results(run)["apple.check"], c.want)
-			same(t, "how many tests there are", only(t, run.Tests).Total, c.total)
+			if c.total != "" {
+				same(t, "how many tests there are", shared.OrDash(only(t, run.Tests).Total), c.total)
+			}
 		})
 	}
 }
 
-func TestAResultKeepsItsPlaceAndItsNames(t *testing.T) {
+func TestWhatIsSaidOfAResult(t *testing.T) {
 	run := told(t, func(r *mock.Run) {
-		r.Console.Step(r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox"), pytest(
-			"checks/quick/test_a.py::test_ok PASSED [ 50%]", "checks/quick/test_a.py::TestA::test_bad[X-1] FAILED [100%]")...)
+		check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
+		r.Console.Step(check, pytest("checks/quick/test_a.py::test_ok PASSED [ 50%]", "checks/quick/test_a.py::TestA::test_bad[X-1] FAILED [100%]",
+			"===== FAILURES =====", "_____ TestB.test_lost _____", "E   it fell", "===== 2 failed, 1 passed in 1.00s =====")...)
+		r.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 1.5}}})
+		r.End("FAILURE")
 	})
 
+	results := only(t, run.Tests).Results
+	slices.SortFunc(results, func(a, b boundary.Result) int { return cmp.Compare(a.Order, b.Order) })
 	var got []string
-	for _, x := range slices.SortedFunc(slices.Values(only(t, run.Tests).Results), func(a, b boundary.Result) int { return cmp.Compare(a.Order, b.Order) }) {
+	for _, x := range results {
 		got = append(got, x.File+" | "+x.Name)
 	}
 	same(t, "files and names in the order the tests ran", got, []string{
-		"checks/quick/test_a.py | test_ok", "checks/quick/test_a.py | TestA::test_bad[X-1]",
+		"checks/quick/test_a.py | test_ok", "checks/quick/test_a.py | TestA::test_bad[X-1]", " | TestB::test_lost",
 	})
+	same(t, "how long the first one took, by the report", results[0].Ms, new(int64(1500)))
 }
 
 func TestTheReasonOfEachFailure(t *testing.T) {
@@ -837,7 +915,7 @@ func TestTheReasonOfEachFailure(t *testing.T) {
 
 	got := map[string]string{}
 	for _, x := range only(t, run.Tests).Results {
-		got[x.Name+" "+string(x.Outcome)] = text(x.Reason)
+		got[x.Name+" "+string(x.Outcome)] = shared.OrDash(x.Reason)
 	}
 	want := map[string]string{
 		"test_details failed": "took 61.2 s\nallowed are 60 s", "test_trace error": "in the setup:\nno rig",
@@ -924,9 +1002,9 @@ func TestTheValuesThatATestMeasured(t *testing.T) {
 
 			var got []string
 			for _, v := range result.Values {
-				line := fmt.Sprintf("%s %v %s", v.Name, v.Value, text(v.Unit))
+				line := fmt.Sprintf("%s %v %s", v.Name, v.Value, shared.OrDash(v.Unit))
 				for _, l := range v.Limits {
-					line += fmt.Sprintf(", %s %v by %s", l.Kind, l.Bound, text(l.Requirement))
+					line += fmt.Sprintf(", %s %v by %s", l.Kind, l.Bound, shared.OrDash(l.Requirement))
 				}
 				got = append(got, line)
 				if v.Limits == nil {
@@ -1042,7 +1120,7 @@ func TestTheCommitOfEachPart(t *testing.T) {
 				if c == nil {
 					return "-"
 				}
-				return c.ID + " " + text(c.Message)
+				return c.ID + " " + shared.OrDash(c.Message)
 			}
 			got := parts(t, run, func(p boundary.Part) string { return both(p.Commit) })
 			got["run"] = both(run.Commit)
@@ -1163,52 +1241,6 @@ func TestTheLayersOfABuild(t *testing.T) {
 	}
 }
 
-func TestWhatWillNotStart(t *testing.T) {
-	for name, c := range map[string]struct {
-		happens func(r *mock.Run, c *mock.Console, apple, pear int)
-		want    map[string]string
-	}{
-		"after a build that failed, at once": {func(_ *mock.Run, c *mock.Console, apple, _ int) {
-			compile := c.Stage(apple, "compile (apple)", "bigbox")
-			c.Fail(c.Step(compile, burnt(true)...), 1)
-			c.End(compile)
-		}, map[string]string{"apple.compile": "failed", "apple.unit": "notrun", "apple.soak": "notrun"}},
-		"after a build that was stopped, at once": {func(_ *mock.Run, c *mock.Console, apple, _ int) {
-			compile := c.Stage(apple, "compile (apple)", "bigbox")
-			c.Abort(c.Step(compile, mock.Bitbake(false)...))
-			c.End(compile)
-		}, map[string]string{"apple.compile": "stopped", "apple.unit": "notrun", "apple.soak": "notrun"}},
-		"after a test run that failed, not yet": {func(_ *mock.Run, c *mock.Console, apple, _ int) {
-			bake(c, apple, "compile (apple)")
-			unit := c.Stage(apple, "unit (apple)", "bigbox")
-			c.Fail(c.Step(unit, failing()...), 1)
-			c.End(unit)
-		}, map[string]string{"apple.compile": "passed", "apple.unit": "failed", "apple.soak": "waiting"}},
-		"after a test run that failed, once its branch has closed": {func(_ *mock.Run, c *mock.Console, apple, _ int) {
-			bake(c, apple, "compile (apple)")
-			c.Fail(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), failing()...), 1)
-			c.End(apple)
-		}, map[string]string{"apple.compile": "passed", "apple.unit": "failed", "apple.soak": "notrun"}},
-		"a stage that Jenkins ended before it began does not count as started": {func(_ *mock.Run, c *mock.Console, apple, _ int) {
-			c.End(c.Stage(apple, "compile (apple)", ""))
-		}, map[string]string{"apple.compile": "waiting", "apple.unit": "waiting", "apple.soak": "waiting"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			run := told(t, func(r *mock.Run) {
-				r.Console.Plan(lanes)
-				apple, pear := r.Console.Branch("apple"), r.Console.Branch("pear")
-				c.happens(r, r.Console, apple, pear)
-				r.Console.Step(r.Console.Stage(pear, "compile (pear)", "bigbox"), mock.Bitbake(false)...)
-			})
-
-			// The other lane goes on whatever happens in this one.
-			want := map[string]string{"run": "running", "pear.compile": "running", "pear.unit": "waiting", "pear.soak": "waiting"}
-			maps.Copy(want, c.want)
-			same(t, "states", states(t, run), want)
-		})
-	}
-}
-
 func TestWithoutBranchesALaneEndsWithItsRun(t *testing.T) {
 	for result, want := range map[string]string{"": "waiting", "FAILURE": "notrun", "ABORTED": "notrun"} {
 		run := told(t, func(r *mock.Run) {
@@ -1237,24 +1269,25 @@ func TestABuildSaysWhatItsCallsDid(t *testing.T) {
 	same(t, "outputs looked for and found", *build.Lookups, boundary.Lookups{Wanted: 12, Found: 9})
 	same(t, "number of failed steps", len(build.Failures), 1)
 	same(t, "failed step", build.Failures[0].Software+" "+build.Failures[0].Step, "kernel compile")
-	same(t, "its reason", text(build.Failures[0].Reason), "the oven is cold")
+	same(t, "its reason", shared.OrDash(build.Failures[0].Reason), "the oven is cold")
 	same(t, "number of steps that are on", len(build.Working), 1)
 	same(t, "step that is on", build.Working[0].Software+" "+build.Working[0].Step, "kernel compile")
 }
 
 // A build that the log does not show has no entry, so one without calls needs a list, if an empty one.
-func TestABuildThatNeverCalledBitBakeHasAnEmptyListOfCalls(t *testing.T) {
+func TestABuildThatNeverCalledBitBakeLookedForNothing(t *testing.T) {
 	m := mock.Empty()
 	run := m.Past("orchard", "", mock.Start)
 	compile := run.Console.Stage(run.Console.Branch("apple"), "compile (apple)", "bigbox")
 	run.Console.Fail(run.Console.Step(compile, "+ just build", "error: there is no such recipe"), 1)
 	run.End("FAILURE")
 
-	calls := Calls(source(t, m))
+	from := source(t, m)
 
-	if got := calls["apple.compile"]; got == nil || len(got) > 0 {
+	if got := Calls(from)["apple.compile"]; got == nil || len(got) > 0 {
 		t.Errorf("calls of the build: %#v, want an empty list", got)
 	}
+	same(t, "outputs that it looked for", only(t, Read(from).Builds).Lookups, (*boundary.Lookups)(nil))
 }
 
 func TestARunSaysWhatJenkinsSaysOfIt(t *testing.T) {
@@ -1274,103 +1307,6 @@ func TestARunSaysWhatJenkinsSaysOfIt(t *testing.T) {
 		same(t, "end while it goes on", on.EndedAt, console.Time(0))
 		if run.EndedAt <= console.Time(run.StartedAt) {
 			t.Errorf("the run ended at %d, and started at %d", run.EndedAt, run.StartedAt)
-		}
-	}
-}
-
-func TestWhatTheOutputOfPytestLeavesOpen(t *testing.T) {
-	const file = "checks/quick/test_a.py"
-	for name, c := range map[string]struct{ prints, want []string }{
-		"a test whose brackets do not close is no test":          {[]string{file + "::test_x[a[b]"}, nil},
-		"a line that begins like the count of tests is no count": {[]string{"collecting tests", file + "::test_x PASSED"}, []string{file + "::test_x passed"}},
-		"a test that says nothing of its end before the next begins": {
-			[]string{file + "::test_x ", file + "::test_y PASSED"}, []string{file + "::test_x error", file + "::test_y passed"},
-		},
-		"a test that passes and then stops on an error while it clears up": {
-			[]string{file + "::test_x PASSED [ 50%]", file + "::test_x ERROR [ 50%]", file + "::test_y PASSED [100%]"},
-			[]string{file + "::test_x error", file + "::test_y passed"},
-		},
-		"a file that cannot be read is no test": {
-			[]string{"collected 0 items / 1 error", "===== ERRORS =====", "_____ ERROR collecting " + file + " _____", "E   no such module", "===== 1 error in 1.00s ====="}, nil,
-		},
-		"a summary of another kind holds no tests": {
-			[]string{file + "::test_x PASSED", "===== warnings summary =====", file + "::test_z PASSED"}, []string{file + "::test_x passed"},
-		},
-	} {
-		run := told(t, func(r *mock.Run) {
-			r.Console.Step(r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox"), pytest(c.prints...)...)
-		})
-
-		same(t, name, results(run), map[string][]string{"apple.check": c.want})
-		for _, x := range only(t, run.Tests).Results {
-			same(t, "reason of "+x.Test, text(x.Reason), "-")
-		}
-	}
-}
-
-// Without its closing list pytest names a failure by its heading alone.
-func TestAFailureThatOnlyAHeadingNames(t *testing.T) {
-	run := told(t, func(r *mock.Run) {
-		r.Console.Step(r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox"), pytest("collected 2 items",
-			"checks/quick/test_a.py .F [100%]", "===== FAILURES =====", "_____ TestA.test_b _____", "E   it fell", "===== 1 failed, 1 passed in 1.00s =====")...)
-	})
-
-	got := only(t, only(t, run.Tests).Results)
-	same(t, "test, file, name, outcome and reason", []string{got.Test, got.File, got.Name, string(got.Outcome), text(got.Reason)},
-		[]string{"TestA::test_b", "", "TestA::test_b", "failed", "E   it fell"})
-}
-
-// Between two frames of a trace pytest fills the line with this, which ends in a space where the width is even.
-func TestTheLineBetweenTwoFramesIsNoHeading(t *testing.T) {
-	for name, line := range map[string]string{"an even width": "_ _ _ _ ", "an odd width": "_ _ _ _ _"} {
-		t.Run(name, func(t *testing.T) {
-			trace := []string{"    climb()", line, "E   it fell"}
-			run := told(t, func(r *mock.Run) {
-				r.Console.Step(r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox"), pytest(slices.Concat(
-					[]string{"collected 1 item", "checks/quick/test_a.py::test_b FAILED [100%]", "===== FAILURES =====", "_____ test_b _____"}, trace,
-					[]string{"===== 1 failed in 1.00s ====="})...)...)
-			})
-
-			got := only(t, only(t, run.Tests).Results)
-			same(t, "test and reason", []string{got.Name, text(got.Reason)}, []string{"test_b", strings.Join(trace, "\n")})
-		})
-	}
-}
-
-// pytest reports a test twice when it fails and then stops on an error while it clears up.
-func TestATestThatTheReportHoldsTwiceIsOneResult(t *testing.T) {
-	run := told(t, func(r *mock.Run) {
-		check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
-		r.Console.Step(check, "+ pytest -q checks", opens, "checks/test_a.py FE [100%]", "===== 1 failed, 1 error in 1.00s =====")
-		r.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{
-			{Class: "checks.test_a", Name: "test_x", Status: "FAILED", Details: "it fell"},
-			{Class: "checks.test_a", Name: "test_x", Status: "FAILED", Details: "the rig is still on"},
-		}})
-		r.End("FAILURE")
-	})
-
-	got := only(t, only(t, run.Tests).Results)
-	same(t, "test and reason", []string{got.Test, text(got.Reason)}, []string{"checks/test_a.py::test_x", "it fell"})
-}
-
-func TestTheReportCompletesWhatTheConsoleLost(t *testing.T) {
-	run := told(t, func(r *mock.Run) {
-		check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
-		r.Console.Step(check, pytest("checks/quick/test_a.py::test_x PASSED [ 50%]", "===== 1 failed, 1 passed in 1.00s =====")...)
-		r.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{
-			{Class: "checks.quick.test_a", Name: "test_x", Status: "PASSED", Seconds: 1.5},
-			{Class: "checks.quick.test_a.TestA", Name: "test_lost", Status: "REGRESSION", Details: "it fell"},
-			{Class: "checks.quick.test_a.TestA", Name: "test_mended", Status: "FIXED"},
-		}})
-		r.End("UNSTABLE")
-	})
-
-	same(t, "results", results(run), map[string][]string{"apple.check": {
-		"checks/quick/test_a.py::test_x passed", "checks/quick/test_a.py::TestA::test_lost failed", "checks/quick/test_a.py::TestA::test_mended passed",
-	}})
-	for _, x := range only(t, run.Tests).Results {
-		if x.Name == "test_x" && (x.Ms == nil || *x.Ms != 1500) {
-			t.Errorf("test_x took %v ms, want the 1500 of the report", x.Ms)
 		}
 	}
 }
@@ -1431,26 +1367,32 @@ func TestHowFarABuildIs(t *testing.T) {
 
 func TestWhatHasWrittenNothingForHalfAnHourIsSilent(t *testing.T) {
 	const limit = 30 * time.Minute
+	begins := func(c *mock.Console, lane int) { c.Stage(lane, "compile", "bigbox") }
 	works := func(c *mock.Console, lane int) { c.Step(c.Stage(lane, "compile", "bigbox"), mock.Bitbake(false)...) }
 	checks := func(c *mock.Console, lane int) {
 		c.Step(c.Stage(lane, "check", "rig"), pytest("checks/quick/test_a.py::test_a ")...)
 	}
 	for name, c := range map[string]struct {
 		happens func(c *mock.Console, lane int)
-		// after is how long after the last output of the lane Souschef is asked.
+		// after is how long after the last output of the lane Souschef is asked, or after its start when it has none.
 		after time.Duration
 		want  map[string]bool
 	}{
-		"a build, a second too early":    {works, limit - time.Second, map[string]bool{"apple.compile": false}},
-		"a build, at the time":           {works, limit, map[string]bool{"apple.compile": true}},
-		"a build, later":                 {works, 2 * limit, map[string]bool{"apple.compile": true}},
-		"a test run, a second too early": {checks, limit - time.Second, map[string]bool{"apple.check": false}},
-		"a test run, at the time":        {checks, limit, map[string]bool{"apple.check": true}},
-		"a test run, later":              {checks, 2 * limit, map[string]bool{"apple.check": true}},
+		"a build that has written nothing, a second too early": {begins, limit - time.Second, map[string]bool{"apple.compile": false}},
+		"a build that has written nothing, at the time":        {begins, limit, map[string]bool{"apple.compile": true}},
+		"a build, a second too early":                          {works, limit - time.Second, map[string]bool{"apple.compile": false}},
+		"a build, at the time":                                 {works, limit, map[string]bool{"apple.compile": true}},
+		"a build, later":                                       {works, 2 * limit, map[string]bool{"apple.compile": true}},
+		"a test run, a second too early":                       {checks, limit - time.Second, map[string]bool{"apple.check": false}},
+		"a test run, at the time":                              {checks, limit, map[string]bool{"apple.check": true}},
+		"a test run, later":                                    {checks, 2 * limit, map[string]bool{"apple.check": true}},
 		"what has ended, and what has not started": {func(c *mock.Console, lane int) {
-			c.Plan(plan)
+			c.Plan(lanes)
 			c.End(bake(c, lane, "compile"))
-		}, 2 * limit, map[string]bool{"apple.compile": false, "apple.unit_checks": false, "apple.soak": false}},
+			c.Stage(c.Branch("pear"), "compile", "") // it waits for a machine
+		}, 2 * limit, map[string]bool{
+			"apple.compile": false, "apple.unit": false, "apple.soak": false, "pear.compile": false, "pear.unit": false, "pear.soak": false,
+		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := mock.Empty()
@@ -1472,14 +1414,14 @@ func TestWhatHasWrittenNothingForHalfAnHourIsSilent(t *testing.T) {
 	}
 }
 
-// last is when a part of a run wrote something last.
+// last is when a part of a run wrote something last, or began.
 func last(r boundary.Run) console.Time {
 	out := console.Time(0)
 	for _, b := range r.Builds {
-		out = max(out, b.LastOutputAt)
+		out = max(out, b.StartedAt, b.LastOutputAt)
 	}
 	for _, x := range r.Tests {
-		out = max(out, x.LastOutputAt)
+		out = max(out, x.StartedAt, x.LastOutputAt)
 	}
 	return out
 }

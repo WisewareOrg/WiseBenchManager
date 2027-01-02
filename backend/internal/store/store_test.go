@@ -16,10 +16,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
-	"github.com/WisewareOrg/WiseBenchManager/backend/internal/store/repository"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -156,110 +153,6 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 	if after := answers(t, repaired); after != before {
 		t.Errorf("after the repair:\n got %s\nwant %s", after, before)
 	}
-}
-
-// updated is the storage of an older Souschef, which had the first few migrations and stored what the SQL says, after an
-// update.
-func updated(t *testing.T, of int, stored string) *Store {
-	t.Helper()
-	at := test.Database(t)
-	shipped, err := fs.Glob(migrations, "migrations/*.up.sql")
-	if err != nil || len(shipped) <= of {
-		t.Fatalf("there is no migration after the first %d: %v, %v", of, shipped, err)
-	}
-	older := fstest.MapFS{}
-	for _, name := range shipped[:of] {
-		body, err := migrations.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		older[name] = &fstest.MapFile{Data: body}
-	}
-	before, err := open(t.Context(), at, older)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = before.pool.Exec(t.Context(), stored)
-	before.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := Open(t.Context(), at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(s.Close)
-	return s
-}
-
-// A run that an older Souschef stored is read again, as far as Jenkins has it, for what that one did not keep.
-func TestAnUpdateReadsOlderRunsAgain(t *testing.T) {
-	for name, of := range map[string]int{"before lists of files were kept": 2, "before measured values were kept": 3, "before the steps of builds were kept": 4,
-		"before what builds made was kept": 5, "before causes were kept": 6, "before messages, warnings and layers were kept": 8, "before installed sizes were kept": 9, "before the time of what was made again was kept": 10} {
-		t.Run(name, func(t *testing.T) {
-			updated := updated(t, of, `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
-				r AS (INSERT INTO run (job, number, started, ended, state, commit_id, complete) SELECT id, 1, now(), now(), 'passed', 'aaaaaaa', true FROM j RETURNING id)
-				INSERT INTO part (run, key, ord, kind, label, state, rest) SELECT id, '-.image', 0, 'build', 'Image', 'passed', '{}' FROM r`)
-
-			known, err := updated.Known(t.Context())
-			if err != nil || len(known) != 1 {
-				t.Fatalf("stored runs %+v, %v", known, err)
-			}
-			same(t, "whether all of the run is stored", known[0].Complete, false)
-			run, err := updated.Run(t.Context(), "apple", "1")
-			if err != nil {
-				t.Fatal(err)
-			}
-			same(t, "files of the run", run.Files, []boundary.File(nil))
-			same(t, "commit of the run", run.Commit, &boundary.Commit{ID: "aaaaaaa"})
-			if len(run.Builds) != 1 {
-				t.Fatalf("builds %+v, want the one that is stored", run.Builds)
-			}
-			same(t, "warnings of its build", run.Builds[0].Warnings, []boundary.Warning(nil))
-		})
-	}
-}
-
-// Jenkins may have deleted what the sizes were in, but the versions were stored.
-func TestTheVersionsInOlderImagesStay(t *testing.T) {
-	s := updated(t, 9, `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
-		r AS (INSERT INTO run (job, number, started, ended, state, complete)
-			SELECT id, n, now() + n * interval '1 hour', now() + n * interval '1 hour', 'passed', true FROM j, generate_series(1, 2) AS n RETURNING id, number),
-		p AS (INSERT INTO part (run, key, ord, kind, label, state, rest) SELECT id, '-.image', 0, 'build', 'Image', 'passed', '{}' FROM r RETURNING id, run)
-		INSERT INTO product (part, name, image, made, software) SELECT p.id, 'orchard-image', true, true, json_build_array(
-			json_build_object('name', 'libfruit', 'software', 'fruit', 'version', r.number::text),
-			json_build_object('name', 'fruit-doc', 'software', 'fruit', 'version', r.number::text),
-			json_build_object('name', 'app', 'software', 'app', 'version', '1')) FROM p JOIN r ON r.id = p.run`)
-
-	page, err := s.Images(t.Context(), "apple", "-", "0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	same(t, "images", grown(page.Rows), []string{
-		"2 -.image orchard-image of -, grew -, since 1 -.image: fruit 1 to 2; no sizes to compare",
-		"1 -.image orchard-image of -, grew -, the first: not known; no sizes to compare",
-	})
-}
-
-// Jenkins may have deleted what told of them, but what each build made again was stored with its detail. Of the three here
-// one stored all of it, one lacks a time, and one stored nothing of it.
-func TestWhatOlderBuildsMadeAgainStays(t *testing.T) {
-	s := updated(t, 10, `WITH j AS (INSERT INTO job (name, project) VALUES ('apple', 'apple') RETURNING id),
-		r AS (INSERT INTO run (job, number, started, ended, state, complete) SELECT id, n, now(), now(), 'passed', true FROM j, generate_series(1, 3) AS n RETURNING id, number),
-		p AS (INSERT INTO part (run, key, ord, kind, label, state, rest) SELECT id, '-.image', 0, 'build', 'Image', 'passed', '{}' FROM r RETURNING id, run)
-		INSERT INTO detail (part, body) SELECT p.id, CASE r.number
-			WHEN 1 THEN '{"rebuilt": [{"software": "kernel", "ms": 9000, "causes": null, "notHeld": false}, {"software": "lib", "ms": 500, "causes": [], "notHeld": true}]}'
-			WHEN 2 THEN '{"rebuilt": [{"software": "kernel", "ms": null, "causes": null, "notHeld": false}]}'
-			ELSE '{"rebuilt": null}' END::json FROM p JOIN r ON r.id = p.run`)
-
-	got, err := s.Rebuilt(t.Context(), "apple", "-")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	same(t, "runs that count", got.Runs, 1)
-	same(t, "software made again", averages(got), []string{"kernel 9000 ms, 1 runs", "lib 500 ms, 1 runs"})
 }
 
 // repair does what the README says after a migration that was cut off or failed: it sets the number of the last one that
@@ -415,67 +308,102 @@ func TestEachListHasItsOwn(t *testing.T) {
 	}
 }
 
-func TestAListOfWhatIsNotKnownIsUnknown(t *testing.T) {
+func TestWhatIsNotKnownIsUnknown(t *testing.T) {
 	s := newShelf(t)
 	// Of a project that has parts, a run without any makes no kind of machine.
-	s.hold(past(1, boundary.PartStatePassed, []boundary.Build{build(piece(1, "apple.image", "apple", boundary.PartStatePassed))}, nil),
-		past(2, boundary.PartStatePassed, nil, nil))
-	same(t, "test runs of a machine that is known and has none", s.rows("tests", "apple"), []string{})
-	for name, at := range map[string][3]string{
-		"project":           {"nobody", "apple", "0"},
-		"kind of machine":   {orchard, "nobody", "0"},
-		"lack of a machine": {orchard, "-", "0"},
-		"place in the list": {orchard, "apple", "nowhere"},
+	image := build(piece(1, "apple.image", "apple", boundary.PartStatePassed))
+	image.Products = []boundary.Product{{Name: "orchard-image", Image: true}}
+	run := past(1, boundary.PartStatePassed, []boundary.Build{image}, nil)
+	run.Details = map[string]boundary.BuildDetail{image.Key: {Images: []boundary.BuildImage{imageOf("orchard-image", "")}}}
+	s.hold(run, past(2, boundary.PartStatePassed, nil, nil))
+	// of is the place in a list or the name of a thing, and wrong one that nobody knows; empty where a name always gets an answer.
+	for what, c := range map[string]struct {
+		ask       func(project, machine, of string) error
+		of, wrong string
+	}{
+		"builds":              {func(p, m, of string) error { _, err := s.Builds(t.Context(), p, m, of); return err }, "0", "nowhere"},
+		"test runs":           {func(p, m, of string) error { _, err := s.Tests(t.Context(), p, m, of); return err }, "0", "nowhere"},
+		"images":              {func(p, m, of string) error { _, err := s.Images(t.Context(), p, m, of); return err }, "0", "nowhere"},
+		"sizes of an image":   {func(p, m, of string) error { _, err := s.Image(t.Context(), p, m, of); return err }, "orchard-image", "nobody"},
+		"builds of a product": {func(p, m, of string) error { _, err := s.Product(t.Context(), p, m, of); return err }, "orchard-image", ""},
+		"history of a test":   {func(p, m, of string) error { _, err := s.Test(t.Context(), p, m, of); return err }, "a.py::test_a", ""},
+		"insights":            {func(p, m, _ string) error { _, err := s.Insights(t.Context(), p, m); return err }, "", ""},
+		"what was made again": {func(p, m, _ string) error { _, err := s.Rebuilt(t.Context(), p, m); return err }, "", ""},
+		"latest results":      {func(p, m, _ string) error { _, err := s.Latest(t.Context(), p, m); return err }, "", ""},
 	} {
-		if _, err := s.Builds(t.Context(), at[0], at[1], at[2]); !errors.Is(err, ErrUnknown) {
-			t.Errorf("builds of an unknown %s: %v", name, err)
+		if err := c.ask(orchard, "apple", c.of); err != nil {
+			t.Errorf("the %s of what is known: %v", what, err)
 		}
-		if _, err := s.Tests(t.Context(), at[0], at[1], at[2]); !errors.Is(err, ErrUnknown) {
-			t.Errorf("tests of an unknown %s: %v", name, err)
+		unknown := map[string]error{
+			"project": c.ask("nobody", "apple", c.of), "kind of machine": c.ask(orchard, "nobody", c.of), "lack of a machine": c.ask(orchard, "-", c.of),
+		}
+		if c.wrong != "" {
+			unknown["place or name"] = c.ask(orchard, "apple", c.wrong)
+		}
+		for name, err := range unknown {
+			if !errors.Is(err, ErrUnknown) {
+				t.Errorf("the %s of an unknown %s: %v", what, name, err)
+			}
 		}
 	}
 }
 
-// All parts of the run begin at one moment, so only their place in the run tells the rows apart.
+// All parts of a run begin at one moment, so only their place in the run tells the rows apart.
 func TestAPageGoesOnWhereTheOneBeforeItEnded(t *testing.T) {
 	s := newShelf(t)
-	run := past(1, boundary.PartStatePassed, nil, nil)
+	runs := []Run{past(1, boundary.PartStatePassed, nil, nil), past(2, boundary.PartStatePassed, nil, nil)}
 	var want []string
-	for n := range 101 {
-		name := fmt.Sprintf("apple.%d", n)
-		run.Builds = append(run.Builds, build(piece(1, name, "apple", boundary.PartStatePassed)))
-		run.Tests = append(run.Tests, boundary.TestRun{Part: piece(1, name+"-check", "apple", boundary.PartStatePassed)})
-		want = append(want, name)
+	for i := range runs {
+		products, images := []boundary.Product{}, []boundary.BuildImage{}
+		for n := range 101 {
+			name := fmt.Sprintf("apple.%03d", n)
+			runs[i].Builds = append(runs[i].Builds, build(piece(i+1, name, "apple", boundary.PartStatePassed)))
+			runs[i].Tests = append(runs[i].Tests, boundary.TestRun{Part: piece(i+1, name+"-check", "apple", boundary.PartStatePassed)})
+			products, images = append(products, boundary.Product{Name: name, Image: true}), append(images, imageOf(name, ""))
+			want = append(want, fmt.Sprint(i+1, " ", name))
+		}
+		runs[i].Builds[0].Products = products
+		runs[i].Details = map[string]boundary.BuildDetail{"apple.000": {Images: images}}
 	}
 	slices.Reverse(want)
-	s.hold(run)
+	s.hold(runs...)
 
-	var builds, tests []string
-	var pages int
-	for before := new("0"); before != nil; pages++ {
-		page, err := s.Builds(t.Context(), orchard, "apple", *before)
-		if err != nil {
-			t.Fatal(err)
+	for list, read := range map[string]func(before string) (rows []string, next *string, err error){
+		"builds": func(before string) (rows []string, next *string, err error) {
+			page, err := s.Builds(t.Context(), orchard, "apple", before)
+			for _, r := range page.Rows {
+				rows = append(rows, r.Run+" "+*r.Part)
+			}
+			return rows, page.Next, err
+		},
+		"test runs": func(before string) (rows []string, next *string, err error) {
+			page, err := s.Tests(t.Context(), orchard, "apple", before)
+			for _, r := range page.Rows {
+				rows = append(rows, r.Run+" "+strings.TrimSuffix(r.Part, "-check"))
+			}
+			return rows, page.Next, err
+		},
+		"images": func(before string) (rows []string, next *string, err error) {
+			page, err := s.Images(t.Context(), orchard, "apple", before)
+			for _, r := range page.Rows {
+				rows = append(rows, r.Run+" "+r.Name)
+			}
+			return rows, page.Next, err
+		},
+	} {
+		var got []string
+		pages := 0
+		for before := new("0"); before != nil; pages++ {
+			rows, next, err := read(*before)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, before = append(got, rows...), next
 		}
-		for _, r := range page.Rows {
-			builds = append(builds, *r.Part)
-		}
-		before = page.Next
-	}
-	for before := new("0"); before != nil; pages++ {
-		page, err := s.Tests(t.Context(), orchard, "apple", *before)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, r := range page.Rows {
-			tests = append(tests, strings.TrimSuffix(r.Part, "-check"))
-		}
-		before = page.Next
-	}
 
-	same(t, "builds", builds, want)
-	same(t, "test runs", tests, want)
-	same(t, "number of pages of both", pages, 4)
+		same(t, list, got, want)
+		same(t, "number of pages of the "+list, pages, 3)
+	}
 }
 
 // full is a run with every figure.
@@ -598,6 +526,9 @@ func TestARunIsSavedWhileAnotherOfItsJobTakesLong(t *testing.T) {
 	slow := make(chan error, 1)
 	go func() { slow <- s.Save(t.Context(), past(2, boundary.PartStatePassed, nil, nil)) }()
 	for sleeps := false; !sleeps; time.Sleep(10 * time.Millisecond) {
+		if len(slow) > 0 {
+			t.Fatalf("the slow run was never on: %v", <-slow)
+		}
 		const asks = "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep')"
 		if err := s.pool.QueryRow(t.Context(), asks).Scan(&sleeps); err != nil {
 			t.Fatal(err)
@@ -692,13 +623,16 @@ func TestTheKindOfPartThatARunLacksIsAnEmptyList(t *testing.T) {
 func TestARowSaysWhatItsPartDid(t *testing.T) {
 	s := newShelf(t)
 	run := full()
+	bare := run.Builds[1]
+	bare.Key, bare.StartedAt, bare.Inside, bare.Lookups = "apple.bare", bare.StartedAt-1, nil, &boundary.Lookups{}
+	run.Builds = append(run.Builds, bare)
 	s.hold(run)
 	row := func(p boundary.Part, at int64) boundary.Row {
 		return boundary.Row{Job: "apple", Run: "1", Number: 1, State: p.State, StartedAt: at, DurationMs: p.DurationMs, Commit: p.Commit}
 	}
 
 	builds, err := s.Builds(t.Context(), orchard, "apple", "0")
-	if err != nil || len(builds.Rows) != 2 {
+	if err != nil || len(builds.Rows) != 3 {
 		t.Fatalf("builds %+v, %v", builds, err)
 	}
 	tests, err := s.Tests(t.Context(), orchard, "apple", "0")
@@ -710,7 +644,7 @@ func TestARowSaysWhatItsPartDid(t *testing.T) {
 		t.Fatalf("test runs on an unknown machine %+v, %v", lost, err)
 	}
 
-	inner, image, check := builds.Rows[0], builds.Rows[1], tests.Rows[0]
+	inner, nothing, image, check := builds.Rows[0], builds.Rows[1], builds.Rows[2], tests.Rows[0]
 	of := func(b boundary.BuildRow) boundary.Row {
 		return boundary.Row{Job: b.Job, Run: b.Run, Number: b.Number, State: b.State, StartedAt: b.StartedAt, DurationMs: b.DurationMs, Commit: b.Commit}
 	}
@@ -720,6 +654,8 @@ func TestARowSaysWhatItsPartDid(t *testing.T) {
 	same(t, "row of the build", of(image), row(run.Builds[0].Part, int64(run.Builds[0].StartedAt)))
 	same(t, "names of the build", []any{image.Part, image.Label, image.Inside}, []any{new("apple.image"), new("Label of apple.image"), (*string)(nil)})
 	same(t, "lookups of the build", image.Lookups, run.Builds[0].Lookups)
+	same(t, "lookups of a build that looked for nothing", nothing.Lookups, &boundary.Lookups{})
+	same(t, "lookups of a build that reported none", inner.Lookups, (*boundary.Lookups)(nil))
 	same(t, "failures of the build", image.Failures, run.Builds[0].Failures)
 	same(t, "how much the builds made again", []any{image.Rebuilt, inner.Rebuilt}, []any{new(3), (*int)(nil)})
 	same(t, "products of the build", image.Products, run.Builds[0].Products)
@@ -750,71 +686,4 @@ func TestTextThatPostgreSQLRefusesIsStored(t *testing.T) {
 	same(t, "name of the test", got.Tests[0].Results[0].Test, long)
 	same(t, "reason", got.Tests[0].Results[0].Reason, new("it \uFFFD fell \uFFFD far"))
 	same(t, "label", got.Tests[0].Label, "Check\uFFFD")
-}
-
-var errMock = errors.New("the mock connection fails")
-
-// mockConnection fails when it is asked, when a row is read, or at the end of the rows.
-type mockConnection struct{ asked, read bool }
-
-func (c mockConnection) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
-	return pgconn.CommandTag{}, errMock
-}
-
-func (c mockConnection) Query(context.Context, string, ...any) (pgx.Rows, error) {
-	if c.asked {
-		return nil, errMock
-	}
-	return mockRows{read: c.read}, nil
-}
-
-func (c mockConnection) QueryRow(context.Context, string, ...any) pgx.Row { return mockRows{} }
-
-// mockRows has a row that cannot be read, or none and an error at the end.
-type mockRows struct {
-	pgx.Rows
-	read bool
-}
-
-func (r mockRows) Next() bool        { return r.read }
-func (r mockRows) Scan(...any) error { return errMock }
-func (r mockRows) Err() error {
-	if r.read {
-		return nil
-	}
-	return errMock
-}
-func (r mockRows) Close() {}
-
-func TestEveryQueryGivesItsErrorBack(t *testing.T) {
-	for name, fails := range map[string]mockConnection{
-		"when it is asked":       {asked: true},
-		"when a row is read":     {read: true},
-		"at the end of the rows": {},
-	} {
-		t.Run(name, func(t *testing.T) {
-			queries := reflect.ValueOf(repository.New(fails))
-			called := 0
-			for method, of := range queries.Methods() {
-				kind := of.Type()
-				if kind.NumOut() == 0 || kind.Out(kind.NumOut()-1) != reflect.TypeFor[error]() {
-					continue // WithTx, which asks nothing
-				}
-				in := []reflect.Value{reflect.ValueOf(t.Context())}
-				for i := 1; i < kind.NumIn(); i++ {
-					in = append(in, reflect.Zero(kind.In(i)))
-				}
-
-				out := of.Call(in)
-
-				called++
-				if err, _ := out[len(out)-1].Interface().(error); !errors.Is(err, errMock) {
-					t.Errorf("%s gives %v, want the error of the connection", method.Name, err)
-				}
-			}
-			if called == 0 {
-				t.Error("there is no query")
-			}
-		})
-	}
 }

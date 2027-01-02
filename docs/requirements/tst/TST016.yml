@@ -10,7 +10,7 @@ rationale: |
   A person would otherwise wait for something that will not come.
 ref: ''
 references:
-- keyword: func TestWhatWillNotStart
+- keyword: func TestHowEverythingEnded
   path: backend/internal/runs/runs_test.go
   sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
   type: file

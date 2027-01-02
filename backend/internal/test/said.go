@@ -9,12 +9,12 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 )
 
-// OrDash is a text, or a dash where there is none.
-func OrDash(s *string) string {
-	if s == nil {
+// OrDash is a value as a text, or a dash where there is none.
+func OrDash[T any](value *T) string {
+	if value == nil {
 		return "-"
 	}
-	return *s
+	return fmt.Sprint(*value)
 }
 
 // Described has a line for each part of a run: its state, whether it is silent, how far a build is and what it works

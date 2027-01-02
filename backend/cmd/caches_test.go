@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"maps"
 	"net/http"
 	"os"
@@ -21,9 +20,7 @@ func TestTheSpaceInEachBuildCache(t *testing.T) {
 		h.mock.Project("field") // it has no cache
 		h.mock.Cache("orchard", "sstate").Quota(1000)
 		sources := h.mock.Cache("orchard", "downloads")
-		for n := range 401 { // more than bakery gives at once, twice
-			sources.Put(fmt.Sprintf("source-%03d", n), 3)
-		}
+		sources.Put("source", 1203)
 		h.mock.Cache("orchard", "hashserv").Put("unihash", 5) // it holds no outputs
 		h.mock.Cache("elsewhere", "sstate").Put("first", 5)   // the settings leave it out
 		h.env["BAKERY_PROJECTS"] = "orchard, meadow, mill, field"

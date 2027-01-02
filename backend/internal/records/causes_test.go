@@ -278,21 +278,23 @@ func TestWhatABuildMadeAgain(t *testing.T) {
 }
 
 func TestEveryStepThatTheCachesCanHoldMakesSoftwareAgain(t *testing.T) {
-	leading := strings.Fields("fetch unpack patch configure compile install")
-	outputs := strings.Fields(`package packagedata package_qa package_write_ipk package_write_deb package_write_rpm populate_sysroot populate_lic recipe_qa
-		deploy deploy_archives deploy_source_date_epoch image_complete image_qa sign_images populate_sdk populate_sdk_ext
-		create_spdx create_runtime_spdx create_package_spdx create_rootfs_spdx create_image_spdx create_image_sbom_spdx`)
-	for _, step := range slices.Concat(leading, outputs) {
+	for _, step := range append([]string{"build"}, makes...) {
+		again, outputs := []string{"lib"}, []boundary.Output{}
+		if step == "build" {
+			again = nil
+		}
+		if slices.Contains(caches, step) {
+			outputs = append(outputs, boundary.Output{Software: "lib", Step: step})
+		}
+
 		got := Detail(lasted(at(0), at(20)), []*bitbake.Call{ran("lib:" + step)}, nil)
 
-		if len(got.Rebuilt) != 1 {
-			t.Errorf("%s: made again %+v, want lib", step, got.Rebuilt)
+		var made []string
+		for _, r := range got.Rebuilt {
+			made = append(made, r.Software)
 		}
-		want := []boundary.Output{}
-		if slices.Contains(outputs, step) {
-			want = append(want, boundary.Output{Software: "lib", Step: step})
-		}
-		same(t, "outputs made again by "+step, got.Outputs, want)
+		same(t, "software made again by "+step, made, again)
+		same(t, "outputs made again by "+step, got.Outputs, outputs)
 	}
 }
 

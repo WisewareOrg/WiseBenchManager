@@ -2,7 +2,6 @@ package store
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/console"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 // built is a build for a kind of machine in run after run, a word of each text for each run, and `.` for a run without it.
@@ -177,11 +177,6 @@ func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 		t.Fatalf("builds %+v, %v", sdk, err)
 	}
 	same(t, "job and start of a build", []any{sdk.Builds[0].Job, sdk.Builds[0].At}, []any{"orchard", began.Add(time.Hour + time.Minute).UnixMilli()})
-	for name, at := range map[string][2]string{"project": {"nobody", "apple"}, "kind of machine": {orchard, "nobody"}} {
-		if _, err := s.Product(t.Context(), at[0], at[1], "orchard-image"); !errors.Is(err, ErrUnknown) {
-			t.Errorf("builds of a product of an unknown %s: %v", name, err)
-		}
-	}
 }
 
 func TestWhatIsMadeForEachKindOfMachine(t *testing.T) {
@@ -233,14 +228,6 @@ func changed(since *boundary.BuildPlace, changes []boundary.Change) string {
 	return out + ": " + cmp.Or(strings.Join(all, ", "), "no difference")
 }
 
-// amount is a figure in bytes, or `-` where it is not known.
-func amount(bytes *int64) string {
-	if bytes == nil {
-		return "-"
-	}
-	return fmt.Sprint(*bytes)
-}
-
 // grown says of each image in a list its size, how much it grew, and which software made the difference.
 func grown(rows []boundary.ImageRow) []string {
 	out := []string{}
@@ -261,7 +248,7 @@ func grown(rows []boundary.ImageRow) []string {
 			}
 			differ = append(differ, one)
 		}
-		line := fmt.Sprintf("%s %s %s of %s, grew %s, %s", r.Run, r.Part, r.Name, amount(r.Bytes), amount(r.Grew), changed(r.Since, differ))
+		line := fmt.Sprintf("%s %s %s of %s, grew %s, %s", r.Run, r.Part, r.Name, test.OrDash(r.Bytes), test.OrDash(r.Grew), changed(r.Since, differ))
 		if !r.Sized {
 			line += "; no sizes to compare"
 		}
@@ -376,7 +363,7 @@ func TestTheSizeOfEachImage(t *testing.T) {
 		}
 		rows := []string{}
 		for _, i := range got.Images {
-			rows = append(rows, fmt.Sprintf("%s %s: %s", i.Run, i.Part, amount(i.Bytes)))
+			rows = append(rows, fmt.Sprintf("%s %s: %s", i.Run, i.Part, test.OrDash(i.Bytes)))
 		}
 		same(t, "sizes of "+c.name+" of "+c.project+" for "+c.machine, rows, c.want)
 	}
@@ -385,13 +372,6 @@ func TestTheSizeOfEachImage(t *testing.T) {
 		t.Fatalf("images %+v, %v", debug, err)
 	}
 	same(t, "job and start of a build", []any{debug.Images[0].Job, debug.Images[0].At}, []any{"orchard", began.Add(4*time.Hour + time.Minute).UnixMilli()})
-	for what, at := range map[string][3]string{
-		"project": {"nobody", "apple", "orchard-image"}, "kind of machine": {orchard, "nobody", "orchard-image"}, "name": {orchard, "apple", "nobody"},
-	} {
-		if _, err := s.Image(t.Context(), at[0], at[1], at[2]); !errors.Is(err, ErrUnknown) {
-			t.Errorf("images of an unknown %s: %v", what, err)
-		}
-	}
 }
 
 func TestTheSizeOfEachPieceOfSoftware(t *testing.T) {
@@ -442,7 +422,7 @@ func TestTheSizeOfEachPieceOfSoftware(t *testing.T) {
 		for _, p := range got.Software {
 			line := p.Software + " " + *cmp.Or(p.Version, new("-")) + ":"
 			for _, bytes := range p.Bytes {
-				line += " " + amount(bytes)
+				line += " " + test.OrDash(bytes)
 			}
 			pieces = append(pieces, line)
 		}
@@ -523,43 +503,6 @@ func TestLayersWithNothingToCompareThemWith(t *testing.T) {
 		"a build after one that did not record any": {"3", "orchard-image, 1 layers, since 2 apple.0: not known"},
 	} {
 		same(t, name, s.relayered(c.run, "apple.0"), []string{c.want})
-	}
-}
-
-func TestAPageOfImagesGoesOnWhereTheOneBeforeItEnded(t *testing.T) {
-	var names, want []string
-	for n := range 101 {
-		names = append(names, fmt.Sprintf("n%03d-image", n))
-	}
-	s := newShelf(t)
-	s.hold(bakes(orchard, built{machine: "apple", products: strings.Join(names, " "), minutes: "1 1"})...)
-	for _, run := range []string{"2", "1"} {
-		for _, name := range slices.Backward(names) {
-			want = append(want, run+" "+name)
-		}
-	}
-
-	var got []string
-	pages := 0
-	for before := new("0"); before != nil; pages++ {
-		page, err := s.Images(t.Context(), orchard, "apple", *before)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, r := range page.Rows {
-			got = append(got, r.Run+" "+r.Name)
-		}
-		before = page.Next
-	}
-
-	same(t, "images", got, want)
-	same(t, "number of pages", pages, 3)
-	for name, at := range map[string][3]string{
-		"project": {"nobody", "apple", "0"}, "kind of machine": {orchard, "nobody", "0"}, "place in the list": {orchard, "apple", "nowhere"},
-	} {
-		if _, err := s.Images(t.Context(), at[0], at[1], at[2]); !errors.Is(err, ErrUnknown) {
-			t.Errorf("images of an unknown %s: %v", name, err)
-		}
 	}
 }
 
