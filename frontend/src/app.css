@@ -124,6 +124,7 @@ main > [role="status"] { margin-bottom: calc(-1 * var(--s2)); }
 @container (min-width: 950px) {
 	.panels { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 	.panels .panel { grid-column: span var(--columns, 12); }
+	.panels > p { grid-column: 1 / -1; }
 }
 .panel > header { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 0 var(--s2) 0 var(--s1); }
 .panel > header > h2 { padding: 0 var(--s2); }
