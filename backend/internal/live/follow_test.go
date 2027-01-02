@@ -352,9 +352,15 @@ func TestWorkWithoutTimesInItsLogFallsSilent(t *testing.T) {
 
 func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 	const oddFile = "lib-1.0-r0 do_package: odd file"
-	for name, c := range map[string]struct{ says, want []string }{
-		"it had given no warning": {nil, nil},
-		"it had given one":        {[]string{"WARNING: " + oddFile}, []string{"1 " + oddFile}},
+	for name, c := range map[string]struct {
+		says  []string
+		ends  func(apple *mock.Baking)
+		state string
+		want  []string
+	}{
+		"it had given no warning":                    {nil, (*mock.Baking).Delete, "unknown", nil},
+		"it had given one":                           {[]string{"WARNING: " + oddFile}, (*mock.Baking).Delete, "unknown", []string{"1 " + oddFile}},
+		"it had given no warning, and then it ended": {nil, func(apple *mock.Baking) { apple.End("SUCCESS") }, "passed", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			onMockClock(t, func(h *reader) {
@@ -366,10 +372,10 @@ func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 				h.mock.Fail("/jenkins/job/apple/1/logText", mock.Lacks)
 				time.Sleep(time.Minute)
 				h.wait()
-				apple.Delete()
+				c.ends(apple)
 				h.wait()
 
-				same(t, "the past", h.runs(orchard), []string{"apple 1 unknown"})
+				same(t, "the past", h.runs(orchard), []string{"apple 1 " + c.state})
 				same(t, "warnings of the build", test.Warned(t, h.finished("apple", "1")), c.want)
 			})
 		})

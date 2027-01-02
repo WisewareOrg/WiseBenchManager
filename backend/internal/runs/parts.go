@@ -24,6 +24,8 @@ type part struct {
 	started, ended, last console.Time
 	// over says that its own work has ended, and open that it went on until its stage ended.
 	over, open bool
+	// told says that a build had ended before its stage did, by what the log shows.
+	told bool
 	// steps are the ids of the steps whose failure is its own.
 	steps []int
 	// calls are the BitBake calls of a build, and inside the test run it was made in.
@@ -106,7 +108,7 @@ func (r *run) split(s *stage) {
 	var tests []*part
 	for i, x := range all {
 		if len(x.calls) > 0 || len(all) == 1 {
-			p := &part{kind: build, stage: s, calls: x.calls, printed: x.printed, steps: x.steps, last: x.last, open: x.session == nil, over: s.over}
+			p := &part{kind: build, stage: s, calls: x.calls, printed: x.printed, steps: x.steps, last: x.last, open: x.session == nil, told: x.session != nil, over: s.over}
 			p.started, p.ended = s.First, s.Last
 			if i > 0 {
 				p.started, p.steps = x.calls[0].Started, x.steps[min(x.before, len(x.steps)):]
@@ -205,11 +207,13 @@ func unused(name string, taken func(string) bool) string {
 func (r *run) within(p *part) {
 	for i, calls := range p.session.Calls {
 		last := calls[len(calls)-1]
+		told := last.Summary != nil || i < len(p.session.Calls)-1 || !p.session.Building
 		b := &part{
 			kind: build, label: "Build", key: r.unused(p.key + ".build"), lane: p.lane, stage: p.stage, inside: p, calls: calls,
 			started: calls[0].Started, ended: cmp.Or(last.Closed, last.Last), last: last.Last,
 			printed: [][]console.Line{p.session.Printed[i]},
-			over:    last.Summary != nil || p.over || i < len(p.session.Calls)-1 || !p.session.Building,
+			over:    told || p.over,
+			told:    told,
 		}
 		r.parts = append(r.parts, b)
 	}
@@ -371,6 +375,10 @@ func (p *part) build() boundary.BuildPart {
 	}
 	if p.stage != nil {
 		out.Warnings = bitbake.Warnings(p.printed...)
+		// It can have given some in what nobody has read.
+		if len(out.Warnings) == 0 && p.stage.Lost && !p.told {
+			out.Warnings = nil
+		}
 	}
 	for _, c := range p.calls {
 		if n := c.Tasks; n != nil {

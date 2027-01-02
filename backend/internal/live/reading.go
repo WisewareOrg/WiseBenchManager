@@ -47,10 +47,11 @@ func (r *reading) more(ctx context.Context, jenkins upstream.Jenkins, job string
 			return from, err
 		}
 	}
-	if err := r.printed(ctx, jenkins, job, number); optional(err) != nil {
+	err := r.printed(ctx, jenkins, job, number)
+	if optional(err) != nil {
 		return from, err
 	}
-	var err error
+	r.console.Lost = err != nil && r.read.More
 	if from.Reported, err = r.staged(ctx, jenkins, at); err != nil {
 		return from, err
 	}

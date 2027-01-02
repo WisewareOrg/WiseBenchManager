@@ -36,6 +36,8 @@ type Stage struct {
 	Skipped bool
 	// Ended says that Jenkins closed the stage, whatever its stage summary says.
 	Ended bool
+	// Lost says that the log went before Jenkins closed the stage in it, so that nobody can read what else it wrote.
+	Lost  bool
 	Steps []Step
 	// First is when it wrote its first line, or got its machine when it had to ask for one, and Last its latest line.
 	First, Last Time
@@ -59,6 +61,8 @@ var (
 type Console struct {
 	// Watched says that it is read while the run goes on, so that a line without a time has the time it arrived at.
 	Watched bool
+	// Lost says that Jenkins no longer has the log, and that it went before all of it was read.
+	Lost bool
 
 	reader reader
 	nodes  map[int]*node
@@ -191,7 +195,7 @@ func (c *Console) block(n *node) int {
 
 // stage is a stage with what the blocks around it say of it.
 func (c *Console) stage(n *node, over bool) Stage {
-	s := Stage{ID: n.id, Name: n.label, Ended: over || c.ended[n.id]}
+	s := Stage{ID: n.id, Name: n.label, Ended: over || c.ended[n.id], Lost: c.Lost && !c.ended[n.id]}
 	for up := range c.around(n.id) {
 		s.Agent = cmp.Or(s.Agent, c.agents[up.id])
 		s.Commit = cmp.Or(s.Commit, c.commits[up.id])
