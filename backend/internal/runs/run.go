@@ -77,9 +77,12 @@ func Ended(result string) boundary.PartState {
 type Reported struct {
 	ID     string `json:"id"`
 	Status string `json:"status"`
-	// Steps are known of a stage that ended FAILED or ABORTED.
+	// Steps are known of a stage that broke off.
 	Steps []ReportedStep `json:"stageFlowNodes"`
 }
+
+// BrokeOff says that the stage failed or was stopped, and so that Jenkins is asked for its steps.
+func (r Reported) BrokeOff() bool { return r.Status == failed || r.Status == aborted }
 
 // ReportedStep is a step of such a stage.
 type ReportedStep struct {

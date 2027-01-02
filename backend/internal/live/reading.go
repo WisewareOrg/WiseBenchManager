@@ -104,7 +104,7 @@ func (r *reading) staged(ctx context.Context, jenkins upstream.Jenkins, at strin
 		return nil, err
 	}
 	for _, s := range described.Stages {
-		if s.Status == "FAILED" || s.Status == "ABORTED" {
+		if s.BrokeOff() {
 			if _, known := r.steps[s.ID]; !known {
 				var stage runs.Reported
 				if err := r.ask(ctx, jenkins, at+"/execution/node/"+s.ID+"/wfapi/describe", &stage); optional(err) != nil {
