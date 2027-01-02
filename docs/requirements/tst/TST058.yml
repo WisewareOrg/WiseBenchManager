@@ -10,7 +10,7 @@ rationale: |
   A single average would hide a short time in which memory ran out.
 ref: ''
 references:
-- keyword: func TestTheLoadOfABuild
+- keyword: func TestTheLoadOfABuild(
   path: backend/internal/records/records_test.go
   sha: f734980d6951361a9896efc810c8036e89b6dc6d80555acb5bc3271cf88c25ab
   type: file
