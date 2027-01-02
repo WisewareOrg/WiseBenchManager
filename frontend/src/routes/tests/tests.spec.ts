@@ -170,14 +170,14 @@ test('lists one set of tests, only those that failed, and more on demand', async
   /** A set that the pipeline calls what the page calls all of them. */
   const host = { part: 'apple.host', label: 'All tests' };
   souschef.answers({
-    [ROWS]: { rows: [row(5, host), failed(4), row(3)], next: 'older' },
+    [ROWS]: { rows: [row(6, host), row(5, host), failed(4), row(3)], next: 'older' },
     [OLDER]: { rows: [failed(2, host), row(1)], next: null },
     [LATEST]: [],
   });
   const sets = list(page).getByRole('group', { name: 'Set', exact: true }).getByRole('button');
   const tests = rows(list(page), 'Tests');
   await page.goto(HERE);
-  await expect(tests).toHaveText([/orchard #5/, /orchard #4/, /orchard #3/]);
+  await expect(tests).toHaveText([/orchard #6/, /orchard #5/, /orchard #4/, /orchard #3/]);
   await expect(sets).toHaveText(['All tests', 'All tests', 'Board tests']);
   await expect(sets.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(press(page, 'All')).toHaveAttribute('aria-pressed', 'true');
@@ -186,13 +186,13 @@ test('lists one set of tests, only those that failed, and more on demand', async
 
   await expect(sets.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(sets.first()).toHaveAttribute('aria-pressed', 'false');
-  await expect(tests).toHaveText([/orchard #5/]);
+  await expect(tests).toHaveText([/orchard #6/, /orchard #5/]);
 
   await press(page, 'Failed only').click();
 
   await expect(press(page, 'Failed only')).toHaveAttribute('aria-pressed', 'true');
   await expect(tests).toHaveCount(0);
-  await expect(list(page), 'it counts those of the set').toContainText('None of the newest 1 failed.');
+  await expect(list(page), 'it counts those of the set').toContainText('None of the newest 2 failed.');
 
   await press(page, 'More').click();
 
@@ -203,16 +203,21 @@ test('lists one set of tests, only those that failed, and more on demand', async
   await expect(tests).toHaveText([/orchard #4/, /orchard #2/]);
 
   await press(page, 'All').click();
-  await expect(tests).toHaveText([/orchard #5/, /orchard #4/, /orchard #3/, /orchard #2/, /orchard #1/]);
+  await expect(tests).toHaveText([6, 5, 4, 3, 2, 1].map((number) => new RegExp(`orchard #${String(number)}`)));
 });
 
 test('says that no test run failed, and offers no choice of sets where there is one', async ({ page, souschef }) => {
-  gives(souschef, [row(2), row(1)]);
+  souschef.answers({ [ROWS]: { rows: [row(1)], next: 'older' }, [LATEST]: [] });
   await page.goto(HERE);
-  await expect(rows(list(page), 'Tests')).toHaveCount(2);
+  await expect(rows(list(page), 'Tests')).toHaveCount(1);
   await expect(list(page).getByRole('group', { name: 'Set', exact: true })).toHaveCount(0);
 
   await press(page, 'Failed only').click();
+
+  await expect(list(page)).toContainText('The newest did not fail.');
+
+  gives(souschef, [row(2), row(1)]);
+  souschef.send('status', status({ history: 2 }));
 
   await expect(list(page)).toContainText('No test failed.');
   await expect(rows(list(page), 'Tests')).toHaveCount(0);

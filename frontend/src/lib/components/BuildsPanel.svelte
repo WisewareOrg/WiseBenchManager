@@ -23,7 +23,8 @@
   /** What is said when there is nothing to list. */
   const none = $derived.by(() => {
     if (rows.length === 0) return 'No build yet.';
-    return onmore ? `None of the newest ${String(rows.length)} failed.` : 'No build failed.';
+    if (!onmore) return 'No build failed.';
+    return rows.length === 1 ? 'The newest did not fail.' : `None of the newest ${String(rows.length)} failed.`;
   });
 </script>
 

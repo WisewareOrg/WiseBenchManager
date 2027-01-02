@@ -32,7 +32,8 @@ them or those that failed. -->
   /** What is said when there is nothing to list. */
   const none = $derived.by(() => {
     if (rows.length === 0) return 'No test yet.';
-    return onmore ? `None of the newest ${String(own.length)} failed.` : 'No test failed.';
+    if (!onmore) return 'No test failed.';
+    return own.length === 1 ? 'The newest did not fail.' : `None of the newest ${String(own.length)} failed.`;
   });
 </script>
 

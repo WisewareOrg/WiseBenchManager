@@ -163,6 +163,12 @@ const unlisted: Record<string, { all: BuildRow[]; next?: string; failedOnly: boo
   },
 };
 for (const [name, { all, next = null, failedOnly, says }] of Object.entries(unlisted)) {
+  'the newest did not fail, and there are older ones': {
+    all: [row(2)],
+    next: 'older',
+    failedOnly: true,
+    says: 'The newest did not fail.',
+  },
   test(`says why no build is listed: ${name}`, async ({ page, souschef }) => {
     souschef.answers({ [ROWS]: { rows: all, next }, [historyOf(IMAGE.name)]: { builds: [] } });
     await page.goto(HERE);

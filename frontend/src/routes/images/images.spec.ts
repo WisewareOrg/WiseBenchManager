@@ -283,23 +283,35 @@ test('shuts an opened image when another is pressed, or the same again', async (
 });
 
 /** Images of which none is known to differ, and what is said in place of a list. */
-const alike: Record<string, { of: Partial<ImageRow>; next?: string; says: string; never: string }> = {
-  'none differs': { of: { grew: 0 }, says: 'No image differs from the one before it.', never: 'left out' },
+const alike: Record<string, { all: ImageRow[]; next?: string; says: string; never: string }> = {
+  'none differs': { all: [imageRow({ grew: 0 })], says: 'No image differs from the one before it.', never: 'left out' },
   'none of the newest differs, and there are older ones': {
-    of: { grew: 0 },
+    all: [imageRow({ run: '3', number: 3, grew: 0 }), imageRow({ grew: 0 })],
     next: 'older',
-    says: 'None of the newest 1 differs from the one before it.',
+    says: 'None of the newest 2 differs from the one before it.',
     never: 'No image differs',
   },
+  'the newest does not differ, and there are older ones': {
+    all: [imageRow({ grew: 0 })],
+    next: 'older',
+    says: 'The newest does not differ from the one before it.',
+    never: 'No image differs',
+  },
+  'the newest are others, and there are older ones': {
+    all: [imageRow({ name: 'bundle' })],
+    next: 'older',
+    says: 'None among the newest.',
+    never: 'differ',
+  },
   'nobody knows whether one differs': {
-    of: { grew: null, sized: false },
+    all: [imageRow({ grew: null, sized: false })],
     says: '1 left out: changes not recorded',
     never: 'No image differs',
   },
 };
-for (const [name, { of, next = null, says, never }] of Object.entries(alike)) {
+for (const [name, { all, next = null, says, never }] of Object.entries(alike)) {
   test(`says why no image is listed: ${name}`, async ({ page, souschef }) => {
-    souschef.answers({ [ROWS]: { rows: [imageRow(of)], next }, [historyOf(IMAGE.name)]: imageHistory() });
+    souschef.answers({ [ROWS]: { rows: all, next }, [historyOf(IMAGE.name)]: imageHistory() });
 
     await page.goto(HERE);
 
