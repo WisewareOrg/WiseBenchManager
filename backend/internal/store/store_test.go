@@ -637,6 +637,14 @@ func TestARowSaysWhatItsPartDid(t *testing.T) {
 	bare := run.Builds[1]
 	bare.Key, bare.StartedAt, bare.Inside, bare.Lookups = "apple.bare", bare.StartedAt-1, nil, &boundary.Lookups{}
 	run.Builds = append(run.Builds, bare)
+	check := &run.Tests[0]
+	for n, letter := range "SEP" {
+		more := resultOf(fmt.Sprintf("test_more_%d", n), letter)
+		more.Order = n + 3
+		check.Results = append(check.Results, more)
+	}
+	check.Total = new(len(check.Results))
+	slices.Reverse(check.Results) // the order they were stored in tells nothing
 	s.hold(run)
 	row := func(p boundary.Part, at int64) boundary.Row {
 		return boundary.Row{Job: "apple", Run: "1", Number: 1, State: p.State, StartedAt: at, DurationMs: p.DurationMs, Commit: p.Commit}
@@ -655,7 +663,7 @@ func TestARowSaysWhatItsPartDid(t *testing.T) {
 		t.Fatalf("test runs on an unknown machine %+v, %v", lost, err)
 	}
 
-	inner, nothing, image, check := builds.Rows[0], builds.Rows[1], builds.Rows[2], tests.Rows[0]
+	inner, nothing, image, tested := builds.Rows[0], builds.Rows[1], builds.Rows[2], tests.Rows[0]
 	of := func(b boundary.BuildRow) boundary.Row {
 		return boundary.Row{Job: b.Job, Run: b.Run, Number: b.Number, State: b.State, StartedAt: b.StartedAt, DurationMs: b.DurationMs, Commit: b.Commit}
 	}
@@ -671,11 +679,15 @@ func TestARowSaysWhatItsPartDid(t *testing.T) {
 	same(t, "how much the builds made again", []any{image.Rebuilt, inner.Rebuilt}, []any{new(3), (*int)(nil)})
 	same(t, "products of the build", image.Products, run.Builds[0].Products)
 	same(t, "test run that holds the other build", inner.Inside, new("apple.check"))
-	same(t, "row of the test run", ofTest(check), row(run.Tests[0].Part, int64(run.Tests[0].StartedAt)))
-	same(t, "strip, in the order the tests ran", check.Strip, []boundary.Strip{
+	same(t, "row of the test run", ofTest(tested), row(check.Part, int64(check.StartedAt)))
+	same(t, "strip, in the order the tests ran", tested.Strip, []boundary.Strip{
 		{Outcome: boundary.ResultOutcomePassed}, {Outcome: boundary.ResultOutcomeFailed, Ms: new(int64(5))},
+		{Outcome: boundary.ResultOutcomeSkipped, Ms: new(int64(5))}, {Outcome: boundary.ResultOutcomeError, Ms: new(int64(5))},
+		{Outcome: boundary.ResultOutcomePassed, Ms: new(int64(5))},
 	})
-	same(t, "failures of the test run", check.Failures, []boundary.TestFailure{{Test: "a.py::test_bad", Name: "test_bad", Reason: new("it fell\nfar")}})
+	same(t, "failures of the test run", tested.Failures, []boundary.TestFailure{
+		{Test: "a.py::test_bad", Name: "test_bad", Reason: new("it fell\nfar")}, {Test: "a.py::test_more_1", Name: "test_more_1", Reason: new("it fell")},
+	})
 	same(t, "row of a test run whose start is not known", ofTest(lost.Rows[0]), row(run.Tests[1].Part, run.Started.UnixMilli()))
 	same(t, "strip of a test run without results", lost.Rows[0].Strip, []boundary.Strip(nil))
 }
