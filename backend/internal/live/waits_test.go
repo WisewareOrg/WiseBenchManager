@@ -97,7 +97,7 @@ func TestWhatWasWaitedForIsShownAndCanBeLookedUp(t *testing.T) {
 
 		rig.Use(run)
 		stage := c.Stage(lane, "check (apple)", "rig1")
-		c.Fail(c.Step(stage, "+ pytest -v checks", "===== test session starts =====", "collected 1 item",
+		c.Fail(c.Step(stage, "+ pytest -v checks", "===== test session starts =====", "collecting ... collected 1 item",
 			"checks/test_a.py::test_bad FAILED [100%]", "===== 1 failed in 1.00s ====="), 1)
 		c.End(stage)
 		h.wait()

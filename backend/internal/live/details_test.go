@@ -135,7 +135,7 @@ func TestEachBuildHasItsOwnArchive(t *testing.T) {
 		run.Keep("records/apple~2.tar.gz", mock.Recorded("0.2", "1"))
 		run.Baked(apple, "debug image (apple)")
 		check := c.Step(c.Stage(apple, "check (apple)", "rig"), append([]string{"+ pytest -v checks", "===== test session starts =====",
-			"collected 1 item", "checks/test_a.py::test_build "}, mock.Bitbake(true)...)...)
+			"collecting ... collected 1 item", "checks/test_a.py::test_build "}, mock.Bitbake(true)...)...)
 		time.Sleep(time.Minute)
 		c.Line(check, "PASSED [100%]")
 		c.Line(check, "===== 1 passed in 60.00s =====")

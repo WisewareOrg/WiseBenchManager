@@ -61,7 +61,7 @@ func (m *Mock) BuiltAndTested(job, source string) *Run {
 	time.Sleep(time.Hour)
 	c.Line(baker, "packed")
 	check := c.Stage(apple, "check (apple)", "rig")
-	c.Fail(c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collected 2 items",
+	c.Fail(c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collecting ... collected 2 items",
 		"checks/quick/test_a.py::test_ok PASSED [ 50%]", "checks/quick/test_a.py::test_bad FAILED [100%]", "===== 1 failed, 1 passed in 9.00s ====="), 1)
 	run.Report(Suite{In: []int{check, apple}, Cases: []Case{
 		{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 2},
@@ -121,7 +121,7 @@ func TaskEnds(software, step string) string {
 
 // Pytest are the lines that a session of two tests starts with.
 func Pytest() []string {
-	return []string{"+ pytest -v checks", "===== test session starts =====", "collected 2 items"}
+	return []string{"+ pytest -v checks", "===== test session starts =====", "collecting ... collected 2 items"}
 }
 
 // TestsOn lets a run test in the lane pear on a machine, and gives the stage and the step of that.

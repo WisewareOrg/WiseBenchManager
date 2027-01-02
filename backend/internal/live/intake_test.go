@@ -136,7 +136,7 @@ func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
 			if fails {
 				result, closing = "FAILED", "1 failed"
 			}
-			step := c.Step(tug, "+ pytest -v seams", "===== test session starts =====", "collected 1 item",
+			step := c.Step(tug, "+ pytest -v seams", "===== test session starts =====", "collecting ... collected 1 item",
 				"seams/test_hem.py::test_holds "+result+" [100%]", "===== "+closing+" in 9.00s =====")
 			if fails {
 				c.Fail(step, 1)
@@ -183,7 +183,7 @@ func TestWhatATestRecordedIsKeptWithItsRun(t *testing.T) {
 		h.start()
 		run := h.mock.Run("apple", orchard)
 		check := run.Console.Stage(run.Console.Branch("apple"), "check (apple)", "rig")
-		run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collected 4 items")
+		run.Console.Step(check, "+ pytest -v checks", "===== test session starts =====", "collecting ... collected 4 items")
 		var cases []mock.Case
 		for _, recorded := range []map[string]string{
 			{"requirement": "REQ-001"},
@@ -343,7 +343,7 @@ func (h *reader) checks(newest, message, tested string) *mock.Run {
 	apple := c.Branch("apple")
 	c.Checkout(apple, newest, message)
 	check := c.Stage(apple, "check (apple)", "rig")
-	c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collected 1 item", "board_commit="+tested,
+	c.Step(check, "+ pytest -v checks/quick", "===== test session starts =====", "collecting ... collected 1 item", "board_commit="+tested,
 		"checks/quick/test_a.py::test_ok PASSED [100%]", "===== 1 passed in 9.00s =====")
 	run.Report(mock.Suite{In: []int{check, apple}, Cases: []mock.Case{
 		{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 2},

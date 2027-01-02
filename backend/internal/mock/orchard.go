@@ -65,12 +65,12 @@ func over(r *Run) {
 	c := r.Console
 	apple := compiled(c, true)
 	unit := c.Stage(apple, "unit (apple)", "bigbox")
-	c.Step(unit, "+ python -m pytest checks/unit_checks -v", "===== test session starts =====", "collected 2 items",
+	c.Step(unit, "+ python -m pytest checks/unit_checks -v", "===== test session starts =====", "collecting ... collected 2 items",
 		"checks/unit_checks/test_x.py::test_a[ORC1] ", "it is ripe", "PASSED [ 50%]",
 		"checks/unit_checks/test_x.py::test_b SKIPPED (no ladder) [100%]", "===== 1 passed, 1 skipped in 3.21s =====")
 	soak := c.Stage(apple, "soak (apple)", "rig1")
 	c.Fail(c.Step(soak, "+ with-rig -- pytest -v checks/soak_dir/", "===== test session starts =====",
-		"collected 3 items / 1 deselected / 2 selected",
+		"collecting ... collected 3 items / 1 deselected / 2 selected",
 		"checks/soak_dir/test_y.py::TestY::test_wet PASSED [ 50%]",
 		"checks/soak_dir/test_y.py::TestY::test_dry FAILED [100%]", "===== FAILURES =====", "_____ TestY.test_dry _____",
 		`    """The barrel stays dry."""`, ">       assert wet == 0", "E       assert 3 == 0", "",
@@ -93,7 +93,7 @@ func stopped(r *Run) {
 	c := r.Console
 	apple := compiled(c, true)
 	c.Abort(c.Step(c.Stage(apple, "unit (apple)", "bigbox"), "+ python -m pytest checks/unit_checks -v",
-		"===== test session starts =====", "collected 2 items",
+		"===== test session starts =====", "collecting ... collected 2 items",
 		"checks/unit_checks/test_x.py::test_a[ORC1] FAILED [ 50%]", "checks/unit_checks/test_x.py::test_b "))
 	r.End("ABORTED")
 }
