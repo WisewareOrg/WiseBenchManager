@@ -29,9 +29,11 @@ func TestFiguresThatCannotBeKept(t *testing.T) {
 				h.mock.Bakes("plum", meadow) // it changes nothing that is stored
 				run := h.mock.Run("apple", orchard)
 				began := time.Now().UnixMilli()
-				s := h.watch("status", "now")
+				s := h.watch("status", "now", "run:clover/1")
 				h.wait()
 				h.assertKeeping(s, "before the trouble", test.FiguresKept)
+				clover := shown[boundary.Run](s, "run:clover/1")
+				same(t, "the past run that the screen shows", clover.State, boundary.PartStatePassed)
 				addresses := slices.Sorted(maps.Keys(h.past()))
 
 				back := trouble(h.t, h.database)
@@ -73,6 +75,7 @@ func TestFiguresThatCannotBeKept(t *testing.T) {
 				if name == "gone" {
 					status = http.StatusServiceUnavailable
 				}
+				same(t, "the page of a past run during the trouble", shown[boundary.Run](s, "run:clover/1"), clover)
 				for _, address := range addresses {
 					same(t, address+" during the trouble", h.status(address), status)
 				}
