@@ -339,10 +339,11 @@ test('draws a value that was zero in every run on the line of its limit of zero'
 
   await opener(zero(page), 'resets').click();
 
-  await expect(graph.locator('.dot')).toHaveCount(2);
+  await expect(graph.getByRole('img')).toHaveCount(2);
   const [foot] = await edges(graph, 'bottom');
+  // The line of a limit has no name of its own, as the dot of each run tells the limit.
   expect(await edges(graph.locator('.bound'), 'top')).toEqual([foot, foot]);
-  expect(await edges(graph.locator('.dot'), 'top')).toEqual([foot, foot]);
+  expect(await edges(graph.getByRole('img'), 'top')).toEqual([foot, foot]);
 });
 
 /** The lists that begin with their first eight rows, and how each gets ten. */
