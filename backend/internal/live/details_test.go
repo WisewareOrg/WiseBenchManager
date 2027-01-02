@@ -1,8 +1,6 @@
 package live_test
 
 import (
-	"log"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -90,15 +88,26 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 	}
 	t.Run("it is damaged or holds too much", func(t *testing.T) {
 		onMockClock(t, func(t *testing.T, h *reader) {
-			for job, pack := range map[string]func(files map[string]string) []byte{
-				"apple": mock.Packed, "pear": func(map[string]string) []byte { return []byte("no archive") },
-				"plum": func(files map[string]string) []byte {
+			logged := test.Logged(t)
+			jobs := map[string]struct {
+				pack   func(files map[string]string) []byte
+				load   string
+				logged int
+			}{
+				"apple": {mock.Packed, "processor 0.5", 0},
+				"pear":  {func(map[string]string) []byte { return []byte("no archive") }, "no load", 1},
+				"plum": {func(files map[string]string) []byte {
 					files["zeros"] = string(make([]byte, 256<<20))
 					return mock.Packed(files)
-				},
-			} {
+				}, "no load", 1},
+				"fig": {func(files map[string]string) []byte {
+					delete(files, "signatures.zst")
+					return mock.Packed(files)
+				}, "processor 0.5", 1},
+			}
+			for job, c := range jobs {
 				run := h.mock.Run(job, orchard)
-				run.Keep(archive, pack(mock.Record("0.5", "1")))
+				run.Keep(archive, c.pack(mock.Record("0.5", "1")))
 				run.Baked(run.Console.Branch("apple"), "compile")
 				run.End("SUCCESS")
 			}
@@ -106,33 +115,12 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 			h.wait()
 			h.wait()
 
-			for job, load := range map[string]string{"apple": "processor 0.5", "pear": "no load", "plum": "no load"} {
-				same(t, "what the build of "+job+" did", test.Did(h.built(job, "1", "apple.compile")), mock.BitbakeDid+"; "+load)
+			for job, c := range jobs {
+				same(t, "what the build of "+job+" did", test.Did(h.built(job, "1", "apple.compile")), mock.BitbakeDid+"; "+c.load)
 				same(t, "how often Jenkins was asked for the archive of "+job, h.mock.Asked("/jenkins/job/"+job+"/1/artifact"), 1)
+				same(t, "how many lines of the log say why that of "+job+" is not read", strings.Count(logged.String(), archive+" of "+job+" #1: "), c.logged)
 			}
-		})
-	})
-	t.Run("only its signatures are damaged", func(t *testing.T) {
-		onMockClock(t, func(t *testing.T, h *reader) {
-			var logged strings.Builder
-			log.SetOutput(&logged)
-			t.Cleanup(func() { log.SetOutput(os.Stderr) })
-			files := mock.Record("0.5", "1")
-			delete(files, "signatures.zst")
-			run := h.mock.Run("apple", orchard)
-			run.Keep(archive, mock.Packed(files))
-			run.Baked(run.Console.Branch("apple"), "compile")
-			run.End("SUCCESS")
-			h.start()
-			h.wait()
-			h.wait()
-
-			same(t, "what the build did", test.Did(h.built("apple", "1", "apple.compile")), mock.BitbakeDid+"; processor 0.5")
-			same(t, "its dependencies", stored(h.past.Graph(t.Context(), "apple", "1", "apple.compile"))(t).Software, []string(nil))
-			same(t, "how often Jenkins was asked for the archive", h.mock.Asked("/jenkins/job/apple/1/artifact"), 1)
-			if got := strings.Count(logged.String(), archive+" of apple #1: the signatures cannot be read"); got != 1 {
-				t.Errorf("%d lines in the log tell of the damaged signatures, want 1:\n%s", got, logged.String())
-			}
+			same(t, "the dependencies of the build without signatures", stored(h.past.Graph(t.Context(), "fig", "1", "apple.compile"))(t).Software, []string(nil))
 		})
 	})
 }
