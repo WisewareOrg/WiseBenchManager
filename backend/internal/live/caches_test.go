@@ -119,6 +119,7 @@ func TestABuildCacheIsLostAndComesBack(t *testing.T) {
 				one, other := h.mock.Cache("orchard", "sstate"), h.mock.Cache("meadow", "sstate")
 				one.Quota(1000)
 				one.Put("first", 100)
+				h.mock.Bakes("pear", orchard)
 				h.start()
 				h.Watch()
 				h.wait()
@@ -147,8 +148,11 @@ func TestABuildCacheIsLostAndComesBack(t *testing.T) {
 							t.Errorf("loss %d: the figure is said to be of %s, want one from the 10 s before %s", n+1, read, lost)
 						}
 					}
+					h.mock.Bakes("clover", meadow).End("SUCCESS")
 					time.Sleep(time.Hour)
 					synctest.Wait()
+					same(t, "what goes on without bakery", h.goingOn(), []string{"pear 1: apple.compile running, silent, 1 of 5, on lib compile", "pear 1: apple.check waiting"})
+					same(t, "how many runs have ended", len(h.runs(meadow)), n+1)
 					same(t, "the lost cache an hour later", test.Space(h.now().Caches)["orchard sstate"], before+", out of date")
 
 					h.mock.Mend(c.lost)

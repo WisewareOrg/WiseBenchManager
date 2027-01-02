@@ -116,6 +116,7 @@ func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			onMockClock(t, func(h *reader) {
+				h.mock.Ended("clover", meadow, "SUCCESS")
 				unread, other := h.mock.Bakes("pear", orchard), h.mock.Bakes("apple", orchard)
 				if !c.seen {
 					h.mock.Fail(c.path, c.how)
@@ -134,6 +135,7 @@ func TestARunThatCannotBeReadLeavesTheOthersAndJenkinsWell(t *testing.T) {
 				same(t, "Jenkins", h.status().Jenkins, boundary.Health{Ok: true})
 				goesOn := []string{"apple 1: apple.compile running, 2 of 5", "apple 1: apple.check waiting"}
 				same(t, "the other run", test.Own(h.goingOn(), "apple 1"), goesOn)
+				same(t, "the past", h.runs(meadow), []string{"clover 1 passed"})
 				if c.seen {
 					same(t, "what was known of the run", test.Own(h.goingOn(), "pear 1"), test.BakingAt("pear 1"))
 				}

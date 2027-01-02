@@ -44,6 +44,7 @@ func TestWhatWasWaitedForIsShownAndCanBeLookedUp(t *testing.T) {
 		c := run.Console
 		c.Plan(mock.PlacedPlan)
 		lane := c.Branch("apple")
+		c.Checkout(lane, mock.Commit, mock.Message)
 		compile := c.Stage(lane, "compile (apple)", "")
 		run.Queue(compile, words)
 		h.wait()
@@ -109,7 +110,7 @@ func TestWhatWasWaitedForIsShownAndCanBeLookedUp(t *testing.T) {
 		same(t, "state of the run", found.State, boundary.PartStateFailed)
 		same(t, "its build, against what was held of it last", found.Builds, last.Builds)
 		same(t, "its test run, against what was held of it last", found.Tests, last.Tests)
-		same(t, "its commit, against what was held of it last", found.Commit, last.Commit)
+		same(t, "its commit", found.Commit, &boundary.Commit{ID: mock.Commit, Message: new(mock.Message)})
 		same(t, "end of the last wait of the test run", int64(found.Tests[0].Waits[1].Until), int64(found.Tests[0].StartedAt))
 	})
 }
@@ -118,6 +119,7 @@ func TestABuildThatIsStoppedPartOfTheWayIsFoundAsItWas(t *testing.T) {
 	onMockClock(t, func(h *reader) {
 		h.start()
 		pear := h.mock.Bakes("pear", orchard)
+		pear.Console.Checkout(pear.Lane, mock.Commit, mock.Message)
 		h.wait()
 		last := h.unfinished("pear", "1")
 
@@ -128,6 +130,7 @@ func TestABuildThatIsStoppedPartOfTheWayIsFoundAsItWas(t *testing.T) {
 
 		found := h.finished("pear", "1")
 		same(t, "its parts", test.Described(found), []string{"pear 1: apple.compile stopped, 1 of 5", "pear 1: apple.check notrun"})
+		same(t, "its commit", found.Commit, &boundary.Commit{ID: mock.Commit, Message: new(mock.Message)})
 		was, is := last.Builds[0], found.Builds[0]
 		same(t, "start and waits of its build", []any{is.StartedAt, is.Waits}, []any{was.StartedAt, was.Waits})
 		test.AssertWaited(t, "what its test run waited for", found.Tests[0].Waits, "part, apple.compile")

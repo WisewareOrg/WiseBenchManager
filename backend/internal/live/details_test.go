@@ -88,18 +88,28 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 			})
 		})
 	}
-	t.Run("it is damaged", func(t *testing.T) {
+	t.Run("it is damaged or holds too much", func(t *testing.T) {
 		onMockClock(t, func(h *reader) {
-			run := h.mock.Run("apple", orchard)
-			run.Keep(archive, []byte("no archive"))
-			run.Baked(run.Console.Branch("apple"), "compile")
-			run.End("SUCCESS")
+			for job, pack := range map[string]func(files map[string]string) []byte{
+				"apple": mock.Packed, "pear": func(map[string]string) []byte { return []byte("no archive") },
+				"plum": func(files map[string]string) []byte {
+					files["zeros"] = string(make([]byte, 256<<20))
+					return mock.Packed(files)
+				},
+			} {
+				run := h.mock.Run(job, orchard)
+				run.Keep(archive, pack(mock.Record("0.5", "1")))
+				run.Baked(run.Console.Branch("apple"), "compile")
+				run.End("SUCCESS")
+			}
 			h.start()
 			h.wait()
 			h.wait()
 
-			same(t, "what the build did", test.Did(h.built("apple", "1", "apple.compile")), mock.BitbakeDid+"; no load")
-			same(t, "how often Jenkins was asked for the archive", h.mock.Asked("/jenkins/job/apple/1/artifact"), 1)
+			for job, load := range map[string]string{"apple": "processor 0.5", "pear": "no load", "plum": "no load"} {
+				same(t, "what the build of "+job+" did", test.Did(h.built(job, "1", "apple.compile")), mock.BitbakeDid+"; "+load)
+				same(t, "how often Jenkins was asked for the archive of "+job, h.mock.Asked("/jenkins/job/"+job+"/1/artifact"), 1)
+			}
 		})
 	})
 	t.Run("only its signatures are damaged", func(t *testing.T) {

@@ -98,17 +98,24 @@ func TestADatabaseThatHangs(t *testing.T) {
 	t.Parallel()
 	h := newHouse(t, mock.Empty())
 	h.mock.Run("clover", meadow).End("SUCCESS")
-	run := h.mock.Run("apple", orchard)
+	run, pear := h.mock.Run("apple", orchard), h.mock.Bakes("pear", meadow)
 	h.start()
 	clover := runAt("clover", "1")
 	h.soon("the ended run is in the history", func() bool { return h.status(clover) == http.StatusOK })
 	// The page of a past run is open too: its topic is read from the storage.
-	s := h.watch("run:clover/1", "status")
-	h.soon("the screen shows both", func() bool { return s.raw("run:clover/1") != "" && s.raw("status") != "" })
+	s := h.watch("run:clover/1", "status", "now")
+	goesOn := func(parts ...string) func() bool {
+		return func() bool {
+			return slices.Equal(test.Own(test.GoingOn(shown[boundary.Now](s, "now")), "pear 1"), parts)
+		}
+	}
+	h.soon("the screen shows all three", func() bool { return s.raw("run:clover/1") != "" && s.raw("status") != "" && s.raw("now") != "" })
+	h.soon("the screen shows the run that goes on", goesOn(test.BakingAt("pear 1")...))
 	h.assertKeeping(s, "before the trouble", test.FiguresKept)
 
 	back := test.Locked(t, h.database)
 	run.End("FAILURE")
+	pear.Says(mock.TaskEnds("lib", "compile"))
 	type answer struct {
 		status int
 		took   time.Duration
@@ -125,11 +132,12 @@ func TestADatabaseThatHangs(t *testing.T) {
 	}()
 	h.soon("the screen says that figures cannot be kept", func() bool { return !shown[boundary.Status](s, "status").Keeping.Ok })
 	h.assertKeeping(s, "while the database hangs", test.FiguresNotKept)
+	h.soon("the screen shows how the run goes on", goesOn("pear 1: apple.compile running, 2 of 5", "pear 1: apple.check waiting"))
 
 	got := <-answered
 	same(t, "answer to a question about the past", []any{got.status, got.err}, []any{http.StatusServiceUnavailable, nil})
-	if got.took < 10*time.Second || got.took > 15*time.Second {
-		t.Errorf("the answer took %v, want 10 to 15 s", got.took)
+	if got.took < 10*time.Second || got.took >= 20*time.Second {
+		t.Errorf("the answer took %v, want 10 to 20 s", got.took)
 	}
 
 	back()

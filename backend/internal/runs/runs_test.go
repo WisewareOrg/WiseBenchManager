@@ -871,24 +871,55 @@ func TestTheResultsOfATestRun(t *testing.T) {
 }
 
 func TestWhatIsSaidOfAResult(t *testing.T) {
-	run := told(t, func(r *mock.Run) {
-		check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
-		r.Console.Step(check, pytest("checks/quick/test_a.py::test_ok PASSED [ 50%]", "checks/quick/test_a.py::TestA::test_bad[X-1] FAILED [100%]",
-			"===== FAILURES =====", "_____ TestB.test_lost _____", "E   it fell", "===== 2 failed, 1 passed in 1.00s =====")...)
-		r.Report(mock.Suite{In: []int{check}, Cases: []mock.Case{{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 1.5}}})
-		r.End("FAILURE")
-	})
-
-	results := only(t, run.Tests).Results
-	slices.SortFunc(results, func(a, b boundary.Result) int { return cmp.Compare(a.Order, b.Order) })
-	var got []string
-	for _, x := range results {
-		got = append(got, x.File+" | "+x.Name)
+	const file = "checks/quick/test_a.py"
+	// Each line is a second after the one before it, and the stage writes the first.
+	ran := pytest(file+"::test_ok ", "warming up", "PASSED [ 25%]", file+"::TestA::test_bad[X-1] ", "FAILED [ 50%]")
+	cut := append(slices.Clone(ran), file+"::test_last ")
+	soFar := []string{
+		file + " | test_ok | from 4 s | 2000 ms", file + " | TestA::test_bad[X-1] | from 7 s | 1000 ms",
+		file + " | test_last | from 9 s | - ms",
 	}
-	same(t, "files and names in the order the tests ran", got, []string{
-		"checks/quick/test_a.py | test_ok", "checks/quick/test_a.py | TestA::test_bad[X-1]", " | TestB::test_lost",
-	})
-	same(t, "how long the first one took, by the report", shared.OrDash(results[0].Ms), "1500")
+	for name, c := range map[string]struct {
+		prints []string
+		report []mock.Case
+		// ends is empty for a run that goes on.
+		ends string
+		want []string
+	}{
+		"a run that goes on": {cut, nil, "", soFar},
+		"a run cut short":    {cut, nil, "ABORTED", soFar},
+		"a run that has ended, with a report": {
+			append(slices.Clone(ran), "===== FAILURES =====", "_____ TestB.test_lost _____", "E   it fell", "===== 2 failed, 2 passed in 1.00s ====="),
+			[]mock.Case{{Class: "checks.quick.test_a", Name: "test_ok", Status: "PASSED", Seconds: 1.5}, {Class: "checks.quick.test_a", Name: "test_told", Status: "PASSED", Seconds: 3}},
+			"FAILURE", []string{
+				file + " | test_ok | from 4 s | 1500 ms", file + " | test_told | from - s | 3000 ms",
+				file + " | TestA::test_bad[X-1] | from 7 s | 1000 ms", " | TestB::test_lost | from - s | - ms",
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := told(t, func(r *mock.Run) {
+				check := r.Console.Stage(r.Console.Branch("apple"), "check (apple)", "bigbox")
+				r.Console.Step(check, c.prints...)
+				r.Report(mock.Suite{In: []int{check}, Cases: c.report})
+				if c.ends != "" {
+					r.End(c.ends)
+				}
+			})
+
+			results := only(t, run.Tests).Results
+			slices.SortFunc(results, func(a, b boundary.Result) int { return cmp.Compare(a.Order, b.Order) })
+			var got []string
+			for _, x := range results {
+				from := "-"
+				if x.StartedAt != 0 {
+					from = fmt.Sprint((int64(x.StartedAt) - mock.Start.UnixMilli()) / 1000)
+				}
+				got = append(got, fmt.Sprintf("%s | %s | from %s s | %s ms", x.File, x.Name, from, shared.OrDash(x.Ms)))
+			}
+			same(t, "file, name, start and length of each test in the order they ran", got, c.want)
+		})
+	}
 }
 
 func TestTheReasonOfEachFailure(t *testing.T) {

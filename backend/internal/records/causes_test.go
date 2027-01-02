@@ -169,6 +169,25 @@ func TestWhyACakeWasMadeAgain(t *testing.T) {
 	}
 }
 
+func TestTwoPiecesAreEachComparedWithABuildOfTheirOwn(t *testing.T) {
+	of := func(flour string) Signatures {
+		return signed(t, nil, task{"flour:compile", "", flour}, task{"bread:package", "flour:compile", ""}, task{"cake:package", "flour:compile", ""})
+	}
+	before := []Signatures{of("CFLAGS=1 SRC_URI=2"), of("CFLAGS=2 SRC_URI=1")}
+	calls := []*bitbake.Call{ran("bread:package", "cake:package")}
+
+	got := Explain(Detail(lasted(at(0), at(20)), calls, nil), calls, of("CFLAGS=2 SRC_URI=2"), func(software string) (int, Signatures) {
+		build := slices.Index([]string{"bread", "cake"}, software)
+		return build, before[build]
+	})
+
+	why := map[string]string{}
+	for _, r := range got {
+		why[r.Software] = because(r)
+	}
+	same(t, "why each was made again", why, map[string]string{"bread": "flour compile: CFLAGS", "cake": "flour compile: SRC_URI"})
+}
+
 func TestWhatABuildLeftUnmade(t *testing.T) {
 	// steps are those of a build in turn, each with how it ended.
 	steps := func(text string) []boundary.BuildStep {
