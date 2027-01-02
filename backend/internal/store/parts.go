@@ -115,17 +115,11 @@ func (r *Run) add(stored repository.PartsOfRow, results []repository.Result, val
 		return errors.Join(err, damaged)
 	}
 	t := boundary.TestRun{Part: p, TestPart: boundary.TestPart{Total: more.Total}}
-	for _, failed := range []bool{true, false} {
-		for _, x := range results {
-			outcome := boundary.ResultOutcome(x.Outcome)
-			if fails(outcome) != failed {
-				continue
-			}
-			t.Results = append(t.Results, boundary.Result{
-				Test: x.Test, File: x.File, Name: x.Name, Outcome: outcome, Order: int(x.Ord), StartedAt: moment(x.Started), Ms: x.Ms,
-				Reason: x.Reason, Values: listed(values[tested{x.Part, x.Ord}]),
-			})
-		}
+	for _, x := range results {
+		t.Results = append(t.Results, boundary.Result{
+			Test: x.Test, File: x.File, Name: x.Name, Outcome: boundary.ResultOutcome(x.Outcome), Order: int(x.Ord), StartedAt: moment(x.Started),
+			Ms: x.Ms, Reason: x.Reason, Values: listed(values[tested{x.Part, x.Ord}]),
+		})
 	}
 	r.Tests = append(r.Tests, t)
 	return err
