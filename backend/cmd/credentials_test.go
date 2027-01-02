@@ -297,8 +297,8 @@ func TestNoCredentialIsToldWhileTheStorageFails(t *testing.T) {
 		"nothing fails":             func(*guarded) func() { return func() {} },
 		"it is gone":                func(g *guarded) func() { return test.Gone(g.t, g.database) },
 		"it refuses":                func(g *guarded) func() { return test.Refused(g.t, g.database) },
-		"its errors name a run":     func(g *guarded) func() { return test.Lack(g.t, g.database, "run") },
-		"its errors name a sign-in": func(g *guarded) func() { return test.Lack(g.t, g.database, "sessions") },
+		"its errors name a run":     func(g *guarded) func() { return test.Lacking(g.t, g.database, "run") },
+		"its errors name a sign-in": func(g *guarded) func() { return test.Lacking(g.t, g.database, "sessions") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			inGuarded(t, func(g *guarded, addresses []string) {

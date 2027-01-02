@@ -44,8 +44,8 @@ func (h *reader) printed(job, run string) map[string][]string {
 func TestWhatTestsSideBySideHaveWritten(t *testing.T) {
 	onMockClock(t, func(h *reader) {
 		const first, second = "checks/test_a.py::test_1", "checks/test_a.py::test_2"
-		on := func(test string, lines ...string) []string {
-			return append([]string{fmt.Sprintf("the run has %s, lines: %d", test, len(lines)), "the output is of " + test}, lines...)
+		on := func(id string, lines ...string) []string {
+			return append([]string{fmt.Sprintf("the run has %s, lines: %d", id, len(lines)), "the output is of " + id}, lines...)
 		}
 		c := h.mock.Run("apple", orchard).Console
 		apple := c.Step(c.Stage(c.Branch("apple"), "check (apple)", "rig1"), append(mock.Pytest(), first+" ")...)
@@ -96,21 +96,21 @@ func TestWhatTestsSideBySideHaveWritten(t *testing.T) {
 }
 
 func TestWhoseLinesTheyAre(t *testing.T) {
-	const test = "checks/test_a.py::test_1"
+	const first = "checks/test_a.py::test_1"
 	building := slices.Concat(mock.Begins(), mock.TaskStarts(1, 5, "kernel", "compile"))
 	nobody := []string{"the run has -, lines: not known", "the output is of -"}
 	for name, c := range map[string]struct{ log, want []string }{
-		"the test has written nothing": {append(mock.Pytest(), test+" "), []string{"the run has " + test + ", lines: 0", "the output is of " + test}},
+		"the test has written nothing": {append(mock.Pytest(), first+" "), []string{"the run has " + first + ", lines: 0", "the output is of " + first}},
 		"words behind the name of the test": {
-			append(mock.Pytest(), test+"[RED] warming up", "warm"),
-			[]string{"the run has " + test + "[RED], lines: 2", "the output is of " + test + "[RED]", "warming up", "warm"},
+			append(mock.Pytest(), first+"[RED] warming up", "warm"),
+			[]string{"the run has " + first + "[RED], lines: 2", "the output is of " + first + "[RED]", "warming up", "warm"},
 		},
 		"a test that builds": {
-			slices.Concat(mock.Pytest(), []string{test + " "}, building),
-			append([]string{fmt.Sprintf("the run has %s, lines: %d", test, len(building)), "the output is of " + test}, building...),
+			slices.Concat(mock.Pytest(), []string{first + " "}, building),
+			append([]string{fmt.Sprintf("the run has %s, lines: %d", first, len(building)), "the output is of " + first}, building...),
 		},
 		"a session that names no test":          {append(mock.Pytest(), "checks/test_a.py .", "who wrote this?"), append(nobody, "not known")},
-		"one test is over and the next not on":  {append(mock.Pytest(), test+" ", "up", "PASSED [ 50%]"), nobody},
+		"one test is over and the next not on":  {append(mock.Pytest(), first+" ", "up", "PASSED [ 50%]"), nobody},
 		"the session has not counted its tests": {mock.Pytest()[:2], nobody},
 		"no session has begun":                  {mock.Pytest()[:1], nobody},
 	} {

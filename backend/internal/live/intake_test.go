@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/boundary"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/limits"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
@@ -192,10 +193,9 @@ func TestAMeasuredValueIsKeptWithItsRun(t *testing.T) {
 		found := h.finished("apple", "1")
 
 		same(t, "the past", h.runs(orchard), []string{"apple 1 passed"})
-		same(t, "what its test measured", found.Tests[0].Results[0].Values, []boundary.Value{{
-			Name: "boot time", Value: 75, Unit: new("s"), Left: new(-0.25), Standing: new(boundary.StandingBeyond),
-			Limits: []boundary.Limit{{Kind: boundary.LimitKindMax, Bound: 60, Requirement: new("SRS012"), Distance: -15}},
-		}})
+		same(t, "what its test measured", found.Tests[0].Results[0].Values, []boundary.Value{limits.Judge(boundary.Value{
+			Name: "boot time", Value: 75, Unit: new("s"), Limits: limits.Of(new(60.0), new("SRS012"), nil, nil),
+		})})
 	})
 }
 

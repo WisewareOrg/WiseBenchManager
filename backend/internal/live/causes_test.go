@@ -80,7 +80,7 @@ func TestWhichBuildARebuildIsComparedWith(t *testing.T) {
 		const first = "/jenkins/job/apple/1"
 		asked := h.mock.Asked(first)
 		h.stop()
-		test.Outdate(t, h.database)
+		test.Outdated(t, h.database)
 		h.start()
 		h.wait()
 		if h.mock.Asked(first) == asked {
@@ -128,7 +128,7 @@ func TestTheStorageFailsWhileCausesAreWorkedOut(t *testing.T) {
 		same(t, "the second run, before its record can be had", h.why("2", "apple"), map[string]string{"cake": test.NotKnown})
 		listed := []string{"apple 2 passed", "apple 1 passed"}
 
-		back := test.Lack(t, h.database, "signature")
+		back := test.Lacking(t, h.database, "signature")
 		h.mock.Mend(archive)
 		h.wait()
 

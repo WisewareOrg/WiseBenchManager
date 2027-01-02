@@ -80,7 +80,7 @@ func (h *house) stocked(start func()) []string {
 	h.t.Helper()
 	h.mock.Cache("orchard", "sstate").Put("first", 100)
 	h.mock.Cache("orchard", "downloads").Put("first", 100)
-	h.mock.Whole("apple", orchard)
+	h.mock.BuiltAndTested("apple", orchard)
 	h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
 	h.mock.Bakes("pear", orchard).TestsOn("rig1")
 	start()

@@ -322,7 +322,7 @@ func TestLogsAndFilesWhileTheStorageIsGone(t *testing.T) {
 
 func TestOnlyATestRunThatGoesOnHasItsOutput(t *testing.T) {
 	onMockClock(t, func(s *site) {
-		s.mock.Whole("apple", orchard)
+		s.mock.BuiltAndTested("apple", orchard)
 		pear := s.mock.Bakes("pear", orchard)
 		check, _ := pear.TestsOn("rig1")
 		goesOn := "/api/runs/pear/1/tests/pear.check/output"

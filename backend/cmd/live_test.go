@@ -92,7 +92,7 @@ func shown[T any](s *screen, topic string) T {
 func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 	inHouse(t, func(h *house) {
 		const file = "checks/test_a.py::"
-		h.mock.Whole("apple", orchard)
+		h.mock.BuiltAndTested("apple", orchard)
 		h.start()
 		h.wait()
 		s := h.watch("status", "now", "run:apple/2")

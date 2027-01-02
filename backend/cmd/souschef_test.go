@@ -219,8 +219,8 @@ func rebuiltAt(project, machine string) string {
 	return "/api/projects/" + url.PathEscape(project) + "/machines/" + url.PathEscape(machine) + "/rebuilt"
 }
 
-func testAt(project, machine, test string) string {
-	return listAt(project, machine, "tests/of", url.PathEscape(test))
+func testAt(project, machine, name string) string {
+	return listAt(project, machine, "tests/of", url.PathEscape(name))
 }
 
 func runAt(job, run string) string {
@@ -396,7 +396,7 @@ func TestTheFiguresStay(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			inHouse(t, func(h *house) {
 				runs := []*mock.Run{
-					h.mock.Whole("apple", orchard), h.mock.Ended("clover", meadow, "SUCCESS"), h.mock.Whole("apple", orchard),
+					h.mock.BuiltAndTested("apple", orchard), h.mock.Ended("clover", meadow, "SUCCESS"), h.mock.BuiltAndTested("apple", orchard),
 				}
 				h.start()
 				h.wait()

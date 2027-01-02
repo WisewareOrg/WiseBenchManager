@@ -49,8 +49,8 @@ func (m *Mock) Ended(job, source, result string) *Run {
 	return run
 }
 
-// Whole is a run that builds an image for apple and tests there, which starts now and ends an hour later with a failed test.
-func (m *Mock) Whole(job, source string) *Run {
+// BuiltAndTested is a run that builds an image for apple and tests there, which starts now and ends an hour later with a failed test.
+func (m *Mock) BuiltAndTested(job, source string) *Run {
 	run := m.Run(job, source)
 	c := run.Console
 	apple := c.Branch("apple")
