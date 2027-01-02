@@ -2,8 +2,8 @@
 them or those that failed. -->
 <script lang="ts">
   import type { TestRow as Row } from '#lib/boundary';
-  import { pressed } from '#lib/builds';
   import { meaningsOf } from '#lib/results';
+  import { pressed } from '#lib/rows';
   import Key from './Key.svelte';
   import Panel from './Panel.svelte';
   import Switch from './Switch.svelte';

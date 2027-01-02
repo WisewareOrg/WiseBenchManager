@@ -1,4 +1,5 @@
-<!-- @component Why a test or a step failed, or that no reason was recorded. Of a long reason only the beginning is shown until the rest is asked for. -->
+<!-- @component Why a test or a step failed, or that no reason was recorded. Of a long reason only the beginning is shown
+until the rest is asked for. -->
 <script lang="ts">
   const { reason }: { reason: string | null } = $props();
   const text = $derived(reason ?? 'reason not recorded');

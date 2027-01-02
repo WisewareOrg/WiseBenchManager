@@ -1,7 +1,7 @@
 <!-- @component The past builds for one kind of machine, the newest first: all of them, or those that failed. -->
 <script lang="ts">
   import type { BuildRow as Row } from '#lib/boundary';
-  import { pressed } from '#lib/builds';
+  import { pressed } from '#lib/rows';
   import BuildRow from './BuildRow.svelte';
   import Panel from './Panel.svelte';
   import Switch from './Switch.svelte';

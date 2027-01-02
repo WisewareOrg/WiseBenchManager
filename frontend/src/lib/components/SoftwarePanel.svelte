@@ -1,8 +1,8 @@
 <!-- @component The software in an image by its size, each piece with how it changed from image to image. -->
 <script lang="ts">
   import type { ImageHistory, SoftwareHistory } from '#lib/boundary';
-  import { pressed } from '#lib/builds';
   import { count, growth, size } from '#lib/format';
+  import { pressed } from '#lib/rows';
   import { asOf, latestSized, type ListView, pieceSizes, span } from '#lib/sizes';
   import Icon from './Icon.svelte';
   import Panel from './Panel.svelte';

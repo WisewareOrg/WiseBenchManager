@@ -2,8 +2,8 @@
 run. -->
 <script lang="ts">
   import type { Margin } from '#lib/boundary';
-  import { pressed } from '#lib/builds';
   import { count } from '#lib/format';
+  import { pressed } from '#lib/rows';
   import { limitMeanings, marginKey } from '#lib/values';
   import Key from './Key.svelte';
   import LeftLine from './LeftLine.svelte';

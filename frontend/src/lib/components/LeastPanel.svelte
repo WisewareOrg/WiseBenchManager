@@ -2,10 +2,10 @@
 opens to every run of the test. -->
 <script lang="ts">
   import type { Reliability } from '#lib/boundary';
-  import { pressed } from '#lib/builds';
   import { count, share } from '#lib/format';
   import { runAt } from '#lib/names';
   import { meaningsOf } from '#lib/results';
+  import { pressed } from '#lib/rows';
   import Icon from './Icon.svelte';
   import Key from './Key.svelte';
   import OutcomeCell from './OutcomeCell.svelte';

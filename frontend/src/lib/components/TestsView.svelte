@@ -3,8 +3,8 @@ them, or found there from its bar or from a value that it measured. -->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import type { Run, TestRun } from '#lib/boundary';
-  import { pressed } from '#lib/builds';
   import type { Named } from '#lib/names';
+  import { pressed } from '#lib/rows';
   import LimitsPanel from './LimitsPanel.svelte';
   import OutcomePanel from './OutcomePanel.svelte';
   import PartPanel from './PartPanel.svelte';

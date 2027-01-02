@@ -2,8 +2,9 @@
 most first. -->
 <script lang="ts">
   import type { Output } from '#lib/boundary';
-  import { outputsOf, pressed } from '#lib/builds';
+  import { outputsOf } from '#lib/builds';
   import { count } from '#lib/format';
+  import { pressed } from '#lib/rows';
   import Icon from './Icon.svelte';
   import Panel from './Panel.svelte';
 

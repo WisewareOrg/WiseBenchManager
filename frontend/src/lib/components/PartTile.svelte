@@ -4,7 +4,7 @@ it is busy with or waits for. -->
   import { resolve } from '$app/paths';
   import type { Run } from '#lib/boundary';
   import { duration, share, silentFor, since } from '#lib/format';
-  import { holderName, isBuild, type Named, resultName } from '#lib/names';
+  import { holderName, isBuild, type Named, resultName, stepName } from '#lib/names';
   import { done, fails, progress } from '#lib/results';
   import { livePage } from '#lib/paths';
   import Mark from './Mark.svelte';
@@ -36,7 +36,7 @@ it is busy with or waits for. -->
     if (part.state !== 'running') return [];
     const all = isBuild(part)
       ? part.working.map(({ software, step, since: from }) => ({
-          what: `${software} ${step.replaceAll('_', ' ')}`,
+          what: `${software} ${stepName(step)}`,
           from,
         }))
       : (part.results ?? [])

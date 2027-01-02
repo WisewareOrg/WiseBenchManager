@@ -1,7 +1,7 @@
 <!-- @component The past images of one name, the newest first: those that differ from the one before, or all. -->
 <script lang="ts">
   import type { ImageRow as Row } from '#lib/boundary';
-  import { pressed } from '#lib/builds';
+  import { pressed } from '#lib/rows';
   import ImageRow from './ImageRow.svelte';
   import Panel from './Panel.svelte';
   import Switch from './Switch.svelte';

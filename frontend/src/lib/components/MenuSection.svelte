@@ -4,8 +4,8 @@ open to a single page is a link to that page. -->
   import type { Snippet } from 'svelte';
   import { resolve } from '$app/paths';
   import type { ProjectEntry } from '#lib/boundary';
-  import { pressed } from '#lib/builds';
   import { getFrame, type Kind, type Section } from '#lib/frame.svelte';
+  import { pressed } from '#lib/rows';
   import Icon from './Icon.svelte';
   import MenuFold from './MenuFold.svelte';
   import MenuKind from './MenuKind.svelte';

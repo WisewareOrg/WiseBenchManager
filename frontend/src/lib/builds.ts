@@ -39,9 +39,6 @@ export function ticks(length: number): number[] {
 export const area = (shares: Array<number | null>): string =>
   shares.map((share, i) => (share === null ? '' : `M${String(i)} 100V${String(100 - share * 100)}h1V100z`)).join('');
 
-/** The row that is open once one is pressed: that one, or none when it was open before. */
-export const pressed = (open: string, row: string): string => (open === row ? '' : row);
-
 /** What the colours of steps mean. */
 export const COLOURS: Array<{ word: string; colour: string }> = [
   { word: 'made again', colour: 'amount' },

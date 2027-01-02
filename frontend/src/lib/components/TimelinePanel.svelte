@@ -3,7 +3,8 @@ piece of software. A moment can be pointed at, which reads out what was in use t
 <script lang="ts">
   import type { Build, BuildDetail } from '#lib/boundary';
   import { duration, share } from '#lib/format';
-  import { COLOURS, colourOf, pieces, pressed, ticks } from '#lib/builds';
+  import { COLOURS, colourOf, pieces, ticks } from '#lib/builds';
+  import { pressed } from '#lib/rows';
   import Key from './Key.svelte';
   import LoadGraph from './LoadGraph.svelte';
   import Panel from './Panel.svelte';
