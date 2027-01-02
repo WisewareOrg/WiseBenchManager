@@ -1,25 +1,21 @@
-active: true
+active: false
 derived: false
 header: |
-  Times not recorded
+  Pending: Times not recorded
 level: 2.14.2
 links:
-- SRS081: Z5iog14UrXkSXp3EiSV7LQ38WIKseRxAic89bmPIrmg=
+- SRS081: cEP7aB2hXQ8C5zrb9Gk8JN_DTXQyRrJ7zoMklSBBJns=
 normative: true
 rationale: |
-  A made-up time would send a person looking at the wrong moment.
+  A made-up time would send a person looking at the wrong moment. It waits for its test, due in pull
+  request #236.
 ref: ''
-references:
-- keyword: says all that is known of an opened test
-  path: frontend/src/routes/run.spec.ts
-  sha: e1c1da2b2a907190323423b0170e78a9bf4ea3ebd8b562ce09102c054408396a
-  type: file
-reviewed: q2Z85rNgJSvmY5Xx-brTmQNaZHygjP3lY5VyeMfxhWM=
+reviewed: 4KhOUE-58DqoQPvNoB2af1cOjZD_j5g10t7MY4uIPEU=
 status: accepted
 text: |
-  Given a test of which only the length was recorded, and one of which neither the start nor the
-  length was. Look at each. Expect the length that was recorded to be shown, and no time for what
-  was not.
+  Given a test of which only the start was recorded, one of which only the length was, and one of
+  which neither was. Look at each. Expect what was recorded to be shown, and no time for what was
+  not.
 verification-justification: |
   Test. It settles that no time is made up; it does not say why one was not recorded.
 verification-method: test

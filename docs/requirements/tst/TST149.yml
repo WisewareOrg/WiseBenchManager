@@ -4,19 +4,19 @@ header: |
   Pending: Damaged and oversized files
 level: 2.16.1
 links:
-- SRS083: vL01j6Z8pYYs9n09WnIF05tb3V9p5cy9IUM2_efVtg0=
+- SRS083: jZ3yQ5fMX2cXcAq8Fky6leeo0qdBWzQTOx9HUi-yBf8=
 normative: true
 rationale: |
   A few bytes can unpack to more than any machine can hold. It waits for its test, due in pull
   request #236.
 ref: ''
-reviewed: BQD5bCPvI6xp7Vr-S2hCwM8ii_4r7Z1sbHQYwY14odg=
+reviewed: OFSwCCJHGKSPRlsN6UgoamCQGCJlgCi2WgEzdvTRSUc=
 status: accepted
 text: |
   Given finished runs whose files are whole, one whose files are damaged, and one whose files unpack
   to more than Souschef can hold. Look at the runs. Expect all of them to be shown, the last two
   with everything that does not come from those files.
 verification-justification: |
-  Test. It settles that such files cost no more than what they hold; it does not cover every way in
-  which a file can be damaged.
+  Test. It settles that such files cost no more than what they hold; it does not settle how much
+  Souschef has to be able to hold.
 verification-method: test

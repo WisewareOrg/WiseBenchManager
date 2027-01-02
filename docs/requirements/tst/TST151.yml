@@ -1,0 +1,22 @@
+active: false
+derived: false
+header: |
+  Pending: Same name in two files
+level: 2.17.1
+links:
+- SRS084: ijtfp4-rEIDB8n68rlcc7Wv7E7e0sfV7QZ5wLyQpNjo=
+normative: true
+rationale: |
+  A name alone looks complete, so nobody notices that it stands for two tests. It waits for its
+  test, due in pull request #236.
+ref: ''
+reviewed: uVLjhLdOCcckG9-HEbn-NmYImZAzVvW73Ln-ArBRXZA=
+status: accepted
+text: |
+  Given test runs of one project in which two tests of the same name from different files failed,
+  and a failed test whose file was not recorded. Look at every list that shows tests with their
+  results. Expect each of them with its name, and the first two each with its own file.
+verification-justification: |
+  Test. It settles that tests of different files are told apart; it does not cover files of one name
+  in different folders, nor tests of one name in different classes of a file.
+verification-method: test

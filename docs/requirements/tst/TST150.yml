@@ -1,22 +1,24 @@
 active: false
 derived: false
 header: |
-  Pending: Servers that do not answer
+  Pending: Servers that cannot be read
 level: 2.16.2
 links:
-- SRS083: vL01j6Z8pYYs9n09WnIF05tb3V9p5cy9IUM2_efVtg0=
+- SRS083: jZ3yQ5fMX2cXcAq8Fky6leeo0qdBWzQTOx9HUi-yBf8=
 normative: true
 rationale: |
   A server that takes a question and never answers can hold up everything that waits for it, which
   one that refuses does not. It waits for its test, due in pull request #236.
 ref: ''
-reviewed: 53rgo87mzzF6vwcWvZIQQIkIjKF2XMRNLZKwUkZfoGI=
+reviewed: 8k9Wk-zXX8Kc8SAmF-Zn941BtE9TInG30gTqcK8l_RE=
 status: accepted
 text: |
-  Given finished and unfinished runs. Let the CI server give no answer about one of them, and then
-  about any. Once it is back, let the cache server give no answer, and then the storage. Look at the
-  runs each time. Expect everything known of the unfinished runs to be shown throughout, and the
-  finished ones whenever the storage answers.
+  Given finished and unfinished runs. Let the CI server give no answer about one of them, then no
+  answer about any, and then answers that cannot be understood. Once it is back, let the cache
+  server give no answer and then such answers, and after that let the storage give no answer. Look
+  at the runs each time. Expect everything known of the unfinished runs to be shown throughout, and
+  the finished ones whenever the storage answers.
 verification-justification: |
-  Test. It settles one server at a time; it does not cover several that fail together.
+  Test. It settles one server at a time; it does not cover several that fail together, nor the
+  provider, which tells nothing about the runs.
 verification-method: test

@@ -4,7 +4,7 @@ header: |
   Same test on two kinds of machine
 level: 2.15.1
 links:
-- SRS082: fVIe-m-DzVlskHN-KHYdsiModgdDMil403JZBAViTG8=
+- SRS082: 6Gu6sLXb-_15lccXedMcH00XDBhgiCif-DxDQp5PsRs=
 normative: true
 rationale: |
   A log in which one test stands twice easily leads to the wrong one.

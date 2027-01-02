@@ -4,7 +4,7 @@ header: |
   Place not known, and log deleted
 level: 2.15.2
 links:
-- SRS082: fVIe-m-DzVlskHN-KHYdsiModgdDMil403JZBAViTG8=
+- SRS082: 6Gu6sLXb-_15lccXedMcH00XDBhgiCif-DxDQp5PsRs=
 normative: true
 rationale: |
   A way that ends at the wrong lines, or at nothing, is worse than none.

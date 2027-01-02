@@ -10,12 +10,12 @@ rationale: |
   Souschef reads whatever a run has left behind, from servers that can fail, and one of these must
   not take away what has nothing to do with it.
 ref: ''
-reviewed: YJU44Mu7srpm1CGH7TBFkMO27VhaKSxw1_-YmPfyQGw=
+reviewed: cNDfrr2MyiLIA-ZTMTiKI6e09YMY6DsUOOT1n83ht-E=
 status: accepted
 text: |
-  While the files of one run are damaged or unpack to more than Souschef can hold, or a server that
-  Souschef reads from does not answer, Souschef shall go on showing everything about the runs that
-  does not come from there.
+  While the files of one run are damaged or unpack to more than Souschef can hold, or Souschef
+  cannot read one of the servers it reads from, it shall go on showing everything about the runs
+  that it still has or can read elsewhere.
 verification-justification: |
   Test. Its checks give Souschef such files and such servers. A log or a file that is itself too
   large to fetch is not covered: it can use up the memory of Souschef, which SECURITY.md accepts.
