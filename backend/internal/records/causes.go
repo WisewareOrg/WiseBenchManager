@@ -2,7 +2,6 @@ package records
 
 import (
 	"cmp"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -151,19 +150,19 @@ func Unmade(state boundary.PartState, did, now boundary.BuildDetail, software st
 }
 
 // Explain gives what a build made again, with every change that set each piece off. Before gives the signatures of the build
-// that a piece is compared with, which are nil when there is none. A piece that is explained already stays as it is.
-func Explain(of boundary.BuildDetail, calls []*bitbake.Call, now Signatures, before func(software string) Signatures) []boundary.Rebuilt {
+// that a piece is compared with, which are nil when there is none, and a number that tells that build from the others. A piece
+// that is explained already stays as it is.
+func Explain(of boundary.BuildDetail, calls []*bitbake.Call, now Signatures, before func(software string) (int, Signatures)) []boundary.Rebuilt {
 	steps := tasks(calls)
 	// Most pieces are compared with the same build, and then share what was found out about its tasks.
-	known := map[uintptr]map[Task][]string{}
+	known := map[int]map[Task][]string{}
 	out := slices.Clone(of.Rebuilt)
 	for i := range out {
 		r := &out[i]
 		if r.Causes != nil {
 			continue
 		}
-		was := before(r.Software)
-		build := reflect.ValueOf(was).Pointer()
+		build, was := before(r.Software)
 		if known[build] == nil {
 			known[build] = map[Task][]string{}
 		}

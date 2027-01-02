@@ -45,18 +45,18 @@ func (i *intake) explain(ctx context.Context, run store.Run, project string, cal
 		}
 		slices.SortStableFunc(before, func(a, b earlier) int { return b.Started.Compare(a.Started) })
 		did := run.Details[b.Key]
-		did.Rebuilt = records.Explain(did, calls[b.Key], signatures, func(software string) records.Signatures {
-			for _, e := range before {
+		did.Rebuilt = records.Explain(did, calls[b.Key], signatures, func(software string) (int, records.Signatures) {
+			for n, e := range before {
 				if records.Unmade(e.State, e.Did, did, software) {
 					continue
 				}
 				of, err := e.signatures()
 				errs = append(errs, err)
 				if of.Has(software) {
-					return of
+					return n, of
 				}
 			}
-			return nil
+			return len(before), nil
 		})
 		run.Details[b.Key] = did
 		own[machine] = append(own[machine], earlier{

@@ -153,9 +153,9 @@ func TestWhyACakeWasMadeAgain(t *testing.T) {
 			did := Detail(lasted(at(0), at(20)), calls, nil)
 			took := int64(len(c.steps)) * 1000
 
-			got := Explain(did, calls, c.now, func(software string) Signatures {
+			got := Explain(did, calls, c.now, func(software string) (int, Signatures) {
 				asked = append(asked, software)
-				return c.before
+				return 0, c.before
 			})
 
 			if len(got) != 1 || got[0].Software != "cake" || got[0].Ms == nil || *got[0].Ms != took {
