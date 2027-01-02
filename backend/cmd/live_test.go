@@ -1,14 +1,12 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -50,19 +48,10 @@ func (h *house) watch(topics ...string) *screen {
 	h.screens = append(h.screens, s)
 	go func() {
 		defer res.Body.Close() //nolint:errcheck // the browser has left
-		lines := bufio.NewScanner(res.Body)
-		lines.Buffer(nil, 1<<24)
-		for lines.Scan() {
-			text, sent := strings.CutPrefix(lines.Text(), "data: ")
-			var message struct {
-				Topic   string
-				Payload json.RawMessage
-			}
-			if sent && json.Unmarshal([]byte(text), &message) == nil {
-				s.mu.Lock()
-				s.latest[message.Topic] = message.Payload
-				s.mu.Unlock()
-			}
+		for topic, payload := range test.Messages(h.t, res.Body) {
+			s.mu.Lock()
+			s.latest[topic] = payload
+			s.mu.Unlock()
 		}
 	}()
 	return s

@@ -1,7 +1,6 @@
 package web_test
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -158,14 +157,8 @@ func (s *site) told(topics ...string) map[string]string {
 	}
 	defer res.Body.Close() //nolint:errcheck // the browser has left
 	out := map[string]string{}
-	for lines := bufio.NewScanner(res.Body); lines.Scan(); {
-		var message struct {
-			Topic   string
-			Payload json.RawMessage
-		}
-		if text, sent := strings.CutPrefix(lines.Text(), "data: "); sent && json.Unmarshal([]byte(text), &message) == nil {
-			out[message.Topic] = string(message.Payload)
-		}
+	for topic, payload := range test.Messages(s.t, res.Body) {
+		out[topic] = string(payload)
 	}
 	return out
 }

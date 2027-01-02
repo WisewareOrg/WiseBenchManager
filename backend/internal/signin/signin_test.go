@@ -78,21 +78,6 @@ func browser(t *testing.T, m *mock.Provider, more map[string]string) *http.Clien
 	return client
 }
 
-func read(t *testing.T, res *http.Response, err error) (int, string) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := res.Body.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return res.StatusCode, string(body)
-}
-
 func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing(t *testing.T) {
 	const in = "inside /builds?x=1"
 	type account struct {
@@ -151,11 +136,11 @@ func TestWhomTheProviderSignsInAndTheGroupsAllowGetsWhereTheyWereGoing(t *testin
 
 				res, err := client.PostForm(here+"/auth/login", url.Values{"to": {"/builds?x=1"}})
 
-				if _, body := read(t, res, err); !strings.Contains(body, written(c.want)) {
+				if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(c.want)) {
 					t.Errorf("got %s, want %q in it", body, c.want)
 				}
 				res, err = client.Get(here + "/api/x")
-				status, body := read(t, res, err)
+				status, body := test.Arrived(t, res, err)
 				if (status == http.StatusOK) != (c.want == in) {
 					t.Errorf("a question for data after it: %d %s", status, body)
 				}
@@ -180,26 +165,26 @@ func TestAnAnswerCountsOnlyInTheBrowserThatAsked(t *testing.T) {
 		return nil
 	}
 	res, err := client.PostForm(here+"/auth/login", url.Values{})
-	read(t, res, err)
+	test.Arrived(t, res, err)
 	back := res.Header.Get("Location")
 	res, err = (&http.Client{Transport: client.Transport}).Get(back)
-	if status, body := read(t, res, err); status != http.StatusForbidden || !strings.Contains(body, written(tooLate)) {
+	if status, body := test.Arrived(t, res, err); status != http.StatusForbidden || !strings.Contains(body, written(tooLate)) {
 		t.Errorf("another browser: %d %s", status, body)
 	}
 	res, err = (&http.Client{Transport: client.Transport}).Get(here + "/auth/callback?code=code")
-	if _, body := read(t, res, err); !strings.Contains(body, written(tooLate)) {
+	if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(tooLate)) {
 		t.Errorf("another browser, and no state: %s", body)
 	}
 	res, err = client.Get(here + "/auth/callback?code=code&state=other")
-	if _, body := read(t, res, err); !strings.Contains(body, written(tooLate)) {
+	if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(tooLate)) {
 		t.Errorf("another state: %s", body)
 	}
 	res, err = client.Get(back + "&error=access_denied")
-	if _, body := read(t, res, err); !strings.Contains(body, written(refused)) {
+	if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(refused)) {
 		t.Errorf("cancelled: %s", body)
 	}
 	res, err = client.Get(back)
-	if _, body := read(t, res, err); !strings.Contains(body, written(tooLate)) {
+	if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(tooLate)) {
 		t.Errorf("a second time: %s", body)
 	}
 }
@@ -233,10 +218,10 @@ func TestAProviderThatIsBackIsAskedAgain(t *testing.T) {
 	client := browser(t, m, nil)
 	m.Broken = "/.well-known/openid-configuration"
 	res, err := client.PostForm(here+"/auth/login", url.Values{})
-	read(t, res, err)
+	test.Arrived(t, res, err)
 	m.Broken = ""
 	res, err = client.PostForm(here+"/auth/login", url.Values{})
-	if _, body := read(t, res, err); body != "inside /" {
+	if _, body := test.Arrived(t, res, err); body != "inside /" {
 		t.Error(body)
 	}
 }
@@ -260,9 +245,9 @@ func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo(t *testing.T) {
 
 			res, err := client.PostForm(here+"/auth/no-password", url.Values{})
 
-			status, body := read(t, res, err)
+			status, body := test.Arrived(t, res, err)
 			res, err = client.PostForm(here+"/no-such-address", url.Values{})
-			if s, b := read(t, res, err); s != status || b != body || s != http.StatusUnauthorized {
+			if s, b := test.Arrived(t, res, err); s != status || b != body || s != http.StatusUnauthorized {
 				t.Errorf("%d %s, another address %d %s", status, body, s, b)
 			}
 		})
@@ -292,7 +277,7 @@ func TestTheCookieOfASignInOverHTTPS(t *testing.T) {
 
 	res, err := client.PostForm(here+"/auth/no-password", url.Values{})
 
-	read(t, res, err)
+	test.Arrived(t, res, err)
 	given := res.Cookies()
 	if len(given) != 1 || given[0].Value == "" {
 		t.Fatalf("the sign-in gives the cookies %v, want one", given)
@@ -313,7 +298,7 @@ func signedIn(t *testing.T, way string) *person {
 	t.Helper()
 	p := &person{t: t, client: browser(t, mock.NewProvider(provided, "secret"), map[string]string{"SOUSCHEF_DEV_LOGIN": "1"})}
 	res, err := p.client.PostForm(here+way, url.Values{})
-	if _, body := read(t, res, err); body != "inside /" {
+	if _, body := test.Arrived(t, res, err); body != "inside /" {
 		t.Fatalf("the sign-in gives %s", body)
 	}
 	at, err := url.Parse(here)
@@ -340,7 +325,7 @@ func (p *person) asks() int {
 	}
 	r.AddCookie(p.token)
 	res, err := (&http.Client{Transport: p.client.Transport}).Do(r)
-	status, _ := read(p.t, res, err)
+	status, _ := test.Arrived(p.t, res, err)
 	return status
 }
 
@@ -367,13 +352,13 @@ func TestAfterSigningOutTheOldSignInIsWorthNothing(t *testing.T) {
 			}
 
 			res, err := p.client.PostForm(here+"/auth/logout", url.Values{})
-			read(t, res, err)
+			test.Arrived(t, res, err)
 
 			if status := p.asks(); status != http.StatusUnauthorized {
 				t.Errorf("a question for data with the old sign-in gives %d, want %d", status, http.StatusUnauthorized)
 			}
 			res, err = p.client.Get(here + "/api/x")
-			if status, _ := read(t, res, err); status != http.StatusUnauthorized {
+			if status, _ := test.Arrived(t, res, err); status != http.StatusUnauthorized {
 				t.Errorf("a question for data from the same browser gives %d, want %d", status, http.StatusUnauthorized)
 			}
 		})

@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 // as makes the browser one that has these cookies and no other.
@@ -34,7 +36,8 @@ func TestWhoGetsData(t *testing.T) {
 		for who, cookies := range map[string][]*http.Cookie{"who never signed in": nil, "with a forged sign-in": forged, "whose sign-in has ended": ended} {
 			h.as(cookies)
 			// A page asks this to learn that its sign-in has ended.
-			status, _ := h.read(h.browser.Head(h.at + "/api/projects"))
+			res, err := h.browser.Head(h.at + "/api/projects")
+			status, _ := test.Arrived(t, res, err)
 			same(t, "the head of /api/projects for somebody "+who, status, http.StatusUnauthorized)
 			for _, address := range append([]string{"/api/live?t=status&t=now&t=run:pear/1"}, addresses...) {
 				status, body := h.get(address)
@@ -74,7 +77,7 @@ func TestEachPageIsSentForNoOtherWebsiteToShow(t *testing.T) {
 			}
 			req.Header.Set("Accept", "text/html")
 			res, err := h.browser.Do(req)
-			status, body := h.read(res, err)
+			status, body := test.Arrived(t, res, err)
 			return []any{status, body == "the pages", res.Header.Get("Content-Security-Policy")}
 		}
 

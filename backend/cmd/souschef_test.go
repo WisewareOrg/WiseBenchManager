@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
 	"maps"
 	"net/http"
@@ -150,28 +149,13 @@ func (h *house) wait() {
 func (h *house) get(address string) (status int, body string) {
 	h.t.Helper()
 	res, err := h.browser.Get(h.at + address)
-	return h.read(res, err)
+	return test.Arrived(h.t, res, err)
 }
 
 func (h *house) post(address string) (status int, body string) {
 	h.t.Helper()
 	res, err := h.browser.PostForm(h.at+address, nil)
-	return h.read(res, err)
-}
-
-func (h *house) read(res *http.Response, err error) (status int, body string) {
-	h.t.Helper()
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	text, err := io.ReadAll(res.Body)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	if err := res.Body.Close(); err != nil {
-		h.t.Fatal(err)
-	}
-	return res.StatusCode, string(text)
+	return test.Arrived(h.t, res, err)
 }
 
 func (h *house) status(address string) int {
