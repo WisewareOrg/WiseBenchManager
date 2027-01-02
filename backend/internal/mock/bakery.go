@@ -124,6 +124,11 @@ func (m *Mock) bakery(w http.ResponseWriter, r *http.Request, path string) {
 			return
 		}
 	}
+	kind, asked := strings.CutPrefix(rest, "backends/")
+	if asked && !slices.Contains([]string{sstate, "downloads", "hashserv"}, strings.TrimSuffix(kind, "/objects")) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		return
+	}
 	http.NotFound(w, r)
 }
 

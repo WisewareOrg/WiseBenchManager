@@ -276,8 +276,10 @@ func (r *Run) serve(w http.ResponseWriter, req *http.Request, path string) {
 	case path == "logText/progressiveHtml":
 		text := r.Console.String()
 		start, err := strconv.Atoi(cmp.Or(req.FormValue("start"), "0"))
-		if err != nil || start > len(text) {
-			start = len(text)
+		must(err)
+		// Asked for what is past the end, Jenkins gives the whole text again.
+		if start > len(text) {
+			start = 0
 		}
 		w.Header().Set("X-Text-Size", strconv.Itoa(len(text)))
 		w.Header().Set("X-More-Data", strconv.FormatBool(!r.over))
