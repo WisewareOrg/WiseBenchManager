@@ -271,6 +271,11 @@ func TestTheSpaceOfTheKeptImages(t *testing.T) {
 				second = h.mock.Keeps("pear", orchard, mock.ImagesPlan, map[string]int{"out/pear.img": 70, "out/pear.bundle": 8})
 				second.End("FAILURE")
 			}, "3 take 578"},
+			{"a job has a hundred newer runs", func() {
+				for range 100 {
+					h.mock.Run("apple", orchard).End("SUCCESS")
+				}
+			}, "3 take 578"},
 			{"Jenkins is lost", func() { h.mock.Fail("/jenkins", mock.Refuses) }, "3 take 578, out of date"},
 			{"Jenkins is back", func() { h.mock.Mend("/jenkins") }, "3 take 578"},
 			{"the files of the first run are deleted", func() { first.DropFiles() }, "2 take 78"},
