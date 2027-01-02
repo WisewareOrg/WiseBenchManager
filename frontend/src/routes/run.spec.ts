@@ -10,7 +10,7 @@ import {
   type Run,
 } from '../lib/boundary';
 import { fileOf, livePage, runPage, testPage } from '../../tests/support/addresses';
-import { labels, lines, panel, rows, unfold } from '../../tests/support/reading';
+import { labels, lines, panel, PHONE, rows, unfold } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import {
   at,
@@ -764,6 +764,25 @@ for (const [name, press] of Object.entries(ways)) {
     await expect(opener(page, /Wakes/), 'it leads there again').toHaveAttribute('aria-expanded', 'true');
   });
 }
+
+test('shows a test that it finds further up below the title of the page on a phone', async ({ page, souschef }) => {
+  await page.setViewportSize(PHONE);
+  const rests = result({ name: 'test_rests', order: 20, values: [value({ name: 'rest time' })] });
+  const results = many.with(19, rests);
+  gives(souschef, ended({ tests: [testRun({ state: 'failed', durationMs: 1000, total: 41, results })] }));
+  await page.goto(runPage(JOB, '7'));
+  const measured = rows(panel(page, 'Room left to each limit'), 'Measured values');
+  const title = page.locator('.title');
+  const edges = (of: Locator): Promise<DOMRect> => of.evaluate((one) => one.getBoundingClientRect());
+
+  await measured.getByRole('button', { name: /^rest time/ }).click();
+
+  await expect(opener(page, /Rests/)).toBeFocused();
+  const { bottom } = await edges(title);
+  expect(bottom, 'the title stays at the top').toBeGreaterThan(0);
+  expect((await edges(opener(page, /Rests/))).top, 'the title covers the test').toBeGreaterThanOrEqual(bottom);
+  await expect(opener(page, /Rests/)).toBeInViewport({ ratio: 1 });
+});
 
 test('opens one test at a time, and shuts it when it is pressed again', async ({ page, souschef }) => {
   const results = [result(), result({ name: 'test_dries', order: 2 })];

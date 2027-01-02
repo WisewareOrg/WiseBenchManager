@@ -287,7 +287,7 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .press:focus-visible > .over-bar { stroke: var(--ink); stroke-width: 2; }
 .of-results { grid-template-columns: 14px 18px minmax(0, 1fr) minmax(0, 0.75fr) 62px 14px; }
 .cells.of-results > :is(.result-name, .file) { text-align: left; }
-.opening > [data-test] { scroll-margin-top: 56px; }
+.opening > [data-key] { scroll-margin-top: 56px; }
 .opening > .red { padding-bottom: 1px; border-radius: 7px; }
 .opening > .red .minor { color: inherit; }
 .opening > .red > .opens { background: none; }
