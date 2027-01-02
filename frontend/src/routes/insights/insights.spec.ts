@@ -13,7 +13,7 @@ import {
   type Value,
 } from '../../lib/boundary';
 import { insightsPage, runPage, testPage } from '../../../tests/support/addresses';
-import { lines, panel, rows, told } from '../../../tests/support/reading';
+import { labels, lines, panel, rows, told } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
 import { insights, margin, project, reliability, status, testHistory, value } from '../../../tests/support/views';
 
@@ -100,10 +100,15 @@ test('shows the values in the order given, with their requirement, their test an
   await expect
     .poll(() => lines(rows(room(page), 'Measured values')))
     .toEqual([
-      'Left, run by run: 50 %, not recorded, -25 % wake time requirement not recorded Boots -25 %',
-      'Left, run by run: 40 %, 33 % boot time SRS012 Boots 33 %',
-      'Left, run by run: 2 % supply SRS001 SRS002 Hums TST020 2 %',
+      '-25 % wake time requirement not recorded Boots -25 %',
+      '33 % boot time SRS012 Boots 33 %',
+      '2 % supply SRS001 SRS002 Hums TST020 2 %',
     ]);
+  expect(await labels(rows(room(page), 'Measured values').getByRole('group'))).toEqual([
+    'Left, run by run: 50 %, not recorded, -25 %',
+    'Left, run by run: 40 %, 33 %',
+    'Left, run by run: 2 %',
+  ]);
   await expect(rows(room(page), 'Key')).toHaveText(['limit', 'close to the limit', 'beyond the limit']);
 });
 
@@ -114,13 +119,18 @@ test('ends the line of a value without a dot where the latest run did not measur
       margin({ latest: shares(null, 0.5) }),
     ],
   });
-  const dotOf = (name: string): Locator =>
-    rows(room(page), 'Measured values').filter({ hasText: name }).locator('.left-line .dot');
+  const lineOf = (name: string): Locator =>
+    rows(room(page), 'Measured values').filter({ hasText: name }).getByRole('group');
+  const middle = (of: Locator): Promise<number> =>
+    of.evaluate((one) => one.getBoundingClientRect().x + one.getBoundingClientRect().width / 2);
 
   await page.goto(HERE);
 
-  await expect(dotOf('boot time')).toHaveAttribute('d', /^M1\.5 /);
-  await expect(dotOf('wake time')).toHaveAttribute('d', '');
+  const dot = lineOf('boot time').getByRole('img');
+  await expect(dot).toHaveAccessibleName('50 %');
+  expect(await middle(dot), 'it stands at the latest run').toBeGreaterThan(await middle(lineOf('boot time')));
+  await expect(lineOf('wake time')).toBeVisible();
+  await expect(lineOf('wake time').getByRole('img')).toHaveCount(0);
 });
 
 test('opens a value to what it was in each run and how far that was from each limit it had then', async ({
@@ -389,7 +399,7 @@ test('draws every test in every run, the runs in the order they started', async 
   gives(souschef, {
     reliability: [
       reliability({
-        test: 'dries',
+        test: 'checks/board/test_wear.py::test_dries[TST034]',
         name: 'test_dries[TST034]',
         latest: [
           { ...earliest, outcome: 'failed' },
@@ -403,7 +413,6 @@ test('draws every test in every run, the runs in the order they started', async 
         latest: [{ ...newest, outcome: 'passed' }],
       }),
       reliability({
-        test: 'boots',
         latest: [
           { ...earliest, outcome: 'passed' },
           { ...between, outcome: 'skipped' },
@@ -428,8 +437,8 @@ test('draws every test in every run, the runs in the order they started', async 
   await fold.click();
 
   await expect(rows(every(page), 'Runs')).toHaveText(['orchard #1', 'nightly #1', 'orchard #2']);
-  expect(await lines(rows(every(page), 'Board tests')), 'only a test that failed has its name').toEqual([
-    `${dries} Dries TST034`,
+  expect(await lines(rows(every(page), 'Board tests')), 'only a test that failed has its name and its file').toEqual([
+    `${dries} Dries TST034 test_wear.py`,
     boots,
   ]);
   expect(await lines(rows(every(page), 'Host tests'))).toEqual([lints]);
@@ -437,7 +446,9 @@ test('draws every test in every run, the runs in the order they started', async 
 
   await every(page).getByRole('button', { name: 'More', exact: true }).click();
 
-  await expect.poll(() => lines(rows(every(page), 'Board tests'))).toEqual([`${dries} Dries TST034`, `${boots} Boots`]);
+  await expect
+    .poll(() => lines(rows(every(page), 'Board tests')))
+    .toEqual([`${dries} Dries TST034 test_wear.py`, `${boots} Boots test_power.py`]);
   expect(await lines(rows(every(page), 'Host tests'))).toEqual([`${lints} Lints`]);
 });
 

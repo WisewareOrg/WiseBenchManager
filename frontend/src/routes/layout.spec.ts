@@ -122,20 +122,21 @@ test('asks again for what could not be read once the server answers, though the 
   souschef,
 }) => {
   const builds = getGetBuildsUrl(project().project, 'apple', '0');
-  const unread = page.getByText('These builds cannot be read.');
-  souschef.answers({ [getGetProjectsUrl()]: [project()] });
+  const unread = page.getByText(/^These (builds|figures) cannot be read\.$/);
+  souschef.fails(getGetProjectsUrl(), 503);
   souschef.fails(builds, 503);
   await page.goto(buildsPage(project().project, 'apple'));
-  await expect(unread).toBeVisible();
+  await expect(unread, 'the builds, and their times for want of the project').toHaveCount(2);
   souschef.drop();
   await expect(page.getByText(LOST)).toBeVisible();
 
-  souschef.answers({ [builds]: { rows: [buildRow()], next: null } });
+  souschef.answers({ [getGetProjectsUrl()]: [project()], [builds]: { rows: [buildRow()], next: null } });
   souschef.resume();
 
   await expect(page.getByText(LOST)).toBeHidden({ timeout: 15_000 });
   await expect(panel(page, 'Builds, run by run').getByRole('link', { name: 'orchard #1' })).toBeVisible();
-  await expect(unread).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Builds', exact: true })).toBeVisible();
+  await expect(unread).toHaveCount(0);
 });
 
 test('keeps its stream while the tab is hidden', async ({ page, souschef }) => {
