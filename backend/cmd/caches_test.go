@@ -3,11 +3,6 @@ package main
 import (
 	"maps"
 	"net/http"
-	"os"
-	"path"
-	"regexp"
-	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -72,81 +67,6 @@ func TestTheSpaceInEachBuildCache(t *testing.T) {
 		h.still()
 		same(t, "how often bakery was asked once the screen was closed", h.mock.Asked("/bakery"), asked)
 	})
-}
-
-// stocked gives the outside something of every kind that Souschef can be asked for, starts Souschef over that, and gives
-// every address that there is.
-func (h *house) stocked(start func()) []string {
-	h.t.Helper()
-	h.mock.Cache("orchard", "sstate").Put("first", 100)
-	h.mock.Cache("orchard", "downloads").Put("first", 100)
-	h.mock.BuiltAndTested("apple", orchard)
-	h.mock.Keeps("apple", orchard, mock.ImagesPlan, map[string]int{"out/apple.img": 500}).End("SUCCESS")
-	h.mock.Bakes("pear", orchard).TestsOn("rig1")
-	start()
-	h.wait()
-	out := h.everything(runAt("pear", "1"))
-	assertWholeContract(h.t, out)
-	return out
-}
-
-// everything is each address that Souschef offers, but for the streams: the past, each run with its log and its files, and
-// the pages.
-func (h *house) everything(goesOn string) []string {
-	h.t.Helper()
-	out := slices.Collect(maps.Keys(h.past()))
-	runs := slices.DeleteFunc(slices.Clone(out), func(address string) bool { return !strings.HasPrefix(address, "/api/runs/") })
-	out = append(out, "/", "/builds/orchard/apple", goesOn)
-	for _, address := range append(runs, goesOn) {
-		run := asks[boundary.Run](h, address)
-		out = append(out, logAt(run.Job, run.Run))
-		for _, f := range run.Files {
-			out = append(out, fileAt(run.Job, run.Run, f.Path))
-		}
-		for _, x := range run.Tests {
-			if x.State == boundary.PartStateRunning {
-				out = append(out, outputAt(run.Job, run.Run, x.Key))
-			}
-		}
-	}
-	return slices.Sorted(slices.Values(out))
-}
-
-// contract is every address of the contract, as a pattern for path.Match.
-func contract(t *testing.T) []string {
-	t.Helper()
-	text, err := os.ReadFile("../../boundary/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []string
-	for _, address := range regexp.MustCompile(`(?m)^  (/\S+):$`).FindAllSubmatch(text, -1) {
-		out = append(out, regexp.MustCompile(`\{\w+\}`).ReplaceAllString(string(address[1]), "*"))
-	}
-	if len(out) == 0 {
-		t.Fatal("no address is found in the contract")
-	}
-	return out
-}
-
-// fits says whether an address is one of a pattern.
-func fits(t *testing.T, pattern, address string) bool {
-	t.Helper()
-	out, err := path.Match(pattern, address)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-// assertWholeContract fails the test when the contract has an address that is not among these.
-func assertWholeContract(t *testing.T, addresses []string) {
-	t.Helper()
-	for _, pattern := range contract(t) {
-		if !slices.ContainsFunc(addresses, func(address string) bool { return fits(t, pattern, address) }) {
-			t.Fatalf("nothing asks for %s of the contract", pattern)
-		}
-	}
 }
 
 func TestEverythingUsedOnceChangesNoCache(t *testing.T) {

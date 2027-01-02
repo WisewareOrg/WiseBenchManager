@@ -3,7 +3,6 @@ package main
 import (
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"regexp"
@@ -12,17 +11,6 @@ import (
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
-
-// as makes the browser one that has these cookies and no other.
-func (h *house) as(cookies []*http.Cookie) {
-	h.t.Helper()
-	at, err := url.Parse(h.at)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	h.newJar()
-	h.browser.Jar.SetCookies(at, cookies)
-}
 
 func TestWhoGetsData(t *testing.T) {
 	inHouse(t, func(t *testing.T, h *house) {

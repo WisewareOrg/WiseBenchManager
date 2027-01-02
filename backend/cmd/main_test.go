@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"net"
-	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -20,35 +19,6 @@ import (
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
-
-// freePort is an address of this machine that nothing listens on.
-func freePort(t *testing.T) string {
-	t.Helper()
-	port, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := port.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return port.Addr().String()
-}
-
-func waitUntilItAnswers(t *testing.T, at string) {
-	t.Helper()
-	for range 500 {
-		if res, err := http.Get(at + "/healthz"); err == nil {
-			if err := res.Body.Close(); err != nil {
-				t.Error(err)
-			}
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatal("the server never answered")
-}
-
-var same = test.Same
 
 func TestASettingThatCannotWorkStopsTheProgram(t *testing.T) {
 	taken := httptest.NewServer(nil)

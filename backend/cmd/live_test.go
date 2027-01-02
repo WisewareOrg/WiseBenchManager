@@ -1,13 +1,9 @@
 package main
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -18,65 +14,6 @@ import (
 
 // quiet is how long a part writes nothing until it stands out.
 const quiet = 30 * time.Minute
-
-// screen is an open page that nobody touches: what its stream has sent last of each topic.
-type screen struct {
-	t      *testing.T
-	mu     sync.Mutex
-	latest map[string]json.RawMessage
-	// leave closes the screen.
-	leave func()
-}
-
-// watch opens a screen on some topics; it is left when the test ends.
-func (h *house) watch(topics ...string) *screen {
-	h.t.Helper()
-	ctx, leave := context.WithCancel(h.t.Context())
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, h.at+"/api/live?"+url.Values{"t": topics}.Encode(), nil)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	res, err := h.browser.Do(request)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	if res.StatusCode != http.StatusOK {
-		h.t.Fatalf("the stream answers %d", res.StatusCode)
-	}
-	s := &screen{t: h.t, latest: map[string]json.RawMessage{}, leave: leave}
-	h.t.Cleanup(leave)
-	h.screens = append(h.screens, s)
-	go func() {
-		defer res.Body.Close() //nolint:errcheck // the browser has left
-		for topic, payload := range test.Messages(h.t, res.Body) {
-			s.mu.Lock()
-			s.latest[topic] = payload
-			s.mu.Unlock()
-		}
-	}()
-	return s
-}
-
-// raw is the last message of a topic; empty when there was none.
-func (s *screen) raw(topic string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return string(s.latest[topic])
-}
-
-// shown is what the screen shows of a topic now; the test fails when that is nothing.
-func shown[T any](s *screen, topic string) T {
-	s.t.Helper()
-	text := s.raw(topic)
-	var out T
-	if text == "" || text == "null" {
-		s.t.Fatalf("the screen was sent nothing of %s", topic)
-	}
-	if err := json.Unmarshal([]byte(text), &out); err != nil {
-		s.t.Fatalf("%s: %v in %s", topic, err, text)
-	}
-	return out
-}
 
 func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 	inHouse(t, func(t *testing.T, h *house) {
