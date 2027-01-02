@@ -190,6 +190,7 @@ func TestAScreenIsOpenWhileTheStorageOnlyReads(t *testing.T) {
 
 		back()
 		time.Sleep(10 * time.Second)
+		e.enter("") // the storage lacks the last use of the other one
 
 		e.assertGets("the same person, once the storage is right again,", token, http.StatusOK)
 	})
