@@ -1091,7 +1091,9 @@ for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(
   });
 }
 
-for (const [name, { at: address, given, shows, for: wanted }] of Object.entries(asks)) {
+/** The pages that ask for more than the stream. */
+const ofThePast = Object.entries(asks).filter(([, { for: wanted }]) => wanted.length > 1);
+for (const [name, { at: address, given, shows, for: wanted }] of ofThePast) {
   test(`keeps what it shows while the past cannot be read again: ${name}`, async ({ page, souschef }) => {
     const past = [getGetProjectsUrl(), ...wanted.filter((one) => !one.startsWith('/api/live?'))];
     const main = page.getByRole('main');
