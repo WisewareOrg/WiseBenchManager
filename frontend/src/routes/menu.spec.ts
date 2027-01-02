@@ -17,6 +17,7 @@ import {
   runPage,
   testsPage,
 } from '../../tests/support/addresses';
+import { PHONE } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import {
   at,
@@ -53,7 +54,6 @@ const TOP = [
 ];
 /** What is below a section where there is one project. */
 const KINDS = ['apple', 'pear', 'Unknown machine'];
-const PHONE = { width: 390, height: 844 };
 
 const menu = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
 const section = (page: Page, name: string): Locator => menu(page).getByRole('button', { name, exact: true });
@@ -97,12 +97,15 @@ test('shows what is below a section once it is pressed, and stays on the page un
   await section(page, 'Builds').click();
   await expect.poll(() => offered(page)).toEqual(TOP);
   await expect(section(page, 'Builds')).toHaveAttribute('aria-expanded', 'false');
+  await section(page, 'Tests').hover();
+  await expect(section(page, 'Tests'), 'only a press opens it').toHaveAttribute('aria-expanded', 'false');
   await expect(page).toHaveURL('/');
 
   await section(page, 'Builds').click();
   await link(page, 'apple').click();
   await expect(page).toHaveURL(APPLES);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Builds apple');
+  await expect(page).toHaveTitle('Builds apple · Souschef');
   await expect(here(page)).toHaveText(['apple']);
   await expect.poll(() => offered(page)).toEqual(below('Builds', ...KINDS));
 });
@@ -199,6 +202,7 @@ test('has the opened past run below the kind of machine of the chosen part, a bu
   await expect.poll(() => offered(page)).toEqual(below('Builds', 'apple', 'orchard #7', 'pear', 'Unknown machine'));
   await expect(here(page)).toHaveText(['orchard #7']);
   await expect(title).toHaveText('Builds / orchard #7');
+  await expect(page).toHaveTitle('orchard #7 · Souschef');
 
   await page
     .getByRole('main')
@@ -280,6 +284,12 @@ test('shows what is below a section of the folded menu while the pointer is ther
 
   await page.mouse.move(1000, 700);
   await expect(link(page, 'apple')).toBeHidden();
+
+  await section(page, 'Builds').hover();
+  await expect(link(page, 'apple')).toBeVisible();
+  await section(page, 'Builds').click();
+  await page.mouse.move(1000, 700);
+  await expect(link(page, 'apple'), 'a press keeps it').toBeVisible();
 });
 
 test('is folded at first in a narrow window, and as one left it after that', async ({ page }) => {
@@ -343,7 +353,10 @@ test('leads straight to Jenkins where there is no bakery', async ({ page, sousch
 /** Ways to leave the menu on a phone. */
 const exits: Record<string, (page: Page) => Promise<void>> = {
   'a page is chosen': (page) => link(page, 'pear').click(),
-  'Escape is pressed': (page) => page.keyboard.press('Escape'),
+  'Escape is pressed, which goes back to its button': async (page) => {
+    await link(page, 'pear').press('Escape');
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
+  },
   'its button is pressed': (page) => page.getByRole('button', { name: 'Menu', exact: true }).click(),
 };
 for (const [name, leaves] of Object.entries(exits)) {
