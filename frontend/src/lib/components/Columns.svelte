@@ -1,4 +1,5 @@
-<!-- @component A graph with a column of width 1 for each run, build or image: its scale at the left, and the days below. -->
+<!-- @component A graph with a column of width 1 for each run, build or image: its scale at the left, and the days
+below. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { daysOf } from '#lib/format';
