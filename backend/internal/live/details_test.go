@@ -38,7 +38,7 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 		h.wait()
 
 		second := h.built("apple", "2", "apple.compile")
-		builds := stored(h.past.Product(h.t.Context(), orchard, "apple", "orchard-image"))(t).Builds
+		builds := stored(h.past.Builds(h.t.Context(), orchard, "apple", "0"))(t).Rows
 
 		if len(builds) != 2 {
 			t.Fatalf("builds %+v, want two", builds)
@@ -49,6 +49,7 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 			Name: "orchard-image", Bytes: new(2000 * kib), Software: []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "2", Bytes: new(200 * kib)}},
 			Since: &first, Changes: []boundary.Change{{Name: "libfruit", Was: new("1"), Now: new("2")}},
 		}})
+		same(t, "outputs it looked for and found", builds[0].Lookups, &boundary.Lookups{Wanted: 4, Found: 3})
 		same(t, "the outputs it made again", second.Outputs, []boundary.Output{{Software: "kernel", Step: "package"}})
 		made := stored(h.past.Rebuilt(h.t.Context(), orchard, "apple"))(t)
 		same(t, "what was made again for that kind of machine", made, &boundary.MadeAgain{Runs: 2, Software: []boundary.SoftwareMadeAgain{{Software: "kernel", Ms: 60_000, Runs: 2}}})
@@ -56,7 +57,6 @@ func TestWhatBuildsMakeFromRunToRun(t *testing.T) {
 			Product: "orchard-image", Count: new(2), Since: &boundary.BuildPlace{Job: "apple", Run: "1", Part: "apple.compile"},
 			Changes: []boundary.LayerChange{{Layer: "meta-orchard", Was: new(strings.Repeat("1", 40)), Now: new(strings.Repeat("2", 40))}},
 		}})
-		same(t, "share that was found", builds[0].Share, new(0.75))
 		kept := map[string]*bool{}
 		for _, f := range h.finished("apple", "1").Files {
 			kept[f.Path] = f.Image

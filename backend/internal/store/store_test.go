@@ -371,7 +371,7 @@ func TestEachListHasItsOwn(t *testing.T) {
 	s := newShelf(t)
 	goesOn := past(7, boundary.PartStateRunning, []boundary.Build{build(piece(7, "apple.image", "apple", passed))}, nil)
 	goesOn.Ended = nil
-	s.hold(
+	runs := []Run{
 		past(1, passed, []boundary.Build{build(piece(1, "apple.image", "apple", passed))}, nil),
 		past(2, passed, nil, []boundary.TestRun{{Part: piece(2, "pear.check", "pear", passed)}}),
 		past(3, failed, []boundary.Build{build(piece(3, "apple.image", "apple", passed))},
@@ -385,7 +385,9 @@ func TestEachListHasItsOwn(t *testing.T) {
 		past(8, stopped, []boundary.Build{build(piece(8, "apple.image", "apple", notrun))}, nil),
 		past(9, passed, nil, nil),
 		past(10, unknown, nil, nil),
-	)
+	}
+	slices.Reverse(runs) // the order they were stored in tells nothing
+	s.hold(runs...)
 
 	projects, err := s.Projects(t.Context())
 	if err != nil || len(projects) != 1 {

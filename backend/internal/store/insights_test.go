@@ -36,6 +36,9 @@ type line struct {
 // `min 5 max 60`.
 type measured struct{ name, figures, limits string }
 
+// units are those of the values that are no time.
+var units = map[string]string{"battery": "%", "image size": "MB", "noise": "dB", "temperature": "°C", "voltage": "V"}
+
 // history gives the runs that lines tell of, all of the one job of a project. Run n begins at hour n, and each line is a
 // test run of its own in it.
 func history(project string, lines ...line) []Run {
@@ -103,7 +106,7 @@ func (m measured) value(figure string) boundary.Value {
 	for i := 0; i < len(words); i += 2 {
 		bounds[slices.Index([]string{"max", "min"}, words[i])] = new(number(words[i+1]))
 	}
-	return limits.Judge(boundary.Value{Name: m.name, Value: number(figure), Unit: new("s"), Limits: limits.Of(bounds[0], new("SRS012"), bounds[1], nil)})
+	return limits.Judge(boundary.Value{Name: m.name, Value: number(figure), Unit: new(cmp.Or(units[m.name], "s")), Limits: limits.Of(bounds[0], new("SRS012"), bounds[1], nil)})
 }
 
 func number(text string) float64 {
@@ -415,7 +418,7 @@ func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
 
 func TestTheHistoryOfATest(t *testing.T) {
 	s := newShelf(t)
-	s.hold(history(orchard,
+	orchards := history(orchard,
 		line{machine: "apple", test: "test_a", results: "PF.SEPPDU*", values: []measured{
 			{"boot time", "50 55 . . 40", "max 60"},
 			{"boot time", ". . . . . 40 40 . . 90", "max 80"}, // its limit changes
@@ -423,7 +426,9 @@ func TestTheHistoryOfATest(t *testing.T) {
 		}},
 		line{machine: "apple", test: "test_b", results: "FFF"},
 		line{machine: "pear", test: "test_a", results: "FP", values: []measured{{"boot time", "70 30", "max 60"}}},
-	)...)
+	)
+	slices.Reverse(orchards) // the order they were stored in tells nothing
+	s.hold(orchards...)
 	s.hold(history(meadow, line{machine: "apple", test: "test_a", results: "F", values: []measured{{"boot time", "10", "max 60"}}})...)
 
 	for _, c := range []struct {

@@ -1466,16 +1466,23 @@ func TestOneSilentPartStandsOutBesideOneThatWrites(t *testing.T) {
 	m := mock.Empty()
 	r := m.Past("orchard", "", mock.Start)
 	apple, pear := r.Console.Branch("apple"), r.Console.Branch("pear")
-	r.Console.Step(r.Console.Stage(apple, "compile", "bigbox"), mock.Bitbake(false)...)
+	bakes := r.Console.Step(r.Console.Stage(apple, "compile", "bigbox"), mock.Bitbake(false)...)
 	checks := r.Console.Step(r.Console.Stage(pear, "check", "rig"), pytest("checks/quick/test_a.py::test_a ")...)
 	for range 30 * 60 { // a line a second
 		r.Console.Line(checks, "still at it")
 	}
-	from := source(t, m)
-	from.At = last(Read(from))
+	// silent says of the build and of the test run whether it is, at the moment of the last line of either.
+	silent := func() []bool {
+		from := source(t, m)
+		from.At = last(Read(from))
+		run := Read(from)
+		return []bool{only(t, run.Builds).Silent, only(t, run.Tests).Silent}
+	}
 
-	run := Read(from)
+	before := silent()
+	r.Console.Line(bakes, "NOTE: the oven is hot")
+	after := silent()
 
-	same(t, "the build is silent", only(t, run.Builds).Silent, true)
-	same(t, "the test run is silent", only(t, run.Tests).Silent, false)
+	same(t, "the build and the test run are silent", before, []bool{true, false})
+	same(t, "they are, once the build has written again", after, []bool{false, false})
 }

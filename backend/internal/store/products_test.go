@@ -21,8 +21,6 @@ type built struct {
 	products string
 	// minutes is how long it took: `9`, `9F` when it failed, and `9*` when its run still goes on.
 	minutes string
-	// found is how many outputs it found in the build caches of those it looked for, `3/9`; `-` where it did not say.
-	found string
 	// contents is what its image holds, by the product: `lib-1,app-2`; `-` where that was not recorded, and `x` where no
 	// image was made. `900=lib-1:300,app-2:40` has sizes too: of the image, and of each package. A package is of the piece of
 	// software `<package>-recipe`, or of the one it names: `lib@fruit-1`.
@@ -59,12 +57,6 @@ func bakes(project string, lines ...built) []Run {
 			b := build(piece(n+1, fmt.Sprintf("%s.%d", l.machine, i), l.machine, state))
 			b.StartedAt += console.Time(time.Duration(i) * time.Minute / time.Millisecond)
 			b.EndedAt = b.StartedAt + console.Time(number(strings.TrimRight(minutes, "F*"))*60_000)
-			if found := word(l.found, n); found != "-" {
-				b.Lookups = &boundary.Lookups{}
-				if _, err := fmt.Sscanf(found, "%d/%d", &b.Lookups.Found, &b.Lookups.Wanted); err != nil {
-					panic(err)
-				}
-			}
 			detail := boundary.BuildDetail{Images: []boundary.BuildImage{}}
 			for _, name := range strings.Fields(l.products) {
 				b.Products = append(b.Products, boundary.Product{Name: name, Image: strings.HasSuffix(name, "image")})
@@ -145,13 +137,13 @@ func imageOf(name, contents string) boundary.BuildImage {
 func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 	s := newShelf(t)
 	s.hold(bakes(orchard,
-		built{machine: "apple", products: "orchard-image", minutes: "10 20F . 5 9 7*", found: "9/9 3/9 . 0/9 0/0 4/9"},
-		built{machine: "apple", products: "debug-image orchard-sdk", minutes: "30 . 40 . . .", found: "1/4 . - . . ."},
+		built{machine: "apple", products: "orchard-image", minutes: "10 20F . 5 9 7*"},
+		built{machine: "apple", products: "debug-image orchard-sdk", minutes: "30 . 40 . . ."},
 		built{machine: "apple", products: "", minutes: "1 1 1 1 1 1"},
-		built{machine: "apple", products: "orchard-image", minutes: ". . 11 . . .", found: ". . 1/2 . . ."},
-		built{machine: "pear", products: "orchard-image", minutes: "60 . 50F . . .", found: "2/8 . 8/8 . . ."},
+		built{machine: "apple", products: "orchard-image", minutes: ". . 11 . . ."},
+		built{machine: "pear", products: "orchard-image", minutes: "60 . 50F . . ."},
 	)...)
-	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: "3", found: "1/5"})...)
+	s.hold(bakes(meadow, built{machine: "apple", products: "orchard-image", minutes: "3"})...)
 	waits := past(7, boundary.PartStateFailed, []boundary.Build{build(piece(7, "apple.0", "apple", boundary.PartStateNotrun))}, nil)
 	waits.Job, waits.Builds[0].Products = "orchard", []boundary.Product{{Name: "orchard-image", Image: true}}
 	s.hold(waits)
@@ -161,14 +153,14 @@ func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 		want                      []string
 	}{
 		{orchard, "apple", "orchard-image", []string{
-			"1 apple.0 passed: 10 min, found 1", "2 apple.0 failed: 20 min, found 0.333", "3 apple.3 passed: 11 min, found 0.5",
-			"4 apple.0 passed: 5 min, found 0", "5 apple.0 passed: 9 min, found -",
+			"1 apple.0 passed: 10 min", "2 apple.0 failed: 20 min", "3 apple.3 passed: 11 min",
+			"4 apple.0 passed: 5 min", "5 apple.0 passed: 9 min",
 		}},
-		{orchard, "apple", "debug-image", []string{"1 apple.1 passed: 30 min, found 0.25", "3 apple.1 passed: 40 min, found -"}},
-		{orchard, "apple", "orchard-sdk", []string{"1 apple.1 passed: 30 min, found 0.25", "3 apple.1 passed: 40 min, found -"}},
-		{orchard, "pear", "orchard-image", []string{"1 pear.4 passed: 60 min, found 0.25", "3 pear.4 failed: 50 min, found 1"}},
+		{orchard, "apple", "debug-image", []string{"1 apple.1 passed: 30 min", "3 apple.1 passed: 40 min"}},
+		{orchard, "apple", "orchard-sdk", []string{"1 apple.1 passed: 30 min", "3 apple.1 passed: 40 min"}},
+		{orchard, "pear", "orchard-image", []string{"1 pear.4 passed: 60 min", "3 pear.4 failed: 50 min"}},
 		{orchard, "pear", "orchard-sdk", []string{}},
-		{meadow, "apple", "orchard-image", []string{"1 apple.0 passed: 3 min, found 0.2"}},
+		{meadow, "apple", "orchard-image", []string{"1 apple.0 passed: 3 min"}},
 	} {
 		got, err := s.Product(t.Context(), c.project, c.machine, c.product)
 		if err != nil {
@@ -176,7 +168,7 @@ func TestTheBuildsOfAProductFromRunToRun(t *testing.T) {
 		}
 		rows := []string{}
 		for _, b := range got.Builds {
-			rows = append(rows, fmt.Sprintf("%s %s %s: %d min, found %s", b.Run, b.Part, b.State, *b.DurationMs/60_000, share(b.Share)))
+			rows = append(rows, fmt.Sprintf("%s %s %s: %d min", b.Run, b.Part, b.State, *b.DurationMs/60_000))
 		}
 		same(t, "builds of "+c.product+" of "+c.project+" for "+c.machine, rows, c.want)
 	}
@@ -414,7 +406,7 @@ func TestTheSizeOfEachPieceOfSoftware(t *testing.T) {
 				"100=grows-2:60,shrinks-1:30,stays-1:5,late-1:2,lib@parts-1:4,doc@parts-1:5",
 				"100=grows-3:1,shrinks-1:900",
 			}, " "),
-			"debug-image": "50=gdb-1:1,libc-1:2 x 50=gdb-1:5,libc-1:2 x 50=gdb-2,libc-2,new-1",
+			"debug-image": "50=gdb-1:1,libc-1:2,grows-1:3 x 50=gdb-1:5,libc-1:2,grows-1:4 x 50=gdb-2,libc-2,new-1",
 			"plain-image": "x x 50=gdb-1,libc-1 x x",
 		}},
 		built{machine: "pear", products: "orchard-image", minutes: "1 . . . 1 .", contents: map[string]string{"orchard-image": "80=grows-1:70 . . . 80=grows-9:71"}},
@@ -431,7 +423,7 @@ func TestTheSizeOfEachPieceOfSoftware(t *testing.T) {
 			"grows-recipe 2: 10 - 20 - 60", "shrinks-recipe 1: 50 - 40 - 30", "parts 1: 7 - 8 - 9", "stays-recipe 1: 5 - 5 - 5",
 			"late-recipe 1: - - 2 - 2", "gone-recipe -: 7 - 7 - -",
 		}},
-		{"debug-image", "apple", []string{"1 sized", "3 sized", "5"}, []string{"gdb-recipe 1: 1 5 -", "libc-recipe 1: 2 2 -"}},
+		{"debug-image", "apple", []string{"1 sized", "3 sized", "5"}, []string{"gdb-recipe 1: 1 5 -", "grows-recipe 1: 3 4 -", "libc-recipe 1: 2 2 -"}},
 		{"plain-image", "apple", []string{"3"}, []string{}},
 		{"orchard-image", "pear", []string{"1 sized", "5 sized"}, []string{"grows-recipe 9: 70 71"}},
 	} {

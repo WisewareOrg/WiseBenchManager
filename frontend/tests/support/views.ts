@@ -78,7 +78,6 @@ export const pastBuild = (over: Partial<PastBuild> = {}): PastBuild => ({
   at: Date.parse('2030-01-14T09:00:00Z'),
   state: 'passed',
   durationMs: 3_600_000,
-  share: null,
   ...over,
 });
 
