@@ -1,6 +1,6 @@
 # What the server answers and the pages read. The Go types and the pages' client are both generated from this file.
 # No route takes a query: the generated address functions of such a route have no written return type, which the
-# organisation's TypeScript check asks for. `/api/live` is not here: it streams these same schemas as events, and OpenAPI does not describe a stream of events.
+# organisation's TypeScript check asks for. `/api/live` is not here: docs/ARCHITECTURE.md, "Where each interface is defined", says why.
 openapi: 3.0.3
 info:
   title: Souschef
@@ -129,7 +129,7 @@ paths:
       - { name: product, in: path, required: true, description: The `name` of a Product., schema: { type: string } }
     get:
       operationId: getProduct
-      summary: How long each past build of one product took for one kind of machine, and what it found in the build caches.
+      summary: How long each past build of one product took for one kind of machine.
       responses:
         '200': { description: The history, content: { application/json: { schema: { $ref: '#/components/schemas/ProductHistory' } } } }
         '404': { $ref: '#/components/responses/Unknown' }
@@ -265,7 +265,7 @@ components:
       properties:
         name: { type: string }
         was: { type: string, nullable: true, description: Its version in the image before; null when it was not in there. }
-        now: { type: string, nullable: true, description: Its version now; null when it is no longer in there. }
+        now: { type: string, nullable: true, description: Its version in this image; null when it is not in there. }
     BuildImage:
       description: An image that a build made.
       type: object
@@ -307,7 +307,7 @@ components:
       properties:
         layer: { type: string }
         was: { type: string, nullable: true, description: Its revision in the build before; null when that did not have it. }
-        now: { type: string, nullable: true, description: Its revision now; null when the build does not have it. }
+        now: { type: string, nullable: true, description: Its revision in this build; null when it does not have it. }
     ProductLayers:
       description: The layers that a build of a product was made from.
       type: object
@@ -721,7 +721,7 @@ components:
       properties:
         software: { type: string }
         was: { type: string, nullable: true, description: Its version in the image before; null when it was not in there. }
-        now: { type: string, nullable: true, description: Its version now; null when it is no longer in there. }
+        now: { type: string, nullable: true, description: Its version in this image; null when it is not in there. }
         grew: { type: integer, format: int64, nullable: true, description: 'How much larger it is, below zero when it is smaller; the whole of it where only one of the two images has it. Null when the sizes of one of the two are not known.' }
     PastImage:
       description: An image of a name that a past build made.
