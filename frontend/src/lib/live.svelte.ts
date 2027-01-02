@@ -1,5 +1,5 @@
 /** What the open page takes from Souschef's event stream, and whether that stream is still heard. */
-import { getContext, setContext } from 'svelte';
+import { getContext, setContext, untrack } from 'svelte';
 import { getGetProjectsUrl, type Status } from './boundary';
 
 const KEY = Symbol('live');
@@ -27,6 +27,8 @@ export class Live {
   private connected: boolean = $state(true);
   /** Wall clock, ticked once a second. */
   private now: number = $state(Date.now());
+  /** The status says it each time, and only another number is a change. */
+  readonly #past: number | undefined = $derived(this.status?.history);
 
   /** Souschef does not answer: what is shown may be out of date. */
   get lost(): boolean {
@@ -45,7 +47,7 @@ export class Live {
 
   /** A number that changes when the past has: a page of the past that asks for it in an effect is run again. */
   history(): number | undefined {
-    return this.status?.history;
+    return this.#past;
   }
 
   private attempts(): number {
@@ -81,13 +83,14 @@ export class Live {
   /**
    * Asks something of the past for as long as the component that asks is there, and again whenever the past or what the
    * question reads has changed. `latest` is undefined until there is an answer, and an older one until there is a newer.
+   * The question is given it too.
    */
-  ask<T>(question: () => Promise<T>): { readonly latest: T | undefined } {
+  ask<T>(question: (latest: T | undefined) => Promise<T>): { readonly latest: T | undefined } {
     let latest = $state.raw<T>();
     $effect(() => {
       void this.history();
       let current = true;
-      void question().then((answer) => {
+      void question(untrack(() => latest)).then((answer) => {
         if (current) latest = answer;
       });
       return () => {

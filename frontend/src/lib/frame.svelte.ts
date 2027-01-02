@@ -27,8 +27,8 @@ export interface Place {
 
 /** The state of the frame round every page. */
 export class Frame {
-  /** The projects that have a past; those last known while they cannot be read. */
-  projects: ProjectEntry[] = $state.raw([]);
+  /** What was last known of the projects; undefined until there is an answer, if only that they cannot be read. */
+  known: ProjectEntry[] | undefined = $state.raw();
   place: Place | null = $state.raw(null);
   /** The section whose content is shown; empty for none. */
   open: string = $state('');
@@ -41,6 +41,16 @@ export class Frame {
   private kept: string | null = $state(localStorage.getItem(KEPT));
   private readonly narrow = new MediaQuery('max-width: 1109px');
   private readonly phone = new MediaQuery('max-width: 699px');
+
+  /** The projects that have a past; those last known while they cannot be read. */
+  get projects(): ProjectEntry[] {
+    return this.known ?? [];
+  }
+
+  /** A project by its name; undefined until the projects are known, and null when it is not among them. */
+  projectOf(name: string): ProjectEntry | null | undefined {
+    return this.known && (this.known.find(({ project }) => project === name) ?? null);
+  }
 
   /** Whether the menu is a narrow column of icons. */
   get folded(): boolean {

@@ -3,7 +3,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { ask } from '#lib/ask';
-  import { getProjects } from '#lib/boundary';
+  import { getProjects, type ProjectEntry } from '#lib/boundary';
   import { getFrame } from '#lib/frame.svelte';
   import { getLive } from '#lib/live.svelte';
   import { buildsPage, cachesPage, imagesPage, insightsPage, nowPage, testsPage } from '#lib/paths';
@@ -17,11 +17,9 @@
   let sections: HTMLElement;
 
   // A run that was added to the past can be the first of its project. While they cannot be read, the last ones stay.
+  const projects = live.ask(async (last: ProjectEntry[] | undefined) => (await ask(getProjects())) ?? last ?? []);
   $effect(() => {
-    void live.history();
-    void ask(getProjects()).then((all) => {
-      frame.projects = all ?? frame.projects;
-    });
+    frame.known = projects.latest;
   });
 
   const address = (): string => page.url.pathname;
