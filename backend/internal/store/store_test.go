@@ -497,6 +497,7 @@ func full() Run {
 	inner.Inside, inner.Waits, inner.Warnings = new("apple.check"), []boundary.Wait{}, []boundary.Warning{}
 	check := boundary.TestRun{Part: part("apple.check", boundary.PartStateFailed, 42_000, 9000), TestPart: boundary.TestPart{
 		Total: new(3), Results: []boundary.Result{
+			{Test: "a.py::test_ok", File: "a.py", Name: "test_ok", Outcome: boundary.ResultOutcomePassed, Order: 1, Values: []boundary.Value{}},
 			{Test: "a.py::test_bad", File: "a.py", Name: "test_bad", Outcome: boundary.ResultOutcomeFailed, Order: 2, StartedAt: at + 44_000,
 				Ms: new(int64(5)), Reason: new("it fell\nfar"), Values: []boundary.Value{
 					{Name: "boot time", Value: 75, Unit: new("s"), Limits: []boundary.Limit{
@@ -505,7 +506,6 @@ func full() Run {
 					}, Left: new(-0.25), Standing: new(boundary.StandingBeyond)},
 					{Name: "image size", Value: 0.1, Limits: []boundary.Limit{}},
 				}},
-			{Test: "a.py::test_ok", File: "a.py", Name: "test_ok", Outcome: boundary.ResultOutcomePassed, Order: 1, Values: []boundary.Value{}},
 		}}}
 	lost := boundary.TestRun{Part: piece(1, "apple.soak", "", boundary.PartStateUnknown)}
 	lost.StartedAt = 0

@@ -161,16 +161,16 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 			{"a test passes", func() { tests("PASSED [ 20%]"); tests(file + "test_2 ") },
 				[]string{"apple 2: apple.compile passed, 6 of 8", "apple 2: apple.check running, test_1 passed, test_2 running"}},
 			{"a test fails", func() { tests("FAILED [ 40%]"); tests(file + "test_3 ") },
-				[]string{"apple 2: apple.compile passed, 6 of 8", "apple 2: apple.check running, test_2 failed, test_1 passed, test_3 running"}},
+				[]string{"apple 2: apple.compile passed, 6 of 8", "apple 2: apple.check running, test_1 passed, test_2 failed, test_3 running"}},
 			{"a test stops on an error", func() { tests("ERROR [ 60%]"); tests(file + "test_4 ") },
-				[]string{"apple 2: apple.compile passed, 6 of 8", "apple 2: apple.check running, test_2 failed, test_3 error, test_1 passed, test_4 running"}},
+				[]string{"apple 2: apple.compile passed, 6 of 8", "apple 2: apple.check running, test_1 passed, test_2 failed, test_3 error, test_4 running"}},
 			{"a test is skipped, and a second run starts", func() {
 				tests("SKIPPED (no ladder) [ 80%]")
 				tests(file + "test_5 ")
 				h.mock.Bakes("pear", orchard)
 			}, append([]string{
 				"apple 2: apple.compile passed, 6 of 8",
-				"apple 2: apple.check running, test_2 failed, test_3 error, test_1 passed, test_4 skipped, test_5 running",
+				"apple 2: apple.check running, test_1 passed, test_2 failed, test_3 error, test_4 skipped, test_5 running",
 			}, test.BakingAt("pear 1")...)},
 			{"the test run fails", func() {
 				tests("PASSED [100%]")
@@ -179,7 +179,7 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 				run.Console.End(check)
 			}, append([]string{
 				"apple 2: apple.compile passed, 6 of 8",
-				"apple 2: apple.check failed, test_2 failed, test_3 error, test_1 passed, test_4 skipped, test_5 passed",
+				"apple 2: apple.check failed, test_1 passed, test_2 failed, test_3 error, test_4 skipped, test_5 passed",
 			}, test.BakingAt("pear 1")...)},
 		} {
 			moment.happens()
@@ -200,7 +200,7 @@ func TestARunFromItsStartToItsEndOnAScreenNobodyTouches(t *testing.T) {
 		same(t, "state of the run on its page", ended.State, boundary.PartStateFailed)
 		same(t, "its parts on its page", test.Described(ended), []string{
 			"apple 2: apple.compile passed, 6 of 8",
-			"apple 2: apple.check failed, test_2 failed, test_3 error, test_1 passed, test_4 skipped, test_5 passed",
+			"apple 2: apple.check failed, test_1 passed, test_2 failed, test_3 error, test_4 skipped, test_5 passed",
 		})
 		same(t, "the past", h.runs(orchard), []string{"apple 2 failed", "apple 1 failed"})
 		if now := shown[boundary.Status](s, "status").History; now <= history {
