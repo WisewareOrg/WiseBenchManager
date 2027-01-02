@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Values just inside their limits
+  Values just inside their limits
 level: 4.3.1
 links:
 - SRS024: aPvJzsAQKBwNIVYe3Ljqanu7dyQQ7dKSeDiWdkbbVQw=
 normative: true
 rationale: |
-  These are the two ends of the range that counts as close. It waits for its test, due in pull
-  request #236.
+  These are the two ends of the range that counts as close.
 ref: ''
-reviewed: pD4PRWiHlGNujIGHqSbarBn-jjOqlQ3nvK-t3I4fyfU=
+references:
+- keyword: func TestHowAValueStandsToItsLimits
+  path: backend/internal/limits/limits_test.go
+  sha: beb01ff963e27d847b002450691d94e2755f66b1a3b2963e79391d092eb15b36
+  type: file
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/runs_test.go
+  sha: c05783ff232ce253bc516f7eb70673c52703cbf76eab16ff501b27cb01eb023f
+  type: file
+- keyword: lets exactly what failed, fell silent or may be wrong stand out
+  path: frontend/src/routes/every-page.spec.ts
+  sha: 78fc794bcc67bfe78a593d002de847f6be39d7515467e8a01e5d6596e26fdc07
+  type: file
+reviewed: a0-VomJIiGYSXErLfkCx922uMVAWKD90rfTq88ojkt0=
 status: accepted
 text: |
   Given measured values exactly at a limit and values with slightly less than the stated share left,
