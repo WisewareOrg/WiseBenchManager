@@ -21,7 +21,6 @@
     if (answer.status === 200) return { run: answer.data, trouble: '' };
     return answer.status === 404 ? { trouble: 'Souschef does not know this run.' } : null;
   }
-  // What is read of a past run later changes it.
   const answer = live.ask(named, () => `${job} ${number}`);
   const run = $derived(answer.latest?.run);
 

@@ -34,7 +34,7 @@
     "#lib/*.svelte": "./src/lib/*.svelte",
     "#lib/*": "./src/lib/*.ts"
   },
-  "//": "overrides: npm audit fails on the versions that orval 8.54.0 and vite-plugin-istanbul 9.0.1 bring. An override goes once npm audit passes without it.",
+  "//": "overrides: npm audit fails on the versions that orval and vite-plugin-istanbul bring. An override goes once npm audit passes without it.",
   "overrides": {
     "glob": "15.0.20",
     "js-yaml": "4.3.3",
