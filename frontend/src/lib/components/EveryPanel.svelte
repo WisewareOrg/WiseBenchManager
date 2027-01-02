@@ -2,7 +2,7 @@
 Only a test that failed has its name and its file, until all of them are asked for. -->
 <script lang="ts">
   import type { Reliability, RunOutcome } from '#lib/boundary';
-  import { resultName, runAt } from '#lib/names';
+  import { runAt, wholeResultName } from '#lib/names';
   import { fails, meaningsOf } from '#lib/results';
   import Key from './Key.svelte';
   import OutcomeCell from './OutcomeCell.svelte';
@@ -22,14 +22,13 @@ Only a test that failed has its name and its file, until all of them are asked f
     [...Map.groupBy(tests, ({ label }) => label)].map(([label, own]) => ({
       label,
       rows: own.map((test) => {
-        const { words, tag } = resultName(test.name);
         const ended = new Map(test.latest.map((one) => [keyOf(one), one.outcome]));
         return {
           test,
           named: deep || test.latest.some((one) => fails(one)),
           cells: runs.map((run) => {
             const outcome = ended.get(keyOf(run));
-            const says = [`${words} ${tag}`.trim(), runAt(run), outcome ?? 'not in this run'].join(', ');
+            const says = [wholeResultName(test.name), runAt(run), outcome ?? 'not in this run'].join(', ');
             return { outcome, says };
           }),
         };

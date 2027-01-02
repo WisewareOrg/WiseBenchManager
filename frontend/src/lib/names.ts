@@ -82,6 +82,12 @@ export function resultName(name: string): ResultName {
   return { words: words.charAt(0).toUpperCase() + words.slice(1), tag: name.slice(bracket + 1).replace(/\]$/, '') };
 }
 
+/** The same as one text: "Dry run TST034". */
+export function wholeResultName(name: string): string {
+  const { words, tag } = resultName(name);
+  return `${words} ${tag}`.trim();
+}
+
 /** A step of a build as words. */
 export const stepName = (step: string): string => step.replaceAll('_', ' ');
 

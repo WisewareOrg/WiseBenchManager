@@ -1,7 +1,7 @@
 <!-- @component The time of each test of a run as bars, in the order they ran, and what their colours mean. -->
 <script lang="ts">
   import type { Result } from '#lib/boundary';
-  import { resultName } from '#lib/names';
+  import { wholeResultName } from '#lib/names';
   import { endedIn, inOrder, meaningsOf, took } from '#lib/results';
   import Key from './Key.svelte';
   import OutcomeBars from './OutcomeBars.svelte';
@@ -24,9 +24,8 @@
   ]);
   const bars = $derived(
     ordered.map(({ key, result }) => {
-      const { words, tag } = resultName(result.name);
       const ms = took(result, now);
-      const says = [`${words} ${tag}`.trim(), ...endedIn(result.outcome, ms)].join(', ');
+      const says = [wholeResultName(result.name), ...endedIn(result.outcome, ms)].join(', ');
       return {
         says,
         outcome: result.outcome,

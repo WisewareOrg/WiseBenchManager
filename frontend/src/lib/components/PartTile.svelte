@@ -4,7 +4,7 @@ it is busy with or waits for. -->
   import { resolve } from '$app/paths';
   import type { Run } from '#lib/boundary';
   import { duration, share, silentFor, since } from '#lib/format';
-  import { holderName, isBuild, type Named, resultName, stepName } from '#lib/names';
+  import { holderName, isBuild, type Named, stepName, wholeResultName } from '#lib/names';
   import { done, fails, progress } from '#lib/results';
   import { livePage } from '#lib/paths';
   import Mark from './Mark.svelte';
@@ -41,7 +41,7 @@ it is busy with or waits for. -->
         }))
       : (part.results ?? [])
           .filter(({ outcome }) => outcome === 'running')
-          .map(({ name, startedAt }) => ({ what: Object.values(resultName(name)).join(' '), from: startedAt }));
+          .map(({ name, startedAt }) => ({ what: wholeResultName(name), from: startedAt }));
     return all
       .map(({ what, from }) => ({ what, ms: since(from, now), rank: from ?? Number.MAX_VALUE }))
       .sort((a, b) => a.rank - b.rank)
