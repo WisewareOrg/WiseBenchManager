@@ -23,8 +23,8 @@ export const productsOf = ({ machines }: ProjectEntry, machine: string): Product
 export const productShown = (products: Product[], picked: string): string | undefined =>
   (products.find(({ name }) => name === picked) ?? products.find(({ image }) => image) ?? products.at(0))?.name;
 
-/** The whole number of a commit, with what joins it to the name before it. */
-const COMMIT = /((?<=.)[-_.])?(?<![0-9a-f])([0-9a-f]{7})(?:[0-9a-f]{33}|[0-9a-f]{57})(?![0-9a-f])/g;
+/** The whole number of a commit at the end of a name, with what joins it to the name before it. */
+const COMMIT = /((?<=.)[-_.])?(?<![0-9a-f])([0-9a-f]{7})(?:[0-9a-f]{33}|[0-9a-f]{57})$/;
 
 /** The whole name of a job, folders and all. Jenkins writes a branch with its slashes escaped. */
 export function wholeJobName(job: string): string {
