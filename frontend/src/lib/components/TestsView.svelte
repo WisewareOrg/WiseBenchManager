@@ -4,6 +4,7 @@ them, or found there from its bar or from a value that it measured. -->
   import { onMount, tick } from 'svelte';
   import type { Run, TestRun } from '#lib/boundary';
   import type { Named } from '#lib/names';
+  import { fails, inOrder } from '#lib/results';
   import { pressed } from '#lib/rows';
   import LimitsPanel from './LimitsPanel.svelte';
   import OutcomePanel from './OutcomePanel.svelte';
@@ -14,7 +15,7 @@ them, or found there from its bar or from a value that it measured. -->
     run: Run;
     of: Named;
     tests: TestRun;
-    /** The test to open at first; empty for none. */
+    /** The test to open at first, where it first failed if it ran more than once; empty for none. */
     test: string;
     now: number;
   }
@@ -39,7 +40,9 @@ them, or found there from its bar or from a value that it measured. -->
     row?.querySelector('button')?.focus({ preventScroll: true });
   }
   onMount(() => {
-    if (test) void find(test);
+    const failed = inOrder(tests.results ?? []).find(({ result }) => result.test === test && fails(result));
+    const key = failed?.key ?? test;
+    if (key) void find(key);
   });
 </script>
 

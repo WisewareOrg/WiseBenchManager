@@ -824,6 +824,23 @@ test('tells a test that ran twice in one test run apart', async ({ page, sousche
   await expect(opened(page)).toContainText('3 of 3');
 });
 
+test('opens the first time that a test failed where its address names one that ran more than once', async ({
+  page,
+  souschef,
+}) => {
+  const results = [
+    result(),
+    result({ order: 2, outcome: 'error', reason: 'the rig is gone' }),
+    result({ order: 3, outcome: 'failed', reason: 'late' }),
+  ];
+  gives(souschef, ended({ tests: [testRun({ state: 'failed', durationMs: 1000, total: 3, results })] }));
+
+  await page.goto(testPage(JOB, '7', 'apple.check', result().test));
+
+  await expect(opened(page)).toHaveCount(1);
+  await expect(opened(page)).toContainText('2 of 3');
+});
+
 test('opens no test by a key that only passes its bar', async ({ page, souschef }) => {
   const results = [result({ order: 1 }), result({ name: 'test_wakes', order: 2 })];
   gives(souschef, ended({ tests: [testRun({ state: 'passed', durationMs: 1000, results })] }));
