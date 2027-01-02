@@ -104,7 +104,6 @@ func TestWhatWasWaitedForIsShownAndCanBeLookedUp(t *testing.T) {
 		last := h.unfinished("apple", "1")
 		run.End("FAILURE")
 		h.wait()
-		h.wait()
 
 		found := h.finished("apple", "1")
 		same(t, "state of the run", found.State, boundary.PartStateFailed)

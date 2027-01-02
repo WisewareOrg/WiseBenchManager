@@ -25,7 +25,6 @@ func TestJenkinsIsLostAndComesBack(t *testing.T) {
 				pear := h.mock.Bakes("pear", orchard)
 				h.start()
 				h.wait()
-				h.wait()
 				same(t, "Jenkins before", h.status().Jenkins, boundary.Health{Ok: true})
 				before := time.Now().UnixMilli()
 
@@ -199,7 +198,6 @@ func TestARunThatVanishesWhileItGoesOnEndsAtItsLastOutput(t *testing.T) {
 				vanishes(h)
 				h.wait()
 
-				h.wait()
 				same(t, "what goes on without the run", h.goingOn(), []string(nil))
 				same(t, "the past with it", h.runs(orchard), []string{"pear 1 unknown"})
 				gone := h.finished("pear", "1")

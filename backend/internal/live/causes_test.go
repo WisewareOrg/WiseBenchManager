@@ -124,7 +124,6 @@ func TestTheStorageFailsWhileCausesAreWorkedOut(t *testing.T) {
 		h.mock.Fail(archive, mock.Refuses)
 		h.start()
 		h.wait()
-		h.wait()
 		same(t, "the second run, before its record can be had", h.why("2", "apple"), map[string]string{"cake": test.NotKnown})
 		listed := []string{"apple 2 passed", "apple 1 passed"}
 

@@ -113,7 +113,7 @@ func TestAnArchiveThatCannotBeHad(t *testing.T) {
 			}
 			h.start()
 			h.wait()
-			h.wait()
+			h.wait() // once more, in which Jenkins could be asked again
 
 			for job, c := range jobs {
 				same(t, "what the build of "+job+" did", test.Did(h.built(job, "1", "apple.compile")), mock.BitbakeDid+"; "+c.load)
