@@ -242,19 +242,23 @@ func TestWhatABuildDidIsKeptAsSoonAsItEnds(t *testing.T) {
 		at := buildAt("apple", "1", "apple.compile")
 		same(t, "status while the build goes on", h.status(at), http.StatusNotFound)
 
-		b.Says(mock.TaskEnds("lib", "compile"), mock.Closes)
+		b.Says(mock.TaskEnds("lib", "compile"))
+		b.Says(mock.TaskStarts(3, 5, "orchard-image", "rootfs")...)
+		b.Says(mock.TaskEnds("orchard-image", "rootfs"), mock.Closes)
 		b.Console.End(b.Compile)
 		h.wait()
 
-		const steps = "kernel compile passed, lib compile passed"
-		same(t, "what the build did, before its archive is there", test.Did(asks[boundary.BuildDetail](h, buildAt("apple", "1", "apple.compile"))), steps+"; no load")
+		const steps = "kernel compile passed, lib compile passed, orchard-image rootfs passed"
+		same(t, "what the build did, before its archive is there", test.Did(asks[boundary.BuildDetail](h, at)), steps+"; no load")
 
 		b.Keep("records/apple.tar.gz", records)
 		h.wait()
 
 		const all = steps + "; processor 0.5"
-		same(t, "what the build did, while its run goes on", test.Did(asks[boundary.BuildDetail](h, buildAt("apple", "1", "apple.compile"))), all)
-		same(t, "its layers, while its run goes on", asks[boundary.BuildDetail](h, at).Layers, []boundary.ProductLayers{{Product: "Compile", Count: new(1)}})
+		same(t, "what the build did, while its run goes on", test.Did(asks[boundary.BuildDetail](h, at)), all)
+		same(t, "its layers, while its run goes on", asks[boundary.BuildDetail](h, at).Layers, []boundary.ProductLayers{{Product: "orchard-image", Count: new(1)}})
+		images := []boundary.BuildImage{{Name: "orchard-image", Bytes: new(int64(1000 * 1024)), Software: []boundary.Software{{Name: "libfruit", Software: "fruit", Version: "1", Bytes: new(int64(100 * 1024))}}}}
+		same(t, "its images, while its run goes on", asks[boundary.BuildDetail](h, at).Images, images)
 		same(t, "status of a test run that has not started", h.status(buildAt("apple", "1", "apple.check")), http.StatusNotFound)
 
 		b.DropFiles()
@@ -262,13 +266,14 @@ func TestWhatABuildDidIsKeptAsSoonAsItEnds(t *testing.T) {
 		h.start()
 		h.wait()
 
-		same(t, "what the build did, after a restart and without its archive", test.Did(asks[boundary.BuildDetail](h, buildAt("apple", "1", "apple.compile"))), all)
+		same(t, "what the build did, after a restart and without its archive", test.Did(asks[boundary.BuildDetail](h, at)), all)
+		same(t, "its images, after that", asks[boundary.BuildDetail](h, at).Images, images)
 
 		b.End("SUCCESS")
 		h.wait()
 
 		same(t, "the past", h.runs(orchard), []string{"apple 1 passed"})
-		same(t, "what the build did, once its run has ended", test.Did(asks[boundary.BuildDetail](h, buildAt("apple", "1", "apple.compile"))), all)
+		same(t, "what the build did, once its run has ended", test.Did(asks[boundary.BuildDetail](h, at)), all)
 	})
 }
 
