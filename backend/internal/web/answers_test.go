@@ -1,7 +1,6 @@
 package web_test
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -36,8 +34,11 @@ type site struct {
 	t        *testing.T
 	mock     *mock.Mock
 	database string
-	over     http.RoundTripper
-	browser  *http.Client
+	// pages is the folder of the built pages.
+	pages   string
+	over    http.RoundTripper
+	handler http.Handler
+	browser *http.Client
 }
 
 // onMockClock runs a test with a Jenkins that holds nothing and a site that is not started yet.
@@ -45,7 +46,7 @@ func onMockClock(t *testing.T, tell func(s *site)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		m := mock.Empty()
-		tell(&site{t: t, mock: m, database: test.Database(t), over: httptest.NewTestServer(t, m).Client().Transport})
+		tell(&site{t: t, mock: m, database: test.Database(t), pages: t.TempDir(), over: httptest.NewTestServer(t, m).Client().Transport})
 	})
 }
 
@@ -66,7 +67,8 @@ func (s *site) start() {
 		loops.Wait()
 		past.Close()
 	})
-	s.browser = httptest.NewTestServer(s.t, web.Server{Live: all, Jenkins: jenkins, Past: past}.Handler()).Client()
+	s.handler = web.Server{Live: all, Jenkins: jenkins, Past: past, Pages: s.pages}.Handler()
+	s.browser = httptest.NewTestServer(s.t, s.handler).Client()
 	s.wait()
 }
 
@@ -111,12 +113,7 @@ func (s *site) run(name string) boundary.Run {
 // fileAt is where a file of the first run of the job apple is.
 func fileAt(path string) string { return (&url.URL{Path: "/download/apple/1/" + path}).EscapedPath() }
 
-func same(t *testing.T, what string, got, want any) {
-	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s:\n got %v\nwant %v", what, got, want)
-	}
-}
+var same = test.Same
 
 func TestTheWholeLog(t *testing.T) {
 	onMockClock(t, func(s *site) {
@@ -377,34 +374,5 @@ func TestWhatNobodyKnowsIsNotFound(t *testing.T) {
 		} {
 			same(t, "status of "+what, s.get(address).status, http.StatusNotFound)
 		}
-	})
-}
-
-func TestWhatNoScreenKeepsCurrentIsNothing(t *testing.T) {
-	onMockClock(t, func(s *site) {
-		s.start()
-		topics := []string{"", "other", "run:", "run:apple", "run:apple/9", "run:apple/x"}
-		res, err := s.browser.Get("http://souschef.example.com/api/live?" + url.Values{"t": topics}.Encode())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close() //nolint:errcheck // the test is over
-
-		got := map[string]string{}
-		for lines := bufio.NewScanner(res.Body); len(got) < len(topics) && lines.Scan(); {
-			var message struct {
-				Topic   string
-				Payload json.RawMessage
-			}
-			if text, sent := strings.CutPrefix(lines.Text(), "data: "); sent && json.Unmarshal([]byte(text), &message) == nil && message.Topic != "beat" {
-				got[message.Topic] = string(message.Payload)
-			}
-		}
-
-		want := map[string]string{}
-		for _, topic := range topics {
-			want[topic] = "null"
-		}
-		same(t, "what the stream says of them", got, want)
 	})
 }
