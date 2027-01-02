@@ -45,6 +45,24 @@ test('takes up a project that is new, and keeps those it has while they cannot b
   await expect(page.getByRole('link', { name: 'orchard', exact: true })).toBeVisible();
 });
 
+test('keeps the newer projects when the answer to an older question comes later', async ({ page, souschef }) => {
+  const meadow = project({ project: 'meadow', name: 'meadow' });
+  const only = page.getByRole('link', { name: 'Builds', exact: true });
+  const answerLate = souschef.holds(getGetProjectsUrl());
+  await page.goto('/');
+  await expect.poll(() => souschef.asked()).toContain(`GET ${getGetProjectsUrl()}`);
+  souschef.answers({ [getGetProjectsUrl()]: [meadow] });
+  souschef.send('status', status({ history: 2 }));
+  await expect(only).toHaveAttribute('href', buildsPage('meadow', 'apple'));
+
+  const late = page.waitForEvent('requestfinished', (request) => request.url().endsWith(getGetProjectsUrl()));
+  answerLate([project()]);
+  await late;
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+  await expect(only).toHaveAttribute('href', buildsPage('meadow', 'apple'));
+});
+
 /** How a stream is lost, and when the page has met that: a refused one it asks about once more. */
 const troubles: Record<string, { lose: (souschef: Souschef) => void; met: (souschef: Souschef) => boolean }> = {
   'breaks off': {

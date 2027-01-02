@@ -4,6 +4,7 @@ import {
   type BuildDetail,
   type BuildImage,
   getGetBuildUrl,
+  getGetDependenciesUrl,
   getGetProjectsUrl,
   getGetRunUrl,
   type Lookups,
@@ -248,6 +249,28 @@ test('says that a build cannot be read, and shows it once it can', async ({ page
 
   await expect(pieces(page)).toHaveCount(1);
   await expect(page.getByText('This build cannot be read.')).toBeHidden();
+});
+
+test('asks nothing again of a build that is over while other parts of its run begin', async ({ page, souschef }) => {
+  const goesOn = (others: string[]): void => {
+    const more = others.map((machine) => build({ part: `${machine}.compile`, machine }));
+    souschef.send(TOPIC, run({ builds: [build({ state: 'passed', durationMs: 200_000 }), ...more] }));
+  };
+  const needs = getGetDependenciesUrl(JOB, '7', PART);
+  const asked = (): string[] =>
+    souschef.asked().filter((request) => [`GET ${DETAIL}`, `GET ${needs}`].includes(request));
+  souschef.answers({ [DETAIL]: detail(), [needs]: { software: [], needs: [] } });
+  goesOn([]);
+  await page.goto(livePage(JOB, '7', PART, 'why'));
+  await expect(panel(page, 'Dependencies')).toBeVisible();
+  const before = asked();
+
+  for (const others of [['pear'], ['pear', 'plum'], ['pear', 'plum', 'fig']]) {
+    goesOn(others);
+    await expect(page.getByRole('main')).toContainText(others.at(-1) ?? '');
+  }
+
+  expect(asked()).toEqual(before);
 });
 
 const tabs = (page: Page): Locator => page.getByRole('navigation', { name: 'Build', exact: true }).getByRole('link');

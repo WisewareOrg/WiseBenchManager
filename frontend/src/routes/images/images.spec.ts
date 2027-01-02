@@ -421,8 +421,27 @@ test('says that there is no image only once that is known', async ({ page, sousc
   await expect(none).toBeVisible();
 });
 
+test('says nothing of an image while only its name is known', async ({ page, souschef }) => {
+  const answerProjects = souschef.holdsAll(getGetProjectsUrl());
+  const answerHistory = souschef.holdsAll(historyOf(IMAGE));
+  souschef.answers({ [ROWS]: { rows: [imageRow()], next: null } });
+  const listed = page.waitForResponse((response) => response.url().endsWith(ROWS));
+  await page.goto(HERE);
+  await listed;
+
+  answerProjects([ORCHARD]);
+  await expect.poll(() => souschef.asked()).toContain(`GET ${historyOf(IMAGE)}`);
+  await expect(page.getByText('No image yet.')).toBeHidden();
+
+  answerHistory(imageHistory());
+  await expect(rows(list(page), 'Images')).toHaveCount(1);
+});
+
 /** What the page cannot read, and why. */
 const unreadable: Record<string, (souschef: Souschef, page: Page) => unknown> = {
+  'their project': (souschef) => {
+    souschef.fails(getGetProjectsUrl(), 503);
+  },
   'their list': (souschef) => {
     souschef.fails(ROWS, 503);
   },
@@ -445,6 +464,7 @@ for (const [name, given] of Object.entries(unreadable)) {
 
     await page.unrouteAll();
     gives(souschef, [imageRow()]);
+    souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
     souschef.send('status', status({ history: 2 }));
 
     await expect(rows(list(page), 'Images')).toContainText(['orchard #2']);

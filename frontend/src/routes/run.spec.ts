@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import {
+  getGetBuildsUrl,
   getGetBuildUrl,
   getGetLogUrl,
   getGetProjectsUrl,
@@ -14,10 +15,12 @@ import { expect, type Souschef, test } from '../../tests/support/souschef';
 import {
   at,
   build,
+  buildRow,
   commit,
   detail,
   ended,
   holder,
+  project,
   result,
   run,
   status,
@@ -439,7 +442,7 @@ test('shows what is left to each limit, the thinnest first, and the requirement 
     'noise Boots SRS012 12 dB limit not recorded',
     'stalls Boots SRS012 0 at most 0 SRS007 0 left',
   ]);
-  await expect(rows(shown, 'Key')).toHaveText(['limit', 'less than 10 % left', 'beyond the limit']);
+  await expect(rows(shown, 'Key')).toHaveText(['limit', 'close to the limit', 'beyond the limit']);
 });
 
 /** What is known of the log and the files of a run, and what is then said of them. */
@@ -1017,6 +1020,26 @@ test('keeps the output it has while it cannot be read', async ({ page, souschef 
   await expect.poll(() => printed(page).innerText()).toBe('up\nand on');
 });
 
+test('asks for the output again only when the test has printed more', async ({ page, souschef }) => {
+  const goesOn = (others: string[]): void => {
+    const builds = others.map((machine) => build({ part: `${machine}.compile`, machine }));
+    souschef.send(TOPIC, { ...going('test_boots', 1), builds });
+  };
+  souschef.answers({ [OUTPUT]: { test: result({ name: 'test_boots' }).test, lines: ['up'] } });
+  goesOn([]);
+  await page.goto(livePage(JOB, '7', 'apple.check'));
+  await onNow(page).click();
+  await expect(printed(page)).toHaveText('up');
+  const before = askedForOutput(souschef);
+
+  for (const others of [['pear'], ['pear', 'plum'], ['pear', 'plum', 'fig']]) {
+    goesOn(others);
+    await expect(page.getByRole('main')).toContainText(others.at(-1) ?? '');
+  }
+
+  expect(askedForOutput(souschef)).toBe(before);
+});
+
 test('follows the end of a long output until one looks further up', async ({ page, souschef }) => {
   const long = Array.from({ length: 100 }, (_, i) => `line ${String(i)}`);
   const toTheEnd = page.getByRole('button', { name: 'Go to the end', exact: true });
@@ -1143,3 +1166,34 @@ for (const [name, { given, at: address, says }] of Object.entries(absent)) {
     await expect(page.getByRole('main')).toContainText(says);
   });
 }
+
+test('shows nothing of the run one was at before under the name of a run that cannot be read', async ({
+  page,
+  souschef,
+}) => {
+  const ORCHARD = project();
+  gives(souschef, ended({ commit: commit({ message: 'feat: a rope' }) }));
+  souschef.answers({
+    [getGetProjectsUrl()]: [ORCHARD],
+    [getGetBuildsUrl(ORCHARD.project, 'apple', '0')]: {
+      rows: [buildRow({ job: JOB, run: '8', number: 8, part: null })],
+      next: null,
+    },
+    [getGetRunUrl(JOB, '8')]: ended({ run: '8', number: 8, commit: commit({ message: 'feat: a longer ladder' }) }),
+  });
+  const main = page.getByRole('main');
+  await page.goto(runPage(JOB, '7'));
+  await expect(main).toContainText('feat: a rope');
+  await page.getByRole('link', { name: 'Builds', exact: true }).click();
+  await page.getByRole('link', { name: 'orchard #8' }).click();
+  await expect(main).toContainText('feat: a longer ladder');
+
+  souschef.fails(getGetRunUrl(JOB, '7'), 503);
+  await page.evaluate(() => {
+    history.go(-2);
+  });
+
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('orchard #7');
+  await expect(main).toContainText('This run cannot be read.');
+  await expect(main).not.toContainText('feat: a longer ladder');
+});

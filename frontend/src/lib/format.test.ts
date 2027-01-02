@@ -19,7 +19,9 @@ it.each([
   [29, 100, '29 %'],
   [999, 1000, '99 %'],
   [1000, 1000, '100 %'],
-])('writes %i of %i as %s', (part, whole, text) => {
+  [0.29, 1, '29 %'],
+  [0.57, 1, '57 %'],
+])('writes %f of %i as %s', (part, whole, text) => {
   expect(share(part, whole)).toBe(text);
 });
 

@@ -208,6 +208,7 @@ test('does not say that there is no build while there are older ones to look at'
 const questions: Record<string, { address: string; lacks: (page: Page) => Locator; other: (page: Page) => Locator }> = {
   'what is made again': { address: AGAIN, lacks: again, other: builds },
   'what each build found': { address: buildsOf('apple'), lacks: found, other: software },
+  'the project': { address: getGetProjectsUrl(), lacks: found, other: software },
 };
 for (const [name, { address, lacks, other }] of Object.entries(questions)) {
   test(`says which figures cannot be read, and shows them once they can: ${name}`, async ({ page, souschef }) => {
@@ -220,6 +221,7 @@ for (const [name, { address, lacks, other }] of Object.entries(questions)) {
     await expect(unread).toHaveCount(1);
 
     gives(souschef, [row(1, null)]);
+    souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
     souschef.send('status', status({ history: 2 }));
 
     await expect(unread).toBeHidden();

@@ -264,10 +264,68 @@ test('keeps the newer list when the answer to an older question comes later', as
   await expect(rows(page)).toHaveText([/orchard #2/, /orchard #1/]);
 });
 
+test('says nothing of the times while only the name of the product is known', async ({ page, souschef }) => {
+  const answerProjects = souschef.holdsAll(getGetProjectsUrl());
+  const answerTimes = souschef.holdsAll(historyOf(IMAGE.name));
+  souschef.answers({ [ROWS]: { rows: [row(1)], next: null } });
+  await page.goto(HERE);
+  await expect(rows(page)).toHaveCount(1);
+
+  answerProjects([ORCHARD]);
+  await expect.poll(() => souschef.asked()).toContain(`GET ${historyOf(IMAGE.name)}`);
+  await expect(times(page).getByText('Not recorded')).toBeHidden();
+
+  answerTimes({ builds: [pastBuild()] });
+  await expect.poll(() => bars(page)).toHaveLength(1);
+});
+
+test('says that the builds of a project that Souschef does not know cannot be read', async ({ page, souschef }) => {
+  souschef.answers({ [getGetProjectsUrl()]: [] });
+  souschef.fails(ROWS, 404);
+
+  await page.goto(HERE);
+
+  await expect(list(page)).toContainText('These builds cannot be read.');
+  await expect(times(page)).toContainText('These figures cannot be read.');
+});
+
+test('keeps the builds it shows while older ones cannot be read', async ({ page, souschef }) => {
+  souschef.answers({ [ROWS]: { rows: [row(2)], next: 'older' }, [historyOf(IMAGE.name)]: { builds: [] } });
+  souschef.fails(OLDER, 503);
+  await page.goto(HERE);
+  const unread = page.waitForResponse((response) => response.url().endsWith(OLDER));
+  await more(page).click();
+  await unread;
+
+  souschef.answers({ [OLDER]: { rows: [row(1)], next: null } });
+  await more(page).click();
+
+  await expect(rows(page)).toHaveText([/orchard #2/, /orchard #1/]);
+});
+
+test('asks again for the past when it has changed, and not when something else has', async ({ page, souschef }) => {
+  gives(souschef, [row(1)], [pastBuild()]);
+  await page.goto(HERE);
+  await expect(rows(page)).toHaveCount(1);
+  gives(souschef, [row(2), row(1)], [pastBuild(), pastBuild({ run: '2' })]);
+  souschef.send('status', status({ history: 2 }));
+  await expect(rows(page)).toHaveCount(2);
+  await expect.poll(() => bars(page)).toHaveLength(2);
+  const before = souschef.asked();
+
+  souschef.send('status', status({ history: 2, jenkins: { ok: false, error: 'down', at: null } }));
+  await expect(page.getByRole('status')).toHaveText('Jenkins has not answered yet.');
+  souschef.send('status', status({ history: 2 }));
+  await expect(page.getByRole('status')).toHaveText('');
+
+  expect(souschef.asked()).toEqual(before);
+});
+
 /** The question behind each panel, what the panel says without an answer, and the other panel, which has its own. */
 const questions: Record<string, { address: string; says: string; lacks: (page: Page) => Locator }> = {
   'the builds': { address: ROWS, says: 'These builds cannot be read.', lacks: list },
   'their times': { address: historyOf(IMAGE.name), says: 'These figures cannot be read.', lacks: times },
+  'their project': { address: getGetProjectsUrl(), says: 'These figures cannot be read.', lacks: times },
 };
 for (const [name, { address, says, lacks }] of Object.entries(questions)) {
   test(`says what cannot be read, and shows it once it can: ${name}`, async ({ page, souschef }) => {
@@ -279,6 +337,7 @@ for (const [name, { address, says, lacks }] of Object.entries(questions)) {
     await expect.poll(shown, 'the other panel stays').toEqual(address === ROWS ? [1, 0] : [0, 1]);
 
     gives(souschef, [row(1)], [pastBuild()]);
+    souschef.answers({ [getGetProjectsUrl()]: [ORCHARD] });
     souschef.send('status', status({ history: 2 }));
 
     await expect.poll(shown).toEqual([1, 1]);

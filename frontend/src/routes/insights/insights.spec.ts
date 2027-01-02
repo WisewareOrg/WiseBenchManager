@@ -114,7 +114,7 @@ test('shows the values in the order given, with their requirement, their test an
       'Left, run by run: 2 % supply SRS001 SRS002 Hums TST020 2 %',
       'Left, run by run: 40 %, 33 % boot time SRS012 Boots 33 %',
     ]);
-  await expect(rows(room(page), 'Key')).toHaveText(['limit', 'less than 10 % left', 'beyond the limit']);
+  await expect(rows(room(page), 'Key')).toHaveText(['limit', 'close to the limit', 'beyond the limit']);
 });
 
 test('ends the line of a value without a dot where the latest run did not measure it', async ({ page, souschef }) => {

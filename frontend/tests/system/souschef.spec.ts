@@ -59,6 +59,23 @@ for (const [width, viewport] of Object.entries(WIDTHS)) {
   }
 }
 
+test('a page of the past hears from the server before it takes it for silent', async ({ page, context }) => {
+  await signIn(page);
+  await page.goto(BUILDS);
+  const browser = await context.newCDPSession(page);
+  await browser.send('Network.enable');
+  const beat = new Promise<string>((resolve) => {
+    browser.on('Network.eventSourceMessageReceived', ({ data }) => {
+      if (data.includes('"topic":"beat"')) resolve('a beat');
+    });
+  });
+  const silence = page.getByText('Souschef has not answered since').waitFor();
+
+  const first = await Promise.race([beat, silence.then(() => 'silence')]);
+
+  expect(first).toBe('a beat');
+});
+
 test('someone signs in, sees a run end, and signs out', async ({ page, request }) => {
   const rows = page.getByRole('list', { name: 'Builds' }).getByRole('listitem');
   await signIn(page);
