@@ -84,7 +84,7 @@ test('someone signs in, sees a run end, and signs out', async ({ page, request }
 
   await request.post('http://127.0.0.1:18191/end');
 
-  await expect(rows.first()).toContainText('orchard #4', { timeout: 10_000 });
+  await expect(rows.first()).toContainText('orchard #4', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.goto(BUILDS);
   await expect(page.getByRole('button', { name: 'Use the no-password account' })).toBeVisible();

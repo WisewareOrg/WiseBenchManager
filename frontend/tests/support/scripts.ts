@@ -17,7 +17,7 @@ const FIXED = new Set([
 ]);
 
 /** A text with a script behind it. */
-export const scripted = (text: string): string => `${text}${SCRIPT}`;
+const scripted = (text: string): string => `${text}${SCRIPT}`;
 
 /** A body with a script in each of its texts. */
 function throughout(body: unknown): unknown {
