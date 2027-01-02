@@ -146,7 +146,7 @@ test('opens a value to what it was in each run and how far that was from each li
     { value: 75, limits: [max(60, 'SRS012', -15)] },
     { value: 57, limits: [max(70, 'SRS099', 13)] },
     { value: 50, limits: [max(60, 'SRS012', 10), min(10, 'SRS013', 40)] },
-    { limits: [] },
+    { limits: [], left: null, standing: null },
   );
   const values = [
     { name: 'age', unit: 's', points: points(null, null, null, null, null, null) },
