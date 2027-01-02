@@ -22,6 +22,8 @@ type Test struct {
 	Took *int64
 	// Reason is the whole of what a test that failed or stopped on an error said of it.
 	Reason *string
+	// Requirement is the one that it recorded; nil when it recorded none.
+	Requirement *string
 	// Values are what it measured, by their names.
 	Values []boundary.Value
 }

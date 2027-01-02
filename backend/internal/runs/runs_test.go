@@ -1012,7 +1012,8 @@ func TestTheValuesThatATestMeasured(t *testing.T) {
 			},
 			[]string{"f 5 s, max 60 by -"},
 		},
-		"none": {nil, nil},
+		"none, by a test of a requirement": {map[string]string{"requirement": "REQ-012"}, nil},
+		"none":                             {nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			run := told(t, func(r *mock.Run) {
@@ -1036,6 +1037,7 @@ func TestTheValuesThatATestMeasured(t *testing.T) {
 				}
 			}
 			same(t, "values", got, c.want)
+			same(t, "requirement", shared.OrDash(result.Requirement), cmp.Or(c.properties["requirement"], "-"))
 			if result.Values == nil {
 				t.Error("the values are not a list")
 			}

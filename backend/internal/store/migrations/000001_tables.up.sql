@@ -113,13 +113,14 @@ CREATE TABLE result (
     test text NOT NULL,
     file text NOT NULL,
     name text NOT NULL,
+    requirement text,
     outcome text NOT NULL,
     started timestamptz,
     ms bigint,
     reason text,
     PRIMARY KEY (part, ord)
 );
-COMMENT ON TABLE result IS 'Result is a test of a test run; ord is its place in the order the tests ran.';
+COMMENT ON TABLE result IS 'Result is a test of a test run; ord is its place in the order the tests ran, and requirement the one it recorded.';
 -- The name of a test can be longer than an ordinary index takes.
 CREATE INDEX ON result USING hash (test);
 

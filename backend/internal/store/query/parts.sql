@@ -11,8 +11,8 @@ RETURNING id;
 
 -- name: AddResult :exec
 -- AddResult adds a result to a test run.
-INSERT INTO result (part, ord, test, file, name, outcome, started, ms, reason)
-VALUES (@part, @ord, @test, @file, @name, @outcome, @started, @ms, @reason);
+INSERT INTO result (part, ord, test, file, name, requirement, outcome, started, ms, reason)
+VALUES (@part, @ord, @test, @file, @name, @requirement, @outcome, @started, @ms, @reason);
 
 -- name: AddValue :exec
 -- AddValue adds a value to a result.

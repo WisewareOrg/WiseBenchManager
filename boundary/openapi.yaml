@@ -567,11 +567,12 @@ components:
     Result:
       description: One test of a test run.
       type: object
-      required: [test, file, name, outcome, order, startedAt, ms, reason, values]
+      required: [test, file, name, requirement, outcome, order, startedAt, ms, reason, values]
       properties:
         test: { type: string, description: What tells it from every other test. }
         file: { type: string }
         name: { type: string }
+        requirement: { type: string, nullable: true, description: 'The requirement that the test recorded, whether it measured anything or not; null when it recorded none.' }
         outcome: { $ref: '#/components/schemas/ResultOutcome' }
         order: { type: integer, description: Its place in the order the tests ran. }
         startedAt: { $ref: '#/components/schemas/Time' }

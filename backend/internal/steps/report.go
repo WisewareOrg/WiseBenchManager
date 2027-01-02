@@ -114,6 +114,7 @@ func (c Case) test(files []string) Test {
 		t = named(file+class+"::"+c.Name, "")
 	}
 	t.Outcome, t.Took, t.Values = c.outcome(), new(int64(math.Round(c.Duration*1000))), c.values()
+	t.Requirement = boundary.Known(c.Properties["requirement"])
 	if t.Outcome == boundary.ResultOutcomeFailed {
 		t.Reason = reason(cmp.Or(c.Details, c.Trace))
 	}

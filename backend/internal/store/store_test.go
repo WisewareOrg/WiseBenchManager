@@ -430,11 +430,11 @@ func full() Run {
 	inner.Inside, inner.Waits, inner.Warnings = new("apple.check"), []boundary.Wait{}, []boundary.Warning{}
 	check := boundary.TestRun{Part: part("apple.check", boundary.PartStateFailed, 42_000, 9000), TestPart: boundary.TestPart{
 		Total: new(3), Results: []boundary.Result{
-			{Test: "a.py::test_ok", File: "a.py", Name: "test_ok", Outcome: boundary.ResultOutcomePassed, Order: 1, Values: []boundary.Value{}},
+			{Test: "a.py::test_ok", File: "a.py", Name: "test_ok", Requirement: new("REQ-007"), Outcome: boundary.ResultOutcomePassed, Order: 1, Values: []boundary.Value{}},
 			{Test: "a.py::test_bad", File: "a.py", Name: "test_bad", Outcome: boundary.ResultOutcomeFailed, Order: 2, StartedAt: at + 44_000,
 				Ms: new(int64(5)), Reason: new("it fell\nfar"), Values: []boundary.Value{
 					{Name: "boot time", Value: 75, Unit: new("s"), Limits: []boundary.Limit{
-						{Kind: boundary.LimitKindMax, Bound: 60, Requirement: new("SRS012"), Distance: -15},
+						{Kind: boundary.LimitKindMax, Bound: 60, Requirement: new("REQ-012"), Distance: -15},
 						{Kind: boundary.LimitKindMin, Bound: 50, Distance: 25},
 					}, Left: new(-0.25), Standing: new(boundary.StandingBeyond)},
 					{Name: "image size", Value: 0.1, Limits: []boundary.Limit{}},
@@ -674,7 +674,7 @@ func TestTextThatPostgreSQLRefusesIsStored(t *testing.T) {
 	long := "a.py::test_" + strings.Repeat("x", 5000)
 	run := full()
 	results := run.Tests[0].Results
-	results[0].Test, results[0].Name, results[0].Reason = long, long, new("it \x00 fell \xff far")
+	results[0].Test, results[0].Name, results[0].Reason, results[0].Requirement = long, long, new("it \x00 fell \xff far"), new("REQ\x00")
 	run.Tests[0].Label = "Check\x00"
 	s.hold(run)
 
@@ -687,6 +687,7 @@ func TestTextThatPostgreSQLRefusesIsStored(t *testing.T) {
 	same(t, "reason", got.Tests[0].Results[0].Reason, new("it \uFFFD fell \uFFFD far"))
 	same(t, "label", got.Tests[0].Label, "Check\uFFFD")
 }
+	same(t, "requirement", got.Tests[0].Results[0].Requirement, new("REQ\uFFFD"))
 
 var errMock = errors.New("the connection is lost")
 

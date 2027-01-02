@@ -61,8 +61,8 @@ func keep(ctx context.Context, q *repository.Queries, run int64, of Run) error {
 		errs = append(errs, err, failed)
 		for _, r := range t.Results {
 			errs = append(errs, q.AddResult(ctx, repository.AddResultParams{
-				Part: part, Ord: int64(r.Order), Test: clean(r.Test), File: clean(r.File), Name: clean(r.Name), Outcome: string(r.Outcome),
-				Started: timeOf(r.StartedAt), Ms: r.Ms, Reason: cleaned(r.Reason),
+				Part: part, Ord: int64(r.Order), Test: clean(r.Test), File: clean(r.File), Name: clean(r.Name), Requirement: cleaned(r.Requirement),
+				Outcome: string(r.Outcome), Started: timeOf(r.StartedAt), Ms: r.Ms, Reason: cleaned(r.Reason),
 			}))
 			for j, v := range r.Values {
 				errs = append(errs, q.AddValue(ctx, valueRow(part, int64(r.Order), int64(j), v)))
@@ -118,7 +118,7 @@ func (r *Run) add(stored repository.PartsOfRow, results []repository.Result, val
 	for _, x := range results {
 		t.Results = append(t.Results, boundary.Result{
 			Test: x.Test, File: x.File, Name: x.Name, Outcome: boundary.ResultOutcome(x.Outcome), Order: int(x.Ord), StartedAt: moment(x.Started),
-			Ms: x.Ms, Reason: x.Reason, Values: listed(values[tested{x.Part, x.Ord}]),
+			Ms: x.Ms, Reason: x.Reason, Requirement: x.Requirement, Values: listed(values[tested{x.Part, x.Ord}]),
 		})
 	}
 	r.Tests = append(r.Tests, t)

@@ -448,7 +448,7 @@ func (p *part) tests() boundary.TestPart {
 		}
 		out.Results = append(out.Results, boundary.Result{
 			Test: t.ID, File: t.File, Name: t.Name, Outcome: t.Outcome, Order: i, StartedAt: t.Started, Ms: t.Took, Reason: t.Reason,
-			Values: append([]boundary.Value{}, t.Values...),
+			Requirement: t.Requirement, Values: append([]boundary.Value{}, t.Values...),
 		})
 	}
 	return out
