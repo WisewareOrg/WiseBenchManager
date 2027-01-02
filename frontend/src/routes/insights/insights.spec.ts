@@ -189,7 +189,6 @@ test('shows the tests in the order given, with their file, their share of passes
         test: 'checks/board/test_wear.py::test_boots',
         passes: 29,
         runs: 50,
-        share: 0.58,
         latest: outcomes('skipped', 'passed'),
       }),
       reliability({
@@ -197,11 +196,10 @@ test('shows the tests in the order given, with their file, their share of passes
         name: 'test_dries[TST034]',
         passes: 0,
         runs: 2,
-        share: 0,
         latest: outcomes('failed', 'error'),
       }),
-      reliability({ passes: 50, runs: 50, share: 1, latest: outcomes('passed') }),
-      reliability({ test: 'lasts', name: 'test_lasts', passes: 2, runs: 3, share: 2 / 3, latest: outcomes('passed') }),
+      reliability({ passes: 50, runs: 50, latest: outcomes('passed') }),
+      reliability({ test: 'lasts', name: 'test_lasts', passes: 2, runs: 3, latest: outcomes('passed') }),
     ],
   });
   const ended = (run: number, outcome: string): string => `orchard #${String(run)}, 14 Jan 2030, 09:00, ${outcome}`;
@@ -222,8 +220,8 @@ test('opens a test to its time in each run and the reason of every failure', asy
   const well = 'checks/board/test_wear.py::test_lasts';
   gives(souschef, {
     reliability: [
-      reliability({ test: BOOTS, passes: 1, runs: 4, share: 0.25 }),
-      reliability({ test: well, name: 'test_lasts', passes: 1, runs: 1, share: 1 }),
+      reliability({ test: BOOTS, passes: 1, runs: 4 }),
+      reliability({ test: well, name: 'test_lasts', passes: 1, runs: 1 }),
     ],
   });
   souschef.answers({
@@ -541,14 +539,14 @@ test('shows a run that ends while someone looks, in the lists and in the opened 
     souschef.answers({ [historyOf(BOOTS)]: testHistory({ results: results(...all) }) });
   };
   const tests = rows(least(page), 'Tests').filter({ hasText: 'Boots' });
-  gives(souschef, { reliability: [reliability({ test: BOOTS, passes: 1, runs: 1, share: 1 })] });
+  gives(souschef, { reliability: [reliability({ test: BOOTS, passes: 1, runs: 1 })] });
   history({});
   await page.goto(HERE);
   await opener(least(page), 'Boots').click();
   await expect.poll(() => told(least(page), 'Time of Boots in each run')).toHaveLength(1);
   await expect(tests).toContainText('100 %');
 
-  gives(souschef, { reliability: [reliability({ test: BOOTS, passes: 1, runs: 2, share: 0.5 })] });
+  gives(souschef, { reliability: [reliability({ test: BOOTS, passes: 1, runs: 2 })] });
   history({}, { outcome: 'failed', reason: 'wet' });
   souschef.send('status', status({ history: 2 }));
 

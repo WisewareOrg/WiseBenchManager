@@ -481,13 +481,11 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
               test: 'dries',
               name: 'test_dries',
               passes: 0,
-              share: 0,
               latest: [{ ...first, outcome: 'error' }],
             }),
             reliability({
               passes: 1,
               runs: 2,
-              share: 0.5,
               latest: [
                 { ...first, outcome: 'failed' },
                 { ...second, outcome: 'passed' },
@@ -828,7 +826,7 @@ const gaps: Record<string, { at: string; given: (souschef: Souschef) => void; sa
     given: (souschef) => {
       souschef.answers({
         [getGetInsightsUrl(ORCHARD.project, 'apple')]: insights({
-          reliability: [reliability({ passes: 1, runs: 2, share: 0.5 })],
+          reliability: [reliability({ passes: 1, runs: 2 })],
         }),
       });
     },

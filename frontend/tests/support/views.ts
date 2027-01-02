@@ -340,7 +340,6 @@ export const reliability = (over: Partial<Reliability> = {}): Reliability => ({
   label: 'Board tests',
   passes: 1,
   runs: 1,
-  share: 1,
   latest: [{ job: 'orchard', run: '1', at: Date.parse('2030-01-14T09:00:00Z'), outcome: 'passed' }],
   ...over,
 });
@@ -378,9 +377,6 @@ export const testHistory = (over: Partial<TestHistory> = {}): TestHistory => ({
       reason: null,
     },
   ],
-  share: 1,
-  passes: 1,
-  runs: 1,
   values: [],
   ...over,
 });
