@@ -47,7 +47,7 @@ export function duration(ms: number | null): string {
 export const average = (ms: number): string => (ms < 1000 ? 'under 1 s' : duration(ms));
 
 /** How long something has been silent, in whole minutes: "34 m" or "1 h 17 m". */
-export const silence = (ms: number | null): string => duration(ms).replace(/ m \d\d s$/, ' m');
+const silence = (ms: number | null): string => duration(ms).replace(/ m \d\d s$/, ' m');
 
 /** What is said of a part that has written nothing since a time: "silent for 34 m". */
 export const silentFor = (lastOutputAt: number | null, now: number): string =>
