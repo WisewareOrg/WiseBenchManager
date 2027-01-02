@@ -296,6 +296,7 @@ export const result = (over: Partial<Result> = {}): Result => {
     test: `checks/board/test_power.py::${name}`,
     file: 'checks/board/test_power.py',
     name,
+    requirement: null,
     outcome: 'passed',
     order: 1,
     startedAt: null,
