@@ -166,8 +166,8 @@ func (c *Call) Made(image string) bool {
 // ran says whether the lines are of a call of BitBake.
 func ran(lines []console.Line) bool {
 	return slices.ContainsFunc(lines, func(l console.Line) bool {
-		return strings.Contains(l.Text, "Sstate summary:") || strings.HasPrefix(l.Text, "BB_VERSION ") ||
-			strings.HasPrefix(l.Text, "NOTE: Running ") && countLine.MatchString(l.Text)
+		text := unwrapped(l)
+		return strings.Contains(text, "Sstate summary:") || strings.HasPrefix(text, "BB_VERSION ") || countLine.MatchString(text)
 	})
 }
 
