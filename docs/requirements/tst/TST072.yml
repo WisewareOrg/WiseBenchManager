@@ -1,38 +1,26 @@
-active: true
+active: false
 derived: false
 header: |
-  Zero among other limits
-level: 1.8.1
+  Pending: Zero among other limits
+level: 1.7.3
 links:
-- SRS043: RXym37zgotntr3vdCmum_O1LyLNpRHaTsypfUrhLqB0=
+- SRS027: hhlo76NDroZZmwxeoOIi5GFkaKSHWq5T4LumoAnbAmw=
 normative: true
 rationale: |
-  A value that fits nowhere is easily left out without a word.
+  A value that has no share to be ranked by is easily left out or put in the wrong place. It waits
+  for a test of the one ranking that holds every value with a limit.
 ref: ''
-references:
-- keyword: func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart
-  path: backend/internal/store/insights_test.go
-  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
-  type: file
-- keyword: func TestWhatNoRunHeldFor30DaysIsInNoList
-  path: backend/internal/store/insights_test.go
-  sha: d515a551ed1b0e6076e687c3dadd83e6e17f35a962981b371a9e6f5a73373604
-  type: file
-- keyword: lists the limits of zero apart, each with its latest figure, and opens
-    one to every run
-  path: frontend/src/routes/insights/insights.spec.ts
-  sha: 5eb63f2b4a82fa51bc5451da38cc422b717a6fba81eba5f4cf1b5990d75e1ba7
-  type: file
-reviewed: 41e9mBczc8gou8gsqYpmhuYr-qBFsvvdJLa96_9IUg8=
+reviewed: bfo4OsoqochNBDezFdrsdkvd4zJ8hKrV2105l0a7qEY=
 status: accepted
 text: |
-  Given measured values inside, at and beyond a limit of zero, some of which have a second limit,
-  among values with only other limits, in two projects and on two kinds of machine. Given two more
-  values with a limit of zero, whose tests were last held on the first kind of machine slightly
-  less and slightly more than the stated time before the latest past run that held a test there,
-  the second of them also in the latest past run on the other kind. Look at the list for each
-  project and kind of machine. Expect all of its own values that have a limit of zero and no
-  others, and the second of these two on the other kind of machine alone.
+  Given measured values beyond, exactly at and inside a limit of zero, for limits that are a maximum
+  and limits that are a minimum, in each case with and without a second limit other than zero, among
+  values beyond, at and inside other limits. Given one value that was beyond its limit of zero only
+  in the past run that last measured it, and one that was beyond it only in an earlier one. Look at
+  the ranking. Expect the values last measured beyond a limit of zero before all others, the other
+  values with no limit but zero after all others, and the rest between them in the order of their
+  shares, least first.
 verification-justification: |
-  Test. It settles that such values are listed; it does not settle their order.
+  Test. It settles where such values stand among the others; it does not settle their order among
+  themselves.
 verification-method: test
