@@ -1,16 +1,28 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: With and without a limit
+  With and without a limit
 level: 2.18.1
 links:
 - SRS088: EZ0b5ks5FTfHVhOMd_vSLlpKlcDcQV4lfoxtJTOyXLc=
 normative: true
 rationale: |
-  The requirement of a limit is easily shown in place of the test's own. It waits for its test, due
-  in pull request #236.
+  The requirement of a limit is easily shown in place of the test's own.
 ref: ''
-reviewed: 928yo34Pw2eW6qF5Ym0v8bXYcwX83nLF8IXQXvvenWA=
+references:
+- keyword: func TestWhatATestRecordedIsKeptWithItsRun
+  path: backend/internal/live/intake_test.go
+  sha: 0cc737b03b3b40e581062e601eedaf589c0f6075283516d1b3a05a1fa7823c31
+  type: file
+- keyword: func TestTheValuesThatATestMeasured
+  path: backend/internal/runs/results_test.go
+  sha: 977effa5c24051344c559c59ca4dd4088a02dd08ee1ce34c1d09574dd57ab451
+  type: file
+- keyword: says all that is known of an opened test
+  path: frontend/src/routes/run.spec.ts
+  sha: a5f5441094481d2f5b4b9fd603e27b4a512bc1f5f86c4c111358a1af18113234
+  type: file
+reviewed: UVwujCEOmL5PM09uyaee7FsbAolgupu73nqc53XCBUU=
 status: accepted
 text: |
   Given a test run with a test that recorded a requirement and measured nothing, one that recorded a
