@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"reflect"
 	"regexp"
 	"slices"
@@ -156,16 +157,24 @@ func TestAnUpdateThatFailsHalfwayCostsNoFigure(t *testing.T) {
 	}
 }
 
-// repair does what the README says after a migration that was cut off or failed: it sets the number of the last one that
-// is whole.
+// repair runs the statement that the README has for a migration that was cut off or failed, with the number of the last one
+// that is whole.
 func repair(t *testing.T, at string, whole int) {
 	t.Helper()
+	readme, err := os.ReadFile("../../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	statement := regexp.MustCompile("UPDATE schema_migrations .*").FindString(string(readme))
+	if !strings.Contains(statement, "= M,") {
+		t.Fatalf("the README's statement %q has no place for a number", statement)
+	}
 	pool, err := pgxpool.New(t.Context(), at)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	if _, err := pool.Exec(t.Context(), "UPDATE schema_migrations SET version = $1, dirty = false", whole); err != nil {
+	if _, err := pool.Exec(t.Context(), strings.Replace(statement, "= M,", fmt.Sprintf("= %d,", whole), 1)); err != nil {
 		t.Fatal(err)
 	}
 }
