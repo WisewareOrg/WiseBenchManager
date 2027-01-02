@@ -5,8 +5,8 @@ const UPSTREAMS = '127.0.0.1:18191';
 const SOUSCHEF = '127.0.0.1:18194';
 
 /**
- * The system tests: the built pages on the built server, in front of the mock Jenkins and bakery. `DB_URL` names an
- * empty PostgreSQL database, and `npm run build` has made the pages.
+ * The system tests: the built pages on the built server, in front of the mock Jenkins and bakery. The README, § Test it,
+ * says how to run them.
  */
 export default defineConfig({
   testDir: 'tests/system',

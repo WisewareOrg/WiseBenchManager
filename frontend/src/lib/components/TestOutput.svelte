@@ -13,7 +13,7 @@ one scrolls up. -->
     printed: number | null;
   }
   const props: Props = $props();
-  // Each a value of its own, since every message of the stream replaces the run that they come from.
+  // Each a value of its own: docs/ARCHITECTURE.md, § The pages.
   const job = $derived(props.job);
   const run = $derived(props.run);
   const part = $derived(props.part);

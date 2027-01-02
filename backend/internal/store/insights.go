@@ -70,7 +70,7 @@ func (s *Store) Insights(ctx context.Context, project, machine string) (*boundar
 }
 
 // Latest gives for each set of tests the latest past run of it on one kind of machine that passed or failed, by the name of
-// the set, or ErrUnknown. A set whose latest one is more than 30 days older than that of any other is left out.
+// the set, or ErrUnknown. A set whose latest one is older than that of another by more than the window of SRS068 is left out.
 func (s *Store) Latest(ctx context.Context, project, machine string) ([]boundary.LatestResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()

@@ -16,7 +16,7 @@ You need Docker with its compose plugin, a Jenkins that Souschef may read, and, 
    docker compose -f deploy/docker-compose.yaml up -d --build
    ```
 
-3. Open `http://127.0.0.1:18090` and sign in. Every run that Jenkins still holds is listed at once; what was in it follows, at about a second for each run.
+3. Open `http://127.0.0.1:18090` and sign in. Every run that Jenkins still holds is listed at once; what was in it follows, run by run.
 
 Every `docker compose` command below needs `SOUSCHEF_ENV_FILE` too. If Souschef does not come up, `docker compose -f deploy/docker-compose.yaml logs souschef` says why, and names the setting where one is missing or wrong.
 
@@ -36,7 +36,7 @@ All settings are environment variables in that one file, which both containers r
 | `JENKINS_PUBLIC_URL` | Jenkins as people reach it, for the links to it; `http://` or `https://` | `JENKINS_URL`, without a user and password in it |
 | `BAKERY_URL` | bakery as the server reaches it; without it nothing is known of the caches | unset |
 | `BAKERY_ORG` | the organisation in bakery to read; the server signs in there with bakery's no-password account | required with `BAKERY_URL` |
-| `BAKERY_PROJECTS` | the projects to read, separated by commas. Of each, the caches of the kinds `sstate` and `downloads` are read, and no other | all of the organisation |
+| `BAKERY_PROJECTS` | the projects to read, separated by commas or spaces. Of each, the caches of the kinds `sstate` and `downloads` are read, and no other | all of the organisation |
 | `BAKERY_PUBLIC_URL` | bakery as people reach it, for the links to it; `http://` or `https://` | `BAKERY_URL`, without a user and password in it |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID` | the OpenID Connect provider people sign in with, and Souschef's name there | unset |
 | `OIDC_CLIENT_SECRET` or `OIDC_CLIENT_SECRET_FILE` | the secret agreed with the provider, or a file that holds it | unset |
@@ -120,7 +120,7 @@ Until then the way back is the old compose file.
 
 Souschef speaks plain HTTP. Where people sign in through a provider, put a proxy with HTTPS in front; the provider and `SOUSCHEF_PUBLIC_URL` must use HTTPS, except on the machine itself. With the no-password account alone it is your choice, and without HTTPS whoever can listen on the network can read along. [`SECURITY.md`](SECURITY.md) says what Souschef protects and what it leaves to you.
 
-Souschef asks who you are itself, so whoever reaches it past a proxy is asked too. Everything but `/healthz` needs a session, and the server does not start unless a provider or the no-password account is set. A session ends some hours after it began (SRS046<!-- Longest sign-in -->), sooner when it is not used (SRS048<!-- Unused sign-in -->), and on "Sign out"; an open page counts as use. The [requirements](docs/requirements/README.md) have both times. Sessions are kept in the database, under a hash of what the browser holds, so a restart of the server ends none. While the database cannot be reached, whoever is signed in stays so and can sign out, and nobody new can sign in. Signing out here does not sign out at the provider.
+Souschef asks who you are itself, so whoever reaches it past a proxy is asked too. Only `/healthz` and the sign-in answer without a session, and the server does not start unless a provider or the no-password account is set. A session ends some hours after it began (SRS046<!-- Longest sign-in -->), sooner when it is not used (SRS048<!-- Unused sign-in -->), and on "Sign out"; an open page counts as use. The [requirements](docs/requirements/README.md) have both times. Sessions are kept in the database, under a hash of what the browser holds, so a restart of the server ends none. While the database cannot be reached, whoever is signed in stays so and can sign out, and nobody new can sign in. Signing out here does not sign out at the provider.
 
 At the provider, register a confidential client with the authorization code flow, PKCE (S256), the scopes `openid profile groups` and the redirect address `<SOUSCHEF_PUBLIC_URL>/auth/callback`. Souschef reads the claim `groups` from the ID token and from UserInfo, and lets nobody in of whom it cannot tell the groups, also when `OIDC_ALLOWED_GROUPS` is not set: one of the two must have a list, which can be empty, and neither may say that the groups are to be had elsewhere (`_claim_names`). Some providers, Authelia among them, send `null` for a person in no group; give that person one. For a private certificate authority, mount its certificate and name it in `SSL_CERT_FILE`, which goes into the file of settings like the others. A proxy in front must pass on the `Host` header and must not buffer `/api/live`.
 

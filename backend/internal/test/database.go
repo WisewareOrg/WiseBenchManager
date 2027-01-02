@@ -22,10 +22,7 @@ type T interface {
 	Cleanup(do func())
 }
 
-const noServer = `TEST_DB_URL is not set. These tests need a PostgreSQL server:
-
-  docker run -d --name souschef-test-db -p 127.0.0.1:5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine
-  export TEST_DB_URL='postgres://postgres@127.0.0.1:5433/postgres?sslmode=disable&pool_max_conns=4'`
+const noServer = `TEST_DB_URL is not set. These tests need a PostgreSQL server: README.md, § Test it, has the command that starts one.`
 
 // Database makes an empty database on the server that TEST_DB_URL names and gives its address. It is dropped when the
 // test ends.

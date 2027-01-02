@@ -10,7 +10,7 @@ at the lowest tier that can show it.
 | Unit, TypeScript | `*.test.ts` beside the file in `frontend/src` | What a function of the pages gives | On every change, measured |
 | Integration, Go | `backend/cmd/*_test.go` | What only the parts together can show, as the program puts them together: Jenkins and bakery change, and the right thing is at an address or on the stream in time | On every change, measured |
 | Integration, pages | `*.spec.ts` beside the page in `frontend/src` | What a person sees for given answers | On every change, measured |
-| Contract | None is kept | The real Jenkins and bakery cannot run on GitHub. The mock's answers are compared with a real one's by hand when an address is added, and the pull request records it | Once for each address |
+| Contract | None is kept | The real Jenkins and bakery cannot run on GitHub, so nothing checks the mocks' answers against theirs by itself. A comparison made by hand, which the pull request records, is no check: no gate reads it | Never |
 | System | `frontend/tests/system` | The built pages on the built server, in front of the mock Jenkins and bakery | On every change, in the `pages` job, not measured |
 
 What belongs where:

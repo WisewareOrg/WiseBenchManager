@@ -14,5 +14,5 @@ machinery rather than documentation and has no row.
 | [`CI.md`](CI.md) | Each check that runs on a change, what it enforces, and how to run it here | All that a shared check holds (its README in `WisewareOrg/wise-ci`); what a tier of tests covers (`TESTING.md`) |
 | [`requirements/README.md`](requirements/README.md) | What Souschef owes the people who use it, how the requirements tree is laid out, and how it is checked | How Souschef provides it (`ARCHITECTURE.md`) |
 
-A decision that earns a record gets one as the organization's
+There are no decision records; `docs/decisions` is absent. A decision that earns a record gets one as the organization's
 [ADR template](https://github.com/WisewareOrg/.github/blob/main/ADR-TEMPLATE.md) says.

@@ -31,7 +31,7 @@ with why it failed if it did. -->
   const live = getLive();
 
   const over = $derived(build.state !== 'running');
-  // Each a value of its own, since every message of the stream replaces the run.
+  // Each a value of its own: docs/ARCHITECTURE.md, § The pages.
   const job = $derived(run.job);
   const number = $derived(run.run);
   const part = $derived(build.part);

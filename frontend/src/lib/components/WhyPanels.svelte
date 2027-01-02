@@ -17,7 +17,7 @@ the piece of software that is chosen. The address can name that piece behind a `
   const { run, build, detail }: { run: Run; build: Build; detail: BuildDetail } = $props();
   const live = getLive();
 
-  // Each a value of its own, since every message of the stream replaces the run.
+  // Each a value of its own: docs/ARCHITECTURE.md, § The pages.
   const job = $derived(run.job);
   const number = $derived(run.run);
   const part = $derived(build.part);

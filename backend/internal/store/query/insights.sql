@@ -1,6 +1,6 @@
 -- name: HeldRuns :many
 -- HeldRuns lists the past runs of a project that held a test on one kind of machine, each once for a test, the newest
--- first: of every test held there in the 30 days up to the latest such run. A run that held a test twice failed it if it
+-- first: of every test held there in the window of SRS021 up to the latest such run. A run that held a test twice failed it if it
 -- failed once, and its label is the first by name. Of each test it gives the runs up to the last of the counted ones that
 -- carried it out. Left out is a test run that named nothing but its failures, without a start or a time, and fewer tests
 -- than it had.
@@ -76,8 +76,8 @@ ORDER BY run.started, run.number, job.name, part.ord, result.ord;
 -- name: LatestResults :many
 -- LatestResults lists for each set of tests of a project, which goes by its label, the past test run on one kind of machine
 -- that started last among those that passed or failed, with its numbers of tests. It is whole if it names every test it
--- had, which one that names none of an unknown number does not. Left out is a set whose latest one started more than 30
--- days before that of another.
+-- had, which one that names none of an unknown number does not. Left out is a set whose latest one started by more than
+-- the window of SRS068 before that of another.
 WITH ended AS (
     SELECT DISTINCT ON (part.label) part.id, part.label, part.key, part.state, (part.rest ->> 'total')::bigint AS total,
         job.name AS job, run.job AS of_job, run.number, run.started, coalesce(part.started, run.started) AS since

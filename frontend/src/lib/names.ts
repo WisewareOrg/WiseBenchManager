@@ -48,10 +48,10 @@ export const jobName = (job: string): string =>
 /** The number of a run, from what it goes by in addresses. */
 export const runNumber = (run: string): string => `#${run.replace(/~.*$/, '')}`;
 
-/** A run by the last part of its job's name and its number: "kiosk #19". */
+/** A run by the last part of its job's name and its number: "orchard #19". */
 export const runName = (job: string, run: string): string => `${jobName(job)} ${runNumber(run)}`;
 
-/** A past run with the time it started: "kiosk #19, 14 Jan 2030, 09:00". */
+/** A past run with the time it started: "orchard #19, 14 Jan 2030, 09:00". */
 export const runAt = ({ job, run, at }: { job: string; run: string; at: number }): string =>
   `${runName(job, run)}, ${moment(at)}`;
 

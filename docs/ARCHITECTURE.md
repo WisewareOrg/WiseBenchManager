@@ -48,6 +48,7 @@ once it is over. Logs and files stay in Jenkins and are passed on from there.
 | `web` | The addresses, and the stream that keeps a page current |
 | `signin` | Who gets in. It stands in front of `web` |
 | `words` | The names of tests, sets of tests and stages as the pages show them |
+| `boundary` | The Go types of the contract, generated from it, and the few that join them |
 | `mock`, `test` | The mock Jenkins and bakery, and a database for each test. No part of the product uses them |
 
 `backend/cmd` puts these together from the settings. `frontend/` holds the pages: static files that the server hands out, drawn in
@@ -69,14 +70,14 @@ for, `status`, `now` or `run:<job>/<run>`, each whenever it changes. `/download/
 ## Reading Jenkins and bakery
 
 Nothing is inferred from a project's names. Four kinds of loop read, and none waits for another, so a slow run cannot hide that
-Jenkins is gone. The times are set so that a change is on an open page within 10 s.
+Jenkins is gone. The times are set so that a change is on an open page within the time SRS007 sets.
 
 | Loop | How often | What it does |
 |---|---|---|
-| Probe | Every 3 s, in at most 4 s | The list of runs, the machines and the queue. It decides whether Jenkins answers |
+| Probe | Every `period`, in at most `patience` (both in `live`) | The list of runs, the machines and the queue. It decides whether Jenkins answers |
 | Follow | Once for each unfinished run, right after each probe | The console from where it stopped, the stages, the files. It saves the run when a part of it starts, ends or waits for something else |
-| Intake | Every 3 s | Takes each ended run into the database, one at a time, the oldest first. Every 10 minutes it lists all runs, to see what Jenkins has deleted |
-| Caches | Every 5 s, while a page shows what goes on | Lists the files of each build cache and adds them up. Each cache is read by itself, so one that fails marks no other |
+| Intake | Every `period` | Takes each ended run into the database, one at a time, the oldest first. Every `relist` it lists all runs, to see what Jenkins has deleted |
+| Caches | Every `restock`, while a page shows what goes on | Lists the files of each build cache and adds them up. Each cache is read by itself, so one that fails marks no other |
 
 - **Follow comes right after the probe**, so that a run and the machines are of one moment. Otherwise a build that has just ended
   would be judged by what the machines did before, and the history would keep a wait that never was.
@@ -124,7 +125,7 @@ The pages only draw it.
 - **Why it was made again** is worked out from BitBake's own signature files when a run is taken in, and is kept. The build is
   compared with the latest one before it that did not leave the software unmade. So a second try names the change that set off
   the first.
-- **Signatures are kept back to the second-last passed build** of each product and kind of machine. All of them, for good, would
+- **Signatures are kept only as far back as a comparison can reach**, which `DropSignatures` works out. All of them, for good, would
   take up too much room. With a fixed number of builds, a row of failed ones could push out the one to compare with.
   Known limit: for a build that did not pass, the log can be silent about software that the caches did hold. The comparison then
   goes further back than it had to.
@@ -152,8 +153,8 @@ numbered SQL migrations that the program runs at its start, and queries in SQL f
 - **A copy is made with `pg_dump`** and put back into a new database, which then takes the old one's place. A plain copy of the
   volume of a running database is not of one moment. Put back into the present database, it is refused once a newer table refers
   to an older one.
-- **While it cannot be written**, figures stay in memory and are tried again in each round, and the pages say so. A save has 2 s,
-  that of a run that has been read whole 8 s, and a question of a page 10 s. Souschef does not start without its database; the
+- **While it cannot be written**, figures stay in memory and are tried again in each round, and the pages say so. A save has `keepTime`,
+  that of a run that has been read whole `wholeTime`, and a question of a page `askTime` (all in `store`). Souschef does not start without its database; the
   container starts it again until it can.
 - **A run that the storage refuses for its data does not hold up the others.** The same data would be refused again, so the run is
   logged and left until Souschef starts again, and the pages name it.
@@ -173,6 +174,8 @@ The pages are Svelte, built to static files. Each open page has one stream. It b
 and what goes on or one run to those that show it. A page of the past asks once, and again when the stream says that the past has
 changed; so a run that ends moves over by itself.
 
+- **A page takes each part of a run it follows as a value of its own**, since every message of the stream replaces the run, and a value
+  read from it would then change with each message.
 - **What a running test prints has an address of its own**, asked while it is open. In the stream, the thousands of lines of a
   test that makes a build would go out to everybody who has the run open, with each change.
 - **The links to Jenkins and bakery come from settings**, and lead to where Souschef itself reaches them where none is set. Jenkins
@@ -187,6 +190,6 @@ changed; so a run that ends moves over by itself.
 | One run cannot be read | The others go on. It is named, and tried again |
 | An archive is damaged | It counts as not recorded, and the log of Souschef says so |
 | A download or a log breaks off | The connection is cut, so that the browser does not take a part for the whole |
-| The database is full, read-only, slow or gone | What goes on is still shown to whoever is signed in. The pages of the past say that they cannot be read |
+| The database is full, read-only, slow or gone | What goes on is still shown to whoever is signed in. A page of the past that has shown something keeps it when a later question fails, and says that it cannot be read only where it has nothing to show |
 | A build cache or bakery does not answer | Its last figures stay, marked as out of date |
 | Souschef is stopped | What ended meanwhile is read from Jenkins, as far as Jenkins still has it. What a part waited for meanwhile is lost |
