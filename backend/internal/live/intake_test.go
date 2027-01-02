@@ -115,6 +115,22 @@ func TestTheStorageGoesWhileRunsAreRead(t *testing.T) {
 	}
 }
 
+func TestAStorageThatIsGoneFromTheStartOnlyDelaysTheRuns(t *testing.T) {
+	onMockClock(t, func(t *testing.T, h *reader) {
+		h.mock.Ended("apple", orchard, "FAILURE")
+		// While Jenkins hangs, Souschef asks the storage for nothing, so it is gone before anything is read.
+		h.mock.Fail("/jenkins", mock.Hangs)
+		h.start()
+		back := test.Gone(t, h.database)
+		h.mock.Mend("/jenkins")
+		h.wait()
+		back()
+		h.wait()
+
+		same(t, "the past once the storage is back", h.runs(orchard), []string{"apple 1 failed"})
+	})
+}
+
 func TestAProjectWhoseNamesAreAllNewAndAJobThatIsMadeAgain(t *testing.T) {
 	onMockClock(t, func(t *testing.T, h *reader) {
 		const plan = `{"lanes":[{"lane":"velvet-9","steps":[{"id":"knit","kind":"build","label":"Knit the cloth"},` +
