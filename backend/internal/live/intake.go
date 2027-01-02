@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"slices"
 	"time"
@@ -136,7 +137,7 @@ func (i *intake) again(ctx context.Context) error {
 func (i *intake) store(ctx context.Context, run store.Run) error {
 	err := i.save(ctx, run)
 	if _, refused := errors.AsType[*store.RefusedError](err); refused {
-		tell(new(""), "a run is not taken in", err)
+		log.Print("a run is not taken in: ", firstOf(err))
 		i.refused[run.Key] = true
 		delete(i.open, run.Key)
 		err = nil

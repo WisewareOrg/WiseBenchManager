@@ -338,8 +338,8 @@ func (r *run) commit(p *part) string {
 func (r *run) built(p *part) string {
 	for _, c := range p.calls {
 		for _, commit := range r.Console.Commits {
-			for _, layer := range c.Layers {
-				if strings.Contains(layer, commit) {
+			for _, revision := range c.Layers {
+				if strings.Contains(revision, commit) {
 					return commit
 				}
 			}

@@ -97,13 +97,18 @@ func every(ctx context.Context, do func(context.Context)) {
 	}
 }
 
-// tell logs a trouble, unless it is the one that was told last. Of several errors it is the first: after that the
-// database refuses the rest.
-func tell(last *string, what string, err error) {
-	now := ""
-	if err != nil {
-		now, _, _ = strings.Cut(err.Error(), "\n")
+// firstOf is the first of several errors: after that the database refuses the rest. It is empty when there is none.
+func firstOf(err error) string {
+	if err == nil {
+		return ""
 	}
+	line, _, _ := strings.Cut(err.Error(), "\n")
+	return line
+}
+
+// tell logs a trouble, unless it is the one that was told last.
+func tell(last *string, what string, err error) {
+	now := firstOf(err)
 	if now != *last && now != "" {
 		log.Printf("%s: %s", what, now)
 	}
