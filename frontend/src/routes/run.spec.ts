@@ -20,6 +20,8 @@ import {
   detail,
   ended,
   holder,
+  max,
+  min,
   project,
   result,
   run,
@@ -419,8 +421,6 @@ test('shows what is left to each limit, the thinnest first, and the requirement 
   page,
   souschef,
 }) => {
-  const max = (bound: number, requirement: string | null, distance: number) =>
-    ({ kind: 'max', bound, requirement, distance }) as const;
   const values = [
     value(),
     value({ name: 'noise', value: 12, unit: 'dB', limits: [], left: null, standing: null }),
@@ -429,7 +429,7 @@ test('shows what is left to each limit, the thinnest first, and the requirement 
       name: 'supply',
       value: 4.9,
       unit: 'V',
-      limits: [max(5, 'SRS001', 5 - 4.9), { kind: 'min', bound: 4.5, requirement: 'SRS002', distance: 4.9 - 4.5 }],
+      limits: [max(5, 'SRS001', 5 - 4.9), min(4.5, 'SRS002', 4.9 - 4.5)],
       left: 0.02,
       standing: 'close',
     }),
@@ -810,8 +810,6 @@ test('shows a run as ever where the address names a test that it does not hold',
   await expect(opened(page)).toHaveCount(0);
 });
 
-const limited = (kind: 'max' | 'min', limit: number, requirement: string | null, distance: number) =>
-  ({ kind, bound: limit, requirement, distance }) as const;
 /** A test, and what it says once it is opened; it is the third of five, each with times of its own. */
 const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boolean; says: string }> = {
   'one of which all is known': {
@@ -822,12 +820,12 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
       ms: 62_000,
       reason: 'late',
       values: [
-        value({ name: 'wake time', value: 75, limits: [limited('max', 60, 'SRS012', -15)] }),
+        value({ name: 'wake time', value: 75, limits: [max(60, 'SRS012', -15)] }),
         value({
           name: 'supply',
           value: 4.9,
           unit: 'V',
-          limits: [limited('max', 5, 'SRS001', 0.1), limited('min', 4.5, 'SRS012', 0.4)],
+          limits: [max(5, 'SRS001', 0.1), min(4.5, 'SRS012', 0.4)],
         }),
         value({ name: 'peak', value: 12, limits: [], left: null, standing: null }),
         value({ name: 'peak', value: 512, unit: 'MB', limits: [], left: null, standing: null }),
@@ -861,7 +859,7 @@ const tellings: Record<string, { of: Partial<Result>; total?: number; live?: boo
       'Open the log at this test',
   },
   'one with a limit of no recorded requirement': {
-    of: { values: [value({ limits: [limited('max', 60, null, 20)] })] },
+    of: { values: [value({ limits: [max(60, null, 20)] })] },
     says:
       'Name test_boots File checks/board/test_power.py Place 3 of 5 Started not recorded Took 41 s Outcome passed ' +
       'Measured boot time 40 s at most 60 s requirement not recorded 20 s left Open the log',

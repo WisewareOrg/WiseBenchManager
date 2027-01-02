@@ -9,9 +9,8 @@ import {
 import { buildsPage, runPage } from '../../../tests/support/addresses';
 import { lines, panel, rows as rowsOf, told } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
-import { at, buildRow, commit, pastBuild, project, status } from '../../../tests/support/views';
+import { at, buildRow, commit, IMAGE, pastBuild, project, status } from '../../../tests/support/views';
 
-const IMAGE = { name: 'orchard-image', image: true };
 const TOOLS = { name: 'tools', image: false };
 const ORCHARD = project({ machines: [{ machine: 'apple', products: [IMAGE] }] });
 const HERE = buildsPage(ORCHARD.project, 'apple');

@@ -15,6 +15,7 @@ import {
   type Insights,
   type KeptImages,
   type LatestResult,
+  type Limit,
   type Machine,
   type MadeAgain,
   type Margin,
@@ -59,6 +60,9 @@ export const status = (over: Partial<Status> = {}): Status => ({
   links: { jenkins: 'https://ci.example', bakery: null },
   ...over,
 });
+
+/** The image that the builds of a project make. */
+export const IMAGE = { name: 'orchard-image', image: true };
 
 /** A project with one kind of machine and nothing it makes. */
 export const project = (over: Partial<ProjectEntry> = {}): ProjectEntry => ({
@@ -119,7 +123,7 @@ export const imageRow = (over: Partial<ImageRow> = {}): ImageRow => ({
   number: 2,
   commit: commit(),
   part: 'apple.compile',
-  name: 'orchard-image',
+  name: IMAGE.name,
   bytes: 300 * 2 ** 20,
   grew: 2 ** 20,
   since: { job: 'orchard', run: '1', part: 'apple.compile' },
@@ -261,7 +265,7 @@ export const step = (over: Partial<BuildStep> = {}): BuildStep => ({
 
 /** An image that a build made, with one piece of software in it, the first of its name. */
 export const buildImage = (over: Partial<BuildImage> = {}): BuildImage => ({
-  name: 'orchard-image',
+  name: IMAGE.name,
   bytes: 300 * 2 ** 20,
   software: [{ name: 'libfruit', software: 'fruit', version: '1.0', bytes: 2 ** 20 }],
   since: null,
@@ -330,12 +334,26 @@ export const baked = (what: Partial<BuildDetail> = {}, over: Partial<Build> = {}
   };
 };
 
+/** The largest that a value may be, and how far it is from that. */
+export const max = (bound: number, requirement: string | null, distance: number): Limit => ({
+  kind: 'max',
+  bound,
+  requirement,
+  distance,
+});
+
+/** The smallest that a value may be, and how far it is from that. */
+export const min = (bound: number, requirement: string | null, distance: number): Limit => ({
+  ...max(bound, requirement, distance),
+  kind: 'min',
+});
+
 /** A measured value with a largest limit, of which a third is left. */
 export const value = (over: Partial<Value> = {}): Value => ({
   name: 'boot time',
   value: 40,
   unit: 's',
-  limits: [{ kind: 'max', bound: 60, requirement: 'SRS012', distance: 20 }],
+  limits: [max(60, 'SRS012', 20)],
   left: 1 / 3,
   standing: 'within',
   ...over,
@@ -355,6 +373,8 @@ export const reliability = (over: Partial<Reliability> = {}): Reliability => ({
 /** A measured value as the latest run has it, of which a third is left. */
 export const margin = (over: Partial<Margin> = {}): Margin => ({
   test: 'checks/board/test_power.py::test_boots',
+  file: 'checks/board/test_power.py',
+  name: 'test_boots',
   value: value(),
   ...RUN,
   latest: [{ job: 'orchard', run: '1', left: 1 / 3 }],

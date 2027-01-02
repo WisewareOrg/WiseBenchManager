@@ -10,10 +10,9 @@ import {
 import { imagesPage, runPage } from '../../../tests/support/addresses';
 import { lines, panel, rows, told, unfold } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
-import { commit, imageHistory, imageRow, pastImage, project, status } from '../../../tests/support/views';
+import { commit, IMAGE, imageHistory, imageRow, pastImage, project, status } from '../../../tests/support/views';
 
-const IMAGE = 'orchard-image';
-const ORCHARD = project({ machines: [{ machine: 'apple', products: [{ name: IMAGE, image: true }] }] });
+const ORCHARD = project({ machines: [{ machine: 'apple', products: [IMAGE] }] });
 const HERE = imagesPage(ORCHARD.project, 'apple');
 const ROWS = getGetImagesUrl(ORCHARD.project, 'apple', '0');
 const historyOf = (name: string): string => getGetImageUrl(ORCHARD.project, 'apple', name);
@@ -24,7 +23,7 @@ const SOFTWARE = 'Software in the newest image';
 const list = (page: Page): Locator => panel(page, 'Images, run by run');
 /** Answers for one image: its rows, the newest first, and its history. */
 const gives = (souschef: Souschef, all: ImageRow[], history: ImageHistory = imageHistory()): void => {
-  souschef.answers({ [ROWS]: { rows: all, next: null }, [historyOf(IMAGE)]: history });
+  souschef.answers({ [ROWS]: { rows: all, next: null }, [historyOf(IMAGE.name)]: history });
 };
 /** Images of these sizes in MiB, run 1 first; null is one whose size and software nobody recorded. */
 const sized = (...sizes: Array<number | null>): ImageHistory['images'] =>
@@ -169,7 +168,7 @@ test('lists the images that differ from the one before, and all of them on deman
       rows: [row(2, {}), row(1, { grew: null, since: null, sized: false, changes: null })],
       next: null,
     },
-    [historyOf(IMAGE)]: imageHistory(),
+    [historyOf(IMAGE.name)]: imageHistory(),
   });
   await page.goto(HERE);
   const images = rows(list(page), 'Images');
@@ -300,7 +299,7 @@ const alike: Record<string, { of: Partial<ImageRow>; next?: string; says: string
 };
 for (const [name, { of, next = null, says, never }] of Object.entries(alike)) {
   test(`says why no image is listed: ${name}`, async ({ page, souschef }) => {
-    souschef.answers({ [ROWS]: { rows: [imageRow(of)], next }, [historyOf(IMAGE)]: imageHistory() });
+    souschef.answers({ [ROWS]: { rows: [imageRow(of)], next }, [historyOf(IMAGE.name)]: imageHistory() });
 
     await page.goto(HERE);
 
@@ -316,11 +315,7 @@ const TWO = project({
   machines: [
     {
       machine: 'apple',
-      products: [
-        { name: 'bundle', image: true },
-        { name: 'tools', image: false },
-        { name: IMAGE, image: true },
-      ],
+      products: [{ name: 'bundle', image: true }, { name: 'tools', image: false }, IMAGE],
     },
   ],
 });
@@ -333,20 +328,20 @@ test('shows one of several images at a time', async ({ page, souschef }) => {
     [getGetProjectsUrl()]: [TWO],
     [ROWS]: { rows: [imageRow(), imageRow({ run: '9', number: 9, name: 'bundle' })], next: null },
     [historyOf('bundle')]: { images: sized(10), software: [piece('bark', '1.0', 10)] },
-    [historyOf(IMAGE)]: { images: sized(300), software: [piece('fruit', '1.0', 200)] },
+    [historyOf(IMAGE.name)]: { images: sized(300), software: [piece('fruit', '1.0', 200)] },
   });
   const map = panel(page, 'What takes the space').getByRole('button', { name: / MiB$/ });
   const sizes = panel(page, 'Size of each image');
   await page.goto(HERE);
   const software = rows(await unfold(page, SOFTWARE), 'Software');
-  await expect(choice(page)).toHaveText(['bundle', IMAGE]);
+  await expect(choice(page)).toHaveText(['bundle', IMAGE.name]);
   await expect(choice(page, 'bundle')).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(list(page), 'Images')).toHaveText([/orchard #9/]);
   await expect(software).toHaveText([/bark/]);
 
-  await choice(page, IMAGE).click();
+  await choice(page, IMAGE.name).click();
 
-  await expect(choice(page, IMAGE)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choice(page, IMAGE.name)).toHaveAttribute('aria-pressed', 'true');
   await expect(choice(page, 'bundle')).toHaveAttribute('aria-pressed', 'false');
   await expect(rows(list(page), 'Images')).toHaveText([/orchard #2/]);
   await expect(sizes).toContainText('newest 300 MiB');
@@ -363,7 +358,7 @@ test('says so where no build has made the chosen image yet', async ({ page, sous
   await expect(page.getByText('No image yet.')).toBeVisible();
   await expect(page.getByText('These images cannot be read.')).toBeHidden();
 
-  await choice(page, IMAGE).click();
+  await choice(page, IMAGE.name).click();
 
   await expect(rows(list(page), 'Images')).toHaveText([/orchard #2/]);
   await expect(page.getByText('No image yet.')).toBeHidden();
@@ -407,14 +402,14 @@ test('says that there is no image only once that is known', async ({ page, sousc
 
 test('says nothing of an image while only its name is known', async ({ page, souschef }) => {
   const answerProjects = souschef.holdsAll(getGetProjectsUrl());
-  const answerHistory = souschef.holdsAll(historyOf(IMAGE));
+  const answerHistory = souschef.holdsAll(historyOf(IMAGE.name));
   souschef.answers({ [ROWS]: { rows: [imageRow()], next: null } });
   const listed = page.waitForResponse((response) => response.url().endsWith(ROWS));
   await page.goto(HERE);
   await listed;
 
   answerProjects([ORCHARD]);
-  await expect.poll(() => souschef.asked()).toContain(`GET ${historyOf(IMAGE)}`);
+  await expect.poll(() => souschef.asked()).toContain(`GET ${historyOf(IMAGE.name)}`);
   await expect(page.getByText('No image yet.')).toBeHidden();
 
   answerHistory(imageHistory());
@@ -425,8 +420,8 @@ test('says nothing of an image while only its name is known', async ({ page, sou
 const unreadable: Record<string, [address: string, how: number | 'no answer']> = {
   'their project': [getGetProjectsUrl(), 503],
   'their list': [ROWS, 503],
-  'their sizes': [historyOf(IMAGE), 503],
-  'their sizes, while nobody answers': [historyOf(IMAGE), 'no answer'],
+  'their sizes': [historyOf(IMAGE.name), 503],
+  'their sizes, while nobody answers': [historyOf(IMAGE.name), 'no answer'],
 };
 for (const [name, [address, how]] of Object.entries(unreadable)) {
   test(`says that the images cannot be read, and shows them once they can: ${name}`, async ({ page, souschef }) => {

@@ -4,7 +4,6 @@ import {
   getGetProjectsUrl,
   getGetTestUrl,
   type Insights,
-  type Limit,
   type PastResult,
   type Point,
   type ResultOutcome,
@@ -15,7 +14,17 @@ import {
 import { insightsPage, runPage, testPage } from '../../../tests/support/addresses';
 import { labels, lines, panel, rows, told, unfold } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
-import { insights, margin, project, reliability, status, testHistory, value } from '../../../tests/support/views';
+import {
+  insights,
+  margin,
+  max,
+  min,
+  project,
+  reliability,
+  status,
+  testHistory,
+  value,
+} from '../../../tests/support/views';
 
 const ORCHARD = project();
 const HERE = insightsPage(ORCHARD.project, 'apple');
@@ -35,18 +44,6 @@ const gives = (souschef: Souschef, over: Partial<Insights>): void => {
   souschef.answers({ [ASKED]: insights(over) });
 };
 
-const max = (bound: number, requirement: string | null, distance: number): Limit => ({
-  kind: 'max',
-  bound,
-  requirement,
-  distance,
-});
-const min = (bound: number, requirement: string | null, distance: number): Limit => ({
-  kind: 'min',
-  bound,
-  requirement,
-  distance,
-});
 /** The share left in runs 1, 2 and so on. */
 const shares = (...all: Array<number | null>): RunLeft[] =>
   all.map((left, i) => ({ job: 'orchard', run: String(i + 1), left }));

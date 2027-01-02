@@ -49,6 +49,7 @@ import {
   commit,
   ended,
   holder,
+  IMAGE,
   imageHistory,
   imageRow,
   images,
@@ -57,6 +58,7 @@ import {
   machine,
   madeAgain,
   margin,
+  max,
   now,
   pastBuild,
   pastImage,
@@ -72,7 +74,6 @@ import {
   value,
 } from '../../tests/support/views';
 
-const IMAGE = { name: 'orchard-image', image: true };
 const ORCHARD = project({ machines: [{ machine: 'apple', products: [IMAGE] }] });
 
 test.beforeEach(({ souschef }) => {
@@ -83,18 +84,17 @@ const JOB = 'group/orchard';
 const TOPIC = `run:${JOB}/7`;
 const over = { startedAt: at('11:00:00'), durationMs: 54_000 };
 const waiting = { state: 'waiting', startedAt: null, holder: holder() } as const;
-const max = { kind: 'max', bound: 60, requirement: 'SRS012' } as const;
 const BEYOND = value({
   name: 'wake time',
   value: 75,
-  limits: [{ ...max, distance: -15 }],
+  limits: [max(60, 'SRS012', -15)],
   left: -0.25,
   standing: 'beyond',
 });
 const CLOSE = value({
   name: 'sleep time',
   value: 57,
-  limits: [{ ...max, distance: 3 }],
+  limits: [max(60, 'SRS012', 3)],
   left: 0.05,
   standing: 'close',
 });
@@ -123,7 +123,7 @@ const mixed = (of: Partial<Run>): Run => {
 const pictured = (souschef: Souschef, rows: ImageRow[], history: ImageHistory = imageHistory()): void => {
   souschef.answers({
     [getGetImagesUrl(ORCHARD.project, 'apple', '0')]: { rows, next: null },
-    [getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image')]: history,
+    [getGetImageUrl(ORCHARD.project, 'apple', IMAGE.name)]: history,
   });
 };
 /** The answer for the past builds, each of the image unless it says otherwise. */
@@ -465,7 +465,6 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
   'what the tests tell': {
     at: insightsPage(ORCHARD.project, 'apple'),
     given: (souschef) => {
-      const limit = { kind: 'max', bound: 0, requirement: 'SRS007' } as const;
       const none = { unit: null, left: null };
       const first = { job: 'orchard', run: '1', at: at('09:00:00') };
       const second = { job: 'orchard', run: '2', at: at('10:00:00') };
@@ -495,11 +494,11 @@ const loud: Record<string, { at: string; given: (souschef: Souschef) => void; op
                 ...none,
                 name: 'resets',
                 value: 3,
-                limits: [{ ...limit, distance: -3 }],
+                limits: [max(0, 'SRS007', -3)],
                 standing: 'beyond',
               }),
             }),
-            margin({ value: value({ ...none, name: 'stalls', value: 0, limits: [{ ...limit, distance: 0 }] }) }),
+            margin({ value: value({ ...none, name: 'stalls', value: 0, limits: [max(0, 'SRS007', 0)] }) }),
           ],
         }),
       });
@@ -948,7 +947,7 @@ const asks: Record<string, { at: string; given: (souschef: Souschef) => void; sh
     for: [
       '/api/live?t=status',
       getGetImagesUrl(ORCHARD.project, 'apple', '0'),
-      getGetImageUrl(ORCHARD.project, 'apple', 'orchard-image'),
+      getGetImageUrl(ORCHARD.project, 'apple', IMAGE.name),
     ],
   },
   'past tests': {
