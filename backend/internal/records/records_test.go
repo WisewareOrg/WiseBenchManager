@@ -77,7 +77,7 @@ func TestTheTimelineOfABuild(t *testing.T) {
 	failed.Task("lib-1-r0", "compile", 2, 6, "Failed")
 	stopped.Task("lib-1-r0", "compile", 1, 6, "Succeeded")
 	stopped.At(4, "NOTE: recipe app-2-r0: task do_compile: Started")
-	again.At(5, "NOTE: recipe lib-1-r0: task do_compile: Started")
+	again.At(5, "NOTE: recipe linux-board-1_6.1+git-r0: task do_compile: Started")
 	restored.Task("lib-1-r0", "package_setscene", 1, 2, "Succeeded")
 	restored.Task("app-2-r0", "package_setscene", 1, 3, "Failed")
 	restored.Task("app-2-r0", "package", 3, 5, "Succeeded")
@@ -106,9 +106,9 @@ func TestTheTimelineOfABuild(t *testing.T) {
 		}), []string{"lib 1 compile: 1 for 5, passed", "app 2 compile: 4 for 26, stopped"}},
 		"a step failed, and others never ran": {[]mock.Output{failed}, nil, []string{"lib 1 unpack: 1 for 1, passed", "lib 1 compile: 2 for 4, failed"}},
 		"cut off in the middle of a step":     {[]mock.Output{stopped}, nil, []string{"lib 1 compile: 1 for 5, passed", "app 2 compile: 4 for 26, stopped"}},
-		"cut off, and then called again": {[]mock.Output{again, mock.KernelBuild()[2:]}, nil, []string{
-			"lib 1 compile: 5 for 5, stopped", "tool-native 1.0 package_setscene: 20 for 10, passed", "lib 2-3 package: 30 for 10, passed",
-			"linux-board 6.1+git compile: 30 for 60, passed", "image 1.0 rootfs: 90 for 10, passed",
+		"cut off, and then called again": {[]mock.Output{again, mock.KernelBuild()[2:]}, buildFiles(t), []string{
+			"linux-board 6.1+git compile: 5 for 5, stopped", "tool-native 1.0 package_setscene: 20.5 for 9, passed", "lib 2-3 package: 30 for 10, passed",
+			"linux-board 6.1+git compile: 30.25 for 59.5, passed", "image 1.0 rootfs: 90 for 10, passed",
 		}},
 		"an output that could not be taken from the caches": {[]mock.Output{restored}, nil, []string{"lib 1 package_setscene: 1 for 1, passed", "app 2 package: 3 for 2, passed"}},
 		"BitBake had nothing to run":                        {[]mock.Output{idle}, nil, []string{}},
@@ -414,19 +414,53 @@ func TestWhichOutputsABuildMadeAgain(t *testing.T) {
 	}
 }
 
-func TestReadArchiveRefusesWhatIsNotOne(t *testing.T) {
-	var cut bytes.Buffer
-	zipped := gzip.NewWriter(&cut)
-	if _, err := zipped.Write([]byte(strings.Repeat("x", 600))); err != nil {
-		t.Fatal(err)
-	}
-	if err := zipped.Close(); err != nil {
-		t.Fatal(err)
-	}
-	for name, text := range map[string]string{"not gzip": "hello", "not a tar": cut.String()} {
-		if _, err := ReadArchive([]byte(text)); err == nil {
-			t.Errorf("%s was read", name)
+func TestReadArchive(t *testing.T) {
+	zipped := func(raw []byte) []byte {
+		var out bytes.Buffer
+		w := gzip.NewWriter(&out)
+		if _, err := w.Write(raw); err != nil {
+			t.Fatal(err)
 		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return out.Bytes()
+	}
+	tarred := func(entries ...tar.Header) []byte {
+		var out bytes.Buffer
+		w := tar.NewWriter(&out)
+		for _, h := range entries {
+			if err := w.WriteHeader(&h); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write(bytes.Repeat([]byte("x"), int(h.Size))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		return out.Bytes()
+	}
+	folder, file := tar.Header{Name: "dir/", Typeflag: tar.TypeDir}, tar.Header{Name: "dir/a", Size: 3, Typeflag: tar.TypeReg}
+	for name, c := range map[string]struct {
+		packed []byte
+		// want is nil for an archive that is refused.
+		want Files
+	}{
+		"a folder with a file":          {zipped(tarred(folder, file)), Files{"dir/a": "xxx"}},
+		"not gzip":                      {[]byte("hello"), nil},
+		"not a tar":                     {zipped(bytes.Repeat([]byte("x"), 600)), nil},
+		"cut in the middle of its file": {zipped(tarred(file)[:512+2]), nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := ReadArchive(c.packed)
+
+			same(t, "the files", got, c.want)
+			if (err != nil) != (c.want == nil) {
+				t.Errorf("the error is %v; want the archive refused: %t", err, c.want == nil)
+			}
+		})
 	}
 }
 
@@ -452,43 +486,5 @@ func TestReadArchiveRefusesOneThatIsTooLarge(t *testing.T) {
 				t.Errorf("%d of %d files were read, with the error %v; want it refused: %t", len(got), c.files, err, c.refused)
 			}
 		})
-	}
-}
-
-func TestReadArchiveSkipsWhatIsNoFileAndRefusesABodyCutShort(t *testing.T) {
-	pack := func(cut int, entries ...tar.Header) []byte {
-		var raw bytes.Buffer
-		w := tar.NewWriter(&raw)
-		for _, h := range entries {
-			if err := w.WriteHeader(&h); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := w.Write(bytes.Repeat([]byte("x"), int(h.Size))); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := w.Flush(); err != nil {
-			t.Fatal(err)
-		}
-		body := raw.Bytes()
-		if cut > 0 {
-			body = body[:cut]
-		}
-		var packed bytes.Buffer
-		zipped := gzip.NewWriter(&packed)
-		if _, err := zipped.Write(body); err != nil {
-			t.Fatal(err)
-		}
-		if err := zipped.Close(); err != nil {
-			t.Fatal(err)
-		}
-		return packed.Bytes()
-	}
-	files, err := ReadArchive(pack(0, tar.Header{Name: "dir/", Typeflag: tar.TypeDir}, tar.Header{Name: "dir/a", Size: 3, Typeflag: tar.TypeReg}))
-	if err != nil || len(files) != 1 || files["dir/a"] != "xxx" {
-		t.Errorf("got %v, %v", files, err)
-	}
-	if _, err := ReadArchive(pack(512+3, tar.Header{Name: "a", Size: 10, Typeflag: tar.TypeReg})); err == nil {
-		t.Error("a file cut short was read")
 	}
 }
