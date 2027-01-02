@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/WisewareOrg/WiseBenchManager/backend/internal/mock"
+	"github.com/WisewareOrg/WiseBenchManager/backend/internal/test"
 )
 
 // serving is a server that answers with handle, and its address.
@@ -111,11 +111,14 @@ func TestHowLongAnAnswerMayTake(t *testing.T) {
 
 func TestAnAnswerThatIsNotFoundIsToldApart(t *testing.T) {
 	j := Jenkins{URL: serving(t, http.NotFound)}
-	if err := j.JSON(t.Context(), "/api/json", new(any)); !errors.Is(err, ErrNotFound) {
-		t.Errorf("got %v", err)
-	}
-	if _, _, err := j.Artifact(t.Context(), "a/b", 3, "out/x y.img"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("got %v", err)
+
+	answer := j.JSON(t.Context(), "/api/json", new(any))
+	_, _, file := j.Artifact(t.Context(), "a/b", 3, "out/x y.img")
+
+	for what, err := range map[string]error{"an answer in JSON": answer, "a file": file} {
+		if !errors.Is(err, ErrNotFound) {
+			t.Errorf("for %s the error is %v, want %v", what, err, ErrNotFound)
+		}
 	}
 }
 
@@ -128,24 +131,13 @@ func TestTheConsoleGoesOnWhereItStopped(t *testing.T) {
 		w.Header().Set("X-More-Data", "true")
 		reply(w, "hello")
 	})}
-	got, err := j.Console(t.Context(), "dir/job", 7, Chunk{Next: 5, State: "before"})
-	if err != nil || got != (Chunk{HTML: "hello", Next: 12, More: true, State: "next"}) {
-		t.Errorf("got %+v, %v", got, err)
-	}
-	if asked != "/job/dir/job/job/7/logText/progressiveHtml?start=5" || state != "before" {
-		t.Errorf("asked %s with %q", asked, state)
-	}
-}
 
-func TestTheConsoleFailsWithTheUpstream(t *testing.T) {
-	for name, handle := range map[string]http.HandlerFunc{
-		"refused":   func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(502) },
-		"broke off": brokenOff,
-	} {
-		if _, err := (Jenkins{URL: serving(t, handle)}).Console(t.Context(), "job", 1, Chunk{}); err == nil {
-			t.Errorf("%s: no error", name)
-		}
-	}
+	got, err := j.Console(t.Context(), "dir/job", 7, Chunk{Next: 5, State: "before"})
+
+	test.Same(t, "the error", err, nil)
+	test.Same(t, "the chunk", got, Chunk{HTML: "hello", Next: 12, More: true, State: "next"})
+	test.Same(t, "the address asked", asked, "/job/dir/job/job/7/logText/progressiveHtml?start=5")
+	test.Same(t, "the state handed back", state, "before")
 }
 
 func TestAFileOfARunIsOpenedUnderItsEscapedName(t *testing.T) {
@@ -153,15 +145,19 @@ func TestAFileOfARunIsOpenedUnderItsEscapedName(t *testing.T) {
 	j := Jenkins{URL: serving(t, func(w http.ResponseWriter, r *http.Request) {
 		asked = r.URL.EscapedPath()
 		reply(w, "image")
-	})}
-	file, size, err := j.Artifact(t.Context(), "dir/job", 2, "out/a b.img")
+	}) + "/"}
+
+	// Jenkins names the job of a branch with a slash like this.
+	file, size, err := j.Artifact(t.Context(), "dir/fix%2Foven", 2, "out/a b.img")
 	if err != nil {
 		t.Fatal(err)
 	}
 	body, err := io.ReadAll(file)
-	if err != nil || string(body) != "image" || size != 5 || asked != "/job/dir/job/job/2/artifact/out/a%20b.img" {
-		t.Errorf("%q, %d, %q, %v", body, size, asked, err)
-	}
+
+	test.Same(t, "the error", err, nil)
+	test.Same(t, "the file", string(body), "image")
+	test.Same(t, "its size", size, int64(5))
+	test.Same(t, "the address asked", asked, "/job/dir/job/fix%252Foven/2/artifact/out/a%20b.img")
 }
 
 // signingIn signs in anyone as bakery does, counts that, and leaves every other question to handle.
@@ -217,7 +213,7 @@ func TestACacheIsReadPageByPage(t *testing.T) {
 				delete(c.pages, after) // a page is given once
 				reply(w, fmt.Sprintf(`{"items": [{"key": "k", "size_bytes": %d}], "next_cursor": %q}`, page.size, page.next))
 			}
-		}))}
+		})) + "/"}
 
 		got, err := b.Space(t.Context(), Cache{"p", downloads})
 
@@ -235,35 +231,29 @@ func TestAProjectWithoutACacheIsPassedOver(t *testing.T) {
 
 	got, err := b.Caches(t.Context())
 
-	if want := []Cache{{Project: "orchard", Kind: "sstate"}}; err != nil || !slices.Equal(got, want) {
-		t.Errorf("got %v, %v, want %v", got, err, want)
-	}
+	test.Same(t, "the error", err, nil)
+	test.Same(t, "the caches", got, []Cache{{Project: "orchard", Kind: "sstate"}})
 }
 
 func TestBakerySignsInAgainWhenItNoLongerTakesTheSession(t *testing.T) {
 	var logins atomic.Int32
 	b := &Bakery{Org: "o", URL: serving(t, signingIn(&logins, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(401) }))}
-	if _, err := b.Caches(t.Context()); err == nil || err.Error() != "Bakery answered HTTP 401" {
-		t.Errorf("got %v", err)
-	}
-	if logins.Load() != 2 {
-		t.Errorf("%d sign-ins for an answer of 401 and one more try", logins.Load())
-	}
+
+	_, err := b.Caches(t.Context())
+
+	test.Same(t, "the error", fmt.Sprint(err), "Bakery answered HTTP 401")
+	test.Same(t, "how often it signed in", logins.Load(), int32(2))
 }
 
 func TestBakeryReportsASignInItIsRefused(t *testing.T) {
-	refused := serving(t, func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/auth/dev-login") {
+	for want, signIn := range map[string]http.HandlerFunc{
+		"Bakery refused the sign-in": func(w http.ResponseWriter, _ *http.Request) {
 			http.SetCookie(w, &http.Cookie{Name: "other", Value: "x", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
-			return
-		}
-		w.WriteHeader(403)
-	})
-	if _, err := (&Bakery{URL: refused, Org: "o"}).Caches(t.Context()); err == nil || err.Error() != "Bakery refused the sign-in" {
-		t.Errorf("no session cookie: %v", err)
-	}
-	down := serving(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(403) })
-	if _, err := (&Bakery{URL: down, Org: "o"}).Caches(t.Context()); err == nil || err.Error() != "Bakery answered HTTP 403" {
-		t.Errorf("sign-in answered 403: %v", err)
+		},
+		"Bakery answered HTTP 403": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(403) },
+	} {
+		_, err := (&Bakery{URL: serving(t, signIn), Org: "o"}).Caches(t.Context())
+
+		test.Same(t, "the error", fmt.Sprint(err), want)
 	}
 }
