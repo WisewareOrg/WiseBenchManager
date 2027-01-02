@@ -13,8 +13,8 @@ ref: ''
 reviewed: KQ3KlOwscQgT5bw-doHmAcmlbuRpNJIwgcR_iVvwb5A=
 status: accepted
 text: |
-  For each test of a test run that recorded a requirement of the project, Souschef shall show which
-  requirement that is.
+  For each test that recorded a requirement of the project, Souschef shall show which requirement
+  that is.
 verification-justification: |
   Test. Its check compares the requirement shown with the one recorded; whether the test really
   checks that requirement is the project's own concern.
