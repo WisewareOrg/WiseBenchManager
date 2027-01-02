@@ -352,31 +352,85 @@ func TestWorkWithoutTimesInItsLogFallsSilent(t *testing.T) {
 
 func TestTheLogGoesWhileABuildRuns(t *testing.T) {
 	const oddFile = "lib-1.0-r0 do_package: odd file"
+	bakes := func(says ...string) func(m *mock.Mock) *mock.Run {
+		return func(m *mock.Mock) *mock.Run {
+			apple := m.Bakes("apple", orchard)
+			apple.Says(says...)
+			if slices.Contains(says, mock.Closes) {
+				apple.Console.End(apple.Compile)
+			}
+			return apple.Run
+		}
+	}
+	bakesInATest := func(says ...string) func(m *mock.Mock) *mock.Run {
+		return func(m *mock.Mock) *mock.Run {
+			run := m.Run("apple", orchard)
+			_, session := run.TestsOn("rig")
+			for _, l := range slices.Concat(mock.Begins(), mock.TaskStarts(1, 1, "lib", "compile"), says) {
+				run.Console.Line(session, l)
+			}
+			return run
+		}
+	}
+	passes := func(_ *reader, run *mock.Run) { run.End("SUCCESS") }
+	restarts := func(h *reader) {
+		h.stop()
+		h.start()
+		h.wait()
+	}
+	passesUnseen := func(h *reader, run *mock.Run) {
+		h.stop()
+		run.End("SUCCESS")
+		h.start()
+	}
+	vanishes := func(_ *reader, run *mock.Run) { run.Delete() }
 	for name, c := range map[string]struct {
-		says  []string
-		ends  func(apple *mock.Baking)
+		runs func(m *mock.Mock) *mock.Run
+		// then is what happens once the log is gone; nil for nothing.
+		then func(h *reader)
+		ends func(h *reader, run *mock.Run)
+		// state is how the run stands in the end.
 		state string
-		want  []string
+		// want are the warnings of its build, nil where they are not known.
+		want []string
+		// parts is how they stand in the end; nil where a row does not ask.
+		parts []string
 	}{
-		"it had given no warning":                    {nil, (*mock.Baking).Delete, "unknown", nil},
-		"it had given one":                           {[]string{"WARNING: " + oddFile}, (*mock.Baking).Delete, "unknown", []string{"1 " + oddFile}},
-		"it had given no warning, and then it ended": {nil, func(apple *mock.Baking) { apple.End("SUCCESS") }, "passed", nil},
+		"it had given no warning":                    {bakes(), nil, vanishes, "unknown", nil, nil},
+		"it had given one":                           {bakes("WARNING: " + oddFile), nil, vanishes, "unknown", []string{"1 " + oddFile}, nil},
+		"it had given no warning, and then it ended": {bakes(), nil, passes, "passed", nil, nil},
+		"it had given none, and ended while Souschef was off": {bakes(), nil, passesUnseen, "passed", nil,
+			[]string{"apple 1: apple.compile unknown, 1 of 5", "apple 1: apple.check notrun"}},
+		"it had given none, and Souschef started again before it ended": {bakes(), restarts, passes, "passed", nil,
+			[]string{"apple 1: apple.compile unknown, 1 of 5", "apple 1: apple.check notrun"}},
+		"it had ended without one": {bakes(mock.Closes), nil, passes, "passed", []string{}, nil},
+		"it had ended without one, and its run ended while Souschef was off": {bakes(mock.Closes), nil, passesUnseen, "passed", []string{},
+			[]string{"apple 1: apple.compile passed, 1 of 5", "apple 1: apple.check notrun"}},
+		"a build in a test had given no warning":  {bakesInATest(), nil, passes, "passed", nil, nil},
+		"a build in a test had ended without one": {bakesInATest(mock.Closes), nil, passes, "passed", []string{}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			onMockClock(t, func(h *reader) {
 				h.start()
-				apple := h.mock.Bakes("apple", orchard)
-				apple.Says(c.says...)
+				run := c.runs(h.mock)
 				h.wait()
 
 				h.mock.Fail("/jenkins/job/apple/1/logText", mock.Lacks)
 				time.Sleep(time.Minute)
 				h.wait()
-				c.ends(apple)
+				if c.then != nil {
+					c.then(h)
+				}
+				same(t, "warnings of the build while its run goes on", test.Warned(t, h.unfinished("apple", "1")), c.want)
+				c.ends(h, run)
 				h.wait()
 
 				same(t, "the past", h.runs(orchard), []string{"apple 1 " + c.state})
-				same(t, "warnings of the build", test.Warned(t, h.finished("apple", "1")), c.want)
+				ended := h.finished("apple", "1")
+				same(t, "warnings of the build", test.Warned(t, ended), c.want)
+				if c.parts != nil {
+					same(t, "its parts", test.Described(ended), c.parts)
+				}
 			})
 		})
 	}

@@ -231,6 +231,15 @@ func keepKnown(run *boundary.Run, was *store.Run) {
 	run.Commit = cmp.Or(run.Commit, was.Commit)
 	if len(run.Builds)+len(run.Tests) == 0 {
 		run.Builds, run.Tests = append(run.Builds, was.Builds...), append(run.Tests, was.Tests...)
+		for i := range run.Builds {
+			// It can have given some in what nobody has read.
+			if b := &run.Builds[i]; b.State == boundary.PartStateRunning && len(b.Warnings) == 0 {
+				b.Warnings = nil
+			}
+		}
+		if run.EndedAt != 0 {
+			closed(run, run.State, run.EndedAt)
+		}
 	}
 	keepStates(run, was)
 	if run.Files == nil {
