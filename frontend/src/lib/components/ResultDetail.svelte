@@ -5,8 +5,9 @@ its place in the log. -->
   import { clockToTheSecond } from '#lib/format';
   import { logAt, logOf } from '#lib/paths';
   import { timed, timeOf } from '#lib/results';
-  import { amount } from '#lib/values';
+  import { amount, lookOf } from '#lib/values';
   import LimitWords from './LimitWords.svelte';
+  import StandsOut from './StandsOut.svelte';
 
   interface Props {
     run: Run;
@@ -46,7 +47,9 @@ its place in the log. -->
       {#each result.values as value (value.name)}
         <li class="row value">
           <span class="name">{value.name}</span>
-          <span>{amount(value.value, value.unit)}</span>
+          <StandsOut look={lookOf(value.standing)} class={{ chip: lookOf(value.standing) }}>
+            {amount(value.value, value.unit)}
+          </StandsOut>
           {#each value.limits as limit (limit.kind)}
             <span class="limit"><LimitWords {limit} unit={value.unit} /></span>
           {:else}
