@@ -8,9 +8,9 @@ normative: true
 rationale: |
   What a run leaves is otherwise spread over several tools, and a person has to know where to look
   for each piece. The CI server can hold several projects, and those that build in other ways than
-  with Yocto are left out for now.
+  with Yocto are left out.
 ref: ''
-reviewed: ia0Zn9Hukx7iEQgohBCiTLihsr_zE843oUtZbR4GG3E=
+reviewed: _ROhK35xSHQdYEfS12PNXnTZfcEPVpP8rwlgodTUeo4=
 status: accepted
 text: |
   Souschef shall give the data and files of every run of any Yocto project on the CI server in one
