@@ -141,6 +141,7 @@ export class Live {
     source.onmessage = (e: MessageEvent<string>) => {
       const { topic, payload } = JSON.parse(e.data) as { topic: string; payload: unknown };
       this.heard = Date.now();
+      if (topic === 'beat') this.ahead = (payload as number) - this.heard;
       if (topic === 'status') this.status = payload as Status;
       if (topic === taken?.topic) taken.hear(payload);
     };
@@ -148,7 +149,6 @@ export class Live {
   }
 
   /** The server refused the stream: without a session the page makes way for the sign-in, otherwise it asks again. */
-      if (topic === 'beat') this.ahead = (payload as number) - this.heard;
   private async refused(): Promise<void> {
     const answer = await fetch(getGetProjectsUrl(), { method: 'HEAD' }).catch(() => null);
     if (answer?.status === 401) {
