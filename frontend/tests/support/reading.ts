@@ -1,6 +1,9 @@
 /** What a person reads on a page, as text that a test can compare. */
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** The window of a phone. */
+export const PHONE = { width: 390, height: 844 };
+
 /** Each element as one line: the labels of its pictures, then its text. */
 export const lines = (elements: Locator): Promise<string[]> =>
   elements.evaluateAll((all) =>
@@ -26,6 +29,13 @@ export async function unfold(page: Page, name: string): Promise<Locator> {
 /** The rows of a list, by its name. */
 export const rows = (within: Locator, name: string): Locator =>
   within.getByRole('list', { name, exact: true }).getByRole('listitem');
+
+/** The colour that the key of a graph gives to a word. */
+export const keyed = (within: Locator, word: string): Promise<string> =>
+  rows(within, 'Key')
+    .filter({ hasText: new RegExp(`^${word}$`) })
+    .locator('i')
+    .evaluate((swatch) => getComputedStyle(swatch).backgroundColor);
 
 /** What each of some pictures says. */
 export const labels = (pictures: Locator): Promise<Array<string | null>> =>

@@ -8,11 +8,10 @@ import {
   type SoftwareMadeAgain,
 } from '../../lib/boundary';
 import { cachesPage, runPage } from '../../../tests/support/addresses';
-import { lines, panel, rows } from '../../../tests/support/reading';
+import { keyed, lines, panel, rows } from '../../../tests/support/reading';
 import { expect, type Souschef, test } from '../../../tests/support/souschef';
-import { buildRow, madeAgain, project, status } from '../../../tests/support/views';
+import { buildRow, IMAGE, madeAgain, project, status } from '../../../tests/support/views';
 
-const IMAGE = { name: 'orchard-image', image: true };
 const TOOLS = { name: 'tools', image: false };
 const ORCHARD = project({ machines: [{ machine: 'apple', products: [IMAGE] }] });
 const HERE = cachesPage(ORCHARD.project, 'apple');
@@ -128,6 +127,9 @@ test('shows what share each build found of what it looked for, and more builds o
   const width = async (i: number): Promise<number> =>
     (await builds(page).nth(i).getByRole('img').boundingBox())?.width ?? 0;
   expect((await width(0)) / (await width(1)), 'twice as many looked for make a bar twice as long').toBeCloseTo(2, 1);
+  const [most, one] = await builds(page).first().getByRole('img').locator('i').all();
+  await expect(most, 'nearly all were found').toHaveCSS('background-color', await keyed(found(page), 'found'));
+  expect((await most.boundingBox())?.width).toBeGreaterThan((await one.boundingBox())?.width ?? Infinity);
 
   await more.click();
 

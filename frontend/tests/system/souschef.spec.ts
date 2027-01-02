@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { buildsPage, cachesPage, imagesPage, insightsPage, livePage, runPage, testsPage } from '../support/addresses';
+import { PHONE } from '../support/reading';
 
 const ORCHARD = 'https://git.example/group/orchard.git';
 const JOB = 'group/orchard';
@@ -16,7 +17,7 @@ const PAGES = [
   { name: 'An unfinished run', at: livePage(JOB, '3'), shows: 'group/orchard #3' },
   { name: 'A past run', at: runPage(JOB, '1'), shows: 'group/orchard #1' },
 ];
-const WIDTHS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
+const WIDTHS = { desktop: { width: 1440, height: 900 }, phone: PHONE };
 
 /** Signs the browser of a page in, with the no-password account. */
 async function signIn(page: Page): Promise<void> {

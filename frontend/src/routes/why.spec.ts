@@ -10,7 +10,7 @@ import {
   type Rebuilt,
 } from '../lib/boundary';
 import { livePage, runPage } from '../../tests/support/addresses';
-import { lines, panel, rows } from '../../tests/support/reading';
+import { keyed, lines, panel, PHONE, rows } from '../../tests/support/reading';
 import { expect, type Souschef, test } from '../../tests/support/souschef';
 import { baked, build, detail, run, step } from '../../tests/support/views';
 
@@ -114,6 +114,7 @@ test('tells what set the work off, and how it came to the piece that took the lo
       ['pie, made again'],
     ]);
   await expect(node(page, 'jam, made again')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Dependencies of jam' }).locator('path'), 'the lines').toHaveCount(6);
 });
 
 test('takes a change of the same inputs of the same step for one cause', async ({ page, souschef }) => {
@@ -340,7 +341,7 @@ for (const [name, { needs, rebuilt, shortest, all }] of Object.entries(mazes)) {
 }
 
 test('tells the same in lines on a phone, where each piece can be pressed', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(PHONE);
   const list = (name: string): Locator => rows(page.getByRole('main'), name);
   await page.goto(HERE);
   await expect
@@ -364,7 +365,7 @@ test('tells the same in lines on a phone, where each piece can be pressed', asyn
 });
 
 test('keeps to a cause that is pressed in the lines on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(PHONE);
   const causes = page.getByRole('list', { name: 'Causes of jam', exact: true });
   const own = causes.getByRole('button', { name: 'PACKAGECONFIG, PV', exact: true });
   await page.goto(HERE);
@@ -382,6 +383,10 @@ test('is reached from a piece on the timeline that was made again', async ({ pag
   const timeline = panel(page, 'Timeline');
   const why = timeline.getByRole('link', { name: 'Why it was built' });
   await page.goto(runPage(JOB, '7', PART));
+  for (const [software, word] of Object.entries({ water: 'made again', stone: 'reused' })) {
+    const bar = timeline.getByRole('button', { name: software }).getByTitle(/^compile, /);
+    await expect(bar).toHaveCSS('background-color', await keyed(timeline, word));
+  }
   await timeline.getByRole('button', { name: 'stone' }).click();
   await expect(timeline.getByRole('button', { name: 'stone' })).toHaveAttribute('aria-expanded', 'true');
   await expect(why).toHaveCount(0);
@@ -425,7 +430,7 @@ test('shows what set the work off although the dependencies cannot be read', asy
 });
 
 test('shows what was made again where no step has a recorded time', async ({ page, souschef }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(PHONE);
   const rebuilt = [again('jam', 0, { causes: [JAM] }), again('pie', 0), again('stone', 0)];
   gives(souschef, { rebuilt: rebuilt.map((piece) => ({ ...piece, ms: null })) });
   const needs = rows(page.getByRole('main'), 'Needs');
@@ -548,6 +553,6 @@ for (const [name, { layers, lists, says }] of Object.entries(layered)) {
     for (const [products, each] of Object.entries(lists)) {
       expect(await lines(rows(changed, products))).toEqual(each);
     }
-    if (!says.includes('None.')) await expect(changed).not.toContainText('None.');
+    await expect(changed.getByText('None.')).toHaveCount(says.filter((text) => text === 'None.').length);
   });
 }
