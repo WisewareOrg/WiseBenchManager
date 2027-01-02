@@ -14,7 +14,7 @@ export function lookOf(standing: Standing | null): 'red' | 'yellow' | null {
 /** What the colours of the bars of some values mean; only those in view. */
 export const limitMeanings = (values: Value[]): Array<{ word: string; colour: string }> =>
   [
-    { word: 'limit', colour: 'ink', shown: values.some(({ left: share }) => share !== null) },
+    { word: 'limit', colour: 'ink', shown: values.some((value) => value.left !== null) },
     {
       word: 'close to the limit',
       colour: STANDING_COLOURS.close,
@@ -47,6 +47,6 @@ export const left = (rest: number): string => share(rest, 1);
 
 /** Values with the least left first. One beyond a limit of zero, of which no share can be told, comes before all. */
 export function thinnestFirst<V extends Value>(values: V[]): V[] {
-  const rank = ({ left: share, standing }: Value): number => share ?? (standing === 'beyond' ? -Infinity : Infinity);
+  const rank = ({ left: rest, standing }: Value): number => rest ?? (standing === 'beyond' ? -Infinity : Infinity);
   return [...values].sort((a, b) => Math.sign(rank(a) - rank(b)) || 0);
 }
