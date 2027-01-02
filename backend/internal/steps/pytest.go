@@ -59,9 +59,10 @@ var (
 		`^(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)\b(?: \(.*?\))?\s*(?:\[\s*\d+%\])?\s*$`)
 	collectedLine = regexp.MustCompile(
 		`^(?:collecting \.\.\. )?collected (\d+) items?(?: / (\d+) deselected)?(?: / (\d+) selected)?`)
-	dotsLine    = regexp.MustCompile(`^(\S+\.py) [.FsExX]+\s*(?:\[\s*\d+%\])?$`)
-	bannerLine  = regexp.MustCompile(`^=+ (.+?) =+$`)
-	headingLine = regexp.MustCompile(`^_+ (.+?) _+$`)
+	dotsLine   = regexp.MustCompile(`^(\S+\.py) [.FsExX]+\s*(?:\[\s*\d+%\])?$`)
+	bannerLine = regexp.MustCompile(`^=+ (.+?) =+$`)
+	// What has only `_` and spaces is the line between two frames of a trace.
+	headingLine = regexp.MustCompile(`^_+ (.*?[^_ ].*?) _+$`)
 	stageOf     = regexp.MustCompile(`^ERROR at (?:setup|teardown) of `)
 	closing     = regexp.MustCompile(`\bin \d[\d.]*s\b`)
 	counted     = regexp.MustCompile(`(\d+) (\w+)`)
