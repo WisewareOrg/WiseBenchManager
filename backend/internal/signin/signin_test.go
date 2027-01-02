@@ -167,25 +167,24 @@ func TestAnAnswerCountsOnlyInTheBrowserThatAsked(t *testing.T) {
 	res, err := client.PostForm(here+"/auth/login", url.Values{})
 	test.Arrived(t, res, err)
 	back := res.Header.Get("Location")
-	res, err = (&http.Client{Transport: client.Transport}).Get(back)
-	if status, body := test.Arrived(t, res, err); status != http.StatusForbidden || !strings.Contains(body, written(tooLate)) {
-		t.Errorf("another browser: %d %s", status, body)
-	}
-	res, err = (&http.Client{Transport: client.Transport}).Get(here + "/auth/callback?code=code")
-	if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(tooLate)) {
-		t.Errorf("another browser, and no state: %s", body)
-	}
-	res, err = client.Get(here + "/auth/callback?code=code&state=other")
-	if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(tooLate)) {
-		t.Errorf("another state: %s", body)
-	}
-	res, err = client.Get(back + "&error=access_denied")
-	if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(refused)) {
-		t.Errorf("cancelled: %s", body)
-	}
-	res, err = client.Get(back)
-	if _, body := test.Arrived(t, res, err); !strings.Contains(body, written(tooLate)) {
-		t.Errorf("a second time: %s", body)
+	other := &http.Client{Transport: client.Transport}
+
+	for _, visit := range []struct {
+		what    string
+		browser *http.Client
+		at      string
+		says    string
+	}{
+		{"another browser", other, back, tooLate},
+		{"another browser without a state", other, here + "/auth/callback?code=code", tooLate},
+		{"another state", client, here + "/auth/callback?code=code&state=other", tooLate},
+		{"a person who cancelled", client, back + "&error=access_denied", refused},
+		{"a second time", client, back, tooLate},
+	} {
+		res, err := visit.browser.Get(visit.at)
+		if status, body := test.Arrived(t, res, err); status != http.StatusForbidden || !strings.Contains(body, written(visit.says)) {
+			t.Errorf("%s gets %d %s, want %d and %q", visit.what, status, body, http.StatusForbidden, visit.says)
+		}
 	}
 }
 
@@ -208,8 +207,8 @@ func TestABrowserThatLeavesIsLogged(t *testing.T) {
 	r := httptest.NewRequestWithContext(t.Context(), "GET", "/", nil)
 	r.Header.Set("Accept", "text/html")
 	newEntrance(t).ServeHTTP(goneBrowser{httptest.NewRecorder()}, r)
-	if !strings.Contains(out.String(), "the sign-in page broke off: io: read/write on closed pipe") {
-		t.Error(out.String())
+	if want := "the sign-in page broke off: io: read/write on closed pipe"; !strings.Contains(out.String(), want) {
+		t.Errorf("the log is %q, want %q in it", out, want)
 	}
 }
 
@@ -221,20 +220,17 @@ func TestAProviderThatIsBackIsAskedAgain(t *testing.T) {
 	test.Arrived(t, res, err)
 	m.Broken = ""
 	res, err = client.PostForm(here+"/auth/login", url.Values{})
-	if _, body := test.Arrived(t, res, err); body != "inside /" {
-		t.Error(body)
-	}
+	_, body := test.Arrived(t, res, err)
+	test.Same(t, "what the browser shows once the provider is back", body, "inside /")
 }
 
 func TestWithoutASessionOnlyTheHealthCheckAnswers(t *testing.T) {
 	e := newEntrance(t)
-	if w := e.visit("GET", "/healthz", ""); w.Body.String() != "inside /healthz" {
-		t.Errorf("health: %s", w.Body)
-	}
+	test.Same(t, "the health check", e.visit("GET", "/healthz", "").Body.String(), "inside /healthz")
 	page := e.visit("GET", "/builds?x=1&y=2", "", "Accept: text/html,*/*")
 	if page.Code != http.StatusUnauthorized || !strings.Contains(page.Body.String(), `value="/builds?x=1&amp;y=2"`) ||
 		strings.Contains(page.Body.String(), "/auth/login") {
-		t.Errorf("the page: %d %s", page.Code, page.Body)
+		t.Errorf("the page is %d %s, want %d, the way back in it, and no button for a provider", page.Code, page.Body, http.StatusUnauthorized)
 	}
 }
 
@@ -248,14 +244,12 @@ func TestTheNoPasswordAccountIsThereOnlyWhenTheSettingsSaySo(t *testing.T) {
 			status, body := test.Arrived(t, res, err)
 			res, err = client.PostForm(here+"/no-such-address", url.Values{})
 			if s, b := test.Arrived(t, res, err); s != status || b != body || s != http.StatusUnauthorized {
-				t.Errorf("%d %s, another address %d %s", status, body, s, b)
+				t.Errorf("the account gives %d %s and an address that there is not %d %s, want %d and the same", status, body, s, b, http.StatusUnauthorized)
 			}
 		})
 	}
 	e := newEntrance(t)
-	if w := e.visit("GET", "/a", e.enter("")); w.Body.String() != "inside /a" {
-		t.Errorf("signed in: %s", w.Body)
-	}
+	test.Same(t, "a page for somebody who is signed in", e.visit("GET", "/a", e.enter("")).Body.String(), "inside /a")
 }
 
 func TestANewSignInEndsTheOneBefore(t *testing.T) {
@@ -445,7 +439,7 @@ func TestSigningInLeadsNowhereElse(t *testing.T) {
 		"/\t/evil.example": "/", `/\evil.example`: "/%5Cevil.example", "////evil.example": "/evil.example", "javascript:alert(1)": "/",
 	} {
 		if got := local(to); got != want {
-			t.Errorf("%q leads to %q", to, got)
+			t.Errorf("%q leads to %q, want %q", to, got, want)
 		}
 	}
 }
@@ -475,6 +469,6 @@ func TestSettingsThatCannotWorkStopTheProgram(t *testing.T) {
 		}
 	}
 	if _, err := New(settings(nil), http.DefaultTransport); err == nil || !strings.HasPrefix(err.Error(), "there is no way to sign in") {
-		t.Errorf("nothing set: %v", err)
+		t.Errorf("without a setting: %v, want that there is no way to sign in", err)
 	}
 }
