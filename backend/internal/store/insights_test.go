@@ -35,7 +35,7 @@ type line struct {
 // `min 5 max 60`.
 type measured struct{ name, figures, limits string }
 
-// units are those of the values that are no time.
+// units are those of some values; all others are said to be in seconds, whatever they are.
 var units = map[string]string{"battery": "%", "image size": "MB", "noise": "dB", "temperature": "°C", "voltage": "V"}
 
 // history gives the runs that lines tell of, all of the one job of a project. Run n begins at hour n, and each line is a
@@ -299,7 +299,7 @@ func TestATestBelongsToTheSetThatHeldItLast(t *testing.T) {
 
 func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 	s := newShelf(t)
-	s.hold(history(orchard,
+	orchards := history(orchard,
 		line{machine: "apple", test: "test_a", results: "PP", values: []measured{
 			{"battery", "15 10", "min 20"},
 			{"boot time", "50 75", "max 60"},
@@ -321,7 +321,9 @@ func TestTheThinnestMarginStandsFirstAndLimitsOfZeroStandApart(t *testing.T) {
 			{"image size", "100 198", "max 200"},
 			{"errors", "1 2", "max 0"},
 		}},
-	)...)
+	)
+	slices.Reverse(orchards) // the order they were stored in tells nothing
+	s.hold(orchards...)
 	s.hold(history(meadow, line{machine: "apple", test: "test_a", results: "P", values: []measured{{"boot time", "30", "max 60"}, {"errors", "7", "max 0"}}})...)
 
 	for _, c := range []struct {
@@ -384,9 +386,9 @@ func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
 	s.hold(runs...)
 
 	for _, c := range []struct {
-		machine             string
-		until               time.Time
-		ranked, values, one []string
+		machine              string
+		until                time.Time
+		ranked, values, zero []string
 	}{
 		{"apple", last, []string{"test_kept 0/1 F", "test_skipped 0/1 FS", "test_last 1/1 P", "test_now 1/1 P"},
 			[]string{"a.py::test_last boot time 60", "a.py::test_now boot time 40", "a.py::test_kept boot time 20"},
@@ -404,7 +406,7 @@ func TestWhatNoRunHeldFor30DaysIsInNoList(t *testing.T) {
 		same(t, "end of the 30 days on "+c.machine, int64(got.Until), c.until.UnixMilli())
 		same(t, "ranking on "+c.machine, ranking(got), c.ranked)
 		same(t, "margins on "+c.machine, values(got.Margins), c.values)
-		same(t, "limits of zero on "+c.machine, values(got.Zero), c.one)
+		same(t, "limits of zero on "+c.machine, values(got.Zero), c.zero)
 	}
 	if thinnest := s.insights(orchard, "apple").Margins; len(thinnest) == 0 || thinnest[0].At != last.UnixMilli() {
 		t.Errorf("margins %+v, want the first as measured in the run at %d", thinnest, last.UnixMilli())
