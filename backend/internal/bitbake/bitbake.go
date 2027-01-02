@@ -72,8 +72,8 @@ var (
 	revision  = regexp.MustCompile(`-r[\d.]+$`)
 	epoch     = regexp.MustCompile(`^\d+_`)
 	variant   = regexp.MustCompile(`^nativesdk-|-native$|-cross-.*$`)
-	// A cross compiler's file is called without the machine it compiles for.
-	target    = regexp.MustCompile(`(-cross(?:-canadian)?)-.*$`)
+	// A cross compiler's file is called without the machine it compiles for, and that of gcc's source without the version.
+	target    = regexp.MustCompile(`(-cross(?:sdk|-canadian)?|^gcc-source)-.*$`)
 	plainName = regexp.MustCompile(`^(.+?)-\d`)
 )
 
