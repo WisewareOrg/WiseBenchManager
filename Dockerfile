@@ -1,6 +1,6 @@
 # mise installs the node, go and sqlc of the mise file, so the image is built by the versions everything else uses.
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS build
-COPY --from=jdxcode/mise:2026.12.20@sha256:9ca62459bad917fc9f84a46fd2fcd75bdc289c68ed64b043688b93eeb8821f72 /usr/local/bin/mise /usr/local/bin/mise
+COPY --from=jdxcode/mise:2026.12.21@sha256:8eef8038d0896623077a810dd6bfd9cf8056a7534f672d5569565f6ab3d3d9da /usr/local/bin/mise /usr/local/bin/mise
 RUN apk add --no-cache bash libstdc++
 ENV MISE_TRUSTED_CONFIG_PATHS=/src PATH=/root/.local/share/mise/shims:$PATH
 WORKDIR /src
