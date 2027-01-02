@@ -375,7 +375,6 @@ a.name::after { content: ''; position: absolute; inset: 0; }
 .of-packages { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 76px; }
 .of-packages.heads > :nth-child(2) { text-align: left; }
 .of-versions { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
-.of-versions.heads > :nth-child(2) { text-align: left; }
 .warning { justify-content: space-between; flex-wrap: nowrap; align-items: start; }
 .warning > :first-child { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .warning > .amount { flex: none; }

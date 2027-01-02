@@ -7,6 +7,6 @@
 </script>
 
 <PageHead section="Builds" kind={params} />
-{#key params}
+{#key `${params.project} ${params.machine}`}
   <PastBuilds project={params.project} machine={params.machine} />
 {/key}

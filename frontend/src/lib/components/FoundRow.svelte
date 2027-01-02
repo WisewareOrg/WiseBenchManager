@@ -23,7 +23,7 @@
 <li class="row cells of-found">
   <PastRun job={row.job} run={row.run} state={row.state} page={runPage(row.job, row.run, part, 'caches')} />
   {#if lookups}
-    <span class="track">
+    <span>
       <span
         class="found"
         role="img"

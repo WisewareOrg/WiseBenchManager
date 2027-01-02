@@ -36,7 +36,7 @@ behind each. A press leads to the test. -->
               <span>{value.name}</span>
               <ResultLabel result={value.result} beside={value.limits.map(({ requirement }) => requirement)} />
             </span>
-            <span class="figure-of">{amount(value.value, value.unit)}</span>
+            <span>{amount(value.value, value.unit)}</span>
             <RoomLeft {value} />
             {#each value.limits as limit (limit.kind)}
               <span class="limit"><LimitWords {limit} unit={value.unit} /></span>

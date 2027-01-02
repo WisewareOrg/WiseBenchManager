@@ -26,12 +26,13 @@ export function pieces(steps: BuildStep[]): Piece[] {
 }
 
 /** What an axis counts in, in milliseconds: seconds, minutes and hours that are easy to read. */
-const UNITS = [1, 5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 18_000].map((seconds) => seconds * 1000);
+const UNITS = [1, 5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 18_000, 43_200, 86_400].map(
+  (seconds) => seconds * 1000,
+);
 
 /** The times to write under an axis of this length, at most eight, from its start on. */
 export function ticks(length: number): number[] {
-  // The first that is large enough: all those before which there is one too small, the last of them where none is.
-  const unit = Math.max(1000, ...UNITS.filter((_, i) => length / (UNITS[i - 1] ?? length) > 8));
+  const unit = Math.min(length, ...UNITS.filter((one) => length / one <= 8));
   return Array.from({ length: Math.ceil(length / unit) }, (_, i) => i * unit);
 }
 

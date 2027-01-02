@@ -26,12 +26,22 @@ export const productShown = (products: Product[], picked: string): string | unde
 /** The whole number of a commit, with what joins it to the name before it. */
 const COMMIT = /((?<=.)[-_.])?(?<![0-9a-f])([0-9a-f]{7})(?:[0-9a-f]{33}|[0-9a-f]{57})(?![0-9a-f])/g;
 
+/** The whole name of a job, folders and all. Jenkins writes a branch with its slashes escaped. */
+export function wholeJobName(job: string): string {
+  try {
+    return decodeURIComponent(job);
+  } catch {
+    // Only an address that somebody typed holds such a name.
+    return job;
+  }
+}
+
 /**
  * The last part of a job's name, without the commit's number that a name may end with; where there is nothing else, the
- * 7 characters that tell a commit from others. Jenkins writes a branch with its slashes escaped.
+ * 7 characters that tell a commit from others.
  */
 export const jobName = (job: string): string =>
-  decodeURIComponent(job)
+  wholeJobName(job)
     .replace(/^.*\//, '')
     .replace(COMMIT, (_whole, joint: string | undefined, short: string) => (joint === undefined ? short : ''));
 
@@ -49,8 +59,8 @@ export const runAt = ({ job, run, at }: { job: string; run: string; at: number }
 export const shortRunName = (job: string, run: string): string =>
   `${jobName(job).replace(/^(.{24}).+$/, '$1…')} ${runNumber(run)}`;
 
-/** A run by the whole name of its job, folders and all. */
-export const wholeRunName = (job: string, run: string): string => `${decodeURIComponent(job)} ${runNumber(run)}`;
+/** A run by the whole name of its job. */
+export const wholeRunName = (job: string, run: string): string => `${wholeJobName(job)} ${runNumber(run)}`;
 
 /** A commit, as far as it takes to tell it from others. */
 export const shortCommit = (commit: string | null): string => commit?.slice(0, 7) ?? 'not recorded';
