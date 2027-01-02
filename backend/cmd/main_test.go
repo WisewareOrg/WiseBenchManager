@@ -53,6 +53,10 @@ var same = test.Same
 func TestASettingThatCannotWorkStopsTheProgram(t *testing.T) {
 	taken := httptest.NewServer(nil)
 	defer taken.Close()
+	// Where another program listens there already, it is taken as well.
+	if held, err := net.Listen("tcp", "127.0.0.1:18090"); err == nil {
+		defer held.Close() //nolint:errcheck // nobody came
+	}
 	onlyRead, err := url.Parse(test.Database(t))
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +78,7 @@ func TestASettingThatCannotWorkStopsTheProgram(t *testing.T) {
 		"an address that is none":          {"DB_URL", "postgres://souschef:hunter2@db:port/souschef", "the address of the database cannot be used"},
 		"a database that does not answer":  {"DB_URL", "postgres://souschef:hunter2@127.0.0.1:1/souschef", "connection refused"},
 		"a database that can only be read": {"DB_URL", onlyRead.String(), "read-only transaction"},
+		"no address to listen at":          {"SOUSCHEF_LISTEN", "", "listen tcp 127.0.0.1:18090: bind: address already in use"},
 		"an address that is taken":         {"SOUSCHEF_LISTEN", taken.Listener.Addr().String(), "address already in use"},
 	} {
 		t.Run(name, func(t *testing.T) {
