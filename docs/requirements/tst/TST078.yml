@@ -15,11 +15,11 @@ references:
   sha: beb01ff963e27d847b002450691d94e2755f66b1a3b2963e79391d092eb15b36
   type: file
 - keyword: func TestWhatHasWrittenNothingForHalfAnHourIsSilent
-  path: backend/internal/runs/runs_test.go
+  path: backend/internal/runs/silence_test.go
   sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
   type: file
 - keyword: func TestOneSilentPartStandsOutBesideOneThatWrites
-  path: backend/internal/runs/runs_test.go
+  path: backend/internal/runs/silence_test.go
   sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
   type: file
 - keyword: lets exactly what failed, fell silent or may be wrong stand out

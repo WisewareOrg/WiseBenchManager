@@ -24,7 +24,7 @@ references:
   sha: 0665a3e899f39044ee1ff6f11595b084b138981685116e55062a805c6e04bae2
   type: file
 - keyword: func TestABuildThatNeverCalledBitBakeLookedForNothing
-  path: backend/internal/runs/runs_test.go
+  path: backend/internal/runs/builds_test.go
   sha: 2729cb495971084bbca880e4741302b836bee44c602e758455be6b8cc6119be2
   type: file
 reviewed: dEi4QE70e7QLaYfHr8Tjq79Fr6YhlrDAiwhZaJlFo4Y=

@@ -11,7 +11,7 @@ rationale: |
 ref: ''
 references:
 - keyword: func TestTheResultsOfATestRun
-  path: backend/internal/runs/runs_test.go
+  path: backend/internal/runs/results_test.go
   sha: 2729cb495971084bbca880e4741302b836bee44c602e758455be6b8cc6119be2
   type: file
 - keyword: shows every result of a past test run in the order they ran, and each failure

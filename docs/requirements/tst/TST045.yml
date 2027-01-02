@@ -15,7 +15,7 @@ references:
   sha: a66f686f2dfe18c8f59942a8c1d2c544f4bbce3296eb372115f3c65b475389e7
   type: file
 - keyword: func TestHowFarABuildIs
-  path: backend/internal/runs/runs_test.go
+  path: backend/internal/runs/builds_test.go
   sha: 2729cb495971084bbca880e4741302b836bee44c602e758455be6b8cc6119be2
   type: file
 - keyword: shows how far a build is and which steps it is on

@@ -15,7 +15,7 @@ references:
   sha: 76dc1dd459d9817c387adda6a8650691775bf8f3078bff6fcd9608b19c4890e5
   type: file
 - keyword: func TestTheLayersOfABuild
-  path: backend/internal/runs/runs_test.go
+  path: backend/internal/runs/builds_test.go
   sha: 14948f817db6c5b1604361dda13cb905be462b3c05d709688aa70903458520b2
   type: file
 - keyword: shows which layers differ from the build before
