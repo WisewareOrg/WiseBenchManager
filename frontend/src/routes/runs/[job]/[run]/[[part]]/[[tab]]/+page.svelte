@@ -31,7 +31,7 @@
   /** The kind of machine that the chosen part is for; null while that is not known. */
   const kind = $derived(run && chosen ? { project: run.project, machine: chosen.machine ?? '-' } : null);
 
-  // What Jenkins deletes changes a past run, and so does what is read of it later.
+  // What is read of a past run later changes it.
   $effect(() => {
     void live.history();
     let current = true;
